@@ -8,12 +8,13 @@ const rows = [
   { no: 22, pid: "HMS-12", name: "Harikeshan", doctor: "Dr. Thirumaran", date: "March 26, 2025", time: "14.30" },
   { no: 56, pid: "HMS-9", name: "Krishnamoorthy", doctor: "Dr. Thirumaran", date: "March 26, 2025", time: "16.00" },
   { no: 45, pid: "HMS-8", name: "Raveedramoorthy", doctor: "Dr. Thirumaran", date: "March 26, 2025", time: "10.00" },
-  { no: 39, pid: "HMS-2", name: "Arulanantharasa", doctor: "Dr. Thirumaran", date: "March 26, 2025", time: "09.00" },
+  { no: 39, pid: "HMS-2", name: "Arulanantharasa", doctor: "Dr. Thirumaran", date: "March 29, 2025", time: "09.00" },
 ];
 
 export default function NurseDashboard() {
   return (
-    <div className="min-h-screen bg-[#F6F7FB] flex">
+   <div className="min-h-screen bg-bgWhite flex font-poppins text-textDark">
+
       <NurseSidebar />
 
       <div className="flex-1 flex flex-col min-h-screen">
