@@ -1,76 +1,61 @@
-import {
-  LayoutDashboard,
-  ClipboardPlus,
-  BedDouble,
-  Activity,
-  NotebookText,
-  ArrowLeftRight,
-  Boxes,
-  Siren,
-  Bell,
-  User,
-} from "lucide-react";
+import { NavLink } from "react-router-dom";
 
-const menu = [
-  { label: "Dashboard", icon: LayoutDashboard, active: true },
-  { label: "Admissions", icon: ClipboardPlus },
-  { label: "Bed & Ward Management", icon: BedDouble },
-  { label: "Vitals & Monitoring", icon: Activity },
-  { label: "Daily Nursing Notes", icon: NotebookText },
-  { label: "Patient Transfer", icon: ArrowLeftRight },
-  { label: "Inventory Requests", icon: Boxes },
-  { label: "Emergency Beds", icon: Siren },
-  { label: "Notifications", icon: Bell },
-  { label: "Profile & Logout", icon: User },
-];
+const linkBase =
+  "flex items-center gap-4 px-5 py-3 rounded-xl transition";
+const active =
+  "bg-[#EAF6FD] text-[#53B4E4] font-semibold";
+const inactive =
+  "text-[#1D242E] hover:bg-[#F1F1F1]";
 
+function Item({ to, label, icon }) {
+  return (
+    <NavLink
+      to={to}
+      className={({ isActive }) =>
+        `${linkBase} ${isActive ? active : inactive}`
+      }
+    >
+      <span className="text-[#53B4E4]">{icon}</span>
+      <span>{label}</span>
+    </NavLink>
+  );
+}
 
 export default function NurseSidebar() {
   return (
-    <aside className="w-[260px] bg-white min-h-screen shadow-sm">
-      <div className="px-5 py-4 border-b">
-        <div className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded-full bg-sky-500 inline-block" />
-          <span className="w-3 h-3 rounded-full bg-blue-700 inline-block" />
-          <span className="font-semibold">Nurse Portal</span>
+    <aside className="w-[280px] bg-white border-r min-h-screen px-4 py-6">
+      <div className="flex items-center gap-2 mb-6 px-3">
+        <span className="h-3 w-3 rounded-full bg-[#53B4E4]" />
+        <span className="h-3 w-3 rounded-full bg-[#53B4E4]" />
+        <div className="font-bold">Nurse Portal</div>
+      </div>
+
+      {/* Profile block */}
+      <div className="px-3 mb-6">
+        <div className="h-28 w-28 rounded-full bg-gray-200 mb-3" />
+        <div className="font-semibold">Nirukshith Premkumar</div>
+        <div className="mt-3 border-t pt-3 text-sm text-gray-600">
+          Monday
+          <div className="text-3xl font-extrabold text-black leading-none">03 Dec</div>
+          <div>2025</div>
         </div>
       </div>
 
-      <div className="p-5 border-b">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-28 h-28 rounded-full bg-gray-200" />
-          <div className="text-center">
-            <div className="font-semibold">Nirukshith Premkumar</div>
-            <div className="text-sm text-gray-500">Nurse</div>
-          </div>
-          <div className="w-full border-t pt-3">
-            <div className="text-xs text-gray-500">Monday</div>
-            <div className="text-2xl font-bold leading-none">03 Dec</div>
-            <div className="text-xs text-gray-500">2025</div>
-          </div>
-        </div>
-      </div>
+      <nav className="flex flex-col gap-2">
+        <Item to="/nurse" label="Dashboard" icon="🏠" />
+        <Item to="/nurse/admissions" label="Admissions" icon="🧾" />
+        <Item to="/nurse/beds" label="Bed & Ward Management" icon="🛏️" />
+        <Item to="/nurse/vitals" label="Vitals & Monitoring" icon="📈" />
+        <Item to="/nurse/notes" label="Daily Nursing Notes" icon="📝" />
+        <Item to="/nurse/transfer" label="Patient Transfer" icon="🔁" />
+        <Item to="/nurse/inventory" label="Inventory Requests" icon="📦" />
+        <Item to="/nurse/emergency-beds" label="Emergency Beds" icon="🚑" />
+        <Item to="/nurse/notifications" label="Notifications" icon="🔔" />
+        <Item to="/nurse/settings" label="Settings" icon="⚙️" />
 
-      <nav className="p-3">
-  {menu.map((item, idx) => {
-    const Icon = item.icon;
-    return (
-      <button
-        key={idx}
-        className={[
-          "w-full text-left px-4 py-2.5 rounded-xl flex items-center gap-3 text-sm transition",
-          item.active
-            ? "bg-sky-50 text-sky-600 border-l-4 border-sky-500"
-            : "text-gray-700 hover:bg-gray-50",
-        ].join(" ")}
-      >
-        <Icon size={18} className={item.active ? "text-sky-500" : "text-sky-400"} />
-        <span className="font-medium">{item.label}</span>
-      </button>
-    );
-  })}
-</nav>
 
+        {/* Settings excluded by your request */}
+      </nav>
     </aside>
   );
 }

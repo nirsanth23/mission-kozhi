@@ -17,7 +17,9 @@ export default function SimpleCalendar() {
       {/* Week days */}
       <div className="grid grid-cols-7 text-xs text-gray-400 mb-2">
         {["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"].map((d) => (
-          <div key={d} className="text-center py-1">
+          <div key={d}
+           onClick={() => console.log("Clicked day", d)} 
+            className="text-center py-1">
             {d}
           </div>
         ))}

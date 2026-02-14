@@ -1,6 +1,7 @@
-export default function StatCard({ title, value }) {
+export default function StatCard({ title, value, onClick }) {
   return (
-    <div className="bg-[#F3F5FB] rounded-[28px] px-10 py-8">
+    <div onClick={onClick}
+    className="bg-[#F3F5FB] rounded-[28px] px-10 py-8">
       <div className="text-[15px] text-gray-700 font-semibold text-center">
         {title}
       </div>
