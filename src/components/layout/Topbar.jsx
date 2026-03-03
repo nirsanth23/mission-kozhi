@@ -1,12 +1,35 @@
-export default function Topbar() {
+import React from 'react';
+import { Bell, LogOut } from 'lucide-react';
+
+const Topbar = () => {
   return (
-    <header className="h-16 bg-white border-b flex items-center justify-end px-6 gap-6">
-      <button className="text-xl">🔔</button>
-      <button className="flex items-center gap-2">
-        <span className="font-semibold">User</span>
-        <span className="text-xl">👤</span>
-        <span>▾</span>
-      </button>
-    </header>
+    <nav className="bg-[#F9F9F9] border-b border-gray-200 px-6 py-2">
+      <div className="flex items-center justify-between">
+        {/* Logo Section */}
+        <div className="flex items-center gap-2">
+          <div className="flex gap-1">
+            <div className="w-3 h-3 bg-blue-600 rounded-full"></div>
+            <div className="w-3 h-3 bg-blue-600 rounded-full"></div>
+          </div>
+          <span className="text-lg font-semibold text-gray-900">
+            Nurse Portal
+          </span>
+        </div>
+        {/* Right Section - Notifications & Logout */}
+        <div className="flex items-center gap-4">
+          {/* Notification Bell */}
+          <button className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
+            <Bell className="w-5 h-5 text-[#000000] font-bold" />
+          </button>
+          {/* Logout Button */}
+          <button className="flex items-center gap-2 px-4 py-2 hover:bg-gray-100 rounded-lg transition-colors">
+            <LogOut className="w-4 h-4 text-[#000000] font-bold" />
+            <span className="text-sm font-medium text-gray-900">Logout</span>
+          </button>
+        </div>
+      </div>
+    </nav>
   );
-}
+};
+
+export default Topbar;

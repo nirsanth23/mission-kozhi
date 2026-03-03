@@ -68,63 +68,64 @@ export default function NurseAddVitals() {
 
   return (
     <NurseLayout title="Vitals & Monitoring  >  Add Vitals">
-      <div className="bg-white rounded-2xl border shadow-sm p-8">
-        
+      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-8 max-w-5xl mx-auto">
+
         {/* Top Meta Data Section */}
-        <div className="grid grid-cols-12 gap-6 mb-8">
-          <Field className="col-span-6" label="Patient ID">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 pb-8 border-b border-gray-200">
+          <Field label="Patient ID">
             <Input value={meta.patientId} onChange={(e) => setMeta({ ...meta, patientId: e.target.value })} />
           </Field>
-          <Field className="col-span-6" label="Name">
+          <Field label="Name">
             <Input value={meta.name} onChange={(e) => setMeta({ ...meta, name: e.target.value })} />
           </Field>
-          <Field className="col-span-6" label="Ward">
+          <Field label="Ward">
             <Input value={meta.ward} onChange={(e) => setMeta({ ...meta, ward: e.target.value })} />
           </Field>
-          <Field className="col-span-6" label="Bed">
+          <Field label="Bed">
             <Input value={meta.bed} onChange={(e) => setMeta({ ...meta, bed: e.target.value })} />
           </Field>
         </div>
 
         {/* Vitals Entry List */}
-        <div className="space-y-4">
+        <div className="space-y-6">
           {vitals.map((v) => (
-            <div key={v.key} className="grid grid-cols-12 gap-4 items-center">
+            <div key={v.key} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center group">
               {/* Icon & Label */}
-              <div className="col-span-4 bg-[#F1F1F1] rounded-xl px-5 py-4 flex items-center gap-3 font-semibold text-[#1D242E]">
-                <span className="text-xl">{v.icon}</span>
-                <span>{v.label}</span>
+              <div className="lg:col-span-4 bg-gray-50 border border-gray-200 rounded-xl px-5 py-4 flex items-center gap-4 font-semibold text-gray-700 transition group-hover:bg-blue-50/50 group-hover:border-blue-100">
+                <span className="text-2xl">{v.icon}</span>
+                <span className="text-base">{v.label}</span>
               </div>
 
               {/* Input Field */}
-              <div className="col-span-6">
+              <div className="lg:col-span-6">
                 <Input
                   id={`input-${v.key}`}
                   value={values[v.key]}
                   onChange={(e) => setVal(v.key, e.target.value)}
                   placeholder={`Enter ${v.label}`}
+                  className="bg-white"
                 />
               </div>
 
               {/* Interactive Action Buttons */}
-              <div className="col-span-2 flex items-center justify-end gap-4 text-xl">
-                <button 
-                  title="View Current" 
-                  className="text-[#1E40AF] hover:scale-110 transition"
+              <div className="lg:col-span-2 flex items-center justify-end gap-3 text-lg opacity-60 group-hover:opacity-100 transition">
+                <button
+                  title="View Current"
+                  className="p-2 text-labBlue hover:bg-blue-50 rounded-lg transition"
                   onClick={() => alert(`${v.label}: ${values[v.key] || 'No value entered'}`)}
                 >
                   👁️
                 </button>
-                <button 
-                  title="Edit Field" 
-                  className="text-[#E4A812] hover:scale-110 transition"
+                <button
+                  title="Edit Field"
+                  className="p-2 text-orange-500 hover:bg-orange-50 rounded-lg transition"
                   onClick={() => focusInput(v.key)}
                 >
                   ✎
                 </button>
-                <button 
-                  title="Clear Field" 
-                  className="text-[#C40E0E] hover:scale-110 transition"
+                <button
+                  title="Clear Field"
+                  className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition"
                   onClick={() => clearVital(v.key)}
                 >
                   🗑
@@ -135,44 +136,44 @@ export default function NurseAddVitals() {
         </div>
 
         {/* Vital Notes Section */}
-        <div className="mt-8">
-          <div className="text-sm font-semibold mb-2">Vital Notes</div>
+        <div className="mt-10">
+          <div className="text-sm font-bold text-gray-700 uppercase mb-3">Vital Notes</div>
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             rows={6}
-            className="w-full rounded-xl border border-gray-300 bg-[#EAF2F9] px-4 py-4 outline-none focus:ring-2 focus:ring-[#53B4E4] resize-none text-[#1D242E]"
+            className="w-full rounded-xl border border-gray-300 bg-white px-5 py-4 outline-none focus:ring-2 focus:ring-labBlue focus:border-transparent resize-none text-gray-700 transition shadow-sm"
           />
         </div>
 
         {/* Attachment & Action Footer */}
-        <div className="mt-6 flex items-center justify-between">
+        <div className="mt-8 flex flex-col md:flex-row items-center justify-between gap-4 pt-6 border-t border-gray-100">
           {/* Hidden File Input */}
-          <input 
-            type="file" 
-            ref={fileInputRef} 
-            className="hidden" 
-            onChange={handleFileChange} 
+          <input
+            type="file"
+            ref={fileInputRef}
+            className="hidden"
+            onChange={handleFileChange}
           />
-          
-          <button 
+
+          <button
             onClick={() => fileInputRef.current.click()}
-            className={`px-5 py-3 rounded-xl border transition flex items-center gap-2 font-medium
-              ${attachment ? "bg-green-50 border-green-500 text-green-700" : "bg-[#F1F1F1] hover:bg-gray-200 text-[#1D242E]"}`}
+            className={`w-full md:w-auto px-6 py-3 rounded-xl border transition flex items-center justify-center gap-2 font-medium
+              ${attachment ? "bg-green-50 border-green-200 text-green-700" : "bg-gray-50 border-gray-200 hover:bg-gray-100 text-gray-600"}`}
           >
             {attachment ? `✅ ${attachment.name}` : "📎 Attachment"}
           </button>
 
-          <div className="flex gap-4">
+          <div className="flex w-full md:w-auto gap-4">
             <button
               onClick={() => navigate("/nurse/vitals")}
-              className="px-6 py-3 rounded-xl border border-gray-300 hover:bg-gray-100 font-semibold transition"
+              className="flex-1 md:flex-none px-8 py-3 rounded-xl border border-gray-300 hover:bg-gray-50 font-semibold text-gray-600 transition"
             >
               Cancel
             </button>
             <button
               onClick={onSubmit}
-              className="px-6 py-3 rounded-xl bg-[#53B4E4] text-white font-semibold hover:opacity-90 shadow-md active:scale-95 transition"
+              className="flex-1 md:flex-none px-8 py-3 rounded-xl bg-labBlue text-white font-bold shadow-md hover:bg-labBlueHover active:scale-95 transition"
             >
               Submit Vitals
             </button>
@@ -188,7 +189,7 @@ export default function NurseAddVitals() {
 function Field({ label, children, className = "" }) {
   return (
     <div className={className}>
-      <div className="text-sm font-semibold mb-2 text-[#1D242E]">{label}</div>
+      <div className="text-xs font-bold mb-2 text-gray-500 uppercase tracking-wide">{label}</div>
       {children}
     </div>
   );
@@ -198,7 +199,7 @@ function Input(props) {
   return (
     <input
       {...props}
-      className="w-full rounded-xl border border-gray-300 bg-[#EAF2F9] px-4 py-3 outline-none focus:ring-2 focus:ring-[#53B4E4] text-[#1D242E] transition"
+      className={`w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none focus:ring-2 focus:ring-labBlue focus:border-transparent text-gray-800 transition shadow-sm ${props.className || ''}`}
     />
   );
 }

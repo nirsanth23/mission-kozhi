@@ -5,19 +5,17 @@ import Modal from "../../components/common/Modal";
 export default function NurseEmergencyBeds() {
   const [beds, setBeds] = useState([
     { id: "G-24-101", status: "available" },
-    { id: "G-24-102", status: "occupied", patient: "Jane Doe", nurse: "Dr A Sharma", admission: "2024-03-08" },
-    { id: "G-24-103", status: "occupied", patient: "Antony", nurse: "Dr Thirumaran", admission: "2024-03-10" },
-    { id: "G-24-104", status: "occupied", patient: "Mark", nurse: "Dr A Sharma", admission: "2024-03-12" },
+    { id: "G-24-102", status: "occupied", patient: "Jane Doe", nurse: "Dr. Perera", admission: "2024-03-08" },
+    { id: "G-24-103", status: "occupied", patient: "Antony", nurse: "Dr. Perera", admission: "2024-03-10" },
+    { id: "G-24-104", status: "occupied", patient: "Mark", nurse: "Dr. Perera", admission: "2024-03-12" },
     { id: "G-24-105", status: "reserved" },
     { id: "G-24-106", status: "cleaning" },
-    // Generating 44 more available beds to reach the "45" count seen in Figma
     ...Array.from({ length: 44 }, (_, i) => ({ id: `EXT-${107 + i}`, status: "available" }))
   ]);
 
   const [selectedBed, setSelectedBed] = useState(null);
-  const [activeFilter, setActiveFilter] = useState("all"); 
+  const [activeFilter, setActiveFilter] = useState("all");
 
-  // --- Logic: Calculation for the 4 Cards ---
   const summary = useMemo(() => ({
     total: beds.length,
     available: beds.filter(b => b.status === "available").length,
@@ -25,9 +23,7 @@ export default function NurseEmergencyBeds() {
     reserved: beds.filter(b => b.status === "reserved").length,
   }), [beds]);
 
-  // --- Logic: Multi-Card Toggle System ---
   const handleCardClick = (filterType) => {
-    // If user clicks the 'Emergency Beds' card, or clicks an already active filter, reset to all
     if (filterType === "all" || activeFilter === filterType) {
       setActiveFilter("all");
     } else {
@@ -45,101 +41,108 @@ export default function NurseEmergencyBeds() {
     setSelectedBed(null);
   };
 
+  function statusPillClass(status) {
+    const base = "px-3 py-1 rounded-full text-[12px] font-medium capitalize text-white";
+    switch (status) {
+      case "available": return `${base} bg-[#2EB67D]`;
+      case "occupied": return `${base} bg-[#D73F3F]`;
+      case "cleaning": return `${base} bg-[#E4A812]`;
+      case "reserved": return `${base} bg-[#2D6CDF]`;
+      default: return `${base} bg-gray-400`;
+    }
+  }
+
   return (
     <NurseLayout title="Emergency Beds">
-      
-      {/* 4 Clickable Summary Cards */}
-      <div className="bg-white rounded-2xl border shadow-sm p-8 mb-8">
-        <h3 className="text-xl font-bold mb-6">Emergency Bed Summary</h3>
-        
-        <div className="grid grid-cols-4 gap-6">
-          {/* Card 1: Emergency Beds (The Reset Card) */}
-          <StatBox 
-            label="Emergency Beds" 
-            value={summary.total} 
-            icon="🛌" 
-            iconBg="bg-blue-50"
-            active={activeFilter === "all"}
-            onClick={() => handleCardClick("all")}
-          />
-          {/* Card 2: Available */}
-          <StatBox 
-            label="Available Emergency Beds" 
-            value={summary.available} 
-            icon="✔️" 
-            iconBg="bg-purple-50"
-            iconColor="text-purple-600"
-            active={activeFilter === "available"}
-            onClick={() => handleCardClick("available")}
-          />
-          {/* Card 3: Occupied */}
-          <StatBox 
-            label="Occupied Emergency Beds" 
-            value={summary.occupied} 
-            icon="➕" 
-            iconBg="bg-indigo-50"
-            iconColor="text-indigo-600"
-            active={activeFilter === "occupied"}
-            onClick={() => handleCardClick("occupied")}
-          />
-          {/* Card 4: Reserved */}
-          <StatBox 
-            label="Reserved Emergency Beds" 
-            value={summary.reserved} 
-            icon="🕒" 
-            iconBg="bg-gray-50"
-            active={activeFilter === "reserved"}
-            onClick={() => handleCardClick("reserved")}
-          />
-        </div>
-      </div>
 
-      <div className="bg-white rounded-2xl border shadow-sm p-8">
-        <div className="flex justify-between items-center mb-6">
-            <h3 className="text-xl font-bold uppercase tracking-tight">
-                {activeFilter === 'all' ? 'All Emergency Beds' : `Filtering: ${activeFilter} Beds`}
-            </h3>
-            <span className="text-xs text-gray-400 font-medium">
-                Showing {filteredBeds.length} items
-            </span>
-        </div>
-
-        {/* Grid View with Scrollable Area */}
-        <div className="grid grid-cols-4 gap-6 max-h-[500px] overflow-y-auto pr-2 custom-scrollbar">
-          {filteredBeds.map((bed) => (
-            <div 
-              key={bed.id} 
-              onClick={() => setSelectedBed(bed)}
-              className="border-2 border-gray-50 rounded-2xl overflow-hidden cursor-pointer hover:border-[#53B4E4] transition-all bg-white"
+      {/* Compact Summary Row */}
+      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 mb-6">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {[
+            { label: "Total Beds", value: summary.total, filter: "all", color: "text-labBlue", bg: "bg-blue-50" },
+            { label: "Available", value: summary.available, filter: "available", color: "text-[#2EB67D]", bg: "bg-green-50" },
+            { label: "Occupied", value: summary.occupied, filter: "occupied", color: "text-[#D73F3F]", bg: "bg-red-50" },
+            { label: "Reserved", value: summary.reserved, filter: "reserved", color: "text-[#2D6CDF]", bg: "bg-blue-50" },
+          ].map((card) => (
+            <button
+              key={card.filter}
+              onClick={() => handleCardClick(card.filter)}
+              className={`flex items-center gap-4 p-4 rounded-xl border transition-all duration-200
+                ${activeFilter === card.filter
+                  ? "border-labBlue bg-blue-50/30 shadow-sm ring-1 ring-labBlue/30"
+                  : "border-gray-200 hover:border-gray-300 hover:shadow-sm"
+                }`}
             >
-              <div className={`${getStatusColor(bed.status)} text-white p-3 text-center font-bold`}>
-                {bed.id}
+              <div className={`w-10 h-10 rounded-lg ${card.bg} ${card.color} flex items-center justify-center text-lg font-bold`}>
+                {card.value}
               </div>
-              <div className="p-5 text-center">
-                <p className="capitalize font-extrabold text-[#1D242E]">{bed.status}</p>
+              <div className="text-left">
+                <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">{card.label}</p>
               </div>
-            </div>
+            </button>
           ))}
         </div>
       </div>
 
+      {/* Bed Grid Table */}
+      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden flex flex-col h-[calc(100vh-300px)]">
+        <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+          <div className="font-[Poppins] font-semibold text-[16px] text-gray-800">
+            {activeFilter === "all" ? "All Emergency Beds" : `Filtered: ${activeFilter}`}
+          </div>
+          <span className="text-xs text-gray-400 font-medium bg-gray-100 px-3 py-1 rounded-full">
+            {filteredBeds.length} beds
+          </span>
+        </div>
+
+        <div className="overflow-auto flex-1 custom-scrollbar p-6">
+          <div className="grid grid-cols-3 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3">
+            {filteredBeds.map((bed) => (
+              <button
+                key={bed.id}
+                onClick={() => setSelectedBed(bed)}
+                className="border border-gray-200 rounded-xl overflow-hidden cursor-pointer hover:border-labBlue hover:shadow-md transition-all bg-white group"
+              >
+                <div className={`${getStatusBg(bed.status)} text-white px-2 py-2 text-center font-bold text-xs`}>
+                  {bed.id}
+                </div>
+                <div className="py-2 text-center">
+                  <span className={`text-xs font-medium capitalize ${getStatusText(bed.status)}`}>{bed.status}</span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {/* Action Modal */}
-      <Modal 
-        open={!!selectedBed} 
-        title={`Bed Management — ${selectedBed?.id}`} 
+      <Modal
+        open={!!selectedBed}
+        title={`Bed — ${selectedBed?.id}`}
         onClose={() => setSelectedBed(null)}
       >
         {selectedBed && (
-          <div className="space-y-6">
-            <div className="bg-[#F8FAFC] p-5 rounded-2xl flex justify-between items-center border">
-              <span className="text-xs font-black text-gray-400 uppercase tracking-widest">Status</span>
-              <span className={`font-black uppercase text-sm ${getTextColor(selectedBed.status)}`}>{selectedBed.status}</span>
+          <div className="space-y-5">
+            <div className="flex items-center justify-between pb-4 border-b border-gray-200">
+              <span className="text-sm font-medium text-gray-500">Current Status</span>
+              <span className={statusPillClass(selectedBed.status)}>{selectedBed.status}</span>
             </div>
 
-            <div className="grid grid-cols-1 gap-3">
-              <button onClick={() => updateBedStatus(selectedBed.id, "occupied")} className="bg-[#EB3B3B] text-white py-3.5 rounded-xl font-bold shadow-sm hover:opacity-90 active:scale-95 transition">Make as Occupied</button>
-              <button onClick={() => updateBedStatus(selectedBed.id, "available")} className="bg-[#27AE60] text-white py-3.5 rounded-xl font-bold shadow-sm hover:opacity-90 active:scale-95 transition">Make as Available</button>
-              <button onClick={() => updateBedStatus(selectedBed.id, "cleaning")} className="bg-[#E89C1D] text-white py-3.5 rounded-xl font-bold shadow-sm hover:opacity-90 active:scale-95 transition">Make as Cleaning</button>
+            {selectedBed.patient && (
+              <div className="bg-gray-50 rounded-xl p-4 space-y-2 border border-gray-100">
+                <div className="text-sm flex justify-between"><span className="text-gray-500">Patient</span><b className="text-gray-900">{selectedBed.patient}</b></div>
+                <div className="text-sm flex justify-between"><span className="text-gray-500">Nurse</span><b className="text-gray-900">{selectedBed.nurse}</b></div>
+                <div className="text-sm flex justify-between"><span className="text-gray-500">Admission</span><b className="text-gray-900">{selectedBed.admission}</b></div>
+              </div>
+            )}
+
+            <div>
+              <div className="font-semibold text-gray-800 mb-3 text-sm">Update Status</div>
+              <div className="grid grid-cols-3 gap-3">
+                <button onClick={() => updateBedStatus(selectedBed.id, "occupied")} className="bg-red-50 text-red-600 border border-red-200 py-2.5 rounded-xl text-xs font-bold hover:bg-red-100 active:scale-95 transition">Occupied</button>
+                <button onClick={() => updateBedStatus(selectedBed.id, "available")} className="bg-green-50 text-green-600 border border-green-200 py-2.5 rounded-xl text-xs font-bold hover:bg-green-100 active:scale-95 transition">Available</button>
+                <button onClick={() => updateBedStatus(selectedBed.id, "cleaning")} className="bg-orange-50 text-orange-600 border border-orange-200 py-2.5 rounded-xl text-xs font-bold hover:bg-orange-100 active:scale-95 transition">Cleaning</button>
+              </div>
             </div>
           </div>
         )}
@@ -148,41 +151,22 @@ export default function NurseEmergencyBeds() {
   );
 }
 
-// --- Polished Helper Components ---
-
-function StatBox({ label, value, icon, iconBg, iconColor = "text-blue-600", active, onClick }) {
-  return (
-    <div 
-      onClick={onClick}
-      className={`border-2 rounded-2xl p-6 flex items-center gap-5 cursor-pointer transition-all duration-300
-        ${active ? "border-[#53B4E4] bg-blue-50/20 shadow-lg -translate-y-1" : "border-transparent shadow-sm bg-white hover:border-gray-100"}`}
-    >
-      <div className={`${iconBg} ${iconColor} w-16 h-16 rounded-2xl flex items-center justify-center text-3xl shadow-inner`}>
-        {icon}
-      </div>
-      <div>
-        <p className="text-[10px] font-black text-gray-400 uppercase tracking-wider mb-1">{label}</p>
-        <p className="text-4xl font-black text-[#1D242E] leading-none">{value}</p>
-      </div>
-    </div>
-  );
-}
-
-function getStatusColor(status) {
+function getStatusBg(status) {
   switch (status) {
-    case "available": return "bg-[#27AE60]";
-    case "occupied": return "bg-[#EB3B3B]";
-    case "cleaning": return "bg-[#E89C1D]";
-    case "reserved": return "bg-[#1E40AF]";
+    case "available": return "bg-[#2EB67D]";
+    case "occupied": return "bg-[#D73F3F]";
+    case "cleaning": return "bg-[#E4A812]";
+    case "reserved": return "bg-[#2D6CDF]";
     default: return "bg-gray-400";
   }
 }
 
-function getTextColor(status) {
-    switch (status) {
-      case "available": return "text-[#27AE60]";
-      case "occupied": return "text-[#EB3B3B]";
-      case "cleaning": return "text-[#E89C1D]";
-      default: return "text-gray-400";
-    }
+function getStatusText(status) {
+  switch (status) {
+    case "available": return "text-[#2EB67D]";
+    case "occupied": return "text-[#D73F3F]";
+    case "cleaning": return "text-[#E4A812]";
+    case "reserved": return "text-[#2D6CDF]";
+    default: return "text-gray-400";
+  }
 }

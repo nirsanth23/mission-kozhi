@@ -7,40 +7,40 @@ export default function NurseAdmissions() {
     name: "Jane Doe",
     gender: "Male",
     dob: "2008-10-11",
-    doctor: "Dr A Sharma",
-    reason: "############################\n############################\n############################",
+    doctor: "Dr. Perera",
+    reason: "Patient admitted with complaints of persistent chest pain radiating to left arm. ECG shows ST-segment changes. Referred for observation and further cardiac evaluation.",
     ward: "G-24",
     bed: "102",
-    notes: "############################\n############################\n############################",
+    notes: "Patient is conscious and oriented. Vitals recorded on arrival — BP: 140/90, HR: 92bpm, SpO2: 96%. IV line secured. Awaiting cardiologist review. Family has been informed.",
   });
 
   const availabilityMap = {
-  "G-24-101": true,
-  "G-24-102": true,
-  "G-24-103": false,
-  "G-24-104": false,
-  "ICU-1-101": false,
-  "ICU-2-101": true,
-};
+    "G-24-101": true,
+    "G-24-102": true,
+    "G-24-103": false,
+    "G-24-104": false,
+    "ICU-1-101": false,
+    "ICU-2-101": true,
+  };
 
-function bedKey(ward, bed) {
-  return `${ward}-${bed}`;
-}
+  function bedKey(ward, bed) {
+    return `${ward}-${bed}`;
+  }
 
-function isAvailable(ward, bed) {
-  const key = bedKey(ward, bed);
-  return availabilityMap[key] ?? false; // default: Not Available
-}
+  function isAvailable(ward, bed) {
+    const key = bedKey(ward, bed);
+    return availabilityMap[key] ?? false; // default: Not Available
+  }
 
-const [statusMsg, setStatusMsg] = useState(() => {
-  const ok = isAvailable(form.ward, form.bed);
-  return `Bed ${bedKey(form.ward, form.bed)}: ${ok ? "Available" : "Not Available"}`;
-});
+  const [statusMsg, setStatusMsg] = useState(() => {
+    const ok = isAvailable(form.ward, form.bed);
+    return `Bed ${bedKey(form.ward, form.bed)}: ${ok ? "Available" : "Not Available"}`;
+  });
 
-useEffect(() => {
-  const ok = isAvailable(form.ward, form.bed);
-  setStatusMsg(`Bed ${bedKey(form.ward, form.bed)}: ${ok ? "Available" : "Not Available"}`);
-}, [form.ward, form.bed]);
+  useEffect(() => {
+    const ok = isAvailable(form.ward, form.bed);
+    setStatusMsg(`Bed ${bedKey(form.ward, form.bed)}: ${ok ? "Available" : "Not Available"}`);
+  }, [form.ward, form.bed]);
 
 
   function update(field, value) {
@@ -54,7 +54,7 @@ useEffect(() => {
       name: "Jane Doe",
       gender: "Male",
       dob: "2008-10-11",
-      doctor: "Dr A Sharma",
+      doctor: "Dr. Perera",
     }));
     setStatusMsg("Cancelled (prototype)");
   }
@@ -68,10 +68,10 @@ useEffect(() => {
 
   return (
     <NurseLayout title="Patient Admission">
-      <div className="bg-white rounded-2xl shadow-sm border p-8">
+      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-8">
         <div className="grid grid-cols-12 gap-8">
           {/* LEFT SIDE */}
-          <div className="col-span-6 space-y-5">
+          <div className="col-span-12 md:col-span-6 space-y-6">
             <Field label="Patient ID">
               <Input value={form.patientId} onChange={(e) => update("patientId", e.target.value)} />
             </Field>
@@ -97,7 +97,7 @@ useEffect(() => {
           </div>
 
           {/* RIGHT SIDE */}
-          <div className="col-span-6 space-y-5">
+          <div className="col-span-12 md:col-span-6 space-y-6">
             <Field label="Reason for Admission">
               <Textarea value={form.reason} onChange={(e) => update("reason", e.target.value)} />
             </Field>
@@ -117,24 +117,24 @@ useEffect(() => {
 
             <div className="flex justify-end">
               <div
-  className={`font-semibold bg-gray-50 px-5 py-3 rounded-xl shadow-sm
-  ${okNow ? "text-green-600" : "text-red-600"}`}
->
-  {statusMsg}
-</div>
+                className={`font-semibold px-4 py-2 rounded-lg text-sm transition-colors border
+                ${okNow ? "bg-[#2EB67D] text-white border-transparent" : "bg-[#D73F3F] text-white border-transparent"}`}
+              >
+                {statusMsg}
+              </div>
 
             </div>
 
-            <div className="flex justify-end gap-4 mt-6">
+            <div className="flex justify-end gap-3 mt-8">
               <button
                 onClick={onCancel}
-                className="px-6 py-2 rounded-xl border border-gray-400 hover:bg-gray-100"
+                className="px-6 py-2.5 rounded-xl border border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition"
               >
                 Cancel
               </button>
               <button
                 onClick={onAdmit}
-                className="px-6 py-2 rounded-xl bg-[#53B4E4] text-white font-semibold hover:opacity-90"
+                className="px-6 py-2.5 rounded-xl bg-labBlue text-white font-semibold hover:bg-labBlueHover shadow-md transition"
               >
                 Admit Patient
               </button>
@@ -151,7 +151,7 @@ useEffect(() => {
 function Field({ label, children }) {
   return (
     <div>
-      <div className="text-sm font-semibold mb-2">{label}</div>
+      <div className="text-sm font-semibold text-gray-700 mb-1.5">{label}</div>
       {children}
     </div>
   );
@@ -161,7 +161,7 @@ function Input(props) {
   return (
     <input
       {...props}
-      className="w-full rounded-md border border-gray-300 bg-[#EAF2F9] px-4 py-3 outline-none focus:ring-2 focus:ring-[#53B4E4]"
+      className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 outline-none focus:ring-2 focus:ring-labBlue focus:border-transparent transition-all shadow-sm"
     />
   );
 }
@@ -170,7 +170,7 @@ function Select(props) {
   return (
     <select
       {...props}
-      className="w-full rounded-md border border-gray-300 bg-[#EAF2F9] px-4 py-3 outline-none focus:ring-2 focus:ring-[#53B4E4]"
+      className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 outline-none focus:ring-2 focus:ring-labBlue focus:border-transparent transition-all shadow-sm"
     />
   );
 }
@@ -179,8 +179,8 @@ function Textarea(props) {
   return (
     <textarea
       {...props}
-      rows={6}
-      className="w-full rounded-md border border-gray-300 bg-[#EAF2F9] px-4 py-3 outline-none focus:ring-2 focus:ring-[#53B4E4] resize-none"
+      rows={5}
+      className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 outline-none focus:ring-2 focus:ring-labBlue focus:border-transparent transition-all resize-none shadow-sm"
     />
   );
 }
