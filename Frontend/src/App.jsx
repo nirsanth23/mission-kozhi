@@ -17,12 +17,18 @@ import NurseInventory from "./features/nurse/pages/NurseInventory";
 import NurseNotifications from "./features/nurse/pages/NurseNotifications";
 import NurseSettings from "./features/nurse/pages/NurseSettings";
 
+// Admin Pages
+import AdminLayout from "./features/admin/components/AdminLayout";
+import AdminDashboard from "./features/admin/pages/AdminDashboard";
+import AdminNursesList from "./features/admin/pages/AdminNursesList";
+import AdminReportsList from "./features/admin/pages/AdminReportsList";
+
 function App() {
   return (
     <NurseProfileProvider>
       <Routes>
-        {/* Redirect Root to Nurse Dashboard */}
-        <Route path="/" element={<Navigate to="/nurse" replace />} />
+        {/* Redirect Root to Admin Dashboard */}
+        <Route path="/" element={<Navigate to="/admin" replace />} />
         
         {/* Nurse Portal Routes */}
         <Route path="/nurse" element={<NurseDashboard />} />
@@ -38,6 +44,13 @@ function App() {
         <Route path="/nurse/inventory" element={<NurseInventory />} />
         <Route path="/nurse/notifications" element={<NurseNotifications />} />
         <Route path="/nurse/settings" element={<NurseSettings />} />
+
+        {/* Admin Portal Routes */}
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<AdminDashboard />} />
+          <Route path="management/nurses" element={<AdminNursesList />} />
+          <Route path="reports" element={<AdminReportsList />} />
+        </Route>
       </Routes>
     </NurseProfileProvider>
   );
