@@ -1,0 +1,317 @@
+import React, { useMemo, useState } from "react";
+import { ChevronDown, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+
+export default function Registration() {
+  const navigate = useNavigate();
+
+  const [form, setForm] = useState({
+    name: "",
+    nic: "",
+    email: "",
+    mobile: "",
+    address: "",
+    gender: "",
+    age: "",
+    emergency: "",
+  });
+
+  // show success popup
+  const [successOpen, setSuccessOpen] = useState(false);
+
+  // show validation errors (red border + message)
+  const [errors, setErrors] = useState({});
+
+  const REQUIRED_FIELDS = useMemo(
+    () => [
+      "name",
+      "nic",
+      "email",
+      "mobile",
+      "address",
+      "gender",
+      "age",
+      "emergency",
+    ],
+    []
+  );
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    setForm((p) => ({ ...p, [name]: value }));
+
+    // remove error while typing
+    setErrors((prev) => {
+      if (!prev[name]) return prev;
+      const copy = { ...prev };
+      delete copy[name];
+      return copy;
+    });
+  };
+
+  const handleCancel = () => {
+    setForm({
+      name: "",
+      nic: "",
+      email: "",
+      mobile: "",
+      address: "",
+      gender: "",
+      age: "",
+      emergency: "",
+    });
+    setErrors({});
+    setSuccessOpen(false);
+  };
+
+  const validate = () => {
+    const next = {};
+    for (const key of REQUIRED_FIELDS) {
+      const v = String(form[key] ?? "").trim();
+      if (!v) next[key] = "Required";
+    }
+
+    // small extra checks (optional but useful)
+    if (form.email && !/^\S+@\S+\.\S+$/.test(form.email.trim())) {
+      next.email = "Enter a valid email";
+    }
+    if (form.age && !/^\d+$/.test(String(form.age).trim())) {
+      next.age = "Age must be a number";
+    }
+
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+
+    const ok = validate();
+    if (!ok) return;
+
+    console.log("Register payload:", form);
+    // TODO: call API here
+
+    // open success popup
+    setSuccessOpen(true);
+  };
+
+  const goCreateAppointment = () => {
+    setSuccessOpen(false);
+
+    // change this route to your real create-appointment route
+    navigate("/appointments/new");
+  };
+
+  const inputBase =
+    "w-full h-12 rounded-md border bg-[#E3EBF3] px-3 outline-none focus:ring-2 focus:ring-blue-200";
+
+  const inputBorder = (key) =>
+    errors[key] ? "border-red-400 focus:ring-red-200" : "border-gray-200";
+
+  return (
+    <div className="min-h-screen bg-[#F9F9F9]">
+      <div className="px-8 py-6">
+        <h1 className="text-2xl font-bold text-[#000000] mb-5">
+          Patient Registration
+        </h1>
+
+        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-8 shadow-md relative">
+          <form onSubmit={handleSubmit} className="space-y-6">
+            {/* Row 1 */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
+              <Field label="Name" error={errors.name}>
+                <input
+                  name="name"
+                  value={form.name}
+                  onChange={handleChange}
+                  className={`${inputBase} ${inputBorder("name")}`}
+                />
+              </Field>
+
+              <Field label="NIC" error={errors.nic}>
+                <input
+                  name="nic"
+                  value={form.nic}
+                  onChange={handleChange}
+                  className={`${inputBase} ${inputBorder("nic")}`}
+                />
+              </Field>
+            </div>
+
+            {/* Row 2 */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
+              <Field label="Email" error={errors.email}>
+                <input
+                  type="email"
+                  name="email"
+                  value={form.email}
+                  onChange={handleChange}
+                  className={`${inputBase} ${inputBorder("email")}`}
+                />
+              </Field>
+
+              <Field label="Mobile Number" error={errors.mobile}>
+                <input
+                  name="mobile"
+                  value={form.mobile}
+                  onChange={handleChange}
+                  className={`${inputBase} ${inputBorder("mobile")}`}
+                />
+              </Field>
+            </div>
+
+            {/* Address full width */}
+            <Field label="Address" error={errors.address}>
+              <input
+                name="address"
+                value={form.address}
+                onChange={handleChange}
+                className={`${inputBase} ${inputBorder("address")}`}
+              />
+            </Field>
+
+            {/* Bottom row */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
+              {/* Gender */}
+              <div className="md:col-span-3">
+                <Field label="Gender" error={errors.gender}>
+                  <div className="relative">
+                    <select
+                      name="gender"
+                      value={form.gender}
+                      onChange={handleChange}
+                      className={`${inputBase} pr-10 ${inputBorder("gender")} appearance-none`}
+                    >
+                      <option value="" disabled hidden>
+                        Select gender
+                      </option>
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                      <option value="Other">Other</option>
+                    </select>
+
+                    <ChevronDown
+                      size={18}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"
+                    />
+                  </div>
+                </Field>
+              </div>
+
+              {/* Age */}
+              <div className="md:col-span-2">
+                <Field label="Age" error={errors.age}>
+                  <input
+                    name="age"
+                    value={form.age}
+                    onChange={handleChange}
+                    className={`${inputBase} ${inputBorder("age")}`}
+                  />
+                </Field>
+              </div>
+
+              {/* Emergency Contact */}
+              <div className="md:col-span-7">
+                <Field label="Emergency Contact" error={errors.emergency}>
+                  <input
+                    name="emergency"
+                    value={form.emergency}
+                    onChange={handleChange}
+                    className={`${inputBase} ${inputBorder("emergency")}`}
+                  />
+                </Field>
+              </div>
+            </div>
+
+            {/* Buttons bottom-right */}
+            <div className="flex items-center justify-end gap-4 pt-6">
+              <button
+                type="button"
+                onClick={handleCancel}
+                className="h-9 px-5 rounded-lg border border-gray-400 text-[#000000] font-semibold hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="submit"
+                className="h-9 px-6 rounded-lg bg-[#53B4E4] text-white font-semibold hover:opacity-90"
+              >
+                Register
+              </button>
+            </div>
+          </form>
+
+          {/* Success Modal */}
+          {successOpen && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center">
+              {/* overlay */}
+              <div
+                className="absolute inset-0 bg-black/25"
+                onClick={() => setSuccessOpen(false)}
+              />
+
+              {/* modal box */}
+              <div className="relative z-10 w-[92%] max-w-[600px] h-[250px] rounded-xl bg-white shadow-xl border border-gray-200 px-10 py-8">
+                {/* close button */}
+                <button
+                  onClick={() => setSuccessOpen(false)}
+                  className="absolute right-4 top-4 text-gray-500 hover:text-[#C40E0E]"
+                  aria-label="Close"
+                >
+                  <X size={18} />
+                </button>
+
+                <div className="flex flex-col items-center gap-5">
+                  <p className="text-green-600 font-semibold text-lg text-center">
+                    Patient registration successfully completed
+                  </p>
+
+                  {/* green check (simple) */}
+                  <div className="w-16 h-16 rounded-full bg-green-500 flex items-center justify-center">
+                    <svg
+                      width="30"
+                      height="30"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      xmlns="http://www.w3.org/2000/svg"
+                    >
+                      <path
+                        d="M20 6L9 17L4 12"
+                        stroke="white"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </div>
+
+                  <div className="w-full flex justify-end mt-7 pr-1">
+                    <button
+                      onClick={goCreateAppointment}
+                      className="h-9 px-5 rounded-lg bg-[#53B4E4] text-white font-semibold hover:opacity-90"
+                    >
+                      Create Appointment
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, children, error }) {
+  return (
+    <div className="space-y-2">
+      <label className="text-sm font-medium text-gray-700">{label}</label>
+      {children}
+      {error && <p className="text-xs text-red-500">{error}</p>}
+    </div>
+  );
+}
