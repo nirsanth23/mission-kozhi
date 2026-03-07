@@ -10,10 +10,20 @@
     "preview": "vite preview"
   },
   "dependencies": {
+<<<<<<< Updated upstream:package.json
     "lucide-react": "^0.563.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router-dom": "^7.13.0"
+=======
+    "autoprefixer": "^10.4.27",
+    "lucide-react": "^0.577.0",
+    "postcss": "^8.5.8",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.30.3",
+    "tailwindcss": "^3.4.19"
+>>>>>>> Stashed changes:Frontend/package.json
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
