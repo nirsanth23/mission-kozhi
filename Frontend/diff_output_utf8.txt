@@ -1,0 +1,878 @@
+﻿diff --git a/Frontend/src/features/nurse/component/Navbar.jsx b/Frontend/src/features/nurse/component/Navbar.jsx
+index 5e769fa..8982fa7 100644
+--- a/Frontend/src/features/nurse/component/Navbar.jsx
++++ b/Frontend/src/features/nurse/component/Navbar.jsx
+@@ -11,7 +11,7 @@ const Navbar = () => {
+             <div className="w-3 h-3 bg-blue-600 rounded-full"></div>
+             <div className="w-3 h-3 bg-blue-600 rounded-full"></div>
+           </div>
+-          <span className="text-lg font-semibold text-gray-900">
++          <span className="text-[18px] font-semibold text-gray-900">
+             Nurse Portal
+           </span>
+         </div>
+@@ -19,12 +19,12 @@ const Navbar = () => {
+         {/* Right Section - Notifications & Logout */}
+         <div className="flex items-center gap-4">
+           {/* Notification Bell */}
+-          <button className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
++          <button className="p-2 hover:bg-gray-100 transition-colors rounded-[10px] text-[14px] font-medium">
+             <Bell className="w-5 h-5 text-[#000000] font-bold" />
+           </button>
+ 
+           {/* Logout Button */}
+-          <button className="flex items-center gap-2 px-4 py-2 hover:bg-gray-100 rounded-lg transition-colors">
++          <button className="flex items-center gap-2 px-4 py-2 hover:bg-gray-100 transition-colors rounded-[10px] text-[14px] font-medium">
+             <LogOut className="w-4 h-4 text-[#000000] font-bold" />
+ 
+               <path 
+@@ -33,7 +33,7 @@ const Navbar = () => {
+                 strokeWidth={2} 
+                 d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" 
+               />
+-            <span className="text-sm font-medium text-gray-900">Logout</span>
++            <span className="text-[14px] font-medium text-gray-900">Logout</span>
+           </button>
+         </div>
+       </div>
+diff --git a/Frontend/src/features/nurse/component/Sidebar.jsx b/Frontend/src/features/nurse/component/Sidebar.jsx
+index 836b5ec..c9982d7 100644
+--- a/Frontend/src/features/nurse/component/Sidebar.jsx
++++ b/Frontend/src/features/nurse/component/Sidebar.jsx
+@@ -45,15 +45,15 @@ const Sidebar = () => {
+             />
+           </div>
+ 
+-          <h3 className="text-base font-semibold text-gray-900">Nirukshith Premkumar</h3>
++          <h3 className="text-[16px] font-semibold text-gray-900">Nirukshith Premkumar</h3>
+         </div>
+ 
+         <div className="mt-4 pt-4 pb-4 border-t border-b border-[#333333] text-left">
+-          <p className="text-sm text-gray-600">{dayName}</p>
+-          <p className="text-2xl font-bold text-gray-900">
++          <p className="text-[14px] text-gray-600">{dayName}</p>
++          <p className="text-[24px] font-bold text-gray-900">
+             {day} {month}
+           </p>
+-          <p className="text-sm text-gray-600">{year}</p>
++          <p className="text-[14px] text-gray-600">{year}</p>
+         </div>
+       </div>
+ 
+diff --git a/Frontend/src/features/nurse/component/common/Modal.jsx b/Frontend/src/features/nurse/component/common/Modal.jsx
+index a7dfa77..512062d 100644
+--- a/Frontend/src/features/nurse/component/common/Modal.jsx
++++ b/Frontend/src/features/nurse/component/common/Modal.jsx
+@@ -9,7 +9,7 @@ const Modal = ({ isOpen, onClose, title, children }) => {
+         <div className="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+           <div className="sm:flex sm:items-start">
+             <div className="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left w-full">
+-              <h3 className="text-xl font-bold leading-6 text-gray-900 mb-4 font-[Poppins]">
++              <h3 className="text-[18px] font-bold leading-6 text-gray-900 mb-4 font-[Poppins]">
+                 {title}
+               </h3>
+               <div className="mt-2 w-full">
+@@ -21,7 +21,7 @@ const Modal = ({ isOpen, onClose, title, children }) => {
+         <div className="bg-gray-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+           <button
+             type="button"
+-            className="mt-3 inline-flex w-full justify-center rounded-xl bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 sm:mt-0 sm:w-auto transition-colors"
++            className="mt-3 inline-flex w-full justify-center bg-white px-3 py-2 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 sm:mt-0 sm:w-auto transition-colors rounded-[10px] text-[14px] font-medium"
+             onClick={onClose}
+           >
+             Cancel
+diff --git a/Frontend/src/features/nurse/pages/NurseAddVitals.jsx b/Frontend/src/features/nurse/pages/NurseAddVitals.jsx
+index 429810c..7a80761 100644
+--- a/Frontend/src/features/nurse/pages/NurseAddVitals.jsx
++++ b/Frontend/src/features/nurse/pages/NurseAddVitals.jsx
+@@ -92,8 +92,8 @@ export default function NurseAddVitals() {
+             <div key={v.key} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center group">
+               {/* Icon & Label */}
+               <div className="lg:col-span-4 bg-gray-50 border border-gray-200 rounded-xl px-5 py-4 flex items-center gap-4 font-semibold text-gray-700 transition group-hover:bg-blue-50/50 group-hover:border-blue-100">
+-                <span className="text-2xl">{v.icon}</span>
+-                <span className="text-base">{v.label}</span>
++                <span className="text-[24px]">{v.icon}</span>
++                <span className="text-[16px]">{v.label}</span>
+               </div>
+ 
+               {/* Input Field */}
+@@ -108,24 +108,24 @@ export default function NurseAddVitals() {
+               </div>
+ 
+               {/* Interactive Action Buttons */}
+-              <div className="lg:col-span-2 flex items-center justify-end gap-3 text-lg opacity-60 group-hover:opacity-100 transition">
++              <div className="lg:col-span-2 flex items-center justify-end gap-3 text-[18px] opacity-60 group-hover:opacity-100 transition">
+                 <button
+                   title="View Current"
+-                  className="p-2 text-[#53B4E4] hover:bg-blue-50 rounded-lg transition"
++                  className="p-2 hover:bg-blue-50 transition rounded-[10px] text-[14px] font-medium"
+                   onClick={() => alert(`${v.label}: ${values[v.key] || 'No value entered'}`)}
+                 >
+                   ≡ƒæü∩╕Å
+                 </button>
+                 <button
+                   title="Edit Field"
+-                  className="p-2 text-orange-500 hover:bg-orange-50 rounded-lg transition"
++                  className="p-2 text-orange-500 hover:bg-orange-50 transition rounded-[10px] text-[14px] font-medium"
+                   onClick={() => focusInput(v.key)}
+                 >
+                   Γ£Ä
+                 </button>
+                 <button
+                   title="Clear Field"
+-                  className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition"
++                  className="p-2 text-red-500 hover:bg-red-50 transition rounded-[10px] text-[14px] font-medium"
+                   onClick={() => clearVital(v.key)}
+                 >
+                   ≡ƒùæ
+@@ -137,7 +137,7 @@ export default function NurseAddVitals() {
+ 
+         {/* Vital Notes Section */}
+         <div className="mt-10">
+-          <div className="text-sm font-bold text-gray-700 uppercase mb-3">Vital Notes</div>
++          <div className="text-[14px] font-bold text-gray-700 uppercase mb-3">Vital Notes</div>
+           <textarea
+             value={notes}
+             onChange={(e) => setNotes(e.target.value)}
+@@ -173,7 +173,7 @@ export default function NurseAddVitals() {
+             </button>
+             <button
+               onClick={onSubmit}
+-              className="flex-1 md:flex-none px-8 py-3 rounded-xl bg-[#53B4E4] text-white font-bold shadow-md hover:bg-[#3D56A9] active:scale-95 transition"
++              className="flex-1 md:flex-none px-8 py-3 bg-[#53B4E4] text-white shadow-md hover:bg-[#3D56A9] active:scale-95 transition rounded-[10px] text-[14px] font-medium"
+             >
+               Submit Vitals
+             </button>
+@@ -189,7 +189,7 @@ export default function NurseAddVitals() {
+ function Field({ label, children, className = "" }) {
+   return (
+     <div className={className}>
+-      <div className="text-xs font-bold mb-2 text-gray-500 uppercase tracking-wide">{label}</div>
++      <div className="text-[14px] font-bold mb-2 text-gray-500 uppercase tracking-wide">{label}</div>
+       {children}
+     </div>
+   );
+diff --git a/Frontend/src/features/nurse/pages/NurseAdmissions.jsx b/Frontend/src/features/nurse/pages/NurseAdmissions.jsx
+index 3ee51ea..63eedd7 100644
+--- a/Frontend/src/features/nurse/pages/NurseAdmissions.jsx
++++ b/Frontend/src/features/nurse/pages/NurseAdmissions.jsx
+@@ -128,13 +128,13 @@ export default function NurseAdmissions() {
+             <div className="flex justify-end gap-3 mt-8">
+               <button
+                 onClick={onCancel}
+-                className="px-6 py-2.5 rounded-xl border border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition"
++                className="px-6 py-2.5 border border-gray-300 text-gray-700 hover:bg-gray-50 transition rounded-[10px] text-[14px] font-medium"
+               >
+                 Cancel
+               </button>
+               <button
+                 onClick={onAdmit}
+-                className="px-6 py-2.5 rounded-xl bg-labBlue text-white font-semibold hover:bg-labBlueHover shadow-md transition"
++                className="px-6 py-2.5 bg-labBlue text-white hover:bg-labBlueHover shadow-md transition rounded-[10px] text-[14px] font-medium"
+               >
+                 Admit Patient
+               </button>
+@@ -151,7 +151,7 @@ export default function NurseAdmissions() {
+ function Field({ label, children }) {
+   return (
+     <div>
+-      <div className="text-sm font-semibold text-gray-700 mb-1.5">{label}</div>
++      <div className="text-[14px] font-semibold text-gray-700 mb-1.5">{label}</div>
+       {children}
+     </div>
+   );
+diff --git a/Frontend/src/features/nurse/pages/NurseBedWard.jsx b/Frontend/src/features/nurse/pages/NurseBedWard.jsx
+index 4fe9a72..25d9686 100644
+--- a/Frontend/src/features/nurse/pages/NurseBedWard.jsx
++++ b/Frontend/src/features/nurse/pages/NurseBedWard.jsx
+@@ -57,7 +57,7 @@ export default function NurseBedWard() {
+       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 mb-6">
+         <div className="flex flex-wrap items-end gap-6">
+           <div className="flex-1 min-w-[180px]">
+-            <div className="text-sm font-semibold text-gray-700 mb-1.5">Ward</div>
++            <div className="text-[14px] font-semibold text-gray-700 mb-1.5">Ward</div>
+             <select
+               value={wardFilter}
+               onChange={(e) => setWardFilter(e.target.value)}
+@@ -69,7 +69,7 @@ export default function NurseBedWard() {
+             </select>
+           </div>
+           <div className="flex-1 min-w-[180px]">
+-            <div className="text-sm font-semibold text-gray-700 mb-1.5">Status</div>
++            <div className="text-[14px] font-semibold text-gray-700 mb-1.5">Status</div>
+             <select
+               value={statusFilter}
+               onChange={(e) => setStatusFilter(e.target.value)}
+@@ -122,11 +122,11 @@ export default function NurseBedWard() {
+                   </div>
+                   <div>{b.patient || "ΓÇö"}</div>
+                   <div>{b.doctor || "ΓÇö"}</div>
+-                  <div className="text-sm">{b.admission || "ΓÇö"}</div>
++                  <div className="text-[14px]">{b.admission || "ΓÇö"}</div>
+                   <div className="text-center">
+                     <button
+                       onClick={() => openBed(b)}
+-                      className="bg-[#53B4E4] text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow-sm hover:bg-[#3D56A9] hover:shadow-md active:scale-95 transition-all duration-200"
++                      className="bg-[#53B4E4] text-white px-4 py-1.5 rounded-lg text-[14px] font-bold shadow-sm hover:bg-[#3D56A9] hover:shadow-md active:scale-95 transition-all duration-200"
+                     >
+                       View
+                     </button>
+@@ -163,15 +163,15 @@ export default function NurseBedWard() {
+               <div className="bg-blue-50/50 rounded-xl p-5 border border-blue-100">
+                 <div className="font-semibold text-blue-900 mb-3">Occupancy Details</div>
+                 <div className="space-y-2">
+-                  <div className="text-sm flex justify-between">
++                  <div className="text-[14px] flex justify-between">
+                     <span className="text-gray-500">Patient</span>
+                     <b className="text-gray-900">{selected.patient}</b>
+                   </div>
+-                  <div className="text-sm flex justify-between">
++                  <div className="text-[14px] flex justify-between">
+                     <span className="text-gray-500">Doctor</span>
+                     <b className="text-gray-900">{selected.doctor}</b>
+                   </div>
+-                  <div className="text-sm flex justify-between">
++                  <div className="text-[14px] flex justify-between">
+                     <span className="text-gray-500">Admission</span>
+                     <b className="text-gray-900">{selected.admission}</b>
+                   </div>
+@@ -180,7 +180,7 @@ export default function NurseBedWard() {
+             ) : (
+               <div className="bg-gray-50 rounded-xl p-6 text-center">
+                 <div className="text-gray-400 text-4xl mb-2">≡ƒ¢Å∩╕Å</div>
+-                <div className="text-sm text-gray-500 font-medium">No patient is currently assigned to this bed.</div>
++                <div className="text-[14px] text-gray-500 font-medium">No patient is currently assigned to this bed.</div>
+               </div>
+             )}
+ 
+@@ -215,7 +215,7 @@ export default function NurseBedWard() {
+             </div>
+ 
+             <div className="flex justify-end pt-4 border-t border-gray-200">
+-              <button className="px-6 py-2.5 rounded-xl bg-labBlue text-white font-medium hover:bg-labBlueHover transition shadow-md" onClick={() => setOpen(false)}>
++              <button className="px-6 py-2.5 bg-labBlue text-white hover:bg-labBlueHover transition shadow-md rounded-[10px] text-[14px] font-medium" onClick={() => setOpen(false)}>
+                 Done
+               </button>
+             </div>
+diff --git a/Frontend/src/features/nurse/pages/NurseDailyNotes.jsx b/Frontend/src/features/nurse/pages/NurseDailyNotes.jsx
+index f9ad7a1..a5f9e14 100644
+--- a/Frontend/src/features/nurse/pages/NurseDailyNotes.jsx
++++ b/Frontend/src/features/nurse/pages/NurseDailyNotes.jsx
+@@ -90,7 +90,7 @@ export default function NurseDailyNotes() {
+     <NurseLayout title="Daily Nursing Notes">
+       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 mb-8">
+         <div className="flex items-center gap-4 mb-4">
+-          <label className="font-semibold text-sm text-gray-700">Shift <span className="text-red-500">*</span></label>
++          <label className="font-semibold text-[14px] text-gray-700">Shift <span className="text-red-500">*</span></label>
+           <select
+             value={shift}
+             onChange={(e) => setShift(e.target.value)}
+@@ -110,27 +110,27 @@ export default function NurseDailyNotes() {
+             {/* Bold / Italic / Underline */}
+             <div className="flex gap-4 border-r border-gray-300 pr-4">
+               <button onClick={() => applyStyle('bold')} className="font-bold hover:text-[#53B4E4] transition">B</button>
+-              <button onClick={() => applyStyle('italic')} className="italic font-serif hover:text-[#53B4E4] transition text-lg">I</button>
++              <button onClick={() => applyStyle('italic')} className="italic font-serif hover:text-[#53B4E4] transition text-[18px]">I</button>
+               <button onClick={() => applyStyle('underline')} className="underline hover:text-[#53B4E4] transition">U</button>
+             </div>
+ 
+             {/* Alignment */}
+             <div className="flex gap-4 border-r border-gray-300 pr-4">
+-              <button onClick={() => applyStyle('justifyLeft')} className="hover:text-[#53B4E4] transition text-sm font-medium" title="Align Left">Γ¼à Left</button>
+-              <button onClick={() => applyStyle('justifyCenter')} className="hover:text-[#53B4E4] transition text-sm font-medium" title="Align Center">Γ¼¢ Center</button>
+-              <button onClick={() => applyStyle('justifyRight')} className="hover:text-[#53B4E4] transition text-sm font-medium" title="Align Right">Γ₧í Right</button>
++              <button onClick={() => applyStyle('justifyLeft')} className="hover:text-[#53B4E4] transition text-[14px] font-medium" title="Align Left">Γ¼à Left</button>
++              <button onClick={() => applyStyle('justifyCenter')} className="hover:text-[#53B4E4] transition text-[14px] font-medium" title="Align Center">Γ¼¢ Center</button>
++              <button onClick={() => applyStyle('justifyRight')} className="hover:text-[#53B4E4] transition text-[14px] font-medium" title="Align Right">Γ₧í Right</button>
+             </div>
+ 
+             {/* Lists */}
+             <div className="flex gap-4 border-r border-gray-300 pr-4">
+-              <button onClick={() => applyStyle('insertUnorderedList')} className="hover:text-[#53B4E4] transition text-sm font-medium" title="Bullet List">ΓÇó List</button>
+-              <button onClick={() => applyStyle('insertOrderedList')} className="hover:text-[#53B4E4] transition text-sm font-medium" title="Number List">1. List</button>
++              <button onClick={() => applyStyle('insertUnorderedList')} className="hover:text-[#53B4E4] transition text-[14px] font-medium" title="Bullet List">ΓÇó List</button>
++              <button onClick={() => applyStyle('insertOrderedList')} className="hover:text-[#53B4E4] transition text-[14px] font-medium" title="Number List">1. List</button>
+             </div>
+ 
+             {/* Image & File */}
+             <div className="flex gap-4">
+-              <button onClick={() => imageInputRef.current.click()} className="flex items-center gap-1 hover:text-[#53B4E4] text-sm font-medium" title="Insert Image">≡ƒû╝∩╕Å Image</button>
+-              <button onClick={() => fileInputRef.current.click()} className="flex items-center gap-1 hover:text-[#53B4E4] text-sm font-medium" title="Attach File">≡ƒôÄ File</button>
++              <button onClick={() => imageInputRef.current.click()} className="flex items-center gap-1 hover:text-[#53B4E4] text-[14px] font-medium" title="Insert Image">≡ƒû╝∩╕Å Image</button>
++              <button onClick={() => fileInputRef.current.click()} className="flex items-center gap-1 hover:text-[#53B4E4] text-[14px] font-medium" title="Attach File">≡ƒôÄ File</button>
+             </div>
+           </div>
+ 
+@@ -149,7 +149,7 @@ export default function NurseDailyNotes() {
+           <div className="p-4 border-t border-gray-200 bg-gray-50 flex justify-end">
+             <button
+               onClick={handleSave}
+-              className="bg-[#53B4E4] text-white px-8 py-2.5 rounded-xl font-bold shadow-md hover:bg-[#3D56A9] active:scale-95 transition"
++              className="bg-[#53B4E4] text-white px-8 py-2.5 shadow-md hover:bg-[#3D56A9] active:scale-95 transition rounded-[10px] text-[14px] font-medium"
+             >
+               Save Note
+             </button>
+@@ -175,7 +175,7 @@ export default function NurseDailyNotes() {
+               <div>{item.pid}</div>
+               <div>{item.ward}</div>
+               <div>{item.nurse}</div>
+-              <div><span className="bg-gray-100 px-2 py-0.5 rounded text-xs border border-gray-200">{item.shift}</span></div>
++              <div><span className="bg-gray-100 px-2 py-0.5 rounded text-[14px] border border-gray-200">{item.shift}</span></div>
+               <div
+                 className="font-bold cursor-pointer hover:underline truncate hover:text-[#53B4E4]"
+                 onClick={() => setViewModal({ open: true, content: item.fullNote })}
+@@ -193,11 +193,11 @@ export default function NurseDailyNotes() {
+         title="Nursing Note Content"
+         onClose={() => setViewModal({ open: false, content: "" })}
+       >
+-        <div className="p-6 text-gray-800 leading-loose text-base border-b border-gray-200" dangerouslySetInnerHTML={{ __html: viewModal.content }}>
++        <div className="p-6 text-gray-800 leading-loose text-[16px] border-b border-gray-200" dangerouslySetInnerHTML={{ __html: viewModal.content }}>
+         </div>
+         <div className="p-4 flex justify-end bg-gray-50 rounded-b-xl">
+           <button
+-            className="px-6 py-2 bg-[#53B4E4] text-white rounded-xl font-bold shadow hover:bg-[#3D56A9] transition"
++            className="px-6 py-2 bg-[#53B4E4] text-white shadow hover:bg-[#3D56A9] transition rounded-[10px] text-[14px] font-medium"
+             onClick={() => setViewModal({ open: false, content: "" })}
+           >
+             Close View
+diff --git a/Frontend/src/features/nurse/pages/NurseDashboard.jsx b/Frontend/src/features/nurse/pages/NurseDashboard.jsx
+index d615254..fe765a2 100644
+--- a/Frontend/src/features/nurse/pages/NurseDashboard.jsx
++++ b/Frontend/src/features/nurse/pages/NurseDashboard.jsx
+@@ -68,7 +68,7 @@ export default function NurseDashboard() {
+                 <p className="text-[15px] font-bold text-gray-800">
+                   {calendarMonth.toLocaleString('default', { month: 'long' })} {calendarMonth.getFullYear()}
+                 </p>
+-                <span className="text-gray-400 text-xs ml-1 cursor-pointer hover:text-blue-500">Change</span>
++                <span className="text-gray-400 text-[14px] ml-1 cursor-pointer hover:text-blue-500">Change</span>
+               </div>
+               <div className="flex items-center gap-3 text-[#2aa7ff]">
+                 <button onClick={() => changeMonth(-1)} className="p-1 hover:bg-blue-50 rounded-full transition">
+diff --git a/Frontend/src/features/nurse/pages/NurseEditAppointment.jsx b/Frontend/src/features/nurse/pages/NurseEditAppointment.jsx
+index 86524a6..44f6779 100644
+--- a/Frontend/src/features/nurse/pages/NurseEditAppointment.jsx
++++ b/Frontend/src/features/nurse/pages/NurseEditAppointment.jsx
+@@ -46,7 +46,7 @@ export default function NurseEditAppointment() {
+     return (
+         <NurseLayout title="Edit Appointment">
+             <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-8 max-w-2xl mx-auto">
+-                <h2 className="text-lg font-bold text-gray-800 mb-6 border-b pb-4">
++                <h2 className="text-[18px] font-bold text-gray-800 mb-6 border-b pb-4">
+                     Edit Appointment Details ΓÇö <span className="text-labBlue">#{id}</span>
+                 </h2>
+ 
+@@ -54,13 +54,13 @@ export default function NurseEditAppointment() {
+                     {/* Read Only Fields */}
+                     <div className="grid grid-cols-2 gap-6">
+                         <div>
+-                            <label className="block text-xs font-bold text-gray-500 uppercase tracking-widest mb-2">Patient Name</label>
++                            <label className="block text-[14px] font-bold text-gray-500 uppercase tracking-widest mb-2">Patient Name</label>
+                             <div className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-gray-700 font-medium cursor-not-allowed">
+                                 {formData.patientName}
+                             </div>
+                         </div>
+                         <div>
+-                            <label className="block text-xs font-bold text-gray-500 uppercase tracking-widest mb-2">Patient ID</label>
++                            <label className="block text-[14px] font-bold text-gray-500 uppercase tracking-widest mb-2">Patient ID</label>
+                             <div className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-gray-700 font-medium cursor-not-allowed">
+                                 {formData.patientId}
+                             </div>
+@@ -69,7 +69,7 @@ export default function NurseEditAppointment() {
+ 
+                     {/* Editable Fields */}
+                     <div>
+-                        <label className="block text-sm font-semibold text-gray-700 mb-2">Assigned Doctor</label>
++                        <label className="block text-[14px] font-semibold text-gray-700 mb-2">Assigned Doctor</label>
+                         <select
+                             name="doctor"
+                             value={formData.doctor}
+@@ -84,7 +84,7 @@ export default function NurseEditAppointment() {
+ 
+                     <div className="grid grid-cols-2 gap-6">
+                         <div>
+-                            <label className="block text-sm font-semibold text-gray-700 mb-2">Date</label>
++                            <label className="block text-[14px] font-semibold text-gray-700 mb-2">Date</label>
+                             <input
+                                 type="date"
+                                 name="date"
+@@ -94,7 +94,7 @@ export default function NurseEditAppointment() {
+                             />
+                         </div>
+                         <div>
+-                            <label className="block text-sm font-semibold text-gray-700 mb-2">Time</label>
++                            <label className="block text-[14px] font-semibold text-gray-700 mb-2">Time</label>
+                             <input
+                                 type="time"
+                                 name="time"
+@@ -106,7 +106,7 @@ export default function NurseEditAppointment() {
+                     </div>
+ 
+                     <div>
+-                        <label className="block text-sm font-semibold text-gray-700 mb-2">Status</label>
++                        <label className="block text-[14px] font-semibold text-gray-700 mb-2">Status</label>
+                         <select
+                             name="status"
+                             value={formData.status}
+@@ -122,7 +122,7 @@ export default function NurseEditAppointment() {
+                     </div>
+ 
+                     <div>
+-                        <label className="block text-sm font-semibold text-gray-700 mb-2">Clinical Notes (Optional)</label>
++                        <label className="block text-[14px] font-semibold text-gray-700 mb-2">Clinical Notes (Optional)</label>
+                         <textarea
+                             name="notes"
+                             rows={4}
+@@ -143,7 +143,7 @@ export default function NurseEditAppointment() {
+                         </button>
+                         <button
+                             type="submit"
+-                            className="px-8 py-2.5 rounded-xl bg-labBlue text-white font-bold shadow-md hover:bg-labBlueHover active:scale-95 transition"
++                            className="px-8 py-2.5 bg-labBlue text-white shadow-md hover:bg-labBlueHover active:scale-95 transition rounded-[10px] text-[14px] font-medium"
+                         >
+                             Save Changes
+                         </button>
+diff --git a/Frontend/src/features/nurse/pages/NurseEmergencyBeds.jsx b/Frontend/src/features/nurse/pages/NurseEmergencyBeds.jsx
+index dd14c93..70fe772 100644
+--- a/Frontend/src/features/nurse/pages/NurseEmergencyBeds.jsx
++++ b/Frontend/src/features/nurse/pages/NurseEmergencyBeds.jsx
+@@ -77,7 +77,7 @@ export default function NurseEmergencyBeds() {
+                 {card.value}
+               </div>
+               <div className="text-left">
+-                <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">{card.label}</p>
++                <p className="text-[14px] font-medium text-gray-500 uppercase tracking-wide">{card.label}</p>
+               </div>
+             </button>
+           ))}
+@@ -90,7 +90,7 @@ export default function NurseEmergencyBeds() {
+           <div className="font-[Poppins] font-semibold text-[16px] text-gray-800">
+             {activeFilter === "all" ? "All Emergency Beds" : `Filtered: ${activeFilter}`}
+           </div>
+-          <span className="text-xs text-gray-400 font-medium bg-gray-100 px-3 py-1 rounded-full">
++          <span className="text-[14px] text-gray-400 font-medium bg-gray-100 px-3 py-1 rounded-full">
+             {filteredBeds.length} beds
+           </span>
+         </div>
+@@ -124,24 +124,24 @@ export default function NurseEmergencyBeds() {
+         {selectedBed && (
+           <div className="space-y-5">
+             <div className="flex items-center justify-between pb-4 border-b border-gray-200">
+-              <span className="text-sm font-medium text-gray-500">Current Status</span>
++              <span className="text-[14px] font-medium text-gray-500">Current Status</span>
+               <span className={statusPillClass(selectedBed.status)}>{selectedBed.status}</span>
+             </div>
+ 
+             {selectedBed.patient && (
+               <div className="bg-gray-50 rounded-xl p-4 space-y-2 border border-gray-100">
+-                <div className="text-sm flex justify-between"><span className="text-gray-500">Patient</span><b className="text-gray-900">{selectedBed.patient}</b></div>
+-                <div className="text-sm flex justify-between"><span className="text-gray-500">Nurse</span><b className="text-gray-900">{selectedBed.nurse}</b></div>
+-                <div className="text-sm flex justify-between"><span className="text-gray-500">Admission</span><b className="text-gray-900">{selectedBed.admission}</b></div>
++                <div className="text-[14px] flex justify-between"><span className="text-gray-500">Patient</span><b className="text-gray-900">{selectedBed.patient}</b></div>
++                <div className="text-[14px] flex justify-between"><span className="text-gray-500">Nurse</span><b className="text-gray-900">{selectedBed.nurse}</b></div>
++                <div className="text-[14px] flex justify-between"><span className="text-gray-500">Admission</span><b className="text-gray-900">{selectedBed.admission}</b></div>
+               </div>
+             )}
+ 
+             <div>
+-              <div className="font-semibold text-gray-800 mb-3 text-sm">Update Status</div>
++              <div className="font-semibold text-gray-800 mb-3 text-[14px]">Update Status</div>
+               <div className="grid grid-cols-3 gap-3">
+-                <button onClick={() => updateBedStatus(selectedBed.id, "occupied")} className="bg-red-50 text-red-600 border border-red-200 py-2.5 rounded-xl text-xs font-bold hover:bg-red-100 active:scale-95 transition">Occupied</button>
+-                <button onClick={() => updateBedStatus(selectedBed.id, "available")} className="bg-green-50 text-green-600 border border-green-200 py-2.5 rounded-xl text-xs font-bold hover:bg-green-100 active:scale-95 transition">Available</button>
+-                <button onClick={() => updateBedStatus(selectedBed.id, "cleaning")} className="bg-orange-50 text-orange-600 border border-orange-200 py-2.5 rounded-xl text-xs font-bold hover:bg-orange-100 active:scale-95 transition">Cleaning</button>
++                <button onClick={() => updateBedStatus(selectedBed.id, "occupied")} className="bg-red-50 text-red-600 border border-red-200 py-2.5 rounded-xl text-[14px] font-bold hover:bg-red-100 active:scale-95 transition">Occupied</button>
++                <button onClick={() => updateBedStatus(selectedBed.id, "available")} className="bg-green-50 text-green-600 border border-green-200 py-2.5 rounded-xl text-[14px] font-bold hover:bg-green-100 active:scale-95 transition">Available</button>
++                <button onClick={() => updateBedStatus(selectedBed.id, "cleaning")} className="bg-orange-50 text-orange-600 border border-orange-200 py-2.5 rounded-xl text-[14px] font-bold hover:bg-orange-100 active:scale-95 transition">Cleaning</button>
+               </div>
+             </div>
+           </div>
+diff --git a/Frontend/src/features/nurse/pages/NurseInventory.jsx b/Frontend/src/features/nurse/pages/NurseInventory.jsx
+index 48922ca..cd7a5e6 100644
+--- a/Frontend/src/features/nurse/pages/NurseInventory.jsx
++++ b/Frontend/src/features/nurse/pages/NurseInventory.jsx
+@@ -117,24 +117,24 @@ export default function NurseInventory() {
+ 
+       {/* New Request Form */}
+       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-8">
+-        <h3 className="text-lg font-bold mb-6 text-gray-800">New Request</h3>
++        <h3 className="text-[18px] font-bold mb-6 text-gray-800">New Request</h3>
+         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+           <div className="space-y-2">
+-            <label className="text-sm font-semibold text-gray-700">Medicine Name</label>
++            <label className="text-[14px] font-semibold text-gray-700">Medicine Name</label>
+             <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} className="w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 outline-none focus:ring-2 focus:ring-labBlue focus:border-transparent transition shadow-sm" placeholder="Enter Name" />
+           </div>
+           <div className="space-y-2">
+-            <label className="text-sm font-semibold text-gray-700">Medicine ID</label>
++            <label className="text-[14px] font-semibold text-gray-700">Medicine ID</label>
+             <input value={form.id} onChange={e => setForm({ ...form, id: e.target.value })} className="w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 outline-none focus:ring-2 focus:ring-labBlue focus:border-transparent transition shadow-sm" placeholder="Enter ID" />
+           </div>
+           <div className="space-y-2">
+-            <label className="text-sm font-semibold text-gray-700">Quantity</label>
++            <label className="text-[14px] font-semibold text-gray-700">Quantity</label>
+             <input type="number" value={form.qty} onChange={e => setForm({ ...form, qty: e.target.value })} className="w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 outline-none focus:ring-2 focus:ring-labBlue focus:border-transparent transition shadow-sm" placeholder="Qty" />
+           </div>
+         </div>
+         <div className="flex justify-end mt-8 gap-4">
+           <button onClick={() => setForm({ name: "", id: "", qty: "" })} className="px-8 py-2.5 rounded-xl border border-gray-300 font-semibold text-gray-600 hover:bg-gray-50 transition">Cancel</button>
+-          <button onClick={handleSubmit} className="px-8 py-2.5 rounded-xl bg-labBlue text-white font-bold shadow-md hover:bg-labBlueHover active:scale-95 transition">Submit Request</button>
++          <button onClick={handleSubmit} className="px-8 py-2.5 bg-labBlue text-white shadow-md hover:bg-labBlueHover active:scale-95 transition rounded-[10px] text-[14px] font-medium">Submit Request</button>
+         </div>
+       </div>
+ 
+@@ -143,20 +143,20 @@ export default function NurseInventory() {
+         {modal.item && (
+           <div className="space-y-6 pt-2">
+             <div>
+-              <label className="text-xs font-bold text-gray-400 uppercase tracking-wide block mb-1">MEDICINE NAME</label>
++              <label className="text-[14px] font-bold text-gray-400 uppercase tracking-wide block mb-1">MEDICINE NAME</label>
+               {modal.type === "edit" ?
+                 <input value={modal.item.name} onChange={e => setModal({ ...modal, item: { ...modal.item, name: e.target.value } })} className="w-full p-2.5 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-labBlue" />
+-                : <p className="text-lg font-semibold text-gray-800">{modal.item.name}</p>}
++                : <p className="text-[18px] font-semibold text-gray-800">{modal.item.name}</p>}
+             </div>
+             <div>
+-              <label className="text-xs font-bold text-gray-400 uppercase tracking-wide block mb-1">QUANTITY</label>
++              <label className="text-[14px] font-bold text-gray-400 uppercase tracking-wide block mb-1">QUANTITY</label>
+               {modal.type === "edit" ?
+                 <input type="number" value={modal.item.qty} onChange={e => setModal({ ...modal, item: { ...modal.item, qty: e.target.value } })} className="w-full p-2.5 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-labBlue" />
+-                : <p className="text-lg font-semibold text-gray-800">{modal.item.qty}</p>}
++                : <p className="text-[18px] font-semibold text-gray-800">{modal.item.qty}</p>}
+             </div>
+             <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-gray-200">
+               <button onClick={() => setModal({ open: false, type: "view", item: null })} className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition">Close</button>
+-              {modal.type === "edit" && <button onClick={saveEdit} className="px-6 py-2 bg-labBlue text-white rounded-lg font-bold hover:bg-labBlueHover shadow-sm transition">Save Changes</button>}
++              {modal.type === "edit" && <button onClick={saveEdit} className="px-6 py-2 bg-labBlue text-white hover:bg-labBlueHover shadow-sm transition rounded-[10px] text-[14px] font-medium">Save Changes</button>}
+             </div>
+           </div>
+         )}
+diff --git a/Frontend/src/features/nurse/pages/NurseNotifications.jsx b/Frontend/src/features/nurse/pages/NurseNotifications.jsx
+index 535f8a5..c4a0085 100644
+--- a/Frontend/src/features/nurse/pages/NurseNotifications.jsx
++++ b/Frontend/src/features/nurse/pages/NurseNotifications.jsx
+@@ -52,7 +52,7 @@ export default function NurseNotifications() {
+               <div className={`w-10 h-10 rounded-lg ${card.bg} ${card.color} flex items-center justify-center text-lg font-bold`}>
+                 {card.value}
+               </div>
+-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">{card.label}</p>
++              <p className="text-[14px] font-medium text-gray-500 uppercase tracking-wide">{card.label}</p>
+             </button>
+           ))}
+         </div>
+@@ -87,7 +87,7 @@ export default function NurseNotifications() {
+                   <div className={`text-sm leading-relaxed truncate ${note.isRead ? "" : "font-medium text-gray-700"}`}>
+                     {note.detail}
+                   </div>
+-                  <div className="text-xs text-gray-400 font-medium">{note.time}</div>
++                  <div className="text-[14px] text-gray-400 font-medium">{note.time}</div>
+                   <div className="text-center">
+                     {note.isRead ? (
+                       <span className="px-3 py-1 rounded-full text-[12px] font-medium bg-gray-100 text-gray-500">Read</span>
+diff --git a/Frontend/src/features/nurse/pages/NursePatientTransfer.jsx b/Frontend/src/features/nurse/pages/NursePatientTransfer.jsx
+index 72f1945..7889cc3 100644
+--- a/Frontend/src/features/nurse/pages/NursePatientTransfer.jsx
++++ b/Frontend/src/features/nurse/pages/NursePatientTransfer.jsx
+@@ -69,7 +69,7 @@ export default function NursePatientTransfer() {
+   return (
+     <NurseLayout title="Patient Transfer">
+       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-8 max-w-5xl mx-auto">
+-        <h3 className="text-xl font-bold mb-8 text-gray-800 border-b pb-4">Transfer Request Form</h3>
++        <h3 className="text-[18px] font-bold mb-8 text-gray-800 border-b pb-4">Transfer Request Form</h3>
+ 
+         {/* Patient ID Input */}
+         <div className="mb-8">
+@@ -79,14 +79,14 @@ export default function NursePatientTransfer() {
+               value={patientId}
+               onChange={(e) => handleIdChange(e.target.value)}
+               placeholder="Type patient ID (e.g. HMS-18, HMS-12, HMS-9)..."
+-              className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none focus:ring-2 focus:ring-labBlue focus:border-transparent transition shadow-sm text-lg font-semibold"
++              className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none focus:ring-2 focus:ring-labBlue focus:border-transparent transition shadow-sm text-[18px] font-semibold"
+             />
+           </Field>
+           {patientId && !matched && (
+-            <p className="text-sm text-[#D73F3F] mt-2 font-medium">ΓÜá No patient found with ID "{patientId.toUpperCase()}"</p>
++            <p className="text-[14px] text-[#D73F3F] mt-2 font-medium">ΓÜá No patient found with ID "{patientId.toUpperCase()}"</p>
+           )}
+           {matched && (
+-            <p className="text-sm text-[#2EB67D] mt-2 font-medium">Γ£ô Patient found: {matched.name}</p>
++            <p className="text-[14px] text-[#2EB67D] mt-2 font-medium">Γ£ô Patient found: {matched.name}</p>
+           )}
+         </div>
+ 
+@@ -95,7 +95,7 @@ export default function NursePatientTransfer() {
+           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
+             {/* LEFT SIDE: Current Status (auto-filled, read-only) */}
+             <div className="lg:col-span-6 space-y-5">
+-              <h4 className="text-sm font-bold text-gray-500 uppercase tracking-widest mb-3">Current Status</h4>
++              <h4 className="text-[14px] font-bold text-gray-500 uppercase tracking-widest mb-3">Current Status</h4>
+ 
+               <Field label="Patient Name">
+                 <ReadOnlyInput value={matched.name} />
+@@ -120,7 +120,7 @@ export default function NursePatientTransfer() {
+                       onChange={(e) => setDoctorApproved(e.target.checked)}
+                       className="w-5 h-5 accent-labBlue rounded cursor-pointer"
+                     />
+-                    <span className="text-sm font-semibold text-gray-700 group-hover:text-labBlue transition">Doctor Approval Confirmed</span>
++                    <span className="text-[14px] font-semibold text-gray-700 group-hover:text-labBlue transition">Doctor Approval Confirmed</span>
+                   </label>
+                 </div>
+               </Field>
+@@ -128,7 +128,7 @@ export default function NursePatientTransfer() {
+ 
+             {/* RIGHT SIDE: Transfer Targets */}
+             <div className="lg:col-span-6 space-y-5">
+-              <h4 className="text-sm font-bold text-gray-500 uppercase tracking-widest mb-3">Transfer Details</h4>
++              <h4 className="text-[14px] font-bold text-gray-500 uppercase tracking-widest mb-3">Transfer Details</h4>
+ 
+               <div className="grid grid-cols-2 gap-4">
+                 <Field label="Transfer Ward">
+@@ -169,7 +169,7 @@ export default function NursePatientTransfer() {
+ 
+               {/* Success message */}
+               {successMsg && (
+-                <div className="bg-green-50 border border-green-200 rounded-xl p-4 text-sm font-semibold text-[#2EB67D]">
++                <div className="bg-green-50 border border-green-200 rounded-xl p-4 text-[14px] font-semibold text-[#2EB67D]">
+                   {successMsg}
+                 </div>
+               )}
+@@ -177,13 +177,13 @@ export default function NursePatientTransfer() {
+               <div className="flex justify-end gap-4 pt-6 border-t border-gray-200 mt-4">
+                 <button
+                   onClick={handleReset}
+-                  className="px-8 py-3 rounded-xl border border-gray-300 hover:bg-gray-50 font-semibold text-gray-600 transition"
++                  className="px-8 py-3 border border-gray-300 hover:bg-gray-50 text-gray-600 transition rounded-[10px] text-[14px] font-medium"
+                 >
+                   Cancel
+                 </button>
+                 <button
+                   onClick={handleTransfer}
+-                  className="px-8 py-3 rounded-xl bg-labBlue text-white font-bold shadow-md hover:bg-labBlueHover active:scale-95 transition"
++                  className="px-8 py-3 bg-labBlue text-white shadow-md hover:bg-labBlueHover active:scale-95 transition rounded-[10px] text-[14px] font-medium"
+                 >
+                   Confirm Transfer
+                 </button>
+@@ -200,7 +200,7 @@ export default function NursePatientTransfer() {
+ function Field({ label, children }) {
+   return (
+     <div className="w-full">
+-      <div className="text-xs font-bold mb-2 text-gray-700 uppercase">{label}</div>
++      <div className="text-[14px] font-bold mb-2 text-gray-700 uppercase">{label}</div>
+       {children}
+     </div>
+   );
+diff --git a/Frontend/src/features/nurse/pages/NursePatients.jsx b/Frontend/src/features/nurse/pages/NursePatients.jsx
+index 6a4fbc8..a4ea877 100644
+--- a/Frontend/src/features/nurse/pages/NursePatients.jsx
++++ b/Frontend/src/features/nurse/pages/NursePatients.jsx
+@@ -45,7 +45,7 @@ export default function NursePatients() {
+       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 mb-6">
+         <div className="flex flex-wrap items-end gap-6">
+           <div className="flex-1 min-w-[220px]">
+-            <div className="text-sm font-semibold text-gray-700 mb-1.5">Search</div>
++            <div className="text-[14px] font-semibold text-gray-700 mb-1.5">Search</div>
+             <input
+               type="text"
+               placeholder="Search by name or ID..."
+@@ -55,7 +55,7 @@ export default function NursePatients() {
+             />
+           </div>
+           <div className="flex-1 min-w-[180px]">
+-            <div className="text-sm font-semibold text-gray-700 mb-1.5">Status</div>
++            <div className="text-[14px] font-semibold text-gray-700 mb-1.5">Status</div>
+             <select
+               value={filterStatus}
+               onChange={(e) => setFilterStatus(e.target.value)}
+@@ -105,9 +105,9 @@ export default function NursePatients() {
+                   <div className="font-semibold">{p.id}</div>
+                   <div>{p.name}</div>
+                   <div>{p.age}</div>
+-                  <div className="text-sm">{p.gender}</div>
+-                  <div className="text-sm truncate" title={p.diagnosis}>{p.diagnosis}</div>
+-                  <div className="text-sm">
++                  <div className="text-[14px]">{p.gender}</div>
++                  <div className="text-[14px] truncate" title={p.diagnosis}>{p.diagnosis}</div>
++                  <div className="text-[14px]">
+                     <span className="bg-gray-100 px-2 py-0.5 rounded border border-gray-200">{p.room}-{p.bed}</span>
+                   </div>
+ 
+@@ -134,7 +134,7 @@ export default function NursePatients() {
+                                 changeStatus(p.id, s);
+                                 setOpenDropdownId(null);
+                               }}
+-                              className="px-4 py-2.5 text-xs font-medium text-left hover:bg-gray-50 text-gray-700 transition flex items-center gap-2"
++                              className="px-4 py-2.5 text-[14px] font-medium text-left hover:bg-gray-50 text-gray-700 transition flex items-center gap-2"
+                             >
+                               <span className={`w-2 h-2 rounded-full ${statusPillClass(s)}`}></span>
+                               {s}
+@@ -145,15 +145,15 @@ export default function NursePatients() {
+                     )}
+                   </div>
+ 
+-                  <div className="text-center text-sm font-medium">{p.vitals.hr}</div>
+-                  <div className="text-center text-sm font-medium">{p.vitals.bp}</div>
+-                  <div className="text-center text-sm font-medium">{p.vitals.spo2}</div>
++                  <div className="text-center text-[14px] font-medium">{p.vitals.hr}</div>
++                  <div className="text-center text-[14px] font-medium">{p.vitals.bp}</div>
++                  <div className="text-center text-[14px] font-medium">{p.vitals.spo2}</div>
+ 
+                   {/* DETAILS BUTTON */}
+                   <div className="text-center">
+                     <button
+                       onClick={() => setDetailModal({ open: true, patient: p })}
+-                      className="bg-[#53B4E4] text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow-sm hover:bg-[#3D56A9] hover:shadow-md active:scale-95 transition-all duration-200"
++                      className="bg-[#53B4E4] text-white px-4 py-1.5 rounded-lg text-[14px] font-bold shadow-sm hover:bg-[#3D56A9] hover:shadow-md active:scale-95 transition-all duration-200"
+                     >
+                       Details
+                     </button>
+@@ -184,8 +184,8 @@ export default function NursePatients() {
+               {/* Patient Info */}
+               <div className="flex items-center justify-between pb-4 border-b border-gray-200">
+                 <div>
+-                  <div className="font-bold text-gray-900 text-lg">{p.name}</div>
+-                  <div className="text-sm text-gray-500">{p.age} yrs ΓÇó {p.gender}</div>
++                  <div className="font-bold text-gray-900 text-[18px]">{p.name}</div>
++                  <div className="text-[14px] text-gray-500">{p.age} yrs ΓÇó {p.gender}</div>
+                 </div>
+                 <span className={`px-3 py-1 rounded-full text-[12px] font-medium text-white ${statusPillClass(p.status)}`}>
+                   {p.status}
+@@ -194,15 +194,15 @@ export default function NursePatients() {
+ 
+               {/* Details Grid */}
+               <div className="bg-gray-50 rounded-xl p-4 space-y-3 border border-gray-100">
+-                <div className="text-sm flex justify-between">
++                <div className="text-[14px] flex justify-between">
+                   <span className="text-gray-500">Patient ID</span>
+                   <b className="text-gray-900">{p.id}</b>
+                 </div>
+-                <div className="text-sm flex justify-between">
++                <div className="text-[14px] flex justify-between">
+                   <span className="text-gray-500">Diagnosis</span>
+                   <b className="text-gray-900">{p.diagnosis}</b>
+                 </div>
+-                <div className="text-sm flex justify-between">
++                <div className="text-[14px] flex justify-between">
+                   <span className="text-gray-500">Room / Bed</span>
+                   <b className="text-gray-900">Room {p.room} - Bed {p.bed}</b>
+                 </div>
+@@ -210,26 +210,26 @@ export default function NursePatients() {
+ 
+               {/* Vitals */}
+               <div>
+-                <div className="font-semibold text-gray-800 mb-3 text-sm">Current Vitals</div>
++                <div className="font-semibold text-gray-800 mb-3 text-[14px]">Current Vitals</div>
+                 <div className="grid grid-cols-3 gap-3">
+                   <div className="bg-red-50 rounded-xl p-3 text-center border border-red-100">
+-                    <div className="text-xs font-bold text-red-500 mb-1">Heart Rate</div>
+-                    <div className="text-lg font-bold text-gray-900">{p.vitals.hr}</div>
++                    <div className="text-[14px] font-bold text-red-500 mb-1">Heart Rate</div>
++                    <div className="text-[18px] font-bold text-gray-900">{p.vitals.hr}</div>
+                   </div>
+                   <div className="bg-blue-50 rounded-xl p-3 text-center border border-blue-100">
+-                    <div className="text-xs font-bold text-blue-500 mb-1">Blood Pressure</div>
+-                    <div className="text-lg font-bold text-gray-900">{p.vitals.bp}</div>
++                    <div className="text-[14px] font-bold text-blue-500 mb-1">Blood Pressure</div>
++                    <div className="text-[18px] font-bold text-gray-900">{p.vitals.bp}</div>
+                   </div>
+                   <div className="bg-cyan-50 rounded-xl p-3 text-center border border-cyan-100">
+-                    <div className="text-xs font-bold text-cyan-500 mb-1">SpO2</div>
+-                    <div className="text-lg font-bold text-gray-900">{p.vitals.spo2}</div>
++                    <div className="text-[14px] font-bold text-cyan-500 mb-1">SpO2</div>
++                    <div className="text-[18px] font-bold text-gray-900">{p.vitals.spo2}</div>
+                   </div>
+                 </div>
+               </div>
+ 
+               <div className="flex justify-end pt-4 border-t border-gray-200">
+                 <button
+-                  className="px-6 py-2.5 rounded-xl bg-labBlue text-white font-medium hover:bg-labBlueHover transition shadow-md"
++                  className="px-6 py-2.5 bg-labBlue text-white hover:bg-labBlueHover transition shadow-md rounded-[10px] text-[14px] font-medium"
+                   onClick={() => setDetailModal({ open: false, patient: null })}
+                 >
+                   Close
+diff --git a/Frontend/src/features/nurse/pages/NurseSettings.jsx b/Frontend/src/features/nurse/pages/NurseSettings.jsx
+index 84233d3..0764dc4 100644
+--- a/Frontend/src/features/nurse/pages/NurseSettings.jsx
++++ b/Frontend/src/features/nurse/pages/NurseSettings.jsx
+@@ -102,13 +102,13 @@ export default function NurseSettings() {
+ 
+             <div className="flex items-center justify-end gap-4 pt-4">
+               {saved && (
+-                <span className="flex items-center gap-1.5 text-[#2EB67D] text-sm font-medium animate-pulse">
++                <span className="flex items-center gap-1.5 text-[#2EB67D] text-[14px] font-medium animate-pulse">
+                   <CheckCircle size={16} /> Saved successfully!
+                 </span>
+               )}
+               <button
+                 onClick={handleSave}
+-                className="px-8 py-2.5 rounded-xl bg-labBlue text-white font-semibold hover:bg-labBlueHover shadow-md transition active:scale-95"
++                className="px-8 py-2.5 bg-labBlue text-white hover:bg-labBlueHover shadow-md transition active:scale-95 rounded-[10px] text-[14px] font-medium"
+               >
+                 Save Details
+               </button>
+@@ -143,7 +143,7 @@ export default function NurseSettings() {
+ 
+             <button
+               onClick={() => fileInputRef.current?.click()}
+-              className="px-5 py-2 rounded-xl border border-gray-300 text-gray-700 font-medium text-sm flex items-center gap-2 hover:bg-gray-50 transition"
++              className="px-5 py-2 rounded-xl border border-gray-300 text-gray-700 font-medium text-[14px] flex items-center gap-2 hover:bg-gray-50 transition"
+             >
+               <Edit2 size={14} />
+               Change Photo
+@@ -151,7 +151,7 @@ export default function NurseSettings() {
+ 
+             <div className="mt-6 text-center">
+               <div className="font-bold text-gray-900">{formData.name}</div>
+-              <div className="text-xs text-gray-500 mt-1">{formData.id} ΓÇó {formData.department}</div>
++              <div className="text-[14px] text-gray-500 mt-1">{formData.id} ΓÇó {formData.department}</div>
+             </div>
+           </div>
+         </div>
+@@ -163,11 +163,11 @@ export default function NurseSettings() {
+ function Field({ label, required, error, children }) {
+   return (
+     <div>
+-      <div className="text-sm font-semibold text-gray-700 mb-1.5">
++      <div className="text-[14px] font-semibold text-gray-700 mb-1.5">
+         {label} {required && <span className="text-red-500">*</span>}
+       </div>
+       {children}
+-      {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
++      {error && <p className="text-[14px] text-red-500 mt-1">{error}</p>}
+     </div>
+   );
+ }
+diff --git a/Frontend/src/features/nurse/pages/NurseVitals.jsx b/Frontend/src/features/nurse/pages/NurseVitals.jsx
+index af6672a..30f7c4a 100644
+--- a/Frontend/src/features/nurse/pages/NurseVitals.jsx
++++ b/Frontend/src/features/nurse/pages/NurseVitals.jsx
+@@ -54,10 +54,10 @@ export default function NurseVitals() {
+                   <div>{r.id}</div>
+                   <div>{r.name}</div>
+                   <div>{r.doctor}</div>
+-                  <div className="text-sm">
++                  <div className="text-[14px]">
+                     <span className="bg-gray-100 px-2 py-0.5 rounded border border-gray-200">{r.wardBed}</span>
+                   </div>
+-                  <div className="text-sm">{r.last}</div>
++                  <div className="text-[14px]">{r.last}</div>
+ 
+                   {/* STATUS DROPDOWN */}
+                   <div className="relative text-center">
+@@ -89,7 +89,7 @@ export default function NurseVitals() {
+                                 changeStatus(r.id, s);
+                                 setOpenDropdownId(null);
+                               }}
+-                              className="px-4 py-2.5 text-xs font-medium text-left hover:bg-gray-50 capitalize text-gray-700 transition flex items-center gap-2"
++                              className="px-4 py-2.5 text-[14px] font-medium text-left hover:bg-gray-50 capitalize text-gray-700 transition flex items-center gap-2"
+                             >
+                               <span className={`w-2 h-2 rounded-full ${s === "normal" ? "bg-[#2EB67D]" : s === "critical" ? "bg-[#D73F3F]" : "bg-[#E4A812]"}`}></span>
+                               {s}
+@@ -104,7 +104,7 @@ export default function NurseVitals() {
+                   <div className="text-center">
+                     <button
+                       onClick={() => navigate(`/nurse/vitals/add/${r.id}`)}
+-                      className="bg-[#53B4E4] text-white w-full py-1.5 rounded-lg text-xs font-bold shadow-sm hover:bg-[#3D56A9] hover:shadow-md active:scale-95 transition-all duration-200"
++                      className="bg-[#53B4E4] text-white w-full py-1.5 rounded-lg text-[14px] font-bold shadow-sm hover:bg-[#3D56A9] hover:shadow-md active:scale-95 transition-all duration-200"
+                     >
+                       Add
+                     </button>
