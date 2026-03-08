@@ -20,8 +20,8 @@ import NurseSettings from "./features/nurse/pages/NurseSettings";
 // Admin Pages
 import AdminLayout from "./features/admin/components/AdminLayout";
 import AdminDashboard from "./features/admin/pages/AdminDashboard";
-import AdminNursesList from "./features/admin/pages/AdminNursesList";
 import AdminReportsList from "./features/admin/pages/AdminReportsList";
+import AdminWard from "./features/admin/pages/AdminWard";
 
 function App() {
   return (
@@ -48,8 +48,8 @@ function App() {
         {/* Admin Portal Routes */}
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<AdminDashboard />} />
-          <Route path="management/nurses" element={<AdminNursesList />} />
           <Route path="reports" element={<AdminReportsList />} />
+          <Route path="ward" element={<AdminWard />} />
         </Route>
       </Routes>
     </NurseProfileProvider>
@@ -57,3 +57,4 @@ function App() {
 }
 
 export default App;
+

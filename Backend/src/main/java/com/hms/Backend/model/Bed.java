@@ -1,0 +1,50 @@
+package com.hms.Backend.model;
+
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = "beds")
+public class Bed {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "bed_number", nullable = false)
+    private int bedNumber;
+
+    @Column(name = "patient_name")
+    private String patientName;
+
+    @Column(nullable = false)
+    private String status = "Available";
+
+    @Column(name = "ward_unit", nullable = false)
+    private String wardUnit;
+
+    // Constructors
+    public Bed() {}
+
+    public Bed(int bedNumber, String patientName, String status, String wardUnit) {
+        this.bedNumber = bedNumber;
+        this.patientName = patientName;
+        this.status = status;
+        this.wardUnit = wardUnit;
+    }
+
+    // Getters and Setters
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public int getBedNumber() { return bedNumber; }
+    public void setBedNumber(int bedNumber) { this.bedNumber = bedNumber; }
+
+    public String getPatientName() { return patientName; }
+    public void setPatientName(String patientName) { this.patientName = patientName; }
+
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+
+    public String getWardUnit() { return wardUnit; }
+    public void setWardUnit(String wardUnit) { this.wardUnit = wardUnit; }
+}
