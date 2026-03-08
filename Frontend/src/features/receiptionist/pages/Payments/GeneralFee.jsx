@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
+  X,
 } from "lucide-react";
 
 const STATUS_STYLES = {
@@ -198,6 +199,8 @@ export default function GeneralFee() {
   const [statusFilter, setStatusFilter] = useState("All");
 
   const [showFilters, setShowFilters] = useState(false);
+  const [editingRow, setEditingRow] = useState(null);
+  const [editForm, setEditForm] = useState({});
 
   const pageSize = 10;
 
@@ -259,7 +262,36 @@ export default function GeneralFee() {
     safePage * pageSize
   );
 
-  const onEdit = (row) => console.log("Edit", row);
+  const onEdit = (row) => {
+    setEditingRow(row);
+    setEditForm({
+      status: row.status,
+      totalAmount: row.totalAmount,
+    });
+  };
+
+  const handleEditChange = (field, value) => {
+    setEditForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const saveEdit = () => {
+    if (!editForm.status) {
+      alert("Please select a status.");
+      return;
+    }
+
+    const updatedRow = {
+      ...editingRow,
+      status: editForm.status,
+      totalAmount: Number(editForm.totalAmount) || 0,
+    };
+
+    setRows((prev) =>
+      prev.map((r) => (r.invoiceId === editingRow.invoiceId ? updatedRow : r))
+    );
+
+    setEditingRow(null);
+  };
 
   const onDelete = (row) => {
     const ok = window.confirm(
@@ -285,29 +317,31 @@ export default function GeneralFee() {
   return (
     <div className="min-h-screen bg-[#F9F9F9]">
       <div className="px-8 py-6">
-        <h1 className="text-2xl font-bold text-gray-900">List Payments</h1>
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-bold text-gray-900">List Payments</h1>
 
-        <div className="mt-4 flex items-center gap-3">
-          <div className="relative w-[280px]">
-            <input
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Search..."
-              className="w-full rounded-lg border-[0.5px] border-[#1D242E] bg-[#E3EBF3] px-3 py-2 pr-10 text-sm outline-none placeholder:text-gray-500 focus:border-gray-300"
-            />
-            <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
+          <div className="flex items-center gap-3">
+            <div className="relative w-[280px]">
+              <input
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Search..."
+                className="w-full rounded-lg border-[0.5px] border-[#1D242E] bg-[#E3EBF3] px-3 py-2 pr-10 text-sm outline-none placeholder:text-gray-500 focus:border-gray-300"
+              />
+              <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
+            </div>
+
+            <button
+              className="grid h-9 w-9 place-items-center rounded-md hover:bg-gray-50 cursor-pointer"
+              title="Filter"
+              onClick={() => setShowFilters((s) => !s)}
+            >
+              <Filter className="h-5 w-5 text-gray-700" />
+            </button>
           </div>
-
-          <button
-            className="grid h-9 w-9 place-items-center rounded-md hover:bg-gray-50"
-            title="Filter"
-            onClick={() => setShowFilters((s) => !s)}
-          >
-            <Filter className="h-5 w-5 text-gray-700" />
-          </button>
         </div>
 
         {showFilters && (
@@ -386,7 +420,7 @@ export default function GeneralFee() {
             {/* Clear */}
             <button
               onClick={clearAll}
-              className="h-9 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50"
+              className="h-9 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer"
             >
               Clear
             </button>
@@ -442,14 +476,14 @@ export default function GeneralFee() {
                     <div className="flex items-center justify-center gap-3">
                       <button
                         onClick={() => onEdit(r)}
-                        className="text-[#E4A812] hover:opacity-80"
+                        className="text-[#E4A812] hover:opacity-80 cursor-pointer"
                         title="Edit"
                       >
                         <Pencil size={16} />
                       </button>
                       <button
                         onClick={() => onDelete(r)}
-                        className="text-[#C40E0E] hover:opacity-80"
+                        className="text-[#C40E0E] hover:opacity-80 cursor-pointer"
                         title="Delete"
                       >
                         <Trash2 size={16} />
@@ -468,7 +502,7 @@ export default function GeneralFee() {
               <div className="mt-6 flex items-center justify-end gap-3">
                 <button
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="grid h-8 w-8 place-items-center rounded-md border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50"
+                  className="grid h-8 w-8 place-items-center rounded-md border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50 cursor-pointer"
                   title="Previous"
                   disabled={safePage === 1}
                 >
@@ -476,7 +510,7 @@ export default function GeneralFee() {
                 </button>
 
                 <button
-                  className="inline-flex items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+                  className="inline-flex items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer"
                   onClick={() => console.log("Page dropdown")}
                 >
                   Page {String(safePage).padStart(2, "0")}
@@ -485,7 +519,7 @@ export default function GeneralFee() {
 
                 <button
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="grid h-8 w-8 place-items-center rounded-md border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50"
+                  className="grid h-8 w-8 place-items-center rounded-md border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50 cursor-pointer"
                   title="Next"
                   disabled={safePage === totalPages}
                 >
@@ -499,6 +533,80 @@ export default function GeneralFee() {
 
         <div className="h-6" />
       </div>
+
+      {/* Edit Modal */}
+      {editingRow && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="relative w-full max-w-md rounded-xl bg-white shadow-xl p-6">
+            <button
+              onClick={() => setEditingRow(null)}
+              className="absolute right-4 top-4 text-gray-500 hover:text-gray-700 cursor-pointer"
+            >
+              <X size={20} />
+            </button>
+
+            <h2 className="text-xl font-bold text-gray-900 mb-4">Edit Payment</h2>
+            
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Invoice ID</label>
+                <input
+                  value={editingRow.invoiceId}
+                  disabled
+                  className="w-full h-10 rounded-md border border-gray-200 bg-gray-100 px-3 text-gray-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Patient Name</label>
+                <input
+                  value={editingRow.patientName}
+                  disabled
+                  className="w-full h-10 rounded-md border border-gray-200 bg-gray-100 px-3 text-gray-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Total Amount *</label>
+                <input
+                  type="number"
+                  value={editForm.totalAmount}
+                  onChange={(e) => handleEditChange("totalAmount", e.target.value)}
+                  className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Status *</label>
+                <select
+                  value={editForm.status}
+                  onChange={(e) => handleEditChange("status", e.target.value)}
+                  className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
+                >
+                  <option value="Paid">Paid</option>
+                  <option value="Pending">Pending</option>
+                  <option value="Cancelled">Cancelled</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <button
+                onClick={() => setEditingRow(null)}
+                className="h-9 px-5 rounded-lg border border-gray-400 text-gray-700 font-semibold hover:bg-gray-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={saveEdit}
+                className="h-9 px-6 rounded-lg bg-[#53B4E4] text-white font-semibold hover:opacity-90 cursor-pointer"
+              >
+                Save Changes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

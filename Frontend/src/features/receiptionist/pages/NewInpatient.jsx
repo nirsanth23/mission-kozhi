@@ -180,7 +180,7 @@ export default function NewInpatient() {
                     onClick={() =>
                       document.getElementById("admissionDate")?.showPicker?.()
                     }
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#53B4E4] hover:opacity-80"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#53B4E4] hover:opacity-80 cursor-pointer"
                     title="Pick date"
                   >
                     <Calendar size={20} />
@@ -207,7 +207,7 @@ export default function NewInpatient() {
                     onClick={() =>
                       document.getElementById("dischargeDate")?.showPicker?.()
                     }
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#53B4E4] hover:opacity-80"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#53B4E4] hover:opacity-80 cursor-pointer"
                     title="Pick date"
                   >
                     <Calendar size={20} />
@@ -235,14 +235,14 @@ export default function NewInpatient() {
               <button
                 type="button"
                 onClick={handleCancel}
-                className="h-9 px-5 rounded-lg border border-gray-400 text-[#000000] font-semibold hover:bg-gray-50"
+                className="h-9 px-5 rounded-lg border border-gray-400 text-[#000000] font-semibold hover:bg-gray-50 cursor-pointer"
               >
                 Cancel
               </button>
 
               <button
                 type="submit"
-                className="h-9 px-6 rounded-lg bg-[#53B4E4] text-white font-semibold hover:opacity-90"
+                className="h-9 px-6 rounded-lg bg-[#53B4E4] text-white font-semibold hover:opacity-90 cursor-pointer"
               >
                 <span className="text-xl font-semibold relative top-[2px]">
                   +{" "}

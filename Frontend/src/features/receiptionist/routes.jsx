@@ -16,7 +16,6 @@ import LabServices from "./pages/Payments/LabServices";
 
 import NewAppointment from "./pages/NewAppointment";
 import NewInpatient from "./pages/NewInpatient";
-import AddLabServices from "./pages/Payments/AddLabServices";
 
 function ReceptionistLayout() {
   return (
@@ -42,7 +41,6 @@ function ReceptionistLayout() {
             <Route path="/payments/lab-services" element={<LabServices />} />
             <Route path="/appointments/new" element={<NewAppointment />} />
             <Route path="/inpatient/new" element={<NewInpatient />} />
-            <Route path="/payments/lab-services/add" element={<AddLabServices />} />
           </Routes>
         </div>
       </div>

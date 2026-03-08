@@ -1,14 +1,14 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
 import {
   Search,
   Filter,
-  Plus,
+  Eye,
   Pencil,
   Trash2,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
+  X,
 } from "lucide-react";
 
 const STATUS_STYLES = {
@@ -166,9 +166,6 @@ const normalizeRows = (items) => {
 };
 
 export default function LabExtraServices() {
-  const navigate = useNavigate();
-  const location = useLocation();
-
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
 
@@ -194,41 +191,19 @@ export default function LabExtraServices() {
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(rows));
-    } catch {}
+    } catch {
+      // Ignore storage errors (e.g., quota exceeded)
+    }
   }, [rows]);
-
-  // receive new row from AddLabServices.jsx
-  useEffect(() => {
-    const newPayment = location.state?.newPayment;
-    if (!newPayment) return;
-
-    const normalized = {
-      invoiceId: newPayment.invoiceId,
-      patientName: newPayment.patientName,
-      serviceType: newPayment.serviceType || "Others",
-      labDepartment: newPayment.labDepartment || "-",
-      date: normalizeDate(newPayment.date),
-      totalAmount: Number(newPayment.totalAmount || 0),
-      status: newPayment.status || "Pending",
-    };
-
-    setRows((prev) => {
-      const exists = prev.some((r) => r.invoiceId === normalized.invoiceId);
-      if (exists) return prev;
-      return [normalized, ...prev];
-    });
-
-    setPage(1);
-
-    // clear state so refresh/back won't re-add again
-    navigate(location.pathname, { replace: true, state: null });
-  }, [location.state, location.pathname, navigate]);
 
   // Optional filters
   const [serviceFilter, setServiceFilter] = useState("All");
   const [labFilter, setLabFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [showFilters, setShowFilters] = useState(false);
+  const [editingRow, setEditingRow] = useState(null);
+  const [editForm, setEditForm] = useState({});
+  const [selectedDetail, setSelectedDetail] = useState(null);
 
   const pageSize = 10;
 
@@ -277,8 +252,36 @@ export default function LabExtraServices() {
     safePage * pageSize
   );
 
-  const onAddPayment = () => navigate("/payments/lab-services/add");
-  const onEdit = (row) => console.log("Edit", row);
+  const onEdit = (row) => {
+    setEditingRow(row);
+    setEditForm({
+      status: row.status,
+      totalAmount: row.totalAmount,
+    });
+  };
+
+  const handleEditChange = (field, value) => {
+    setEditForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const saveEdit = () => {
+    if (!editForm.status) {
+      alert("Please select a status.");
+      return;
+    }
+
+    const updatedRow = {
+      ...editingRow,
+      status: editForm.status,
+      totalAmount: Number(editForm.totalAmount) || 0,
+    };
+
+    setRows((prev) =>
+      prev.map((r) => (r.invoiceId === editingRow.invoiceId ? updatedRow : r))
+    );
+
+    setEditingRow(null);
+  };
 
   const onDelete = (row) => {
     const ok = window.confirm(
@@ -301,9 +304,9 @@ export default function LabExtraServices() {
   return (
     <div className="min-h-screen bg-[#F9F9F9]">
       <div className="px-8 py-6">
-        <h1 className="text-2xl font-bold text-gray-900">List Payments</h1>
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-bold text-gray-900">List Payments</h1>
 
-        <div className="mt-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="relative w-[280px]">
               <input
@@ -319,21 +322,13 @@ export default function LabExtraServices() {
             </div>
 
             <button
-              className="grid h-9 w-9 place-items-center rounded-md hover:bg-gray-50"
+              className="grid h-9 w-9 place-items-center rounded-md hover:bg-gray-50 cursor-pointer"
               title="Filter"
               onClick={() => setShowFilters((s) => !s)}
             >
               <Filter className="h-5 w-5 text-gray-700" />
             </button>
           </div>
-
-          <button
-            onClick={onAddPayment}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#53B4E4] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:opacity-95"
-          >
-            <Plus className="h-4 w-4" strokeWidth={3.5} />
-            Add Payment
-          </button>
         </div>
 
         {showFilters && (
@@ -402,7 +397,7 @@ export default function LabExtraServices() {
             {/* Clear */}
             <button
               onClick={clearAll}
-              className="h-9 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50"
+              className="h-9 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer"
             >
               Clear
             </button>
@@ -413,7 +408,7 @@ export default function LabExtraServices() {
         <div className="mt-4 rounded-xl bg-white shadow-[0_8px_20px_rgba(0,0,0,0.08)] pt-4">
           <div className="overflow-x-auto">
             <div className="mx-4 rounded-2xl bg-[#F1F1F1] px-4 py-3">
-              <div className="grid grid-cols-[110px_120px_1.2fr_1.4fr_1.2fr_90px_120px_110px_70px] text-base font-semibold text-gray-800">
+              <div className="grid grid-cols-[110px_120px_1.2fr_1.4fr_1.2fr_90px_120px_110px_100px] text-base font-semibold text-gray-800">
                 <div>Invoice ID</div>
                 <div>Patient ID</div>
                 <div>Patient Name</div>
@@ -431,7 +426,7 @@ export default function LabExtraServices() {
                 {pagedRows.map((r) => (
                   <div
                     key={`${r.invoiceId}-${r.patientName}`}
-                    className="grid grid-cols-[110px_120px_1.2fr_1.4fr_1.2fr_90px_120px_110px_70px] items-center rounded-lg px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                    className="grid grid-cols-[110px_120px_1.2fr_1.4fr_1.2fr_90px_120px_110px_100px] items-center rounded-lg px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
                   >
                     <div>{r.invoiceId}</div>
                     <div>{r.patientId || "-"}</div>
@@ -455,17 +450,24 @@ export default function LabExtraServices() {
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-center gap-3">
+                    <div className="flex items-center justify-center gap-2">
+                      <button
+                        onClick={() => setSelectedDetail(r)}
+                        className="text-[#3D56A9] hover:opacity-80 cursor-pointer"
+                        title="View Details"
+                      >
+                        <Eye size={16} />
+                      </button>
                       <button
                         onClick={() => onEdit(r)}
-                        className="text-[#E4A812] hover:opacity-80"
+                        className="text-[#E4A812] hover:opacity-80 cursor-pointer"
                         title="Edit"
                       >
                         <Pencil size={16} />
                       </button>
                       <button
                         onClick={() => onDelete(r)}
-                        className="text-[#C40E0E] hover:opacity-80"
+                        className="text-[#C40E0E] hover:opacity-80 cursor-pointer"
                         title="Delete"
                       >
                         <Trash2 size={16} />
@@ -484,7 +486,7 @@ export default function LabExtraServices() {
               <div className="mt-6 flex items-center justify-end gap-3">
                 <button
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="grid h-8 w-8 place-items-center rounded-md border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50"
+                  className="grid h-8 w-8 place-items-center rounded-md border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50 cursor-pointer"
                   title="Previous"
                   disabled={safePage === 1}
                 >
@@ -492,7 +494,7 @@ export default function LabExtraServices() {
                 </button>
 
                 <button
-                  className="inline-flex items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+                  className="inline-flex items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer"
                   onClick={() => console.log("Page dropdown")}
                 >
                   Page {String(safePage).padStart(2, "0")}
@@ -501,7 +503,7 @@ export default function LabExtraServices() {
 
                 <button
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="grid h-8 w-8 place-items-center rounded-md border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50"
+                  className="grid h-8 w-8 place-items-center rounded-md border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50 cursor-pointer"
                   title="Next"
                   disabled={safePage === totalPages}
                 >
@@ -514,6 +516,226 @@ export default function LabExtraServices() {
 
         <div className="h-6" />
       </div>
+
+      {/* Details Modal */}
+      {selectedDetail && (
+        <div className="fixed inset-0 flex items-center justify-center bg-black/50 z-50">
+          <div className="relative w-full max-w-md max-h-[85vh] overflow-y-auto rounded-xl bg-white shadow-2xl">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+              <h2 className="text-lg font-bold text-gray-900">
+                Payment Details
+              </h2>
+              <button
+                onClick={() => setSelectedDetail(null)}
+                className="text-gray-500 hover:text-gray-700 cursor-pointer"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="px-6 py-4">
+              {/* Invoice Info */}
+              <div className="mb-4 rounded-lg bg-gray-50 p-4">
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div>
+                    <p className="text-gray-600">Invoice ID</p>
+                    <p className="font-semibold text-gray-900">{selectedDetail.invoiceId}</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-600">Date</p>
+                    <p className="font-semibold text-gray-900">{selectedDetail.date}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Patient Info */}
+              <div className="mb-4">
+                <h3 className="mb-3 font-semibold text-gray-900">Patient Information</h3>
+                <div className="rounded-lg bg-gray-50 px-4 py-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-gray-600">Patient ID</span>
+                    <span className="text-sm font-semibold text-gray-900">{selectedDetail.patientId || "-"}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-gray-600">Patient Name</span>
+                    <span className="text-sm font-semibold text-gray-900">{selectedDetail.patientName}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Service Details */}
+              <div className="mb-4">
+                <h3 className="mb-3 font-semibold text-gray-900">Service Details</h3>
+                <div className="space-y-3">
+                  {(() => {
+                    // Parse services from serviceType (split by /)
+                    const services = selectedDetail.serviceType.split('/').map(s => s.trim());
+                    const amountPerService = selectedDetail.totalAmount / services.length;
+                    
+                    // Mock data for doctors and personnel based on service type
+                    const getServiceDetails = (service) => {
+                      // Determine if it's a lab test (by lab technician) or service (by nurse)
+                      const labTestKeywords = ['test', 'Test', 'scan', 'Scan', 'X-Ray', 'x-ray'];
+                      const isLabTest = labTestKeywords.some(keyword => service.includes(keyword));
+                      
+                      const department = isLabTest 
+                        ? (service.toLowerCase().includes('x-ray') || service.toLowerCase().includes('scan') ? 'Radiology' : 'Clinical Lab')
+                        : 'OPD';
+                      
+                      const doctors = ['Dr. Thirumaran', 'Dr. Geetha', 'Dr. Vijay', 'Dr. Rukumani'];
+                      const labTechs = ['Ramesh', 'Priya', 'Kumar'];
+                      const nurses = ['Anjali', 'Meena', 'Kavya', 'Radha'];
+                      
+                      return {
+                        service,
+                        department,
+                        doctor: doctors[Math.floor(Math.random() * doctors.length)],
+                        personnel: isLabTest 
+                          ? labTechs[Math.floor(Math.random() * labTechs.length)]
+                          : nurses[Math.floor(Math.random() * nurses.length)],
+                        isLabTest
+                      };
+                    };
+                    
+                    return services.map((service, idx) => {
+                      const details = getServiceDetails(service);
+                      return (
+                        <div key={idx} className="rounded-lg bg-gray-50 px-4 py-3 space-y-2.5">
+                          <div>
+                            <p className="text-xs font-semibold text-gray-500 uppercase mb-1">Service {idx + 1}</p>
+                            <p className="text-sm font-bold text-gray-900">{details.service}</p>
+                          </div>
+                          <div className="grid grid-cols-2 gap-3 text-xs">
+                            <div>
+                              <p className="text-gray-500">Lab/Department</p>
+                              <p className="font-semibold text-gray-800">{details.department}</p>
+                            </div>
+                            <div>
+                              <p className="text-gray-500">Doctor</p>
+                              <p className="font-semibold text-gray-800">{details.doctor}</p>
+                            </div>
+                          </div>
+                          <div>
+                            <p className="text-xs text-gray-500">
+                              {details.isLabTest ? 'Lab Technician' : 'Nurse'}
+                            </p>
+                            <p className="text-sm font-semibold text-gray-800">{details.personnel}</p>
+                          </div>
+                          <div className="pt-2 mt-2 border-t border-gray-200">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-semibold text-gray-600">Amount</span>
+                              <span className="text-sm font-bold text-red-600">
+                                Rs. {Number(amountPerService).toLocaleString()}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    });
+                  })()}
+                </div>
+              </div>
+
+              {/* Payment Details */}
+              <div className="mb-4">
+                <h3 className="mb-3 font-semibold text-gray-900">Payment Information</h3>
+                <div className="rounded-lg bg-gray-50 px-4 py-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-gray-900">Total Amount</span>
+                    <span className="text-xl font-bold text-red-600">
+                      Rs. {Number(selectedDetail.totalAmount).toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Modal */}
+      {editingRow && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="relative w-full max-w-md rounded-xl bg-white shadow-xl p-6">
+            <button
+              onClick={() => setEditingRow(null)}
+              className="absolute right-4 top-4 text-gray-500 hover:text-gray-700 cursor-pointer"
+            >
+              <X size={20} />
+            </button>
+
+            <h2 className="text-xl font-bold text-gray-900 mb-4">Edit Lab Service Payment</h2>
+            
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Invoice ID</label>
+                <input
+                  value={editingRow.invoiceId}
+                  disabled
+                  className="w-full h-10 rounded-md border border-gray-200 bg-gray-100 px-3 text-gray-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Patient Name</label>
+                <input
+                  value={editingRow.patientName}
+                  disabled
+                  className="w-full h-10 rounded-md border border-gray-200 bg-gray-100 px-3 text-gray-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Service Type</label>
+                <input
+                  value={editingRow.serviceType}
+                  disabled
+                  className="w-full h-10 rounded-md border border-gray-200 bg-gray-100 px-3 text-gray-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Total Amount *</label>
+                <input
+                  type="number"
+                  value={editForm.totalAmount}
+                  onChange={(e) => handleEditChange("totalAmount", e.target.value)}
+                  className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Status *</label>
+                <select
+                  value={editForm.status}
+                  onChange={(e) => handleEditChange("status", e.target.value)}
+                  className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
+                >
+                  <option value="Paid">Paid</option>
+                  <option value="Pending">Pending</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <button
+                onClick={() => setEditingRow(null)}
+                className="h-9 px-5 rounded-lg border border-gray-400 text-gray-700 font-semibold hover:bg-gray-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={saveEdit}
+                className="h-9 px-6 rounded-lg bg-[#53B4E4] text-white font-semibold hover:opacity-90 cursor-pointer"
+              >
+                Save Changes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

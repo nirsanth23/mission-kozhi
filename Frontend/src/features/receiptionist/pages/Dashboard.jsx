@@ -1,5 +1,6 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { Pencil, Trash2, ChevronLeft, ChevronRight, Check } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 const stats = [
   { label: "Today Appointments", value: "50" },
@@ -45,16 +46,62 @@ const getQueueRows = () => {
 };
 
 export default function Dashboard() {
+  const navigate = useNavigate();
   const rows = useMemo(() => getQueueRows(), []);
 
-  const onEdit = (row) => console.log("Edit", row);
-  const onDelete = (row) => console.log("Delete", row);
+  // Calendar state
+  const [currentDate, setCurrentDate] = useState(new Date(2026, 2, 8)); // March 8, 2026
+
+  const monthNames = ["January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+  ];
+
+  const getDaysInMonth = (date) => {
+    const year = date.getFullYear();
+    const month = date.getMonth();
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    return { firstDay, daysInMonth };
+  };
+
+  const handlePrevMonth = () => {
+    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
+  };
+
+  const handleNextMonth = () => {
+    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
+  };
+
+  const { firstDay, daysInMonth } = getDaysInMonth(currentDate);
+  const today = new Date(2026, 2, 8); // Current date March 8, 2026
+  const isToday = (day) => {
+    return currentDate.getMonth() === today.getMonth() &&
+           currentDate.getFullYear() === today.getFullYear() &&
+           day === today.getDate();
+  };
+
+  const onEdit = (row) => {
+    // Navigate to appointments page with edit state
+    navigate("/appointments", { state: { editRow: row } });
+  };
+
+  const onDelete = (row) => {
+    const ok = window.confirm(
+      `Delete this appointment?\n\nPatient: ${row.name}\nID: ${row.id}\nDoctor: ${row.doctor}\nDate: ${row.date}  Time: ${row.time}`
+    );
+    if (!ok) return;
+
+    const saved = JSON.parse(localStorage.getItem(APPOINTMENT_STORAGE_KEY) || "[]");
+    const updated = saved.filter(
+      (x) => !(x.id === row.id && x.date === row.date && x.time === row.time)
+    );
+    localStorage.setItem(APPOINTMENT_STORAGE_KEY, JSON.stringify(updated));
+    window.location.reload();
+  };
 
   return (
-    <div className="bg-[#F9F9F9] px-8 py-6 min-h-full">
-      <h1 className="text-[22px] font-bold text-black">Dashboard</h1>
-
-      <div className="mt-6 grid grid-cols-12 gap-7">
+    <div className="bg-[#F9F9F9] px-8 pt-4 pb-6 min-h-full">
+      <div className="mt-2 grid grid-cols-12 gap-7">
         {/* LEFT: Stats */}
         <div className="col-span-12 lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-7">
           {stats.map((s) => (
@@ -75,15 +122,16 @@ export default function Dashboard() {
           <div className="rounded-2xl border border-gray-200 bg-white px-5 py-4 shadow-sm">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1">
-                <p className="text-[13px] font-semibold text-gray-800">April 2025</p>
-                <span className="text-gray-400">{">"}</span>
+                <p className="text-[13px] font-semibold text-gray-800">
+                  {monthNames[currentDate.getMonth()]} {currentDate.getFullYear()}
+                </p>
               </div>
 
               <div className="flex items-center gap-3 text-[#2aa7ff]">
-                <button className="hover:text-[#0a84ff] transition">
+                <button onClick={handlePrevMonth} className="hover:text-[#0a84ff] transition cursor-pointer">
                   <ChevronLeft size={18} />
                 </button>
-                <button className="hover:text-[#0a84ff] transition">
+                <button onClick={handleNextMonth} className="hover:text-[#0a84ff] transition cursor-pointer">
                   <ChevronRight size={18} />
                 </button>
               </div>
@@ -98,17 +146,20 @@ export default function Dashboard() {
             </div>
 
             <div className="mt-2 grid grid-cols-7 gap-y-2 text-center text-[13px] text-gray-700">
-              {Array.from({ length: 30 }, (_, i) => i + 1).map((n) => (
-                <div key={n} className="flex items-center justify-center">
+              {Array.from({ length: firstDay }).map((_, i) => (
+                <div key={`empty-${i}`} />
+              ))}
+              {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((day) => (
+                <div key={day} className="flex items-center justify-center">
                   <div
                     className={[
-                      "flex h-8 w-8 items-center justify-center rounded-full transition",
-                      n === 20
-                        ? "bg-[#cfeeff] text-[#2aa7ff] font-semibold"
+                      "flex h-8 w-8 items-center justify-center rounded-full transition cursor-pointer",
+                      isToday(day)
+                        ? "bg-[#2aa7ff] text-white font-semibold"
                         : "hover:bg-gray-100",
                     ].join(" ")}
                   >
-                    {n}
+                    {day}
                   </div>
                 </div>
               ))}
@@ -169,7 +220,7 @@ export default function Dashboard() {
                   <div className="flex items-center justify-start gap-4">
                     <button
                       onClick={() => onEdit(r)}
-                      className="text-[#E4A812] hover:opacity-80"
+                      className="text-[#E4A812] hover:opacity-80 cursor-pointer"
                       title="Edit"
                     >
                       <Pencil size={16} />
@@ -177,7 +228,7 @@ export default function Dashboard() {
 
                     <button
                       onClick={() => onDelete(r)}
-                      className="text-[#C40E0E] hover:opacity-80"
+                      className="text-[#C40E0E] hover:opacity-80 cursor-pointer"
                       title="Delete"
                     >
                       <Trash2 size={16} />

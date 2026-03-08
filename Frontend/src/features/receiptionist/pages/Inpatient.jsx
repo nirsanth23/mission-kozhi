@@ -332,6 +332,8 @@ export default function Inpatient() {
   const [showFilters, setShowFilters] = useState(false);
   
   const [selectedFeePatient, setSelectedFeePatient] = useState(null);
+  const [editingRow, setEditingRow] = useState(null);
+  const [editForm, setEditForm] = useState({});
 
   const doctorFeeItems = useMemo(
     () =>
@@ -411,7 +413,66 @@ export default function Inpatient() {
   );
 
   const onAdd = () => navigate("/inpatient/new");
-  const onEdit = (row) => console.log("Edit", row);
+  
+  const onEdit = (row) => {
+    setEditingRow(row);
+    setEditForm({
+      diagnosis: row.diagnosis,
+      ward: row.ward,
+      room: row.room,
+      admissionDate: row.admissionDate,
+      dischargeDate: row.dischargeDate || "",
+    });
+  };
+
+  const handleEditChange = (field, value) => {
+    setEditForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const saveEdit = () => {
+    if (!editForm.diagnosis || !editForm.ward || !editForm.room || !editForm.admissionDate) {
+      alert("Please fill all required fields.");
+      return;
+    }
+
+    const updatedRow = {
+      ...editingRow,
+      diagnosis: editForm.diagnosis,
+      ward: editForm.ward,
+      room: editForm.room,
+      admissionDate: editForm.admissionDate,
+      dischargeDate: editForm.dischargeDate,
+    };
+
+    setRows((prev) =>
+      prev.map((r) =>
+        (r.uid && r.uid === editingRow.uid) ||
+        (!r.uid &&
+          r.id === editingRow.id &&
+          r.admissionDate === editingRow.admissionDate &&
+          r.ward === editingRow.ward &&
+          r.room === editingRow.room)
+          ? updatedRow
+          : r
+      )
+    );
+
+    // Update localStorage
+    const saved = JSON.parse(localStorage.getItem("inpatients") || "[]");
+    const updated = saved.map((r) =>
+      (r.uid && r.uid === editingRow.uid) ||
+      (!r.uid &&
+        r.id === editingRow.id &&
+        r.admissionDate === editingRow.admissionDate &&
+        r.ward === editingRow.ward &&
+        r.room === editingRow.room)
+        ? updatedRow
+        : r
+    );
+    localStorage.setItem("inpatients", JSON.stringify(updated));
+
+    setEditingRow(null);
+  };
 
   // Delete from UI + localStorage (saved rows only)
   const onDelete = (row) => {
@@ -476,7 +537,7 @@ export default function Inpatient() {
             </div>
 
             <button
-              className="grid h-9 w-9 place-items-center rounded-md hover:bg-gray-50"
+              className="grid h-9 w-9 place-items-center rounded-md hover:bg-gray-50 cursor-pointer"
               title="Filter"
               onClick={() => setShowFilters((s) => !s)}
             >
@@ -486,7 +547,7 @@ export default function Inpatient() {
 
           <button
             onClick={onAdd}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#53B4E4] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:opacity-95"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#53B4E4] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:opacity-95 cursor-pointer"
           >
             <Plus className="h-4 w-4" strokeWidth={3.5} />
             Add Inpatient
@@ -538,7 +599,7 @@ export default function Inpatient() {
           {/* Clear */}
           <button
             onClick={clearAll}
-            className="h-9 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50"
+            className="h-9 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer"
           >
             Clear
           </button>
@@ -580,7 +641,7 @@ export default function Inpatient() {
                     <div className="flex items-center justify-center">
                       <button
                         onClick={() => setSelectedFeePatient(r)}
-                        className="text-[#53B4E4] hover:opacity-80"
+                        className="text-[#53B4E4] hover:opacity-80 cursor-pointer"
                         title="View Fees"
                       >
                         <DollarSign size={16} />
@@ -590,14 +651,14 @@ export default function Inpatient() {
                     <div className="flex items-center justify-center gap-3">
                       <button
                         onClick={() => onEdit(r)}
-                        className="text-[#E4A812] hover:opacity-80"
+                        className="text-[#E4A812] hover:opacity-80 cursor-pointer"
                         title="Edit"
                       >
                         <Pencil size={16} />
                       </button>
                       <button
                         onClick={() => onDelete(r)}
-                        className="text-[#C40E0E] hover:opacity-80"
+                        className="text-[#C40E0E] hover:opacity-80 cursor-pointer"
                         title="Delete"
                       >
                         <Trash2 size={16} />
@@ -616,7 +677,7 @@ export default function Inpatient() {
               <div className="mt-6 flex items-center justify-end gap-3">
                 <button
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="grid h-8 w-8 place-items-center rounded-md border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50"
+                  className="grid h-8 w-8 place-items-center rounded-md border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50 cursor-pointer"
                   title="Previous"
                   disabled={safePage === 1}
                 >
@@ -624,7 +685,7 @@ export default function Inpatient() {
                 </button>
 
                 <button
-                  className="inline-flex items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+                  className="inline-flex items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer"
                   onClick={() => console.log("Page dropdown")}
                 >
                   Page {String(safePage).padStart(2, "0")}
@@ -633,7 +694,7 @@ export default function Inpatient() {
 
                 <button
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="grid h-8 w-8 place-items-center rounded-md border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50"
+                  className="grid h-8 w-8 place-items-center rounded-md border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50 cursor-pointer"
                   title="Next"
                   disabled={safePage === totalPages}
                 >
@@ -658,7 +719,7 @@ export default function Inpatient() {
               </h2>
               <button
                 onClick={() => setSelectedFeePatient(null)}
-                className="text-gray-500 hover:text-gray-700"
+                className="text-gray-500 hover:text-gray-700 cursor-pointer"
               >
                 <X size={20} />
               </button>
@@ -791,6 +852,107 @@ export default function Inpatient() {
                   </span>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Modal */}
+      {editingRow && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="relative w-full max-w-lg rounded-xl bg-white shadow-xl p-6">
+            <button
+              onClick={() => setEditingRow(null)}
+              className="absolute right-4 top-4 text-gray-500 hover:text-gray-700 cursor-pointer"
+            >
+              <X size={20} />
+            </button>
+
+            <h2 className="text-xl font-bold text-gray-900 mb-4">Edit Inpatient</h2>
+            
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Patient ID</label>
+                <input
+                  value={editingRow.id}
+                  disabled
+                  className="w-full h-10 rounded-md border border-gray-200 bg-gray-100 px-3 text-gray-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Patient Name</label>
+                <input
+                  value={editingRow.name}
+                  disabled
+                  className="w-full h-10 rounded-md border border-gray-200 bg-gray-100 px-3 text-gray-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Diagnosis *</label>
+                <textarea
+                  value={editForm.diagnosis}
+                  onChange={(e) => handleEditChange("diagnosis", e.target.value)}
+                  rows={3}
+                  className="w-full rounded-md border border-gray-200 bg-white px-3 py-2"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Ward *</label>
+                  <input
+                    value={editForm.ward}
+                    onChange={(e) => handleEditChange("ward", e.target.value)}
+                    className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Room *</label>
+                  <input
+                    value={editForm.room}
+                    onChange={(e) => handleEditChange("room", e.target.value)}
+                    className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Admission Date *</label>
+                <input
+                  type="date"
+                  value={editForm.admissionDate}
+                  onChange={(e) => handleEditChange("admissionDate", e.target.value)}
+                  className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Discharge Date</label>
+                <input
+                  type="date"
+                  value={editForm.dischargeDate}
+                  onChange={(e) => handleEditChange("dischargeDate", e.target.value)}
+                  className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
+                />
+              </div>
+            </div>
+
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <button
+                onClick={() => setEditingRow(null)}
+                className="h-9 px-5 rounded-lg border border-gray-400 text-gray-700 font-semibold hover:bg-gray-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={saveEdit}
+                className="h-9 px-6 rounded-lg bg-[#53B4E4] text-white font-semibold hover:opacity-90 cursor-pointer"
+              >
+                Save Changes
+              </button>
             </div>
           </div>
         </div>

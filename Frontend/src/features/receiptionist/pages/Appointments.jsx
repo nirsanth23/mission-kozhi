@@ -10,6 +10,7 @@ import {
   ChevronRight,
   ChevronDown,
   Check,
+  X,
 } from "lucide-react";
 
 const STATUS_STYLES = {
@@ -172,6 +173,8 @@ export default function Appointments() {
   const [bookingViaFilter, setBookingViaFilter] = useState("All");
 
   const [showFilters, setShowFilters] = useState(false);
+  const [editingRow, setEditingRow] = useState(null);
+  const [editForm, setEditForm] = useState({});
 
   const pageSize = 10;
 
@@ -228,7 +231,59 @@ export default function Appointments() {
     navigate("/appointments/new");
   };
 
-  const onEdit = (row) => console.log("Edit", row);
+  const onEdit = (row) => {
+    setEditingRow(row);
+    setEditForm({
+      doctor: row.doctor,
+      date: row.date,
+      time: row.time.replace(".", ":"),
+      status: row.status,
+      bookingVia: row.bookingVia || "Walk-in",
+    });
+  };
+
+  const handleEditChange = (field, value) => {
+    setEditForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const saveEdit = () => {
+    if (!editForm.doctor || !editForm.date || !editForm.time || !editForm.status) {
+      alert("Please fill all required fields.");
+      return;
+    }
+
+    const updatedRow = {
+      ...editingRow,
+      doctor: editForm.doctor,
+      date: editForm.date,
+      time: editForm.time.replace(":", "."),
+      status: editForm.status,
+      bookingVia: editForm.bookingVia,
+    };
+
+    setRows((prev) =>
+      prev.map((r) =>
+        r.id === editingRow.id &&
+        r.date === editingRow.date &&
+        r.time === editingRow.time
+          ? updatedRow
+          : r
+      )
+    );
+
+    // Update localStorage
+    const saved = JSON.parse(localStorage.getItem("appointments") || "[]");
+    const updated = saved.map((r) =>
+      r.id === editingRow.id &&
+      r.date === editingRow.date &&
+      r.time === editingRow.time
+        ? updatedRow
+        : r
+    );
+    localStorage.setItem("appointments", JSON.stringify(updated));
+
+    setEditingRow(null);
+  };
 
   // Toggle arrived status for phone appointments
   const onToggleArrived = (row) => {
@@ -329,7 +384,7 @@ export default function Appointments() {
             </div>
 
             <button
-              className="grid h-9 w-9 place-items-center rounded-md hover:bg-gray-50"
+              className="grid h-9 w-9 place-items-center rounded-md hover:bg-gray-50 cursor-pointer"
               title="Filter"
               onClick={() => setShowFilters((s) => !s)}
             >
@@ -340,7 +395,7 @@ export default function Appointments() {
           {/* New Appointment */}
           <button
             onClick={onNewAppointment}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#53B4E4] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:opacity-95"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#53B4E4] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:opacity-95 cursor-pointer"
           >
             <Plus className="h-4 w-4" strokeWidth={3.5} />
             New Appointment
@@ -438,7 +493,7 @@ export default function Appointments() {
             {/* Clear */}
             <button
               onClick={clearAll}
-              className="h-9 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50"
+              className="h-9 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer"
             >
               Clear
             </button>
@@ -481,10 +536,10 @@ export default function Appointments() {
                     <button
                       onClick={() => onToggleArrived(r)}
                       disabled={r.bookingVia === "Walk-in"}
-                      className={`flex h-4 w-4 items-center justify-center rounded-full border-2 transition ${
+                      className={`flex h-4 w-4 items-center justify-center rounded-full border-2 transition cursor-pointer ${
                         r.bookingVia === "Walk-in" || r.arrived
                           ? "border-[#53B4E4] bg-[#53B4E4] cursor-default"
-                          : "border-gray-300 bg-white hover:border-[#53B4E4] cursor-pointer"
+                          : "border-gray-300 bg-white hover:border-[#53B4E4]"
                       }`}
                       title={
                         r.bookingVia === "Walk-in"
@@ -513,7 +568,7 @@ export default function Appointments() {
                   <div className="flex items-center justify-center gap-3">
                     <button
                       onClick={() => onEdit(r)}
-                      className="text-[#E4A812] hover:opacity-80"
+                      className="text-[#E4A812] hover:opacity-80 cursor-pointer"
                       title="Edit"
                     >
                       <Pencil size={16} />
@@ -521,7 +576,7 @@ export default function Appointments() {
 
                     <button
                       onClick={() => onDelete(r)}
-                      className="text-[#C40E0E] hover:opacity-80"
+                      className="text-[#C40E0E] hover:opacity-80 cursor-pointer"
                       title="Delete"
                     >
                       <Trash2 size={16} />
@@ -541,7 +596,7 @@ export default function Appointments() {
             <div className="mt-6 flex items-center justify-end gap-3">
               <button
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="grid h-8 w-8 place-items-center rounded-md border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50"
+                className="grid h-8 w-8 place-items-center rounded-md border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50 cursor-pointer"
                 title="Previous"
                 disabled={safePage === 1}
               >
@@ -549,7 +604,7 @@ export default function Appointments() {
               </button>
 
               <button
-                className="inline-flex items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+                className="inline-flex items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer"
                 onClick={() => console.log("Page dropdown")}
               >
                 Page {String(safePage).padStart(2, "0")}
@@ -558,7 +613,7 @@ export default function Appointments() {
 
               <button
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="grid h-8 w-8 place-items-center rounded-md border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50"
+                className="grid h-8 w-8 place-items-center rounded-md border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50 cursor-pointer"
                 title="Next"
                 disabled={safePage === totalPages}
               >
@@ -568,6 +623,115 @@ export default function Appointments() {
           </div>
         </div>
       </div>
+
+      {/* Edit Modal */}
+      {editingRow && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="relative w-full max-w-lg rounded-xl bg-white shadow-xl p-6">
+            <button
+              onClick={() => setEditingRow(null)}
+              className="absolute right-4 top-4 text-gray-500 hover:text-gray-700 cursor-pointer"
+            >
+              <X size={20} />
+            </button>
+
+            <h2 className="text-xl font-bold text-gray-900 mb-4">Edit Appointment</h2>
+            
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Patient ID</label>
+                <input
+                  value={editingRow.id}
+                  disabled
+                  className="w-full h-10 rounded-md border border-gray-200 bg-gray-100 px-3 text-gray-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Patient Name</label>
+                <input
+                  value={editingRow.name}
+                  disabled
+                  className="w-full h-10 rounded-md border border-gray-200 bg-gray-100 px-3 text-gray-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Doctor *</label>
+                <select
+                  value={editForm.doctor}
+                  onChange={(e) => handleEditChange("doctor", e.target.value)}
+                  className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
+                >
+                  {DOCTORS.filter(d => d !== "All").map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Date *</label>
+                <input
+                  type="date"
+                  value={editForm.date}
+                  onChange={(e) => handleEditChange("date", e.target.value)}
+                  className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Time *</label>
+                <input
+                  type="time"
+                  value={editForm.time}
+                  onChange={(e) => handleEditChange("time", e.target.value)}
+                  className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Status *</label>
+                <select
+                  value={editForm.status}
+                  onChange={(e) => handleEditChange("status", e.target.value)}
+                  className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
+                >
+                  <option value="Scheduled">Scheduled</option>
+                  <option value="Completed">Completed</option>
+                  <option value="Cancelled">Cancelled</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Booking Via *</label>
+                <select
+                  value={editForm.bookingVia}
+                  onChange={(e) => handleEditChange("bookingVia", e.target.value)}
+                  className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
+                >
+                  <option value="Walk-in">Walk-in</option>
+                  <option value="Phone Call">Phone Call</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <button
+                onClick={() => setEditingRow(null)}
+                className="h-9 px-5 rounded-lg border border-gray-400 text-gray-700 font-semibold hover:bg-gray-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={saveEdit}
+                className="h-9 px-6 rounded-lg bg-[#53B4E4] text-white font-semibold hover:opacity-90 cursor-pointer"
+              >
+                Save Changes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
