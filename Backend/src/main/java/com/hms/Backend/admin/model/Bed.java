@@ -1,4 +1,4 @@
-package com.hms.Backend.model;
+package com.hms.Backend.admin.model;
 
 import jakarta.persistence.*;
 

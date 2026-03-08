@@ -1,7 +1,7 @@
-package com.hms.Backend.controller;
+package com.hms.Backend.admin.controller;
 
-import com.hms.Backend.model.Bed;
-import com.hms.Backend.repository.BedRepository;
+import com.hms.Backend.admin.model.Bed;
+import com.hms.Backend.admin.repository.BedRepository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 

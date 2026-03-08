@@ -1,7 +1,7 @@
-package com.hms.Backend.controller;
+package com.hms.Backend.admin.controller;
 
-import com.hms.Backend.model.Report;
-import com.hms.Backend.repository.ReportRepository;
+import com.hms.Backend.admin.model.Report;
+import com.hms.Backend.admin.repository.ReportRepository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 

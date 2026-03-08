@@ -1,6 +1,6 @@
-package com.hms.Backend.repository;
+package com.hms.Backend.admin.repository;
 
-import com.hms.Backend.model.Report;
+import com.hms.Backend.admin.model.Report;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
