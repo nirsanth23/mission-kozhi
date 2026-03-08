@@ -1,29 +1,51 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Pencil, Trash2, Plus, X } from "lucide-react";
+import { getAllNurses, createNurse, updateNurse, deleteNurse } from "../../../services/adminService";
 
-const initialNurses = [
-  { id: 1, name: "Nirsanth", empId: "HMS-GM-18", department: "General Medicine", phone: "0761673051", status: "Available" },
-  { id: 2, name: "Nirsanth", empId: "HMS-GM-18", department: "General Medicine", phone: "0761673051", status: "Unavailable" },
-  { id: 3, name: "Nirsanth", empId: "HMS-GM-18", department: "General Medicine", phone: "0761673051", status: "Available" },
-  { id: 4, name: "Nirsanth", empId: "HMS-GM-18", department: "General Medicine", phone: "0761673051", status: "Available" },
-  { id: 5, name: "Nirsanth", empId: "HMS-GM-18", department: "General Medicine", phone: "0761673051", status: "Available" },
-  { id: 6, name: "Nirsanth", empId: "HMS-GM-18", department: "General Medicine", phone: "0761673051", status: "Available" },
-  { id: 7, name: "Nirsanth", empId: "HMS-GM-18", department: "General Medicine", phone: "0761673051", status: "Available" },
+const fallbackNurses = [
+  { id: 1, name: "Nirsanth", empId: "HMS-GM-18", department: "General Medicine", phoneNumber: "0761673051", status: "Available" },
+  { id: 2, name: "Nirsanth", empId: "HMS-GM-18", department: "General Medicine", phoneNumber: "0761673051", status: "Unavailable" },
+  { id: 3, name: "Nirsanth", empId: "HMS-GM-18", department: "General Medicine", phoneNumber: "0761673051", status: "Available" },
+  { id: 4, name: "Nirsanth", empId: "HMS-GM-18", department: "General Medicine", phoneNumber: "0761673051", status: "Available" },
+  { id: 5, name: "Nirsanth", empId: "HMS-GM-18", department: "General Medicine", phoneNumber: "0761673051", status: "Available" },
+  { id: 6, name: "Nirsanth", empId: "HMS-GM-18", department: "General Medicine", phoneNumber: "0761673051", status: "Available" },
+  { id: 7, name: "Nirsanth", empId: "HMS-GM-18", department: "General Medicine", phoneNumber: "0761673051", status: "Available" },
 ];
 
 const AdminNursesList = () => {
-  const [nurses, setNurses] = useState(initialNurses);
+  const [nurses, setNurses] = useState([]);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingNurse, setEditingNurse] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [usingApi, setUsingApi] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     empId: "",
     department: "",
-    phone: "",
+    phoneNumber: "",
     status: "Available",
   });
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 7;
+
+  // Fetch nurses from API or fallback to static data
+  const fetchNurses = async () => {
+    try {
+      const response = await getAllNurses();
+      setNurses(response.data);
+      setUsingApi(true);
+    } catch (error) {
+      console.log("Backend not available, using static data");
+      setNurses(fallbackNurses);
+      setUsingApi(false);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchNurses();
+  }, []);
 
   const totalPages = Math.ceil(nurses.length / itemsPerPage);
   const paginatedNurses = nurses.slice(
@@ -36,7 +58,7 @@ const AdminNursesList = () => {
   };
 
   const handleAdd = () => {
-    setFormData({ name: "", empId: "", department: "", phone: "", status: "Available" });
+    setFormData({ name: "", empId: "", department: "", phoneNumber: "", status: "Available" });
     setEditingNurse(null);
     setShowAddModal(true);
   };
@@ -46,35 +68,62 @@ const AdminNursesList = () => {
       name: nurse.name,
       empId: nurse.empId,
       department: nurse.department,
-      phone: nurse.phone,
+      phoneNumber: nurse.phoneNumber,
       status: nurse.status,
     });
     setEditingNurse(nurse.id);
     setShowAddModal(true);
   };
 
-  const handleDelete = (id) => {
-    setNurses(nurses.filter((n) => n.id !== id));
+  const handleDelete = async (id) => {
+    if (usingApi) {
+      try {
+        await deleteNurse(id);
+        fetchNurses();
+      } catch (error) {
+        console.error("Delete failed:", error);
+      }
+    } else {
+      setNurses(nurses.filter((n) => n.id !== id));
+    }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (editingNurse) {
-      setNurses(
-        nurses.map((n) =>
-          n.id === editingNurse ? { ...n, ...formData } : n
-        )
-      );
+    if (usingApi) {
+      try {
+        if (editingNurse) {
+          await updateNurse(editingNurse, formData);
+        } else {
+          await createNurse(formData);
+        }
+        fetchNurses();
+      } catch (error) {
+        console.error("Save failed:", error);
+      }
     } else {
-      const newNurse = {
-        id: Date.now(),
-        ...formData,
-      };
-      setNurses([...nurses, newNurse]);
+      if (editingNurse) {
+        setNurses(
+          nurses.map((n) =>
+            n.id === editingNurse ? { ...n, ...formData } : n
+          )
+        );
+      } else {
+        const newNurse = { id: Date.now(), ...formData };
+        setNurses([...nurses, newNurse]);
+      }
     }
     setShowAddModal(false);
     setEditingNurse(null);
   };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="text-[14px] text-gray-500">Loading nurses...</div>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -95,8 +144,15 @@ const AdminNursesList = () => {
         </button>
       </div>
 
+      {/* API Status Banner */}
+      {!usingApi && (
+        <div className="bg-yellow-50 border border-yellow-200 rounded-[10px] px-4 py-2 mb-3 text-[12px] text-yellow-700">
+          ⚠️ Backend not connected — showing demo data. Start the Spring Boot server to enable live data.
+        </div>
+      )}
+
       {/* Table */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden mt-4">
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden mt-2">
         <div className="px-6 py-4 border-b border-gray-100">
           <h2 className="text-[18px] font-semibold text-gray-900">Nurses</h2>
         </div>
@@ -122,7 +178,7 @@ const AdminNursesList = () => {
                   <td className="px-6 py-4 text-[14px] text-gray-800">{nurse.name}</td>
                   <td className="px-6 py-4 text-[14px] text-gray-600">{nurse.empId}</td>
                   <td className="px-6 py-4 text-[14px] text-gray-600">{nurse.department}</td>
-                  <td className="px-6 py-4 text-[14px] text-gray-600">{nurse.phone}</td>
+                  <td className="px-6 py-4 text-[14px] text-gray-600">{nurse.phoneNumber}</td>
                   <td className="px-6 py-4">
                     <span
                       className={`inline-block px-4 py-1.5 rounded-full text-[12px] font-medium text-white
@@ -236,8 +292,8 @@ const AdminNursesList = () => {
                 <label className="block text-[14px] font-medium text-gray-700 mb-1">Phone Number</label>
                 <input
                   type="text"
-                  name="phone"
-                  value={formData.phone}
+                  name="phoneNumber"
+                  value={formData.phoneNumber}
                   onChange={handleInputChange}
                   required
                   className="w-full px-4 py-2.5 border border-gray-300 rounded-[10px] text-[14px] focus:outline-none focus:ring-2 focus:ring-[#4FC3F7] focus:border-transparent"

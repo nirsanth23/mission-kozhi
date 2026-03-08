@@ -1,27 +1,48 @@
-import React, { useState } from "react";
-import { Eye, Search, SlidersHorizontal } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { Eye, Search, SlidersHorizontal, X } from "lucide-react";
+import { getAllReports } from "../../../services/adminService";
 
-const initialReports = [
-  { id: 1, name: "Harikeshan", empId: "HMS-GM-18", phone: "0761673051", reportType: "Blood Report", status: "Available" },
-  { id: 2, name: "Nirukshit", empId: "HMS-CD-06", phone: "0779914009", reportType: "Urine report", status: "Pending" },
-  { id: 3, name: "Harikeshan", empId: "HMS-GM-18", phone: "0761673051", reportType: "Blood Report", status: "Available" },
-  { id: 4, name: "Harikeshan", empId: "HMS-GM-18", phone: "0761673051", reportType: "Blood Report", status: "Available" },
-  { id: 5, name: "Nirukshit", empId: "HMS-CD-06", phone: "0779914009", reportType: "Urine report", status: "Pending" },
-  { id: 6, name: "Harikeshan", empId: "HMS-GM-18", phone: "0761673051", reportType: "Blood Report", status: "Available" },
-  { id: 7, name: "Harikeshan", empId: "HMS-GM-18", phone: "0761673051", reportType: "Blood Report", status: "Available" },
+const fallbackReports = [
+  { id: 1, patientName: "Harikeshan", patientId: "HMS-GM-18", phoneNumber: "0761673051", reportType: "Blood Report", status: "Available" },
+  { id: 2, patientName: "Nirukshit", patientId: "HMS-CD-06", phoneNumber: "0779914009", reportType: "Urine report", status: "Pending" },
+  { id: 3, patientName: "Harikeshan", patientId: "HMS-GM-18", phoneNumber: "0761673051", reportType: "Blood Report", status: "Available" },
+  { id: 4, patientName: "Harikeshan", patientId: "HMS-GM-18", phoneNumber: "0761673051", reportType: "Blood Report", status: "Available" },
+  { id: 5, patientName: "Nirukshit", patientId: "HMS-CD-06", phoneNumber: "0779914009", reportType: "Urine report", status: "Pending" },
+  { id: 6, patientName: "Harikeshan", patientId: "HMS-GM-18", phoneNumber: "0761673051", reportType: "Blood Report", status: "Available" },
+  { id: 7, patientName: "Harikeshan", patientId: "HMS-GM-18", phoneNumber: "0761673051", reportType: "Blood Report", status: "Available" },
 ];
 
 const AdminReportsList = () => {
-  const [reports] = useState(initialReports);
+  const [reports, setReports] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [viewingReport, setViewingReport] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [usingApi, setUsingApi] = useState(false);
   const itemsPerPage = 7;
+
+  const fetchReports = async () => {
+    try {
+      const response = await getAllReports();
+      setReports(response.data);
+      setUsingApi(true);
+    } catch (error) {
+      console.log("Backend not available, using static data");
+      setReports(fallbackReports);
+      setUsingApi(false);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchReports();
+  }, []);
 
   const filteredReports = reports.filter(
     (report) =>
-      report.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      report.empId.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      report.patientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      report.patientId.toLowerCase().includes(searchTerm.toLowerCase()) ||
       report.reportType.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
@@ -30,6 +51,14 @@ const AdminReportsList = () => {
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage
   );
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="text-[14px] text-gray-500">Loading reports...</div>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -41,8 +70,15 @@ const AdminReportsList = () => {
         </p>
       </div>
 
+      {/* API Status Banner */}
+      {!usingApi && (
+        <div className="bg-yellow-50 border border-yellow-200 rounded-[10px] px-4 py-2 mb-3 text-[12px] text-yellow-700">
+          ⚠️ Backend not connected — showing demo data. Start the Spring Boot server to enable live data.
+        </div>
+      )}
+
       {/* Table */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden mt-4">
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden mt-2">
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
           <h2 className="text-[18px] font-semibold text-gray-900">Reports</h2>
 
@@ -90,9 +126,9 @@ const AdminReportsList = () => {
                   key={report.id}
                   className="border-b border-gray-50 hover:bg-gray-50 transition-colors"
                 >
-                  <td className="px-6 py-4 text-[14px] text-gray-800">{report.name}</td>
-                  <td className="px-6 py-4 text-[14px] text-gray-600">{report.empId}</td>
-                  <td className="px-6 py-4 text-[14px] text-gray-600">{report.phone}</td>
+                  <td className="px-6 py-4 text-[14px] text-gray-800">{report.patientName}</td>
+                  <td className="px-6 py-4 text-[14px] text-gray-600">{report.patientId}</td>
+                  <td className="px-6 py-4 text-[14px] text-gray-600">{report.phoneNumber}</td>
                   <td className="px-6 py-4 text-[14px] text-gray-600">{report.reportType}</td>
                   <td className="px-6 py-4">
                     <span
@@ -153,19 +189,27 @@ const AdminReportsList = () => {
       {viewingReport && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
           <div className="bg-white rounded-xl w-full max-w-lg p-6 shadow-2xl">
-            <h3 className="text-[18px] font-semibold text-gray-900 mb-4">Report Details</h3>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-[18px] font-semibold text-gray-900">Report Details</h3>
+              <button
+                onClick={() => setViewingReport(null)}
+                className="text-gray-400 hover:text-gray-600 transition-colors"
+              >
+                <X size={20} />
+              </button>
+            </div>
             <div className="space-y-3 text-[14px]">
               <div className="flex justify-between border-b border-gray-100 pb-2">
                 <span className="text-gray-500">Patient Name</span>
-                <span className="text-gray-900 font-medium">{viewingReport.name}</span>
+                <span className="text-gray-900 font-medium">{viewingReport.patientName}</span>
               </div>
               <div className="flex justify-between border-b border-gray-100 pb-2">
                 <span className="text-gray-500">ID</span>
-                <span className="text-gray-900 font-medium">{viewingReport.empId}</span>
+                <span className="text-gray-900 font-medium">{viewingReport.patientId}</span>
               </div>
               <div className="flex justify-between border-b border-gray-100 pb-2">
                 <span className="text-gray-500">Phone Number</span>
-                <span className="text-gray-900 font-medium">{viewingReport.phone}</span>
+                <span className="text-gray-900 font-medium">{viewingReport.phoneNumber}</span>
               </div>
               <div className="flex justify-between border-b border-gray-100 pb-2">
                 <span className="text-gray-500">Report Type</span>
