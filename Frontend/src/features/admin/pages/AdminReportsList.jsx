@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from "react";
-import { Eye, Search, X } from "lucide-react";
+import { Download, Search, X } from "lucide-react";
 import { getAllReports } from "../../../services/adminService";
 
 const AdminReportsList = () => {
   const [reports, setReports] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All");
+  const [typeFilter, setTypeFilter] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
   const [viewingReport, setViewingReport] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -28,15 +28,14 @@ const AdminReportsList = () => {
 
   useEffect(() => { fetchReports(); }, []);
 
-  // Filter by search + status
+  // Filter by search + type
   const filteredReports = reports.filter((report) => {
     const matchesSearch =
       searchTerm === "" ||
-      report.patientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      report.patientId.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      report.reportType.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesStatus = statusFilter === "All" || report.status === statusFilter;
-    return matchesSearch && matchesStatus;
+      report.reportName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      report.generatedBy.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesType = typeFilter === "All" || report.reportType === typeFilter;
+    return matchesSearch && matchesType;
   });
 
   const totalPages = Math.ceil(filteredReports.length / itemsPerPage);
@@ -57,16 +56,16 @@ const AdminReportsList = () => {
     <div>
       {/* Header */}
       <div className="mb-1">
-        <h1 className="text-[24px] font-bold text-gray-900">List Of Reports</h1>
+        <h1 className="text-[24px] font-bold text-gray-900">Hospital Reports</h1>
         <p className="text-[14px] text-gray-500">
-          There is the latest update for the last 7 days. check now
+          Download generated financial, operational, and statistical reports here.
         </p>
       </div>
 
       {/* Table */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden mt-4">
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-          <h2 className="text-[18px] font-semibold text-gray-900">Reports</h2>
+          <h2 className="text-[18px] font-semibold text-gray-900">Generated Reports</h2>
 
           <div className="flex items-center gap-3">
             {/* Search */}
@@ -75,21 +74,22 @@ const AdminReportsList = () => {
                 type="text"
                 value={searchTerm}
                 onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
-                placeholder="Search Report.."
-                className="pl-4 pr-10 py-2 border border-gray-300 rounded-[10px] text-[14px] w-56 focus:outline-none focus:ring-2 focus:ring-[#4FC3F7] focus:border-transparent"
+                placeholder="Search Report Name.."
+                className="pl-4 pr-10 py-2 border border-gray-300 rounded-[10px] text-[14px] w-64 focus:outline-none focus:ring-2 focus:ring-[#4FC3F7] focus:border-transparent"
               />
               <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" />
             </div>
 
-            {/* Status Filter */}
+            {/* Type Filter */}
             <select
-              value={statusFilter}
-              onChange={(e) => { setStatusFilter(e.target.value); setCurrentPage(1); }}
+              value={typeFilter}
+              onChange={(e) => { setTypeFilter(e.target.value); setCurrentPage(1); }}
               className="px-3 py-2 border border-gray-300 rounded-[10px] text-[14px] bg-white focus:outline-none focus:ring-2 focus:ring-[#4FC3F7]"
             >
-              <option value="All">All Status</option>
-              <option value="Available">Available</option>
-              <option value="Pending">Pending</option>
+              <option value="All">All Types</option>
+              <option value="Financial">Financial</option>
+              <option value="Operational">Operational</option>
+              <option value="Statistical">Statistical</option>
             </select>
           </div>
         </div>
@@ -98,34 +98,33 @@ const AdminReportsList = () => {
           <table className="w-full">
             <thead>
               <tr className="border-b border-gray-100">
-                <th className="text-left px-6 py-3 text-[14px] font-semibold text-gray-700">Name</th>
-                <th className="text-left px-6 py-3 text-[14px] font-semibold text-gray-700">ID</th>
-                <th className="text-left px-6 py-3 text-[14px] font-semibold text-gray-700">Phone Number</th>
-                <th className="text-left px-6 py-3 text-[14px] font-semibold text-gray-700">Report Type</th>
-                <th className="text-left px-6 py-3 text-[14px] font-semibold text-gray-700">Availability Status</th>
-                <th className="text-center px-6 py-3 text-[14px] font-semibold text-gray-700">View report</th>
+                <th className="text-left px-6 py-3 text-[14px] font-semibold text-gray-700">Report Name</th>
+                <th className="text-left px-6 py-3 text-[14px] font-semibold text-gray-700">Type</th>
+                <th className="text-left px-6 py-3 text-[14px] font-semibold text-gray-700">Generated Date</th>
+                <th className="text-left px-6 py-3 text-[14px] font-semibold text-gray-700">Generated By</th>
+                <th className="text-center px-6 py-3 text-[14px] font-semibold text-gray-700">Action</th>
               </tr>
             </thead>
             <tbody>
               {paginatedReports.map((report) => (
                 <tr key={report.id} className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
-                  <td className="px-6 py-4 text-[14px] text-gray-800">{report.patientName}</td>
-                  <td className="px-6 py-4 text-[14px] text-gray-600">{report.patientId}</td>
-                  <td className="px-6 py-4 text-[14px] text-gray-600">{report.phoneNumber}</td>
-                  <td className="px-6 py-4 text-[14px] text-gray-600">{report.reportType}</td>
+                  <td className="px-6 py-4 text-[14px] text-gray-800 font-medium">{report.reportName}</td>
                   <td className="px-6 py-4">
-                    <span className={`inline-block px-4 py-1.5 rounded-full text-[12px] font-medium text-white
-                      ${report.status === "Available" ? "bg-[#4FC3F7]" : "bg-[#FFA726]"}`}>
-                      {report.status}
+                    <span className={`inline-block px-3 py-1 rounded-full text-[12px] font-medium text-white
+                      ${report.reportType === "Financial" ? "bg-green-500" : 
+                        report.reportType === "Operational" ? "bg-blue-500" : "bg-purple-500"}`}>
+                      {report.reportType}
                     </span>
                   </td>
+                  <td className="px-6 py-4 text-[14px] text-gray-600">{report.generatedDate}</td>
+                  <td className="px-6 py-4 text-[14px] text-gray-600">{report.generatedBy}</td>
                   <td className="px-6 py-4 text-center">
                     <button
                       onClick={() => setViewingReport(report)}
-                      className="text-[#4FC3F7] hover:text-[#39B0E6] transition-colors inline-flex"
-                      title="View Report"
+                      className="text-[#4FC3F7] hover:text-[#39B0E6] transition-colors inline-flex p-2 rounded-lg hover:bg-[#e0f7fa]"
+                      title="Download Report"
                     >
-                      <Eye size={18} />
+                      <Download size={18} />
                     </button>
                   </td>
                 </tr>
@@ -133,8 +132,8 @@ const AdminReportsList = () => {
 
               {paginatedReports.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center text-[14px] text-gray-400">
-                    {reports.length === 0 ? "No reports in the database yet." : "No reports match your search."}
+                  <td colSpan={5} className="px-6 py-8 text-center text-[14px] text-gray-400">
+                    {reports.length === 0 ? "No reports generated yet. Add reports via automation to see them here." : "No reports match your filters."}
                   </td>
                 </tr>
               )}
@@ -160,46 +159,27 @@ const AdminReportsList = () => {
         )}
       </div>
 
-      {/* View Report Modal */}
+      {/* Download Modal */}
       {viewingReport && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl w-full max-w-lg p-6 shadow-2xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-[18px] font-semibold text-gray-900">Report Details</h3>
+          <div className="bg-white rounded-xl w-full max-w-sm p-6 shadow-2xl">
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="text-[18px] font-semibold text-gray-900">Download Report</h3>
               <button onClick={() => setViewingReport(null)} className="text-gray-400 hover:text-gray-600 transition-colors">
                 <X size={20} />
               </button>
             </div>
-            <div className="space-y-3 text-[14px]">
-              <div className="flex justify-between border-b border-gray-100 pb-2">
-                <span className="text-gray-500">Patient Name</span>
-                <span className="text-gray-900 font-medium">{viewingReport.patientName}</span>
-              </div>
-              <div className="flex justify-between border-b border-gray-100 pb-2">
-                <span className="text-gray-500">ID</span>
-                <span className="text-gray-900 font-medium">{viewingReport.patientId}</span>
-              </div>
-              <div className="flex justify-between border-b border-gray-100 pb-2">
-                <span className="text-gray-500">Phone Number</span>
-                <span className="text-gray-900 font-medium">{viewingReport.phoneNumber}</span>
-              </div>
-              <div className="flex justify-between border-b border-gray-100 pb-2">
-                <span className="text-gray-500">Report Type</span>
-                <span className="text-gray-900 font-medium">{viewingReport.reportType}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-500">Status</span>
-                <span className={`px-3 py-1 rounded-full text-[12px] font-medium text-white
-                  ${viewingReport.status === "Available" ? "bg-[#4FC3F7]" : "bg-[#FFA726]"}`}>
-                  {viewingReport.status}
-                </span>
-              </div>
-            </div>
+            
+            <p className="text-[14px] text-gray-600 mb-6 text-center mt-4">
+              Downloading <strong>{viewingReport.reportName}</strong>...<br/>
+              (Simulated automation action)
+            </p>
+
             <button
               onClick={() => setViewingReport(null)}
-              className="mt-6 w-full px-4 py-2.5 bg-[#4FC3F7] text-white rounded-[10px] text-[14px] font-medium hover:bg-[#39B0E6] transition-colors"
+              className="w-full px-4 py-2 bg-[#4FC3F7] text-white rounded-[10px] text-[14px] font-medium hover:bg-[#39B0E6] transition-colors"
             >
-              Close
+              Done
             </button>
           </div>
         </div>

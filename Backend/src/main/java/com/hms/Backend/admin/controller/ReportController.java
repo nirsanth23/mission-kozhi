@@ -18,7 +18,7 @@ public class ReportController {
         this.reportRepository = reportRepository;
     }
 
-    // GET all reports
+    // GET all generated reports
     @GetMapping
     public List<Report> getAllReports() {
         return reportRepository.findAll();
@@ -29,6 +29,23 @@ public class ReportController {
     public ResponseEntity<Report> getReportById(@PathVariable Long id) {
         return reportRepository.findById(id)
                 .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    // POST a new report (for future automation tool to use)
+    @PostMapping
+    public Report createReport(@RequestBody Report report) {
+        return reportRepository.save(report);
+    }
+
+    // DELETE a report
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteReport(@PathVariable Long id) {
+        return reportRepository.findById(id)
+                .map(report -> {
+                    reportRepository.delete(report);
+                    return ResponseEntity.ok().<Void>build();
+                })
                 .orElse(ResponseEntity.notFound().build());
     }
 }
