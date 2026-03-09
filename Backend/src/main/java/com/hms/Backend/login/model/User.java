@@ -1,4 +1,4 @@
-package com.hms.model;
+package com.hms.Backend.model;
 
 import jakarta.persistence.*;
 import lombok.Data;

@@ -1,9 +1,10 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
-import Login from "./features/lab/pages/Login";
+import Login from "./features/auth/pages/Login";
 
 // Feature routes
 import LabRoutes from "./features/lab/routes";
+import AdminRoutes from "./features/admin/routes";
 
 function App() {
   return (
@@ -15,8 +16,9 @@ function App() {
 
         {/* Login */}
         <Route path="/login" element={<Login />} />
-  {/* LAB ROUTES (moved to feature file) */}
-  {LabRoutes()}
+        {/* LAB ROUTES (moved to feature file) */}
+        {LabRoutes()}
+        {AdminRoutes()}
 
 
         {/* Fallback */}

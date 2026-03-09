@@ -1,7 +1,7 @@
 // src/components/ProtectedRoute.jsx
 import React from "react";
 import { Navigate, Outlet } from "react-router-dom";
-import { getSession } from "../services/authService";
+import { getSession } from "../../auth/services/authService";
 
 export default function ProtectedRoute({ allowedRoles }) {
   const session = getSession();

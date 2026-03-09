@@ -8,9 +8,36 @@ export const ROLE_HOME = {
   NURSE: "/nurse/dashboard",
   RECEPTIONIST: "/reception/dashboard",
   PHARMACIST: "/pharmacy/dashboard",
+  ADMIN: "/admin",
 };
 
 export async function login(username, password, remember) {
+  // --- MOCK CREDENTIALS FOR UI DEVELOPMENT ---
+  if (username === "admin" && password === "admin") {
+    const session = {
+      token: "mock-admin-token",
+      username: "admin",
+      role: "ADMIN",
+      fullName: "System Administrator",
+    };
+    const storage = remember ? localStorage : sessionStorage;
+    storage.setItem("hms_session", JSON.stringify(session));
+    return { ok: true, session };
+  }
+
+  if (username === "lab1" && password === "1234") {
+    const session = {
+      token: "mock-lab-token",
+      username: "lab1",
+      role: "LAB_TECHNICIAN",
+      fullName: "Lab Tech 1",
+    };
+    const storage = remember ? localStorage : sessionStorage;
+    storage.setItem("hms_session", JSON.stringify(session));
+    return { ok: true, session };
+  }
+  // -------------------------------------------
+
   try {
     const res = await fetch(`${API_URL}/login`, {
       method: "POST",

@@ -1,4 +1,4 @@
-package com.hms.dto;
+package com.hms.Backend.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;

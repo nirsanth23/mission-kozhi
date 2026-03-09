@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { User, Lock, Eye, EyeOff, Activity } from "lucide-react";
 // Use an existing asset to avoid missing-file runtime errors
-import bgImage from "../../../assets/react.svg";
+import bgImage from "../../../assets/login-bg.png";
 import { login, ROLE_HOME } from "../services/authService";
 
 export default function Login() {

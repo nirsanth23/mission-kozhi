@@ -1,4 +1,4 @@
-package com.hms.util;
+package com.hms.Backend.util;
 
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
