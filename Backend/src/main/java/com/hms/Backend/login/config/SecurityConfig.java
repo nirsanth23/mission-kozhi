@@ -1,4 +1,4 @@
-package com.hms.Backend.config;
+package com.hms.Backend.login.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -19,7 +19,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**", "/api/doctors/**").permitAll()
+                        .requestMatchers("/api/auth/**", "/api/doctors/**", "/api/admin/**").permitAll()
                         .anyRequest().authenticated());
         return http.build();
     }

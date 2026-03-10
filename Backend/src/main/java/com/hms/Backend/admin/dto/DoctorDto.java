@@ -1,4 +1,4 @@
-package com.hms.Backend.doctor.dto;
+package com.hms.Backend.admin.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
@@ -14,8 +14,8 @@ public class DoctorDto {
   @NotBlank(message = "Doctor ID is required")
   private String doctorId;
 
-  @NotBlank(message = "Department is required")
-  private String department;
+  @NotBlank(message = "Specialization is required")
+  private String specialization;
 
   @NotBlank(message = "Phone is required")
   private String phone;

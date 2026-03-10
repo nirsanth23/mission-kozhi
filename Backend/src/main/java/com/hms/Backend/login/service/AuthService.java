@@ -1,10 +1,10 @@
-package com.hms.Backend.service;
+package com.hms.Backend.login.service;
 
-import com.hms.Backend.dto.LoginRequest;
-import com.hms.Backend.dto.LoginResponse;
-import com.hms.Backend.model.User;
-import com.hms.Backend.repository.UserRepository;
-import com.hms.Backend.util.JwtUtil;
+import com.hms.Backend.login.dto.LoginRequest;
+import com.hms.Backend.login.dto.LoginResponse;
+import com.hms.Backend.login.model.User;
+import com.hms.Backend.login.repository.UserRepository;
+import com.hms.Backend.login.util.JwtUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -17,8 +17,6 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
-
-
 
     public LoginResponse login(LoginRequest request) {
         BCryptPasswordEncoder test = new BCryptPasswordEncoder();

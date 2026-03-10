@@ -1,4 +1,4 @@
-package com.hms.Backend.model;
+package com.hms.Backend.login.model;
 
 import jakarta.persistence.*;
 import lombok.Data;
@@ -19,7 +19,7 @@ public class User {
     private String password;
 
     @Column(nullable = false)
-    private String role;           // e.g. "LAB_TECHNICIAN", "DOCTOR"
+    private String role; // e.g. "LAB_TECHNICIAN", "DOCTOR"
 
     @Column(name = "full_name")
     private String fullName;

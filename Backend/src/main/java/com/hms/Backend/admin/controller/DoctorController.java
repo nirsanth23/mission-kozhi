@@ -1,7 +1,8 @@
-package com.hms.Backend.doctor.controller;
+package com.hms.Backend.admin.controller;
 
-import com.hms.Backend.doctor.dto.DoctorDto;
-import com.hms.Backend.doctor.service.DoctorService;
+import com.hms.Backend.admin.dto.DoctorDto;
+import com.hms.Backend.admin.service.DoctorService;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
