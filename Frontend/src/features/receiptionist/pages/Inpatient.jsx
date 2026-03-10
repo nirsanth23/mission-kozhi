@@ -264,6 +264,21 @@ function mergeRows(saved, defaults) {
   return merged;
 }
 
+function getRowKey(row) {
+  return row?.uid ?? `${row?.id}|${row?.admissionDate}|${row?.dischargeDate}|${row?.ward}|${row?.room}`;
+}
+
+function createInitialPaymentStatuses(rows, paidCount = 6) {
+  const shuffledRows = [...rows].sort(() => Math.random() - 0.5);
+  const nextStatuses = {};
+
+  shuffledRows.slice(0, Math.min(paidCount, shuffledRows.length)).forEach((row) => {
+    nextStatuses[getRowKey(row)] = "Paid";
+  });
+
+  return nextStatuses;
+}
+
 function splitCsvItemsWithFee(csvText, totalFee) {
   const items = String(csvText || "")
     .split(",")
@@ -332,6 +347,9 @@ export default function Inpatient() {
   const [showFilters, setShowFilters] = useState(false);
   
   const [selectedFeePatient, setSelectedFeePatient] = useState(null);
+  const [paymentStatusByPatient, setPaymentStatusByPatient] = useState(() =>
+    createInitialPaymentStatuses(ROWS, 6)
+  );
   const [editingRow, setEditingRow] = useState(null);
   const [editForm, setEditForm] = useState({});
 
@@ -641,7 +659,11 @@ export default function Inpatient() {
                     <div className="flex items-center justify-center">
                       <button
                         onClick={() => setSelectedFeePatient(r)}
-                        className="text-[#53B4E4] hover:opacity-80 cursor-pointer"
+                        className={`${
+                          (paymentStatusByPatient[getRowKey(r)] || "Pending") === "Paid"
+                            ? "text-[#53B4E4]"
+                            : "text-gray-700"
+                        } hover:opacity-80 cursor-pointer`}
                         title="View Fees"
                       >
                         <DollarSign size={16} />
@@ -839,17 +861,42 @@ export default function Inpatient() {
               
               {/* Total */}
               <div className="border-t border-gray-200 pt-4">
-                <div className="flex items-center justify-between rounded-lg bg-[#F1F1F1] px-4 py-3">
-                  <span className="font-bold text-gray-900">Total Amount</span>
-                  <span className="text-2xl font-bold text-red-600">
-                    Rs. 
-                    {(
-                      (selectedFeePatient.roomFee || 0) +
-                      (selectedFeePatient.doctorDetails?.fee || 0) +
-                      (selectedFeePatient.nursingDetails?.fee || 0) +
-                      (selectedFeePatient.labServices?.fee || 0)
-                    ).toLocaleString()}
-                  </span>
+                <div className="rounded-lg bg-[#F1F1F1] px-4 py-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-gray-900">Total Amount</span>
+                    <span className="text-2xl font-bold text-red-600">
+                      Rs. 
+                      {(
+                        (selectedFeePatient.roomFee || 0) +
+                        (selectedFeePatient.doctorDetails?.fee || 0) +
+                        (selectedFeePatient.nursingDetails?.fee || 0) +
+                        (selectedFeePatient.labServices?.fee || 0)
+                      ).toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-3 flex items-center gap-3">
+                  <button
+                    onClick={() => setSelectedFeePatient(null)}
+                    className="h-9 flex-1 rounded-lg border border-gray-400 text-gray-700 font-semibold cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <select
+                    value={paymentStatusByPatient[getRowKey(selectedFeePatient)] || "Pending"}
+                    onChange={(e) => {
+                      const patientKey = getRowKey(selectedFeePatient);
+                      setPaymentStatusByPatient((prev) => ({
+                        ...prev,
+                        [patientKey]: e.target.value,
+                      }));
+                    }}
+                    className="h-9 flex-1 rounded-lg border border-[#53B4E4] bg-[#53B4E4] px-4 text-center text-sm font-semibold text-white outline-none cursor-pointer"
+                    style={{ textAlignLast: "center" }}
+                  >
+                    <option value="Paid" className="text-center">Paid</option>
+                    <option value="Pending" className="text-center">Pending</option>
+                  </select>
                 </div>
               </div>
             </div>
