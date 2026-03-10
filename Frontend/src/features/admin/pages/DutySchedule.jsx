@@ -73,13 +73,6 @@ const staffPools = {
   Pharmacists: ["P3", "P6", "P9", "P12", "P15", "P18", "P21", "P24", "P27", "P30"],
 };
 
-const staffIdExamples = {
-  Nurses: "N18",
-  Receptionists: "R18",
-  "Lab Technicians": "L18",
-  Pharmacists: "P18",
-};
-
 const getRandomStaffByDay = (pool = staffPools.Nurses) => {
   return Array.from({ length: 6 }, () => {
     const count = Math.floor(Math.random() * 3) + 1;
@@ -911,13 +904,19 @@ export default function DutySchedule() {
 
             <div className="mb-6">
               <label className="block text-sm font-medium text-gray-700 mb-2">Staff ID</label>
-              <input
-                type="text"
+              <select
                 value={newStaffId}
                 onChange={(e) => setNewStaffId(e.target.value)}
-                placeholder={`e.g., ${staffIdExamples[selectedStaff] || "N18"}`}
                 className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
+                size={8}
+              >
+                <option value="">-- Select Staff ID --</option>
+                {(staffPools[selectedStaff] || []).map((id) => (
+                  <option key={id} value={id}>
+                    {id}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="flex gap-3 justify-end">
