@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Check,
   ChevronLeft,
@@ -15,6 +15,15 @@ const staffList = [
   "Lab Technicians",
   "Pharmacists",
 ];
+
+const SELECTED_STAFF_STORAGE_KEY = "admin-duty-schedule-selected-staff";
+
+const getInitialSelectedStaff = () => {
+  if (typeof window === "undefined") return "Nurses";
+
+  const storedStaff = window.localStorage.getItem(SELECTED_STAFF_STORAGE_KEY);
+  return staffList.includes(storedStaff) ? storedStaff : "Nurses";
+};
 
 const getWeekDays = (offset = 0) => {
   const today = new Date();
@@ -41,6 +50,22 @@ const getWeekDays = (offset = 0) => {
   return days;
 };
 
+const toDateKey = (date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+const getWeekStartKey = (offset = 0) => {
+  const today = new Date();
+  const currentDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset * 7);
+  const dayOfWeek = currentDate.getDay();
+  const startOfWeek = new Date(currentDate);
+  startOfWeek.setDate(currentDate.getDate() - dayOfWeek);
+  return toDateKey(startOfWeek);
+};
+
 const staffPools = {
   Nurses: ["N03", "N05", "N07", "N09", "N11", "N12", "N14", "N15", "N18", "N19", "N20", "N22", "N54"],
   Receptionists: ["R3", "R6", "R8", "R11", "R14", "R17", "R18", "R19", "R21", "R23", "R25", "R28", "R30"],
@@ -58,10 +83,14 @@ const staffIdExamples = {
 const getRandomStaffByDay = (pool = staffPools.Nurses) => {
   return Array.from({ length: 6 }, () => {
     const count = Math.floor(Math.random() * 3) + 1;
-    return Array.from({ length: count }, () => {
+    const daySet = new Set();
+
+    while (daySet.size < count) {
       const randomIndex = Math.floor(Math.random() * pool.length);
-      return pool[randomIndex];
-    });
+      daySet.add(pool[randomIndex]);
+    }
+
+    return Array.from(daySet);
   });
 };
 
@@ -142,10 +171,11 @@ const getDefaultSectionsByStaff = (staffType) => {
 };
 
 export default function DutySchedule() {
-  const [selectedStaff, setSelectedStaff] = useState("Nurses");
+  const [selectedStaff, setSelectedStaff] = useState(getInitialSelectedStaff);
   const [openDropdown, setOpenDropdown] = useState(false);
   const [weekOffset, setWeekOffset] = useState(0);
-  const [sections, setSections] = useState(() => getDefaultSectionsByStaff("Nurses"));
+  const [sections, setSections] = useState([]);
+  const [isScheduleLoading, setIsScheduleLoading] = useState(true);
   const [editingSectionIndex, setEditingSectionIndex] = useState(null);
   const [addStaffModal, setAddStaffModal] = useState(null);
   const [newStaffId, setNewStaffId] = useState("");
@@ -160,6 +190,81 @@ export default function DutySchedule() {
   const [addWardModal, setAddWardModal] = useState(false);
   const [newWardName, setNewWardName] = useState("");
   const [newWardNumber, setNewWardNumber] = useState("");
+  const [saveStatus, setSaveStatus] = useState(null); // null | 'saving' | 'saved' | 'error'
+  const weekStartKey = useMemo(() => getWeekStartKey(weekOffset), [weekOffset]);
+
+  const upsertSchedule = async (staffType, weekStart, nextSections) => {
+    const encodedStaff = encodeURIComponent(staffType);
+    const encodedWeek = encodeURIComponent(weekStart);
+    const res = await fetch(`http://localhost:8080/api/admin/duty-schedule/${encodedStaff}?weekStart=${encodedWeek}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(nextSections),
+    });
+    return res.ok;
+  };
+
+  const saveSchedule = async () => {
+    setSaveStatus("saving");
+    try {
+      const isSaved = await upsertSchedule(selectedStaff, weekStartKey, sections);
+      setSaveStatus(isSaved ? "saved" : "error");
+    } catch {
+      setSaveStatus("error");
+    }
+    setTimeout(() => setSaveStatus(null), 3000);
+  };
+
+  useEffect(() => {
+    window.localStorage.setItem(SELECTED_STAFF_STORAGE_KEY, selectedStaff);
+  }, [selectedStaff]);
+
+  useEffect(() => {
+    let isActive = true;
+
+    const syncSchedule = async () => {
+      const encoded = encodeURIComponent(selectedStaff);
+      const encodedWeek = encodeURIComponent(weekStartKey);
+      setIsScheduleLoading(true);
+      setEditingSectionIndex(null);
+
+      try {
+        const res = await fetch(`http://localhost:8080/api/admin/duty-schedule/${encoded}?weekStart=${encodedWeek}`);
+        if (!isActive) return;
+
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.sections)) {
+            setSections(data.sections);
+            setIsScheduleLoading(false);
+            return;
+          }
+        }
+      } catch {
+        // network/server unavailable — fall through to defaults
+      }
+
+      if (isActive) {
+        const seededSections = getDefaultSectionsByStaff(selectedStaff);
+        setSections(seededSections);
+
+        // Seed missing role/week schedules with random data and persist once.
+        try {
+          await upsertSchedule(selectedStaff, weekStartKey, seededSections);
+        } catch {
+          // Ignore seed save errors and keep UI usable offline.
+        }
+
+        setIsScheduleLoading(false);
+      }
+    };
+
+    void syncSchedule();
+
+    return () => {
+      isActive = false;
+    };
+  }, [selectedStaff, weekStartKey]);
 
   const days = useMemo(() => getWeekDays(weekOffset), [weekOffset]);
   const visibleDays = useMemo(() => days.slice(1), [days]);
@@ -365,7 +470,6 @@ export default function DutySchedule() {
                   key={staff}
                   onClick={() => {
                     setSelectedStaff(staff);
-                    setSections(getDefaultSectionsByStaff(staff));
                     setEditingSectionIndex(null);
                     setOpenDropdown(false);
                   }}
@@ -417,22 +521,39 @@ export default function DutySchedule() {
               Today
             </button>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setAddWardModal(true);
-              setNewWardName("");
-              setNewWardNumber("");
-            }}
-            className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:opacity-90 cursor-pointer"
-            style={{ backgroundColor: "#53B4E4" }}
-          >
-            <Plus size={16} />
-            {`Add ${sectionEntityLabel}`}
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={saveSchedule}
+              disabled={saveStatus === "saving"}
+              className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:opacity-90 cursor-pointer disabled:opacity-60"
+              style={{ backgroundColor: saveStatus === "error" ? "#C40E0E" : saveStatus === "saved" ? "#16a34a" : "#53B4E4" }}
+            >
+              {saveStatus === "saving" ? "Saving..." : saveStatus === "saved" ? "Saved!" : saveStatus === "error" ? "Failed" : "Save Schedule"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAddWardModal(true);
+                setNewWardName("");
+                setNewWardNumber("");
+              }}
+              className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:opacity-90 cursor-pointer"
+              style={{ backgroundColor: "#53B4E4" }}
+            >
+              <Plus size={16} />
+              {`Add ${sectionEntityLabel}`}
+            </button>
+          </div>
         </div>
 
-        {sections.map((section, sectionIndex) => (
+        {isScheduleLoading && (
+          <div className="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center text-sm font-medium text-slate-500 shadow-sm">
+            Loading saved schedule...
+          </div>
+        )}
+
+        {!isScheduleLoading && sections.map((section, sectionIndex) => (
           <article key={section.title} className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
             <header className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50/40">
               <div className="flex items-center gap-3">
