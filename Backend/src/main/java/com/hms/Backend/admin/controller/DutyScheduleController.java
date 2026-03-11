@@ -4,6 +4,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -11,6 +14,7 @@ import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -89,6 +93,44 @@ public class DutyScheduleController {
 
         AdminDutySchedule saved = scheduleRepository.save(schedule);
         return buildScheduleResponse(saved, sections, normalizedWeekStart);
+    }
+
+    @PostMapping("/seed-defaults/{staffType}")
+    public ResponseEntity<?> seedDefaults(
+        @PathVariable String staffType,
+        @RequestParam(required = false) String weekStart
+    ) {
+        String normalizedStaffType = normalizeStaffType(staffType);
+        String normalizedWeekStart = normalizeWeekStart(weekStart);
+        if (normalizedStaffType.isEmpty()) {
+            return badRequest("staffType is required");
+        }
+
+        AdminDutySchedule schedule = scheduleRepository
+            .findByStaffTypeIgnoreCase(normalizedStaffType)
+            .orElseGet(AdminDutySchedule::new);
+
+        JsonNode existingRoot = schedule.getScheduleJson() == null ? null : readSections(schedule.getScheduleJson());
+        ObjectNode weeklySchedules = toWeeklyScheduleObject(existingRoot);
+        JsonNode existingWeek = weeklySchedules.get(normalizedWeekStart);
+
+        if (existingWeek != null && existingWeek.isArray() && existingWeek.size() > 0) {
+            schedule.setStaffType(normalizedStaffType);
+            if (schedule.getScheduleJson() == null) {
+                schedule.setScheduleJson(weeklySchedules.toString());
+                schedule = scheduleRepository.save(schedule);
+            }
+            return buildScheduleResponse(schedule, existingWeek, normalizedWeekStart);
+        }
+
+        JsonNode seededSections = objectMapper.valueToTree(defaultSectionsForStaff(normalizedStaffType));
+        weeklySchedules.set(normalizedWeekStart, seededSections);
+
+        schedule.setStaffType(normalizedStaffType);
+        schedule.setScheduleJson(weeklySchedules.toString());
+
+        AdminDutySchedule saved = scheduleRepository.save(schedule);
+        return buildScheduleResponse(saved, seededSections, normalizedWeekStart);
     }
 
     @GetMapping
@@ -198,5 +240,157 @@ public class DutyScheduleController {
             return DEFAULT_WEEK_KEY;
         }
         return weekStart.trim();
+    }
+
+    private List<Map<String, Object>> defaultSectionsForStaff(String staffType) {
+        if ("Receptionists".equalsIgnoreCase(staffType)) {
+            return Arrays.asList(
+                section(
+                    "Registration & Appointment Desk",
+                    Arrays.asList(shift("Morning Shift", "07:00 AM - 03:00 PM", emptyStaffByDay()))
+                ),
+                section(
+                    "Inpatient Admission Desk",
+                    Arrays.asList(shift("General Shift", "09:00 AM - 05:00 PM", emptyStaffByDay()))
+                ),
+                section(
+                    "Billing & Payments Counter",
+                    Arrays.asList(shift("Evening Shift", "03:00 PM - 11:00 PM", emptyStaffByDay()))
+                )
+            );
+        }
+
+        if ("Lab Technicians".equalsIgnoreCase(staffType)) {
+            return Arrays.asList(
+                section(
+                    "Sample Collection & Registration",
+                    Arrays.asList(shift("Morning Shift", "07:00 AM - 03:00 PM", emptyStaffByDay()))
+                ),
+                section(
+                    "Laboratory Testing & Analysis",
+                    Arrays.asList(
+                        shift("Morning Shift", "07:00 AM - 03:00 PM", emptyStaffByDay()),
+                        shift("Evening Shift", "03:00 PM - 11:00 PM", emptyStaffByDay())
+                    )
+                ),
+                section(
+                    "Report Processing & Verification",
+                    Arrays.asList(shift("General Shift", "09:00 AM - 05:00 PM", emptyStaffByDay()))
+                )
+            );
+        }
+
+        if ("Pharmacists".equalsIgnoreCase(staffType)) {
+            return Arrays.asList(
+                section(
+                    "Prescription Dispensing Counter",
+                    Arrays.asList(
+                        shift("Morning Shift", "07:00 AM - 03:00 PM", emptyStaffByDay()),
+                        shift("Evening Shift", "03:00 PM - 11:00 PM", emptyStaffByDay())
+                    )
+                ),
+                section(
+                    "Pharmacy Inventory & Stock Management",
+                    Arrays.asList(shift("General Shift", "09:00 AM - 05:00 PM", emptyStaffByDay()))
+                ),
+                section(
+                    "Inpatient Medication Distribution",
+                    Arrays.asList(shift("Night Shift", "11:00 PM - 07:00 AM", emptyStaffByDay()))
+                )
+            );
+        }
+
+        return Arrays.asList(
+            section(
+                "Outpatient Department (OPD)",
+                Arrays.asList(
+                    shift(
+                        "Morning Shift",
+                        "07:00 AM - 03:00 PM",
+                        staffByDay(
+                            listOf("N14", "N15", "N05"),
+                            listOf("N07", "N09"),
+                            listOf("N03", "N54"),
+                            listOf("N11", "N54"),
+                            listOf("N12", "N11", "N07"),
+                            listOf("N20")
+                        )
+                    ),
+                    shift(
+                        "Evening Shift",
+                        "03:00 PM - 11:00 PM",
+                        staffByDay(
+                            listOf("N54"),
+                            listOf("N05", "N15"),
+                            listOf("N18", "N15"),
+                            listOf("N07", "N15"),
+                            listOf("N20", "N14", "N03"),
+                            listOf("N15")
+                        )
+                    )
+                )
+            ),
+            section(
+                "Intensive Care (Ward 1)",
+                Arrays.asList(
+                    shift(
+                        "Night Shift",
+                        "11:00 PM - 07:00 AM",
+                        staffByDay(
+                            listOf("N11", "N20"),
+                            listOf("N18"),
+                            listOf("N14"),
+                            listOf("N07", "N12"),
+                            listOf("N19"),
+                            listOf("N12", "N07")
+                        )
+                    )
+                )
+            ),
+            section(
+                "Pediatric Ward (Ward 2)",
+                Arrays.asList(shift("General Shift", "09:00 AM - 05:00 PM", emptyStaffByDay()))
+            )
+        );
+    }
+
+    private Map<String, Object> section(String title, List<Map<String, Object>> shifts) {
+        Map<String, Object> section = new LinkedHashMap<>();
+        section.put("title", title);
+        section.put("badge", "Draft Mode");
+        section.put("dotColor", "bg-amber-400");
+        section.put("shifts", shifts);
+        return section;
+    }
+
+    private Map<String, Object> shift(String label, String time, List<List<String>> staffByDay) {
+        Map<String, Object> shift = new LinkedHashMap<>();
+        shift.put("label", label);
+        shift.put("time", time);
+        shift.put("staffByDay", staffByDay);
+        return shift;
+    }
+
+    private List<List<String>> emptyStaffByDay() {
+        List<List<String>> days = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            days.add(new ArrayList<>());
+        }
+        return days;
+    }
+
+    private List<List<String>> staffByDay(
+        List<String> monday,
+        List<String> tuesday,
+        List<String> wednesday,
+        List<String> thursday,
+        List<String> friday,
+        List<String> saturday
+    ) {
+        return new ArrayList<>(Arrays.asList(monday, tuesday, wednesday, thursday, friday, saturday));
+    }
+
+    private List<String> listOf(String... staffIds) {
+        return new ArrayList<>(Arrays.asList(staffIds));
     }
 }
