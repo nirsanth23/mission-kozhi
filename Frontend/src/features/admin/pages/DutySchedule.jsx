@@ -433,10 +433,10 @@ export default function DutySchedule() {
   };
 
   return (
-    <div className="w-full h-full bg-[#F9F9F9] p-0 m-0">
+    <div className="w-[calc(100%+3rem)] min-h-full bg-[#F9F9F9] -mx-6 -my-6 px-6 py-6">
       
       {/* Header */}
-      <div className="flex justify-between items-start px-6 pt-6">
+      <div className="flex justify-between items-start mb-6 px-6 pt-3">
         <h1 className="text-2xl font-bold text-gray-500">
           Settings <span className="text-gray-400 text-3xl mx-2">›</span>
           <span className="text-2xl font-bold text-gray-900">Duty Schedule</span>
@@ -482,8 +482,8 @@ export default function DutySchedule() {
       </div>
 
       {/* Duty Tables */}
-      <div className="mt-8 px-6 pb-6 space-y-5">
-        <div className="flex items-center justify-between gap-3">
+      <div className="mt-4 px-6 pb-6 space-y-5">
+        <div className="flex items-center justify-between gap-3 -pt-1">
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2">
               <button
