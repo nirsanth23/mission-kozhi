@@ -1,57 +1,59 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { FlaskConical, Bed, ScanLine, Stethoscope, ArrowRight, Pencil, Trash2, Plus } from "lucide-react";
-
-const initialPricingData = [
-  {
-    title: "Laboratory Charges",
-    icon: <FlaskConical size={18} className="text-[#53B4E4]" />,
-    items: [
-      { name: "Complete Blood Count",    charge: "5000.00",  status: "Active" },
-      { name: "Urine Full Report",       charge: "9000.00",  status: "Inactive" },
-      { name: "Blood Sugar Test",        charge: "11000.00", status: "Active" },
-      { name: "Liver Function Test",     charge: "7000.00",  status: "Active" },
-      { name: "Lipid Profile Test",      charge: "8500.00",  status: "Active" },
-      { name: "Thyroid Function Test",   charge: "12000.00", status: "Inactive" },
-      { name: "Kidney Function Test",    charge: "9500.00",  status: "Active" },
-      { name: "Dengue Antigen Test",     charge: "6000.00",  status: "Active" },
-      { name: "Malaria Parasite Test",   charge: "4500.00",  status: "Inactive" },
-    ],
-  },
-  {
-    title: "Ward Charges",
-    icon: <Bed size={18} className="text-[#53B4E4]" />,
-    items: [
-      { name: "General Ward",      charge: "5000.00", status: "Active" },
-      { name: "Semi-Private Ward", charge: "9000.00", status: "Inactive" },
-      { name: "Private Room",      charge: "11000.00", status: "Active" },
-      { name: "ICU Bed",           charge: "7000.00", status: "Active" },
-    ],
-  },
-  {
-    title: "Scan Charges",
-    icon: <ScanLine size={18} className="text-[#53B4E4]" />,
-    items: [
-      { name: "X-Ray",      charge: "5000.00", status: "Active" },
-      { name: "CT Scan",    charge: "9000.00", status: "Inactive" },
-      { name: "MRI Scan",   charge: "11000.00", status: "Active" },
-      { name: "Ultrasound", charge: "7000.00", status: "Active" },
-    ],
-  },
-  {
-    title: "Procedure Charges",
-    icon: <Stethoscope size={18} className="text-[#53B4E4]" />,
-    items: [
-      { name: "Minor Surgery",      charge: "5000.00",  status: "Active" },
-      { name: "Dressing Procedure", charge: "9000.00",  status: "Inactive" },
-      { name: "Catheter Insertion", charge: "11000.00", status: "Active" },
-      { name: "ECG Procedure",      charge: "7000.00",  status: "Active" },
-    ],
-  },
-];
 
 /* ── small helpers ── */
 const STATUS_ACTIVE   = "#2EB67D";
 const STATUS_INACTIVE = "#E89929";
+const API_BASE_URL = "http://localhost:8080/api/admin/service-lab-pricing";
+
+function toSectionKey(title) {
+  return String(title || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "-");
+}
+
+function getSectionIcon(title) {
+  const t = String(title || "").toLowerCase();
+  if (t.includes("ward")) return <Bed size={18} className="text-[#53B4E4]" />;
+  if (t.includes("scan") || t.includes("x-ray") || t.includes("mri")) {
+    return <ScanLine size={18} className="text-[#53B4E4]" />;
+  }
+  if (t.includes("procedure")) return <Stethoscope size={18} className="text-[#53B4E4]" />;
+  return <FlaskConical size={18} className="text-[#53B4E4]" />;
+}
+
+function formatCharge(charge) {
+  const n = Number(charge);
+  if (Number.isNaN(n)) return "0.00";
+  return n.toFixed(2);
+}
+
+function mapApiSectionToUi(section) {
+  return {
+    sectionKey: section.sectionKey || toSectionKey(section.title),
+    title: section.title,
+    icon: getSectionIcon(section.title),
+    items: (section.items || []).map((item) => ({
+      id: item.id,
+      name: item.name,
+      charge: formatCharge(item.charge),
+      status: item.status || "Active",
+      displayOrder: item.displayOrder,
+    })),
+  };
+}
+
+function buildSectionPayload(sectionTitle, items) {
+  return {
+    sectionTitle,
+    items: items.map((item) => ({
+      name: item.name,
+      charge: Number(item.charge),
+      status: item.status,
+    })),
+  };
+}
 
 function StatusBadge({ status }) {
   const isActive = status === "Active";
@@ -66,20 +68,40 @@ function StatusBadge({ status }) {
 }
 
 /* ── summary card shown on the overview grid ── */
-function PricingCard({ title, items, onArrowClick }) {
+function PricingCard({ title, items, onArrowClick, onEditHeading, onDeleteSection }) {
   return (
-    <div className="bg-white rounded-[28px] shadow-sm overflow-hidden border border-slate-100">
-      <div className="px-6 pt-5 pb-4">
-        <div className="flex items-center gap-2 mb-4">
+    <div className="bg-white rounded-[28px] shadow-sm overflow-hidden border border-slate-100 h-full flex flex-col">
+      <div className="px-6 pt-5 pb-4 flex-1">
+        <div className="mb-4 flex items-center justify-between gap-2">
           <h3 className="text-[16px] font-semibold text-[#1E1E1E]">{title}</h3>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onEditHeading}
+              className="cursor-pointer text-[#E89929] hover:opacity-80"
+              title="Edit section title"
+              aria-label="Edit section title"
+            >
+              <Pencil size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={onDeleteSection}
+              className="cursor-pointer text-[#C40E0E] hover:opacity-80"
+              title="Delete section"
+              aria-label="Delete section"
+            >
+              <Trash2 size={16} />
+            </button>
+          </div>
         </div>
 
-        <div className="grid grid-cols-2 text-[14px] font-medium text-[#1E1E1E] mr-8 ml-8 mb-3">
+        <div className="grid grid-cols-2 w-[85%] mx-auto text-[14px] font-medium text-[#1E1E1E] mb-3">
           <p>Type</p>
           <p className="text-right">Base Charge(LKR)</p>
         </div>
 
-        <div className="space-y-3 mr-8 ml-8">
+        <div className="space-y-3 w-[85%] mx-auto">
           {items.slice(0, 4).map((item, index) => (
             <div key={`${title}-${index}`} className="grid grid-cols-2 text-[14px] text-[#3A3A3A]">
               <p>{item.name}</p>
@@ -124,6 +146,7 @@ function DetailModal({ sectionIndex, pricingData, onClose, onSave }) {
 
   /* delete confirm */
   const [deleteIndex, setDeleteIndex] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   const openEdit = (idx) => {
     setEditName(items[idx].name);
@@ -168,9 +191,13 @@ function DetailModal({ sectionIndex, pricingData, onClose, onSave }) {
     setAddStatus("Active");
   };
 
-  const handleApply = () => {
-    onSave(sectionIndex, items);
-    onClose();
+  const handleApply = async () => {
+    setIsSaving(true);
+    const isSaved = await onSave(sectionIndex, items);
+    setIsSaving(false);
+    if (isSaved) {
+      onClose();
+    }
   };
 
   return (
@@ -248,6 +275,7 @@ function DetailModal({ sectionIndex, pricingData, onClose, onSave }) {
           <button
             type="button"
             onClick={onClose}
+            disabled={isSaving}
             className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer text-sm"
           >
             Cancel
@@ -255,10 +283,11 @@ function DetailModal({ sectionIndex, pricingData, onClose, onSave }) {
           <button
             type="button"
             onClick={handleApply}
+            disabled={isSaving}
             className="px-5 py-2 rounded-md text-white text-sm font-semibold cursor-pointer hover:opacity-90"
             style={{ backgroundColor: "#53B4E4" }}
           >
-            Save Changes
+            {isSaving ? "Saving..." : "Save Changes"}
           </button>
         </div>
       </div>
@@ -417,25 +446,104 @@ function DetailModal({ sectionIndex, pricingData, onClose, onSave }) {
 
 /* ══════════════════════════════════════════ */
 export default function ServiceLabPricing() {
-  const [pricingData, setPricingData] = useState(initialPricingData);
+  const [pricingData, setPricingData] = useState([]);
+  const [isLoadingPricing, setIsLoadingPricing] = useState(true);
   const [detailIndex, setDetailIndex]   = useState(null); // which card's detail is open
   const [addChargeModal, setAddChargeModal] = useState(false);
   const [newChargeType, setNewChargeType]   = useState("");
+  const [editSectionIndex, setEditSectionIndex] = useState(null);
+  const [editSectionTitle, setEditSectionTitle] = useState("");
+  const [deleteSectionIndex, setDeleteSectionIndex] = useState(null);
+
+  useEffect(() => {
+    const loadPricing = async () => {
+      try {
+        const fetchSections = async () => {
+          const response = await fetch(API_BASE_URL);
+          if (!response.ok) {
+            throw new Error("Failed to load pricing sections");
+          }
+          const data = await response.json();
+          return Array.isArray(data) ? data : [];
+        };
+
+        let sections = await fetchSections();
+
+        if (sections.length === 0) {
+          const seedResponse = await fetch(`${API_BASE_URL}/seed-defaults`, { method: "POST" });
+          if (!seedResponse.ok) {
+            throw new Error("Failed to seed default pricing data");
+          }
+          sections = await fetchSections();
+        }
+
+        setPricingData(sections.map(mapApiSectionToUi));
+      } catch {
+        alert("Cannot connect to backend. Please check server.");
+        setPricingData([]);
+      } finally {
+        setIsLoadingPricing(false);
+      }
+    };
+
+    loadPricing();
+  }, []);
 
   /* save edited items back into pricingData */
-  const handleDetailSave = (sectionIndex, updatedItems) => {
-    setPricingData((prev) =>
-      prev.map((section, i) =>
-        i === sectionIndex ? { ...section, items: updatedItems } : section
-      )
-    );
+  const handleDetailSave = async (sectionIndex, updatedItems) => {
+    const section = pricingData[sectionIndex];
+    if (!section) return false;
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/${section.sectionKey}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildSectionPayload(section.title, updatedItems)),
+      });
+
+      if (!res.ok) {
+        alert("Failed to save pricing changes.");
+        return false;
+      }
+
+      const savedSection = await res.json();
+      const mappedSection = mapApiSectionToUi(savedSection);
+
+      setPricingData((prev) =>
+        prev.map((s, i) => (i === sectionIndex ? { ...s, ...mappedSection } : s))
+      );
+      return true;
+    } catch {
+      alert("Cannot connect to backend. Please check server.");
+      return false;
+    }
   };
 
-  const handleSaveCharge = () => {
+  const handleSaveCharge = async () => {
     const trimmedType = newChargeType.trim();
     if (!trimmedType) return;
 
     const normalizedTitle = trimmedType;
+    const sectionKey = toSectionKey(normalizedTitle);
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/section`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sectionKey,
+          sectionTitle: normalizedTitle,
+        }),
+      });
+
+      if (!res.ok) {
+        alert("Failed to save section.");
+        return;
+      }
+    } catch {
+      alert("Cannot connect to backend. Please check server.");
+      return;
+    }
 
     setPricingData((prev) => {
       const exists = prev.some(
@@ -445,8 +553,9 @@ export default function ServiceLabPricing() {
       return [
         ...prev,
         {
+          sectionKey,
           title: normalizedTitle,
-          icon: <FlaskConical size={18} className="text-[#53B4E4]" />,
+          icon: getSectionIcon(normalizedTitle),
           items: [],
         },
       ];
@@ -454,6 +563,102 @@ export default function ServiceLabPricing() {
 
     setAddChargeModal(false);
     setNewChargeType("");
+  };
+
+  const openEditSectionModal = (index) => {
+    const section = pricingData[index];
+    if (!section) return;
+    setEditSectionIndex(index);
+    setEditSectionTitle(section.title);
+  };
+
+  const handleEditSectionTitle = async () => {
+    if (editSectionIndex === null) return;
+    const section = pricingData[editSectionIndex];
+    if (!section) return;
+
+    const trimmedTitle = editSectionTitle.trim();
+    if (!trimmedTitle || trimmedTitle === section.title) {
+      setEditSectionIndex(null);
+      setEditSectionTitle("");
+      return;
+    }
+
+    const isDuplicate = pricingData.some(
+      (s, i) => i !== editSectionIndex && s.title.toLowerCase() === trimmedTitle.toLowerCase()
+    );
+    if (isDuplicate) {
+      alert("Section title already exists.");
+      return;
+    }
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/section`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sectionKey: section.sectionKey,
+          sectionTitle: trimmedTitle,
+        }),
+      });
+
+      if (!res.ok) {
+        alert("Failed to update section title.");
+        return;
+      }
+
+      setPricingData((prev) =>
+        prev.map((s, i) =>
+          i === editSectionIndex
+            ? {
+                ...s,
+                title: trimmedTitle,
+                icon: getSectionIcon(trimmedTitle),
+              }
+            : s
+        )
+      );
+      setEditSectionIndex(null);
+      setEditSectionTitle("");
+    } catch {
+      alert("Cannot connect to backend. Please check server.");
+    }
+  };
+
+  const openDeleteSectionModal = (index) => {
+    const section = pricingData[index];
+    if (!section) return;
+    setDeleteSectionIndex(index);
+  };
+
+  const handleDeleteSection = async () => {
+    if (deleteSectionIndex === null) return;
+    const section = pricingData[deleteSectionIndex];
+    if (!section) return;
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/section/${encodeURIComponent(section.sectionKey)}`, {
+        method: "DELETE",
+      });
+
+      if (!res.ok && res.status !== 404) {
+        alert("Failed to delete section.");
+        return;
+      }
+
+      setPricingData((prev) => prev.filter((_, i) => i !== deleteSectionIndex));
+
+      setDetailIndex((prev) => {
+        if (prev === null) return prev;
+        if (prev === deleteSectionIndex) return null;
+        if (prev > deleteSectionIndex) return prev - 1;
+        return prev;
+      });
+
+      setDeleteSectionIndex(null);
+    } catch {
+      alert("Cannot connect to backend. Please check server.");
+    }
   };
 
   return (
@@ -468,7 +673,7 @@ export default function ServiceLabPricing() {
         <button
           type="button"
           onClick={() => { setNewChargeType(""); setAddChargeModal(true); }}
-          className="inline-flex mr-5 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white shadow-sm hover:opacity-90 cursor-pointer"
+          className="inline-flex mr-3 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white shadow-sm hover:opacity-90 cursor-pointer"
           style={{ backgroundColor: "#53B4E4" }}
         >
           <Plus size={16} />
@@ -478,17 +683,96 @@ export default function ServiceLabPricing() {
 
       {/* Cards grid */}
       <div className="pb-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-10 mr-15 ml-15">
-          {pricingData.map((card, index) => (
-            <PricingCard
-              key={`${card.title}-${index}`}
-              title={card.title}
-              items={card.items}
-              onArrowClick={() => setDetailIndex(index)}
-            />
-          ))}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-20 gap-y-10 mr-15 ml-15">
+          {isLoadingPricing
+            ? Array.from({ length: 4 }).map((_, idx) => (
+                <div
+                  key={`pricing-skeleton-${idx}`}
+                  className="h-[220px] animate-pulse rounded-[28px] border border-slate-100 bg-white"
+                />
+              ))
+            : pricingData.map((card, index) => (
+                <PricingCard
+                  key={`${card.title}-${index}`}
+                  title={card.title}
+                  items={card.items}
+                  onArrowClick={() => setDetailIndex(index)}
+                  onEditHeading={() => openEditSectionModal(index)}
+                  onDeleteSection={() => openDeleteSectionModal(index)}
+                />
+              ))}
         </div>
       </div>
+
+      {/* Edit section modal */}
+      {editSectionIndex !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
+          <div className="bg-white rounded-2xl shadow-2xl p-6 w-[80%] max-w-[420px] border border-slate-200">
+            <h3 className="text-[16px] font-semibold text-gray-900 mb-4">Edit Section</h3>
+
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-gray-700 mb-1">Section Title</label>
+              <input
+                type="text"
+                value={editSectionTitle}
+                onChange={(e) => setEditSectionTitle(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
+              />
+            </div>
+
+            <div className="flex gap-3 justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditSectionIndex(null);
+                  setEditSectionTitle("");
+                }}
+                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer text-sm"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleEditSectionTitle}
+                className="px-4 py-2 text-white rounded-md cursor-pointer text-sm font-semibold"
+                style={{ backgroundColor: "#53B4E4" }}
+              >
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete section modal */}
+      {deleteSectionIndex !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
+          <div className="bg-white rounded-2xl shadow-2xl p-6 w-[80%] max-w-[420px] border border-slate-200">
+            <h3 className="text-[16px] font-semibold text-gray-900 mb-2">Delete Section</h3>
+            <p className="text-sm text-gray-600 mb-6">
+              Remove &ldquo;{pricingData[deleteSectionIndex]?.title}&rdquo; section?
+            </p>
+
+            <div className="flex gap-3 justify-end">
+              <button
+                type="button"
+                onClick={() => setDeleteSectionIndex(null)}
+                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer text-sm"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteSection}
+                className="px-4 py-2 text-white rounded-md cursor-pointer text-sm font-semibold"
+                style={{ backgroundColor: "#C40E0E" }}
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Detail modal */}
       {detailIndex !== null && (
