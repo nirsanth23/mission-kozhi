@@ -1,0 +1,406 @@
+import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { ChevronDown, Calendar, Clock } from "lucide-react";
+
+const normalizePatientId = (value) => {
+  const raw = String(value || "").trim().toUpperCase();
+  if (!raw) return "";
+  const match = raw.replace(/\s+/g, "").match(/^HMS-?(\d+)$/);
+  if (!match) return raw;
+  return `HMS${match[1].padStart(2, "0")}`;
+};
+
+export default function NewAppointment() {
+  const navigate = useNavigate();
+
+  const [form, setForm] = useState({
+    patientId: "",
+    doctorName: "",
+    patientName: "",
+    appointmentDate: "",
+    appointmentTime: "", // stored as HH:MM
+    note: "",
+    status: "Scheduled",
+    bookingVia: "",
+    appointmentNo: "",
+  });
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    if (name === "patientId") {
+      setForm((p) => ({ ...p, [name]: normalizePatientId(value) }));
+      return;
+    }
+    setForm((p) => ({ ...p, [name]: value }));
+  };
+
+  const handleCancel = () => {
+    navigate("/appointments");
+  };
+
+  const handleSubmit = (e) => {
+  e.preventDefault();
+
+  // Basic validation (optional)
+  if (
+    !form.patientId ||
+    !form.doctorName ||
+    !form.patientName ||
+    !form.appointmentDate ||
+    !form.appointmentTime ||
+    !form.status ||
+    !form.bookingVia ||
+    !form.appointmentNo
+  ) {
+    alert("Please fill all required fields.");
+    return;
+  }
+
+  // convert time to dot format for table
+  const timeDot = form.appointmentTime.replace(":", ".");
+  const normalizedPatientId = normalizePatientId(form.patientId);
+
+  // Make a new row for your table structure
+  const newRow = {
+    uid: (crypto?.randomUUID?.() ?? String(Date.now())), // unique key for React + delete
+    no: Number(form.appointmentNo), // <-- this will show 27
+    id: normalizedPatientId,
+    name: form.patientName,
+    doctor: form.doctorName,
+    date: form.appointmentDate,
+    time: timeDot,
+    bookingVia: form.bookingVia,
+    arrived: form.bookingVia === "Walk-in", // Walk-in patients auto-arrived
+    status: form.status,
+  };
+
+  // Get old saved rows
+  const old = JSON.parse(localStorage.getItem("appointments") || "[]");
+
+  // Save new list
+  localStorage.setItem("appointments", JSON.stringify([newRow, ...old]));
+
+  // ========================================
+  // Create General Fee Entry
+  // ========================================
+  
+  // Doctor fees mapping
+  const DOCTOR_FEES = {
+    "Dr. Thirumaran": 1500,
+    "Dr. Geetha": 1000,
+    "Dr. Vijay": 2000,
+    "Dr. Nirmal": 1200,
+  };
+
+  const HOSPITAL_FEE = 1000;
+  
+  const doctorFee = DOCTOR_FEES[form.doctorName] || 1500; // default if not found
+  const totalAmount = doctorFee + HOSPITAL_FEE;
+
+  // Generate invoice ID (INV11, INV12, ...)
+  const existingFees = JSON.parse(localStorage.getItem("general_fee_rows") || "[]");
+  const nextNumber = existingFees.length + 1;
+  const invoiceId = `INV${String(nextNumber).padStart(2, "0")}`;
+
+  // Determine payment status
+  const paymentStatus = form.bookingVia === "Walk-in" ? "Paid" : "Pending";
+
+  // Department mapping (can customize per doctor)
+  const DOCTOR_DEPARTMENTS = {
+    "Dr. Thirumaran": "General OPD",
+    "Dr. Geetha": "Neurology",
+    "Dr. Vijay": "Cardiology",
+    "Dr. Nirmal": "Cardiology",
+  };
+  
+  const department = DOCTOR_DEPARTMENTS[form.doctorName] || "General OPD";
+
+  const feeRow = {
+    invoiceId,
+    patientId: normalizedPatientId,
+    patientName: form.patientName,
+    doctorName: form.doctorName,
+    department,
+    date: form.appointmentDate,
+    totalAmount,
+    status: paymentStatus,
+  };
+
+  // Save to general_fee_rows
+  localStorage.setItem("general_fee_rows", JSON.stringify([feeRow, ...existingFees]));
+
+  // Go back to list page
+  navigate("/appointments");
+};
+
+
+  const showTimeDot = (time) => {
+    if (!time) return "";
+    return time.replace(":", ".");
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F9F9F9]">
+      <div className="px-8 py-6">
+        {/* Breadcrumb / Title */}
+        <div className="mb-5">
+          <p className="text-lg font-semibold text-gray-900">
+            <span className="text-gray-500 text-2xl font-bold">
+              List Appointments
+            </span>{" "}
+            <span className="text-gray-400 text-3xl">›</span>{" "}
+            <span className="text-2xl font-bold">Patient Appointment</span>
+          </p>
+        </div>
+
+        {/* Form Card */}
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
+          <form onSubmit={handleSubmit}>
+            {/* Row 1 */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
+              {/* Patient ID */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Patient ID <span className="text-red-500">*</span>
+                </label>
+                <input
+                  name="patientId"
+                  value={form.patientId}
+                  onChange={handleChange}
+                  placeholder="HMS01"
+                  required
+                  className="w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 outline-none focus:ring-2 focus:ring-blue-200"
+                />
+              </div>
+
+              {/* Doctor Name */}
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Doctor Name <span className="text-red-500">*</span>
+                </label>
+
+                <div className="relative">
+                  <select
+                    name="doctorName"
+                    value={form.doctorName}
+                    onChange={handleChange}
+                    required
+                    className="no-native-select w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 pr-10 outline-none focus:ring-2 focus:ring-blue-200"
+                  >
+                    <option value="" disabled hidden>
+                      Select doctor
+                    </option>
+
+                    <option value="Dr. Thirumaran">Dr. Thirumaran</option>
+                    <option value="Dr. Geetha">Dr. Geetha</option>
+                    <option value="Dr. Vijay">Dr. Vijay</option>
+                  </select>
+
+                  <ChevronDown
+                    size={18}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Row 2 */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-10 mt-6">
+              {/* Patient Name */}
+              <div className="md:col-span-1">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Patient Name <span className="text-red-500">*</span>
+                </label>
+                <input
+                  name="patientName"
+                  value={form.patientName}
+                  onChange={handleChange}
+                  required
+                  className="w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 outline-none focus:ring-2 focus:ring-blue-200"
+                />
+              </div>
+
+              {/* Appointment Date */}
+              <div className="md:col-span-1">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Appointment Date <span className="text-red-500">*</span>
+                </label>
+
+                <div className="relative">
+                  <input
+                    type="date"
+                    id="appointmentDate"
+                    name="appointmentDate"
+                    value={form.appointmentDate}
+                    onChange={handleChange}
+                    required
+                    className="no-native-picker w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 pr-12 outline-none focus:ring-2 focus:ring-blue-200"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      document.getElementById("appointmentDate")?.showPicker?.()
+                    }
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#53B4E4] hover:opacity-80 cursor-pointer"
+                    title="Pick date"
+                  >
+                    <Calendar size={20} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Appointment Time */}
+              <div className="md:col-span-1">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Appointment Time <span className="text-red-500">*</span>
+                </label>
+
+                <div className="relative">
+                  <input
+                    type="time"
+                    id="appointmentTime"
+                    name="appointmentTime"
+                    value={form.appointmentTime}
+                    onChange={handleChange}
+                    lang="en-GB"
+                    step="60"
+                    required
+                    className="no-native-picker w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 pr-12 outline-none focus:ring-2 focus:ring-blue-200"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      document.getElementById("appointmentTime")?.showPicker?.()
+                    }
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#53B4E4] hover:opacity-80 cursor-pointer"
+                    title="Pick time"
+                  >
+                    <Clock size={20} />
+                  </button>
+                </div>
+
+                {/* Dot format preview (09.00 / 16.00) */}
+                {form.appointmentTime && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Selected: {showTimeDot(form.appointmentTime)}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Note */}
+            <div className="mt-6">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Note (Optional)
+              </label>
+              <textarea
+                name="note"
+                value={form.note}
+                onChange={handleChange}
+                rows={4}
+                className="w-full rounded-md border border-gray-200 bg-[#E3EBF3] px-3 py-3 outline-none focus:ring-2 focus:ring-blue-200 resize-none"
+              />
+            </div>
+
+            {/* Bottom row */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-10 mt-6">
+              {/* Status */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Status <span className="text-red-500">*</span>
+                </label>
+
+                <div className="relative">
+                  <select
+                    name="status"
+                    value={form.status}
+                    onChange={handleChange}
+                    required
+                    className="no-native-select w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 pr-10 outline-none focus:ring-2 focus:ring-blue-200"
+                  >
+                    <option value="" disabled hidden>
+                      Select status
+                    </option>
+
+                    <option value="Scheduled">Scheduled</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Cancelled">Cancelled</option>
+                  </select>
+
+                  <ChevronDown
+                    size={18}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"
+                  />
+                </div>
+              </div>
+
+              {/* Booked Via */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Booked Via <span className="text-red-500">*</span>
+                </label>
+
+                <div className="relative">
+                  <select
+                    name="bookingVia"
+                    value={form.bookingVia}
+                    onChange={handleChange}
+                    required
+                    className="no-native-select w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 pr-10 outline-none focus:ring-2 focus:ring-blue-200"
+                  >
+                    <option value="" disabled hidden>
+                      Select booking mode
+                    </option>
+
+                    <option value="Walk-in">Walk-in</option>
+                    <option value="Phone Call">Phone Call</option>
+                  </select>
+
+                  <ChevronDown
+                    size={18}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"
+                  />
+                </div>
+              </div>
+
+              {/* Appointment No */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Appointment No <span className="text-red-500">*</span>
+                </label>
+                <input
+                  name="appointmentNo"
+                  value={form.appointmentNo}
+                  onChange={handleChange}
+                  required
+                  className="w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 outline-none focus:ring-2 focus:ring-blue-200"
+                />
+              </div>
+            </div>
+
+            {/* Buttons */}
+            <div className="mt-10 flex items-center justify-end gap-4">
+              <button
+                type="button"
+                onClick={handleCancel}
+                className="h-9 px-5 rounded-lg border border-gray-400 text-[#000000] font-semibold hover:bg-gray-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="submit"
+                className="h-9 px-6 rounded-lg bg-[#53B4E4] text-white font-semibold hover:opacity-90 cursor-pointer"
+              >
+                Create Appointment
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}
