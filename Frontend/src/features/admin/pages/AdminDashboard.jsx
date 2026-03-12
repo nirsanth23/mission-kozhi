@@ -1,10 +1,24 @@
 import React from "react";
+import { Link } from "react-router-dom";
+import { UserPlus } from "lucide-react";
 
 const AdminDashboard = () => {
   return (
     <div>
-      <h1 className="text-[24px] font-bold text-gray-900 mb-2">Dashboard</h1>
-      <p className="text-[14px] text-gray-500">Welcome to the Admin Dashboard. Select a menu item from the sidebar.</p>
+      <div className="flex items-center justify-between mb-2">
+        <div>
+          <h1 className="text-[24px] font-bold text-gray-900">Dashboard</h1>
+          <p className="text-[14px] text-gray-500">Welcome to the Admin Dashboard. Select a menu item from the sidebar.</p>
+        </div>
+
+        <Link
+          to="/admin/add-user"
+          className="flex items-center gap-2 bg-[#4FC3F7] text-white px-5 py-2.5 rounded-full text-[14px] font-medium shadow-sm hover:bg-[#39B0E6] hover:shadow-md transition-all active:scale-95"
+        >
+          <UserPlus size={16} />
+          Add User Role
+        </Link>
+      </div>
 
       {/* Placeholder stats */}
       <div className="grid grid-cols-4 gap-4 mt-6">

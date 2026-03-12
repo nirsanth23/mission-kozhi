@@ -1,7 +1,16 @@
 import React from "react";
 import { Bell, LogOut } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { logout } from "../../auth/services/authService";
 
 const AdminNavbar = () => {
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate("/login");
+  };
+
   return (
     <nav className="bg-white border-b border-gray-200 px-6 py-3">
       <div className="flex items-center justify-between">
@@ -24,7 +33,10 @@ const AdminNavbar = () => {
           </button>
 
           {/* Logout Button */}
-          <button className="flex items-center gap-2 px-4 py-2 hover:bg-gray-100 rounded-[10px] text-[14px] font-medium transition-colors">
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-2 px-4 py-2 hover:bg-gray-100 rounded-[10px] text-[14px] font-medium transition-colors"
+          >
             <LogOut className="w-4 h-4 text-gray-700" />
             <span className="text-gray-900">Logout</span>
           </button>

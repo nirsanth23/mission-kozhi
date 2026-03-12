@@ -1,4 +1,4 @@
-package com.hms.Backend.dto;
+package com.hms.Backend.login.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;

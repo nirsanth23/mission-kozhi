@@ -5,7 +5,7 @@ const API_URL = "http://localhost:8080/api/auth";
 export const ROLE_HOME = {
   LAB_TECHNICIAN: "/lab/dashboard",
   DOCTOR: "/doctor/dashboard",
-  NURSE: "/nurse/dashboard",
+  NURSE: "/nurse",
   RECEPTIONIST: "/reception/dashboard",
   PHARMACIST: "/pharmacy/dashboard",
   ADMIN: "/admin",
@@ -31,6 +31,18 @@ export async function login(username, password, remember) {
       username: "lab1",
       role: "LAB_TECHNICIAN",
       fullName: "Lab Tech 1",
+    };
+    const storage = remember ? localStorage : sessionStorage;
+    storage.setItem("hms_session", JSON.stringify(session));
+    return { ok: true, session };
+  }
+
+  if (username === "nurse1" && password === "1234") {
+    const session = {
+      token: "mock-nurse-token",
+      username: "nurse1",
+      role: "NURSE",
+      fullName: "Nurse Nightingale",
     };
     const storage = remember ? localStorage : sessionStorage;
     storage.setItem("hms_session", JSON.stringify(session));

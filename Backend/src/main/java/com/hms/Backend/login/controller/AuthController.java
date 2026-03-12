@@ -1,8 +1,8 @@
-package com.hms.Backend.controller;
+package com.hms.Backend.login.controller;
 
-import com.hms.Backend.dto.LoginRequest;
-import com.hms.Backend.dto.LoginResponse;
-import com.hms.Backend.service.AuthService;
+import com.hms.Backend.login.dto.LoginRequest;
+import com.hms.Backend.login.dto.LoginResponse;
+import com.hms.Backend.login.service.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;

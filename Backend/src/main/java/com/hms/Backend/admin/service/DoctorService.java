@@ -1,8 +1,9 @@
-package com.hms.Backend.doctor.service;
+package com.hms.Backend.admin.service;
 
-import com.hms.Backend.doctor.dto.DoctorDto;
-import com.hms.Backend.doctor.model.Doctor;
-import com.hms.Backend.doctor.repository.DoctorRepository;
+import com.hms.Backend.admin.dto.DoctorDto;
+import com.hms.Backend.admin.model.Doctor;
+import com.hms.Backend.admin.repository.DoctorRepository;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -39,7 +40,7 @@ public class DoctorService {
     Doctor doctor = new Doctor();
     doctor.setName(dto.getName());
     doctor.setDoctorId(dto.getDoctorId());
-    doctor.setDepartment(dto.getDepartment());
+    doctor.setSpecialization(dto.getSpecialization());
     doctor.setPhone(dto.getPhone());
     doctor.setStatus(dto.getStatus() != null ? dto.getStatus() : "Available");
 
@@ -56,7 +57,7 @@ public class DoctorService {
     // Update the fields
     doctor.setName(dto.getName());
     doctor.setDoctorId(dto.getDoctorId());
-    doctor.setDepartment(dto.getDepartment());
+    doctor.setSpecialization(dto.getSpecialization());
     doctor.setPhone(dto.getPhone());
     doctor.setStatus(dto.getStatus());
 
@@ -78,7 +79,7 @@ public class DoctorService {
     dto.setId(doctor.getId());
     dto.setName(doctor.getName());
     dto.setDoctorId(doctor.getDoctorId());
-    dto.setDepartment(doctor.getDepartment());
+    dto.setSpecialization(doctor.getSpecialization());
     dto.setPhone(doctor.getPhone());
     dto.setStatus(doctor.getStatus());
     return dto;
