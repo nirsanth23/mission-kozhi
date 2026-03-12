@@ -158,32 +158,36 @@ export default function NurseDailyNotes() {
       </div>
 
       {/* History Table */}
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-        <div className="bg-[#F1F1F1] px-6 py-4 grid grid-cols-[180px_130px_150px_150px_100px_1fr] gap-4 text-[#000000] text-[16px] font-medium items-center">
-          <div>Date & Time</div>
-          <div>Patient ID</div>
-          <div>Ward / Bed</div>
-          <div>Nurse ID</div>
-          <div>Shift</div>
-          <div>Notes Snippet</div>
+      <div className="mt-4 rounded-xl bg-white shadow-[0_8px_20px_rgba(0,0,0,0.08)] pt-4 mb-8">
+        <div className="mx-4 rounded-2xl bg-[#F1F1F1] px-4 py-3">
+          <div className="grid grid-cols-[180px_130px_150px_150px_100px_1fr] gap-4 text-base font-semibold text-gray-800">
+            <div>Date & Time</div>
+            <div>Patient ID</div>
+            <div>Ward / Bed</div>
+            <div>Nurse ID</div>
+            <div>Shift</div>
+            <div>Notes Snippet</div>
+          </div>
         </div>
 
-        <div className="max-h-[300px] overflow-y-auto">
-          {history.map((item) => (
-            <div key={item.id} className="px-6 py-4 grid grid-cols-[180px_130px_150px_150px_100px_1fr] gap-4 items-center border-b border-gray-50 last:border-0 text-[#1D242E] hover:bg-gray-50 transition text-[14px] font-normal">
-              <div>{item.date}</div>
-              <div>{item.pid}</div>
-              <div>{item.ward}</div>
-              <div>{item.nurse}</div>
-              <div><span className="bg-gray-100 px-2 py-0.5 rounded text-xs border border-gray-200">{item.shift}</span></div>
-              <div
-                className="font-bold cursor-pointer hover:underline truncate hover:text-[#53B4E4]"
-                onClick={() => setViewModal({ open: true, content: item.fullNote })}
-              >
-                {item.snippet}
+        <div className="px-4 pb-4">
+          <div className="mt-2 space-y-2 max-h-[300px] overflow-y-auto custom-scrollbar">
+            {history.map((item) => (
+              <div key={item.id} className="grid grid-cols-[180px_130px_150px_150px_100px_1fr] gap-4 items-center rounded-lg px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 relative">
+                <div>{item.date}</div>
+                <div>{item.pid}</div>
+                <div>{item.ward}</div>
+                <div>{item.nurse}</div>
+                <div><span className="bg-gray-100 px-2 py-0.5 rounded text-xs border border-gray-200">{item.shift}</span></div>
+                <div
+                  className="font-bold cursor-pointer hover:underline truncate hover:text-[#53B4E4]"
+                  onClick={() => setViewModal({ open: true, content: item.fullNote })}
+                >
+                  {item.snippet}
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
 

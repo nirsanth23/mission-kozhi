@@ -59,59 +59,63 @@ export default function NurseInventory() {
   return (
     <NurseLayout title="Inventory Requests">
       {/* Table Section */}
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden mb-8">
-        <div className="bg-[#F1F1F1] px-6 py-4 grid grid-cols-[1fr_150px_100px_180px_150px] gap-6 text-[#000000] text-[16px] font-medium items-center">
-          <div>Medicine Name</div>
-          <div>Medicine ID</div>
-          <div>Quantity</div>
-          <div className="text-center">Status</div>
-          <div className="text-center">Action</div>
+      <div className="mt-4 rounded-xl bg-white shadow-[0_8px_20px_rgba(0,0,0,0.08)] pt-4 mb-8">
+        <div className="mx-4 rounded-2xl bg-[#F1F1F1] px-4 py-3">
+          <div className="grid grid-cols-[1fr_150px_100px_180px_150px] gap-6 text-base font-semibold text-gray-800">
+            <div>Medicine Name</div>
+            <div>Medicine ID</div>
+            <div>Quantity</div>
+            <div className="text-center">Status</div>
+            <div className="text-center">Action</div>
+          </div>
         </div>
 
-        <div className="max-h-[400px] overflow-y-auto">
-          {inventory.map((item) => (
-            <div key={item.id} className="px-6 py-4 grid grid-cols-[1fr_150px_100px_180px_150px] gap-6 items-center border-b border-gray-50 last:border-0 hover:bg-gray-50 transition text-[14px] font-normal text-[#1D242E]">
-              <div>{item.name}</div>
-              <div>{item.mid}</div>
-              <div>{item.qty}</div>
+        <div className="px-4 pb-4">
+          <div className="mt-2 space-y-2 max-h-[400px] overflow-y-auto custom-scrollbar">
+            {inventory.map((item) => (
+              <div key={item.id} className="grid grid-cols-[1fr_150px_100px_180px_150px] gap-6 items-center rounded-lg px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 relative">
+                <div>{item.name}</div>
+                <div>{item.mid}</div>
+                <div>{item.qty}</div>
 
-              {/* CHANGEABLE STATUS */}
-              <div className="flex justify-center">
-                <select
-                  value={item.status}
-                  onChange={(e) => handleStatusChange(item.id, e.target.value)}
-                  className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase cursor-pointer outline-none ${getStatusStyle(item.status)} focus:ring-2 focus:ring-offset-1 focus:ring-gray-200`}
-                >
-                  {statusOptions.map(opt => <option key={opt} value={opt} className="text-black bg-white">{opt}</option>)}
-                </select>
-              </div>
+                {/* CHANGEABLE STATUS */}
+                <div className="flex justify-center">
+                  <select
+                    value={item.status}
+                    onChange={(e) => handleStatusChange(item.id, e.target.value)}
+                    className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase cursor-pointer outline-none ${getStatusStyle(item.status)} focus:ring-2 focus:ring-offset-1 focus:ring-gray-200`}
+                  >
+                    {statusOptions.map(opt => <option key={opt} value={opt} className="text-black bg-white">{opt}</option>)}
+                  </select>
+                </div>
 
-              {/* ACTION BUTTONS */}
-              <div className="flex justify-center gap-2">
-                <button
-                  onClick={() => openModal("view", item)}
-                  className="p-1.5 text-[#3D56A9] hover:bg-blue-50 rounded-md transition-colors"
-                  title="View"
-                >
-                  <Eye size={16} />
-                </button>
-                <button
-                  onClick={() => openModal("edit", item)}
-                  className="p-1.5 text-[#E4A812] hover:bg-yellow-50 rounded-md transition-colors"
-                  title="Edit"
-                >
-                  <Edit size={16} />
-                </button>
-                <button
-                  onClick={() => setInventory(inventory.filter(i => i.id !== item.id))}
-                  className="p-1.5 text-[#C40E0E] hover:bg-red-50 rounded-md transition-colors"
-                  title="Delete"
-                >
-                  <Trash2 size={16} />
-                </button>
+                {/* ACTION BUTTONS */}
+                <div className="flex justify-center gap-2">
+                  <button
+                    onClick={() => openModal("view", item)}
+                    className="p-1.5 text-[#53B4E4] hover:bg-blue-50 rounded-md transition-colors"
+                    title="View"
+                  >
+                    <Eye size={16} />
+                  </button>
+                  <button
+                    onClick={() => openModal("edit", item)}
+                    className="p-1.5 text-[#E4A812] hover:bg-yellow-50 rounded-md transition-colors"
+                    title="Edit"
+                  >
+                    <Edit size={16} />
+                  </button>
+                  <button
+                    onClick={() => setInventory(inventory.filter(i => i.id !== item.id))}
+                    className="p-1.5 text-[#C40E0E] hover:bg-red-50 rounded-md transition-colors"
+                    title="Delete"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
 
