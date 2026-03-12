@@ -114,13 +114,13 @@ export default function NurseDashboard() {
 
         {/* Appointment Queue Table */}
         <div className="col-span-12 mt-2">
-          <h2 className="mb-4 text-[18px] font-bold text-gray-800 font-[Poppins]">
+          <h2 className="mb-4 text-[18px] font-bold text-gray-800">
             Upcoming Appointment Queue - Today
           </h2>
           <div className="rounded-xl bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)] overflow-hidden border border-gray-100">
             {/* Header */}
             <div className="bg-[#F8F9FA] px-6 py-4 border-b border-gray-100">
-              <div className="grid grid-cols-[60px_130px_250px_250px_140px_120px_100px] items-center text-[16px] font-medium text-[#000000] font-[Poppins] text-left">
+              <div className="grid grid-cols-[60px_130px_250px_250px_140px_120px_100px] items-center text-[16px] font-medium text-[#000000] text-left">
                 <div className="text-center">No</div>
                 <div>Patient ID</div>
                 <div>Patient Name</div>
@@ -135,7 +135,7 @@ export default function NurseDashboard() {
             <div className="divide-y divide-gray-50">
               {appointments.length > 0 ? (
                 appointments.map((apt) => (
-                  <div key={apt.id} className="grid grid-cols-[60px_130px_250px_250px_140px_120px_100px] items-center px-6 py-4 text-[14px] font-normal text-[#1D242E] font-[Poppins] hover:bg-gray-50 transition-colors text-left">
+                  <div key={apt.id} className="grid grid-cols-[60px_130px_250px_250px_140px_120px_100px] items-center px-6 py-4 text-[14px] font-normal text-[#1D242E] hover:bg-gray-50 transition-colors text-left">
                     <div>{apt.id}</div>
                     <div>{apt.patientId}</div>
                     <div>{apt.name}</div>
@@ -161,7 +161,7 @@ export default function NurseDashboard() {
                   </div>
                 ))
               ) : (
-                <div className="px-6 py-10 text-center text-gray-500 italic font-[Poppins]">
+                <div className="px-6 py-10 text-center text-gray-500 italic">
                   No upcoming appointments for today.
                 </div>
               )}

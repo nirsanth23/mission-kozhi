@@ -34,7 +34,7 @@ export default function NurseVitals() {
         <div className="overflow-auto flex-1 custom-scrollbar">
           <div className="w-max min-w-full">
             {/* TABLE HEADER - Sticky */}
-            <div className="sticky top-0 z-20 bg-[#F1F1F1] px-6 py-4 grid grid-cols-[130px_220px_200px_150px_200px_120px_100px] gap-4 text-[#000000] font-[Poppins] text-[16px] font-medium items-center border-b border-gray-200 shadow-sm">
+            <div className="sticky top-0 z-20 bg-[#F1F1F1] px-6 py-4 grid grid-cols-[130px_220px_200px_150px_200px_120px_100px] gap-4 text-[#000000] text-[16px] font-medium items-center border-b border-gray-200 shadow-sm">
               <div>Patient ID</div>
               <div>Patient Name</div>
               <div>Doctor Name</div>
@@ -49,7 +49,7 @@ export default function NurseVitals() {
               {rows.map((r) => (
                 <div
                   key={r.id}
-                  className="px-6 py-5 grid grid-cols-[130px_220px_200px_150px_200px_120px_100px] gap-4 items-center border-b border-gray-50 last:border-0 text-[#1D242E] hover:bg-gray-50 transition-colors font-[Poppins] text-[14px] font-normal relative"
+                  className="px-6 py-5 grid grid-cols-[130px_220px_200px_150px_200px_120px_100px] gap-4 items-center border-b border-gray-50 last:border-0 text-[#1D242E] hover:bg-gray-50 transition-colors text-[14px] font-normal relative"
                 >
                   <div>{r.id}</div>
                   <div>{r.name}</div>
