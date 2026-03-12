@@ -63,7 +63,7 @@ export default function NurseNotifications() {
         <div className="overflow-auto flex-1 custom-scrollbar">
           <div className="w-max min-w-full">
             {/* TABLE HEADER */}
-            <div className="sticky top-0 z-20 bg-[#F1F1F1] px-6 py-4 grid grid-cols-[140px_1fr_180px_100px_130px] gap-4 text-[#000000] font-[Poppins] text-[16px] font-medium items-center border-b border-gray-200 shadow-sm">
+            <div className="sticky top-0 z-20 bg-[#F1F1F1] px-6 py-4 grid grid-cols-[140px_1fr_180px_100px_130px] gap-4 text-[#000000] text-[16px] font-medium items-center border-b border-gray-200 shadow-sm">
               <div>Type</div>
               <div>Details</div>
               <div>Time</div>
@@ -76,7 +76,7 @@ export default function NurseNotifications() {
               {filteredList.map((note) => (
                 <div
                   key={note.id}
-                  className={`px-6 py-5 grid grid-cols-[140px_1fr_180px_100px_130px] gap-4 items-center border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors font-[Poppins] text-[14px] font-normal
+                  className={`px-6 py-5 grid grid-cols-[140px_1fr_180px_100px_130px] gap-4 items-center border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors text-[14px] font-normal
                     ${note.isRead ? "text-gray-400" : "text-[#1D242E]"}
                     ${note.isCritical && !note.isRead ? "border-l-4 border-l-[#D73F3F]" : ""}`}
                 >

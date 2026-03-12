@@ -96,7 +96,7 @@ export default function NurseBedWard() {
         <div className="overflow-auto flex-1 custom-scrollbar">
           <div className="w-max min-w-full">
             {/* TABLE HEADER */}
-            <div className="sticky top-0 z-20 bg-[#F1F1F1] px-6 py-4 grid grid-cols-[120px_100px_80px_120px_180px_180px_150px_100px] gap-4 text-[#000000] font-[Poppins] text-[16px] font-medium items-center border-b border-gray-200 shadow-sm">
+            <div className="sticky top-0 z-20 bg-[#F1F1F1] px-6 py-4 grid grid-cols-[120px_100px_80px_120px_180px_180px_150px_100px] gap-4 text-[#000000] text-[16px] font-medium items-center border-b border-gray-200 shadow-sm">
               <div>Bed ID</div>
               <div>Ward</div>
               <div>Bed</div>
@@ -112,7 +112,7 @@ export default function NurseBedWard() {
               {filteredBeds.map((b) => (
                 <div
                   key={b.id}
-                  className="px-6 py-5 grid grid-cols-[120px_100px_80px_120px_180px_180px_150px_100px] gap-4 items-center border-b border-gray-50 last:border-0 text-[#1D242E] hover:bg-gray-50 transition-colors font-[Poppins] text-[14px] font-normal"
+                  className="px-6 py-5 grid grid-cols-[120px_100px_80px_120px_180px_180px_150px_100px] gap-4 items-center border-b border-gray-50 last:border-0 text-[#1D242E] hover:bg-gray-50 transition-colors text-[14px] font-normal"
                 >
                   <div className="font-semibold">{b.id}</div>
                   <div>{b.ward}</div>

@@ -159,7 +159,7 @@ export default function NurseDailyNotes() {
 
       {/* History Table */}
       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-        <div className="bg-[#F1F1F1] px-6 py-4 grid grid-cols-[180px_130px_150px_150px_100px_1fr] gap-4 text-[#000000] font-[Poppins] text-[16px] font-medium items-center">
+        <div className="bg-[#F1F1F1] px-6 py-4 grid grid-cols-[180px_130px_150px_150px_100px_1fr] gap-4 text-[#000000] text-[16px] font-medium items-center">
           <div>Date & Time</div>
           <div>Patient ID</div>
           <div>Ward / Bed</div>
@@ -170,7 +170,7 @@ export default function NurseDailyNotes() {
 
         <div className="max-h-[300px] overflow-y-auto">
           {history.map((item) => (
-            <div key={item.id} className="px-6 py-4 grid grid-cols-[180px_130px_150px_150px_100px_1fr] gap-4 items-center border-b border-gray-50 last:border-0 text-[#1D242E] hover:bg-gray-50 transition font-[Poppins] text-[14px] font-normal">
+            <div key={item.id} className="px-6 py-4 grid grid-cols-[180px_130px_150px_150px_100px_1fr] gap-4 items-center border-b border-gray-50 last:border-0 text-[#1D242E] hover:bg-gray-50 transition text-[14px] font-normal">
               <div>{item.date}</div>
               <div>{item.pid}</div>
               <div>{item.ward}</div>

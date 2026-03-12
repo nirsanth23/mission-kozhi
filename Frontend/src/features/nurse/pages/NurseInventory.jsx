@@ -60,7 +60,7 @@ export default function NurseInventory() {
     <NurseLayout title="Inventory Requests">
       {/* Table Section */}
       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden mb-8">
-        <div className="bg-[#F1F1F1] px-6 py-4 grid grid-cols-[1fr_150px_100px_180px_150px] gap-6 text-[#000000] font-[Poppins] text-[16px] font-medium items-center">
+        <div className="bg-[#F1F1F1] px-6 py-4 grid grid-cols-[1fr_150px_100px_180px_150px] gap-6 text-[#000000] text-[16px] font-medium items-center">
           <div>Medicine Name</div>
           <div>Medicine ID</div>
           <div>Quantity</div>
@@ -70,7 +70,7 @@ export default function NurseInventory() {
 
         <div className="max-h-[400px] overflow-y-auto">
           {inventory.map((item) => (
-            <div key={item.id} className="px-6 py-4 grid grid-cols-[1fr_150px_100px_180px_150px] gap-6 items-center border-b border-gray-50 last:border-0 hover:bg-gray-50 transition font-[Poppins] text-[14px] font-normal text-[#1D242E]">
+            <div key={item.id} className="px-6 py-4 grid grid-cols-[1fr_150px_100px_180px_150px] gap-6 items-center border-b border-gray-50 last:border-0 hover:bg-gray-50 transition text-[14px] font-normal text-[#1D242E]">
               <div>{item.name}</div>
               <div>{item.mid}</div>
               <div>{item.qty}</div>
