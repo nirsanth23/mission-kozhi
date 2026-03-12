@@ -77,96 +77,96 @@ export default function NursePatients() {
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden flex flex-col h-[calc(100vh-260px)]">
-        <div className="overflow-auto flex-1 custom-scrollbar">
-          <div className="w-max min-w-full">
-            {/* TABLE HEADER */}
-            <div className="sticky top-0 z-20 bg-[#F1F1F1] px-6 py-4 grid grid-cols-[100px_180px_60px_80px_160px_100px_110px_80px_80px_80px_100px] gap-4 text-[#000000] font-[Poppins] text-[16px] font-medium items-center border-b border-gray-200 shadow-sm">
-              <div>Patient ID</div>
-              <div>Name</div>
-              <div>Age</div>
-              <div>Gender</div>
-              <div>Diagnosis</div>
-              <div>Room / Bed</div>
-              <div className="text-center">Status</div>
-              <div className="text-center">HR</div>
-              <div className="text-center">BP</div>
-              <div className="text-center">SpO2</div>
-              <div className="text-center">Action</div>
-            </div>
+      <div className="mt-4 rounded-xl bg-white shadow-[0_8px_20px_rgba(0,0,0,0.08)] pt-4">
+        {/* TABLE HEADER */}
+        <div className="mx-4 rounded-2xl bg-[#F1F1F1] px-4 py-3">
+          <div className="grid grid-cols-[100px_180px_60px_80px_160px_100px_110px_80px_80px_80px_100px] gap-4 text-base font-semibold text-gray-800">
+            <div>Patient ID</div>
+            <div>Name</div>
+            <div>Age</div>
+            <div>Gender</div>
+            <div>Diagnosis</div>
+            <div>Room / Bed</div>
+            <div className="text-center">Status</div>
+            <div className="text-center">HR</div>
+            <div className="text-center">BP</div>
+            <div className="text-center">SpO2</div>
+            <div className="text-center">Action</div>
+          </div>
+        </div>
 
-            {/* TABLE BODY */}
-            <div>
-              {filteredPatients.map((p) => (
-                <div
-                  key={p.id}
-                  className="px-6 py-5 grid grid-cols-[100px_180px_60px_80px_160px_100px_110px_80px_80px_80px_100px] gap-4 items-center border-b border-gray-50 last:border-0 text-[#1D242E] hover:bg-gray-50 transition-colors font-[Poppins] text-[14px] font-normal relative"
-                >
-                  <div className="font-semibold">{p.id}</div>
-                  <div>{p.name}</div>
-                  <div>{p.age}</div>
-                  <div className="text-sm">{p.gender}</div>
-                  <div className="text-sm truncate" title={p.diagnosis}>{p.diagnosis}</div>
-                  <div className="text-sm">
-                    <span className="bg-gray-100 px-2 py-0.5 rounded border border-gray-200">{p.room}-{p.bed}</span>
-                  </div>
-
-                  {/* STATUS DROPDOWN */}
-                  <div className="relative text-center">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setOpenDropdownId(openDropdownId === p.id ? null : p.id);
-                      }}
-                      className={`px-3 py-1 rounded-full text-[12px] font-medium transition-all duration-200 w-full shadow-md text-white ${statusPillClass(p.status)}`}
-                    >
-                      {p.status}
-                    </button>
-
-                    {openDropdownId === p.id && (
-                      <>
-                        <div className="fixed inset-0 z-10" onClick={() => setOpenDropdownId(null)} />
-                        <div className="absolute top-full left-1/2 -translate-x-1/2 w-[120px] mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-30 overflow-hidden flex flex-col">
-                          {statusOptions.map(s => (
-                            <button
-                              key={s}
-                              onClick={() => {
-                                changeStatus(p.id, s);
-                                setOpenDropdownId(null);
-                              }}
-                              className="px-4 py-2.5 text-xs font-medium text-left hover:bg-gray-50 text-gray-700 transition flex items-center gap-2"
-                            >
-                              <span className={`w-2 h-2 rounded-full ${statusPillClass(s)}`}></span>
-                              {s}
-                            </button>
-                          ))}
-                        </div>
-                      </>
-                    )}
-                  </div>
-
-                  <div className="text-center text-sm font-medium">{p.vitals.hr}</div>
-                  <div className="text-center text-sm font-medium">{p.vitals.bp}</div>
-                  <div className="text-center text-sm font-medium">{p.vitals.spo2}</div>
-
-                  {/* DETAILS BUTTON */}
-                  <div className="text-center">
-                    <button
-                      onClick={() => setDetailModal({ open: true, patient: p })}
-                      className="bg-[#53B4E4] text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow-sm hover:bg-[#3D56A9] hover:shadow-md active:scale-95 transition-all duration-200"
-                    >
-                      Details
-                    </button>
-                  </div>
+        {/* TABLE BODY */}
+        <div className="px-4 pb-4">
+          <div className="mt-2 space-y-2">
+            {filteredPatients.map((p) => (
+              <div
+                key={p.id}
+                className="grid grid-cols-[100px_180px_60px_80px_160px_100px_110px_80px_80px_80px_100px] gap-4 items-center rounded-lg px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 relative"
+              >
+                <div className="font-semibold">{p.id}</div>
+                <div>{p.name}</div>
+                <div>{p.age}</div>
+                <div className="text-sm">{p.gender}</div>
+                <div className="text-sm truncate" title={p.diagnosis}>{p.diagnosis}</div>
+                <div className="text-sm">
+                  <span className="bg-gray-100 px-2 py-0.5 rounded border border-gray-200">{p.room}-{p.bed}</span>
                 </div>
-              ))}
 
-              {filteredPatients.length === 0 && (
-                <div className="text-center py-16 text-gray-400 font-medium">
-                  No patients found matching your search.
+                {/* STATUS DROPDOWN */}
+                <div className="relative text-center">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setOpenDropdownId(openDropdownId === p.id ? null : p.id);
+                    }}
+                    className={`px-3 py-1 rounded-full text-[12px] font-medium transition-all duration-200 w-full shadow-md text-white ${statusPillClass(p.status)}`}
+                  >
+                    {p.status}
+                  </button>
+
+                  {openDropdownId === p.id && (
+                    <>
+                      <div className="fixed inset-0 z-10" onClick={() => setOpenDropdownId(null)} />
+                      <div className="absolute top-full left-1/2 -translate-x-1/2 w-[120px] mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-30 overflow-hidden flex flex-col">
+                        {statusOptions.map(s => (
+                          <button
+                            key={s}
+                            onClick={() => {
+                              changeStatus(p.id, s);
+                              setOpenDropdownId(null);
+                            }}
+                            className="px-4 py-2.5 text-xs font-medium text-left hover:bg-gray-50 text-gray-700 transition flex items-center gap-2"
+                          >
+                            <span className={`w-2 h-2 rounded-full ${statusPillClass(s)}`}></span>
+                            {s}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
                 </div>
-              )}
-            </div>
+
+                <div className="text-center text-sm font-medium">{p.vitals.hr}</div>
+                <div className="text-center text-sm font-medium">{p.vitals.bp}</div>
+                <div className="text-center text-sm font-medium">{p.vitals.spo2}</div>
+
+                {/* DETAILS BUTTON */}
+                <div className="text-center">
+                  <button
+                    onClick={() => setDetailModal({ open: true, patient: p })}
+                    className="bg-[#53B4E4] text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow-sm hover:bg-[#3D56A9] hover:shadow-md active:scale-95 transition-all duration-200"
+                  >
+                    Details
+                  </button>
+                </div>
+              </div>
+            ))}
+
+            {filteredPatients.length === 0 && (
+              <div className="text-center py-10 text-gray-500 italic text-sm">
+                No patients found matching your search.
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -239,6 +239,6 @@ export default function NursePatients() {
           );
         })()}
       </Modal>
-    </NurseLayout>
+    </NurseLayout >
   );
 }

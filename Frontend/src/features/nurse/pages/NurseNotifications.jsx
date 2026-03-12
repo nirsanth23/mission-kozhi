@@ -59,63 +59,63 @@ export default function NurseNotifications() {
       </div>
 
       {/* Notification Table */}
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden flex flex-col h-[calc(100vh-300px)]">
-        <div className="overflow-auto flex-1 custom-scrollbar">
-          <div className="w-max min-w-full">
-            {/* TABLE HEADER */}
-            <div className="sticky top-0 z-20 bg-[#F1F1F1] px-6 py-4 grid grid-cols-[140px_1fr_180px_100px_130px] gap-4 text-[#000000] font-[Poppins] text-[16px] font-medium items-center border-b border-gray-200 shadow-sm">
-              <div>Type</div>
-              <div>Details</div>
-              <div>Time</div>
-              <div className="text-center">Status</div>
-              <div className="text-center">Action</div>
-            </div>
+      <div className="mt-4 rounded-xl bg-white shadow-[0_8px_20px_rgba(0,0,0,0.08)] pt-4">
+        {/* TABLE HEADER */}
+        <div className="mx-4 rounded-2xl bg-[#F1F1F1] px-4 py-3">
+          <div className="grid grid-cols-[140px_1fr_180px_100px_130px] gap-4 text-base font-semibold text-gray-800">
+            <div>Type</div>
+            <div>Details</div>
+            <div>Time</div>
+            <div className="text-center">Status</div>
+            <div className="text-center">Action</div>
+          </div>
+        </div>
 
-            {/* TABLE BODY */}
-            <div>
-              {filteredList.map((note) => (
-                <div
-                  key={note.id}
-                  className={`px-6 py-5 grid grid-cols-[140px_1fr_180px_100px_130px] gap-4 items-center border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors font-[Poppins] text-[14px] font-normal
-                    ${note.isRead ? "text-gray-400" : "text-[#1D242E]"}
-                    ${note.isCritical && !note.isRead ? "border-l-4 border-l-[#D73F3F]" : ""}`}
-                >
-                  <div className="flex items-center gap-2">
-                    <span className={`w-2 h-2 rounded-full flex-shrink-0 ${note.isCritical ? "bg-[#D73F3F]" : "bg-labBlue"}`}></span>
-                    <span className={`font-medium text-sm ${note.isRead ? "text-gray-400" : "text-gray-800"}`}>{note.type}</span>
-                  </div>
-                  <div className={`text-sm leading-relaxed truncate ${note.isRead ? "" : "font-medium text-gray-700"}`}>
-                    {note.detail}
-                  </div>
-                  <div className="text-xs text-gray-400 font-medium">{note.time}</div>
-                  <div className="text-center">
-                    {note.isRead ? (
-                      <span className="px-3 py-1 rounded-full text-[12px] font-medium bg-gray-100 text-gray-500">Read</span>
-                    ) : (
-                      <span className="px-3 py-1 rounded-full text-[12px] font-medium bg-[#E4A812] text-white">Unread</span>
-                    )}
-                  </div>
-                  <div className="text-center">
-                    <button
-                      onClick={() => toggleReadStatus(note.id)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95
-                        ${note.isRead
-                          ? "bg-labBlue text-white shadow-sm hover:bg-labBlueHover"
-                          : "bg-blue-50 text-labBlue hover:bg-blue-100"
-                        }`}
-                    >
-                      {note.isRead ? "Unread" : "Mark Read"}
-                    </button>
-                  </div>
+        {/* TABLE BODY */}
+        <div className="px-4 pb-4">
+          <div className="mt-2 space-y-2">
+            {filteredList.map((note) => (
+              <div
+                key={note.id}
+                className={`grid grid-cols-[140px_1fr_180px_100px_130px] gap-4 items-center rounded-lg px-4 py-2 text-sm hover:bg-gray-50 relative
+                  ${note.isRead ? "text-gray-400" : "text-gray-700"}
+                  ${note.isCritical && !note.isRead ? "border-l-4 border-l-[#D73F3F]" : ""}`}
+              >
+                <div className="flex items-center gap-2">
+                  <span className={`w-2 h-2 rounded-full flex-shrink-0 ${note.isCritical ? "bg-[#D73F3F]" : "bg-[#53B4E4]"}`}></span>
+                  <span className={`font-medium text-sm ${note.isRead ? "text-gray-400" : "text-gray-800"}`}>{note.type}</span>
                 </div>
-              ))}
+                <div className={`text-sm leading-relaxed truncate ${note.isRead ? "" : "font-medium text-gray-700"}`}>
+                  {note.detail}
+                </div>
+                <div className="text-xs text-gray-400 font-medium">{note.time}</div>
+                <div className="text-center">
+                  {note.isRead ? (
+                    <span className="px-3 py-1 rounded-full text-[12px] font-medium bg-gray-100 text-gray-500">Read</span>
+                  ) : (
+                    <span className="px-3 py-1 rounded-full text-[12px] font-medium bg-[#E4A812] text-white">Unread</span>
+                  )}
+                </div>
+                <div className="text-center">
+                  <button
+                    onClick={() => toggleReadStatus(note.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95
+                      ${note.isRead
+                        ? "bg-[#53B4E4] text-white shadow-sm hover:opacity-90"
+                        : "bg-blue-50 text-[#53B4E4] hover:bg-blue-100"
+                      }`}
+                  >
+                    {note.isRead ? "Unread" : "Mark Read"}
+                  </button>
+                </div>
+              </div>
+            ))}
 
-              {filteredList.length === 0 && (
-                <div className="text-center py-16 text-gray-400 font-medium">
-                  No notifications in this category.
-                </div>
-              )}
-            </div>
+            {filteredList.length === 0 && (
+              <div className="text-center py-10 text-gray-500 italic text-sm">
+                No notifications in this category.
+              </div>
+            )}
           </div>
         </div>
       </div>

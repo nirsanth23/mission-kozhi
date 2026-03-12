@@ -92,54 +92,54 @@ export default function NurseBedWard() {
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden flex flex-col h-[calc(100vh-260px)]">
-        <div className="overflow-auto flex-1 custom-scrollbar">
-          <div className="w-max min-w-full">
-            {/* TABLE HEADER */}
-            <div className="sticky top-0 z-20 bg-[#F1F1F1] px-6 py-4 grid grid-cols-[120px_100px_80px_120px_180px_180px_150px_100px] gap-4 text-[#000000] font-[Poppins] text-[16px] font-medium items-center border-b border-gray-200 shadow-sm">
-              <div>Bed ID</div>
-              <div>Ward</div>
-              <div>Bed</div>
-              <div className="text-center">Status</div>
-              <div>Patient</div>
-              <div>Doctor</div>
-              <div>Admission</div>
-              <div className="text-center">Action</div>
-            </div>
+      <div className="mt-4 rounded-xl bg-white shadow-[0_8px_20px_rgba(0,0,0,0.08)] pt-4 mb-8">
+        {/* TABLE HEADER */}
+        <div className="mx-4 rounded-2xl bg-[#F1F1F1] px-4 py-3">
+          <div className="grid grid-cols-[120px_100px_80px_120px_180px_180px_150px_100px] gap-4 text-base font-semibold text-gray-800">
+            <div>Bed ID</div>
+            <div>Ward</div>
+            <div>Bed</div>
+            <div className="text-center">Status</div>
+            <div>Patient</div>
+            <div>Doctor</div>
+            <div>Admission</div>
+            <div className="text-center">Action</div>
+          </div>
+        </div>
 
-            {/* TABLE BODY */}
-            <div>
-              {filteredBeds.map((b) => (
-                <div
-                  key={b.id}
-                  className="px-6 py-5 grid grid-cols-[120px_100px_80px_120px_180px_180px_150px_100px] gap-4 items-center border-b border-gray-50 last:border-0 text-[#1D242E] hover:bg-gray-50 transition-colors font-[Poppins] text-[14px] font-normal"
-                >
-                  <div className="font-semibold">{b.id}</div>
-                  <div>{b.ward}</div>
-                  <div>{b.bed}</div>
-                  <div className="text-center">
-                    <span className={statusPill(b.status)}>{b.status}</span>
-                  </div>
-                  <div>{b.patient || "—"}</div>
-                  <div>{b.doctor || "—"}</div>
-                  <div className="text-sm">{b.admission || "—"}</div>
-                  <div className="text-center">
-                    <button
-                      onClick={() => openBed(b)}
-                      className="bg-[#53B4E4] text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow-sm hover:bg-[#3D56A9] hover:shadow-md active:scale-95 transition-all duration-200"
-                    >
-                      View
-                    </button>
-                  </div>
+        {/* TABLE BODY */}
+        <div className="px-4 pb-4">
+          <div className="mt-2 space-y-2 max-h-[calc(100vh-300px)] overflow-y-auto custom-scrollbar">
+            {filteredBeds.map((b) => (
+              <div
+                key={b.id}
+                className="grid grid-cols-[120px_100px_80px_120px_180px_180px_150px_100px] gap-4 items-center rounded-lg px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 relative"
+              >
+                <div className="font-semibold text-gray-900">{b.id}</div>
+                <div>{b.ward}</div>
+                <div>{b.bed}</div>
+                <div className="text-center">
+                  <span className={statusPill(b.status)}>{b.status}</span>
                 </div>
-              ))}
+                <div>{b.patient || "—"}</div>
+                <div>{b.doctor || "—"}</div>
+                <div className="text-sm">{b.admission || "—"}</div>
+                <div className="text-center">
+                  <button
+                    onClick={() => openBed(b)}
+                    className="bg-[#53B4E4] text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow-sm hover:opacity-90 active:scale-95 transition-all duration-200"
+                  >
+                    View
+                  </button>
+                </div>
+              </div>
+            ))}
 
-              {filteredBeds.length === 0 && (
-                <div className="text-center py-16 text-gray-400 font-medium">
-                  No beds match the selected filters.
-                </div>
-              )}
-            </div>
+            {filteredBeds.length === 0 && (
+              <div className="text-center py-10 text-gray-500 italic text-sm">
+                No beds match the selected filters.
+              </div>
+            )}
           </div>
         </div>
       </div>
