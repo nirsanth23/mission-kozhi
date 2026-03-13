@@ -17,19 +17,44 @@ import PlaceholderPage from "./pages/PlaceholderPage";
 
 // Small local auth guard for the admin feature routes (frontend-only)
 function RequireAdminAuth({ children }) {
-    const session =
+    const sessionString =
         localStorage.getItem("hms_session") || sessionStorage.getItem("hms_session");
 
-    // For development: if no session exists, create a mock admin session
-    if (!session) {
-        const mockSession = {
-            token: "mock-admin-token",
-            username: "admin",
-            role: "ADMIN",
-            fullName: "System Administrator",
-        };
-        sessionStorage.setItem("hms_session", JSON.stringify(mockSession));
-        return children;
+    let session = null;
+    if (sessionString) {
+        try {
+            session = JSON.parse(sessionString);
+        } catch (e) {
+            session = null;
+        }
+    }
+
+    // Explicit dev flag to allow a mock admin session for local development only
+    const isDevMockEnabled =
+        typeof process !== "undefined" &&
+        process.env &&
+        process.env.REACT_APP_ENABLE_ADMIN_MOCK === "true";
+
+    // If there is no valid session
+    if (!session || typeof session !== "object") {
+        if (isDevMockEnabled) {
+            const mockSession = {
+                token: "mock-admin-token",
+                username: "admin",
+                role: "ADMIN",
+                fullName: "System Administrator",
+            };
+            sessionStorage.setItem("hms_session", JSON.stringify(mockSession));
+            return children;
+        }
+
+        // No session and no mock allowed: redirect to login (or another safe route)
+        return <Navigate to="/login" replace />;
+    }
+
+    // Deny access when a non-admin session is present
+    if (session.role !== "ADMIN" || !session.token) {
+        return <Navigate to="/" replace />;
     }
 
     return children;
