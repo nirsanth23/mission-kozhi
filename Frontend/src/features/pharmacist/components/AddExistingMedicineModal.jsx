@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { X, Search, Sparkles } from "lucide-react";
+import { X, Search } from "lucide-react";
 
 export default function AddExistingMedicineModal({
   open,
