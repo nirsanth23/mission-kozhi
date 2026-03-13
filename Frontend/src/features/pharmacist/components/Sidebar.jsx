@@ -87,7 +87,7 @@ export default function Sidebar() {
       {/* MENU */}
       <nav className="flex-1 px-4 py-6 space-y-1">
         {/* Dashboard */}
-        <NavItem label="Dashboard" icon={LayoutDashboard} to="/" />
+        <NavItem label="Dashboard" icon={LayoutDashboard} to="/pharmacist" />
         <NavItem label="Prescription" icon={FileText} to="/prescriptions" />
 
       {/* Inventory parent */}

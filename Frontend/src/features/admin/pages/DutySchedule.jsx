@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 
 const SELECTED_STAFF_STORAGE_KEY = "admin-duty-schedule-selected-staff";
-const API_HOST = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8081").replace(/\/$/, "");
+const API_HOST = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 const DUTY_SCHEDULE_API_BASE_URL = `${API_HOST}/api/admin/duty-schedule`;
 const STAFF_DIRECTORY_API_URL = `${API_HOST}/api/admin/staff-directory`;
 

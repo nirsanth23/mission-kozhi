@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 /* ── small helpers ── */
 const STATUS_ACTIVE   = "#2EB67D";
 const STATUS_INACTIVE = "#E89929";
-const API_HOST = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8081").replace(/\/$/, "");
+const API_HOST = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 const API_BASE_URL = `${API_HOST}/api/admin/service-lab-pricing`;
 
 function toSectionKey(title) {

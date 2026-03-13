@@ -154,12 +154,12 @@ const Layout = () => {
   };
 
   const navItems = [
-    { name: 'Dashboard', icon: DashboardIcon, path: '/' },
-    { name: 'Appointments', icon: AppointmentsIcon, path: '/appointments' },
-    { name: 'Patients', icon: PatientsIcon, path: '/patients' },
-    { name: 'Report Details', icon: ReportDetailsIcon, path: '/reports' },
-    { name: 'Ward', icon: WardIcon, path: '/ward' },
-    { name: 'Settings', icon: SettingsIcon, path: '/settings' },
+    { name: 'Dashboard', icon: DashboardIcon, path: '/doctor' },
+    { name: 'Appointments', icon: AppointmentsIcon, path: '/doctor/appointments' },
+    { name: 'Patients', icon: PatientsIcon, path: '/doctor/patients' },
+    { name: 'Report Details', icon: ReportDetailsIcon, path: '/doctor/reports' },
+    { name: 'Ward', icon: WardIcon, path: '/doctor/ward' },
+    { name: 'Settings', icon: SettingsIcon, path: '/doctor/settings' },
   ];
 
   return (
@@ -207,7 +207,7 @@ const Layout = () => {
               </div>
               <div className="p-3 text-center border-t border-gray-50">
                 <button 
-                  onClick={() => { setShowNotifications(false); navigate('/notifications'); }}
+                  onClick={() => { setShowNotifications(false); navigate('/doctor/notifications'); }}
                   className="text-[12px] font-bold text-[#4DA3D4] hover:text-[#3b8bb8] transition-colors"
                 >
                   View All Notifications
@@ -253,7 +253,9 @@ const Layout = () => {
 
           <nav className="flex flex-col gap-1 px-4 pb-8 relative">
             {navItems.map((item) => {
-              const isActive = location.pathname.includes(item.path) && item.path !== '/' || (location.pathname === '/' && item.path === '/');
+              const isActive = item.path === '/doctor'
+                ? location.pathname === '/doctor'
+                : location.pathname.startsWith(item.path);
               return (
                 <Link 
                   key={item.name} 
