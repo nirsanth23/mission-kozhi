@@ -32,19 +32,22 @@ const settingCards = [
     to: '/admin/settings/department-lab',
   },
   {
-    title: 'Appointment Settings',
+    title: 'Doctor Duty & Fee Settings',
     description: 'Set Doctor schedule and consultation fee for appointments',
     icon: CalendarCheck2,
+    to: '/admin/settings/doctordutyfee',
   },
   {
     title: 'Service & Lab Pricing',
     description: 'Configure service charges for Lab, ward, scans, procedures',
     icon: Settings2,
+    to: '/admin/settings/servicelabpricing',
   },
   {
     title: 'Duty Schedule',
     description: 'Set work hours, shifts for support staffs',
     icon: Clock3,
+    to: '/admin/settings/dutyschedule',
   },
   {
     title: 'Notifications & Alerts',
@@ -69,7 +72,7 @@ function AdminSettings() {
   return (
     <section className="flex h-full w-full flex-col overflow-hidden">
       <header className="mb-3 shrink-0">
-        <h1 className="text-[38px] font-bold leading-tight tracking-tight text-[#121418]">Settings</h1>
+        <h1 className="text-2xl font-bold leading-tight tracking-tight text-[#121418]">Settings</h1>
         <p className="mt-1 text-[14px] font-medium text-[#8a8f99]">
           Manage system-wide preferences, roles, and configurations.
         </p>

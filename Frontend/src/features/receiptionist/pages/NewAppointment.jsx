@@ -35,7 +35,7 @@ export default function NewAppointment() {
   };
 
   const handleCancel = () => {
-    navigate("/appointments");
+    navigate("/receptionist/appointments");
   };
 
   const handleSubmit = (e) => {
@@ -130,7 +130,7 @@ export default function NewAppointment() {
   localStorage.setItem("general_fee_rows", JSON.stringify([feeRow, ...existingFees]));
 
   // Go back to list page
-  navigate("/appointments");
+  navigate("/receptionist/appointments");
 };
 
 

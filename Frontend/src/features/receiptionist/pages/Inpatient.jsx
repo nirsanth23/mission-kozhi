@@ -430,7 +430,7 @@ export default function Inpatient() {
     safePage * pageSize
   );
 
-  const onAdd = () => navigate("/inpatient/new");
+  const onAdd = () => navigate("/receptionist/inpatient/new");
   
   const onEdit = (row) => {
     setEditingRow(row);

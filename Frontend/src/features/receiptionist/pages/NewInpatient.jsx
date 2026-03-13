@@ -21,7 +21,7 @@ export default function NewInpatient() {
   };
 
   const handleCancel = () => {
-    navigate("/inpatient");
+    navigate("/receptionist/inpatient");
   };
 
   const handleSubmit = (e) => {
@@ -54,7 +54,7 @@ export default function NewInpatient() {
     const old = JSON.parse(localStorage.getItem("inpatients") || "[]");
     localStorage.setItem("inpatients", JSON.stringify([newRow, ...old]));
 
-    navigate("/inpatient", { state: { refresh: Date.now() } });
+    navigate("/receptionist/inpatient", { state: { refresh: Date.now() } });
   };
 
   return (

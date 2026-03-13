@@ -33,7 +33,7 @@ const AdminSidebar = () => {
   const mainMenuItems = [
     { icon: FileText, label: "Report Details", path: "/admin/reports" },
     { icon: BedDouble, label: "Ward", path: "/admin/ward" },
-    { icon: Settings, label: "Settings", path: "/admin/settings/doctordutyfee" },
+    { icon: Settings, label: "Settings", path: "/admin/settings" },
   ];
 
   const isManagementActive = location.pathname.startsWith("/admin/management");

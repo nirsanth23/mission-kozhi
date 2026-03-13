@@ -31,16 +31,16 @@ function ReceptionistLayout() {
         {/* Main Content (own scroll) */}
         <div className="flex-1 overflow-y-auto p-4">
           <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/registration" element={<Registration />} />
-            <Route path="/appointments" element={<Appointments />} />
-            <Route path="/doctors-schedule" element={<DoctorsSchedule />} />
-            <Route path="/inpatient" element={<Inpatient />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="/payments/general-fee" element={<GeneralFee />} />
-            <Route path="/payments/lab-services" element={<LabServices />} />
-            <Route path="/appointments/new" element={<NewAppointment />} />
-            <Route path="/inpatient/new" element={<NewInpatient />} />
+            <Route index element={<Dashboard />} />
+            <Route path="registration" element={<Registration />} />
+            <Route path="appointments" element={<Appointments />} />
+            <Route path="doctors-schedule" element={<DoctorsSchedule />} />
+            <Route path="inpatient" element={<Inpatient />} />
+            <Route path="settings" element={<Settings />} />
+            <Route path="payments/general-fee" element={<GeneralFee />} />
+            <Route path="payments/lab-services" element={<LabServices />} />
+            <Route path="appointments/new" element={<NewAppointment />} />
+            <Route path="inpatient/new" element={<NewInpatient />} />
           </Routes>
         </div>
       </div>

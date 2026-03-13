@@ -101,7 +101,7 @@ export default function Registration() {
     setSuccessOpen(false);
 
     // change this route to your real create-appointment route
-    navigate("/appointments/new");
+    navigate("/receptionist/appointments/new");
   };
 
   const inputBase =

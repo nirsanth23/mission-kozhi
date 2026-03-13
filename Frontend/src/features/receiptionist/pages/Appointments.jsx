@@ -228,7 +228,7 @@ export default function Appointments() {
   );
 
   const onNewAppointment = () => {
-    navigate("/appointments/new");
+    navigate("/receptionist/appointments/new");
   };
 
   const onEdit = (row) => {

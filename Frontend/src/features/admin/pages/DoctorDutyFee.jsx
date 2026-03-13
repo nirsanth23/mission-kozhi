@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, Plus, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Plus, X } from "lucide-react";
+import { Link } from "react-router-dom";
 
-const DOCTOR_DUTY_FEE_API_BASE_URL = "http://localhost:8080/api/admin/doctor-duty-fee";
+const API_HOST = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8081").replace(/\/$/, "");
+const DOCTOR_DUTY_FEE_API_BASE_URL = `${API_HOST}/api/admin/doctor-duty-fee`;
 
 const EMPTY_DOCTOR = {
   name: "",
@@ -356,17 +358,16 @@ export default function DutySchedule() {
   return (
     <div className="w-[calc(100%+3rem)] min-h-full bg-[#F9F9F9] -mx-6 -my-6 px-6 py-6">
       {/* Header */}
-      <div className="flex justify-between items-start mb-6 px-6 pt-3">
-        <h1 className="text-2xl font-bold text-gray-500">
-          Settings <span className="text-gray-400 text-3xl mx-2">›</span>
-          <span className="text-2xl font-bold text-gray-900">
-            Doctor Duty & Fee Settings
-          </span>
-        </h1>
+      <div className="mb-3 px-6 -pt-1">
+        <div className="mb-4 flex items-center gap-2.5 text-[17px] font-semibold text-[#9097a1]">
+          <Link to="/admin/settings" className="transition hover:text-[#57b6e6]">Settings</Link>
+          <ChevronRight size={16} />
+          <h1 className="font-bold text-[#111318]">Doctor Duty & Fee Settings</h1>
+        </div>
       </div>
 
       {/* Doctor Selection */}
-      <div className="px-6 mb-7">
+      <div className="px-6 mb-4">
         <div className="w-full rounded-2xl bg-white px-6 py-5 shadow-sm border border-slate-200">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>

@@ -82,7 +82,7 @@ export default function Dashboard() {
 
   const onEdit = (row) => {
     // Navigate to appointments page with edit state
-    navigate("/appointments", { state: { editRow: row } });
+    navigate("/receptionist/appointments", { state: { editRow: row } });
   };
 
   const onDelete = (row) => {

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Check,
   ChevronLeft,
@@ -10,8 +11,9 @@ import {
 } from "lucide-react";
 
 const SELECTED_STAFF_STORAGE_KEY = "admin-duty-schedule-selected-staff";
-const DUTY_SCHEDULE_API_BASE_URL = "http://localhost:8080/api/admin/duty-schedule";
-const STAFF_DIRECTORY_API_URL = "http://localhost:8080/api/admin/staff-directory";
+const API_HOST = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8081").replace(/\/$/, "");
+const DUTY_SCHEDULE_API_BASE_URL = `${API_HOST}/api/admin/duty-schedule`;
+const STAFF_DIRECTORY_API_URL = `${API_HOST}/api/admin/staff-directory`;
 
 const getInitialSelectedStaff = () => {
   if (typeof window === "undefined") return "";
@@ -439,11 +441,12 @@ export default function DutySchedule() {
     <div className="w-[calc(100%+3rem)] min-h-full bg-[#F9F9F9] -mx-6 -my-6 px-6 py-6">
       
       {/* Header */}
-      <div className="flex justify-between items-start mb-6 px-6 pt-3">
-        <h1 className="text-2xl font-bold text-gray-500">
-          Settings <span className="text-gray-400 text-3xl mx-2">›</span>
-          <span className="text-2xl font-bold text-gray-900">Duty Schedule</span>
-        </h1>
+      <div className="mb-6 px-6 pt-3">
+        <div className="mb-4 flex items-center gap-2.5 text-2xl font-semibold text-[#9097a1]">
+          <Link to="/admin/settings" className="transition hover:text-[#57b6e6]">Settings</Link>
+          <ChevronRight size={20} />
+          <h1 className="font-bold text-[#111318]">Duty Schedule</h1>
+        </div>
       </div>
 
       {/* Duty Tables */}

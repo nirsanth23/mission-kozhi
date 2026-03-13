@@ -18,19 +18,19 @@ const Sidebar = () => {
   const year = "2025";
 
   const menuItems = [
-    { icon: Home, label: "Dashboard", path: "/" },
-    { icon: UserPlus, label: "Registration", path: "/registration" },
-    { icon: Calendar, label: "Appointments", path: "/appointments" },
-    { icon: Stethoscope, label: "Doctors schedule", path: "/doctors-schedule" },
-    { icon: Users, label: "Inpatient", path: "/inpatient" },
+    { icon: Home, label: "Dashboard", path: "/receptionist" },
+    { icon: UserPlus, label: "Registration", path: "/receptionist/registration" },
+    { icon: Calendar, label: "Appointments", path: "/receptionist/appointments" },
+    { icon: Stethoscope, label: "Doctors schedule", path: "/receptionist/doctors-schedule" },
+    { icon: Users, label: "Inpatient", path: "/receptionist/inpatient" },
     { icon: CreditCard, label: "Payments", path: "/payments", hasDropdown: true },
-    { icon: Settings, label: "Settings", path: "/settings" },
+    { icon: Settings, label: "Settings", path: "/receptionist/settings" },
   ];
 
   const [paymentsOpen, setPaymentsOpen] = useState(false);
   const paymentSubItems = [
-    { label: "General Fee", path: "/payments/general-fee" },
-    { label: "Lab & Extra Services", path: "/payments/lab-services" },
+    { label: "General Fee", path: "/receptionist/payments/general-fee" },
+    { label: "Lab & Extra Services", path: "/receptionist/payments/lab-services" },
   ];
 
   return (
@@ -130,6 +130,7 @@ const Sidebar = () => {
               <li key={item.label}>
                 <NavLink
                   to={item.path}
+                  end={item.path === "/receptionist"}
                   className={({ isActive }) =>
                     `
                     relative flex items-center gap-4 px-4 py-2 rounded-xl transition-all cursor-pointer
