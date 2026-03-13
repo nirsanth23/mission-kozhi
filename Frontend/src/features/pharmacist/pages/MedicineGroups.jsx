@@ -1,0 +1,154 @@
+import React, { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { Search, ChevronUp, ChevronDown, Eye, Pencil, Trash2 } from "lucide-react";
+import { useMedicineGroups } from "../context/MedicineGroupContext";
+import { useMedicines } from "../context/MedicineContext.jsx";
+import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
+
+export default function MedicineGroups() {
+  const { groups, deleteGroup } = useMedicineGroups();
+  const { medicines } = useMedicines();
+
+  const [deleteTarget, setDeleteTarget] = useState(null); // { id, name }
+
+  const totalCount = groups.length;
+  const totalLabel = String(totalCount).padStart(2, "0");
+
+  const columns = useMemo(() => [
+    { key: "name",   label: "Group Name",      width: "2.2fr" },
+    { key: "count",  label: "No of Medicines", width: "1.2fr" },
+    { key: "action", label: "Action",          width: "1.2fr", align: "center" },
+  ], []);
+
+  const [query, setQuery] = useState("");
+
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return groups;
+    return groups.filter((g) =>
+        (g.groupName || g.name || "").toLowerCase().includes(q)
+    );
+  }, [groups, query]);
+
+  const medicineCountByGroup = useMemo(() => {
+    const counts = {};
+    medicines.forEach((m) => {
+      if (m.group) counts[m.group] = (counts[m.group] || 0) + 1;
+    });
+    return counts;
+  }, [medicines]);
+
+  const SortIcon = () => (
+      <span className="ml-2 inline-flex flex-col leading-none text-slate-500">
+      <ChevronUp size={12} className="-mb-[2px]" />
+      <ChevronDown size={12} />
+    </span>
+  );
+
+  return (
+      <div>
+        <div className="flex items-start justify-between gap-6">
+          <div>
+            <h1 className="text-3xl font-extrabold text-slate-900">
+              <span className="text-slate-400 font-extrabold">Inventory</span>
+              <span className="text-slate-400 font-extrabold"> &nbsp;›&nbsp; </span>
+              Medicine Groups <span className="text-slate-900">({totalLabel})</span>
+            </h1>
+          </div>
+          <Link
+              to="/medicine-groups/new"
+              className="rounded-xl bg-[#53B4E4] px-6 py-3 text-sm font-semibold text-white shadow-card hover:opacity-90"
+          >
+            Add New Group
+          </Link>
+        </div>
+
+        <div className="mt-6 flex items-center gap-6">
+          <div className="relative w-[420px]">
+            <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search Medicine Groups.."
+                className="w-full rounded-lg border border-slate-300 bg-[#F1F5F9] px-4 py-3 pr-12 text-sm outline-none focus:border-[#53B4E4]"
+            />
+            <Search size={18} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-700" />
+          </div>
+        </div>
+
+        <div className="mt-8 rounded-2xl bg-white shadow-card">
+          <div className="px-10 py-6">
+            <div
+                className="grid text-sm font-bold text-slate-800"
+                style={{ gridTemplateColumns: columns.map((c) => c.width).join(" ") }}
+            >
+              {columns.map((c) => (
+                  <div key={c.key} className={c.align === "center" ? "text-center" : ""}>
+                    {c.key === "name" || c.key === "count" ? (
+                        <span className="inline-flex items-center">{c.label} <SortIcon /></span>
+                    ) : c.label}
+                  </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="px-10 pb-6">
+            {rows.map((g, idx) => {
+              const displayName = g.groupName || g.name;
+              const count = medicineCountByGroup[displayName] ?? 0;
+              return (
+                  <div
+                      key={`${displayName}-${idx}`}
+                      className="grid items-center py-5 text-sm text-slate-700 border-t border-slate-100"
+                      style={{ gridTemplateColumns: columns.map((c) => c.width).join(" ") }}
+                  >
+                    <div className="font-medium text-slate-800">{displayName}</div>
+                    <div className="font-medium text-slate-800">
+                      {String(count).padStart(2, "0")}
+                    </div>
+                    <div className="flex items-center justify-center gap-6">
+                      <Link
+                          to={`/medicine-groups/${encodeURIComponent(displayName)}`}
+                          className="text-[#1E40AF] hover:opacity-80"
+                      >
+                        <Eye size={18} />
+                      </Link>
+                      <Link
+                          to={`/medicine-groups/${g.id}/edit`}
+                          className="text-[#F59E0B] hover:opacity-80"
+                      >
+                        <Pencil size={18} />
+                      </Link>
+                      <button
+                          type="button"
+                          onClick={() => setDeleteTarget({ id: g.id, name: displayName })}
+                          className="text-[#DC2626] hover:opacity-80"
+                      >
+                        <Trash2 size={18} />
+                      </button>
+                    </div>
+                  </div>
+              );
+            })}
+            {rows.length === 0 && (
+                <div className="py-8 text-sm text-slate-500">No medicine groups found.</div>
+            )}
+          </div>
+        </div>
+
+        <ConfirmDeleteModal
+            open={!!deleteTarget}
+            title="Delete Medicine Group"
+            message={`Are you sure you want to delete the group "${deleteTarget?.name}"? This action cannot be undone.`}
+            onConfirm={async () => {
+              try {
+                await deleteGroup(deleteTarget.id);
+              } catch (e) {
+                console.error(e);
+              }
+              setDeleteTarget(null);
+            }}
+            onCancel={() => setDeleteTarget(null)}
+        />
+      </div>
+  );
+}
