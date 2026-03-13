@@ -14,7 +14,7 @@ export default function Topbar() {
           </div>
 
           <p className="text-lg font-semibold text-slate-900">
-            Pharmacist <span className="font-bold">Portel</span>
+            Pharmacist <span className="font-bold">Portal</span>
           </p>
         </div>
 
