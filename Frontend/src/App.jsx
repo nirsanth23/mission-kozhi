@@ -1,4 +1,4 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import MainLayout from "./features/pharmacist/layouts/MainLayout.jsx";
 
 import Dashboard from "./features/pharmacist/pages/Dashboard.jsx";
@@ -18,13 +18,20 @@ import ReportDetails from "./features/pharmacist/pages/ReportDetails.jsx";
 import TransactionDetail from "./features/pharmacist/pages/TransactionDetail.jsx";
 import Settings from "./features/pharmacist/pages/Settings.jsx";
 import ProfileSettings from "./features/pharmacist/pages/ProfileSettings.jsx";
+import { adminRoutes } from "./features/admin/routes.jsx";
+import EditGroup from "./features/pharmacist/pages/EditGroup.jsx";
+import AddMedicineStock from "./features/pharmacist/pages/AddMedicineStock.jsx";
+
 
 
 
 export default function App() {
   return (
-    <MainLayout>
-      <Routes>
+    <Routes>
+      <Route path="/" element={<Navigate to="/admin" replace />} />
+      {adminRoutes()}
+
+      <Route element={<MainLayout />}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/prescriptions" element={<Prescriptions />} />
         <Route path="/pending-prescriptions" element={<PendingPrescriptions />} />
@@ -42,7 +49,9 @@ export default function App() {
         <Route path="/report-details/:id" element={<TransactionDetail />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/settings/profile" element={<ProfileSettings />} />
-      </Routes>
-    </MainLayout>
+        <Route path="/medicine-groups/:groupId/edit" element={<EditGroup />} />
+        <Route path="/medicines/:medicineId/add-stock" element={<AddMedicineStock />} />
+      </Route>
+    </Routes>
   );
 }

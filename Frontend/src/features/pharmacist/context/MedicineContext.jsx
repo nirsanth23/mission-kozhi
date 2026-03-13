@@ -1,94 +1,108 @@
-import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from "react";
+import axios from "axios";
 
 const MedicineContext = createContext(null);
-
-const STORAGE_KEY = "pharmacy_medicines_v1";
-
-const seedMedicines = [
-  {
-    name: "Augmentin 625 Duo Tablet",
-    id: "M001",
-    group: "Generic Medicine",
-    stock: 350,
-    price: "Rs 228.00",
-    howToUse: "",
-    sideEffects: "",
-  },
-];
+const API_URL = "http://localhost:8080/medicines";
 
 export function MedicineProvider({ children }) {
-  const [medicines, setMedicines] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? JSON.parse(saved) : seedMedicines;
-  });
+  const [medicines, setMedicines] = useState([]);
+  const [groups, setGroups] = useState([]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(medicines));
-  }, [medicines]);
-
-  // ✅ ADD medicine
-  
-  // const addMedicine = (m) => {
-  //   setMedicines((prev) => [m, ...prev]);
-  // };
-
-  const addMedicine = (m) => {
-  const formattedId = String(m.id).replace(/\D/g, "").padStart(4, "0");
-
-  setMedicines((prev) => [
-    { ...m, id: formattedId },
-    ...prev,
-  ]);
-};
-
-  // ✅ UPDATE medicine (MUST be inside component)
-  const updateMedicine = (updated) => {
-    setMedicines((prev) =>
-      prev.map((m) =>
-        String(m.id) === String(updated.id)
-          ? { ...m, ...updated }
-          : m
-      )
-    );
-  };
-
-  // ✅ DELETE medicine
-    const deleteMedicine = (id) => {
-    setMedicines((prev) =>
-        prev.filter((m) => String(m.id) !== String(id))
-    );
+    const fetchMedicines = async () => {
+      try {
+        const res = await axios.get(API_URL);
+        setMedicines(Array.isArray(res.data) ? res.data : []);
+      } catch (error) {
+        console.error("Failed to fetch medicines", error);
+      }
     };
+    const fetchGroups = async () => {
+      try {
+        const res = await axios.get("http://localhost:8080/medicine-groups");
+        setGroups(Array.isArray(res.data) ? res.data : []);
+      } catch (error) {
+        console.error("Failed to fetch groups", error);
+      }
+    };
+    fetchMedicines();
+    fetchGroups();
+  }, []);
 
+  const addMedicine = useCallback(async (m) => {
+    const payload = {
+      name: m.name,
+      group: m.group,
+      manufacturer: m.manufacturer,
+      dosageForm: m.dosageForm,
+      strength: m.strength,
+      stock: m.stock,
+      price: m.price,
+      manufacturingDate: m.manufacturingDate,
+      expiryDate: m.expiryDate,
+      howToUse: m.howToUse,
+      sideEffects: m.sideEffects,
+      lastUpdated: m.lastUpdated,
+    };
+    const res = await axios.post(API_URL, payload);
+    setMedicines((prev) => [res.data, ...prev]);
+    return res.data;
+  }, []);
 
-  // ✅ value must include BOTH functions
+  const addStock = useCallback(async (medicineId, batch) => {
+    const res = await axios.post(`${API_URL}/${medicineId}/stock`, batch);
+    setMedicines((prev) =>
+        prev.map((m) => (String(m.id) === String(medicineId) ? res.data : m))
+    );
+    return res.data;
+  }, []);
+
+  // Delete a single stock batch — backend returns updated medicine with recalculated totals
+  const deleteStock = useCallback(async (medicineId, stockId) => {
+    const res = await axios.delete(`${API_URL}/${medicineId}/stock/${stockId}`);
+    setMedicines((prev) =>
+        prev.map((m) => (String(m.id) === String(medicineId) ? res.data : m))
+    );
+    return res.data;
+  }, []);
+
+  const updateMedicine = useCallback(async (updated) => {
+    const id = updated.id;
+    const payload = {
+      name: updated.name,
+      group: updated.group,
+      manufacturer: updated.manufacturer,
+      dosageForm: updated.dosageForm,
+      strength: updated.strength,
+      price: updated.price,
+      howToUse: updated.howToUse,
+      sideEffects: updated.sideEffects,
+      lastUpdated: updated.lastUpdated,
+    };
+    const res = await axios.put(`${API_URL}/${id}`, payload);
+    setMedicines((prev) => prev.map((m) => (m.id === id ? res.data : m)));
+    return res.data;
+  }, []);
+
+  const deleteMedicine = useCallback(async (id) => {
+    await axios.delete(`${API_URL}/${id}`);
+    setMedicines((prev) => prev.filter((m) => m.id !== id));
+  }, []);
+
   const value = useMemo(
-    () => ({
-      medicines,
-      addMedicine,
-      updateMedicine,
-      deleteMedicine,
-    }),
-    [medicines]
+      () => ({ medicines, groups, addMedicine, addStock, deleteStock, updateMedicine, deleteMedicine }),
+      [medicines, groups, addMedicine, addStock, deleteStock, updateMedicine, deleteMedicine]
   );
 
   return (
-    <MedicineContext.Provider value={value}>
-      {children}
-    </MedicineContext.Provider>
+      <MedicineContext.Provider value={value}>
+        {children}
+      </MedicineContext.Provider>
   );
 }
 
 export function useMedicines() {
   const ctx = useContext(MedicineContext);
-  if (!ctx)
-    throw new Error(
-      "useMedicines must be used inside MedicineProvider"
-    );
+  if (!ctx) throw new Error("useMedicines must be used inside MedicineProvider");
   return ctx;
 }

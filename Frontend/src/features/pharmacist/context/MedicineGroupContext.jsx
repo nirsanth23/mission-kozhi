@@ -1,37 +1,46 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from "react";
+import axios from "axios";
 
 const MedicineGroupContext = createContext(null);
-
-const STORAGE_KEY = "pharmacy_medicine_groups_v1";
-
-const seedGroups = [
-  {
-    name: "Generic Medicine",
-    id: "1001",
-    description: "Default group",
-  },
-];
+const GROUPS_API_URL = "http://localhost:8080/medicine-groups";
 
 export function MedicineGroupProvider({ children }) {
-  const [groups, setGroups] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? JSON.parse(saved) : seedGroups;
-  });
+  const [groups, setGroups] = useState([]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(groups));
-  }, [groups]);
+    const fetchGroups = async () => {
+      try {
+        const res = await axios.get(GROUPS_API_URL);
+        setGroups(Array.isArray(res.data) ? res.data : []);
+      } catch (error) {
+        console.error("Failed to fetch medicine groups", error);
+        setGroups([]);
+      }
+    };
 
-  const addGroup = (group) => {
-    setGroups((prev) => [group, ...prev]);
-  };
+    fetchGroups();
+  }, []);
+
+  const createGroup = useCallback(async (groupPayload) => {
+    const res = await axios.post(GROUPS_API_URL, groupPayload);
+    setGroups((prev) => [res.data, ...prev]);
+    return res.data;
+  }, []);
+
+  const updateGroup = useCallback(async (id, groupPayload) => {
+    const res = await axios.put(`${GROUPS_API_URL}/${id}`, groupPayload);
+    setGroups((prev) => prev.map((g) => (g.id === id ? res.data : g)));
+    return res.data;
+  }, []);
+
+  const deleteGroup = useCallback(async (id) => {
+    await axios.delete(`${GROUPS_API_URL}/${id}`);
+    setGroups((prev) => prev.filter((g) => g.id !== id));
+  }, []);
 
   const value = useMemo(
-    () => ({
-      groups,
-      addGroup,
-    }),
-    [groups]
+      () => ({ groups, createGroup, updateGroup, deleteGroup }),
+      [groups, createGroup, updateGroup, deleteGroup]
   );
 
   return (
@@ -48,3 +57,4 @@ export function useMedicineGroups() {
   }
   return ctx;
 }
+

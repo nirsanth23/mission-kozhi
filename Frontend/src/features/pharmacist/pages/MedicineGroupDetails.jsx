@@ -1,161 +1,175 @@
 import React, { useMemo, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
-import { ChevronUp, ChevronDown, Trash2, Sparkles } from "lucide-react";
-
+import { ChevronUp, ChevronDown, Trash2, Eye, PackagePlus } from "lucide-react";
 import AddExistingMedicineModal from "../components/AddExistingMedicineModal.jsx";
-
+import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
+import { useMedicineGroups } from "../context/MedicineGroupContext.jsx";
+import { useMedicines } from "../context/MedicineContext.jsx";
 
 export default function MedicineGroupDetails() {
-const [openAddExisting, setOpenAddExisting] = useState(false);
-  const navigate = useNavigate();
-  const { groupName } = useParams();
+    const [openAddExisting, setOpenAddExisting] = useState(false);
+    const [deleteTarget, setDeleteTarget] = useState(null);   // { type: 'group'|'medicine', id, name }
+    const navigate = useNavigate();
+    const { groupName } = useParams();
+    const { groups, deleteGroup } = useMedicineGroups();
+    const { medicines, deleteMedicine } = useMedicines();
 
-  // decode group name from URL
-  const decodedGroup = useMemo(
-    () => decodeURIComponent(groupName || ""),
-    [groupName]
-  );
+    const decodedGroup = useMemo(() => decodeURIComponent(groupName || ""), [groupName]);
 
-  // Hardcoded sample rows like figma (later we can connect with MedicineContext)
-  const rows = useMemo(
-    () => [
-      { name: "Augmentin 625 Duo Tablet", count: 22 },
-      { name: "Azithral 500 Tablet", count: 8 },
-    ],
-    []
-  );
+    const selectedGroup = useMemo(
+        () => groups.find((g) => (g.groupName || g.name) === decodedGroup),
+        [groups, decodedGroup]
+    );
 
-  const total = rows.length;
-  const totalLabel = String(total).padStart(2, "0"); // 02
+    const rows = useMemo(
+        () => medicines.filter((m) => m.group === decodedGroup),
+        [medicines, decodedGroup]
+    );
 
-  const columns = useMemo(
-    () => [
-      { key: "name", label: "Medicine Name", width: "2.2fr" },
-      { key: "count", label: "No of Medicines", width: "1.1fr" },
-      { key: "action", label: "Action", width: "1.3fr", align: "center" },
-    ],
-    []
-  );
+    if (!selectedGroup) {
+        return <div className="p-10 text-slate-500">Loading group details...</div>;
+    }
 
-  const SortIcon = () => (
-    <span className="ml-2 inline-flex flex-col leading-none text-slate-500">
+    const groupDescription = selectedGroup?.description || "No description available.";
+    const totalLabel = String(rows.length).padStart(2, "0");
+
+    const columns = [
+        { key: "name",   label: "Medicine Name", width: "2fr"   },
+        { key: "stock",  label: "Stock in Qty",  width: "1.2fr" },
+        { key: "price",  label: "Price",         width: "1fr"   },
+        { key: "action", label: "Action",        width: "1.5fr", align: "center" },
+    ];
+
+    const SortIcon = () => (
+        <span className="ml-2 inline-flex flex-col leading-none text-slate-500">
       <ChevronUp size={12} className="-mb-[2px]" />
       <ChevronDown size={12} />
     </span>
-  );
+    );
 
-  console.log("Modal state:", openAddExisting);
-
-  return (
-    <div>
-      {/* Header / Breadcrumb + Buttons */}
-      <div className="flex items-start justify-between gap-6">
+    return (
         <div>
-          <h1 className="text-3xl font-extrabold text-slate-900">
-            <span className="text-slate-400 font-extrabold">Inventory</span>
-            <span className="text-slate-400 font-extrabold"> &nbsp;›&nbsp; </span>
-            <Link to="/medicine-groups" className="text-slate-400 hover:opacity-80">
-              Medicine Groups
-            </Link>
-            <span className="text-slate-400 font-extrabold"> &nbsp;›&nbsp; </span>
-            {decodedGroup} <span className="text-slate-900">({totalLabel})</span>
-          </h1>
+            {/* Header */}
+            <div className="flex items-start justify-between gap-6">
+                <div>
+                    <h1 className="text-3xl font-extrabold text-slate-900">
+                        <span className="text-slate-400 font-extrabold">Inventory</span>
+                        <span className="text-slate-400 font-extrabold"> &nbsp;›&nbsp; </span>
+                        <Link to="/medicine-groups" className="text-slate-400 hover:opacity-80">Medicine Groups</Link>
+                        <span className="text-slate-400 font-extrabold"> &nbsp;›&nbsp; </span>
+                        {decodedGroup} <span className="text-slate-900">({totalLabel})</span>
+                    </h1>
 
-          <p className="mt-2 text-sm text-slate-700">
-            Detailed view of a medicine group.
-          </p>
-        </div>
+                    <div className="mt-4 max-w-3xl rounded-xl bg-slate-50 border border-slate-200 px-5 py-4">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-1">Description</p>
+                        <p className="text-sm text-slate-700 leading-relaxed">{groupDescription}</p>
+                    </div>
+                </div>
 
-        <div className="flex flex-col gap-3">
-          <button
-            onClick={() => setOpenAddExisting(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#53B4E4] px-3 py-3 text-sm font-semibold text-white shadow-card hover:opacity-90"
-          >          
-            + Add Existing Medicine
-          </button>
-
-
-          <Link
-            to="/medicines/new"
-            className="inline-flex items-center gap-2 rounded-xl bg-[#53B4E4] px-6 py-3 text-sm font-semibold text-white shadow-card hover:opacity-90"
-          >
-            + Add New Medicine
-          </Link>
-        </div>
-      </div>
-
-      {/* Table */}
-      <div className="mt-10 rounded-2xl bg-white shadow-card">
-        {/* Header */}
-        <div className="px-10 py-6">
-          <div
-            className="grid text-sm font-bold text-slate-800"
-            style={{ gridTemplateColumns: columns.map((c) => c.width).join(" ") }}
-          >
-            {columns.map((c) => (
-              <div
-                key={c.key}
-                className={c.align === "center" ? "text-center" : ""}
-              >
-                {c.key === "name" || c.key === "count" ? (
-                  <span className="inline-flex items-center">
-                    {c.label} <SortIcon />
-                  </span>
-                ) : (
-                  c.label
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Rows */}
-        <div className="px-10 pb-6">
-          {rows.map((r, idx) => (
-            <div
-              key={`${r.name}-${idx}`}
-              className="grid items-center py-5 text-sm text-slate-700"
-              style={{ gridTemplateColumns: columns.map((c) => c.width).join(" ") }}
-            >
-              <div className="font-medium text-slate-800">{r.name}</div>
-              <div>{String(r.count).padStart(2, "0")}</div>
-
-              <div className="flex items-center justify-center gap-2 text-[#E14B4B] font-semibold">
-                <Trash2 size={16} />
-                <button
-                  type="button"
-                  onClick={() => alert("Later: Remove from Group")}
-                  className="hover:opacity-90"
+                <Link
+                    to="/medicines/new"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#53B4E4] px-6 py-3 text-sm font-semibold text-white shadow-card hover:opacity-90"
                 >
-                  Remove from Group
-                </button>
-              </div>
+                    + Add New Medicine
+                </Link>
             </div>
-          ))}
+
+            {/* Table */}
+            <div className="mt-10 rounded-2xl bg-white shadow-card">
+                <div className="px-10 py-6">
+                    <div
+                        className="grid text-sm font-bold text-slate-800"
+                        style={{ gridTemplateColumns: columns.map((c) => c.width).join(" ") }}
+                    >
+                        {columns.map((c) => (
+                            <div key={c.key} className={c.align === "center" ? "text-center" : ""}>
+                                {c.key === "name" || c.key === "stock" ? (
+                                    <span className="inline-flex items-center">{c.label} <SortIcon /></span>
+                                ) : c.label}
+                            </div>
+                        ))}
+                    </div>
+                </div>
+
+                <div className="px-10 pb-6">
+                    {rows.length === 0 && (
+                        <div className="py-8 text-sm text-slate-500">No medicines in this group yet.</div>
+                    )}
+                    {rows.map((r, idx) => (
+                        <div
+                            key={`${r.id}-${idx}`}
+                            className="grid items-center py-5 text-sm text-slate-700 border-t border-slate-100"
+                            style={{ gridTemplateColumns: columns.map((c) => c.width).join(" ") }}
+                        >
+                            <div className="font-medium text-slate-800">
+                                {r.name}
+                                {r.expiredStock > 0 && (
+                                    <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-xs text-red-600 font-semibold">
+                    {r.expiredStock} expired
+                  </span>
+                                )}
+                            </div>
+                            <div>{r.stock ?? 0}</div>
+                            <div>{r.price || "-"}</div>
+                            <div className="flex items-center justify-center gap-4">
+                                <Link to={`/medicines/${r.id}`} className="text-[#1E40AF] hover:opacity-80" title="View">
+                                    <Eye size={17} />
+                                </Link>
+                                <Link to={`/medicines/${r.id}/add-stock`} className="text-[#10B981] hover:opacity-80" title="Add Stock">
+                                    <PackagePlus size={17} />
+                                </Link>
+                                <button
+                                    type="button"
+                                    onClick={() => setDeleteTarget({ type: "medicine", id: r.id, name: r.name })}
+                                    className="text-[#E14B4B] hover:opacity-80"
+                                    title="Delete"
+                                >
+                                    <Trash2 size={17} />
+                                </button>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </div>
+
+            {/* Delete Group */}
+            <div className="mt-10 flex justify-end">
+                <button
+                    type="button"
+                    onClick={() => setDeleteTarget({ type: "group", id: selectedGroup.id, name: decodedGroup })}
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#E14B4B] px-8 py-3 text-sm font-semibold text-white shadow-card hover:opacity-90"
+                >
+                    <Trash2 size={16} />
+                    Delete Group
+                </button>
+            </div>
+
+            {/* Confirm Delete Modal */}
+            <ConfirmDeleteModal
+                open={!!deleteTarget}
+                title={deleteTarget?.type === "group" ? "Delete Medicine Group" : "Delete Medicine"}
+                message={
+                    deleteTarget?.type === "group"
+                        ? `Are you sure you want to delete the group "${deleteTarget?.name}"? This action cannot be undone.`
+                        : `Are you sure you want to delete "${deleteTarget?.name}"? This action cannot be undone.`
+                }
+                onConfirm={async () => {
+                    if (deleteTarget?.type === "group") {
+                        await deleteGroup(deleteTarget.id);
+                        navigate("/medicine-groups");
+                    } else {
+                        await deleteMedicine(deleteTarget.id);
+                    }
+                    setDeleteTarget(null);
+                }}
+                onCancel={() => setDeleteTarget(null)}
+            />
+
+            <AddExistingMedicineModal
+                open={openAddExisting}
+                onClose={() => setOpenAddExisting(false)}
+                groupName={decodedGroup}
+            />
         </div>
-      </div>
-
-      {/* Delete Group */}
-      <div className="mt-10 flex justify-end">
-        <button
-          type="button"
-          onClick={() => {
-            const ok = window.confirm("Are you sure you want to delete this group?");
-            if (ok) navigate("/medicine-groups");
-          }}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#E14B4B] px-8 py-3 text-sm font-semibold text-white shadow-card hover:opacity-90"
-        >
-          <Trash2 size={16} />
-          Delete Group
-        </button>
-      </div>
-
-          <AddExistingMedicineModal
-            open={openAddExisting}
-            onClose={() => setOpenAddExisting(false)}
-            groupName={decodedGroup}
-          />
-      
-    </div>
-  );
+    );
 }
