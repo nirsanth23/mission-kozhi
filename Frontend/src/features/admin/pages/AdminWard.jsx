@@ -373,11 +373,11 @@ const AdminWard = () => {
               <select
                 value={showAssignPatientModal.id}
                 onChange={(e) => {
-                  const bed = filteredBeds.find(b => b.id === parseInt(e.target.value));
+                  const bed = beds.find(b => b.id === parseInt(e.target.value));
                   if (bed) setShowAssignPatientModal(bed);
                 }}
                 className="w-full px-4 py-2.5 border border-gray-300 rounded-[10px] text-[14px] focus:outline-none focus:ring-2 focus:ring-[#4FC3F7]">
-                {filteredBeds.filter(b => b.status === "Available").map(b => (
+                {beds.filter(b => b.status === "Available" && b.wardUnit === selectedUnit).map(b => (
                   <option key={b.id} value={b.id}>Bed {b.bedNumber}</option>
                 ))}
               </select>
@@ -438,9 +438,9 @@ const AdminWard = () => {
                     ${s === showBedDetailModal.status
                       ? "bg-gray-200 text-gray-400 cursor-not-allowed"
                       : s === "Available" ? "bg-[#E0F7FA] text-[#4FC3F7] hover:bg-[#B2EBF2]"
-                      : s === "Occupied" ? "bg-[#F1F5F9] text-[#64748B] hover:bg-[#E2E8F0]"
-                      : s === "Reserved" ? "bg-[#FFF3E0] text-[#FFA726] hover:bg-[#FFE0B2]"
-                      : "bg-[#F3E5F5] text-[#AB47BC] hover:bg-[#E1BEE7]"
+                        : s === "Occupied" ? "bg-[#F1F5F9] text-[#64748B] hover:bg-[#E2E8F0]"
+                          : s === "Reserved" ? "bg-[#FFF3E0] text-[#FFA726] hover:bg-[#FFE0B2]"
+                            : "bg-[#F3E5F5] text-[#AB47BC] hover:bg-[#E1BEE7]"
                     }`}
                 >
                   {s}

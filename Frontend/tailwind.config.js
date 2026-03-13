@@ -8,7 +8,7 @@ export default {
     extend: {
       colors: {
         primary: {
-          DEFAULT: '#2563eb',
+          DEFAULT: '#53B4E4', // Updated from dashboard portal
           dark: '#1d4ed8',
           light: '#3b82f6',
         },
@@ -30,10 +30,7 @@ export default {
         },
         border: '#e2e8f0',
       },
-      fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-      }
-    },
+    }
   },
   plugins: [],
 }

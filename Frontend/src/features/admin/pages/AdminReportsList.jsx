@@ -111,7 +111,7 @@ const AdminReportsList = () => {
                   <td className="px-6 py-4 text-[14px] text-gray-800 font-medium">{report.reportName}</td>
                   <td className="px-6 py-4">
                     <span className={`inline-block px-3 py-1 rounded-full text-[12px] font-medium text-white
-                      ${report.reportType === "Financial" ? "bg-green-500" : 
+                      ${report.reportType === "Financial" ? "bg-green-500" :
                         report.reportType === "Operational" ? "bg-blue-500" : "bg-purple-500"}`}>
                       {report.reportType}
                     </span>
@@ -169,9 +169,9 @@ const AdminReportsList = () => {
                 <X size={20} />
               </button>
             </div>
-            
+
             <p className="text-[14px] text-gray-600 mb-6 text-center mt-4">
-              Downloading <strong>{viewingReport.reportName}</strong>...<br/>
+              Downloading <strong>{viewingReport.reportName}</strong>...<br />
               (Simulated automation action)
             </p>
 
