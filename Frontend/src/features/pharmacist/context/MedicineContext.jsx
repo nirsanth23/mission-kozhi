@@ -2,7 +2,8 @@ import React, { createContext, useContext, useEffect, useMemo, useState, useCall
 import axios from "axios";
 
 const MedicineContext = createContext(null);
-const API_URL = "http://localhost:8080/medicines";
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
+const API_URL = `${API_BASE_URL}/medicines`;
 
 export function MedicineProvider({ children }) {
   const [medicines, setMedicines] = useState([]);
@@ -19,7 +20,7 @@ export function MedicineProvider({ children }) {
     };
     const fetchGroups = async () => {
       try {
-        const res = await axios.get("http://localhost:8080/medicine-groups");
+        const res = await axios.get(`${API_BASE_URL}/medicine-groups`);
         setGroups(Array.isArray(res.data) ? res.data : []);
       } catch (error) {
         console.error("Failed to fetch groups", error);
