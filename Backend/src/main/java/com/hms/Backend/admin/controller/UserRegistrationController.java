@@ -1,0 +1,35 @@
+package com.hms.Backend.admin.controller;
+
+import com.hms.Backend.admin.dto.UserRegistrationRequest;
+import com.hms.Backend.admin.service.UserRegistrationService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.HashMap;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/admin/users")
+@CrossOrigin(origins = { "http://localhost:5173", "http://localhost:5174" })
+public class UserRegistrationController {
+
+  @Autowired
+  private UserRegistrationService registrationService;
+
+  @PostMapping("/register")
+  public ResponseEntity<?> registerUser(@RequestBody UserRegistrationRequest request) {
+    try {
+      Map<String, Object> result = registrationService.registerUser(request);
+      return ResponseEntity.ok(result);
+    } catch (IllegalArgumentException e) {
+      Map<String, String> response = new HashMap<>();
+      response.put("error", e.getMessage());
+      return ResponseEntity.badRequest().body(response);
+    } catch (Exception e) {
+      Map<String, String> response = new HashMap<>();
+      response.put("error", "Failed to register user: " + e.getMessage());
+      return ResponseEntity.internalServerError().body(response);
+    }
+  }
+}
