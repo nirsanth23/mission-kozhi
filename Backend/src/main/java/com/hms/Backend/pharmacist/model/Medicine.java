@@ -32,7 +32,7 @@ public class Medicine {
     private String sideEffects;
 
     // One medicine has many stock batches
-    @OneToMany(mappedBy = "medicine", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
+    @OneToMany(mappedBy = "medicine", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<MedicineStock> stockBatches;
 
     // --- Getters & Setters ---
