@@ -4,10 +4,10 @@ const API_URL = "http://localhost:8080/api/auth";
 
 export const ROLE_HOME = {
   LAB_TECHNICIAN: "/lab/dashboard",
-  DOCTOR: "/doctor/dashboard",
+  DOCTOR: "/doctor",
   NURSE: "/nurse",
-  RECEPTIONIST: "/reception/dashboard",
-  PHARMACIST: "/pharmacy/dashboard",
+  RECEPTIONIST: "/receptionist",
+  PHARMACIST: "/pharmacist",
   ADMIN: "/admin",
 };
 
