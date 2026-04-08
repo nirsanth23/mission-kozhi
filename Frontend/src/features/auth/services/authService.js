@@ -48,6 +48,42 @@ export async function login(username, password, remember) {
     storage.setItem("hms_session", JSON.stringify(session));
     return { ok: true, session };
   }
+
+  if (username === "doctor1" && password === "1234") {
+    const session = {
+      token: "mock-doctor-token",
+      username: "doctor1",
+      role: "DOCTOR",
+      fullName: "Dr. Smith",
+    };
+    const storage = remember ? localStorage : sessionStorage;
+    storage.setItem("hms_session", JSON.stringify(session));
+    return { ok: true, session };
+  }
+
+  if (username === "receptionist1" && password === "1234") {
+    const session = {
+      token: "mock-receptionist-token",
+      username: "receptionist1",
+      role: "RECEPTIONIST",
+      fullName: "Receptionist One",
+    };
+    const storage = remember ? localStorage : sessionStorage;
+    storage.setItem("hms_session", JSON.stringify(session));
+    return { ok: true, session };
+  }
+
+  if (username === "pharmacist1" && password === "1234") {
+    const session = {
+      token: "mock-pharmacist-token",
+      username: "pharmacist1",
+      role: "PHARMACIST",
+      fullName: "Pharmacist One",
+    };
+    const storage = remember ? localStorage : sessionStorage;
+    storage.setItem("hms_session", JSON.stringify(session));
+    return { ok: true, session };
+  }
   // -------------------------------------------
 
   try {
