@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import java.util.Map;
 import jakarta.validation.Valid;
 
 import com.hms.Backend.receptionist.model.PatientRegistration;
@@ -28,5 +29,20 @@ public class PatientRegistrationController {
             }
             return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
         }
+    }
+
+    @GetMapping("/next-id")
+    public ResponseEntity<Map<String, String>> getNextPatientId() {
+        String nextId = patientRegistrationService.getNextPatientId();
+        return ResponseEntity.ok(Map.of("patientId", nextId));
+    }
+
+    @GetMapping("/{patientId}")
+    public ResponseEntity<?> getPatientByPatientId(@PathVariable String patientId) {
+        java.util.Optional<PatientRegistration> patient = patientRegistrationService.getPatientById(patientId);
+        if (patient.isPresent()) {
+            return ResponseEntity.ok(patient.get());
+        }
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Patient not found");
     }
 }

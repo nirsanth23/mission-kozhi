@@ -13,6 +13,10 @@ public class PatientRegistration {
     @Id
     @Pattern(regexp = "^(\\d{12}|\\d{9}[Vv])$", message = "NIC must be 12 numbers or 9 numbers ending in 'V'")
     private String nic;
+    
+    @jakarta.persistence.Column(unique = true)
+    private String patientId;
+
     private String name;
 
     @Email(message = "Enter a valid email")
@@ -36,6 +40,14 @@ public class PatientRegistration {
 
     public void setNic(String nic) {
         this.nic = nic;
+    }
+
+    public String getPatientId() {
+        return patientId;
+    }
+
+    public void setPatientId(String patientId) {
+        this.patientId = patientId;
     }
 
     public String getName() {

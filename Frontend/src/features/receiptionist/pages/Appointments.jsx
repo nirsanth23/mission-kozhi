@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Search,
@@ -157,10 +157,36 @@ export default function Appointments() {
   const navigate = useNavigate();
 
   // Load saved + default rows
-  const [rows, setRows] = useState(() => {
-    const saved = JSON.parse(localStorage.getItem("appointments") || "[]");
-    return normalizeRows([...saved, ...ALL_ROWS]);
-  });
+  const [rows, setRows] = useState(() => normalizeRows(ALL_ROWS));
+
+  useEffect(() => {
+    const fetchAppointments = async () => {
+      try {
+        const res = await fetch("http://localhost:8080/api/appointments/all");
+        if (!res.ok) return;
+        const data = await res.json();
+        
+        const mapped = data.map(app => ({
+          uid: app.id,
+          no: app.appointmentNo,
+          id: app.patientId,
+          name: app.patientName,
+          doctor: app.doctorName,
+          date: app.appointmentDate,
+          time: app.appointmentTime ? app.appointmentTime.replace(":", ".") : "",
+          bookingVia: app.bookingVia,
+          arrived: app.arrived,
+          status: app.status
+        }));
+        
+        // Reverse so newest DB entries are first
+        setRows([...mapped.reverse(), ...normalizeRows(ALL_ROWS)]);
+      } catch (err) {
+        console.error("Error fetching appointments:", err);
+      }
+    };
+    fetchAppointments();
+  }, []);
 
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -271,16 +297,7 @@ export default function Appointments() {
       )
     );
 
-    // Update localStorage
-    const saved = JSON.parse(localStorage.getItem("appointments") || "[]");
-    const updated = saved.map((r) =>
-      r.id === editingRow.id &&
-      r.date === editingRow.date &&
-      r.time === editingRow.time
-        ? updatedRow
-        : r
-    );
-    localStorage.setItem("appointments", JSON.stringify(updated));
+    setEditingRow(null);
 
     setEditingRow(null);
   };
@@ -303,17 +320,6 @@ export default function Appointments() {
         return r;
       })
     );
-
-    // Update appointments localStorage
-    const saved = JSON.parse(localStorage.getItem("appointments") || "[]");
-    const normalizedSaved = normalizeRows(saved);
-    const updated = normalizedSaved.map((r) => {
-      if (isSameAppointment(r, row)) {
-        return { ...r, arrived: newArrivedStatus };
-      }
-      return r;
-    });
-    localStorage.setItem("appointments", JSON.stringify(updated));
 
     // Update general fee status based on arrival checkbox
     const feeRows = JSON.parse(localStorage.getItem("general_fee_rows") || "[]");
@@ -342,13 +348,6 @@ export default function Appointments() {
         (x) => !isSameAppointment(x, row)
       )
     );
-
-    // delete from localStorage (only saved ones)
-    const saved = JSON.parse(localStorage.getItem("appointments") || "[]");
-    const updated = saved.filter(
-      (x) => !isSameAppointment(x, row)
-    );
-    localStorage.setItem("appointments", JSON.stringify(updated));
   };
 
   const clearAll = () => {

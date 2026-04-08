@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import { ChevronDown, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -6,6 +6,7 @@ export default function Registration() {
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
+    patientId: "Loading...",
     name: "",
     nic: "",
     email: "",
@@ -16,8 +17,25 @@ export default function Registration() {
     emergency: "",
   });
 
+  const fetchNextId = async () => {
+    try {
+      const res = await fetch("http://localhost:8080/api/patients/next-id");
+      if (res.ok) {
+        const data = await res.json();
+        setForm((p) => ({ ...p, patientId: data.patientId }));
+      }
+    } catch (err) {
+      console.error("Failed to fetch next ID", err);
+    }
+  };
+
+  useEffect(() => {
+    fetchNextId();
+  }, []);
+
   // show success popup
   const [successOpen, setSuccessOpen] = useState(false);
+  const [lastRegistered, setLastRegistered] = useState(null);
 
   // show validation errors (red border + message)
   const [errors, setErrors] = useState({});
@@ -55,7 +73,8 @@ export default function Registration() {
   };
 
   const handleCancel = () => {
-    setForm({
+    setForm((p) => ({
+      ...p,
       name: "",
       nic: "",
       email: "",
@@ -64,7 +83,7 @@ export default function Registration() {
       gender: "",
       age: "",
       emergency: "",
-    });
+    }));
     setErrors({});
     setSuccessOpen(false);
   };
@@ -105,6 +124,7 @@ export default function Registration() {
 
     try {
       const payload = {
+        patientId: form.patientId,
         name: form.name,
         nic: form.nic,
         email: form.email,
@@ -124,7 +144,22 @@ export default function Registration() {
       });
 
       if (response.ok) {
+        setLastRegistered({ id: form.patientId, name: form.name });
         setSuccessOpen(true);
+        // Instant clear and refresh behind the popup
+        setForm((p) => ({
+          ...p,
+          name: "",
+          nic: "",
+          email: "",
+          mobile: "",
+          address: "",
+          gender: "",
+          age: "",
+          emergency: "",
+        }));
+        setErrors({});
+        fetchNextId();
       } else if (response.status === 409) {
         const existingData = await response.json();
         setExistingPatient(existingData);
@@ -142,7 +177,12 @@ export default function Registration() {
     setSuccessOpen(false);
 
     // change this route to your real create-appointment route
-    navigate("/receptionist/appointments/new");
+    navigate("/receptionist/appointments/new", {
+      state: {
+        prefillId: lastRegistered?.id || "",
+        prefillName: lastRegistered?.name || ""
+      }
+    });
   };
 
   const inputBase =
@@ -162,6 +202,15 @@ export default function Registration() {
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Row 1 */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
+              <Field label="Patient ID">
+                <input
+                  name="patientId"
+                  value={form.patientId}
+                  readOnly
+                  className={`${inputBase} border-gray-200 text-gray-500 cursor-not-allowed`}
+                />
+              </Field>
+
               <Field label="Name" error={errors.name}>
                 <input
                   name="name"
@@ -170,7 +219,10 @@ export default function Registration() {
                   className={`${inputBase} ${inputBorder("name")}`}
                 />
               </Field>
+            </div>
 
+            {/* Row 2 */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
               <Field label="NIC" error={errors.nic}>
                 <input
                   name="nic"
@@ -179,10 +231,7 @@ export default function Registration() {
                   className={`${inputBase} ${inputBorder("nic")}`}
                 />
               </Field>
-            </div>
 
-            {/* Row 2 */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
               <Field label="Email" error={errors.email}>
                 <input
                   type="email"
@@ -291,14 +340,22 @@ export default function Registration() {
               {/* overlay */}
               <div
                 className="absolute inset-0 bg-black/25"
-                onClick={() => setSuccessOpen(false)}
+                onClick={() => {
+                  setSuccessOpen(false);
+                  fetchNextId();
+                  handleCancel();
+                }}
               />
 
               {/* modal box */}
               <div className="relative z-10 w-[92%] max-w-[600px] h-[250px] rounded-xl bg-white shadow-xl border border-gray-200 px-10 py-8">
                 {/* close button */}
                 <button
-                  onClick={() => setSuccessOpen(false)}
+                  onClick={() => {
+                    setSuccessOpen(false);
+                    fetchNextId();
+                    handleCancel();
+                  }}
                   className="absolute right-4 top-4 text-gray-500 hover:text-[#C40E0E] cursor-pointer"
                   aria-label="Close"
                 >

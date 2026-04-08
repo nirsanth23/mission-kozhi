@@ -23,7 +23,27 @@ public class PatientRegistrationService {
         return patientRegistrationRepository.save(patient);
     }
 
+    public String getNextPatientId() {
+        Optional<PatientRegistration> lastPatient = patientRegistrationRepository.findTopByPatientIdIsNotNullOrderByPatientIdDesc();
+        if (lastPatient.isPresent() && lastPatient.get().getPatientId() != null) {
+            String lastId = lastPatient.get().getPatientId();
+            if (lastId.startsWith("HMS")) {
+                try {
+                    int num = Integer.parseInt(lastId.substring(3));
+                    return "HMS" + (num + 1);
+                } catch (NumberFormatException e) {
+                    return "HMS18090";
+                }
+            }
+        }
+        return "HMS18090"; // Starting ID if table is empty
+    }
+
     public PatientRegistration getPatientByNic(String nic) {
         return patientRegistrationRepository.findById(nic).orElse(null);
+    }
+
+    public Optional<PatientRegistration> getPatientById(String patientId) {
+        return patientRegistrationRepository.findByPatientId(patientId);
     }
 }
