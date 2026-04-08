@@ -5,7 +5,7 @@ import { useMedicines } from "../context/MedicineContext.jsx";
 
 export default function AddNewMedicine() {
   const navigate = useNavigate();
-  const { addMedicine, groups, medicines } = useMedicines();
+  const { createMedicine, groups, medicines } = useMedicines();
   const [error, setError] = useState("");
 
   const [form, setForm] = useState({
@@ -46,7 +46,7 @@ export default function AddNewMedicine() {
     }
 
     try {
-      await addMedicine({
+      await createMedicine({
         name: form.name.trim(),
         group: form.group,
         manufacturer: form.manufacturer.trim(),
