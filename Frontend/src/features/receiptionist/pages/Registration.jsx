@@ -22,6 +22,10 @@ export default function Registration() {
   // show validation errors (red border + message)
   const [errors, setErrors] = useState({});
 
+  // existing patient modal
+  const [existingPatient, setExistingPatient] = useState(null);
+  const [existingModalOpen, setExistingModalOpen] = useState(false);
+
   const REQUIRED_FIELDS = useMemo(
     () => [
       "name",
@@ -72,10 +76,19 @@ export default function Registration() {
       if (!v) next[key] = "Required";
     }
 
-    // small extra checks (optional but useful)
-    if (form.email && !/^\S+@\S+\.\S+$/.test(form.email.trim())) {
+    // specific validation checks
+    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       next.email = "Enter a valid email";
     }
+    
+    if (form.mobile && !/^\d{10}$/.test(form.mobile.trim())) {
+      next.mobile = "Must be exactly 10 digits";
+    }
+
+    if (form.nic && !/^(\d{12}|\d{9}[Vv])$/.test(form.nic.trim())) {
+      next.nic = "Must be 12 digits or 9 digits ending in 'V'";
+    }
+
     if (form.age && !/^\d+$/.test(String(form.age).trim())) {
       next.age = "Age must be a number";
     }
@@ -84,17 +97,45 @@ export default function Registration() {
     return Object.keys(next).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     const ok = validate();
     if (!ok) return;
 
-    console.log("Register payload:", form);
-    // TODO: call API here
+    try {
+      const payload = {
+        name: form.name,
+        nic: form.nic,
+        email: form.email,
+        mobileNumber: form.mobile,
+        address: form.address,
+        gender: form.gender,
+        age: parseInt(form.age, 10),
+        emergencyContact: form.emergency
+      };
 
-    // open success popup
-    setSuccessOpen(true);
+      const response = await fetch("http://localhost:8080/api/patients/register", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (response.ok) {
+        setSuccessOpen(true);
+      } else if (response.status === 409) {
+        const existingData = await response.json();
+        setExistingPatient(existingData);
+        setExistingModalOpen(true);
+      } else {
+        alert("Registration failed. Please check the data or if the NIC already exists.");
+      }
+    } catch (error) {
+      console.error("Error registering patient:", error);
+      alert("An error occurred. Check if the backend server is running.");
+    }
   };
 
   const goCreateAppointment = () => {
@@ -300,6 +341,47 @@ export default function Registration() {
               </div>
             </div>
           )}
+
+          {/* Existing Patient Modal */}
+          {existingModalOpen && existingPatient && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center">
+              <div
+                className="absolute inset-0 bg-black/25"
+                onClick={() => setExistingModalOpen(false)}
+              />
+              <div className="relative z-10 w-[95%] max-w-[700px] rounded-xl bg-white shadow-xl border border-gray-200 px-10 py-8">
+                <button
+                  onClick={() => setExistingModalOpen(false)}
+                  className="absolute right-4 top-4 text-gray-500 hover:text-red-600 cursor-pointer"
+                >
+                  <X size={20} />
+                </button>
+
+                <p className="text-red-500 font-medium text-center mb-8 px-4">
+                  This NIC number is already registered. Here are the details of the existing patient/user associated with this NIC
+                </p>
+
+                <div className="space-y-4 px-4">
+                  <DetailRow label="NIC" value={existingPatient.nic} />
+                  <DetailRow label="Name" value={existingPatient.name} />
+                  <DetailRow label="Email" value={existingPatient.email} />
+                  <DetailRow label="Address" value={existingPatient.address} />
+                  <DetailRow label="Mobile Number" value={existingPatient.mobileNumber} />
+                  <DetailRow label="Gender" value={existingPatient.gender} />
+                  <DetailRow label="Age" value={existingPatient.age} />
+                </div>
+
+                <div className="flex justify-end mt-8">
+                  <button
+                    onClick={() => setExistingModalOpen(false)}
+                    className="h-9 px-6 rounded-lg bg-[#53B4E4] text-white font-semibold hover:opacity-90 transition"
+                  >
+                    View Report
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -312,6 +394,18 @@ function Field({ label, children, error }) {
       <label className="text-sm font-medium text-gray-700">{label}</label>
       {children}
       {error && <p className="text-xs text-red-500">{error}</p>}
+    </div>
+  );
+}
+
+function DetailRow({ label, value }) {
+  return (
+    <div className="flex gap-4 items-center">
+      <span className="w-32 text-sm font-semibold text-[#000000]">{label}</span>
+      <span className="text-sm font-semibold text-[#000000]">:</span>
+      <div className="flex-1 bg-[#E3EBF3] px-3 py-2 rounded text-gray-800 text-sm h-10 flex items-center">
+        {value || "-"}
+      </div>
     </div>
   );
 }

@@ -34,11 +34,11 @@ const Sidebar = () => {
   ];
 
   return (
-    <aside className="w-72 bg-[#F9F9F9] min-h-full shadow-xl relative overflow-y-auto">
+    <aside className="w-72 bg-[#F9F9F9] min-h-full shadow-xl relative overflow-y-hidden hover:overflow-y-auto">
       {/* Profile Section */}
-      <div className="p-6">
+      <div className="p-4">
         <div className="flex flex-col items-center">
-          <div className="w-30 h-30 rounded-full overflow-hidden mb-3">
+          <div className="w-28 h-28 rounded-full overflow-hidden mb-2">
             <img
               src="https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop"
               alt="Harikeshan"
@@ -50,7 +50,7 @@ const Sidebar = () => {
           <p className="text-sm text-gray-600">Receptionist</p>
         </div>
 
-        <div className="mt-4 pt-4 pb-4 border-t border-b border-[#333333] text-left">
+        <div className="mt-2 pt-2 pb-2 border-t border-b border-[#333333] text-left">
           <p className="text-sm text-gray-600">{dayName}</p>
           <p className="text-2xl font-bold text-gray-900">
             {day} {month}
@@ -60,7 +60,7 @@ const Sidebar = () => {
       </div>
 
       {/* Menu */}
-      <nav className="-mt-4">
+      <nav className="-mt-2">
         <ul className="space-y-0">
           {menuItems.map((item) => {
             const Icon = item.icon;
