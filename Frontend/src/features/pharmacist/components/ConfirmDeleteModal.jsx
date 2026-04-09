@@ -1,5 +1,6 @@
 import React from "react";
 import { Trash2, X } from "lucide-react";
+import PharmacistButton from "./PharmacistButton.jsx";
 
 /**
  * Reusable delete confirmation modal.
@@ -26,12 +27,14 @@ export default function ConfirmDeleteModal({ open, title, message, onConfirm, on
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Close button */}
-                <button
+                <PharmacistButton
                     onClick={onCancel}
+                    variant="transparent"
+                    size="iconSm"
                     className="absolute right-5 top-5 text-slate-400 hover:text-slate-600"
                 >
                     <X size={20} />
-                </button>
+                </PharmacistButton>
 
                 {/* Icon */}
                 <div className="flex h-14 w-14 items-center justify-center rounded-full bg-red-100">
@@ -48,18 +51,20 @@ export default function ConfirmDeleteModal({ open, title, message, onConfirm, on
 
                 {/* Buttons */}
                 <div className="mt-8 flex items-center gap-4">
-                    <button
+                    <PharmacistButton
                         onClick={onCancel}
-                        className="flex-1 rounded-xl border border-slate-300 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                        variant="outline"
+                        className="flex-1"
                     >
                         Cancel
-                    </button>
-                    <button
+                    </PharmacistButton>
+                    <PharmacistButton
                         onClick={onConfirm}
-                        className="flex-1 rounded-xl bg-[#E14B4B] py-3 text-sm font-semibold text-white hover:opacity-90"
+                        variant="danger"
+                        className="flex-1"
                     >
                         Delete
-                    </button>
+                    </PharmacistButton>
                 </div>
             </div>
         </div>

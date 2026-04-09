@@ -5,6 +5,7 @@ import {
   Search, Eye, Pencil, Trash2, ChevronDown, ChevronLeft, ChevronRight, PackagePlus,
 } from "lucide-react";
 import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
+import PharmacistButton from "../components/PharmacistButton.jsx";
 
 export default function Medicines() {
   const { medicines, groups, deleteMedicine } = useMedicines();
@@ -119,13 +120,15 @@ export default function Medicines() {
                     <Link to={`/medicines/${r.id}/edit`} className="text-[#F59E0B] hover:opacity-80" title="Edit">
                       <Pencil size={17} />
                     </Link>
-                    <button
+                    <PharmacistButton
                         type="button"
                         onClick={() => setDeleteTarget({ id: r.id, name: r.name })}
+                        variant="transparent"
+                        size="iconSm"
                         className="text-[#DC2626] hover:opacity-80"
                     >
                       <Trash2 size={17} />
-                    </button>
+                    </PharmacistButton>
                   </div>
                 </div>
             ))}
@@ -137,16 +140,16 @@ export default function Medicines() {
             Showing {Math.min(rows.length, 8)} of {totalCount} results
           </p>
           <div className="flex items-center gap-3">
-            <button className="h-10 w-10 rounded-lg bg-white shadow-card flex items-center justify-center hover:opacity-90">
+            <PharmacistButton variant="iconSolid" size="squareMd">
               <ChevronLeft size={18} />
-            </button>
+            </PharmacistButton>
             <div className="flex items-center gap-2 rounded-lg bg-white shadow-card px-4 py-2">
               <span className="text-sm font-semibold text-slate-700">Page 01</span>
               <ChevronDown size={16} className="text-slate-600" />
             </div>
-            <button className="h-10 w-10 rounded-lg bg-white shadow-card flex items-center justify-center hover:opacity-90">
+            <PharmacistButton variant="iconSolid" size="squareMd">
               <ChevronRight size={18} />
-            </button>
+            </PharmacistButton>
           </div>
         </div>
 

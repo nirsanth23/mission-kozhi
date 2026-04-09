@@ -8,30 +8,29 @@ import AdminRoutes from "./features/admin/routes";
 import NurseRoutes from "./features/nurse/routes";
 import DoctorRoutes from "./features/doctor/routes.jsx";
 import ReceptionistLayout from "./features/receiptionist/routes.jsx";
-
-// Pharmacist features
-import MainLayout from "./features/pharmacist/layouts/MainLayout.jsx";
-import Dashboard from "./features/pharmacist/pages/Dashboard.jsx";
-import Prescriptions from "./features/pharmacist/pages/Prescriptions.jsx";
-import PendingPrescriptions from "./features/pharmacist/pages/PendingPrescriptions.jsx";
-import PrescriptionDetails from "./features/pharmacist/pages/PrescriptionDetails.jsx";
-import PatientHistory from "./features/pharmacist/pages/PatientHistory.jsx";
-import Inventory from "./features/pharmacist/pages/Inventory.jsx";
-import Medicines from "./features/pharmacist/pages/Medicines.jsx";
-import MedicineDetails from "./features/pharmacist/pages/MedicineDetails.jsx";
-import AddNewMedicine from "./features/pharmacist/pages/AddNewMedicine.jsx";
-import EditMedicine from "./features/pharmacist/pages/EditMedicine.jsx";
-import MedicineGroups from "./features/pharmacist/pages/MedicineGroups.jsx";
-import MedicineGroupDetails from "./features/pharmacist/pages/MedicineGroupDetails.jsx";
-import AddNewGroup from "./features/pharmacist/pages/AddNewGroup.jsx";
-import ReportDetails from "./features/pharmacist/pages/ReportDetails.jsx";
-import TransactionDetail from "./features/pharmacist/pages/TransactionDetail.jsx";
-import Settings from "./features/pharmacist/pages/Settings.jsx";
-import ProfileSettings from "./features/pharmacist/pages/ProfileSettings.jsx";
-import EditGroup from "./features/pharmacist/pages/EditGroup.jsx";
-import AddMedicineStock from "./features/pharmacist/pages/AddMedicineStock.jsx";
+import PharmacistRoutes from "./features/pharmacist/Routes.jsx";
 
 function App() {
+    return (
+        <Routes>
+            {/* Default */}
+            <Route path="/" element={<Navigate to="/login" replace />} />
+
+            {/* Login */}
+            <Route path="/login" element={<Login />} />
+
+            {/* Feature Routes */}
+            {LabRoutes()}
+            {AdminRoutes()}
+            {NurseRoutes()}
+            <Route path="/doctor/*" element={<DoctorRoutes />} />
+            <Route path="/receptionist/*" element={<ReceptionistLayout />} />
+            {PharmacistRoutes()}
+
+            {/* Fallback */}
+            <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+    );
   return (
     <Routes>
       {/* Default */}

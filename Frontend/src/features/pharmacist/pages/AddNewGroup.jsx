@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMedicineGroups } from "../context/MedicineGroupContext";
+import PharmacistButton from "../components/PharmacistButton.jsx";
 
 export default function AddNewGroup() {
   const navigate = useNavigate();
@@ -76,12 +77,13 @@ const handleSubmit = async (e) => {
 
         {/* Save Button */}
         <div className="mt-12 flex justify-end">
-          <button
+          <PharmacistButton
             type="submit"
-            className="rounded-xl bg-[#53B4E4] px-8 py-3 text-sm font-semibold text-white shadow-card hover:opacity-90"
+            variant="primary"
+            size="lg"
           >
             Save Details
-          </button>
+          </PharmacistButton>
         </div>
       </form>
     </div>

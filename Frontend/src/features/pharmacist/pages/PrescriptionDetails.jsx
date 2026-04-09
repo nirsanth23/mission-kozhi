@@ -1,6 +1,7 @@
 import React from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
+import PharmacistButton from "../components/PharmacistButton.jsx";
 
 export default function PrescriptionDetails() {
   const { pid } = useParams();
@@ -105,12 +106,14 @@ export default function PrescriptionDetails() {
               </div>
 
               <div className="mt-12 flex justify-end">
-                <button
+                <PharmacistButton
                   onClick={handleSubmit}
-                  className="rounded-xl bg-[#5BB4E5] px-10 py-3 font-semibold text-white shadow-sm hover:opacity-95"
+                  variant="primary"
+                  size="lg"
+                  className="bg-[#5BB4E5] shadow-sm hover:opacity-95"
                 >
                   Submit
-                </button>
+                </PharmacistButton>
               </div>
             </div>
           </div>

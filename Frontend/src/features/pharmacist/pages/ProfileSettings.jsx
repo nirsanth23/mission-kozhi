@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronRight, Pencil } from "lucide-react";
+import PharmacistButton from "../components/PharmacistButton.jsx";
 
 export default function ProfileSettings() {
   return (
@@ -80,18 +81,18 @@ export default function ProfileSettings() {
               </div>
             </div>
             
-            <button className="flex items-center gap-2 px-6 py-2.5 bg-[#5dade2] text-white font-bold rounded-lg hover:bg-primary transition-colors">
+            <PharmacistButton variant="primary" className="bg-[#5dade2] font-bold hover:bg-primary">
               <Pencil size={16} />
               Change Profile
-            </button>
+            </PharmacistButton>
           </div>
         </div>
 
         {/* Action Button */}
         <div className="mt-10 flex justify-end">
-          <button className="px-10 py-3 bg-[#5dade2] text-white font-extrabold rounded-xl hover:bg-primary shadow-lg transition-all">
+          <PharmacistButton variant="primary" size="lg" className="bg-[#5dade2] font-extrabold shadow-lg hover:bg-primary transition-all">
             Save Details
-          </button>
+          </PharmacistButton>
         </div>
       </div>
     </div>

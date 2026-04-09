@@ -5,6 +5,7 @@ import AddExistingMedicineModal from "../components/AddExistingMedicineModal.jsx
 import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
 import { useMedicineGroups } from "../context/MedicineGroupContext.jsx";
 import { useMedicines } from "../context/MedicineContext.jsx";
+import PharmacistButton from "../components/PharmacistButton.jsx";
 
 export default function MedicineGroupDetails() {
     const [openAddExisting, setOpenAddExisting] = useState(false);
@@ -118,14 +119,16 @@ export default function MedicineGroupDetails() {
                                 <Link to={`/medicines/${r.id}/add-stock`} className="text-[#10B981] hover:opacity-80" title="Add Stock">
                                     <PackagePlus size={17} />
                                 </Link>
-                                <button
+                                <PharmacistButton
                                     type="button"
                                     onClick={() => setDeleteTarget({ type: "medicine", id: r.id, name: r.name })}
+                                    variant="transparent"
+                                    size="iconSm"
                                     className="text-[#E14B4B] hover:opacity-80"
                                     title="Delete"
                                 >
                                     <Trash2 size={17} />
-                                </button>
+                                </PharmacistButton>
                             </div>
                         </div>
                     ))}
@@ -134,14 +137,15 @@ export default function MedicineGroupDetails() {
 
             {/* Delete Group */}
             <div className="mt-10 flex justify-end">
-                <button
+                <PharmacistButton
                     type="button"
                     onClick={() => setDeleteTarget({ type: "group", id: selectedGroup.id, name: decodedGroup })}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#E14B4B] px-8 py-3 text-sm font-semibold text-white shadow-card hover:opacity-90"
+                    variant="danger"
+                    size="lg"
                 >
                     <Trash2 size={16} />
                     Delete Group
-                </button>
+                </PharmacistButton>
             </div>
 
             {/* Confirm Delete Modal */}

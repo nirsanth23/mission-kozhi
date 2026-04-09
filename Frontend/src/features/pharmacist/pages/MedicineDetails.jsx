@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Search, Pencil, Trash2, PackagePlus } from "lucide-react";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
+import PharmacistButton from "../components/PharmacistButton.jsx";
 
 export default function MedicineDetails() {
     const { medicineId } = useParams();
@@ -205,14 +206,16 @@ export default function MedicineDetails() {
 
                                 {/* Delete batch button */}
                                 <div className="flex justify-center">
-                                    <button
+                                    <PharmacistButton
                                         type="button"
                                         onClick={() => setDeleteTarget({ type: "batch", batchId: batch.id, batchIndex: idx + 1 })}
+                                        variant="transparent"
+                                        size="iconSm"
                                         className="text-[#E14B4B] hover:opacity-80"
                                         title="Delete batch"
                                     >
                                         <Trash2 size={16} />
-                                    </button>
+                                    </PharmacistButton>
                                 </div>
                             </div>
                         ))}
@@ -232,14 +235,14 @@ export default function MedicineDetails() {
 
             {/* Delete Medicine */}
             <div className="mt-10 flex justify-end">
-                <button
+                <PharmacistButton
                     type="button"
                     onClick={() => setDeleteTarget({ type: "medicine" })}
-                    className="flex items-center gap-2 rounded-xl bg-[#E14B4B] px-6 py-3 text-sm font-semibold text-white shadow-card hover:opacity-90"
+                    variant="danger"
                 >
                     <Trash2 size={16} />
                     Delete Medicine
-                </button>
+                </PharmacistButton>
             </div>
 
             {/* Shared confirm modal for both batch and medicine delete */}
