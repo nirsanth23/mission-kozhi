@@ -49,3 +49,19 @@ export const getAllReceptionists = async (search = "") => {
   const response = await axios.get(`${API_BASE}/receptionists?search=${search}`);
   return response.data;
 };
+
+// ===== USER PROFILE API =====
+export const getUserById = async (id, role = "Doctor") => {
+  const response = await axios.get(`${API_BASE}/users/${id}?role=${encodeURIComponent(role)}`);
+  return response.data;
+};
+
+export const updateUserStatus = async (id, status, role = "Doctor") => {
+  const response = await axios.patch(`${API_BASE}/users/${id}/status`, { status, role });
+  return response.data;
+};
+
+export const toggleUserMfa = async (id, enabled, role = "Doctor") => {
+  const response = await axios.patch(`${API_BASE}/users/${id}/mfa`, { mfaEnabled: enabled, role });
+  return response.data;
+};
