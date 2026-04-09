@@ -1,13 +1,30 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Eye } from 'lucide-react';
-import { patientData } from '../data/patients'; // Importing your shared data
+import { getDoctorPatients } from '../api/patientsApi';
 
 const Ward = () => {
   const navigate = useNavigate();
+  const [wardPatients, setWardPatients] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  // We'll filter for patients who are currently 'Active' to represent the Ward
-  const wardPatients = patientData.filter(p => p.status === 'Active');
+  useEffect(() => {
+    const loadWardPatients = async () => {
+      try {
+        setLoading(true);
+        setError('');
+        const data = await getDoctorPatients();
+        setWardPatients(data);
+      } catch (loadError) {
+        setError('Failed to load ward patients from database.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadWardPatients();
+  }, []);
 
   return (
     <div className="flex flex-col gap-6 h-full">
@@ -40,28 +57,47 @@ const Ward = () => {
             </thead>
             
             <tbody>
-              {wardPatients.map((patient) => (
-                <tr 
-                  key={patient.id} 
-                  className="text-[13px] text-gray-600 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors"
-                >
-                  <td className="py-4 px-6 font-medium text-gray-800">{patient.id}</td>
-                  <td className="py-4 px-6">{patient.name}</td>
-                  <td className="py-4 px-6">ICU</td> {/* Static Ward Label */}
-                  <td className="py-4 px-6">{patient.bedNumber}</td>
-                  <td className="py-4 px-6">{patient.department}</td>
-                  <td className="py-4 px-6">{patient.admitted}</td>
-                  <td className="py-4 px-6 flex justify-center items-center">
-                    <button 
-                      onClick={() => navigate(`/patients/${patient.id}`)}
-                      className="text-[#53B4E4] hover:text-[#53B4E4] transition-colors p-1 outline-none"
-                      title="View Patient Details"
-                    >
-                      <Eye size={20} strokeWidth={2.5} />
-                    </button>
-                  </td>
+              {loading ? (
+                <tr>
+                  <td colSpan="7" className="text-center py-12 text-gray-400 italic">Loading ward patients...</td>
                 </tr>
-              ))}
+              ) : error ? (
+                <tr>
+                  <td colSpan="7" className="text-center py-12 text-[#D84B4B] italic">{error}</td>
+                </tr>
+              ) : wardPatients.length === 0 ? (
+                <tr>
+                  <td colSpan="7" className="text-center py-12 text-gray-400 italic">No ward patients yet.</td>
+                </tr>
+              ) : (
+                wardPatients.map((patient) => (
+                  <tr 
+                    key={patient.id} 
+                    className="text-[13px] text-gray-600 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors"
+                  >
+                    <td className="py-4 px-6 font-medium text-gray-800">{patient.patientCode}</td>
+                    <td className="py-4 px-6">{patient.name}</td>
+                    <td className="py-4 px-6">ICU</td> {/* Static Ward Label */}
+                    <td className="py-4 px-6">{patient.bedNumber}</td>
+                    <td className="py-4 px-6">{patient.department}</td>
+                    <td className="py-4 px-6">{patient.admittedOnLabel}</td>
+                    <td className="py-4 px-6 flex justify-center items-center">
+                      <button 
+                        onClick={() => navigate(`/doctor/patients/${patient.id}`, {
+                          state: {
+                            fromLabel: 'Ward',
+                            fromPath: '/doctor/ward'
+                          }
+                        })}
+                        className="text-[#53B4E4] hover:text-[#53B4E4] transition-colors p-1 outline-none"
+                        title="View Patient Details"
+                      >
+                        <Eye size={20} strokeWidth={2.5} />
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
             
           </table>

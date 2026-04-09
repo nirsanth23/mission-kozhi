@@ -1,21 +1,43 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Eye, Search } from 'lucide-react';
-import { patientData } from '../data/patients';
+import { getDoctorPatients } from '../api/patientsApi';
 
 const Patients = () => {
   const navigate = useNavigate();
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchTerm, setSearchTerm] = useState('');
+  const [patients, setPatients] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  // Logic to filter based on Name, ID, or NIC as per the new table structure
-  const filteredPatients = patientData.filter((patient) => {
+  useEffect(() => {
+    const loadPatients = async () => {
+      try {
+        setLoading(true);
+        setError('');
+        const data = await getDoctorPatients();
+        setPatients(data);
+      } catch (loadError) {
+        setError('Failed to load patients from database.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadPatients();
+  }, []);
+
+  const filteredPatients = useMemo(() => {
     const term = searchTerm.toLowerCase();
-    return (
-      patient.name.toLowerCase().includes(term) || 
-      patient.id.toLowerCase().includes(term) ||
-      (patient.nic && patient.nic.toLowerCase().includes(term))
-    );
-  });
+
+    return patients.filter((patient) => {
+      return (
+        patient.name.toLowerCase().includes(term) ||
+        patient.patientCode.toLowerCase().includes(term) ||
+        (patient.nic && patient.nic.toLowerCase().includes(term))
+      );
+    });
+  }, [patients, searchTerm]);
 
   return (
     <div className="flex flex-col gap-6 h-full">
@@ -56,21 +78,34 @@ const Patients = () => {
             </thead>
             
             <tbody>
-              {filteredPatients.length > 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan="7" className="text-center py-20 text-gray-400 italic">Loading patients...</td>
+                </tr>
+              ) : error ? (
+                <tr>
+                  <td colSpan="7" className="text-center py-20 text-[#D84B4B] italic">{error}</td>
+                </tr>
+              ) : filteredPatients.length > 0 ? (
                 filteredPatients.map((patient) => (
                   <tr 
                     key={patient.id} 
                     className="text-[13px] text-gray-600 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors"
                   >
-                    <td className="py-4 px-6 font-medium text-gray-800">{patient.id}</td>
+                    <td className="py-4 px-6 font-medium text-gray-800">{patient.patientCode}</td>
                     <td className="py-4 px-6">{patient.name}</td>
                     <td className="py-4 px-6">{patient.nic}</td>
-                    <td className="py-4 px-6">{patient.mobile}</td>
-                    <td className="py-4 px-6">{patient.dob}</td>
-                    <td className="py-4 px-6">{patient.admitted}</td>
+                    <td className="py-4 px-6">{patient.mobileNumber}</td>
+                    <td className="py-4 px-6">{patient.dobLabel}</td>
+                    <td className="py-4 px-6">{patient.admittedOnLabel}</td>
                     <td className="py-4 px-6 flex justify-center items-center">
                       <button 
-                        onClick={() => navigate(`/patients/${patient.id}`)}
+                        onClick={() => navigate(`/doctor/patients/${patient.id}`, {
+                          state: {
+                            fromLabel: 'Patients',
+                            fromPath: '/doctor/patients'
+                          }
+                        })}
                         className="text-[#53B4E4] hover:text-[#53B4E4] transition-colors p-1"
                       >
                         <Eye size={20} strokeWidth={2.5} />
@@ -81,7 +116,9 @@ const Patients = () => {
               ) : (
                 <tr>
                   <td colSpan="7" className="text-center py-20 text-gray-400 italic">
-                    No patients found matching "{searchTerm}"
+                    {searchTerm.trim()
+                      ? `No patients found matching "${searchTerm}"`
+                      : 'No patients yet.'}
                   </td>
                 </tr>
               )}

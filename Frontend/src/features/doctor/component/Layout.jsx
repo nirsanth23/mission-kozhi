@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, LogOut, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
+import { getDoctorProfile } from '../api/doctorProfileApi';
 
 const DashboardIcon = ({ className }) => (
   <svg
@@ -129,15 +130,41 @@ const SettingsIcon = ({ className }) => (
 const Layout = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const [today, setToday] = useState(new Date());
+  const [doctor, setDoctor] = useState(null);
+  const [loadingDoctor, setLoadingDoctor] = useState(true);
   
   const [showNotifications, setShowNotifications] = useState(false);
   const notificationRef = useRef(null);
 
-  const mockNotifications = [
-    { id: 1, title: "New Lab Result", message: "Patient P01 - Kumar's X-Ray is available.", time: "5m ago", type: "success" },
-    { id: 2, title: "Emergency Alert", message: "Urgent: ICU Bed 08 - Patient needs attention.", time: "12m ago", type: "alert" },
-    { id: 3, title: "Appointment Update", message: "Sutha Raman (P02) has rescheduled.", time: "1h ago", type: "info" },
-  ];
+  const notifications = [];
+
+  const loadDoctorProfile = async () => {
+    try {
+      setLoadingDoctor(true);
+      const data = await getDoctorProfile();
+      setDoctor(data);
+    } catch (error) {
+      console.error('Failed to load doctor profile:', error);
+    } finally {
+      setLoadingDoctor(false);
+    }
+  };
+
+  useEffect(() => {
+    loadDoctorProfile();
+  }, []);
+
+  useEffect(() => {
+    // Listen for profile updates from Settings page
+    const handleProfileUpdate = () => {
+      console.log('Profile update event received, reloading...');
+      loadDoctorProfile();
+    };
+    
+    window.addEventListener('doctorProfileUpdated', handleProfileUpdate);
+    return () => window.removeEventListener('doctorProfileUpdated', handleProfileUpdate);
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -148,6 +175,29 @@ const Layout = () => {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    // Keep the sidebar date accurate by refreshing at local midnight.
+    const now = new Date();
+    const nextMidnight = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() + 1,
+      0,
+      0,
+      1
+    );
+    const timeoutMs = nextMidnight.getTime() - now.getTime();
+
+    const timer = setTimeout(() => setToday(new Date()), timeoutMs);
+    return () => clearTimeout(timer);
+  }, [today]);
+
+  const weekday = today.toLocaleDateString('en-US', { weekday: 'long' });
+  const day = String(today.getDate()).padStart(2, '0');
+  const month = today.toLocaleDateString('en-US', { month: 'short' });
+  const dayMonth = `${day} ${month}`;
+  const year = today.getFullYear();
 
   const handleLogout = () => {
     navigate('/login');
@@ -181,7 +231,9 @@ const Layout = () => {
             className={`transition-colors outline-none relative p-2 rounded-full ${showNotifications ? 'bg-gray-100 text-[#4DA3D4]' : 'text-gray-600 hover:text-[#4DA3D4]'}`}
           >
             <Bell size={22} strokeWidth={2} />
-            <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
+            {notifications.length > 0 && (
+              <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
+            )}
           </button>
 
           {showNotifications && (
@@ -190,20 +242,24 @@ const Layout = () => {
                 <span className="font-bold text-[14px] text-gray-900">Notifications</span>
               </div>
               <div className="max-h-[300px] overflow-y-auto">
-                {mockNotifications.map((notif) => (
-                  <div key={notif.id} className="p-4 border-b border-gray-50 hover:bg-gray-50 transition-colors flex gap-3">
-                    <div className="mt-1">
-                      {notif.type === 'success' ? <CheckCircle2 size={16} className="text-green-500" /> : 
-                       notif.type === 'alert' ? <AlertCircle size={16} className="text-red-500" /> : 
-                       <Clock size={16} className="text-blue-500" />}
+                {notifications.length === 0 ? (
+                  <p className="p-4 text-[12px] text-gray-500">No notifications yet.</p>
+                ) : (
+                  notifications.map((notif) => (
+                    <div key={notif.id} className="p-4 border-b border-gray-50 hover:bg-gray-50 transition-colors flex gap-3">
+                      <div className="mt-1">
+                        {notif.type === 'success' ? <CheckCircle2 size={16} className="text-green-500" /> : 
+                         notif.type === 'alert' ? <AlertCircle size={16} className="text-red-500" /> : 
+                         <Clock size={16} className="text-blue-500" />}
+                      </div>
+                      <div>
+                        <p className="font-bold text-[13px] text-gray-800 leading-tight">{notif.title}</p>
+                        <p className="text-[11px] text-gray-500 mt-0.5">{notif.message}</p>
+                        <p className="text-[10px] text-gray-400 mt-1">{notif.time}</p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="font-bold text-[13px] text-gray-800 leading-tight">{notif.title}</p>
-                      <p className="text-[11px] text-gray-500 mt-0.5">{notif.message}</p>
-                      <p className="text-[10px] text-gray-400 mt-1">{notif.time}</p>
-                    </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
               <div className="p-3 text-center border-t border-gray-50">
                 <button 
@@ -229,22 +285,39 @@ const Layout = () => {
           
           {/* DOCTOR PROFILE SECTION - CENTER ALIGNED */}
           <div className="flex flex-col items-center pt-8 pb-6 px-4"> 
-            <div className="w-[110px] h-[110px] rounded-full overflow-hidden bg-gray-100 mb-3 shadow-sm border-2 border-white ring-2 ring-gray-100">
-              <img src="https://randomuser.me/api/portraits/men/32.jpg" alt="Doctor" className="w-full h-full object-cover" />
-            </div>
-            <h2 className="font-extrabold text-[14px] text-gray-900 text-center leading-tight">
-              Dr. Nirukshith<br/>Premkumar
-            </h2>
-            <p className="text-gray-500 text-[12px] font-medium mt-1">Neurologist</p>
+            {loadingDoctor ? (
+              <div className="text-gray-500 text-[12px]">Loading profile...</div>
+            ) : doctor ? (
+              <>
+                <div className="w-[110px] h-[110px] rounded-full overflow-hidden bg-gray-100 mb-3 shadow-sm border-2 border-white ring-2 ring-gray-100">
+                  <img 
+                    src={doctor.profilePicture ? `${doctor.profilePicture}?t=${Date.now()}` : "https://randomuser.me/api/portraits/men/32.jpg"} 
+                    alt="Doctor" 
+                    className="w-full h-full object-cover" 
+                  />
+                </div>
+                <h2 className="font-extrabold text-[14px] text-gray-900 text-center leading-tight">
+                  Dr. {doctor.fullName || 'Unnamed'}
+                </h2>
+                <p className="text-gray-500 text-[12px] font-medium mt-1">{doctor.specialization || 'Specialist'}</p>
+              </>
+            ) : (
+              <div className="text-gray-500 text-[12px]">Profile unavailable</div>
+            )}
           </div>
 
           {/* DATE SECTION - LEFT ALIGNED (PX-8 matches nav items) */}
           <div className="px-8">
             <div className="w-full h-px bg-[#333333] mx-[-8px]"></div>
             <div className="py-2">
-              <p className="text-gray-500 text-[14px] font-medium leading-none">Monday</p>
-              <p className="text-gray-900 text-[30px] font-extrabold leading-none">03 Dec</p>
-              <p className="text-gray-500 text-[16px] font-medium leading-none">2025</p>
+              <p className="text-gray-500 text-[14px] font-medium leading-none whitespace-nowrap tracking-normal">{weekday}</p>
+              <p
+                className="text-gray-900 text-[30px] font-semibold leading-none whitespace-nowrap tracking-normal"
+                style={{ fontFamily: 'Poppins, sans-serif' }}
+              >
+                {dayMonth}
+              </p>
+              <p className="text-gray-500 text-[16px] font-medium leading-none whitespace-nowrap tracking-normal">{year}</p>
             </div>
             <div className="w-full h-px bg-[#333333] mx-[-8px]"></div>
           </div>
@@ -254,7 +327,7 @@ const Layout = () => {
           <nav className="flex flex-col gap-1 px-4 pb-8 relative">
             {navItems.map((item) => {
               const isActive = item.path === '/doctor'
-                ? location.pathname === '/doctor'
+                ? location.pathname === '/doctor' || location.pathname === '/doctor/'
                 : location.pathname.startsWith(item.path);
               return (
                 <Link 
