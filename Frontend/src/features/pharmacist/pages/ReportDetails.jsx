@@ -6,6 +6,7 @@ import {
   Wallet,
   Download,
 } from "lucide-react";
+import PharmacistButton from "../components/PharmacistButton.jsx";
 import {
   LineChart,
   Line,
@@ -52,10 +53,10 @@ export default function ReportDetails() {
           </p>
         </div>
 
-        <button className="flex items-center gap-2 bg-[#53B4E4] text-white px-6 py-3 rounded-xl shadow-md hover:opacity-90">
+        <PharmacistButton variant="primary" className="shadow-md">
           <Download size={18} />
           Download Report
-        </button>
+        </PharmacistButton>
       </div>
 
       {/* Summary Cards */}

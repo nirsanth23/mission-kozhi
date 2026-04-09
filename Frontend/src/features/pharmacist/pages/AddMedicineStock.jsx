@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { useMedicines } from "../context/MedicineContext.jsx";
+import PharmacistButton from "../components/PharmacistButton.jsx";
 
 export default function AddMedicineStock() {
     const { medicineId } = useParams();
@@ -153,12 +154,13 @@ export default function AddMedicineStock() {
                     >
                         Cancel
                     </Link>
-                    <button
+                    <PharmacistButton
                         type="submit"
-                        className="rounded-xl bg-[#53B4E4] px-10 py-3 text-sm font-semibold text-white shadow-card hover:opacity-90"
+                        variant="primary"
+                        size="lg"
                     >
                         Add Stock
-                    </button>
+                    </PharmacistButton>
                 </div>
             </form>
         </div>

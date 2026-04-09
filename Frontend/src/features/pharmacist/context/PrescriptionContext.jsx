@@ -1,114 +1,143 @@
 // src/context/PrescriptionContext.jsx
-import React, { createContext, useContext, useMemo, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 
+const API = "http://localhost:8080";
 const PrescriptionContext = createContext(null);
 
-const initialPending = [
-  {
-    pid: "HMS01",
-    dt: "01 Dec 2021 10:25",
-    patientName: "Anbu",
-    doctorId: "D24",
-    doctorName: "Moorthy",
-    age: 29,
-    date: "03/12/2025",
-    tokenNo: 37,
-    paymentDone: true,
-    items: [
-      { medicine: "Amoxicillin 250mg", qty: "Take 1 capsule every 8 hours", duration: "5 Days", status: "Pending" },
-      { medicine: "Metformin 500mg", qty: "Twice a day", duration: "7 Days", status: "Pending" },
-      { medicine: "Amoxicillin 250mg", qty: "Take 1 capsule every 8 hours", duration: "5 Days", status: "Pending" },
-    ],
-  },
-  {
-    pid: "HMS02",
-    dt: "02 Dec 2021 18:25",
-    patientName: "Jegan",
-    doctorId: "D12",
-    doctorName: "Sundar",
-    age: 31,
-    date: "14/10/2025",
-    tokenNo: 12,
-    paymentDone: true,
-    items: [
-      { medicine: "Metformin 500mg", qty: "Twice a day", duration: "7 Days", status: "Pending" },
-      { medicine: "Amoxicillin 250mg", qty: "Take 1 capsule every 8 hours", duration: "5 Days", status: "Pending" },
-    ],
-  },
-  {
-    pid: "HMS03",
-    dt: "03 Dec 2021 18:25",
-    patientName: "Francis",
-    doctorId: "D22",
-    doctorName: "Praveen",
-    age: 27,
-    date: "03/12/2025",
-    tokenNo: 18,
-    paymentDone: false,
-    items: [{ medicine: "Amoxicillin 250mg", qty: "Twice a day", duration: "5 Days", status: "Pending" }],
-  },
-];
+function mapPrescription(p) {
+  return {
+    dbId: p.id,
+    pid: p.patientCode,
+    dt: p.sentToPharmacyAt
+        ? new Date(p.sentToPharmacyAt).toLocaleString("en-GB", {
+          day: "2-digit", month: "short", year: "numeric",
+          hour: "2-digit", minute: "2-digit", hour12: false,
+        })
+        : "-",
+    date: p.sentToPharmacyAt
+        ? new Date(p.sentToPharmacyAt).toLocaleDateString("en-GB")
+        : "-",
+    patientName: p.patientName,
+    doctorId: p.doctorCode,
+    doctorName: p.doctorName,
+    age: "-",
+    tokenNo: p.id,
+    notes: p.notes,
+    items: (p.items || []).map((it) => ({
+      medicine: it.medicineName,
+      qty: it.quantity,
+      duration: `M:${it.morningDose} A:${it.afternoonDose} N:${it.nightDose} — ${it.mealTime}`,
+      status: "Pending",
+    })),
+  };
+}
 
-const initialHistory = [
-  {
-    pid: "HMS01",
-    doctorId: "D24",
-    age: 29,
-    date: "03/12/2025",
-    items: [
-      { medicine: "Amoxicillin 250mg", qty: "Take 1 capsule every 8 hours", duration: "5 Days", status: "Finished" },
-      { medicine: "Metformin 500mg", qty: "Twice a day", duration: "7 Days", status: "Finished" },
-      { medicine: "Amoxicillin 250mg", qty: "Take 1 capsule every 8 hours", duration: "5 Days", status: "Finished" },
-    ],
-  },
-  {
-    pid: "HMS01",
-    doctorId: "D12",
-    age: 29,
-    date: "14/10/2025",
-    items: [
-      { medicine: "Amoxicillin 250mg", qty: "Take 1 capsule every 8 hours", duration: "5 Days", status: "Finished" },
-      { medicine: "Metformin 500mg", qty: "Twice a day", duration: "7 Days", status: "Finished" },
-    ],
-  },
-];
+function mapHistory(p) {
+  return {
+    pid: p.patientCode,
+    doctorId: p.doctorCode,
+    date: p.updatedAt
+        ? new Date(p.updatedAt).toLocaleDateString("en-GB")
+        : "-",
+    age: "-",
+    items: (p.items || []).map((it) => ({
+      medicine: it.medicineName,
+      qty: it.quantity,
+      duration: `M:${it.morningDose} A:${it.afternoonDose} N:${it.nightDose} — ${it.mealTime}`,
+      status: "Finished",
+    })),
+  };
+}
 
 export function PrescriptionProvider({ children }) {
-  const [pendingPrescriptions, setPendingPrescriptions] = useState(initialPending);
-  const [patientHistory, setPatientHistory] = useState(initialHistory);
+  const [pendingPrescriptions, setPendingPrescriptions] = useState([]);
+  const [patientHistory, setPatientHistory] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    async function fetchAll() {
+      try {
+        setLoading(true);
+
+        const [pendingRes, finishedRes] = await Promise.all([
+          fetch(`${API}/pharmacist/prescriptions/pending`),
+          fetch(`${API}/pharmacist/prescriptions/finished`),
+        ]);
+
+        const pendingData = await pendingRes.json();
+        const finishedData = await finishedRes.json();
+
+        setPendingPrescriptions(pendingData.map(mapPrescription));
+        setPatientHistory(finishedData.map(mapHistory));
+
+      } catch (err) {
+        setError("Failed to load prescriptions.");
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchAll();
+  }, []);
 
   const getPendingByPid = (pid) => pendingPrescriptions.find((p) => p.pid === pid);
 
-  const submitDispense = (pid) => {
+  const submitDispense = async (pid) => {
     const found = pendingPrescriptions.find((p) => p.pid === pid);
     if (!found) return;
 
-    // add to history as "Finished"
-    const finishedEntry = {
-      pid: found.pid,
-      doctorId: found.doctorId,
-      age: found.age,
-      date: found.date,
-      items: found.items.map((it) => ({ ...it, status: "Finished" })),
-    };
+    try {
+      await fetch(`${API}/pharmacist/prescriptions/${found.dbId}/status`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify("DISPENSED"),
+      });
 
-    setPatientHistory((prev) => [finishedEntry, ...prev]);
-    setPendingPrescriptions((prev) => prev.filter((p) => p.pid !== pid));
+      const finishedEntry = {
+        pid: found.pid,
+        doctorId: found.doctorId,
+        age: found.age,
+        date: found.date,
+        items: found.items.map((it) => ({ ...it, status: "Finished" })),
+      };
+
+      setPatientHistory((prev) => [finishedEntry, ...prev]);
+      setPendingPrescriptions((prev) => prev.filter((p) => p.pid !== pid));
+
+    } catch (err) {
+      console.error("Failed to dispense:", err);
+    }
   };
 
   const value = useMemo(
-    () => ({
-      pendingPrescriptions,
-      patientHistory,
-      getPendingByPid,
-      submitDispense,
-      setPendingPrescriptions,
-      setPatientHistory,
-    }),
-    [pendingPrescriptions, patientHistory]
+      () => ({
+        pendingPrescriptions,
+        patientHistory,
+        getPendingByPid,
+        submitDispense,
+        loading,
+        error,
+      }),
+      [pendingPrescriptions, patientHistory, loading, error]
   );
 
-  return <PrescriptionContext.Provider value={value}>{children}</PrescriptionContext.Provider>;
+  return (
+      <PrescriptionContext.Provider value={value}>
+        {loading ? (
+            <div className="flex min-h-screen items-center justify-center text-slate-500">
+              Loading prescriptions...
+            </div>
+        ) : error ? (
+            <div className="flex min-h-screen items-center justify-center text-red-500">
+              {error}
+            </div>
+        ) : (
+            children
+        )}
+      </PrescriptionContext.Provider>
+  );
 }
 
 export function usePrescription() {

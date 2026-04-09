@@ -4,6 +4,7 @@ import { useMedicines } from "../context/MedicineContext.jsx";
 import {
     Search, Eye, ChevronDown, ChevronLeft, ChevronRight, AlertTriangle,
 } from "lucide-react";
+import PharmacistButton from "../components/PharmacistButton.jsx";
 
 export default function ExpiredMedicines() {
     const { medicines } = useMedicines();
@@ -141,17 +142,19 @@ export default function ExpiredMedicines() {
 
                                 {/* Expand batches toggle */}
                                 <div className="flex justify-center">
-                                    <button
+                                    <PharmacistButton
                                         type="button"
                                         onClick={() => setExpand(expand === m.id ? null : m.id)}
-                                        className="flex items-center gap-1 rounded-lg bg-red-50 border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 transition"
+                                        variant="outline"
+                                        size="sm"
+                                        className="border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-600 hover:bg-red-100"
                                     >
                                         {m.expiredBatches.length} batch{m.expiredBatches.length !== 1 ? "es" : ""}
                                         <ChevronDown
                                             size={14}
                                             className={`transition-transform duration-200 ${expand === m.id ? "rotate-180" : ""}`}
                                         />
-                                    </button>
+                                    </PharmacistButton>
                                 </div>
 
                                 {/* View action */}
@@ -201,16 +204,16 @@ export default function ExpiredMedicines() {
                     Showing {rows.length} of {expiredMedicines.length} results
                 </p>
                 <div className="flex items-center gap-3">
-                    <button className="h-10 w-10 rounded-lg bg-white shadow-card flex items-center justify-center hover:opacity-90">
+                    <PharmacistButton variant="iconSolid" size="squareMd">
                         <ChevronLeft size={18} />
-                    </button>
+                    </PharmacistButton>
                     <div className="flex items-center gap-2 rounded-lg bg-white shadow-card px-4 py-2">
                         <span className="text-sm font-semibold text-slate-700">Page 01</span>
                         <ChevronDown size={16} className="text-slate-600" />
                     </div>
-                    <button className="h-10 w-10 rounded-lg bg-white shadow-card flex items-center justify-center hover:opacity-90">
+                    <PharmacistButton variant="iconSolid" size="squareMd">
                         <ChevronRight size={18} />
-                    </button>
+                    </PharmacistButton>
                 </div>
             </div>
         </div>

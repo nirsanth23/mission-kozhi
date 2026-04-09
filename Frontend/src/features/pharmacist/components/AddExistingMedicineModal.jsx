@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { X, Search } from "lucide-react";
+import PharmacistButton from "./PharmacistButton.jsx";
 
 export default function AddExistingMedicineModal({
   open,
@@ -33,14 +34,16 @@ export default function AddExistingMedicineModal({
               </h2>
             </div>
 
-            <button
+            <PharmacistButton
               type="button"
               onClick={onClose}
-              className="rounded-full p-1 text-slate-700 hover:bg-slate-100"
+              variant="icon"
+              size="iconSm"
+              className="rounded-full"
               aria-label="Close"
             >
               <X size={22} />
-            </button>
+            </PharmacistButton>
           </div>
 
           {/* Body */}
@@ -62,7 +65,7 @@ export default function AddExistingMedicineModal({
               />
             </div>
 
-            <button
+            <PharmacistButton
               type="button"
               disabled={!canAdd}
               onClick={() => {
@@ -71,14 +74,14 @@ export default function AddExistingMedicineModal({
                 onClose?.();
               }}
               className={[
-                "mt-8 inline-flex items-center gap-2 rounded-xl px-3 py-3 text-sm font-semibold text-white shadow-card",
+                "mt-8",
                 canAdd
-                  ? "bg-[#53B4E4] hover:opacity-90"
-                  : "bg-slate-300 cursor-not-allowed",
+                  ? ""
+                  : "bg-slate-300",
               ].join(" ")}
             >
               + Add Existing Medicine
-            </button>
+            </PharmacistButton>
           </div>
         </div>
       </div>

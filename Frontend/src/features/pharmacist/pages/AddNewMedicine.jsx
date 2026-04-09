@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
 import { useMedicines } from "../context/MedicineContext.jsx";
+import PharmacistButton from "../components/PharmacistButton.jsx";
 
 export default function AddNewMedicine() {
   const navigate = useNavigate();
@@ -207,9 +208,9 @@ export default function AddNewMedicine() {
           </div>
 
           <div className="mt-10 flex justify-end">
-            <button type="submit" className="rounded-xl bg-[#53B4E4] px-10 py-3 text-sm font-semibold text-white shadow-card hover:opacity-90">
+            <PharmacistButton type="submit" variant="primary" size="lg">
               Save Details
-            </button>
+            </PharmacistButton>
           </div>
         </form>
       </div>

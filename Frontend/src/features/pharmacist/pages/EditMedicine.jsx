@@ -2,6 +2,7 @@ import React, { useState, useMemo } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
 import { useMedicines } from "../context/MedicineContext.jsx";
+import PharmacistButton from "../components/PharmacistButton.jsx";
 
 export default function EditMedicine() {
   const { medicineId } = useParams();
@@ -153,9 +154,9 @@ export default function EditMedicine() {
           </div>
 
           <div className="mt-10 flex justify-end">
-            <button type="submit" className="rounded-xl bg-[#53B4E4] px-8 py-3 text-sm font-semibold text-white shadow-card hover:opacity-90">
+            <PharmacistButton type="submit" variant="primary" size="lg">
               Save Changes
-            </button>
+            </PharmacistButton>
           </div>
         </form>
       </div>

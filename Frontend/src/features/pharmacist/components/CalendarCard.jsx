@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronLeft, ChevronRight, ChevronRight as Arrow } from "lucide-react";
+import PharmacistButton from "./PharmacistButton.jsx";
 
 export default function CalendarCard() {
   const monthTitle = "April 2025";
@@ -24,12 +25,12 @@ export default function CalendarCard() {
           </div>
 
           <div className="flex items-center gap-3 text-[#53B4E4]">
-            <button className="rounded-lg p-1 hover:bg-[#E8F6FD]">
+            <PharmacistButton variant="icon" size="iconSm" className="hover:bg-[#E8F6FD]">
               <ChevronLeft size={18} />
-            </button>
-            <button className="rounded-lg p-1 hover:bg-[#E8F6FD]">
+            </PharmacistButton>
+            <PharmacistButton variant="icon" size="iconSm" className="hover:bg-[#E8F6FD]">
               <ChevronRight size={18} />
-            </button>
+            </PharmacistButton>
           </div>
         </div>
 

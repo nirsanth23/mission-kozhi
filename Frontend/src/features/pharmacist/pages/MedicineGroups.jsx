@@ -4,6 +4,7 @@ import { Search, ChevronUp, ChevronDown, Eye, Pencil, Trash2 } from "lucide-reac
 import { useMedicineGroups } from "../context/MedicineGroupContext";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
+import PharmacistButton from "../components/PharmacistButton.jsx";
 
 export default function MedicineGroups() {
   const { groups, deleteGroup } = useMedicineGroups();
@@ -59,7 +60,7 @@ export default function MedicineGroups() {
               to="/medicine-groups/new"
               className="rounded-xl bg-[#53B4E4] px-6 py-3 text-sm font-semibold text-white shadow-card hover:opacity-90"
           >
-            Add New Group
+            + Add New Group
           </Link>
         </div>
 
@@ -118,13 +119,15 @@ export default function MedicineGroups() {
                       >
                         <Pencil size={18} />
                       </Link>
-                      <button
+                      <PharmacistButton
                           type="button"
                           onClick={() => setDeleteTarget({ id: g.id, name: displayName })}
+                          variant="transparent"
+                          size="iconSm"
                           className="text-[#DC2626] hover:opacity-80"
                       >
                         <Trash2 size={18} />
-                      </button>
+                      </PharmacistButton>
                     </div>
                   </div>
               );

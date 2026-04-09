@@ -1,5 +1,6 @@
 import React from "react";
 import { Bell, LogOut } from "lucide-react";
+import PharmacistButton from "./PharmacistButton.jsx";
 
 export default function Topbar() {
   return (
@@ -20,15 +21,15 @@ export default function Topbar() {
 
         {/* Right: bell + logout */}
         <div className="flex items-center gap-8">
-          <button className="relative text-slate-900 hover:opacity-80">
+          <PharmacistButton variant="subtle" size="iconMd" className="relative">
             <Bell size={20} />
             <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-[#53B4E4]" />
-          </button>
+          </PharmacistButton>
 
-          <button className="flex items-center gap-2 text-slate-900 hover:opacity-80">
+          <PharmacistButton variant="subtle" size="sm" className="px-0 py-0">
             <LogOut size={18} />
             <span className="text-sm font-semibold">Logout</span>
-          </button>
+          </PharmacistButton>
         </div>
       </div>
 

@@ -10,6 +10,7 @@ import {
     ChevronDown,
     AlertTriangle,
 } from "lucide-react";
+import PharmacistButton from "./PharmacistButton.jsx";
 
 import avatarImg from "../../../assets/doc.jpg";
 
@@ -106,11 +107,13 @@ export default function Sidebar() {
                         </NavLink>
 
                         {/* RIGHT SIDE = TOGGLE ONLY */}
-                        <button
+                        <PharmacistButton
                             onClick={(e) => {
                                 e.stopPropagation();
                                 setInventoryOpen((v) => !v);
                             }}
+                            variant="transparent"
+                            size="iconSm"
                             className="ml-2"
                         >
                             <ChevronDown
@@ -121,7 +124,7 @@ export default function Sidebar() {
                                     isInventoryRoute ? "text-[#53B4E4]" : "text-slate-400",
                                 ].join(" ")}
                             />
-                        </button>
+                        </PharmacistButton>
                     </div>
 
                     {/* Dropdown (animated) — max-h increased to fit 3 items */}
