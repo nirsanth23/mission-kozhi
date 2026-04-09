@@ -1,6 +1,7 @@
 import React from "react";
 import { Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import Login from "./features/auth/pages/Login";
+import { ROUTES } from "./routes.jsx";
 
 // Feature routes
 import LabRoutes from "./features/lab/routes";
@@ -47,7 +48,7 @@ function LegacyDoctorPatientRedirect({ suffix = "" }) {
   const { id } = useParams();
   return (
     <Navigate
-      to={`/doctor/patients/${id}${suffix}${location.search || ""}${location.hash || ""}`}
+      to={`${ROUTES.DOCTOR.BASE}/patients/${id}${suffix}${location.search || ""}${location.hash || ""}`}
       state={location.state}
       replace
     />
@@ -58,56 +59,56 @@ function App() {
   return (
     <Routes>
       {/* Default */}
-      <Route path="/" element={<Navigate to="/login" replace />} />
+      <Route path={ROUTES.ROOT} element={<Navigate to={ROUTES.LOGIN} replace />} />
 
       {/* Login */}
-      <Route path="/login" element={<Login />} />
+      <Route path={ROUTES.LOGIN} element={<Login />} />
 
       {/* Feature Routes */}
       {LabRoutes()}
       {AdminRoutes()}
       {NurseRoutes()}
-      <Route path="/doctor/*" element={<DoctorRoutes />} />
-      <Route path="/receptionist/*" element={<ReceptionistLayout />} />
+      <Route path={ROUTES.DOCTOR.WILDCARD} element={<DoctorRoutes />} />
+      <Route path={ROUTES.RECEPTIONIST.WILDCARD} element={<ReceptionistLayout />} />
 
       {/* Legacy Doctor Paths */}
-      <Route path="/dashboard" element={<LegacyDoctorRedirect to="/doctor" />} />
-      <Route path="/appointments" element={<LegacyDoctorRedirect to="/doctor/appointments" />} />
-      <Route path="/patients" element={<LegacyDoctorRedirect to="/doctor/patients" />} />
-      <Route path="/reports" element={<LegacyDoctorRedirect to="/doctor/reports" />} />
-      <Route path="/ward" element={<LegacyDoctorRedirect to="/doctor/ward" />} />
-      <Route path="/settings" element={<LegacyDoctorRedirect to="/doctor/settings" />} />
-      <Route path="/notifications" element={<LegacyDoctorRedirect to="/doctor/notifications" />} />
-      <Route path="/patients/:id" element={<LegacyDoctorPatientRedirect />} />
-      <Route path="/patients/:id/add-notes" element={<LegacyDoctorPatientRedirect suffix="/add-notes" />} />
-      <Route path="/patients/:id/prescribe" element={<LegacyDoctorPatientRedirect suffix="/prescribe" />} />
-      <Route path="/patients/:id/request-test" element={<LegacyDoctorPatientRedirect suffix="/request-test" />} />
+      <Route path={ROUTES.LEGACY_DOCTOR.DASHBOARD} element={<LegacyDoctorRedirect to={ROUTES.DOCTOR.BASE} />} />
+      <Route path={ROUTES.LEGACY_DOCTOR.APPOINTMENTS} element={<LegacyDoctorRedirect to={ROUTES.DOCTOR.APPOINTMENTS} />} />
+      <Route path={ROUTES.LEGACY_DOCTOR.PATIENTS} element={<LegacyDoctorRedirect to={ROUTES.DOCTOR.PATIENTS} />} />
+      <Route path={ROUTES.LEGACY_DOCTOR.REPORTS} element={<LegacyDoctorRedirect to={ROUTES.DOCTOR.REPORTS} />} />
+      <Route path={ROUTES.LEGACY_DOCTOR.WARD} element={<LegacyDoctorRedirect to={ROUTES.DOCTOR.WARD} />} />
+      <Route path={ROUTES.LEGACY_DOCTOR.SETTINGS} element={<LegacyDoctorRedirect to={ROUTES.DOCTOR.SETTINGS} />} />
+      <Route path={ROUTES.LEGACY_DOCTOR.NOTIFICATIONS} element={<LegacyDoctorRedirect to={ROUTES.DOCTOR.NOTIFICATIONS} />} />
+      <Route path={ROUTES.LEGACY_DOCTOR.PATIENT} element={<LegacyDoctorPatientRedirect />} />
+      <Route path={ROUTES.LEGACY_DOCTOR.ADD_NOTES} element={<LegacyDoctorPatientRedirect suffix="/add-notes" />} />
+      <Route path={ROUTES.LEGACY_DOCTOR.PRESCRIBE} element={<LegacyDoctorPatientRedirect suffix="/prescribe" />} />
+      <Route path={ROUTES.LEGACY_DOCTOR.REQUEST_TEST} element={<LegacyDoctorPatientRedirect suffix="/request-test" />} />
 
       {/* Pharmacist Routes */}
       <Route element={<MainLayout />}>
-        <Route path="/pharmacist" element={<Dashboard />} />
-        <Route path="/prescriptions" element={<Prescriptions />} />
-        <Route path="/pending-prescriptions" element={<PendingPrescriptions />} />
-        <Route path="/prescription/:pid" element={<PrescriptionDetails />} />
-        <Route path="/patient-history" element={<PatientHistory />} />
-        <Route path="/inventory" element={<Inventory />} />
-        <Route path="/medicines" element={<Medicines />} />
-        <Route path="/medicines/:medicineId" element={<MedicineDetails />} />
-        <Route path="/medicines/new" element={<AddNewMedicine />} />
-        <Route path="/medicines/:medicineId/edit" element={<EditMedicine />} />
-        <Route path="/medicine-groups" element={<MedicineGroups />} />
-        <Route path="/medicine-groups/:groupName" element={<MedicineGroupDetails />} />
-        <Route path="/medicine-groups/new" element={<AddNewGroup />} />
-        <Route path="/report-details" element={<ReportDetails />} />
-        <Route path="/report-details/:id" element={<TransactionDetail />} />
-        <Route path="/settings" element={<Settings />} />
-        <Route path="/settings/profile" element={<ProfileSettings />} />
-        <Route path="/medicine-groups/:groupId/edit" element={<EditGroup />} />
-        <Route path="/medicines/:medicineId/add-stock" element={<AddMedicineStock />} />
+        <Route path={ROUTES.PHARMACIST.DASHBOARD} element={<Dashboard />} />
+        <Route path={ROUTES.PHARMACIST.PRESCRIPTIONS} element={<Prescriptions />} />
+        <Route path={ROUTES.PHARMACIST.PENDING_PRESCRIPTIONS} element={<PendingPrescriptions />} />
+        <Route path={ROUTES.PHARMACIST.PRESCRIPTION_DETAILS} element={<PrescriptionDetails />} />
+        <Route path={ROUTES.PHARMACIST.PATIENT_HISTORY} element={<PatientHistory />} />
+        <Route path={ROUTES.PHARMACIST.INVENTORY} element={<Inventory />} />
+        <Route path={ROUTES.PHARMACIST.MEDICINES} element={<Medicines />} />
+        <Route path={ROUTES.PHARMACIST.MEDICINE_DETAILS} element={<MedicineDetails />} />
+        <Route path={ROUTES.PHARMACIST.NEW_MEDICINE} element={<AddNewMedicine />} />
+        <Route path={ROUTES.PHARMACIST.EDIT_MEDICINE} element={<EditMedicine />} />
+        <Route path={ROUTES.PHARMACIST.MEDICINE_GROUPS} element={<MedicineGroups />} />
+        <Route path={ROUTES.PHARMACIST.MEDICINE_GROUP_DETAILS} element={<MedicineGroupDetails />} />
+        <Route path={ROUTES.PHARMACIST.NEW_MEDICINE_GROUP} element={<AddNewGroup />} />
+        <Route path={ROUTES.PHARMACIST.REPORT_DETAILS} element={<ReportDetails />} />
+        <Route path={ROUTES.PHARMACIST.TRANSACTION_DETAILS} element={<TransactionDetail />} />
+        <Route path={ROUTES.PHARMACIST.SETTINGS} element={<Settings />} />
+        <Route path={ROUTES.PHARMACIST.PROFILE_SETTINGS} element={<ProfileSettings />} />
+        <Route path={ROUTES.PHARMACIST.EDIT_GROUP} element={<EditGroup />} />
+        <Route path={ROUTES.PHARMACIST.ADD_STOCK} element={<AddMedicineStock />} />
       </Route>
 
       {/* Fallback */}
-      <Route path="*" element={<Navigate to="/login" replace />} />
+      <Route path={ROUTES.FALLBACK} element={<Navigate to={ROUTES.LOGIN} replace />} />
     </Routes>
   );
 }
