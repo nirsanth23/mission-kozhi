@@ -192,7 +192,7 @@ export default function Registration() {
     errors[key] ? "border-red-400 focus:ring-red-200" : "border-gray-200";
 
   return (
-    <div className="min-h-screen bg-[#F9F9F9]">
+    <div className="h-full bg-[#F9F9F9]">
       <div className="px-8 py-6">
         <h1 className="text-2xl font-bold text-[#000000] mb-5">
           Patient Registration

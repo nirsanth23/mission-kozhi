@@ -21,4 +21,11 @@ public class PatientAppointmentService {
     public List<PatientAppointment> getAllAppointments() {
         return patientAppointmentRepository.findAll();
     }
+
+    public PatientAppointment updateArrivedStatus(Long id, boolean arrived) {
+        return patientAppointmentRepository.findById(id).map(appointment -> {
+            appointment.setArrived(arrived);
+            return patientAppointmentRepository.save(appointment);
+        }).orElseThrow(() -> new RuntimeException("Appointment not found with id " + id));
+    }
 }

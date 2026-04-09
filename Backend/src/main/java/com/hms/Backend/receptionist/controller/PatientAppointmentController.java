@@ -28,4 +28,10 @@ public class PatientAppointmentController {
         List<PatientAppointment> appointments = patientAppointmentService.getAllAppointments();
         return new ResponseEntity<>(appointments, HttpStatus.OK);
     }
+
+    @PatchMapping("/{id}/arrived")
+    public ResponseEntity<PatientAppointment> updateArrivedStatus(@PathVariable Long id, @RequestBody Boolean arrived) {
+        PatientAppointment updated = patientAppointmentService.updateArrivedStatus(id, arrived);
+        return new ResponseEntity<>(updated, HttpStatus.OK);
+    }
 }
