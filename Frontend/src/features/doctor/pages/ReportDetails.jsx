@@ -1,19 +1,7 @@
 import React from 'react';
 import { Eye } from 'lucide-react';
 
-// Mock data matching your exact screenshot
-const reportData = [
-  { id: 'P01', name: 'Kumar', report: 'X-Ray', spec: 'Feet', date: '20 January 2025', status: 'Pending' },
-  { id: 'P08', name: 'Hari', report: 'Blood Test', spec: 'Cholesterol', date: '12 January 2025', status: 'Available' },
-  { id: 'P02', name: 'Gaja', report: 'ECG', spec: 'Cardio', date: '18 January 2025', status: 'Available' },
-  { id: 'P18', name: 'Thuva', report: 'MRI', spec: 'Brain', date: '19 January 2025', status: 'Pending' },
-  { id: 'P09', name: 'Kavi', report: 'X-Ray', spec: 'Hand', date: '10 January 2025', status: 'Available' },
-  { id: 'P12', name: 'Niru', report: 'ECG', spec: 'Cardio', date: '20 January 2025', status: 'Available' },
-  { id: 'P30', name: 'Jannan', report: 'ECG', spec: 'Cardio', date: '11 January 2025', status: 'Pending' },
-  { id: 'P16', name: 'Sailu', report: 'Blood Test', spec: 'Diabetics', date: '10 January 2025', status: 'Pending' },
-  { id: 'P10', name: 'Nirshanth', report: 'MRI', spec: 'Full body', date: '09 January 2025', status: 'Available' },
-  { id: 'P26', name: 'Vibush', report: 'ECG', spec: 'Cardio', date: '12 January 2025', status: 'Pending' },
-];
+const reportData = [];
 
 const ReportDetails = () => {
   return (
@@ -41,35 +29,41 @@ const ReportDetails = () => {
             </thead>
             
             <tbody>
-              {reportData.map((row, index) => (
-                <tr 
-                  key={index} 
-                  className="text-[13px] text-gray-600 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors"
-                >
-                  <td className="py-4 px-6 font-medium text-gray-800">{row.id}</td>
-                  <td className="py-4 px-6">{row.name}</td>
-                  <td className="py-4 px-6">{row.report}</td>
-                  <td className="py-4 px-6">{row.spec}</td>
-                  <td className="py-4 px-6">{row.date}</td>
-                  <td className="py-4 px-6 flex justify-center items-center">
-                    
-                    {/* Render either the exact Pending pill OR the Blue Eye Icon based on status */}
-                    {row.status === 'Pending' ? (
-                      <span className="bg-[#DF8686] text-white px-5 py-1.5 rounded-full font-semibold text-[12px] tracking-wide">
-                        Pending
-                      </span>
-                    ) : (
-                      <button 
-                        className="text-[#53B4E4] hover:text-[#53B4E4] transition-colors p-1 outline-none"
-                        title="View Report"
-                      >
-                        <Eye size={20} strokeWidth={2.5} />
-                      </button>
-                    )}
-                    
-                  </td>
+              {reportData.length === 0 ? (
+                <tr>
+                  <td colSpan="6" className="text-center py-12 text-gray-400 italic">No reports yet.</td>
                 </tr>
-              ))}
+              ) : (
+                reportData.map((row, index) => (
+                  <tr 
+                    key={index} 
+                    className="text-[13px] text-gray-600 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors"
+                  >
+                    <td className="py-4 px-6 font-medium text-gray-800">{row.id}</td>
+                    <td className="py-4 px-6">{row.name}</td>
+                    <td className="py-4 px-6">{row.report}</td>
+                    <td className="py-4 px-6">{row.spec}</td>
+                    <td className="py-4 px-6">{row.date}</td>
+                    <td className="py-4 px-6 flex justify-center items-center">
+                      
+                      {/* Render either the exact Pending pill OR the Blue Eye Icon based on status */}
+                      {row.status === 'Pending' ? (
+                        <span className="bg-[#DF8686] text-white px-5 py-1.5 rounded-full font-semibold text-[12px] tracking-wide">
+                          Pending
+                        </span>
+                      ) : (
+                        <button 
+                          className="text-[#53B4E4] hover:text-[#53B4E4] transition-colors p-1 outline-none"
+                          title="View Report"
+                        >
+                          <Eye size={20} strokeWidth={2.5} />
+                        </button>
+                      )}
+                      
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
             
           </table>

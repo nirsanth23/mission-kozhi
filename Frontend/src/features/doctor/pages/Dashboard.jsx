@@ -1,14 +1,20 @@
 import React, { useState } from 'react';
+import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronRight, ChevronLeft, Eye } from 'lucide-react';
-import { patientData } from '../data/patients';
+import { getDoctorPatients } from '../api/patientsApi';
+import { getDoctorProfile } from '../api/doctorProfileApi';
+import { getDoctorAppointments } from '../api/appointmentsApi';
 
 // ==========================================
 // CALENDAR COMPONENT
 // ==========================================
 const CalendarWidget = () => {
-  const [currentDate, setCurrentDate] = useState(new Date(2025, 11)); // December 2025
-  const [selectedDate, setSelectedDate] = useState(5); // Default selected to 5 to match Figma
+  const today = new Date();
+  const [currentDate, setCurrentDate] = useState(
+    new Date(today.getFullYear(), today.getMonth(), 1)
+  );
+  const [selectedDate, setSelectedDate] = useState(today.getDate());
 
   const daysOfWeek = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
   const year = currentDate.getFullYear();
@@ -19,8 +25,22 @@ const CalendarWidget = () => {
 
   const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-  const handlePrevMonth = () => setCurrentDate(new Date(year, month - 1));
-  const handleNextMonth = () => setCurrentDate(new Date(year, month + 1));
+  const isViewingCurrentMonth =
+    year === today.getFullYear() && month === today.getMonth();
+
+  const changeMonth = (offset) => {
+    const next = new Date(year, month + offset, 1);
+    setCurrentDate(next);
+    setSelectedDate(1);
+  };
+
+  const handlePrevMonth = () => changeMonth(-1);
+  const handleNextMonth = () => changeMonth(1);
+
+  const handleToday = () => {
+    setCurrentDate(new Date(today.getFullYear(), today.getMonth(), 1));
+    setSelectedDate(today.getDate());
+  };
 
   const blanks = Array.from({ length: firstDayOfMonth }, (_, i) => (
     <div key={`blank-${i}`} className="w-8 h-8"></div>
@@ -29,7 +49,10 @@ const CalendarWidget = () => {
   const days = Array.from({ length: daysInMonth }, (_, i) => {
     const day = i + 1;
     const isSelected = day === selectedDate;
-    const isToday = day === 3; 
+    const isToday =
+      day === today.getDate() &&
+      month === today.getMonth() &&
+      year === today.getFullYear();
 
     return (
       <button
@@ -53,6 +76,13 @@ const CalendarWidget = () => {
           <ChevronRight size={14} className="text-[#4DA3D4]" strokeWidth={3} />
         </button>
         <div className="flex gap-3">
+          <button
+            onClick={handleToday}
+            className="text-[11px] font-semibold text-[#4DA3D4] hover:text-blue-600 transition-colors outline-none"
+            disabled={isViewingCurrentMonth && selectedDate === today.getDate()}
+          >
+            Today
+          </button>
           <button onClick={handlePrevMonth} className="text-[#4DA3D4] hover:text-blue-600 transition-colors outline-none">
             <ChevronLeft size={18} strokeWidth={3} />
           </button>
@@ -73,6 +103,7 @@ const CalendarWidget = () => {
           {days}
         </div>
       </div>
+
     </div>
   );
 };
@@ -82,7 +113,90 @@ const CalendarWidget = () => {
 // ==========================================
 const Dashboard = () => {
   const navigate = useNavigate();
-  const wardPatients = patientData.filter((patient) => patient.status === 'Active');
+  const [patients, setPatients] = useState([]);
+  const [loadingPatients, setLoadingPatients] = useState(true);
+  const [patientsError, setPatientsError] = useState('');
+  const [doctor, setDoctor] = useState(null);
+  const [loadingDoctor, setLoadingDoctor] = useState(true);
+  const [appointmentCount, setAppointmentCount] = useState(0);
+
+  useEffect(() => {
+    const loadPatients = async () => {
+      try {
+        setLoadingPatients(true);
+        setPatientsError('');
+        const data = await getDoctorPatients();
+        setPatients(data);
+      } catch (loadError) {
+        setPatientsError('Failed to load patients from database.');
+      } finally {
+        setLoadingPatients(false);
+      }
+    };
+
+    loadPatients();
+  }, []);
+
+  useEffect(() => {
+    const loadDoctor = async () => {
+      try {
+        setLoadingDoctor(true);
+        const data = await getDoctorProfile();
+        setDoctor(data);
+      } catch (loadError) {
+        setDoctor(null);
+      } finally {
+        setLoadingDoctor(false);
+      }
+    };
+
+    loadDoctor();
+  }, []);
+
+  useEffect(() => {
+    const loadAppointmentCount = async () => {
+      try {
+        if (!doctor?.doctorCode) {
+          setAppointmentCount(0);
+          return;
+        }
+
+        const data = await getDoctorAppointments(doctor.doctorCode);
+        const today = new Date();
+
+        const remainingToday = data.filter((appointment) => {
+          const dateTime = new Date(appointment.appointmentDateTime);
+          if (Number.isNaN(dateTime.getTime())) {
+            return false;
+          }
+
+          const isToday =
+            dateTime.getFullYear() === today.getFullYear() &&
+            dateTime.getMonth() === today.getMonth() &&
+            dateTime.getDate() === today.getDate();
+
+          const normalizedStatus = String(appointment.status || '').toLowerCase();
+          const isCompletedOrCancelled =
+            normalizedStatus === 'completed' ||
+            normalizedStatus === 'cancelled' ||
+            normalizedStatus === 'canceled';
+
+          return isToday && !isCompletedOrCancelled;
+        }).length;
+
+        setAppointmentCount(remainingToday);
+      } catch (loadError) {
+        setAppointmentCount(0);
+      }
+    };
+
+    loadAppointmentCount();
+  }, [doctor?.doctorCode]);
+
+  const totalPatients = patients.length;
+  const wardPatients = patients;
+  const wardNumber = doctor?.wardNumber || 'N/A';
+  const surgeryCount = 0;
 
   return (
     <>
@@ -95,26 +209,29 @@ const Dashboard = () => {
             onClick={() => navigate('/patients')}
             className="bg-white rounded-[2rem] p-5 flex flex-col items-center justify-center shadow-[4px_0_20px_rgba(0,0,0,0.05)] h-36 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 outline-none w-full">
             <h3 className="text-gray-900 font-semibold text-[20px] mb-2">Today's Patients</h3>
-            <p className="text-[64px] font-semibold text-gray-900 leading-none">15</p>
+            <p className="text-[64px] font-semibold text-gray-900 leading-none">{totalPatients}</p>
+            {totalPatients === 0 && <p className="text-[12px] text-gray-400">No patients yet.</p>}
           </button>
 
           <button 
             onClick={() => navigate('/ward')}
             className="bg-white rounded-[2rem] p-5 flex flex-col items-center justify-center shadow-[4px_0_20px_rgba(0,0,0,0.05)] h-36 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 outline-none w-full">
             <h3 className="text-gray-900 font-semibold text-[20px] mb-2">Ward Number</h3>
-            <p className="text-[64px] font-semibold text-gray-900 leading-none">02</p>
+            <p className="text-[64px] font-semibold text-gray-900 leading-none">{wardNumber}</p>
+            {loadingDoctor && <p className="text-[12px] text-gray-400">Loading...</p>}
           </button>
 
           <button 
             onClick={() => navigate('/appointments')}
             className="bg-white rounded-[2rem] p-5 flex flex-col items-center justify-center shadow-[4px_0_20px_rgba(0,0,0,0.05)] h-36 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 outline-none w-full">
             <h3 className="text-gray-900 font-semibold text-[20px] mb-2">Appointments</h3>
-            <p className="text-[64px] font-semibold text-gray-900 leading-none">12</p>
+            <p className="text-[64px] font-semibold text-gray-900 leading-none">{appointmentCount}</p>
+            <p className="text-[12px] text-gray-400">Today's remaining</p>
           </button>
 
           <button className="bg-white rounded-[2rem] p-5 flex flex-col items-center justify-center shadow-[4px_0_20px_rgba(0,0,0,0.05)] h-36 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 outline-none w-full">
             <h3 className="text-gray-900 font-semibold text-[20px] mb-2">Surgeries</h3>
-            <p className="text-[64px] font-semibold text-gray-900 leading-none">01</p>
+            <p className="text-[64px] font-semibold text-gray-900 leading-none">{surgeryCount}</p>
           </button>
         </div>
 
@@ -141,28 +258,47 @@ const Dashboard = () => {
                 </tr>
               </thead>
               <tbody>
-                {wardPatients.map((patient) => (
-                  <tr
-                    key={patient.id}
-                    className="text-[13px] text-gray-600 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors"
-                  >
-                    <td className="py-4 px-6 font-medium text-gray-800">{patient.id}</td>
-                    <td className="py-4 px-6">{patient.name}</td>
-                    <td className="py-4 px-6">ICU</td>
-                    <td className="py-4 px-6">{patient.bedNumber}</td>
-                    <td className="py-4 px-6">{patient.department}</td>
-                    <td className="py-4 px-6">{patient.admitted}</td>
-                    <td className="py-4 px-6 flex justify-center items-center">
-                      <button
-                        onClick={() => navigate(`/patients/${patient.id}`)}
-                        className="text-[#53B4E4] hover:text-[#53B4E4] transition-colors p-1 outline-none"
-                        title="View Patient Details"
-                      >
-                        <Eye size={20} strokeWidth={2.5} />
-                      </button>
-                    </td>
+                {loadingPatients ? (
+                  <tr>
+                    <td colSpan="7" className="text-center py-12 text-gray-400 italic">Loading emergency patients...</td>
                   </tr>
-                ))}
+                ) : patientsError ? (
+                  <tr>
+                    <td colSpan="7" className="text-center py-12 text-[#D84B4B] italic">{patientsError}</td>
+                  </tr>
+                ) : wardPatients.length === 0 ? (
+                  <tr>
+                    <td colSpan="7" className="text-center py-12 text-gray-400 italic">No emergency patients yet.</td>
+                  </tr>
+                ) : (
+                  wardPatients.map((patient) => (
+                    <tr
+                      key={patient.id}
+                      className="text-[13px] text-gray-600 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors"
+                    >
+                      <td className="py-4 px-6 font-medium text-gray-800">{patient.patientCode}</td>
+                      <td className="py-4 px-6">{patient.name}</td>
+                      <td className="py-4 px-6">ICU</td>
+                      <td className="py-4 px-6">{patient.bedNumber}</td>
+                      <td className="py-4 px-6">{patient.department}</td>
+                      <td className="py-4 px-6">{patient.admittedOnLabel}</td>
+                      <td className="py-4 px-6 flex justify-center items-center">
+                        <button
+                          onClick={() => navigate(`/patients/${patient.id}`, {
+                            state: {
+                              fromLabel: 'Dashboard',
+                              fromPath: '/dashboard'
+                            }
+                          })}
+                          className="text-[#53B4E4] hover:text-[#53B4E4] transition-colors p-1 outline-none"
+                          title="View Patient Details"
+                        >
+                          <Eye size={20} strokeWidth={2.5} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>

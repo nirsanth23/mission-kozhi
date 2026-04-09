@@ -1,22 +1,14 @@
-import React, { useRef, useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { Image as ImageIcon, Paperclip } from 'lucide-react';
-import { patientData } from '../data/patients';
+import { getDoctorPatient } from '../api/patientsApi';
 
-// ================= MOCK SERVER DATA =================
-const MOCK_SPECIALISTS = [
-  "Dr. Sarah Jenkins - Cardiology",
-  "Dr. Mark Robinson - Neurology",
-  "Dr. Emily Chen - Pediatrics",
-  "Dr. Alan Turing - Orthopedics",
-  "Dr. Jane Doe - General Surgery",
-  "Dr. Robert Smith - Dermatology",
-  "Dr. Lisa Cuddy - Endocrinology"
-];
+const MOCK_SPECIALISTS = [];
 
 const AddNotes = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   
   // ================= STATES =================
   const [noteText, setNoteText] = useState('');
@@ -31,13 +23,36 @@ const AddNotes = () => {
   const [showReferSuccessPopup, setShowReferSuccessPopup] = useState(false);
   const [showReferErrorPopup, setShowReferErrorPopup] = useState(false);
   const [referErrorMessage, setReferErrorMessage] = useState('');
+  const [patient, setPatient] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  const breadcrumbLabel = location.state?.fromLabel || 'Patients';
+  const breadcrumbPath = location.state?.fromPath || '/patients';
+  const breadcrumbState = {
+    fromLabel: breadcrumbLabel,
+    fromPath: breadcrumbPath
+  };
   
   // ================= REFS =================
   const imageInputRef = useRef(null);
   const fileInputRef = useRef(null);
   const dropdownRef = useRef(null);
 
-  const patient = patientData.find((p) => p.id === id);
+  useEffect(() => {
+    const loadPatient = async () => {
+      try {
+        setLoading(true);
+        const data = await getDoctorPatient(id);
+        setPatient(data);
+      } catch (loadError) {
+        setPatient(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadPatient();
+  }, [id]);
 
   const filteredSpecialists = MOCK_SPECIALISTS.filter(spec => 
     spec.toLowerCase().includes(specialistName.toLowerCase())
@@ -73,11 +88,19 @@ const AddNotes = () => {
     }
   };
 
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full">
+        <h2 className="text-2xl font-bold text-gray-900 mb-4">Loading Patient...</h2>
+      </div>
+    );
+  }
+
   if (!patient) {
     return (
       <div className="flex flex-col items-center justify-center h-full">
         <h2 className="text-2xl font-bold text-gray-900 mb-4">Patient Not Found</h2>
-        <Link to="/patients" className="text-[#4DA3D4] hover:underline font-medium">Return to Patients List</Link>
+        <Link to={breadcrumbPath} className="text-[#4DA3D4] hover:underline font-medium">Return to Previous Page</Link>
       </div>
     );
   }
@@ -89,10 +112,10 @@ const AddNotes = () => {
         
         {/* ================= HEADER / BREADCRUMB ================= */}
         <h1 className="text-[24px] font-bold text-gray-900 tracking-tight flex items-center gap-2 shrink-0">
-          <Link to="/patients" className="text-gray-600 hover:text-gray-900 transition-colors">Patients</Link> 
+          <Link to={breadcrumbPath} className="text-gray-600 hover:text-gray-900 transition-colors">{breadcrumbLabel}</Link> 
           <span className="text-gray-400 text-lg">&gt;</span> 
-          <Link to={`/patients/${id}`} className="text-gray-600 hover:text-gray-900 transition-colors">
-            {patient.id}-{patient.name}
+          <Link to={`/patients/${id}`} state={breadcrumbState} className="text-gray-600 hover:text-gray-900 transition-colors">
+            {patient.patientCode}-{patient.name}
           </Link>
           <span className="text-gray-400 text-lg">&gt;</span> 
           <span>Add Notes</span>

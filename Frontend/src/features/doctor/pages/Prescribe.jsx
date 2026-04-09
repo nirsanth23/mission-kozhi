@@ -1,26 +1,35 @@
-import React, { useRef, useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { Edit3, Trash2 } from 'lucide-react';
-import { patientData } from '../data/patients';
+import { getDoctorPatient } from '../api/patientsApi';
+import { createDoctorPrescription, getDoctorMedicines } from '../api/prescriptionsApi';
+import { getDoctorProfile } from '../api/doctorProfileApi';
 
-// ================= MOCK SERVER DATA =================
-const MOCK_MEDICINES = [
-  "D01 - Paracetamol",
-  "D08 - Citrizine",
-  "D12 - Amoxicillin",
-  "D15 - Ibuprofen",
-  "D19 - Metformin",
-  "D22 - Omeprazole",
-  "D30 - Atorvastatin"
-];
+const buildFlowRequestId = () => {
+  if (typeof globalThis.crypto?.randomUUID === 'function') {
+    return globalThis.crypto.randomUUID();
+  }
+
+  return `rx-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+};
 
 const Prescribe = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const patient = patientData.find((p) => p.id === id);
+  const location = useLocation();
+  const [patient, setPatient] = useState(null);
+  const [loadingPatient, setLoadingPatient] = useState(true);
+  const [doctor, setDoctor] = useState(null);
+  const [loadingDoctor, setLoadingDoctor] = useState(true);
+  const [availableMedicines, setAvailableMedicines] = useState([]);
+  const [loadingMedicines, setLoadingMedicines] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isFlowSubmitted, setIsFlowSubmitted] = useState(false);
+  const [flowRequestId] = useState(() => buildFlowRequestId());
 
   // Form States
   const [medicine, setMedicine] = useState('');
+  const [selectedMedicine, setSelectedMedicine] = useState(null);
   const [quantity, setQuantity] = useState('');
   const [mealTime, setMealTime] = useState('After Meals');
   const [morning, setMorning] = useState('0');
@@ -33,24 +42,106 @@ const Prescribe = () => {
   const dropdownRef = useRef(null);
 
   // List of added medicines
-  const [prescriptions, setPrescriptions] = useState([
-    { id: 'D01', name: 'Paracetamol', quantity: '20 Tablets', time: 'Before Meals', schedule: 'Morning 1, Afternoon 1, Night 1' },
-    { id: 'D08', name: 'Citrizine', quantity: '14 Tablets', time: 'After Meals', schedule: 'Morning 1, Afternoon 0, Night 1' }
-  ]);
+  const [prescriptions, setPrescriptions] = useState([]);
 
   // Modal States
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
+  const breadcrumbLabel = location.state?.fromLabel || 'Patients';
+  const breadcrumbPath = location.state?.fromPath || '/patients';
+  const breadcrumbState = {
+    fromLabel: breadcrumbLabel,
+    fromPath: breadcrumbPath
+  };
+
+  useEffect(() => {
+    const loadPatient = async () => {
+      try {
+        setLoadingPatient(true);
+        const data = await getDoctorPatient(id);
+        setPatient(data);
+      } catch (loadError) {
+        setPatient(null);
+      } finally {
+        setLoadingPatient(false);
+      }
+    };
+
+    loadPatient();
+  }, [id]);
+
+  useEffect(() => {
+    const loadMedicines = async () => {
+      try {
+        setLoadingMedicines(true);
+        const data = await getDoctorMedicines();
+        setAvailableMedicines(Array.isArray(data) ? data : []);
+      } catch (loadError) {
+        setAvailableMedicines([]);
+      } finally {
+        setLoadingMedicines(false);
+      }
+    };
+
+    loadMedicines();
+  }, []);
+
+  useEffect(() => {
+    const loadDoctor = async () => {
+      try {
+        setLoadingDoctor(true);
+        const data = await getDoctorProfile();
+        setDoctor(data);
+      } catch (loadError) {
+        setDoctor(null);
+      } finally {
+        setLoadingDoctor(false);
+      }
+    };
+
+    loadDoctor();
+  }, []);
+
   // Filter medicines
-  const filteredMedicines = MOCK_MEDICINES.filter(med => 
-    med.toLowerCase().includes(medicine.toLowerCase())
+  const filteredMedicines = availableMedicines.filter((med) => {
+    const query = medicine.toLowerCase().trim();
+    if (!query) {
+      return true;
+    }
+
+    return med.code.toLowerCase().includes(query) || med.name.toLowerCase().includes(query);
+  }).map((med) => ({
+    ...med,
+    label: `${med.code} - ${med.name}`
+  }));
+
+  const resetForm = () => {
+    setMedicine('');
+    setSelectedMedicine(null);
+    setIsMedicineSelected(false);
+    setQuantity('');
+    setMorning('0');
+    setAfternoon('0');
+    setNight('0');
+  };
+
+  const normalizeDose = (dose) => {
+    if (!dose || !String(dose).trim()) {
+      return '0';
+    }
+
+    return String(dose).trim();
+  };
+
+  const buildScheduleText = (morningDose, afternoonDose, nightDose) => (
+    `Morning ${morningDose}, Afternoon ${afternoonDose}, Night ${nightDose}`
   );
 
   const handleAdd = () => {
     // 1. Validate Medicine Selection
-    if (!isMedicineSelected) {
+    if (!isMedicineSelected || !selectedMedicine) {
       if (medicine.trim() === '') {
         setErrorMessage("Please search and select a valid medicine.");
       } else {
@@ -67,41 +158,85 @@ const Prescribe = () => {
       return;
     }
 
-    // Split "D19 - Metformin" into ID and Name for the table
-    const [medId, ...medNameParts] = medicine.split(' - ');
-    const medName = medNameParts.join(' - ');
+    const morningDose = normalizeDose(morning);
+    const afternoonDose = normalizeDose(afternoon);
+    const nightDose = normalizeDose(night);
 
     const newMed = {
-      id: medId,
-      name: medName,
-      quantity: `${quantity} Tablets`,
-      time: mealTime,
-      schedule: `Morning ${morning}, Afternoon ${afternoon}, Night ${night}`
+      medicineCode: selectedMedicine.code,
+      medicineName: selectedMedicine.name,
+      quantity: `${quantity.trim()} ${selectedMedicine.unit || 'Tablets'}`,
+      mealTime,
+      morningDose,
+      afternoonDose,
+      nightDose,
+      schedule: buildScheduleText(morningDose, afternoonDose, nightDose)
     };
 
     setPrescriptions([...prescriptions, newMed]);
-    
-    // Clear form
-    setMedicine('');
-    setIsMedicineSelected(false);
-    setQuantity('');
-    setMorning('0');
-    setAfternoon('0');
-    setNight('0');
+    resetForm();
   };
 
   const handleDelete = (indexToRemove) => {
     setPrescriptions(prescriptions.filter((_, index) => index !== indexToRemove));
   };
 
-  const handleSend = () => {
+  const handleSend = async () => {
+    if (isSubmitting) {
+      return;
+    }
+
+    if (isFlowSubmitted) {
+      setErrorMessage('This prescription was already submitted. Start a new prescribe flow to send another one.');
+      setShowErrorModal(true);
+      return;
+    }
+
+    if (!doctor) {
+      setErrorMessage("Unable to load doctor profile. Please refresh and try again.");
+      setShowErrorModal(true);
+      return;
+    }
+
     if (prescriptions.length === 0) {
       setErrorMessage("Please add at least one medicine to the prescription list before sending.");
       setShowErrorModal(true);
-    } else {
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      await createDoctorPrescription({
+        clientRequestId: flowRequestId,
+        doctorCode: doctor.doctorCode,
+        patientCode: patient.patientCode,
+        patientName: patient.name,
+        doctorName: doctor.fullName,
+        items: prescriptions.map((item) => ({
+          medicineCode: item.medicineCode,
+          medicineName: item.medicineName,
+          quantity: item.quantity,
+          mealTime: item.mealTime,
+          morningDose: item.morningDose,
+          afternoonDose: item.afternoonDose,
+          nightDose: item.nightDose
+        }))
+      });
+
+      setIsFlowSubmitted(true);
       setShowSuccessModal(true);
+    } catch (sendError) {
+      const apiMessage = sendError?.response?.data?.message;
+      setErrorMessage(apiMessage || 'Failed to send prescription to pharmacist. Please try again.');
+      setShowErrorModal(true);
+    } finally {
+      setIsSubmitting(false);
     }
   };
+
+  if (loadingPatient) {
+    return <div className="text-gray-500">Loading patient...</div>;
+  }
 
   if (!patient) return <div>Patient not found</div>;
 
@@ -110,9 +245,9 @@ const Prescribe = () => {
       <div className="flex flex-col gap-6 h-full">
         {/* HEADER */}
         <h1 className="text-[24px] font-bold text-gray-900 tracking-tight flex items-center gap-2 shrink-0">
-          <Link to="/patients" className="text-gray-600 hover:text-gray-900 transition-colors">Patients</Link> 
+          <Link to={breadcrumbPath} className="text-gray-600 hover:text-gray-900 transition-colors">{breadcrumbLabel}</Link> 
           <span className="text-gray-400 text-lg">&gt;</span> 
-          <Link to={`/patients/${id}`} className="text-gray-600 hover:text-gray-900 transition-colors">{patient.id}-{patient.name}</Link>
+          <Link to={`/patients/${id}`} state={breadcrumbState} className="text-gray-600 hover:text-gray-900 transition-colors">{patient.patientCode}-{patient.name}</Link>
           <span className="text-gray-400 text-lg">&gt;</span> 
           <span>Prescribe</span>
         </h1>
@@ -132,6 +267,7 @@ const Prescribe = () => {
                   value={medicine} 
                   onChange={(e) => {
                     setMedicine(e.target.value);
+                    setSelectedMedicine(null);
                     setIsMedicineSelected(false);
                     setShowDropdown(true);
                   }} 
@@ -149,17 +285,20 @@ const Prescribe = () => {
                           key={index}
                           onMouseDown={(e) => {
                             e.preventDefault(); 
-                            setMedicine(med);
+                            setMedicine(med.label);
+                            setSelectedMedicine(med);
                             setIsMedicineSelected(true); 
                             setShowDropdown(false);
                           }}
                           className="px-4 py-2 text-[13px] text-gray-700 hover:bg-gray-50 hover:text-[#4DA3D4] cursor-pointer transition-colors"
                         >
-                          {med}
+                          {med.label}
                         </li>
                       ))
                     ) : (
-                      <li className="px-4 py-2 text-[13px] text-gray-400 italic">No medicine found</li>
+                      <li className="px-4 py-2 text-[13px] text-gray-400 italic">
+                        {loadingMedicines ? 'Loading medicines...' : 'No medicine found'}
+                      </li>
                     )}
                   </ul>
                 )}
@@ -225,10 +364,10 @@ const Prescribe = () => {
               <tbody>
                 {prescriptions.map((med, index) => (
                   <tr key={index} className="text-[13px] text-gray-600 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors">
-                    <td className="py-4 px-6 font-medium text-gray-800">{med.id}</td>
-                    <td className="py-4 px-6">{med.name}</td>
+                    <td className="py-4 px-6 font-medium text-gray-800">{med.medicineCode}</td>
+                    <td className="py-4 px-6">{med.medicineName}</td>
                     <td className="py-4 px-6">{med.quantity}</td>
-                    <td className="py-4 px-6">{med.time}</td>
+                    <td className="py-4 px-6">{med.mealTime}</td>
                     <td className="py-4 px-6">{med.schedule}</td>
                     <td className="py-4 px-6 flex justify-center gap-3">
                       <button className="text-[#4DA3D4] hover:text-blue-600 transition-colors"><Edit3 size={16} strokeWidth={2.5}/></button>
@@ -244,8 +383,12 @@ const Prescribe = () => {
           </div>
           
           <div className="flex justify-end pt-4 mt-2 border-t border-gray-50 shrink-0">
-            <button onClick={handleSend} className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white px-12 py-2.5 rounded-lg font-bold text-[14px] transition-colors shadow-sm outline-none">
-              Send
+            <button
+              onClick={handleSend}
+              disabled={isSubmitting || isFlowSubmitted}
+              className="bg-[#53B4E4] hover:bg-[#53B4E4] disabled:bg-[#9fcde4] disabled:cursor-not-allowed text-white px-12 py-2.5 rounded-lg font-bold text-[14px] transition-colors shadow-sm outline-none"
+            >
+              {isSubmitting ? 'Sending...' : 'Prescribe'}
             </button>
           </div>
         </div>
@@ -257,7 +400,7 @@ const Prescribe = () => {
           <div className="bg-white rounded-[2rem] shadow-2xl flex flex-col items-center justify-center w-[450px] py-12 px-8 transform transition-all animate-in fade-in zoom-in duration-200">
             <h2 className="text-[#00C853] text-[32px] font-extrabold tracking-tight mb-2">Success!</h2>
             <p className="text-gray-500 text-[15px] mb-8 text-center leading-tight">Prescription sent to<br/>the pharmacy successfully</p>
-            <button onClick={() => { setShowSuccessModal(false); setPrescriptions([]); navigate(`/patients/${id}`); }} className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white w-[200px] py-3 rounded-xl font-bold text-[15px] transition-colors shadow-sm outline-none">
+            <button onClick={() => { setShowSuccessModal(false); setPrescriptions([]); resetForm(); navigate(`/patients/${id}`, { state: breadcrumbState }); }} className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white w-[200px] py-3 rounded-xl font-bold text-[15px] transition-colors shadow-sm outline-none">
               Done
             </button>
           </div>

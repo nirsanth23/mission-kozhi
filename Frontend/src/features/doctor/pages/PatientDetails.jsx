@@ -1,7 +1,7 @@
-import React from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { Download } from 'lucide-react';
-import { patientData } from '../data/patients';
+import { getDoctorPatient } from '../api/patientsApi';
 
 const PatientDetails = () => {
   // Grab the dynamic ID from the URL
@@ -9,9 +9,34 @@ const PatientDetails = () => {
   
   // Initialize the navigate function from React Router
   const navigate = useNavigate();
+  const location = useLocation();
 
-  // Find the exact patient in our shared data array
- const patient = patientData.find((p) => String(p.id) === String(id));
+  const [patient, setPatient] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const loadPatient = async () => {
+      try {
+        setLoading(true);
+        const data = await getDoctorPatient(id);
+        setPatient(data);
+      } catch (loadError) {
+        setPatient(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadPatient();
+  }, [id]);
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full">
+        <h2 className="text-2xl font-bold text-gray-900 mb-4">Loading Patient...</h2>
+      </div>
+    );
+  }
 
   // Fallback UI in case someone types a wrong ID in the URL
   if (!patient) {
@@ -23,20 +48,27 @@ const PatientDetails = () => {
     );
   }
 
+  const breadcrumbLabel = location.state?.fromLabel || 'Patients';
+  const breadcrumbPath = location.state?.fromPath || '/patients';
+  const breadcrumbState = {
+    fromLabel: breadcrumbLabel,
+    fromPath: breadcrumbPath
+  };
+
   return (
     <div className="flex flex-col gap-8 pb-10">
       
       {/* ================= HEADER ================= */}
       <div className="flex justify-between items-center">
         <h1 className="text-[24px] font-bold text-gray-900 tracking-tight">
-          <Link to="/patients" className="text-gray-600 hover:text-gray-900 transition-colors">Patients</Link> 
+          <Link to={breadcrumbPath} className="text-gray-600 hover:text-gray-900 transition-colors">{breadcrumbLabel}</Link> 
           <span className="mx-2 text-gray-400">&gt;</span> 
-          {patient.id}-{patient.name}
+          {patient.patientCode}-{patient.name}
         </h1>
         <div className="flex gap-4">
           {/* UPDATED: Request Test Button Navigation */}
           <button 
-            onClick={() => navigate(`/patients/${patient.id}/request-test`)}
+            onClick={() => navigate(`/patients/${patient.id}/request-test`, { state: breadcrumbState })}
             className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white px-6 py-2 rounded-lg font-bold text-[13px] transition-colors shadow-sm outline-none"
           >
             Request Test
@@ -44,7 +76,7 @@ const PatientDetails = () => {
           
           {/* UPDATED: Prescribe Button Navigation */}
           <button 
-            onClick={() => navigate(`/patients/${patient.id}/prescribe`)}
+            onClick={() => navigate(`/patients/${patient.id}/prescribe`, { state: breadcrumbState })}
             className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white px-6 py-2 rounded-lg font-bold text-[13px] transition-colors shadow-sm outline-none"
           >
             Prescribe
@@ -59,7 +91,7 @@ const PatientDetails = () => {
         <div className="flex flex-col items-center justify-center pr-8 md:border-r border-gray-200 shrink-0">
           <div className="w-[120px] h-[120px] rounded-full overflow-hidden bg-gray-200 mb-4 shadow-sm">
             <img 
-              src={`https://randomuser.me/api/portraits/${patient.sex === 'Male' ? 'men' : 'women'}/${patient.id.replace(/\D/g, '') % 90}.jpg`} 
+              src={`https://randomuser.me/api/portraits/${patient.sex === 'Male' ? 'men' : 'women'}/${String(patient.id).replace(/\D/g, '') % 90}.jpg`} 
               alt="Patient" 
               className="w-full h-full object-cover"
             />
@@ -107,7 +139,7 @@ const PatientDetails = () => {
           
           <div className="flex justify-end mt-6">
             <button 
-              onClick={() => navigate(`/patients/${patient.id}/add-notes`)}
+              onClick={() => navigate(`/patients/${patient.id}/add-notes`, { state: breadcrumbState })}
               className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white px-6 py-2 rounded-lg font-bold text-[13px] transition-colors shadow-sm outline-none"
             >
               Add Notes

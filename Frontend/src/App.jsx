@@ -1,5 +1,5 @@
 import React from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import Login from "./features/auth/pages/Login";
 
 // Feature routes
@@ -31,6 +31,29 @@ import ProfileSettings from "./features/pharmacist/pages/ProfileSettings.jsx";
 import EditGroup from "./features/pharmacist/pages/EditGroup.jsx";
 import AddMedicineStock from "./features/pharmacist/pages/AddMedicineStock.jsx";
 
+function LegacyDoctorRedirect({ to }) {
+  const location = useLocation();
+  return (
+    <Navigate
+      to={`${to}${location.search || ""}${location.hash || ""}`}
+      state={location.state}
+      replace
+    />
+  );
+}
+
+function LegacyDoctorPatientRedirect({ suffix = "" }) {
+  const location = useLocation();
+  const { id } = useParams();
+  return (
+    <Navigate
+      to={`/doctor/patients/${id}${suffix}${location.search || ""}${location.hash || ""}`}
+      state={location.state}
+      replace
+    />
+  );
+}
+
 function App() {
   return (
     <Routes>
@@ -46,6 +69,19 @@ function App() {
       {NurseRoutes()}
       <Route path="/doctor/*" element={<DoctorRoutes />} />
       <Route path="/receptionist/*" element={<ReceptionistLayout />} />
+
+      {/* Legacy Doctor Paths */}
+      <Route path="/dashboard" element={<LegacyDoctorRedirect to="/doctor" />} />
+      <Route path="/appointments" element={<LegacyDoctorRedirect to="/doctor/appointments" />} />
+      <Route path="/patients" element={<LegacyDoctorRedirect to="/doctor/patients" />} />
+      <Route path="/reports" element={<LegacyDoctorRedirect to="/doctor/reports" />} />
+      <Route path="/ward" element={<LegacyDoctorRedirect to="/doctor/ward" />} />
+      <Route path="/settings" element={<LegacyDoctorRedirect to="/doctor/settings" />} />
+      <Route path="/notifications" element={<LegacyDoctorRedirect to="/doctor/notifications" />} />
+      <Route path="/patients/:id" element={<LegacyDoctorPatientRedirect />} />
+      <Route path="/patients/:id/add-notes" element={<LegacyDoctorPatientRedirect suffix="/add-notes" />} />
+      <Route path="/patients/:id/prescribe" element={<LegacyDoctorPatientRedirect suffix="/prescribe" />} />
+      <Route path="/patients/:id/request-test" element={<LegacyDoctorPatientRedirect suffix="/request-test" />} />
 
       {/* Pharmacist Routes */}
       <Route element={<MainLayout />}>

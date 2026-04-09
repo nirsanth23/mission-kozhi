@@ -1,0 +1,94 @@
+import axios from 'axios';
+
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+const API_PATH = '/api/doctor/patients';
+
+const API_BASE_CANDIDATES = [
+  API_BASE_URL,
+  'http://localhost:8082',
+  'http://localhost:8081',
+  'http://localhost:8080',
+  ''
+].filter((value, index, array) => value !== undefined && value !== null && array.indexOf(value) === index);
+
+const formatDisplayDate = (value) => {
+  if (!value) {
+    return '-';
+  }
+
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return value;
+  }
+
+  return parsed.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  });
+};
+
+const mapDoctorPatient = (patient) => {
+  const numericId = patient?.id ?? 0;
+
+  return {
+    id: numericId,
+    patientCode: patient?.patientCode || `P${String(numericId).padStart(3, '0')}`,
+    name: patient?.name || '-',
+    fullName: patient?.name || '-',
+    nic: patient?.nic || '-',
+    mobileNumber: patient?.mobileNumber || '-',
+    dateOfBirth: patient?.dateOfBirth || null,
+    admittedOn: patient?.admittedOn || null,
+    dobLabel: formatDisplayDate(patient?.dateOfBirth),
+    admittedOnLabel: formatDisplayDate(patient?.admittedOn),
+    email: '-',
+    sex: '-',
+    age: '-',
+    blood: '-',
+    status: 'Active',
+    department: 'General',
+    registeredDate: formatDisplayDate(patient?.admittedOn),
+    appointments: Number.isFinite(patient?.appointments) ? patient.appointments : 0,
+    bedNumber: '-'
+  };
+};
+
+const buildUrl = (base, path) => `${base}${path}`;
+
+const isRetryableApiError = (error) => {
+  const status = error?.response?.status;
+
+  if (!status) {
+    return true;
+  }
+
+  return status === 404 || (status >= 500 && status <= 599);
+};
+
+const requestDoctorApi = async (path) => {
+  let lastError;
+
+  for (const baseUrl of API_BASE_CANDIDATES) {
+    try {
+      return await axios.get(buildUrl(baseUrl, path), { timeout: 5000 });
+    } catch (error) {
+      lastError = error;
+      if (!isRetryableApiError(error)) {
+        throw error;
+      }
+    }
+  }
+
+  throw lastError || new Error('Unable to connect to doctor patient API');
+};
+
+export const getDoctorPatients = async () => {
+  const response = await requestDoctorApi(API_PATH);
+  return Array.isArray(response.data) ? response.data.map(mapDoctorPatient) : [];
+};
+
+export const getDoctorPatient = async (id) => {
+  const response = await requestDoctorApi(`${API_PATH}/${id}`);
+  return mapDoctorPatient(response.data);
+};
