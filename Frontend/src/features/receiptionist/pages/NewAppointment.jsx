@@ -104,12 +104,21 @@ export default function NewAppointment() {
         "Dr. Nirmal": 1200,
       };
 
-      const HOSPITAL_FEE = 1000;
+      const HOSPITAL_FEE = 500;
       const doctorFee = DOCTOR_FEES[form.doctorName] || 1500; 
       const totalAmount = doctorFee + HOSPITAL_FEE;
 
-      const existingFees = JSON.parse(localStorage.getItem("general_fee_rows") || "[]");
-      const nextNumber = existingFees.length + 1;
+      let nextNumber = 100;
+      try {
+        const feesResponse = await fetch("http://localhost:8080/api/generalfee");
+        if (feesResponse.ok) {
+          const feesData = await feesResponse.json();
+          nextNumber = feesData.length + 1;
+        }
+      } catch (e) {
+        console.error("Failed to fetch general fee count");
+      }
+      
       const invoiceId = `INV${String(nextNumber).padStart(2, "0")}`;
 
       const paymentStatus = form.bookingVia === "Walk-in" ? "Paid" : "Pending";
@@ -134,7 +143,15 @@ export default function NewAppointment() {
         status: paymentStatus,
       };
 
-      localStorage.setItem("general_fee_rows", JSON.stringify([feeRow, ...existingFees]));
+      try {
+        await fetch("http://localhost:8080/api/generalfee", {
+           method: "POST",
+           headers: { "Content-Type": "application/json" },
+           body: JSON.stringify(feeRow),
+        });
+      } catch (err) {
+        console.error("Failed to save general fee row:", err);
+      }
 
       navigate("/receptionist/appointments");
     } catch (error) {

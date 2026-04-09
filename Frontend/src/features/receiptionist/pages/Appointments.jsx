@@ -342,18 +342,18 @@ export default function Appointments() {
       })
     );
 
-    // Update general fee status based on arrival checkbox
-    const feeRows = JSON.parse(localStorage.getItem("general_fee_rows") || "[]");
-    const updatedFees = feeRows.map((fee) => {
-      if (
-        normalizePatientId(fee.patientId) === normalizePatientId(row.id) &&
-        fee.date === row.date
-      ) {
-        return { ...fee, status: newArrivedStatus ? "Paid" : "Pending" };
-      }
-      return fee;
-    });
-    localStorage.setItem("general_fee_rows", JSON.stringify(updatedFees));
+    // Update general fee status based on arrival checkbox via API
+    try {
+      const statusPayload = newArrivedStatus ? "Paid" : "Pending";
+      const normalizedPatientId = normalizePatientId(row.id);
+      await fetch(`http://localhost:8080/api/generalfee/status/${normalizedPatientId}/${row.date}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(statusPayload),
+      });
+    } catch (err) {
+      console.error("Failed to update general fee status:", err);
+    }
   };
 
   // confirm + delete from UI + localStorage

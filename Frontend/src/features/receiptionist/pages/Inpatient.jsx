@@ -335,10 +335,7 @@ export default function Inpatient() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const [rows, setRows] = useState(() => {
-    const saved = JSON.parse(localStorage.getItem("inpatients") || "[]");
-    return mergeRows(saved, ROWS);
-  });
+  const [rows, setRows] = useState([]);
 
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -383,16 +380,41 @@ export default function Inpatient() {
 
   const pageSize = 10;
 
-  // Reload when coming back from NewInpatient
+  // Reload when coming back from NewInpatient or mount
   useEffect(() => {
-    const saved = JSON.parse(localStorage.getItem("inpatients") || "[]");
-    const nextRows = mergeRows(saved, ROWS);
-    const frameId = window.requestAnimationFrame(() => {
-      setRows(nextRows);
-    });
-
-    return () => window.cancelAnimationFrame(frameId);
+    fetchInpatients();
   }, [location.state?.refresh]);
+
+  const fetchInpatients = async () => {
+    try {
+      const response = await fetch("http://localhost:8080/api/inpatient");
+      if (!response.ok) throw new Error("Failed to fetch");
+      const data = await response.json();
+      
+      const mappedDBRows = data.map(dbRow => {
+        // Find match in static ROWS to preserve the fee properties
+        const match = ROWS.find(r => 
+          r.id === dbRow.patientId && 
+          r.ward === dbRow.ward && 
+          r.room === dbRow.room
+        );
+
+        return {
+          ...match, // Includes roomFee, doctorDetails, nursingDetails, labServices
+          ...dbRow,
+          uid: dbRow.id,
+          id: dbRow.patientId,
+          name: dbRow.patientName,
+        };
+      });
+      
+      setRows(mappedDBRows);
+    } catch (err) {
+      console.error("Error fetching inpatients:", err);
+      // Fallback
+      setRows([]);
+    }
+  };
 
   // Wards list
   const WARDS = useMemo(() => {
@@ -447,10 +469,34 @@ export default function Inpatient() {
     setEditForm((prev) => ({ ...prev, [field]: value }));
   };
 
-  const saveEdit = () => {
+  const saveEdit = async () => {
     if (!editForm.diagnosis || !editForm.ward || !editForm.room || !editForm.admissionDate) {
       alert("Please fill all required fields.");
       return;
+    }
+
+    if (editingRow.uid && typeof editingRow.uid === 'number') {
+      try {
+        const payload = {
+          patientId: editingRow.id,
+          patientName: editingRow.name,
+          diagnosis: editForm.diagnosis,
+          ward: editForm.ward,
+          room: editForm.room,
+          admissionDate: editForm.admissionDate,
+          dischargeDate: editForm.dischargeDate || null,
+        };
+        const response = await fetch(`http://localhost:8080/api/inpatient/${editingRow.uid}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!response.ok) throw new Error("Failed to update");
+      } catch (err) {
+        console.error(err);
+        alert("Failed to update record in DB.");
+        return;
+      }
     }
 
     const updatedRow = {
@@ -475,27 +521,26 @@ export default function Inpatient() {
       )
     );
 
-    // Update localStorage
-    const saved = JSON.parse(localStorage.getItem("inpatients") || "[]");
-    const updated = saved.map((r) =>
-      (r.uid && r.uid === editingRow.uid) ||
-      (!r.uid &&
-        r.id === editingRow.id &&
-        r.admissionDate === editingRow.admissionDate &&
-        r.ward === editingRow.ward &&
-        r.room === editingRow.room)
-        ? updatedRow
-        : r
-    );
-    localStorage.setItem("inpatients", JSON.stringify(updated));
-
     setEditingRow(null);
   };
 
-  // Delete from UI + localStorage (saved rows only)
-  const onDelete = (row) => {
+  // Delete from UI + backend 
+  const onDelete = async (row) => {
     const ok = window.confirm("Do you want to delete this inpatient record?");
     if (!ok) return;
+
+    if (row.uid && typeof row.uid === 'number') {
+      try {
+        const response = await fetch(`http://localhost:8080/api/inpatient/${row.uid}`, {
+          method: "DELETE",
+        });
+        if (!response.ok) throw new Error("Failed to delete");
+      } catch (err) {
+        console.error(err);
+        alert("Failed to delete record from DB.");
+        return;
+      }
+    }
 
     setRows((prev) =>
       prev.filter(
@@ -511,21 +556,6 @@ export default function Inpatient() {
           )
       )
     );
-
-    const saved = JSON.parse(localStorage.getItem("inpatients") || "[]");
-    const updated = saved.filter(
-      (x) =>
-        !(
-          (row.uid && x.uid === row.uid) ||
-          (!row.uid &&
-            x.id === row.id &&
-            x.admissionDate === row.admissionDate &&
-            x.dischargeDate === row.dischargeDate &&
-            x.ward === row.ward &&
-            x.room === row.room)
-        )
-    );
-    localStorage.setItem("inpatients", JSON.stringify(updated));
   };
 
   const clearAll = () => {

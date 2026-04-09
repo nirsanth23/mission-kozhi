@@ -161,33 +161,24 @@ function normalizeRows(items) {
 }
 
 export default function GeneralFee() {
-  // Load from localStorage first; fallback to INITIAL_ROWS
-  const [rows, setRows] = useState(() => {
+  const [rows, setRows] = useState([]);
+
+  const fetchFees = async () => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? normalizeRows(JSON.parse(saved)) : normalizeRows(INITIAL_ROWS);
-    } catch {
-      return normalizeRows(INITIAL_ROWS);
+      const response = await fetch("http://localhost:8080/api/generalfee");
+      if (response.ok) {
+        const data = await response.json();
+        // Display newly added rows at the top
+        setRows(normalizeRows(data).reverse());
+      }
+    } catch (err) {
+      console.error("Failed to fetch general fees", err);
     }
-  });
+  };
 
-  // Ensure old in-memory data is normalized after hot reload as well.
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setRows((prev) => normalizeRows(prev));
-    }, 0);
-
-    return () => clearTimeout(timer);
+    fetchFees();
   }, []);
-
-  // Persist to localStorage on any change
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(rows));
-    } catch {
-      // Ignore storage write errors (private mode/quota exceeded).
-    }
-  }, [rows]);
 
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -274,7 +265,7 @@ export default function GeneralFee() {
     setEditForm((prev) => ({ ...prev, [field]: value }));
   };
 
-  const saveEdit = () => {
+  const saveEdit = async () => {
     if (!editForm.status) {
       alert("Please select a status.");
       return;
@@ -286,23 +277,44 @@ export default function GeneralFee() {
       totalAmount: Number(editForm.totalAmount) || 0,
     };
 
-    setRows((prev) =>
-      prev.map((r) => (r.invoiceId === editingRow.invoiceId ? updatedRow : r))
-    );
+    try {
+      const response = await fetch(`http://localhost:8080/api/generalfee/${editingRow.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updatedRow),
+      });
+
+      if (response.ok) {
+        const saved = await response.json();
+        setRows((prev) =>
+          prev.map((r) => (r.invoiceId === saved.invoiceId ? normalizeRows([saved])[0] : r))
+        );
+      }
+    } catch (err) {
+      console.error("Failed to update general fee:", err);
+    }
 
     setEditingRow(null);
   };
 
-  const onDelete = (row) => {
+  const onDelete = async (row) => {
     const ok = window.confirm(
       `Are you sure you want to delete invoice ${row.invoiceId}?`
     );
     if (!ok) return;
 
-    setRows((prev) => prev.filter((r) => r.invoiceId !== row.invoiceId));
+    try {
+      const response = await fetch(`http://localhost:8080/api/generalfee/${row.invoiceId}`, {
+        method: "DELETE",
+      });
 
-    // if deleting last item on a page, adjust page safely
-    setPage((p) => Math.max(1, p - (pagedRows.length === 1 ? 1 : 0)));
+      if (response.ok) {
+        setRows((prev) => prev.filter((r) => r.invoiceId !== row.invoiceId));
+        setPage((p) => Math.max(1, p - (pagedRows.length === 1 ? 1 : 0)));
+      }
+    } catch (err) {
+      console.error("Failed to delete general fee:", err);
+    }
   };
 
   const clearAll = () => {
