@@ -206,7 +206,7 @@ const Dashboard = () => {
         {/* Stats Cards Area */}
         <div className="lg:col-span-2 grid grid-cols-2 gap-4">
           <button 
-            onClick={() => navigate('/patients')}
+            onClick={() => navigate('/doctor/patients')}
             className="bg-white rounded-[2rem] p-5 flex flex-col items-center justify-center shadow-[4px_0_20px_rgba(0,0,0,0.05)] h-36 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 outline-none w-full">
             <h3 className="text-gray-900 font-semibold text-[20px] mb-2">Today's Patients</h3>
             <p className="text-[64px] font-semibold text-gray-900 leading-none">{totalPatients}</p>
@@ -214,7 +214,7 @@ const Dashboard = () => {
           </button>
 
           <button 
-            onClick={() => navigate('/ward')}
+            onClick={() => navigate('/doctor/ward')}
             className="bg-white rounded-[2rem] p-5 flex flex-col items-center justify-center shadow-[4px_0_20px_rgba(0,0,0,0.05)] h-36 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 outline-none w-full">
             <h3 className="text-gray-900 font-semibold text-[20px] mb-2">Ward Number</h3>
             <p className="text-[64px] font-semibold text-gray-900 leading-none">{wardNumber}</p>
@@ -222,7 +222,7 @@ const Dashboard = () => {
           </button>
 
           <button 
-            onClick={() => navigate('/appointments')}
+            onClick={() => navigate('/doctor/appointments')}
             className="bg-white rounded-[2rem] p-5 flex flex-col items-center justify-center shadow-[4px_0_20px_rgba(0,0,0,0.05)] h-36 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 outline-none w-full">
             <h3 className="text-gray-900 font-semibold text-[20px] mb-2">Appointments</h3>
             <p className="text-[64px] font-semibold text-gray-900 leading-none">{appointmentCount}</p>
@@ -284,10 +284,10 @@ const Dashboard = () => {
                       <td className="py-4 px-6">{patient.admittedOnLabel}</td>
                       <td className="py-4 px-6 flex justify-center items-center">
                         <button
-                          onClick={() => navigate(`/patients/${patient.id}`, {
+                          onClick={() => navigate(`/doctor/patients/${patient.id}`, {
                             state: {
                               fromLabel: 'Dashboard',
-                              fromPath: '/dashboard'
+                              fromPath: '/doctor'
                             }
                           })}
                           className="text-[#53B4E4] hover:text-[#53B4E4] transition-colors p-1 outline-none"

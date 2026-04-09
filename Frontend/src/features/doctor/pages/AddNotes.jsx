@@ -27,7 +27,7 @@ const AddNotes = () => {
   const [loading, setLoading] = useState(true);
 
   const breadcrumbLabel = location.state?.fromLabel || 'Patients';
-  const breadcrumbPath = location.state?.fromPath || '/patients';
+  const breadcrumbPath = location.state?.fromPath || '/doctor/patients';
   const breadcrumbState = {
     fromLabel: breadcrumbLabel,
     fromPath: breadcrumbPath
@@ -114,7 +114,7 @@ const AddNotes = () => {
         <h1 className="text-[24px] font-bold text-gray-900 tracking-tight flex items-center gap-2 shrink-0">
           <Link to={breadcrumbPath} className="text-gray-600 hover:text-gray-900 transition-colors">{breadcrumbLabel}</Link> 
           <span className="text-gray-400 text-lg">&gt;</span> 
-          <Link to={`/patients/${id}`} state={breadcrumbState} className="text-gray-600 hover:text-gray-900 transition-colors">
+          <Link to={`/doctor/patients/${id}`} state={breadcrumbState} className="text-gray-600 hover:text-gray-900 transition-colors">
             {patient.patientCode}-{patient.name}
           </Link>
           <span className="text-gray-400 text-lg">&gt;</span> 

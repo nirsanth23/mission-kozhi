@@ -102,10 +102,10 @@ const Appointments = () => {
 
     // 2. Redirect to the profile using the matching ID
     if (patientId) {
-      navigate(`/patients/${patientId}`, {
+      navigate(`/doctor/patients/${patientId}`, {
         state: {
           fromLabel: 'Appointments',
-          fromPath: '/appointments'
+          fromPath: '/doctor/appointments'
         }
       });
     }

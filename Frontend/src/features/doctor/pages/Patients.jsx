@@ -100,10 +100,10 @@ const Patients = () => {
                     <td className="py-4 px-6">{patient.admittedOnLabel}</td>
                     <td className="py-4 px-6 flex justify-center items-center">
                       <button 
-                        onClick={() => navigate(`/patients/${patient.id}`, {
+                        onClick={() => navigate(`/doctor/patients/${patient.id}`, {
                           state: {
                             fromLabel: 'Patients',
-                            fromPath: '/patients'
+                            fromPath: '/doctor/patients'
                           }
                         })}
                         className="text-[#53B4E4] hover:text-[#53B4E4] transition-colors p-1"

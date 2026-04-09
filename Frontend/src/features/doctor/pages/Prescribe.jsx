@@ -50,7 +50,7 @@ const Prescribe = () => {
   const [errorMessage, setErrorMessage] = useState('');
 
   const breadcrumbLabel = location.state?.fromLabel || 'Patients';
-  const breadcrumbPath = location.state?.fromPath || '/patients';
+  const breadcrumbPath = location.state?.fromPath || '/doctor/patients';
   const breadcrumbState = {
     fromLabel: breadcrumbLabel,
     fromPath: breadcrumbPath
@@ -247,7 +247,7 @@ const Prescribe = () => {
         <h1 className="text-[24px] font-bold text-gray-900 tracking-tight flex items-center gap-2 shrink-0">
           <Link to={breadcrumbPath} className="text-gray-600 hover:text-gray-900 transition-colors">{breadcrumbLabel}</Link> 
           <span className="text-gray-400 text-lg">&gt;</span> 
-          <Link to={`/patients/${id}`} state={breadcrumbState} className="text-gray-600 hover:text-gray-900 transition-colors">{patient.patientCode}-{patient.name}</Link>
+          <Link to={`/doctor/patients/${id}`} state={breadcrumbState} className="text-gray-600 hover:text-gray-900 transition-colors">{patient.patientCode}-{patient.name}</Link>
           <span className="text-gray-400 text-lg">&gt;</span> 
           <span>Prescribe</span>
         </h1>
@@ -400,7 +400,7 @@ const Prescribe = () => {
           <div className="bg-white rounded-[2rem] shadow-2xl flex flex-col items-center justify-center w-[450px] py-12 px-8 transform transition-all animate-in fade-in zoom-in duration-200">
             <h2 className="text-[#00C853] text-[32px] font-extrabold tracking-tight mb-2">Success!</h2>
             <p className="text-gray-500 text-[15px] mb-8 text-center leading-tight">Prescription sent to<br/>the pharmacy successfully</p>
-            <button onClick={() => { setShowSuccessModal(false); setPrescriptions([]); resetForm(); navigate(`/patients/${id}`, { state: breadcrumbState }); }} className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white w-[200px] py-3 rounded-xl font-bold text-[15px] transition-colors shadow-sm outline-none">
+            <button onClick={() => { setShowSuccessModal(false); setPrescriptions([]); resetForm(); navigate(`/doctor/patients/${id}`, { state: breadcrumbState }); }} className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white w-[200px] py-3 rounded-xl font-bold text-[15px] transition-colors shadow-sm outline-none">
               Done
             </button>
           </div>
