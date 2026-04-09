@@ -1,0 +1,51 @@
+import axios from "axios";
+
+const API_BASE = "http://localhost:8080/api/admin";
+
+// ===== REPORT API =====
+export const getAllReports = () => axios.get(`${API_BASE}/reports`);
+export const getReportById = (id) => axios.get(`${API_BASE}/reports/${id}`);
+
+// ===== BED / WARD API =====
+export const getAllBeds = () => axios.get(`${API_BASE}/beds`);
+export const getBedById = (id) => axios.get(`${API_BASE}/beds/${id}`);
+export const createBed = (data) => axios.post(`${API_BASE}/beds`, data);
+export const updateBed = (id, data) => axios.put(`${API_BASE}/beds/${id}`, data);
+export const deleteBed = (id) => axios.delete(`${API_BASE}/beds/${id}`);
+
+// ===== OTP & REGISTRATION API =====
+export const sendOtp = async (email) => {
+  const response = await axios.post(`${API_BASE}/otp/send`, { email });
+  return response.data;
+};
+
+export const verifyOtp = async (email, otp) => {
+  const response = await axios.post(`${API_BASE}/otp/verify`, { email, otp });
+  return response.data;
+};
+
+// ===== USER ROLE API =====
+export const registerUser = async (userData) => {
+  const response = await axios.post(`${API_BASE}/users/register`, userData);
+  return response.data;
+};
+
+export const getAllNurses = async (search = "") => {
+  const response = await axios.get(`${API_BASE}/nurses?search=${search}`);
+  return response.data;
+};
+
+export const getAllPharmacists = async (search = "") => {
+  const response = await axios.get(`${API_BASE}/pharmacists?search=${search}`);
+  return response.data;
+};
+
+export const getAllLabTechnicians = async (search = "") => {
+  const response = await axios.get(`${API_BASE}/lab-technicians?search=${search}`);
+  return response.data;
+};
+
+export const getAllReceptionists = async (search = "") => {
+  const response = await axios.get(`${API_BASE}/receptionists?search=${search}`);
+  return response.data;
+};
