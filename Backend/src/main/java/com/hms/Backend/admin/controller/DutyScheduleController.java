@@ -1,12 +1,16 @@
 package com.hms.Backend.admin.controller;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,44 +27,40 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.hms.Backend.admin.model.AdminDutySchedule;
-import com.hms.Backend.admin.repository.AdminDutyScheduleRepository;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.hms.Backend.admin.model.AdminDutyScheduleShift;
+import com.hms.Backend.admin.model.AdminDutyScheduleUnit;
+import com.hms.Backend.admin.model.AdminDutyScheduleWeek;
+import com.hms.Backend.admin.model.AdminDutyShiftAssignment;
+import com.hms.Backend.admin.repository.AdminDutyScheduleWeekRepository;
 
 @RestController
 @RequestMapping("/api/admin/duty-schedule")
 @CrossOrigin(originPatterns = {"http://localhost:*", "http://127.0.0.1:*"})
 public class DutyScheduleController {
 
-    private static final String DEFAULT_WEEK_KEY = "default";
-
-    private final AdminDutyScheduleRepository scheduleRepository;
+    private final AdminDutyScheduleWeekRepository weekRepository;
     private final ObjectMapper objectMapper;
 
-    public DutyScheduleController(AdminDutyScheduleRepository scheduleRepository, ObjectMapper objectMapper) {
-        this.scheduleRepository = scheduleRepository;
+    public DutyScheduleController(AdminDutyScheduleWeekRepository weekRepository, ObjectMapper objectMapper) {
+        this.weekRepository = weekRepository;
         this.objectMapper = objectMapper;
     }
 
     @GetMapping("/{staffType}")
     public ResponseEntity<?> getByStaffType(@PathVariable String staffType, @RequestParam(required = false) String weekStart) {
         String normalizedStaffType = normalizeStaffType(staffType);
-        String normalizedWeekStart = normalizeWeekStart(weekStart);
         if (normalizedStaffType.isEmpty()) {
             return badRequest("staffType is required");
         }
 
-        Optional<AdminDutySchedule> scheduleOpt = scheduleRepository.findByStaffTypeIgnoreCase(normalizedStaffType);
-        if (scheduleOpt.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "No schedule found"));
-        }
-
-        JsonNode sections = getSectionsForWeek(scheduleOpt.get().getScheduleJson(), normalizedWeekStart);
-        if (sections == null || !sections.isArray()) {
+        LocalDate startDate = parseWeekStart(weekStart);
+        Optional<AdminDutyScheduleWeek> weekOpt = weekRepository.findByStaffTypeIgnoreCaseAndWeekStartDate(normalizedStaffType, startDate);
+        if (weekOpt.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "No schedule found for this week"));
         }
 
-        return buildScheduleResponse(scheduleOpt.get(), sections, normalizedWeekStart);
+        return buildScheduleResponse(weekOpt.get(), weekStart);
     }
 
     @PutMapping("/{staffType}")
@@ -70,7 +70,6 @@ public class DutyScheduleController {
         @RequestBody JsonNode sections
     ) {
         String normalizedStaffType = normalizeStaffType(staffType);
-        String normalizedWeekStart = normalizeWeekStart(weekStart);
         if (normalizedStaffType.isEmpty()) {
             return badRequest("staffType is required");
         }
@@ -79,20 +78,22 @@ public class DutyScheduleController {
             return badRequest("Request body must be a JSON array of sections");
         }
 
-        AdminDutySchedule schedule = scheduleRepository
-            .findByStaffTypeIgnoreCase(normalizedStaffType)
-            .orElseGet(AdminDutySchedule::new);
+        LocalDate startDate = parseWeekStart(weekStart);
 
-        ObjectNode weeklySchedules = toWeeklyScheduleObject(
-            schedule.getScheduleJson() == null ? null : readSections(schedule.getScheduleJson())
-        );
-        weeklySchedules.set(normalizedWeekStart, sections);
+        AdminDutyScheduleWeek week = weekRepository
+            .findByStaffTypeIgnoreCaseAndWeekStartDate(normalizedStaffType, startDate)
+            .orElseGet(() -> {
+                AdminDutyScheduleWeek newWeek = new AdminDutyScheduleWeek();
+                newWeek.setStaffType(normalizedStaffType);
+                newWeek.setWeekStartDate(startDate);
+                newWeek.setWeekEndDate(startDate.plusDays(6));
+                return newWeek;
+            });
 
-        schedule.setStaffType(normalizedStaffType);
-        schedule.setScheduleJson(weeklySchedules.toString());
+        updateWeekEntitiesFromJson(week, (ArrayNode) sections);
 
-        AdminDutySchedule saved = scheduleRepository.save(schedule);
-        return buildScheduleResponse(saved, sections, normalizedWeekStart);
+        AdminDutyScheduleWeek saved = weekRepository.save(week);
+        return buildScheduleResponse(saved, weekStart);
     }
 
     @PostMapping("/seed-defaults/{staffType}")
@@ -101,41 +102,44 @@ public class DutyScheduleController {
         @RequestParam(required = false) String weekStart
     ) {
         String normalizedStaffType = normalizeStaffType(staffType);
-        String normalizedWeekStart = normalizeWeekStart(weekStart);
         if (normalizedStaffType.isEmpty()) {
             return badRequest("staffType is required");
         }
 
-        AdminDutySchedule schedule = scheduleRepository
-            .findByStaffTypeIgnoreCase(normalizedStaffType)
-            .orElseGet(AdminDutySchedule::new);
+        LocalDate startDate = parseWeekStart(weekStart);
 
-        JsonNode existingRoot = schedule.getScheduleJson() == null ? null : readSections(schedule.getScheduleJson());
-        ObjectNode weeklySchedules = toWeeklyScheduleObject(existingRoot);
-        JsonNode existingWeek = weeklySchedules.get(normalizedWeekStart);
-
-        if (existingWeek != null && existingWeek.isArray() && existingWeek.size() > 0) {
-            schedule.setStaffType(normalizedStaffType);
-            if (schedule.getScheduleJson() == null) {
-                schedule.setScheduleJson(weeklySchedules.toString());
-                schedule = scheduleRepository.save(schedule);
-            }
-            return buildScheduleResponse(schedule, existingWeek, normalizedWeekStart);
+        Optional<AdminDutyScheduleWeek> weekOpt = weekRepository.findByStaffTypeIgnoreCaseAndWeekStartDate(normalizedStaffType, startDate);
+        
+        if (weekOpt.isPresent() && !weekOpt.get().getUnits().isEmpty()) {
+            return buildScheduleResponse(weekOpt.get(), weekStart);
         }
 
+        AdminDutyScheduleWeek week = weekOpt.orElseGet(() -> {
+            AdminDutyScheduleWeek newWeek = new AdminDutyScheduleWeek();
+            newWeek.setStaffType(normalizedStaffType);
+            newWeek.setWeekStartDate(startDate);
+            newWeek.setWeekEndDate(startDate.plusDays(6));
+            return newWeek;
+        });
+
         JsonNode seededSections = objectMapper.valueToTree(defaultSectionsForStaff(normalizedStaffType));
-        weeklySchedules.set(normalizedWeekStart, seededSections);
+        updateWeekEntitiesFromJson(week, (ArrayNode) seededSections);
 
-        schedule.setStaffType(normalizedStaffType);
-        schedule.setScheduleJson(weeklySchedules.toString());
-
-        AdminDutySchedule saved = scheduleRepository.save(schedule);
-        return buildScheduleResponse(saved, seededSections, normalizedWeekStart);
+        AdminDutyScheduleWeek saved = weekRepository.save(week);
+        return buildScheduleResponse(saved, weekStart);
     }
 
     @GetMapping
     public ResponseEntity<?> getAll() {
-        List<Map<String, Object>> items = scheduleRepository.findAll().stream().map(this::toScheduleMap).toList();
+        List<Map<String, Object>> items = weekRepository.findAll().stream().map(week -> {
+            Map<String, Object> response = new HashMap<>();
+            response.put("id", week.getId());
+            response.put("staffType", week.getStaffType());
+            response.put("weekStartDate", week.getWeekStartDate());
+            response.put("sections", mapWeekToSectionsList(week));
+            response.put("updatedAt", week.getUpdatedAt());
+            return response;
+        }).toList();
         return ResponseEntity.ok(items);
     }
 
@@ -145,86 +149,113 @@ public class DutyScheduleController {
         if (normalizedStaffType.isEmpty()) {
             return badRequest("staffType is required");
         }
-
-        if (!scheduleRepository.existsByStaffTypeIgnoreCase(normalizedStaffType)) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "No schedule found"));
-        }
-
-        scheduleRepository.deleteByStaffTypeIgnoreCase(normalizedStaffType);
+        
+        weekRepository.deleteByStaffTypeIgnoreCase(normalizedStaffType);
         return ResponseEntity.noContent().build();
     }
 
-    private ResponseEntity<?> buildScheduleResponse(AdminDutySchedule schedule, JsonNode sections, String weekStart) {
+    private void updateWeekEntitiesFromJson(AdminDutyScheduleWeek week, ArrayNode sections) {
+        week.getUnits().clear();
+        
+        for (int i = 0; i < sections.size(); i++) {
+            JsonNode sectionNode = sections.get(i);
+            
+            AdminDutyScheduleUnit unit = new AdminDutyScheduleUnit();
+            unit.setScheduleWeek(week);
+            unit.setUnitName(sectionNode.path("title").asText(""));
+            unit.setBadge(sectionNode.path("badge").asText(""));
+            unit.setDotColor(sectionNode.path("dotColor").asText(""));
+            unit.setDisplayOrder(i);
+            
+            JsonNode shiftsNode = sectionNode.path("shifts");
+            if (shiftsNode.isArray()) {
+                for (int j = 0; j < shiftsNode.size(); j++) {
+                    JsonNode shiftNode = shiftsNode.get(j);
+                    String time = shiftNode.path("time").asText("");
+                    String[] times = time.split(" - ");
+                    String startTime = times.length > 0 ? times[0] : "";
+                    String endTime = times.length > 1 ? times[1] : "";
+                    
+                    AdminDutyScheduleShift shift = new AdminDutyScheduleShift();
+                    shift.setUnit(unit);
+                    shift.setShiftLabel(shiftNode.path("label").asText(""));
+                    shift.setStartTime(startTime);
+                    shift.setEndTime(endTime);
+                    shift.setDisplayOrder(j);
+                    
+                    JsonNode staffByDayNode = shiftNode.path("staffByDay");
+                    if (staffByDayNode.isArray()) {
+                        for (int k = 0; k < staffByDayNode.size(); k++) {
+                            JsonNode dayStaffNode = staffByDayNode.get(k);
+                            if (dayStaffNode.isArray()) {
+                                LocalDate dutyDate = week.getWeekStartDate().plusDays(k);
+                                for (JsonNode staffNode : dayStaffNode) {
+                                    AdminDutyShiftAssignment assignment = new AdminDutyShiftAssignment();
+                                    assignment.setShift(shift);
+                                    assignment.setDutyDate(dutyDate);
+                                    assignment.setStaffId(staffNode.asText());
+                                    shift.getAssignments().add(assignment);
+                                }
+                            }
+                        }
+                    }
+                    unit.getShifts().add(shift);
+                }
+            }
+            week.getUnits().add(unit);
+        }
+    }
+
+    private ResponseEntity<?> buildScheduleResponse(AdminDutyScheduleWeek week, String weekStart) {
         try {
-            return ResponseEntity.ok(toScheduleMap(schedule, sections, weekStart));
+            Map<String, Object> response = new HashMap<>();
+            response.put("id", week.getId());
+            response.put("staffType", week.getStaffType());
+            response.put("sections", mapWeekToSectionsList(week));
+            response.put("weekStart", weekStart);
+            response.put("updatedAt", week.getUpdatedAt());
+            return ResponseEntity.ok(response);
         } catch (Exception ex) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(Map.of("message", "Failed to parse stored schedule", "error", ex.getMessage()));
         }
     }
 
-    private Map<String, Object> toScheduleMap(AdminDutySchedule schedule) {
-        Map<String, Object> response = new HashMap<>();
-        response.put("id", schedule.getId());
-        response.put("staffType", schedule.getStaffType());
-        response.put("weeklySchedules", readSections(schedule.getScheduleJson()));
-        response.put("updatedAt", schedule.getUpdatedAt());
-        return response;
-    }
-
-    private Map<String, Object> toScheduleMap(AdminDutySchedule schedule, JsonNode sections, String weekStart) {
-        Map<String, Object> response = new HashMap<>();
-        response.put("id", schedule.getId());
-        response.put("staffType", schedule.getStaffType());
-        response.put("sections", sections);
-        response.put("weekStart", weekStart);
-        response.put("updatedAt", schedule.getUpdatedAt());
-        return response;
-    }
-
-    private JsonNode getSectionsForWeek(String scheduleJson, String weekStart) {
-        JsonNode root = readSections(scheduleJson);
-        if (root.isArray()) {
-            return root;
+    private List<Map<String, Object>> mapWeekToSectionsList(AdminDutyScheduleWeek week) {
+        List<Map<String, Object>> sections = new ArrayList<>();
+        
+        for (AdminDutyScheduleUnit unit : week.getUnits()) {
+            Map<String, Object> sectionMap = new LinkedHashMap<>();
+            sectionMap.put("title", unit.getUnitName());
+            sectionMap.put("badge", unit.getBadge());
+            sectionMap.put("dotColor", unit.getDotColor());
+            
+            List<Map<String, Object>> shiftsList = new ArrayList<>();
+            for (AdminDutyScheduleShift shift : unit.getShifts()) {
+                Map<String, Object> shiftMap = new LinkedHashMap<>();
+                shiftMap.put("label", shift.getShiftLabel());
+                
+                String timeStr = shift.getStartTime();
+                if (shift.getEndTime() != null && !shift.getEndTime().isEmpty()) {
+                    timeStr += " - " + shift.getEndTime();
+                }
+                shiftMap.put("time", timeStr);
+                
+                List<List<String>> staffByDay = emptyStaffByDay();
+                for (AdminDutyShiftAssignment assignment : shift.getAssignments()) {
+                    long dayIndex = ChronoUnit.DAYS.between(week.getWeekStartDate(), assignment.getDutyDate());
+                    if (dayIndex >= 0 && dayIndex < 6) {
+                        staffByDay.get((int) dayIndex).add(assignment.getStaffId());
+                    }
+                }
+                shiftMap.put("staffByDay", staffByDay);
+                shiftsList.add(shiftMap);
+            }
+            sectionMap.put("shifts", shiftsList);
+            sections.add(sectionMap);
         }
-
-        if (!root.isObject()) {
-            return null;
-        }
-
-        JsonNode weekSections = root.get(weekStart);
-        if (weekSections == null && !DEFAULT_WEEK_KEY.equals(weekStart)) {
-            weekSections = root.get(DEFAULT_WEEK_KEY);
-        }
-
-        return weekSections;
-    }
-
-    private ObjectNode toWeeklyScheduleObject(JsonNode root) {
-        ObjectNode weeklySchedules = objectMapper.createObjectNode();
-
-        if (root == null || root.isNull()) {
-            return weeklySchedules;
-        }
-
-        if (root.isObject()) {
-            weeklySchedules.setAll((ObjectNode) root.deepCopy());
-            return weeklySchedules;
-        }
-
-        if (root.isArray()) {
-            weeklySchedules.set(DEFAULT_WEEK_KEY, root);
-        }
-
-        return weeklySchedules;
-    }
-
-    private JsonNode readSections(String scheduleJson) {
-        try {
-            return objectMapper.readTree(scheduleJson);
-        } catch (Exception ex) {
-            throw new IllegalStateException("Invalid stored schedule JSON", ex);
-        }
+        
+        return sections;
     }
 
     private ResponseEntity<Map<String, Object>> badRequest(String message) {
@@ -235,11 +266,15 @@ public class DutyScheduleController {
         return staffType == null ? "" : staffType.trim();
     }
 
-    private String normalizeWeekStart(String weekStart) {
-        if (weekStart == null || weekStart.trim().isEmpty()) {
-            return DEFAULT_WEEK_KEY;
+    private LocalDate parseWeekStart(String weekStart) {
+        if (weekStart == null || weekStart.trim().isEmpty() || "default".equals(weekStart)) {
+            return LocalDate.now();
         }
-        return weekStart.trim();
+        try {
+            return LocalDate.parse(weekStart.trim());
+        } catch (DateTimeParseException e) {
+            return LocalDate.now();
+        }
     }
 
     private List<Map<String, Object>> defaultSectionsForStaff(String staffType) {

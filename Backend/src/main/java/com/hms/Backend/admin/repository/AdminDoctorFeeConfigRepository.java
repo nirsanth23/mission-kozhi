@@ -1,0 +1,20 @@
+package com.hms.Backend.admin.repository;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import com.hms.Backend.admin.model.AdminDoctorFeeConfig;
+
+public interface AdminDoctorFeeConfigRepository extends JpaRepository<AdminDoctorFeeConfig, Long> {
+
+    List<AdminDoctorFeeConfig> findAllByOrderBySpecializationAscDoctorNameAsc();
+
+    Optional<AdminDoctorFeeConfig> findByDoctorNameIgnoreCaseAndSpecializationIgnoreCase(
+        String doctorName,
+        String specialization
+    );
+
+    boolean existsByDoctorNameIgnoreCaseAndSpecializationIgnoreCase(String doctorName, String specialization);
+}

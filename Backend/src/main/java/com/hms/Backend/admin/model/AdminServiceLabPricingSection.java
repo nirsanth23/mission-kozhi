@@ -1,12 +1,16 @@
 package com.hms.Backend.admin.model;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -31,6 +35,9 @@ public class AdminServiceLabPricingSection {
 
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
+
+    @OneToMany(mappedBy = "section", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<AdminServiceLabPricing> items = new ArrayList<>();
 
     @PrePersist
     @PreUpdate
@@ -68,5 +75,22 @@ public class AdminServiceLabPricingSection {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public List<AdminServiceLabPricing> getItems() {
+        return items;
+    }
+
+    public void setItems(List<AdminServiceLabPricing> items) {
+        if (this.items == null) {
+            this.items = new ArrayList<>();
+        }
+        this.items.clear();
+        if (items != null) {
+            this.items.addAll(items);
+            for (AdminServiceLabPricing item : this.items) {
+                item.setSection(this);
+            }
+        }
     }
 }

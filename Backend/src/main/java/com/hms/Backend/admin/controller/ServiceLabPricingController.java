@@ -45,7 +45,7 @@ public class ServiceLabPricingController {
     @GetMapping
     public ResponseEntity<?> getAllGrouped() {
         List<AdminServiceLabPricingSection> sections = sectionRepository.findAllByOrderBySectionTitleAsc();
-        List<AdminServiceLabPricing> rows = pricingRepository.findAllByOrderBySectionTitleAscDisplayOrderAscIdAsc();
+        List<AdminServiceLabPricing> rows = pricingRepository.findAllByOrderBySectionSectionTitleAscDisplayOrderAscIdAsc();
         Map<String, Map<String, Object>> grouped = new LinkedHashMap<>();
 
         for (AdminServiceLabPricingSection section : sections) {
@@ -54,8 +54,9 @@ public class ServiceLabPricingController {
         }
 
         for (AdminServiceLabPricing row : rows) {
-            String key = normalizeSectionKey(row.getSectionKey());
-            grouped.putIfAbsent(key, createSectionResponse(key, row.getSectionTitle()));
+            if (row.getSection() == null) continue;
+            String key = normalizeSectionKey(row.getSection().getSectionKey());
+            grouped.putIfAbsent(key, createSectionResponse(key, row.getSection().getSectionTitle()));
             List<Map<String, Object>> items = castItems(grouped.get(key).get("items"));
             items.add(toItemMap(row));
         }
@@ -74,7 +75,7 @@ public class ServiceLabPricingController {
             .findBySectionKeyIgnoreCase(normalizedSectionKey);
 
         List<AdminServiceLabPricing> rows = pricingRepository
-            .findBySectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(normalizedSectionKey);
+            .findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(normalizedSectionKey);
 
         if (sectionMetaOpt.isEmpty() && rows.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Section not found"));
@@ -82,7 +83,7 @@ public class ServiceLabPricingController {
 
         String sectionTitle = sectionMetaOpt
             .map(AdminServiceLabPricingSection::getSectionTitle)
-            .orElseGet(() -> rows.get(0).getSectionTitle());
+            .orElseGet(() -> rows.isEmpty() ? "Unknown Section" : rows.get(0).getSection().getSectionTitle());
 
         Map<String, Object> section = createSectionResponse(normalizedSectionKey, sectionTitle);
         List<Map<String, Object>> items = castItems(section.get("items"));
@@ -108,9 +109,9 @@ public class ServiceLabPricingController {
             sectionTitle = toSectionTitleFromKey(normalizedSectionKey);
         }
 
-        upsertSection(normalizedSectionKey, sectionTitle.trim());
+        AdminServiceLabPricingSection sectionRef = upsertSection(normalizedSectionKey, sectionTitle.trim());
 
-        pricingRepository.deleteBySectionKeyIgnoreCase(normalizedSectionKey);
+        pricingRepository.deleteBySectionSectionKeyIgnoreCase(normalizedSectionKey);
 
         List<AdminServiceLabPricing> toSave = new ArrayList<>();
         for (int i = 0; i < request.getItems().size(); i++) {
@@ -130,8 +131,7 @@ public class ServiceLabPricingController {
             }
 
             AdminServiceLabPricing row = new AdminServiceLabPricing();
-            row.setSectionKey(normalizedSectionKey);
-            row.setSectionTitle(sectionTitle.trim());
+            row.setSection(sectionRef);
             row.setItemName(itemName);
             row.setCharge(charge);
             row.setStatus(normalizeStatus(item.getStatus()));
@@ -183,13 +183,13 @@ public class ServiceLabPricingController {
         }
 
         boolean sectionExists = sectionRepository.existsBySectionKeyIgnoreCase(normalizedSectionKey);
-        boolean pricingExists = pricingRepository.existsBySectionKeyIgnoreCase(normalizedSectionKey);
+        boolean pricingExists = pricingRepository.existsBySectionSectionKeyIgnoreCase(normalizedSectionKey);
 
         if (!sectionExists && !pricingExists) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Section not found"));
         }
 
-        pricingRepository.deleteBySectionKeyIgnoreCase(normalizedSectionKey);
+        pricingRepository.deleteBySectionSectionKeyIgnoreCase(normalizedSectionKey);
         sectionRepository.deleteBySectionKeyIgnoreCase(normalizedSectionKey);
 
         return ResponseEntity.noContent().build();
@@ -211,13 +211,14 @@ public class ServiceLabPricingController {
                 createdSections++;
             }
 
-            if (pricingRepository.findBySectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(sectionKey).isEmpty()) {
+            AdminServiceLabPricingSection sectionRef = upsertSection(sectionKey, sectionTitle);
+
+            if (pricingRepository.findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(sectionKey).isEmpty()) {
                 List<AdminServiceLabPricing> toSave = new ArrayList<>();
                 for (int i = 0; i < seed.items().size(); i++) {
                     SeedItem item = seed.items().get(i);
                     AdminServiceLabPricing row = new AdminServiceLabPricing();
-                    row.setSectionKey(sectionKey);
-                    row.setSectionTitle(sectionTitle);
+                    row.setSection(sectionRef);
                     row.setItemName(item.name());
                     row.setCharge(item.charge());
                     row.setStatus(normalizeStatus(item.status()));
@@ -242,8 +243,8 @@ public class ServiceLabPricingController {
             return validationError.get();
         }
 
-        AdminServiceLabPricing row = toEntity(request, new AdminServiceLabPricing());
-        upsertSection(row.getSectionKey(), row.getSectionTitle());
+        AdminServiceLabPricingSection sectionRef = upsertSection(normalizeSectionKey(request.getSectionKey()), request.getSectionTitle());
+        AdminServiceLabPricing row = toEntity(request, new AdminServiceLabPricing(), sectionRef);
         AdminServiceLabPricing saved = pricingRepository.save(row);
         return ResponseEntity.status(HttpStatus.CREATED).body(toItemMap(saved));
     }
@@ -260,8 +261,8 @@ public class ServiceLabPricingController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Item not found"));
         }
 
-        AdminServiceLabPricing row = toEntity(request, existingOpt.get());
-        upsertSection(row.getSectionKey(), row.getSectionTitle());
+        AdminServiceLabPricingSection sectionRef = upsertSection(normalizeSectionKey(request.getSectionKey()), request.getSectionTitle());
+        AdminServiceLabPricing row = toEntity(request, existingOpt.get(), sectionRef);
         row.setId(id);
         AdminServiceLabPricing saved = pricingRepository.save(row);
         return ResponseEntity.ok(toItemMap(saved));
@@ -307,9 +308,8 @@ public class ServiceLabPricingController {
         return Optional.empty();
     }
 
-    private AdminServiceLabPricing toEntity(CreateOrUpdateItemRequest request, AdminServiceLabPricing row) {
-        row.setSectionKey(normalizeSectionKey(request.getSectionKey()));
-        row.setSectionTitle(request.getSectionTitle().trim());
+    private AdminServiceLabPricing toEntity(CreateOrUpdateItemRequest request, AdminServiceLabPricing row, AdminServiceLabPricingSection section) {
+        row.setSection(section);
         row.setItemName(request.getName().trim());
         row.setCharge(request.getCharge());
         row.setStatus(normalizeStatus(request.getStatus()));

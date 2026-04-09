@@ -442,9 +442,9 @@ export default function DutySchedule() {
       
       {/* Header */}
       <div className="mb-6 px-6 pt-3">
-        <div className="mb-4 flex items-center gap-2.5 text-2xl font-semibold text-[#9097a1]">
+        <div className="mb-4 flex items-center gap-2.5 text-[17px] font-semibold text-[#9097a1]">
           <Link to="/admin/settings" className="transition hover:text-[#57b6e6]">Settings</Link>
-          <ChevronRight size={20} />
+          <ChevronRight size={16} />
           <h1 className="font-bold text-[#111318]">Duty Schedule</h1>
         </div>
       </div>
