@@ -43,13 +43,13 @@ const PatientDetails = () => {
     return (
       <div className="flex flex-col items-center justify-center h-full">
         <h2 className="text-2xl font-bold text-gray-900 mb-4">Patient Not Found</h2>
-        <Link to="/patients" className="text-[#4DA3D4] hover:underline font-medium">Return to Patients List</Link>
+        <Link to="/doctor/patients" className="text-[#4DA3D4] hover:underline font-medium">Return to Patients List</Link>
       </div>
     );
   }
 
   const breadcrumbLabel = location.state?.fromLabel || 'Patients';
-  const breadcrumbPath = location.state?.fromPath || '/patients';
+  const breadcrumbPath = location.state?.fromPath || '/doctor/patients';
   const breadcrumbState = {
     fromLabel: breadcrumbLabel,
     fromPath: breadcrumbPath
@@ -68,7 +68,7 @@ const PatientDetails = () => {
         <div className="flex gap-4">
           {/* UPDATED: Request Test Button Navigation */}
           <button 
-            onClick={() => navigate(`/patients/${patient.id}/request-test`, { state: breadcrumbState })}
+            onClick={() => navigate(`/doctor/patients/${patient.id}/request-test`, { state: breadcrumbState })}
             className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white px-6 py-2 rounded-lg font-bold text-[13px] transition-colors shadow-sm outline-none"
           >
             Request Test
@@ -76,7 +76,7 @@ const PatientDetails = () => {
           
           {/* UPDATED: Prescribe Button Navigation */}
           <button 
-            onClick={() => navigate(`/patients/${patient.id}/prescribe`, { state: breadcrumbState })}
+            onClick={() => navigate(`/doctor/patients/${patient.id}/prescribe`, { state: breadcrumbState })}
             className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white px-6 py-2 rounded-lg font-bold text-[13px] transition-colors shadow-sm outline-none"
           >
             Prescribe
@@ -139,7 +139,7 @@ const PatientDetails = () => {
           
           <div className="flex justify-end mt-6">
             <button 
-              onClick={() => navigate(`/patients/${patient.id}/add-notes`, { state: breadcrumbState })}
+              onClick={() => navigate(`/doctor/patients/${patient.id}/add-notes`, { state: breadcrumbState })}
               className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white px-6 py-2 rounded-lg font-bold text-[13px] transition-colors shadow-sm outline-none"
             >
               Add Notes

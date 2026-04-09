@@ -1,5 +1,5 @@
 import React from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Route, Navigate } from 'react-router-dom';
 import Layout from './component/Layout';
 import Dashboard from './pages/Dashboard';
 import Patients from './pages/Patients';
@@ -15,8 +15,8 @@ import NotificationsPage from './pages/Notifications';
 
 function DoctorRoutes() {
   return (
-    <Routes>
-      <Route path="/" element={<Layout />}>
+    <>
+      <Route path="/doctor" element={<Layout />}>
         <Route index element={<Dashboard />} />
         <Route path="appointments" element={<Appointments />} />
         <Route path="patients" element={<Patients />} />
@@ -28,8 +28,9 @@ function DoctorRoutes() {
         <Route path="patients/:id/add-notes" element={<AddNotes />} />
         <Route path="patients/:id/prescribe" element={<Prescribe />} />
         <Route path="patients/:id/request-test" element={<RequestTest />} />
+        <Route path="*" element={<Navigate to="/doctor" replace />} />
       </Route>
-    </Routes>
+    </>
   );
 }
 
