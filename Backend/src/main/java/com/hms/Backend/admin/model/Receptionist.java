@@ -33,10 +33,10 @@ public class Receptionist {
   @Column(nullable = false, unique = true)
   private String email;
 
-  @Column(name = "profile_pic")
+  @Column(name = "profile_pic", length = 500)
   private String profilePic;
 
-  @Column(name = "nic_image")
+  @Column(name = "nic_image", length = 500)
   private String nicImage;
 
   @Column(nullable = false)

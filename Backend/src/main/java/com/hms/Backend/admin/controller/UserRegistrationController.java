@@ -31,5 +31,21 @@ public class UserRegistrationController {
       return ResponseEntity.internalServerError().body(response);
     }
   }
+
+  @GetMapping("/{id}")
+  public ResponseEntity<?> getUserProfile(@PathVariable Long id, @RequestParam String role) {
+    try {
+      Map<String, Object> profile = registrationService.getUserProfile(id, role);
+      return ResponseEntity.ok(profile);
+    } catch (IllegalArgumentException e) {
+      Map<String, String> response = new HashMap<>();
+      response.put("error", e.getMessage());
+      return ResponseEntity.badRequest().body(response);
+    } catch (Exception e) {
+      Map<String, String> response = new HashMap<>();
+      response.put("error", "Failed to fetch user profile: " + e.getMessage());
+      return ResponseEntity.internalServerError().body(response);
+    }
+  }
 }
 
