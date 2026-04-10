@@ -83,16 +83,15 @@ const AddUserRole = () => {
     // 1. Show local preview immediately
     const previewUrl = URL.createObjectURL(file);
     if (type === "profile") setProfilePreview(previewUrl);
-    else if (type === "license") setLicensePreview(previewUrl);
+    else setLicensePreview(previewUrl);
 
     // 2. Upload to server
     setUploading(prev => ({ ...prev, [type]: true }));
     try {
       const result = await adminService.uploadFile(file, type);
-      // result.url is the accessible HTTP URL returned by the backend
       setFormData(prev => ({
         ...prev,
-        [type === "profile" ? "profilePic" : type === "license" ? "licensePic" : "nicImage"]: result.url
+        [type === "profile" ? "profilePic" : "nicImage"]: result.url
       }));
     } catch (err) {
       console.error("Upload failed", err);
@@ -295,12 +294,12 @@ const AddUserRole = () => {
             {["Doctor", "Nurse", "Pharmacist", "Lab Technician", "Receptionist"].includes(role) && (
               <div>
                 <label className="block text-[14px] font-semibold text-gray-900 mb-2">
-                  {role === "Nurse" ? "Nurse NIC Image" : role === "Receptionist" ? "NIC Image" : `${role} License/Certificate ID`}
+                  {role === "Nurse" || role === "Receptionist" ? "NIC Image" : `${role} License or NIC Image`}
                 </label>
                 <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-[12px] hover:border-[#4FC3F7] transition-colors relative">
                   {licensePreview ? (
                     <div className="relative w-full h-32 rounded-lg overflow-hidden bg-gray-50 flex items-center justify-center">
-                      {uploading.license && (
+                      {(uploading.license || uploading.nic) && (
                         <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-10">
                           <Loader2 className="animate-spin text-white" size={24} />
                         </div>
@@ -310,7 +309,7 @@ const AddUserRole = () => {
                         type="button"
                         onClick={() => {
                           setLicensePreview(null);
-                          setFormData(prev => ({ ...prev, licensePic: "", nicImage: "" }));
+                          setFormData(prev => ({ ...prev, nicImage: "" }));
                         }}
                         className="absolute top-2 right-2 p-1.5 bg-red-500 text-white rounded-full hover:bg-red-600 shadow-sm z-20"
                       >
@@ -319,7 +318,7 @@ const AddUserRole = () => {
                     </div>
                   ) : (
                     <div className="space-y-2 text-center">
-                      {uploading.license ? (
+                      {(uploading.license || uploading.nic) ? (
                         <div className="py-4">
                           <Loader2 className="animate-spin text-[#4FC3F7] mx-auto mb-2" size={24} />
                           <p className="text-[12px] text-gray-500">Uploading...</p>
@@ -332,7 +331,7 @@ const AddUserRole = () => {
                           <div className="flex text-[13px] text-gray-600 justify-center">
                             <label htmlFor="license-upload" className="relative cursor-pointer bg-white rounded-md font-medium text-[#4FC3F7] hover:text-[#39B0E6] focus-within:outline-none">
                               <span>Upload document</span>
-                              <input id="license-upload" name="license-upload" type="file" accept="image/*,.pdf" className="sr-only" onChange={(e) => handleFileChange(e, "license")} />
+                              <input id="license-upload" name="license-upload" type="file" accept="image/*,.pdf" className="sr-only" onChange={(e) => handleFileChange(e, (role === "Nurse" || role === "Receptionist") ? "nic" : "license")} />
                             </label>
                           </div>
                           <p className="text-[11px] text-gray-500">Image or PDF</p>

@@ -63,7 +63,7 @@ public class UserRegistrationService {
         doctor.setSpecialization(request.getSpecialization());
         doctor.setLicenseNumber(request.getLicenseNumber());
         if (request.getProfilePic() != null) doctor.setProfilePic(request.getProfilePic());
-        if (request.getLicensePic() != null) doctor.setLicensePic(request.getLicensePic());
+        if (request.getNicImage() != null) doctor.setNicImage(request.getNicImage());
         newId = generateNextId("HMS-DOC-", doctorRepository.findLastDoctorId());
         doctor.setDoctorId(newId);
         doctorRepository.save(doctor);
@@ -95,8 +95,7 @@ public class UserRegistrationService {
         pharmacist.setEmail(request.getEmail());
         pharmacist.setLicenseNumber(request.getLicenseNumber());
         if (request.getProfilePic() != null) pharmacist.setProfilePic(request.getProfilePic());
-        if (request.getLicensePic() != null) pharmacist.setLicensePic(request.getLicensePic());
-
+        if (request.getNicImage() != null) pharmacist.setNicImage(request.getNicImage());
         newId = generateNextId("HMS-PHR-", pharmacistRepository.findLastPharmacistId());
         pharmacist.setPharmacistId(newId);
         pharmacistRepository.save(pharmacist);
@@ -112,8 +111,7 @@ public class UserRegistrationService {
         labTech.setEmail(request.getEmail());
         labTech.setAssignedLab(request.getLab());
         if (request.getProfilePic() != null) labTech.setProfilePic(request.getProfilePic());
-        if (request.getLicensePic() != null) labTech.setLicensePic(request.getLicensePic());
-
+        if (request.getNicImage() != null) labTech.setNicImage(request.getNicImage());
         newId = generateNextId("HMS-LAB-", labTechnicianRepository.findLastLabTechId());
         labTech.setLabTechId(newId);
         labTechnicianRepository.save(labTech);
@@ -206,7 +204,7 @@ public class UserRegistrationService {
         profile.put("specialization", doctor.getSpecialization());
         profile.put("licenseNumber", doctor.getLicenseNumber());
         profile.put("profilePic", doctor.getProfilePic());
-        profile.put("licensePic", doctor.getLicensePic());
+        profile.put("nicImage", doctor.getNicImage());
         break;
 
       case "Nurse":
@@ -237,7 +235,7 @@ public class UserRegistrationService {
         profile.put("status", pharmacist.getStatus());
         profile.put("licenseNumber", pharmacist.getLicenseNumber());
         profile.put("profilePic", pharmacist.getProfilePic());
-        profile.put("licensePic", pharmacist.getLicensePic());
+        profile.put("nicImage", pharmacist.getNicImage());
         break;
 
       case "Lab Technician":
@@ -253,7 +251,7 @@ public class UserRegistrationService {
         profile.put("status", labTech.getStatus());
         profile.put("assignedLab", labTech.getAssignedLab());
         profile.put("profilePic", labTech.getProfilePic());
-        profile.put("licensePic", labTech.getLicensePic());
+        profile.put("nicImage", labTech.getNicImage());
         break;
 
       case "Receptionist":

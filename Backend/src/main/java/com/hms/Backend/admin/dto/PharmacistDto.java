@@ -14,6 +14,6 @@ public class PharmacistDto {
   private String dob;
   private String licenseNumber;
   private String profilePic;
-  private String licensePic;
+  private String nicImage;
   private String status = "Available";
 }

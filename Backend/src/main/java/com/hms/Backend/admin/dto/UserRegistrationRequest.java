@@ -20,6 +20,6 @@ public class UserRegistrationRequest {
   
   // Image Base64 Data
   private String profilePic;
-  private String licensePic;
+  // Verification Document (License or NIC Image)
   private String nicImage;
 }
