@@ -3,9 +3,16 @@ package com.hms.Backend.admin.service;
 import com.hms.Backend.admin.dto.UserRegistrationRequest;
 import com.hms.Backend.admin.model.*;
 import com.hms.Backend.admin.repository.*;
+import com.hms.Backend.login.model.User;
+import com.hms.Backend.login.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.security.SecureRandom;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -22,6 +29,15 @@ public class UserRegistrationService {
   private LabTechnicianRepository labTechnicianRepository;
   @Autowired
   private ReceptionistRepository receptionistRepository;
+
+  @Autowired
+  private UserRepository userRepository;
+
+  @Autowired
+  private PasswordEncoder passwordEncoder;
+
+  @Autowired
+  private JavaMailSender mailSender;
 
   @Autowired
   private UserValidationService validationService;
@@ -113,8 +129,17 @@ public class UserRegistrationService {
         throw new IllegalArgumentException("Invalid user role: " + role);
     }
 
+    // 2. Generate random password
+    String rawPassword = generateRandomPassword();
+
+    // 3. Save to global login users table
+    createGlobalUserAccount(newId, rawPassword, role, request.getName());
+
+    // 4. Send email asynchronously to avoid blocking the request
+    sendWelcomeEmailAsync(request.getEmail(), request.getName(), newId, rawPassword);
+
     Map<String, Object> response = new HashMap<>();
-    response.put("message", role + " registered successfully");
+    response.put("message", role + " registered successfully. Credentials sent to email.");
     response.put("generatedId", newId);
     return response;
   }
@@ -133,5 +158,45 @@ public class UserRegistrationService {
       // Fallback just in case
       return prefix + System.currentTimeMillis();
     }
+  }
+
+  private String generateRandomPassword() {
+    SecureRandom random = new SecureRandom();
+    byte[] bytes = new byte[6]; // 6 bytes = 8 base64 chars
+    random.nextBytes(bytes);
+    return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+  }
+
+  private void createGlobalUserAccount(String username, String rawPassword, String role, String fullName) {
+    User user = new User();
+    user.setUsername(username);
+    user.setPassword(passwordEncoder.encode(rawPassword));
+    // Convert "Lab Technician" -> "LAB_TECHNICIAN", "Doctor" -> "DOCTOR"
+    user.setRole(role.toUpperCase().replace(" ", "_"));
+    user.setFullName(fullName);
+    user.setEnabled(true);
+    userRepository.save(user);
+  }
+
+  private void sendWelcomeEmailAsync(String email, String fullName, String username, String rawPassword) {
+    // Fire and forget using a new thread so it doesn't block the UI
+    new Thread(() -> {
+      try {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setTo(email);
+        message.setSubject("Welcome to HMS - Your Login Credentials");
+        message.setText("Dear " + fullName + ",\n\n"
+            + "An administrator has created your staff account for the Hospital Management System.\n\n"
+            + "Your login details are:\n"
+            + "Username: " + username + "\n"
+            + "Password: " + rawPassword + "\n\n"
+            + "Please log in and change your password as soon as possible.\n\n"
+            + "Best regards,\nHMS Administration");
+        mailSender.send(message);
+        System.out.println("Welcome email sent to " + email);
+      } catch (Exception e) {
+        System.err.println("Failed to send welcome email to " + email + ": " + e.getMessage());
+      }
+    }).start();
   }
 }
