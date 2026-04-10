@@ -36,13 +36,7 @@ public class DoctorAppointmentService {
 
     @Transactional(readOnly = true)
     public List<DoctorAppointmentDto> getAppointmentsForDoctor(String doctorCode) {
-        // Since the unified table uses doctor_id (Long), we should ideally search by doctor_id.
-        // However, the current doctorCode is a string like HMS-DOC-001. 
-        // We'll return all appointments for now or filter by doctor name if needed.
-        // Better: Find the doctor by code first.
-        
-        return appointmentRepository.findAll().stream()
-            .filter(app -> app.getDoctor() != null && app.getDoctor().getDoctorId() != null && app.getDoctor().getDoctorId().equalsIgnoreCase(doctorCode))
+        return appointmentRepository.findByDoctorDoctorIdOrderByAppointmentDateAscAppointmentTimeAsc(doctorCode).stream()
             .map(this::toDto)
             .toList();
     }

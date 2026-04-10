@@ -9,6 +9,8 @@ import java.util.List;
 
 @Repository
 public interface DoctorRepository extends JpaRepository<Doctor, Long> {
+  java.util.Optional<Doctor> findByDoctorId(String doctorId);
+  
   List<Doctor> findBySpecialization(String specialization);
 
   List<Doctor> findByNameContainingIgnoreCaseOrDoctorIdContainingIgnoreCase(String name, String doctorId);

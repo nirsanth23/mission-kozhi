@@ -5,17 +5,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.hms.Backend.doctor.dto.DoctorProfileDto;
-import com.hms.Backend.doctor.model.Doctor;
-import com.hms.Backend.doctor.repository.DoctorProfileRepository;
+import com.hms.Backend.admin.model.Doctor;
+import com.hms.Backend.admin.repository.DoctorRepository;
 
 @Service
 public class DoctorProfileService {
 
     private static final Long DEFAULT_DOCTOR_ID = 1L;
-    private static final String DEFAULT_DOCTOR_CODE = "D-4492";
+    private static final String DEFAULT_DOCTOR_CODE = "HMS-DOC-001";
 
     @Autowired
-    private DoctorProfileRepository doctorRepository;
+    private DoctorRepository doctorRepository;
 
     /**
      * Get doctor profile by ID. For demo/testing, using hardcoded ID 1.
@@ -34,7 +34,7 @@ public class DoctorProfileService {
     }
 
     /**
-     * Get current doctor profile. Uses default doctor ID = 1.
+     * Get current doctor profile.
      * In a real system, this would use authentication context to get the logged-in doctor's ID.
      */
     @Transactional
@@ -56,7 +56,6 @@ public class DoctorProfileService {
 
     /**
      * Update doctor's profile information (name, phone, email, etc.)
-     * The doctorCode cannot be changed as it's the unique identifier created by admin.
      */
     @Transactional
     public DoctorProfileDto updateDoctorProfile(Long doctorId, DoctorProfileDto updatePayload) {
@@ -86,13 +85,13 @@ public class DoctorProfileService {
 
         // Only allow updating certain fields
         if (updatePayload.getFullName() != null && !updatePayload.getFullName().trim().isEmpty()) {
-            doctor.setFullName(updatePayload.getFullName());
+            doctor.setName(updatePayload.getFullName());
         }
         if (updatePayload.getPhoneNumber() != null) {
-            doctor.setPhoneNumber(updatePayload.getPhoneNumber());
+            doctor.setPhone(updatePayload.getPhoneNumber());
         }
         if (updatePayload.getEmailAddress() != null) {
-            doctor.setEmailAddress(updatePayload.getEmailAddress());
+            doctor.setEmail(updatePayload.getEmailAddress());
         }
         if (updatePayload.getSpecialization() != null) {
             doctor.setSpecialization(updatePayload.getSpecialization());
@@ -104,7 +103,7 @@ public class DoctorProfileService {
             doctor.setBio(updatePayload.getBio());
         }
         if (updatePayload.getProfilePicture() != null) {
-            doctor.setProfilePicture(updatePayload.getProfilePicture());
+            doctor.setProfilePic(updatePayload.getProfilePicture());
         }
 
         if (doctor.getWardNumber() == null || doctor.getWardNumber().trim().isEmpty()) {
@@ -121,10 +120,16 @@ public class DoctorProfileService {
 
         if (doctor == null) {
             // Create default doctor only when table is empty / no resolvable doctor exists.
-            doctor = new Doctor(DEFAULT_DOCTOR_CODE, "Dr. Nirukshith Premkumar");
+            doctor = new Doctor();
+            doctor.setDoctorId(DEFAULT_DOCTOR_CODE);
+            doctor.setName("Dr. Nirukshith Premkumar");
             doctor.setSpecialization("Neurologist");
-            doctor.setEmailAddress("niru.p@hospital.com");
-            doctor.setPhoneNumber("+94 77 123 4567");
+            doctor.setEmail("niru.p@hospital.com");
+            doctor.setPhone("0771234567");
+            doctor.setPhoneCode("+94");
+            doctor.setNic("123456789V");
+            doctor.setDob("1980-01-01");
+            doctor.setLicenseNumber("MC12345");
             doctor.setQualifications("MD, DNB");
             doctor.setWardNumber("ICU");
             doctor = doctorRepository.save(doctor);
@@ -137,31 +142,34 @@ public class DoctorProfileService {
     }
 
     private Doctor resolveCurrentDoctor() {
+        // Try to find by ID 1
         Doctor doctor = doctorRepository.findById(DEFAULT_DOCTOR_ID).orElse(null);
         if (doctor != null) {
             return doctor;
         }
 
-        doctor = doctorRepository.findByDoctorCode(DEFAULT_DOCTOR_CODE).orElse(null);
+        // Try to find by default code
+        doctor = doctorRepository.findByDoctorId(DEFAULT_DOCTOR_CODE).orElse(null);
         if (doctor != null) {
             return doctor;
         }
 
-        return doctorRepository.findFirstByOrderByIdAsc().orElse(null);
+        // Fallback to first doctor
+        return doctorRepository.findAll().stream().findFirst().orElse(null);
     }
 
     private DoctorProfileDto toDoctorProfileDto(Doctor doctor) {
         DoctorProfileDto dto = new DoctorProfileDto();
         dto.setId(doctor.getId());
-        dto.setDoctorCode(doctor.getDoctorCode());
-        dto.setFullName(doctor.getFullName());
+        dto.setDoctorCode(doctor.getDoctorId());
+        dto.setFullName(doctor.getName());
         dto.setSpecialization(doctor.getSpecialization());
-        dto.setPhoneNumber(doctor.getPhoneNumber());
-        dto.setEmailAddress(doctor.getEmailAddress());
+        dto.setPhoneNumber(doctor.getPhone());
+        dto.setEmailAddress(doctor.getEmail());
         dto.setQualifications(doctor.getQualifications());
         dto.setBio(doctor.getBio());
-        dto.setProfilePicture(doctor.getProfilePicture());
-        dto.setActive(doctor.getActive());
+        dto.setProfilePicture(doctor.getProfilePic());
+        dto.setActive(true); // Default to active for admin model
         dto.setWardNumber(doctor.getWardNumber());
         return dto;
     }

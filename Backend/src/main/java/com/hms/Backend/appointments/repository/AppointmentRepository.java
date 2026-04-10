@@ -8,6 +8,7 @@ import java.util.List;
 
 @Repository
 public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
+    List<Appointment> findByDoctorDoctorIdOrderByAppointmentDateAscAppointmentTimeAsc(String doctorId);
     List<Appointment> findByDoctorId(Long doctorId);
     List<Appointment> findByPatientNic(String nic);
     long countByPatientNic(String nic);
