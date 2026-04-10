@@ -9,7 +9,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/admin/beds")
-@CrossOrigin(origins = "http://localhost:5173")
 public class BedController {
 
     private final BedRepository bedRepository;
@@ -69,3 +68,4 @@ public class BedController {
                 .orElse(ResponseEntity.notFound().build());
     }
 }
+

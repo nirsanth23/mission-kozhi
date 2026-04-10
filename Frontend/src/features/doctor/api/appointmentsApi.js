@@ -66,7 +66,8 @@ const mapDoctorAppointment = (appointment) => ({
   status: appointment?.status || 'Scheduled',
   time: formatAppointmentTime(appointment?.appointmentDateTime),
   type: appointment?.status || 'Scheduled',
-  notes: appointment?.notes || ''
+  notes: appointment?.notes || '',
+  diagnosis: appointment?.diagnosis || ''
 });
 
 export const getDoctorAppointments = async (doctorCode) => {

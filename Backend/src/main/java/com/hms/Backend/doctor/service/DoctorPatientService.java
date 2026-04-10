@@ -9,9 +9,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.hms.Backend.appointments.repository.AppointmentRepository;
 import com.hms.Backend.doctor.dto.DoctorPatientDto;
 import com.hms.Backend.doctor.model.DoctorPatient;
-import com.hms.Backend.doctor.repository.DoctorAppointmentRepository;
 import com.hms.Backend.doctor.repository.DoctorPatientRepository;
 
 @Service
@@ -19,11 +19,11 @@ import com.hms.Backend.doctor.repository.DoctorPatientRepository;
 public class DoctorPatientService {
 
     private final DoctorPatientRepository doctorPatientRepository;
-    private final DoctorAppointmentRepository doctorAppointmentRepository;
+    private final AppointmentRepository appointmentRepository;
 
-    public DoctorPatientService(DoctorPatientRepository doctorPatientRepository, DoctorAppointmentRepository doctorAppointmentRepository) {
+    public DoctorPatientService(DoctorPatientRepository doctorPatientRepository, AppointmentRepository appointmentRepository) {
         this.doctorPatientRepository = doctorPatientRepository;
-        this.doctorAppointmentRepository = doctorAppointmentRepository;
+        this.appointmentRepository = appointmentRepository;
     }
 
     @Transactional(readOnly = true)
@@ -53,7 +53,14 @@ public class DoctorPatientService {
         dto.setMobileNumber(patient.getMobileNumber());
         dto.setDateOfBirth(patient.getDateOfBirth());
         dto.setAdmittedOn(patient.getAdmittedOn());
-        dto.setAppointments((int) doctorAppointmentRepository.countByPatientId(patient.getId()));
+        
+        // Count appointments from unified table using patient's NIC
+        long appointmentCount = 0;
+        if (patient.getNic() != null) {
+            appointmentCount = appointmentRepository.countByPatientNic(patient.getNic());
+        }
+        dto.setAppointments((int) appointmentCount);
+        
         return dto;
     }
-}
+}

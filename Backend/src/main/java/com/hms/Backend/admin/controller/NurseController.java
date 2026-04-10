@@ -9,7 +9,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
 @RequestMapping("/api/admin/nurses")
 @RequiredArgsConstructor
 public class NurseController {
@@ -23,3 +22,4 @@ public class NurseController {
     return ResponseEntity.ok(nurses);
   }
 }
+

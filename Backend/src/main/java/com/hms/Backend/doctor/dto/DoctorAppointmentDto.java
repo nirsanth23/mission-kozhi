@@ -17,8 +17,17 @@ public class DoctorAppointmentDto {
     private LocalDateTime appointmentDateTime;
     private String status;
     private String notes;
+    private String diagnosis;
 
     public DoctorAppointmentDto() {
+    }
+
+    public String getDiagnosis() {
+        return diagnosis;
+    }
+
+    public void setDiagnosis(String diagnosis) {
+        this.diagnosis = diagnosis;
     }
 
     public Long getId() {

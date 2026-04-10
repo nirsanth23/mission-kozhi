@@ -169,12 +169,12 @@ export default function Appointments() {
         const mapped = data.map(app => ({
           uid: app.id,
           no: app.appointmentNo,
-          id: app.patientId,
-          name: app.patientName,
-          doctor: app.doctorName,
+          id: app.patient?.patientId || "N/A",
+          name: app.patient?.name || "N/A",
+          doctor: app.doctor?.name || "N/A",
           date: app.appointmentDate,
           time: app.appointmentTime ? app.appointmentTime.replace(":", ".") : "",
-          bookingVia: app.bookingVia,
+          bookingVia: app.bookingType,
           arrived: app.arrived,
           status: app.status
         }));

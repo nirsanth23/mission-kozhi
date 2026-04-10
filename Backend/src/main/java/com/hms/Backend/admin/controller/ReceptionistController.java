@@ -9,7 +9,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
 @RequestMapping("/api/admin/receptionists")
 @RequiredArgsConstructor
 public class ReceptionistController {
@@ -23,3 +22,4 @@ public class ReceptionistController {
     return ResponseEntity.ok(receptionists);
   }
 }
+

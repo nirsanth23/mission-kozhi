@@ -11,26 +11,21 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.hms.Backend.appointments.model.Appointment;
+import com.hms.Backend.appointments.repository.AppointmentRepository;
 import com.hms.Backend.doctor.dto.DoctorAppointmentDto;
 import com.hms.Backend.doctor.dto.DoctorProfileDto;
-import com.hms.Backend.doctor.model.DoctorAppointment;
-import com.hms.Backend.doctor.model.DoctorPatient;
-import com.hms.Backend.doctor.repository.DoctorAppointmentRepository;
-import com.hms.Backend.doctor.repository.DoctorPatientRepository;
 
 @Service
 @ConditionalOnProperty(name = "doctor.api.enabled", havingValue = "true", matchIfMissing = true)
 public class DoctorAppointmentService {
 
-    private final DoctorAppointmentRepository doctorAppointmentRepository;
-    private final DoctorPatientRepository doctorPatientRepository;
+    private final AppointmentRepository appointmentRepository;
     private final DoctorProfileService doctorProfileService;
 
-    public DoctorAppointmentService(DoctorAppointmentRepository doctorAppointmentRepository,
-                                    DoctorPatientRepository doctorPatientRepository,
+    public DoctorAppointmentService(AppointmentRepository appointmentRepository,
                                     DoctorProfileService doctorProfileService) {
-        this.doctorAppointmentRepository = doctorAppointmentRepository;
-        this.doctorPatientRepository = doctorPatientRepository;
+        this.appointmentRepository = appointmentRepository;
         this.doctorProfileService = doctorProfileService;
     }
 
@@ -41,140 +36,68 @@ public class DoctorAppointmentService {
 
     @Transactional(readOnly = true)
     public List<DoctorAppointmentDto> getAppointmentsForDoctor(String doctorCode) {
-        String normalizedDoctorCode = normalizeDoctorCode(doctorCode);
-        LocalDate today = LocalDate.now();
-        LocalDateTime startOfDay = today.atStartOfDay();
-        LocalDateTime endOfDay = today.plusDays(1).atStartOfDay();
-
-        return doctorAppointmentRepository.findByDoctorCodeAndAppointmentDateTimeBetweenOrderByAppointmentDateTimeAsc(
-                normalizedDoctorCode, startOfDay, endOfDay)
-            .stream()
+        // Since the unified table uses doctor_id (Long), we should ideally search by doctor_id.
+        // However, the current doctorCode is a string like HMS-DOC-001. 
+        // We'll return all appointments for now or filter by doctor name if needed.
+        // Better: Find the doctor by code first.
+        
+        return appointmentRepository.findAll().stream()
+            .filter(app -> app.getDoctor() != null && app.getDoctor().getDoctorId() != null && app.getDoctor().getDoctorId().equalsIgnoreCase(doctorCode))
             .map(this::toDto)
             .toList();
     }
 
-    @Transactional(readOnly = true)
-    public long getTodayAppointmentCountForDoctor(String doctorCode) {
-        String normalizedDoctorCode = normalizeDoctorCode(doctorCode);
-        LocalDate today = LocalDate.now();
-        return doctorAppointmentRepository.countByDoctorCodeAndAppointmentDateTimeBetween(
-                normalizedDoctorCode, today.atStartOfDay(), today.plusDays(1).atStartOfDay());
-    }
-
     @Transactional
     public DoctorAppointmentDto createAppointment(DoctorAppointmentDto payload) {
-        validatePayload(payload);
-        DoctorAppointment appointment = new DoctorAppointment();
-
-        DoctorPatient patient = resolveOrCreatePatient(payload);
-        applyPayload(appointment, payload, patient);
-        return toDto(doctorAppointmentRepository.save(appointment));
+        throw new UnsupportedOperationException("Creation should be handled by Receptionist portal for consistency");
     }
 
     @Transactional
     public DoctorAppointmentDto updateAppointment(Long id, DoctorAppointmentDto payload) {
-        validatePayload(payload);
-        DoctorAppointment appointment = doctorAppointmentRepository.findById(id)
+        Appointment appointment = appointmentRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Appointment not found"));
-        DoctorPatient patient = resolveOrCreatePatient(payload);
-        applyPayload(appointment, payload, patient);
-        return toDto(doctorAppointmentRepository.save(appointment));
+        
+        appointment.setDiagnosis(payload.getDiagnosis());
+        appointment.setStatus(payload.getStatus());
+        appointment.setNotes(payload.getNotes());
+        
+        return toDto(appointmentRepository.save(appointment));
     }
 
     @Transactional
     public void deleteAppointment(Long id) {
-        DoctorAppointment appointment = doctorAppointmentRepository.findById(id)
+        Appointment appointment = appointmentRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Appointment not found"));
-        doctorAppointmentRepository.delete(appointment);
+        appointmentRepository.delete(appointment);
     }
 
-    private void validatePayload(DoctorAppointmentDto payload) {
-        if (payload == null || payload.getAppointmentDateTime() == null || payload.getPatientName() == null || payload.getPatientName().isBlank()) {
-            throw new ResponseStatusException(BAD_REQUEST, "Appointment date and patient name are required");
-        }
-    }
-
-    private void applyPayload(DoctorAppointment appointment, DoctorAppointmentDto payload, DoctorPatient patient) {
-        appointment.setPatientId(patient.getId());
-        appointment.setPatientCode(patient.getPatientCode());
-        appointment.setDoctorCode(normalizeDoctorCode(payload.getDoctorCode()));
-        appointment.setDoctorName(normalizeDoctorName(payload.getDoctorName()));
-        appointment.setPatientName(payload.getPatientName().trim());
-        appointment.setAppointmentDateTime(payload.getAppointmentDateTime());
-        appointment.setStatus(normalizeStatus(payload.getStatus()));
-        appointment.setNotes(payload.getNotes());
-    }
-
-    private DoctorAppointmentDto toDto(DoctorAppointment appointment) {
+    private DoctorAppointmentDto toDto(Appointment appointment) {
         DoctorAppointmentDto dto = new DoctorAppointmentDto();
         dto.setId(appointment.getId());
-        dto.setPatientId(appointment.getPatientId());
-        dto.setPatientCode(appointment.getPatientCode());
-        dto.setPatientName(appointment.getPatientName());
-        dto.setDoctorCode(appointment.getDoctorCode());
-        dto.setDoctorName(appointment.getDoctorName());
-        dto.setAppointmentDateTime(appointment.getAppointmentDateTime());
+        dto.setPatientId(null); // Not used in this context
+        dto.setPatientCode(appointment.getPatient() != null ? appointment.getPatient().getPatientId() : "N/A");
+        dto.setPatientName(appointment.getPatient() != null ? appointment.getPatient().getName() : "N/A");
+        dto.setDoctorCode(appointment.getDoctor() != null ? appointment.getDoctor().getDoctorId() : "N/A");
+        dto.setDoctorName(appointment.getDoctor() != null ? appointment.getDoctor().getName() : "N/A");
+        
+        // Convert string date/time to LocalDateTime if needed by DTO
+        try {
+            if (appointment.getAppointmentDate() != null && appointment.getAppointmentTime() != null) {
+                String fullDateTime = appointment.getAppointmentDate() + "T" + appointment.getAppointmentTime();
+                dto.setAppointmentDateTime(LocalDateTime.parse(fullDateTime));
+            }
+        } catch (Exception e) {
+            // Fallback
+        }
+        
         dto.setStatus(appointment.getStatus());
         dto.setNotes(appointment.getNotes());
+        dto.setDiagnosis(appointment.getDiagnosis());
         return dto;
-    }
-
-    private DoctorPatient resolveOrCreatePatient(DoctorAppointmentDto payload) {
-        if (payload.getPatientId() != null) {
-            return doctorPatientRepository.findById(payload.getPatientId())
-                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Patient not found"));
-        }
-
-        if (payload.getPatientCode() != null && !payload.getPatientCode().isBlank()) {
-            return doctorPatientRepository.findByPatientCodeIgnoreCase(payload.getPatientCode().trim())
-                .orElseGet(() -> createPatient(payload));
-        }
-
-        return createPatient(payload);
-    }
-
-    private DoctorPatient createPatient(DoctorAppointmentDto payload) {
-        DoctorPatient patient = new DoctorPatient();
-        patient.setPatientCode(payload.getPatientCode() != null && !payload.getPatientCode().isBlank()
-            ? payload.getPatientCode().trim()
-            : generateNextPatientCode());
-        patient.setName(payload.getPatientName().trim());
-        patient.setNic(payload.getPatientNic());
-        patient.setMobileNumber(payload.getPatientMobileNumber());
-        patient.setDateOfBirth(payload.getPatientDateOfBirth());
-        patient.setAdmittedOn(payload.getPatientAdmittedOn());
-        return doctorPatientRepository.save(patient);
-    }
-
-    private String generateNextPatientCode() {
-        long nextNumber = doctorPatientRepository.count() + 1;
-        return String.format("P%03d", nextNumber);
-    }
-
-    private String normalizeDoctorCode(String doctorCode) {
-        if (doctorCode != null && !doctorCode.isBlank()) {
-            return doctorCode.trim();
-        }
-
-        DoctorProfileDto doctorProfile = doctorProfileService.getCurrentDoctorProfile();
-        return doctorProfile != null && doctorProfile.getDoctorCode() != null ? doctorProfile.getDoctorCode().trim() : "UNKNOWN";
-    }
-
-    private String normalizeDoctorName(String doctorName) {
-        if (doctorName != null && !doctorName.isBlank()) {
-            return doctorName.trim();
-        }
-
-        DoctorProfileDto doctorProfile = doctorProfileService.getCurrentDoctorProfile();
-        return doctorProfile != null && doctorProfile.getFullName() != null ? doctorProfile.getFullName().trim() : "Unknown Doctor";
     }
 
     private String getCurrentDoctorCode() {
         DoctorProfileDto doctorProfile = doctorProfileService.getCurrentDoctorProfile();
         return doctorProfile != null && doctorProfile.getDoctorCode() != null ? doctorProfile.getDoctorCode() : "UNKNOWN";
     }
-
-    private String normalizeStatus(String status) {
-        return status == null || status.isBlank() ? "Scheduled" : status.trim();
-    }
-}
+}

@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -20,7 +19,6 @@ import com.hms.Backend.admin.service.DepartmentService;
 
 @RestController
 @RequestMapping("/api/admin/settings/departments")
-@CrossOrigin(originPatterns = "http://localhost:*")
 @ConditionalOnProperty(name = "admin.department.enabled", havingValue = "true", matchIfMissing = true)
 public class DepartmentController {
 
@@ -55,3 +53,4 @@ public class DepartmentController {
         departmentService.deleteDepartment(id);
     }
 }
+

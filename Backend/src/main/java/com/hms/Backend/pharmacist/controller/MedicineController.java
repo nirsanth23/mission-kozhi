@@ -8,7 +8,6 @@ import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,8 +22,6 @@ import com.hms.Backend.pharmacist.model.Medicine;
 import com.hms.Backend.pharmacist.model.MedicineStock;
 import com.hms.Backend.pharmacist.repository.MedicineRepository;
 import com.hms.Backend.pharmacist.repository.MedicineStockRepository;
-
-@CrossOrigin(origins = {"http://localhost:5173", "http://localhost:5174"})
 @RestController
 @RequestMapping("/medicines")
 public class MedicineController {

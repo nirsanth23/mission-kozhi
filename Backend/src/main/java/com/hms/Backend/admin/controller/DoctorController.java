@@ -13,7 +13,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/doctors")
-@CrossOrigin(origins = { "http://localhost:5173", "http://localhost:5174" })
 @RequiredArgsConstructor
 public class DoctorController {
 
@@ -56,3 +55,4 @@ public class DoctorController {
     }
   }
 }
+

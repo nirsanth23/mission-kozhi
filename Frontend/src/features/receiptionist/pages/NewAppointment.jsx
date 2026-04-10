@@ -27,6 +27,23 @@ export default function NewAppointment() {
     appointmentNo: "",
   });
 
+  const [doctors, setDoctors] = useState([]);
+
+  React.useEffect(() => {
+    const fetchDoctors = async () => {
+      try {
+        const response = await fetch("http://localhost:8080/api/doctors");
+        if (response.ok) {
+          const data = await response.json();
+          setDoctors(data);
+        }
+      } catch (err) {
+        console.error("Failed to fetch doctors:", err);
+      }
+    };
+    fetchDoctors();
+  }, []);
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     if (name === "patientId") {
@@ -36,6 +53,8 @@ export default function NewAppointment() {
     setForm((p) => ({ ...p, [name]: value }));
   };
 
+  const [patientNic, setPatientNic] = useState("");
+
   const handlePatientIdBlur = async () => {
     if (!form.patientId) return;
     try {
@@ -43,6 +62,7 @@ export default function NewAppointment() {
       if (response.ok) {
         const patientData = await response.json();
         setForm((prev) => ({ ...prev, patientName: patientData.name }));
+        setPatientNic(patientData.nic);
       }
     } catch (err) {
       console.error("Failed to fetch patient details:", err);
@@ -71,22 +91,31 @@ export default function NewAppointment() {
     }
 
     const normalizedPatientId = normalizePatientId(form.patientId);
+    const selectedDoctor = doctors.find(d => d.name === form.doctorName);
+
+    if (!patientNic) {
+      alert("Please enter a valid Patient ID first.");
+      return;
+    }
+    if (!selectedDoctor) {
+      alert("Please select a valid doctor.");
+      return;
+    }
 
     try {
       const response = await fetch("http://localhost:8080/api/appointments/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          patientId: normalizedPatientId,
-          doctorName: form.doctorName,
-          patientName: form.patientName,
+          appointmentNo: Number(form.appointmentNo),
           appointmentDate: form.appointmentDate,
           appointmentTime: form.appointmentTime,
-          note: form.note,
-          status: form.status,
-          bookingVia: form.bookingVia,
-          appointmentNo: Number(form.appointmentNo),
-          arrived: form.bookingVia === "Walk-in"
+          patient: { nic: patientNic },
+          doctor: { id: selectedDoctor.id },
+          bookingType: form.bookingVia,
+          arrived: form.bookingVia === "Walk-in",
+          notes: form.note,
+          status: form.status
         }),
       });
 
@@ -95,17 +124,24 @@ export default function NewAppointment() {
       }
 
       // ========================================
-      // Create General Fee Entry in localStorage
+      // Create General Fee Entry 
       // ========================================
-      const DOCTOR_FEES = {
-        "Dr. Thirumaran": 1500,
-        "Dr. Geetha": 1000,
-        "Dr. Vijay": 2000,
-        "Dr. Nirmal": 1200,
-      };
+      
+      const specialization = selectedDoctor.specialization || "General OPD";
+      
+      // Try to fetch fee from config, otherwise use default
+      let doctorFee = 1500;
+      try {
+        const feeRes = await fetch(`http://localhost:8080/api/admin/doctor-duty-fee/config?doctorName=${encodeURIComponent(selectedDoctor.name)}&specialization=${encodeURIComponent(specialization)}`);
+        if (feeRes.ok) {
+          const feeData = await feeRes.json();
+          doctorFee = feeData.consultationFee || 1500;
+        }
+      } catch (err) {
+        console.error("Failed to fetch doctor fee config:", err);
+      }
 
       const HOSPITAL_FEE = 500;
-      const doctorFee = DOCTOR_FEES[form.doctorName] || 1500; 
       const totalAmount = doctorFee + HOSPITAL_FEE;
 
       let nextNumber = 100;
@@ -120,24 +156,14 @@ export default function NewAppointment() {
       }
       
       const invoiceId = `INV${String(nextNumber).padStart(2, "0")}`;
-
       const paymentStatus = form.bookingVia === "Walk-in" ? "Paid" : "Pending";
-
-      const DOCTOR_DEPARTMENTS = {
-        "Dr. Thirumaran": "General OPD",
-        "Dr. Geetha": "Neurology",
-        "Dr. Vijay": "Cardiology",
-        "Dr. Nirmal": "Cardiology",
-      };
-      
-      const department = DOCTOR_DEPARTMENTS[form.doctorName] || "General OPD";
 
       const feeRow = {
         invoiceId,
         patientId: normalizedPatientId,
         patientName: form.patientName,
         doctorName: form.doctorName,
-        department,
+        department: specialization,
         date: form.appointmentDate,
         totalAmount,
         status: paymentStatus,
@@ -220,9 +246,11 @@ export default function NewAppointment() {
                       Select doctor
                     </option>
 
-                    <option value="Dr. Thirumaran">Dr. Thirumaran</option>
-                    <option value="Dr. Geetha">Dr. Geetha</option>
-                    <option value="Dr. Vijay">Dr. Vijay</option>
+                    {doctors.map((doc) => (
+                      <option key={doc.id} value={doc.name}>
+                        {doc.name}
+                      </option>
+                    ))}
                   </select>
 
                   <ChevronDown
