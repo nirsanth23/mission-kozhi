@@ -86,17 +86,18 @@ const LabTechnicianList = () => {
             <table className="w-full text-left border-collapse min-w-[800px]">
               <thead>
                 <tr className="bg-[#F8FAFC]">
-                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm">Name</th>
-                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm">Lab Tech ID</th>
-                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm">Assigned Lab</th>
-                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm">Phone Number</th>
-                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm text-center">Status</th>
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm whitespace-nowrap">Name</th>
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm whitespace-nowrap">HMS ID</th>
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm whitespace-nowrap">NIC</th>
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm whitespace-nowrap">Assigned Lab</th>
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm whitespace-nowrap">Phone Number</th>
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm text-center whitespace-nowrap">Status</th>
                 </tr>
               </thead>
               <tbody>
                 {paginated.map((ct) => (
                   <tr key={ct.id} className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
-                    <td className="py-4 px-6 text-sm font-medium">
+                    <td className="py-4 px-6 text-sm font-medium whitespace-nowrap">
                       <Link
                         to={`/admin/management/user/${ct.id}?role=Lab Technician&name=${encodeURIComponent(ct.name)}`}
                         className="text-gray-700 hover:text-[#4FC3F7] transition-colors font-semibold"
@@ -104,9 +105,10 @@ const LabTechnicianList = () => {
                         {ct.name}
                       </Link>
                     </td>
-                    <td className="py-4 px-6 text-sm text-gray-600">{ct.labTechId}</td>
-                    <td className="py-4 px-6 text-sm text-gray-600">{ct.assignedLab}</td>
-                    <td className="py-4 px-6 text-sm text-gray-600">{ct.phoneCode} {ct.phone}</td>
+                    <td className="py-4 px-6 text-sm text-gray-600 whitespace-nowrap">{ct.labTechId}</td>
+                    <td className="py-4 px-6 text-sm text-gray-600 whitespace-nowrap">{ct.nic}</td>
+                    <td className="py-4 px-6 text-sm text-gray-600 whitespace-nowrap">{ct.assignedLab}</td>
+                    <td className="py-4 px-6 text-sm text-gray-600 whitespace-nowrap">{ct.phoneCode} {ct.phone}</td>
                     <td className="py-4 px-6 text-sm text-center">
                       <span className={`inline-block px-6 py-1.5 rounded-md text-white font-medium text-xs w-28 text-center ${ct.status === "Available" ? "bg-[#4FC3F7]" : "bg-[#EF5350]"}`}>
                         {ct.status}

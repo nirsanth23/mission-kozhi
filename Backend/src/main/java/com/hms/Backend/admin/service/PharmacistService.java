@@ -41,7 +41,7 @@ public class PharmacistService {
     dto.setDob(pharmacist.getDob());
     dto.setLicenseNumber(pharmacist.getLicenseNumber());
     dto.setProfilePic(pharmacist.getProfilePic());
-    dto.setLicensePic(pharmacist.getLicensePic());
+    dto.setNicImage(pharmacist.getNicImage());
     dto.setStatus(pharmacist.getStatus());
     return dto;
   }

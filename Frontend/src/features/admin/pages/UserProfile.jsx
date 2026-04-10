@@ -403,17 +403,17 @@ const UserProfile = () => {
                   Uploaded Documents
                 </p>
                 <div className="flex gap-4">
-                  {(user?.licensePic || user?.nicImage) ? (
+                  {user?.nicImage ? (
                     <div 
                       className="w-full h-40 rounded-lg bg-gray-50 border border-dashed border-gray-200 overflow-hidden flex items-center justify-center relative group cursor-pointer"
                       onClick={() => setDocModal({ 
                         isOpen: true, 
-                        url: user.licensePic || user.nicImage, 
-                        title: role === "Nurse" || role === "Receptionist" ? "NIC Document" : "Medical License" 
+                        url: user.nicImage, 
+                        title: role === "Nurse" || role === "Receptionist" ? "NIC Document" : "License or NIC Image" 
                       })}
                     >
                       <img 
-                        src={user.licensePic || user.nicImage} 
+                        src={user.nicImage} 
                         alt="Verification Document" 
                         className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-105"
                       />

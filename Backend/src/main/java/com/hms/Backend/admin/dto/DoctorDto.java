@@ -20,5 +20,16 @@ public class DoctorDto {
   @NotBlank(message = "Phone is required")
   private String phone;
 
+  @NotBlank(message = "NIC is required")
+  private String nic;
+
   private String status = "Available";
+
+  public String getNic() {
+    return nic;
+  }
+
+  public void setNic(String nic) {
+    this.nic = nic;
+  }
 }

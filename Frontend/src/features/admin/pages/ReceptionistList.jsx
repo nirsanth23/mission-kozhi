@@ -86,17 +86,17 @@ const ReceptionistList = () => {
             <table className="w-full text-left border-collapse min-w-[800px]">
               <thead>
                 <tr className="bg-[#F8FAFC]">
-                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm">Name</th>
-                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm">Receptionist ID</th>
-                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm">NIC</th>
-                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm">Phone Number</th>
-                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm text-center">Status</th>
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm whitespace-nowrap">Name</th>
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm whitespace-nowrap">HMS ID</th>
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm whitespace-nowrap">NIC</th>
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm whitespace-nowrap">Phone Number</th>
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm text-center whitespace-nowrap">Status</th>
                 </tr>
               </thead>
               <tbody>
                 {paginated.map((r) => (
                   <tr key={r.id} className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
-                    <td className="py-4 px-6 text-sm font-medium">
+                    <td className="py-4 px-6 text-sm font-medium whitespace-nowrap">
                       <Link
                         to={`/admin/management/user/${r.id}?role=Receptionist&name=${encodeURIComponent(r.name)}`}
                         className="text-gray-700 hover:text-[#4FC3F7] transition-colors font-semibold"
@@ -104,9 +104,9 @@ const ReceptionistList = () => {
                         {r.name}
                       </Link>
                     </td>
-                    <td className="py-4 px-6 text-sm text-gray-600">{r.receptionistId}</td>
-                    <td className="py-4 px-6 text-sm text-gray-600">{r.nic}</td>
-                    <td className="py-4 px-6 text-sm text-gray-600">{r.phoneCode} {r.phone}</td>
+                    <td className="py-4 px-6 text-sm text-gray-600 whitespace-nowrap">{r.receptionistId}</td>
+                    <td className="py-4 px-6 text-sm text-gray-600 whitespace-nowrap">{r.nic}</td>
+                    <td className="py-4 px-6 text-sm text-gray-600 whitespace-nowrap">{r.phoneCode} {r.phone}</td>
                     <td className="py-4 px-6 text-sm text-center">
                       <span className={`inline-block px-6 py-1.5 rounded-md text-white font-medium text-xs w-28 text-center ${r.status === "Available" ? "bg-[#4FC3F7]" : "bg-[#EF5350]"}`}>
                         {r.status}

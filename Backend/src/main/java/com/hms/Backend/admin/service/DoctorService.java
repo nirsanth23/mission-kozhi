@@ -42,6 +42,7 @@ public class DoctorService {
     doctor.setDoctorId(dto.getDoctorId());
     doctor.setSpecialization(dto.getSpecialization());
     doctor.setPhone(dto.getPhone());
+    doctor.setNic(dto.getNic());
     doctor.setStatus(dto.getStatus() != null ? dto.getStatus() : "Available");
 
     Doctor saved = doctorRepository.save(doctor); // INSERT into doctors table
@@ -59,6 +60,7 @@ public class DoctorService {
     doctor.setDoctorId(dto.getDoctorId());
     doctor.setSpecialization(dto.getSpecialization());
     doctor.setPhone(dto.getPhone());
+    doctor.setNic(dto.getNic());
     doctor.setStatus(dto.getStatus());
 
     Doctor updated = doctorRepository.save(doctor); // UPDATE in doctors table
@@ -81,6 +83,7 @@ public class DoctorService {
     dto.setDoctorId(doctor.getDoctorId());
     dto.setSpecialization(doctor.getSpecialization());
     dto.setPhone(doctor.getPhone());
+    dto.setNic(doctor.getNic());
     dto.setStatus(doctor.getStatus());
     return dto;
   }

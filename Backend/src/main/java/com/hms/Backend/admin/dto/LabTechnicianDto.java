@@ -14,6 +14,6 @@ public class LabTechnicianDto {
   private String dob;
   private String assignedLab;
   private String profilePic;
-  private String licensePic;
+  private String nicImage;
   private String status = "Available";
 }

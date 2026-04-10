@@ -126,11 +126,12 @@ const DoctorList = () => {
             <table className="w-full text-left border-collapse min-w-[800px]">
               <thead>
                 <tr className="bg-[#F8FAFC]">
-                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm w-[15%]">Name</th>
-                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm w-[18%]">ID</th>
-                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm w-[22%]">Specialization</th>
-                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm w-[18%]">Phone Number</th>
-                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm text-center w-[20%]">
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm w-[20%] whitespace-nowrap">Name</th>
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm w-[12%] whitespace-nowrap">HMS ID</th>
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm w-[12%] whitespace-nowrap">NIC</th>
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm w-[18%] whitespace-nowrap">Specialization</th>
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm w-[18%] whitespace-nowrap">Phone Number</th>
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm text-center w-[20%] whitespace-nowrap">
                     Availability Status
                   </th>
                 </tr>
@@ -138,7 +139,7 @@ const DoctorList = () => {
               <tbody>
                 {paginated.map((doc) => (
                   <tr key={doc.id} className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
-                    <td className="py-4 px-6 text-sm font-medium">
+                    <td className="py-4 px-6 text-sm font-medium whitespace-nowrap">
                       <Link
                         to={`/admin/management/user/${doc.id}?role=Doctor&name=${encodeURIComponent(doc.name)}`}
                         className="text-gray-700 hover:text-[#4FC3F7] transition-colors font-semibold"
@@ -146,9 +147,10 @@ const DoctorList = () => {
                         {doc.name}
                       </Link>
                     </td>
-                    <td className="py-4 px-6 text-sm text-gray-600">{doc.doctorId}</td>
-                    <td className="py-4 px-6 text-sm text-gray-600">{doc.specialization}</td>
-                    <td className="py-4 px-6 text-sm text-gray-600">{doc.phone}</td>
+                    <td className="py-4 px-6 text-sm text-gray-600 whitespace-nowrap">{doc.doctorId}</td>
+                    <td className="py-4 px-6 text-sm text-gray-600 whitespace-nowrap">{doc.nic}</td>
+                    <td className="py-4 px-6 text-sm text-gray-600 whitespace-nowrap">{doc.specialization}</td>
+                    <td className="py-4 px-6 text-sm text-gray-600 whitespace-nowrap">{doc.phone}</td>
                     <td className="py-4 px-6 text-sm text-center">
                       <span
                         className={`inline-block px-6 py-1.5 rounded-md text-white font-medium text-xs w-28 text-center ${doc.status === "Available" ? "bg-[#4FC3F7]" : "bg-[#EF5350]"

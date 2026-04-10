@@ -39,8 +39,8 @@ public class Pharmacist {
   @Column(name = "profile_pic", length = 500)
   private String profilePic;
 
-  @Column(name = "license_pic", length = 500)
-  private String licensePic;
+  @Column(name = "nic_image", length = 500)
+  private String nicImage;
 
   @Column(nullable = false)
   private String status = "Available";

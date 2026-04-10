@@ -41,7 +41,7 @@ public class LabTechnicianService {
     dto.setDob(labTech.getDob());
     dto.setAssignedLab(labTech.getAssignedLab());
     dto.setProfilePic(labTech.getProfilePic());
-    dto.setLicensePic(labTech.getLicensePic());
+    dto.setNicImage(labTech.getNicImage());
     dto.setStatus(labTech.getStatus());
     return dto;
   }
