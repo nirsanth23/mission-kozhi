@@ -65,3 +65,17 @@ export const toggleUserMfa = async (id, enabled, role = "Doctor") => {
   const response = await axios.patch(`${API_BASE}/users/${id}/mfa`, { mfaEnabled: enabled, role });
   return response.data;
 };
+
+// ===== FILE UPLOAD API =====
+export const uploadFile = async (file, type) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("type", type);
+
+  const response = await axios.post(`${API_BASE}/uploads`, formData, {
+    headers: {
+      "Content-Type": "multipart/form-data",
+    },
+  });
+  return response.data;
+};

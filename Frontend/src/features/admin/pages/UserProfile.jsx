@@ -27,6 +27,10 @@ import {
   Activity,
   ToggleLeft,
   ToggleRight,
+  Download,
+  Maximize2,
+  ExternalLink,
+  X,
 } from "lucide-react";
 import { getUserById } from "../../../services/adminService";
 
@@ -175,32 +179,7 @@ function formatDateTime(str) {
   catch { return str; }
 }
 
-// ── Mock user fallback ────────────────────────────────────────────────────────
-function getMockUser(id, role) {
-  const roleData = {
-    Doctor: { doctorId: `DOC-${id}`, specialization: "Cardiology", licenseNumber: "SLMC-98765" },
-    Nurse: { nurseId: `NUR-${id}`, department: "ICU" },
-    Pharmacist: { pharmacistId: `PHA-${id}`, licenseNumber: "PHC-54321" },
-    "Lab Technician": { labTechId: `LAB-${id}`, assignedLab: "Hematology Lab" },
-    Receptionist: { receptionistId: `REC-${id}`, department: "OPD" },
-  };
-  return {
-    id,
-    name: "Staff Member",
-    email: "staff@hospital.com",
-    phone: "771234567",
-    phoneCode: "+94",
-    dob: "1990-05-15",
-    nic: "199012345678",
-    status: "Active",
-    emailVerified: true,
-    mfaEnabled: false,
-    joinedYear: "2022",
-    createdAt: "2022-03-10",
-    lastLogin: new Date().toISOString(),
-    ...(roleData[role] || {}),
-  };
-}
+// ─────────────────────────────────────────────────────────────────────────────
 
 // ─────────────────────────────────────────────────────────────────────────────
 const UserProfile = () => {
@@ -219,6 +198,7 @@ const UserProfile = () => {
   const [togglingMfa, setTogglingMfa] = useState(false);
   const [statusLoading, setStatusLoading] = useState(false);
   const [showDeactivateConfirm, setShowDeactivateConfirm] = useState(false);
+  const [docModal, setDocModal] = useState({ isOpen: false, url: "", title: "" });
 
   // ── Inline Edit State ──
   const [isEditing, setIsEditing] = useState(false);
@@ -232,12 +212,9 @@ const UserProfile = () => {
         const data = await getUserById(id, role);
         setUser(data);
         setMfaEnabled(data.mfaEnabled ?? false);
-      } catch {
-        // Use the real name passed from the list page as fallback
-        const mock = getMockUser(id, role);
-        if (nameFromUrl) mock.name = nameFromUrl;
-        setUser(mock);
-        setMfaEnabled(mock.mfaEnabled);
+      } catch (err) {
+        console.error("Failed to load user profile:", err);
+        setUser(null);
       } finally {
         setLoading(false);
       }
@@ -330,7 +307,13 @@ const UserProfile = () => {
         {/* Profile header row */}
         <div className="px-8 py-6 flex flex-col sm:flex-row sm:items-center gap-5">
           {/* Avatar */}
-          <AvatarInitials name={user?.name} />
+          {user?.profilePic ? (
+            <div className="w-20 h-20 rounded-2xl overflow-hidden shadow-md ring-4 ring-white flex-shrink-0">
+              <img src={user.profilePic} alt={user.name} className="w-full h-full object-cover" />
+            </div>
+          ) : (
+            <AvatarInitials name={user?.name} />
+          )}
 
           {/* Name + badges */}
           <div className="flex-1 min-w-0">
@@ -412,6 +395,49 @@ const UserProfile = () => {
               {(role === "Nurse" || role === "Receptionist") && (
                 <InfoCard icon={<Building2 size={14} />} label="Department" value={user?.department || "General"} editableKey="department" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
               )}
+              
+              {/* Document/License Display */}
+              <div className="sm:col-span-2 p-4 bg-white rounded-xl border border-gray-100 shadow-sm">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-3 flex items-center gap-2">
+                  <BadgeCheck size={12} />
+                  Uploaded Documents
+                </p>
+                <div className="flex gap-4">
+                  {(user?.licensePic || user?.nicImage) ? (
+                    <div 
+                      className="w-full h-40 rounded-lg bg-gray-50 border border-dashed border-gray-200 overflow-hidden flex items-center justify-center relative group cursor-pointer"
+                      onClick={() => setDocModal({ 
+                        isOpen: true, 
+                        url: user.licensePic || user.nicImage, 
+                        title: role === "Nurse" || role === "Receptionist" ? "NIC Document" : "Medical License" 
+                      })}
+                    >
+                      <img 
+                        src={user.licensePic || user.nicImage} 
+                        alt="Verification Document" 
+                        className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all duration-300 backdrop-blur-[2px]">
+                        <div className="flex flex-col items-center gap-2">
+                          <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center backdrop-blur-md border border-white/30">
+                            <Maximize2 size={20} className="text-white" />
+                          </div>
+                          <span className="text-white text-[12px] font-bold tracking-wide uppercase">Click to View</span>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="w-full h-32 rounded-lg bg-gray-50 border border-dashed border-gray-200 flex flex-col items-center justify-center text-gray-400 gap-2">
+                      <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center">
+                        <XCircle size={20} />
+                      </div>
+                      <p className="text-[12px] font-medium">No verification documents uploaded</p>
+                      <p className="text-[10px] uppercase tracking-tighter opacity-70">Register with a license/NIC image to see them here</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
               <InfoCard icon={<Hash size={14} />}   label="Role in System"    value={role} />
               <InfoCard icon={<Clock size={14} />}  label="Date Registered"   value={user?.createdAt ? formatDate(user.createdAt) : "—"} />
             </div>
@@ -541,6 +567,82 @@ const UserProfile = () => {
                 {statusLoading && <Loader2 size={13} className="animate-spin" />}
                 Deactivate
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Document Viewer Modal */}
+      {docModal.isOpen && (
+        <div 
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-md p-4 animate-in fade-in duration-300"
+          onClick={() => setDocModal({ ...docModal, isOpen: false })}
+        >
+          <div 
+            className="bg-white rounded-3xl shadow-2xl w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-300"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-white/50 backdrop-blur-md sticky top-0 z-10">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-[#4FC3F7]/10 flex items-center justify-center text-[#4FC3F7]">
+                  <BadgeCheck size={18} />
+                </div>
+                <div>
+                  <h3 className="text-[16px] font-bold text-gray-900">{docModal.title}</h3>
+                  <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wider">Verification Document</p>
+                </div>
+              </div>
+              
+              <div className="flex items-center gap-2">
+                <a 
+                  href={docModal.url} 
+                  download 
+                  className="p-2.5 bg-gray-50 text-gray-600 rounded-xl hover:bg-gray-100 transition-colors flex items-center gap-2 border border-gray-200"
+                  title="Download Document"
+                >
+                  <Download size={16} />
+                </a>
+                <a 
+                  href={docModal.url} 
+                  target="_blank" 
+                  rel="noreferrer"
+                  className="p-2.5 bg-gray-50 text-gray-600 rounded-xl hover:bg-gray-100 transition-colors flex items-center gap-2 border border-gray-200"
+                  title="Open in new tab"
+                >
+                  <ExternalLink size={16} />
+                </a>
+                <button 
+                  onClick={() => setDocModal({ ...docModal, isOpen: false })}
+                  className="p-2.5 bg-red-50 text-red-500 rounded-xl hover:bg-red-100 transition-colors flex items-center gap-2 border border-red-100 ml-2"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Body */}
+            <div className="flex-1 bg-gray-50/50 p-6 overflow-auto flex items-center justify-center">
+              {docModal.url.toLowerCase().endsWith('.pdf') ? (
+                <iframe 
+                  src={docModal.url} 
+                  className="w-full h-full rounded-xl shadow-inner border border-gray-200 bg-white"
+                  title="Document Preview"
+                />
+              ) : (
+                <div className="relative group w-full h-full flex items-center justify-center">
+                  <img 
+                    src={docModal.url} 
+                    alt="Document Full View" 
+                    className="max-h-full max-w-full object-contain rounded-xl shadow-xl transition-all duration-500"
+                  />
+                </div>
+              )}
+            </div>
+            
+            {/* Modal Footer */}
+            <div className="px-6 py-4 border-t border-gray-100 bg-white flex items-center justify-between text-gray-400 text-[11px] font-medium uppercase">
+              <span>Patient Management System Secure Viewer</span>
+              <span>Proprietary & Confidential</span>
             </div>
           </div>
         </div>

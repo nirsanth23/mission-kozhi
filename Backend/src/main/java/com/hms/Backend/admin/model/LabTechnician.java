@@ -36,10 +36,10 @@ public class LabTechnician {
   @Column(nullable = false)
   private String assignedLab;
 
-  @Column(name = "profile_pic")
+  @Column(name = "profile_pic", length = 500)
   private String profilePic;
 
-  @Column(name = "license_pic")
+  @Column(name = "license_pic", length = 500)
   private String licensePic;
 
   @Column(nullable = false)

@@ -9,8 +9,9 @@ const AddUserRole = () => {
   // Pre-select role from URL query param (e.g. ?role=Nurse from the Nurse list page)
   const roleFromUrl = searchParams.get("role") || "Doctor";
   const [role, setRole] = useState(roleFromUrl);
-  const [profilePic, setProfilePic] = useState(null);
-  const [licensePic, setLicensePic] = useState(null);
+  const [profilePreview, setProfilePreview] = useState(null);
+  const [licensePreview, setLicensePreview] = useState(null);
+  const [uploading, setUploading] = useState({ profile: false, license: false, nic: false });
 
   // Common fields
   const [formData, setFormData] = useState({
@@ -20,6 +21,9 @@ const AddUserRole = () => {
     phoneCode: "+94",
     phone: "",
     email: "",
+    profilePic: "",
+    licensePic: "",
+    nicImage: "",
     // Doctor specific fields
     specialization: "General Medicine",
     licenseNumber: "",
@@ -72,12 +76,29 @@ const AddUserRole = () => {
     }
   };
 
-  const handleFileChange = (e, type) => {
+  const handleFileChange = async (e, type) => {
     const file = e.target.files[0];
-    if (file) {
-      const url = URL.createObjectURL(file);
-      if (type === "profile") setProfilePic(url);
-      if (type === "license") setLicensePic(url);
+    if (!file) return;
+
+    // 1. Show local preview immediately
+    const previewUrl = URL.createObjectURL(file);
+    if (type === "profile") setProfilePreview(previewUrl);
+    else if (type === "license") setLicensePreview(previewUrl);
+
+    // 2. Upload to server
+    setUploading(prev => ({ ...prev, [type]: true }));
+    try {
+      const result = await adminService.uploadFile(file, type);
+      // result.url is the accessible HTTP URL returned by the backend
+      setFormData(prev => ({
+        ...prev,
+        [type === "profile" ? "profilePic" : type === "license" ? "licensePic" : "nicImage"]: result.url
+      }));
+    } catch (err) {
+      console.error("Upload failed", err);
+      alert("Failed to upload image. Large files might be blocked.");
+    } finally {
+      setUploading(prev => ({ ...prev, [type]: false }));
     }
   };
 
@@ -163,7 +184,6 @@ const AddUserRole = () => {
     setLoading(true);
     try {
       const payload = { role, ...formData };
-
       const response = await adminService.registerUser(payload);
 
       alert(`${response.message}\nUser ID: ${response.generatedId}`);
@@ -226,29 +246,46 @@ const AddUserRole = () => {
             <div>
               <label className="block text-[14px] font-semibold text-gray-900 mb-2">Profile Picture</label>
               <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-[12px] hover:border-[#4FC3F7] transition-colors relative group">
-                {profilePic ? (
+                {profilePreview ? (
                   <div className="relative w-full aspect-square rounded-lg overflow-hidden">
-                    <img src={profilePic} alt="Profile" className="w-full h-full object-cover" />
+                    {uploading.profile && (
+                      <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-10">
+                        <Loader2 className="animate-spin text-white" size={24} />
+                      </div>
+                    )}
+                    <img src={profilePreview} alt="Profile" className="w-full h-full object-cover" />
                     <button
                       type="button"
-                      onClick={() => setProfilePic(null)}
-                      className="absolute top-2 right-2 p-1.5 bg-red-500 text-white rounded-full hover:bg-red-600 shadow-sm"
+                      onClick={() => {
+                        setProfilePreview(null);
+                        setFormData(prev => ({ ...prev, profilePic: "" }));
+                      }}
+                      className="absolute top-2 right-2 p-1.5 bg-red-500 text-white rounded-full hover:bg-red-600 shadow-sm z-20"
                     >
                       <X size={14} />
                     </button>
                   </div>
                 ) : (
                   <div className="space-y-2 text-center">
-                    <div className="mx-auto h-12 w-12 text-gray-400 flex items-center justify-center bg-gray-50 rounded-full">
-                      <UserPlus size={24} />
-                    </div>
-                    <div className="flex text-[13px] text-gray-600 justify-center">
-                      <label htmlFor="profile-upload" className="relative cursor-pointer bg-white rounded-md font-medium text-[#4FC3F7] hover:text-[#39B0E6] focus-within:outline-none">
-                        <span>Upload a file</span>
-                        <input id="profile-upload" name="profile-upload" type="file" accept="image/*" className="sr-only" onChange={(e) => handleFileChange(e, "profile")} />
-                      </label>
-                    </div>
-                    <p className="text-[11px] text-gray-500">PNG, JPG up to 5MB</p>
+                    {uploading.profile ? (
+                      <div className="py-4">
+                        <Loader2 className="animate-spin text-[#4FC3F7] mx-auto mb-2" size={24} />
+                        <p className="text-[12px] text-gray-500">Uploading...</p>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="mx-auto h-12 w-12 text-gray-400 flex items-center justify-center bg-gray-50 rounded-full">
+                          <UserPlus size={24} />
+                        </div>
+                        <div className="flex text-[13px] text-gray-600 justify-center">
+                          <label htmlFor="profile-upload" className="relative cursor-pointer bg-white rounded-md font-medium text-[#4FC3F7] hover:text-[#39B0E6] focus-within:outline-none">
+                            <span>Upload a file</span>
+                            <input id="profile-upload" name="profile-upload" type="file" accept="image/*" className="sr-only" onChange={(e) => handleFileChange(e, "profile")} />
+                          </label>
+                        </div>
+                        <p className="text-[11px] text-gray-500">PNG, JPG up to 10MB</p>
+                      </>
+                    )}
                   </div>
                 )}
               </div>
@@ -261,29 +298,46 @@ const AddUserRole = () => {
                   {role === "Nurse" ? "Nurse NIC Image" : role === "Receptionist" ? "NIC Image" : `${role} License/Certificate ID`}
                 </label>
                 <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-[12px] hover:border-[#4FC3F7] transition-colors relative">
-                  {licensePic ? (
+                  {licensePreview ? (
                     <div className="relative w-full h-32 rounded-lg overflow-hidden bg-gray-50 flex items-center justify-center">
-                      <img src={licensePic} alt="License" className="max-h-full max-w-full object-contain" />
+                      {uploading.license && (
+                        <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-10">
+                          <Loader2 className="animate-spin text-white" size={24} />
+                        </div>
+                      )}
+                      <img src={licensePreview} alt="License" className="max-h-full max-w-full object-contain" />
                       <button
                         type="button"
-                        onClick={() => setLicensePic(null)}
-                        className="absolute top-2 right-2 p-1.5 bg-red-500 text-white rounded-full hover:bg-red-600 shadow-sm"
+                        onClick={() => {
+                          setLicensePreview(null);
+                          setFormData(prev => ({ ...prev, licensePic: "", nicImage: "" }));
+                        }}
+                        className="absolute top-2 right-2 p-1.5 bg-red-500 text-white rounded-full hover:bg-red-600 shadow-sm z-20"
                       >
                         <X size={14} />
                       </button>
                     </div>
                   ) : (
                     <div className="space-y-2 text-center">
-                      <div className="mx-auto h-12 w-12 text-gray-400 flex items-center justify-center bg-gray-50 rounded-full">
-                        <Upload size={20} />
-                      </div>
-                      <div className="flex text-[13px] text-gray-600 justify-center">
-                        <label htmlFor="license-upload" className="relative cursor-pointer bg-white rounded-md font-medium text-[#4FC3F7] hover:text-[#39B0E6] focus-within:outline-none">
-                          <span>Upload document</span>
-                          <input id="license-upload" name="license-upload" type="file" accept="image/*,.pdf" className="sr-only" onChange={(e) => handleFileChange(e, "license")} />
-                        </label>
-                      </div>
-                      <p className="text-[11px] text-gray-500">Image or PDF</p>
+                      {uploading.license ? (
+                        <div className="py-4">
+                          <Loader2 className="animate-spin text-[#4FC3F7] mx-auto mb-2" size={24} />
+                          <p className="text-[12px] text-gray-500">Uploading...</p>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="mx-auto h-12 w-12 text-gray-400 flex items-center justify-center bg-gray-50 rounded-full">
+                            <Upload size={20} />
+                          </div>
+                          <div className="flex text-[13px] text-gray-600 justify-center">
+                            <label htmlFor="license-upload" className="relative cursor-pointer bg-white rounded-md font-medium text-[#4FC3F7] hover:text-[#39B0E6] focus-within:outline-none">
+                              <span>Upload document</span>
+                              <input id="license-upload" name="license-upload" type="file" accept="image/*,.pdf" className="sr-only" onChange={(e) => handleFileChange(e, "license")} />
+                            </label>
+                          </div>
+                          <p className="text-[11px] text-gray-500">Image or PDF</p>
+                        </>
+                      )}
                     </div>
                   )}
                 </div>
@@ -325,7 +379,7 @@ const AddUserRole = () => {
               </div>
 
               <div>
-                <label className="block text-[13px] font-medium text-gray-700 mb-1">Date of Birth *</label>
+                <label className="block text-[10px] font-medium text-gray-700 mb-1">Date of Birth *</label>
                 <div className="relative">
                   <input
                     type="date"
@@ -333,9 +387,8 @@ const AddUserRole = () => {
                     value={formData.dob}
                     onChange={handleInputChange}
                     required
-                    className="w-full pl-4 pr-10 py-2.5 border border-gray-300 rounded-[10px] text-[14px] focus:outline-none focus:ring-2 focus:ring-[#4FC3F7]"
+                    className="w-full pl-5 pr-10 py-2.5 border border-gray-300 rounded-[10px] text-[14px] focus:outline-none focus:ring-2 focus:ring-[#4FC3F7]"
                   />
-                  <CalendarIcon size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                 </div>
               </div>
 

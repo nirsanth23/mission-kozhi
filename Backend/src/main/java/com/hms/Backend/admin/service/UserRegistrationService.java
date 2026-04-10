@@ -62,6 +62,8 @@ public class UserRegistrationService {
         doctor.setEmail(request.getEmail());
         doctor.setSpecialization(request.getSpecialization());
         doctor.setLicenseNumber(request.getLicenseNumber());
+        if (request.getProfilePic() != null) doctor.setProfilePic(request.getProfilePic());
+        if (request.getLicensePic() != null) doctor.setLicensePic(request.getLicensePic());
         newId = generateNextId("HMS-DOC-", doctorRepository.findLastDoctorId());
         doctor.setDoctorId(newId);
         doctorRepository.save(doctor);
@@ -75,6 +77,8 @@ public class UserRegistrationService {
         nurse.setPhoneCode(request.getPhoneCode());
         nurse.setPhone(request.getPhone());
         nurse.setEmail(request.getEmail());
+        if (request.getProfilePic() != null) nurse.setProfilePic(request.getProfilePic());
+        if (request.getNicImage() != null) nurse.setNicImage(request.getNicImage());
 
         newId = generateNextId("HMS-NUR-", nurseRepository.findLastNurseId());
         nurse.setNurseId(newId);
@@ -90,6 +94,8 @@ public class UserRegistrationService {
         pharmacist.setPhone(request.getPhone());
         pharmacist.setEmail(request.getEmail());
         pharmacist.setLicenseNumber(request.getLicenseNumber());
+        if (request.getProfilePic() != null) pharmacist.setProfilePic(request.getProfilePic());
+        if (request.getLicensePic() != null) pharmacist.setLicensePic(request.getLicensePic());
 
         newId = generateNextId("HMS-PHR-", pharmacistRepository.findLastPharmacistId());
         pharmacist.setPharmacistId(newId);
@@ -105,6 +111,8 @@ public class UserRegistrationService {
         labTech.setPhone(request.getPhone());
         labTech.setEmail(request.getEmail());
         labTech.setAssignedLab(request.getLab());
+        if (request.getProfilePic() != null) labTech.setProfilePic(request.getProfilePic());
+        if (request.getLicensePic() != null) labTech.setLicensePic(request.getLicensePic());
 
         newId = generateNextId("HMS-LAB-", labTechnicianRepository.findLastLabTechId());
         labTech.setLabTechId(newId);
@@ -119,6 +127,8 @@ public class UserRegistrationService {
         receptionist.setPhoneCode(request.getPhoneCode());
         receptionist.setPhone(request.getPhone());
         receptionist.setEmail(request.getEmail());
+        if (request.getProfilePic() != null) receptionist.setProfilePic(request.getProfilePic());
+        if (request.getNicImage() != null) receptionist.setNicImage(request.getNicImage());
 
         newId = generateNextId("HMS-REC-", receptionistRepository.findLastReceptionistId());
         receptionist.setReceptionistId(newId);
@@ -176,6 +186,100 @@ public class UserRegistrationService {
     user.setFullName(fullName);
     user.setEnabled(true);
     userRepository.save(user);
+  }
+
+  public Map<String, Object> getUserProfile(Long id, String role) {
+    Map<String, Object> profile = new HashMap<>();
+
+    switch (role) {
+      case "Doctor":
+        Doctor doctor = doctorRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Doctor not found"));
+        profile.put("id", doctor.getId());
+        profile.put("doctorId", doctor.getDoctorId());
+        profile.put("name", doctor.getName());
+        profile.put("email", doctor.getEmail());
+        profile.put("phone", doctor.getPhone());
+        profile.put("phoneCode", doctor.getPhoneCode());
+        profile.put("dob", doctor.getDob());
+        profile.put("nic", doctor.getNic());
+        profile.put("status", doctor.getStatus());
+        profile.put("specialization", doctor.getSpecialization());
+        profile.put("licenseNumber", doctor.getLicenseNumber());
+        profile.put("profilePic", doctor.getProfilePic());
+        profile.put("licensePic", doctor.getLicensePic());
+        break;
+
+      case "Nurse":
+        Nurse nurse = nurseRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Nurse not found"));
+        profile.put("id", nurse.getId());
+        profile.put("nurseId", nurse.getNurseId());
+        profile.put("name", nurse.getName());
+        profile.put("email", nurse.getEmail());
+        profile.put("phone", nurse.getPhone());
+        profile.put("phoneCode", nurse.getPhoneCode());
+        profile.put("dob", nurse.getDob());
+        profile.put("nic", nurse.getNic());
+        profile.put("status", nurse.getStatus());
+        profile.put("profilePic", nurse.getProfilePic());
+        profile.put("nicImage", nurse.getNicImage());
+        break;
+
+      case "Pharmacist":
+        Pharmacist pharmacist = pharmacistRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Pharmacist not found"));
+        profile.put("id", pharmacist.getId());
+        profile.put("pharmacistId", pharmacist.getPharmacistId());
+        profile.put("name", pharmacist.getName());
+        profile.put("email", pharmacist.getEmail());
+        profile.put("phone", pharmacist.getPhone());
+        profile.put("phoneCode", pharmacist.getPhoneCode());
+        profile.put("dob", pharmacist.getDob());
+        profile.put("nic", pharmacist.getNic());
+        profile.put("status", pharmacist.getStatus());
+        profile.put("licenseNumber", pharmacist.getLicenseNumber());
+        profile.put("profilePic", pharmacist.getProfilePic());
+        profile.put("licensePic", pharmacist.getLicensePic());
+        break;
+
+      case "Lab Technician":
+        LabTechnician labTech = labTechnicianRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Lab Technician not found"));
+        profile.put("id", labTech.getId());
+        profile.put("labTechId", labTech.getLabTechId());
+        profile.put("name", labTech.getName());
+        profile.put("email", labTech.getEmail());
+        profile.put("phone", labTech.getPhone());
+        profile.put("phoneCode", labTech.getPhoneCode());
+        profile.put("dob", labTech.getDob());
+        profile.put("nic", labTech.getNic());
+        profile.put("status", labTech.getStatus());
+        profile.put("assignedLab", labTech.getAssignedLab());
+        profile.put("profilePic", labTech.getProfilePic());
+        profile.put("licensePic", labTech.getLicensePic());
+        break;
+
+      case "Receptionist":
+        Receptionist receptionist = receptionistRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Receptionist not found"));
+        profile.put("id", receptionist.getId());
+        profile.put("receptionistId", receptionist.getReceptionistId());
+        profile.put("name", receptionist.getName());
+        profile.put("email", receptionist.getEmail());
+        profile.put("phone", receptionist.getPhone());
+        profile.put("phoneCode", receptionist.getPhoneCode());
+        profile.put("dob", receptionist.getDob());
+        profile.put("nic", receptionist.getNic());
+        profile.put("status", receptionist.getStatus());
+        profile.put("profilePic", receptionist.getProfilePic());
+        profile.put("nicImage", receptionist.getNicImage());
+        break;
+
+      default:
+        throw new IllegalArgumentException("Invalid role specified.");
+    }
+
+    // Default fields since they aren't modeled dynamically yet
+    profile.put("mfaEnabled", false);
+    profile.put("emailVerified", true);
+    
+    return profile;
   }
 
   private void sendWelcomeEmailAsync(String email, String fullName, String username, String rawPassword) {
