@@ -66,17 +66,31 @@ const DEFAULT_CONFIG = {
 };
 
 // ── Info card ─────────────────────────────────────────────────────────────────
-function InfoCard({ icon, label, value, mono = false }) {
+function InfoCard({ icon, label, value, mono = false, editableKey = null, isEditing = false, editForm = {}, setEditForm = null }) {
+  const isEditable = isEditing && editableKey;
+
+  const handleChange = (e) => {
+    if (setEditForm) setEditForm({ ...editForm, [editableKey]: e.target.value });
+  };
+
   return (
     <div className="flex items-start gap-3 p-4 bg-white rounded-xl border border-gray-100 shadow-sm">
       <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-gray-50 flex items-center justify-center text-gray-400 border border-gray-100">
         {icon}
       </div>
-      <div className="min-w-0">
+      <div className="min-w-0 w-full pr-2">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-0.5">{label}</p>
-        <p className={`text-[14px] font-semibold text-gray-800 break-all leading-snug ${mono ? "font-mono" : ""}`}>
-          {value || <span className="text-gray-300 font-normal italic">—</span>}
-        </p>
+        {isEditable ? (
+          <input
+            className="w-full text-[14px] font-semibold text-gray-800 bg-gray-50 border border-gray-200 rounded px-2 py-1 focus:outline-none focus:border-[#4FC3F7] transition-colors"
+            value={editForm[editableKey] || ""}
+            onChange={handleChange}
+          />
+        ) : (
+          <p className={`text-[14px] font-semibold text-gray-800 break-all leading-snug ${mono ? "font-mono" : ""}`}>
+            {value || <span className="text-gray-300 font-normal italic">—</span>}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -205,6 +219,11 @@ const UserProfile = () => {
   const [togglingMfa, setTogglingMfa] = useState(false);
   const [statusLoading, setStatusLoading] = useState(false);
   const [showDeactivateConfirm, setShowDeactivateConfirm] = useState(false);
+
+  // ── Inline Edit State ──
+  const [isEditing, setIsEditing] = useState(false);
+  const [editForm, setEditForm] = useState({});
+  const [savingEdit, setSavingEdit] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -340,10 +359,10 @@ const UserProfile = () => {
           {/* Personal Info */}
           {activeTab === "personal" && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <InfoCard icon={<Mail size={14} />}       label="Email Address" value={user?.email} />
-              <InfoCard icon={<Phone size={14} />}      label="Phone Number"  value={user?.phoneCode ? `${user.phoneCode} ${user.phone}` : user?.phone} />
-              <InfoCard icon={<Calendar size={14} />}   label="Date of Birth" value={user?.dob ? formatDate(user.dob) : "—"} />
-              <InfoCard icon={<CreditCard size={14} />} label="NIC Number"    value={user?.nic} mono />
+              <InfoCard icon={<Mail size={14} />}       label="Email Address" value={user?.email} editableKey="email" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
+              <InfoCard icon={<Phone size={14} />}      label="Phone Number"  value={user?.phoneCode ? `${user.phoneCode} ${user.phone}` : user?.phone} editableKey="phone" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
+              <InfoCard icon={<Calendar size={14} />}   label="Date of Birth" value={user?.dob ? formatDate(user.dob) : "—"} editableKey="dob" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
+              <InfoCard icon={<CreditCard size={14} />} label="NIC Number"    value={user?.nic} mono editableKey="nic" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
               <div className="sm:col-span-2">
                 <InfoCard icon={<Activity size={14} />} label="Account Status" value={user?.status || "Active"} />
               </div>
@@ -356,18 +375,18 @@ const UserProfile = () => {
               <InfoCard icon={cfg.icon}                 label={cfg.idLabel}       value={staffId} mono />
               {role === "Doctor" && (
                 <>
-                  <InfoCard icon={<Stethoscope size={14} />} label="Specialization"   value={user?.specialization} />
-                  <InfoCard icon={<BadgeCheck size={14} />}  label="License Number"   value={user?.licenseNumber} mono />
+                  <InfoCard icon={<Stethoscope size={14} />} label="Specialization"   value={user?.specialization} editableKey="specialization" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
+                  <InfoCard icon={<BadgeCheck size={14} />}  label="License Number"   value={user?.licenseNumber} mono editableKey="licenseNumber" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
                 </>
               )}
               {role === "Pharmacist" && (
-                <InfoCard icon={<BadgeCheck size={14} />} label="Pharmacy License" value={user?.licenseNumber} mono />
+                <InfoCard icon={<BadgeCheck size={14} />} label="Pharmacy License" value={user?.licenseNumber} mono editableKey="licenseNumber" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
               )}
               {role === "Lab Technician" && (
-                <InfoCard icon={<Building2 size={14} />} label="Assigned Lab" value={user?.assignedLab || user?.lab} />
+                <InfoCard icon={<Building2 size={14} />} label="Assigned Lab" value={user?.assignedLab || user?.lab} editableKey="assignedLab" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
               )}
               {(role === "Nurse" || role === "Receptionist") && (
-                <InfoCard icon={<Building2 size={14} />} label="Department" value={user?.department || "General"} />
+                <InfoCard icon={<Building2 size={14} />} label="Department" value={user?.department || "General"} editableKey="department" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
               )}
               <InfoCard icon={<Hash size={14} />}   label="Role in System"    value={role} />
               <InfoCard icon={<Clock size={14} />}  label="Date Registered"   value={user?.createdAt ? formatDate(user.createdAt) : "—"} />
@@ -415,26 +434,47 @@ const UserProfile = () => {
           {/* Quick actions */}
           <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
             <h3 className="text-[12px] font-bold text-gray-400 uppercase tracking-wider mb-3">Quick Actions</h3>
-            <div className="flex flex-col gap-2">
-              <ActionBtn
-                icon={<Edit size={14} />}
-                label="Edit Profile"
-                onClick={() => navigate(`/admin/add-user?edit=${id}&role=${role}`)}
-              />
-              <ActionBtn
-                icon={<KeyRound size={14} />}
-                label="Reset Password"
-                variant="warning"
-                onClick={() => alert("Password reset email sent!")}
-              />
-              <ActionBtn
-                icon={isActive ? <ShieldOff size={14} /> : <ShieldCheck size={14} />}
-                label={isActive ? "Deactivate Account" : "Activate Account"}
-                variant={isActive ? "danger" : "success"}
-                loading={statusLoading}
-                onClick={() => isActive ? setShowDeactivateConfirm(true) : handleToggleStatus()}
-              />
-            </div>
+            
+            {isEditing ? (
+              <div className="flex flex-col gap-2">
+                <button
+                  onClick={handleSaveEdit}
+                  disabled={savingEdit}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-[#4FC3F7] hover:bg-sky-400 text-white rounded-xl text-[13px] font-semibold transition-colors disabled:opacity-60"
+                >
+                  {savingEdit ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
+                  Save Changes
+                </button>
+                <button
+                  onClick={handleCancelEdit}
+                  disabled={savingEdit}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-[13px] font-semibold transition-colors disabled:opacity-60"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <ActionBtn
+                  icon={<Edit size={14} />}
+                  label="Edit Profile"
+                  onClick={startEditing}
+                />
+                <ActionBtn
+                  icon={<KeyRound size={14} />}
+                  label="Reset Password"
+                  variant="warning"
+                  onClick={() => alert("Password reset email sent!")}
+                />
+                <ActionBtn
+                  icon={isActive ? <ShieldOff size={14} /> : <ShieldCheck size={14} />}
+                  label={isActive ? "Deactivate Account" : "Activate Account"}
+                  variant={isActive ? "danger" : "success"}
+                  loading={statusLoading}
+                  onClick={() => isActive ? setShowDeactivateConfirm(true) : handleToggleStatus()}
+                />
+              </div>
+            )}
           </div>
 
           {/* Profile summary */}
