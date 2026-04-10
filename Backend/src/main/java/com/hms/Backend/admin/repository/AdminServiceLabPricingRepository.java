@@ -8,11 +8,11 @@ import com.hms.Backend.admin.model.AdminServiceLabPricing;
 
 public interface AdminServiceLabPricingRepository extends JpaRepository<AdminServiceLabPricing, Long> {
 
-    List<AdminServiceLabPricing> findAllByOrderBySectionTitleAscDisplayOrderAscIdAsc();
+    List<AdminServiceLabPricing> findAllByOrderBySectionSectionTitleAscDisplayOrderAscIdAsc();
 
-    List<AdminServiceLabPricing> findBySectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(String sectionKey);
+    List<AdminServiceLabPricing> findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(String sectionKey);
 
-    void deleteBySectionKeyIgnoreCase(String sectionKey);
+    void deleteBySectionSectionKeyIgnoreCase(String sectionKey);
 
-    boolean existsBySectionKeyIgnoreCase(String sectionKey);
+    boolean existsBySectionSectionKeyIgnoreCase(String sectionKey);
 }

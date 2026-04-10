@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { ChevronDown, Calendar, Clock } from "lucide-react";
 
 const normalizePatientId = (value) => {
@@ -12,11 +12,13 @@ const normalizePatientId = (value) => {
 
 export default function NewAppointment() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const state = location.state || {};
 
   const [form, setForm] = useState({
-    patientId: "",
+    patientId: state.prefillId || "",
     doctorName: "",
-    patientName: "",
+    patientName: state.prefillName || "",
     appointmentDate: "",
     appointmentTime: "", // stored as HH:MM
     note: "",
@@ -34,104 +36,129 @@ export default function NewAppointment() {
     setForm((p) => ({ ...p, [name]: value }));
   };
 
+  const handlePatientIdBlur = async () => {
+    if (!form.patientId) return;
+    try {
+      const response = await fetch(`http://localhost:8080/api/patients/${form.patientId}`);
+      if (response.ok) {
+        const patientData = await response.json();
+        setForm((prev) => ({ ...prev, patientName: patientData.name }));
+      }
+    } catch (err) {
+      console.error("Failed to fetch patient details:", err);
+    }
+  };
+
   const handleCancel = () => {
     navigate("/receptionist/appointments");
   };
 
-  const handleSubmit = (e) => {
-  e.preventDefault();
+  const handleSubmit = async (e) => {
+    e.preventDefault();
 
-  // Basic validation (optional)
-  if (
-    !form.patientId ||
-    !form.doctorName ||
-    !form.patientName ||
-    !form.appointmentDate ||
-    !form.appointmentTime ||
-    !form.status ||
-    !form.bookingVia ||
-    !form.appointmentNo
-  ) {
-    alert("Please fill all required fields.");
-    return;
-  }
+    if (
+      !form.patientId ||
+      !form.doctorName ||
+      !form.patientName ||
+      !form.appointmentDate ||
+      !form.appointmentTime ||
+      !form.status ||
+      !form.bookingVia ||
+      !form.appointmentNo
+    ) {
+      alert("Please fill all required fields.");
+      return;
+    }
 
-  // convert time to dot format for table
-  const timeDot = form.appointmentTime.replace(":", ".");
-  const normalizedPatientId = normalizePatientId(form.patientId);
+    const normalizedPatientId = normalizePatientId(form.patientId);
 
-  // Make a new row for your table structure
-  const newRow = {
-    uid: (crypto?.randomUUID?.() ?? String(Date.now())), // unique key for React + delete
-    no: Number(form.appointmentNo), // <-- this will show 27
-    id: normalizedPatientId,
-    name: form.patientName,
-    doctor: form.doctorName,
-    date: form.appointmentDate,
-    time: timeDot,
-    bookingVia: form.bookingVia,
-    arrived: form.bookingVia === "Walk-in", // Walk-in patients auto-arrived
-    status: form.status,
+    try {
+      const response = await fetch("http://localhost:8080/api/appointments/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          patientId: normalizedPatientId,
+          doctorName: form.doctorName,
+          patientName: form.patientName,
+          appointmentDate: form.appointmentDate,
+          appointmentTime: form.appointmentTime,
+          note: form.note,
+          status: form.status,
+          bookingVia: form.bookingVia,
+          appointmentNo: Number(form.appointmentNo),
+          arrived: form.bookingVia === "Walk-in"
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to save appointment in database");
+      }
+
+      // ========================================
+      // Create General Fee Entry in localStorage
+      // ========================================
+      const DOCTOR_FEES = {
+        "Dr. Thirumaran": 1500,
+        "Dr. Geetha": 1000,
+        "Dr. Vijay": 2000,
+        "Dr. Nirmal": 1200,
+      };
+
+      const HOSPITAL_FEE = 500;
+      const doctorFee = DOCTOR_FEES[form.doctorName] || 1500; 
+      const totalAmount = doctorFee + HOSPITAL_FEE;
+
+      let nextNumber = 100;
+      try {
+        const feesResponse = await fetch("http://localhost:8080/api/generalfee");
+        if (feesResponse.ok) {
+          const feesData = await feesResponse.json();
+          nextNumber = feesData.length + 1;
+        }
+      } catch (e) {
+        console.error("Failed to fetch general fee count");
+      }
+      
+      const invoiceId = `INV${String(nextNumber).padStart(2, "0")}`;
+
+      const paymentStatus = form.bookingVia === "Walk-in" ? "Paid" : "Pending";
+
+      const DOCTOR_DEPARTMENTS = {
+        "Dr. Thirumaran": "General OPD",
+        "Dr. Geetha": "Neurology",
+        "Dr. Vijay": "Cardiology",
+        "Dr. Nirmal": "Cardiology",
+      };
+      
+      const department = DOCTOR_DEPARTMENTS[form.doctorName] || "General OPD";
+
+      const feeRow = {
+        invoiceId,
+        patientId: normalizedPatientId,
+        patientName: form.patientName,
+        doctorName: form.doctorName,
+        department,
+        date: form.appointmentDate,
+        totalAmount,
+        status: paymentStatus,
+      };
+
+      try {
+        await fetch("http://localhost:8080/api/generalfee", {
+           method: "POST",
+           headers: { "Content-Type": "application/json" },
+           body: JSON.stringify(feeRow),
+        });
+      } catch (err) {
+        console.error("Failed to save general fee row:", err);
+      }
+
+      navigate("/receptionist/appointments");
+    } catch (error) {
+      console.error(error);
+      alert("Error: Could not connect to the backend server.");
+    }
   };
-
-  // Get old saved rows
-  const old = JSON.parse(localStorage.getItem("appointments") || "[]");
-
-  // Save new list
-  localStorage.setItem("appointments", JSON.stringify([newRow, ...old]));
-
-  // ========================================
-  // Create General Fee Entry
-  // ========================================
-  
-  // Doctor fees mapping
-  const DOCTOR_FEES = {
-    "Dr. Thirumaran": 1500,
-    "Dr. Geetha": 1000,
-    "Dr. Vijay": 2000,
-    "Dr. Nirmal": 1200,
-  };
-
-  const HOSPITAL_FEE = 1000;
-  
-  const doctorFee = DOCTOR_FEES[form.doctorName] || 1500; // default if not found
-  const totalAmount = doctorFee + HOSPITAL_FEE;
-
-  // Generate invoice ID (INV11, INV12, ...)
-  const existingFees = JSON.parse(localStorage.getItem("general_fee_rows") || "[]");
-  const nextNumber = existingFees.length + 1;
-  const invoiceId = `INV${String(nextNumber).padStart(2, "0")}`;
-
-  // Determine payment status
-  const paymentStatus = form.bookingVia === "Walk-in" ? "Paid" : "Pending";
-
-  // Department mapping (can customize per doctor)
-  const DOCTOR_DEPARTMENTS = {
-    "Dr. Thirumaran": "General OPD",
-    "Dr. Geetha": "Neurology",
-    "Dr. Vijay": "Cardiology",
-    "Dr. Nirmal": "Cardiology",
-  };
-  
-  const department = DOCTOR_DEPARTMENTS[form.doctorName] || "General OPD";
-
-  const feeRow = {
-    invoiceId,
-    patientId: normalizedPatientId,
-    patientName: form.patientName,
-    doctorName: form.doctorName,
-    department,
-    date: form.appointmentDate,
-    totalAmount,
-    status: paymentStatus,
-  };
-
-  // Save to general_fee_rows
-  localStorage.setItem("general_fee_rows", JSON.stringify([feeRow, ...existingFees]));
-
-  // Go back to list page
-  navigate("/receptionist/appointments");
-};
 
 
   const showTimeDot = (time) => {
@@ -167,6 +194,7 @@ export default function NewAppointment() {
                   name="patientId"
                   value={form.patientId}
                   onChange={handleChange}
+                  onBlur={handlePatientIdBlur}
                   placeholder="HMS01"
                   required
                   className="w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 outline-none focus:ring-2 focus:ring-blue-200"

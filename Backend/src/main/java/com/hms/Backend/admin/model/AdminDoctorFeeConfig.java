@@ -2,12 +2,16 @@ package com.hms.Backend.admin.model;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -15,13 +19,13 @@ import jakarta.persistence.UniqueConstraint;
 
 @Entity
 @Table(
-    name = "admin_doctor_duty_fee_config",
+    name = "admin_doctor_fee_config",
     uniqueConstraints = @UniqueConstraint(
-        name = "uk_admin_doctor_duty_fee_doctor_specialization",
+        name = "uk_admin_doctor_fee_doctor_specialization",
         columnNames = {"doctor_name", "specialization"}
     )
 )
-public class AdminDoctorDutyFeeConfig {
+public class AdminDoctorFeeConfig {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -42,11 +46,11 @@ public class AdminDoctorDutyFeeConfig {
     @Column(name = "emergency_fee", nullable = false, precision = 12, scale = 2)
     private BigDecimal emergencyFee;
 
-    @Column(name = "schedule_json", nullable = false, columnDefinition = "TEXT")
-    private String scheduleJson;
-
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
+
+    @OneToMany(mappedBy = "feeConfig", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<AdminDoctorDutyDay> dutyDays = new ArrayList<>();
 
     @PrePersist
     @PreUpdate
@@ -102,19 +106,28 @@ public class AdminDoctorDutyFeeConfig {
         this.emergencyFee = emergencyFee;
     }
 
-    public String getScheduleJson() {
-        return scheduleJson;
-    }
-
-    public void setScheduleJson(String scheduleJson) {
-        this.scheduleJson = scheduleJson;
-    }
-
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
     }
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public List<AdminDoctorDutyDay> getDutyDays() {
+        return dutyDays;
+    }
+
+    public void setDutyDays(List<AdminDoctorDutyDay> dutyDays) {
+        if (this.dutyDays == null) {
+            this.dutyDays = new ArrayList<>();
+        }
+        this.dutyDays.clear();
+        if (dutyDays != null) {
+            this.dutyDays.addAll(dutyDays);
+            for (AdminDoctorDutyDay day : this.dutyDays) {
+                day.setFeeConfig(this);
+            }
+        }
     }
 }

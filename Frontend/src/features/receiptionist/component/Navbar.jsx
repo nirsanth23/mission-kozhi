@@ -1,7 +1,10 @@
 import React from 'react';
 import { Bell, LogOut} from 'lucide-react';
+import { useNavigate } from "react-router-dom";
 
 const Navbar = () => {
+  const navigate = useNavigate();
+
   return (
     <nav className="bg-[#F9F9F9] border-b border-gray-200 px-6 py-2">
       <div className="flex items-center justify-between">
@@ -24,7 +27,10 @@ const Navbar = () => {
           </button>
 
           {/* Logout Button */}
-          <button className="flex items-center gap-2 px-4 py-2 hover:bg-gray-100 rounded-lg transition-colors">
+          <button 
+            onClick={() => navigate("/")}
+            className="flex items-center gap-2 px-4 py-2 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+          >
             <LogOut className="w-4 h-4 text-[#000000] font-bold" />
             <span className="text-sm font-medium text-gray-900">Logout</span>
           </button>

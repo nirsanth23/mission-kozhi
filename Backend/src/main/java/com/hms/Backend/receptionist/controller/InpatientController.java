@@ -1,0 +1,53 @@
+package com.hms.Backend.receptionist.controller;
+
+import com.hms.Backend.receptionist.model.Inpatient;
+import com.hms.Backend.receptionist.service.InpatientService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/inpatient")
+public class InpatientController {
+
+    @Autowired
+    private InpatientService inpatientService;
+
+    @GetMapping
+    public ResponseEntity<List<Inpatient>> getAllInpatients() {
+        return ResponseEntity.ok(inpatientService.getAllInpatients());
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<Inpatient> getInpatientById(@PathVariable Long id) {
+        return inpatientService.getInpatientById(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @PostMapping
+    public ResponseEntity<Inpatient> createInpatient(@RequestBody Inpatient inpatient) {
+        Inpatient savedInpatient = inpatientService.saveInpatient(inpatient);
+        return new ResponseEntity<>(savedInpatient, HttpStatus.CREATED);
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<Inpatient> updateInpatient(
+            @PathVariable Long id, @RequestBody Inpatient inpatientDetails) {
+        try {
+            Inpatient updatedInpatient = inpatientService.updateInpatient(id, inpatientDetails);
+            return ResponseEntity.ok(updatedInpatient);
+        } catch (RuntimeException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteInpatient(@PathVariable Long id) {
+        inpatientService.deleteInpatient(id);
+        return ResponseEntity.noContent().build();
+    }
+}

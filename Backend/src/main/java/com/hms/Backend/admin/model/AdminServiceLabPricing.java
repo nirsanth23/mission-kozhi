@@ -3,11 +3,15 @@ package com.hms.Backend.admin.model;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -20,11 +24,10 @@ public class AdminServiceLabPricing {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "section_key", nullable = false, length = 80)
-    private String sectionKey;
-
-    @Column(name = "section_title", nullable = false, length = 120)
-    private String sectionTitle;
+    @ManyToOne
+    @JoinColumn(name = "section_id", nullable = false)
+    @JsonIgnore
+    private AdminServiceLabPricingSection section;
 
     @Column(name = "item_name", nullable = false, length = 180)
     private String itemName;
@@ -58,20 +61,12 @@ public class AdminServiceLabPricing {
         this.id = id;
     }
 
-    public String getSectionKey() {
-        return sectionKey;
+    public AdminServiceLabPricingSection getSection() {
+        return section;
     }
 
-    public void setSectionKey(String sectionKey) {
-        this.sectionKey = sectionKey;
-    }
-
-    public String getSectionTitle() {
-        return sectionTitle;
-    }
-
-    public void setSectionTitle(String sectionTitle) {
-        this.sectionTitle = sectionTitle;
+    public void setSection(AdminServiceLabPricingSection section) {
+        this.section = section;
     }
 
     public String getItemName() {

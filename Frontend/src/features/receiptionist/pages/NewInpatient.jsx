@@ -2,6 +2,14 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronDown, Calendar } from "lucide-react";
 
+const normalizePatientId = (value) => {
+  const raw = String(value || "").trim().toUpperCase();
+  if (!raw) return "";
+  const match = raw.replace(/\s+/g, "").match(/^HMS-?(\d+)$/);
+  if (!match) return raw;
+  return `HMS${match[1].padStart(2, "0")}`;
+};
+
 export default function NewInpatient() {
   const navigate = useNavigate();
 
@@ -17,14 +25,31 @@ export default function NewInpatient() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+    if (name === "patientId") {
+      setForm((p) => ({ ...p, [name]: normalizePatientId(value) }));
+      return;
+    }
     setForm((p) => ({ ...p, [name]: value }));
+  };
+
+  const handlePatientIdBlur = async () => {
+    if (!form.patientId) return;
+    try {
+      const response = await fetch(`http://localhost:8080/api/patients/${form.patientId}`);
+      if (response.ok) {
+        const patientData = await response.json();
+        setForm((prev) => ({ ...prev, patientName: patientData.name }));
+      }
+    } catch (err) {
+      console.error("Failed to fetch patient details:", err);
+    }
   };
 
   const handleCancel = () => {
     navigate("/receptionist/inpatient");
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     // dischargeDate is optional
@@ -41,20 +66,33 @@ export default function NewInpatient() {
     }
 
     const newRow = {
-      uid: crypto?.randomUUID?.() ?? String(Date.now()),
-      id: form.patientId,
-      name: form.patientName,
+      patientId: form.patientId,
+      patientName: form.patientName,
       diagnosis: form.diagnosis,
       ward: form.ward,
       room: form.room,
       admissionDate: form.admissionDate,
-      dischargeDate: form.dischargeDate || "", // optional
+      dischargeDate: form.dischargeDate || null,
     };
 
-    const old = JSON.parse(localStorage.getItem("inpatients") || "[]");
-    localStorage.setItem("inpatients", JSON.stringify([newRow, ...old]));
+    try {
+      const response = await fetch("http://localhost:8080/api/inpatient", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(newRow),
+      });
 
-    navigate("/receptionist/inpatient", { state: { refresh: Date.now() } });
+      if (!response.ok) {
+        throw new Error("Failed to add inpatient");
+      }
+      
+      navigate("/receptionist/inpatient", { state: { refresh: Date.now() } });
+    } catch (error) {
+      console.error("Error saving inpatient:", error);
+      alert("Failed to save inpatient data.");
+    }
   };
 
   return (
@@ -85,6 +123,7 @@ export default function NewInpatient() {
                   name="patientId"
                   value={form.patientId}
                   onChange={handleChange}
+                  onBlur={handlePatientIdBlur}
                   className="w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 outline-none focus:ring-2 focus:ring-blue-200"
                 />
               </div>

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Search,
@@ -157,13 +157,40 @@ export default function Appointments() {
   const navigate = useNavigate();
 
   // Load saved + default rows
-  const [rows, setRows] = useState(() => {
-    const saved = JSON.parse(localStorage.getItem("appointments") || "[]");
-    return normalizeRows([...saved, ...ALL_ROWS]);
-  });
+  const [rows, setRows] = useState(() => normalizeRows(ALL_ROWS));
+
+  useEffect(() => {
+    const fetchAppointments = async () => {
+      try {
+        const res = await fetch("http://localhost:8080/api/appointments/all");
+        if (!res.ok) return;
+        const data = await res.json();
+        
+        const mapped = data.map(app => ({
+          uid: app.id,
+          no: app.appointmentNo,
+          id: app.patientId,
+          name: app.patientName,
+          doctor: app.doctorName,
+          date: app.appointmentDate,
+          time: app.appointmentTime ? app.appointmentTime.replace(":", ".") : "",
+          bookingVia: app.bookingVia,
+          arrived: app.arrived,
+          status: app.status
+        }));
+        
+        // Reverse so newest DB entries are first
+        setRows([...mapped.reverse(), ...normalizeRows(ALL_ROWS)]);
+      } catch (err) {
+        console.error("Error fetching appointments:", err);
+      }
+    };
+    fetchAppointments();
+  }, []);
 
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
+  const [showPageDropdown, setShowPageDropdown] = useState(false);
 
   // filters
   const [doctorFilter, setDoctorFilter] = useState("All");
@@ -271,25 +298,36 @@ export default function Appointments() {
       )
     );
 
-    // Update localStorage
-    const saved = JSON.parse(localStorage.getItem("appointments") || "[]");
-    const updated = saved.map((r) =>
-      r.id === editingRow.id &&
-      r.date === editingRow.date &&
-      r.time === editingRow.time
-        ? updatedRow
-        : r
-    );
-    localStorage.setItem("appointments", JSON.stringify(updated));
+    setEditingRow(null);
 
     setEditingRow(null);
   };
 
   // Toggle arrived status for phone appointments
-  const onToggleArrived = (row) => {
+  const onToggleArrived = async (row) => {
     if (row.bookingVia === "Walk-in") return; // Walk-in always arrived
 
     const newArrivedStatus = !row.arrived;
+
+    // Persist to backend if this appointment has a backend UID
+    if (row.uid) {
+      try {
+        const res = await fetch(`http://localhost:8080/api/appointments/${row.uid}/arrived`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(newArrivedStatus),
+        });
+        if (!res.ok) {
+          console.error("Failed to update arrived status in backend");
+          return;
+        }
+      } catch (err) {
+        console.error("Error updating arrived status:", err);
+        return;
+      }
+    }
 
     setRows((prev) =>
       prev.map((r) => {
@@ -304,29 +342,18 @@ export default function Appointments() {
       })
     );
 
-    // Update appointments localStorage
-    const saved = JSON.parse(localStorage.getItem("appointments") || "[]");
-    const normalizedSaved = normalizeRows(saved);
-    const updated = normalizedSaved.map((r) => {
-      if (isSameAppointment(r, row)) {
-        return { ...r, arrived: newArrivedStatus };
-      }
-      return r;
-    });
-    localStorage.setItem("appointments", JSON.stringify(updated));
-
-    // Update general fee status based on arrival checkbox
-    const feeRows = JSON.parse(localStorage.getItem("general_fee_rows") || "[]");
-    const updatedFees = feeRows.map((fee) => {
-      if (
-        normalizePatientId(fee.patientId) === normalizePatientId(row.id) &&
-        fee.date === row.date
-      ) {
-        return { ...fee, status: newArrivedStatus ? "Paid" : "Pending" };
-      }
-      return fee;
-    });
-    localStorage.setItem("general_fee_rows", JSON.stringify(updatedFees));
+    // Update general fee status based on arrival checkbox via API
+    try {
+      const statusPayload = newArrivedStatus ? "Paid" : "Pending";
+      const normalizedPatientId = normalizePatientId(row.id);
+      await fetch(`http://localhost:8080/api/generalfee/status/${normalizedPatientId}/${row.date}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(statusPayload),
+      });
+    } catch (err) {
+      console.error("Failed to update general fee status:", err);
+    }
   };
 
   // confirm + delete from UI + localStorage
@@ -342,13 +369,6 @@ export default function Appointments() {
         (x) => !isSameAppointment(x, row)
       )
     );
-
-    // delete from localStorage (only saved ones)
-    const saved = JSON.parse(localStorage.getItem("appointments") || "[]");
-    const updated = saved.filter(
-      (x) => !isSameAppointment(x, row)
-    );
-    localStorage.setItem("appointments", JSON.stringify(updated));
   };
 
   const clearAll = () => {
@@ -603,13 +623,33 @@ export default function Appointments() {
                 <ChevronLeft className="h-4 w-4 text-gray-600" />
               </button>
 
-              <button
-                className="inline-flex items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer"
-                onClick={() => console.log("Page dropdown")}
-              >
-                Page {String(safePage).padStart(2, "0")}
-                <ChevronDown className="h-4 w-4 text-gray-600" />
-              </button>
+              <div className="relative">
+                <button
+                  className="inline-flex items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer"
+                  onClick={() => setShowPageDropdown((prev) => !prev)}
+                >
+                  Page {String(safePage).padStart(2, "0")}
+                  <ChevronDown className="h-4 w-4 text-gray-600" />
+                </button>
+                {showPageDropdown && (
+                  <div className="absolute right-0 bottom-full mb-1 w-28 rounded-md border border-gray-200 bg-white py-1 shadow-lg z-10 max-h-48 overflow-y-auto">
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                      <button
+                        key={p}
+                        onClick={() => {
+                          setPage(p);
+                          setShowPageDropdown(false);
+                        }}
+                        className={`block w-full text-left px-4 py-2 text-sm hover:bg-gray-100 cursor-pointer ${
+                          safePage === p ? "bg-gray-50 font-semibold text-[#53B4E4]" : "text-gray-700"
+                        }`}
+                      >
+                        Page {String(p).padStart(2, "0")}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               <button
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}

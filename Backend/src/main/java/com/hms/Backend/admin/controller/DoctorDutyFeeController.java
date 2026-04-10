@@ -23,18 +23,25 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.hms.Backend.admin.model.AdminDoctorDutyFeeConfig;
-import com.hms.Backend.admin.repository.AdminDoctorDutyFeeConfigRepository;
+import com.hms.Backend.admin.model.AdminDoctorDutyDay;
+import com.hms.Backend.admin.model.AdminDoctorDutySlot;
+import com.hms.Backend.admin.model.AdminDoctorFeeConfig;
+import com.hms.Backend.admin.repository.AdminDoctorFeeConfigRepository;
 
 @RestController
 @RequestMapping("/api/admin/doctor-duty-fee")
 @CrossOrigin(originPatterns = {"http://localhost:*", "http://127.0.0.1:*"})
 public class DoctorDutyFeeController {
 
-    private final AdminDoctorDutyFeeConfigRepository configRepository;
+    private final AdminDoctorFeeConfigRepository configRepository;
     private final ObjectMapper objectMapper;
 
-    public DoctorDutyFeeController(AdminDoctorDutyFeeConfigRepository configRepository, ObjectMapper objectMapper) {
+    // Day ordering map for sorting
+    private static final List<String> DAY_ORDER = Arrays.asList(
+        "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"
+    );
+
+    public DoctorDutyFeeController(AdminDoctorFeeConfigRepository configRepository, ObjectMapper objectMapper) {
         this.configRepository = configRepository;
         this.objectMapper = objectMapper;
     }
@@ -45,10 +52,10 @@ public class DoctorDutyFeeController {
             seedDefaultsInternal();
         }
 
-        List<AdminDoctorDutyFeeConfig> rows = configRepository.findAllByOrderBySpecializationAscDoctorNameAsc();
+        List<AdminDoctorFeeConfig> rows = configRepository.findAllByOrderBySpecializationAscDoctorNameAsc();
 
         Map<String, List<String>> grouped = new LinkedHashMap<>();
-        for (AdminDoctorDutyFeeConfig row : rows) {
+        for (AdminDoctorFeeConfig row : rows) {
             grouped.computeIfAbsent(row.getSpecialization(), ignored -> new ArrayList<>()).add(row.getDoctorName());
         }
 
@@ -75,17 +82,17 @@ public class DoctorDutyFeeController {
             return badRequest("doctorName and specialization are required");
         }
 
-        Optional<AdminDoctorDutyFeeConfig> existing = configRepository
+        Optional<AdminDoctorFeeConfig> existing = configRepository
             .findByDoctorNameIgnoreCaseAndSpecializationIgnoreCase(normalizedDoctorName, normalizedSpecialization);
 
-        AdminDoctorDutyFeeConfig config = existing.orElseGet(() -> {
-            AdminDoctorDutyFeeConfig created = new AdminDoctorDutyFeeConfig();
+        AdminDoctorFeeConfig config = existing.orElseGet(() -> {
+            AdminDoctorFeeConfig created = new AdminDoctorFeeConfig();
             created.setDoctorName(normalizedDoctorName);
             created.setSpecialization(normalizedSpecialization);
             created.setConsultationFee(new BigDecimal("2000.00"));
             created.setFollowUpFee(new BigDecimal("1500.00"));
             created.setEmergencyFee(new BigDecimal("5000.00"));
-            created.setScheduleJson(writeJson(defaultSchedule()));
+            applyScheduleJson(created, objectMapper.valueToTree(defaultSchedule()));
             return configRepository.save(created);
         });
 
@@ -119,18 +126,20 @@ public class DoctorDutyFeeController {
         BigDecimal emergencyFee = toNonNegativeMoney(request.getEmergencyFee(), "emergencyFee");
         if (emergencyFee == null) return badRequest("emergencyFee must be zero or positive");
 
-        AdminDoctorDutyFeeConfig config = configRepository
+        AdminDoctorFeeConfig config = configRepository
             .findByDoctorNameIgnoreCaseAndSpecializationIgnoreCase(normalizedDoctorName, normalizedSpecialization)
-            .orElseGet(AdminDoctorDutyFeeConfig::new);
+            .orElseGet(AdminDoctorFeeConfig::new);
 
         config.setDoctorName(normalizedDoctorName);
         config.setSpecialization(normalizedSpecialization);
         config.setConsultationFee(consultationFee);
         config.setFollowUpFee(followUpFee);
         config.setEmergencyFee(emergencyFee);
-        config.setScheduleJson(writeJson(request.getSchedule()));
+        
+        // Convert incoming JSON into 3-table entity relations
+        applyScheduleJson(config, request.getSchedule());
 
-        AdminDoctorDutyFeeConfig saved = configRepository.save(config);
+        AdminDoctorFeeConfig saved = configRepository.save(config);
         return ResponseEntity.ok(toResponse(saved));
     }
 
@@ -170,7 +179,7 @@ public class DoctorDutyFeeController {
             return badRequest("doctorName and specialization are required");
         }
 
-        Optional<AdminDoctorDutyFeeConfig> existing = configRepository
+        Optional<AdminDoctorFeeConfig> existing = configRepository
             .findByDoctorNameIgnoreCaseAndSpecializationIgnoreCase(normalizedDoctorName, normalizedSpecialization);
 
         if (existing.isEmpty()) {
@@ -189,13 +198,16 @@ public class DoctorDutyFeeController {
                     continue;
                 }
 
-                AdminDoctorDutyFeeConfig config = new AdminDoctorDutyFeeConfig();
+                AdminDoctorFeeConfig config = new AdminDoctorFeeConfig();
                 config.setDoctorName(doctorName);
                 config.setSpecialization(group.title());
                 config.setConsultationFee(new BigDecimal("2000.00"));
                 config.setFollowUpFee(new BigDecimal("1500.00"));
                 config.setEmergencyFee(new BigDecimal("5000.00"));
-                config.setScheduleJson(writeJson(defaultSchedule()));
+                
+                // Construct default objects
+                applyScheduleJson(config, objectMapper.valueToTree(defaultSchedule()));
+                
                 configRepository.save(config);
                 created++;
             }
@@ -203,7 +215,67 @@ public class DoctorDutyFeeController {
         return created;
     }
 
-    private Map<String, Object> toResponse(AdminDoctorDutyFeeConfig config) {
+    // Helper to map JSON Array into Entities
+    private void applyScheduleJson(AdminDoctorFeeConfig config, JsonNode scheduleArray) {
+        if (scheduleArray == null || !scheduleArray.isArray()) return;
+
+        List<AdminDoctorDutyDay> dutyDays = new ArrayList<>();
+
+        for (JsonNode dayNode : scheduleArray) {
+            String dayName = dayNode.path("day").asText("");
+            boolean active = dayNode.path("active").asBoolean(true);
+            boolean offDuty = dayNode.path("offDuty").asBoolean(false);
+
+            AdminDoctorDutyDay dutyDay = new AdminDoctorDutyDay();
+            dutyDay.setDayOfWeek(dayName);
+            dutyDay.setActive(active);
+            dutyDay.setOffDuty(offDuty);
+
+            JsonNode slotsNode = dayNode.path("slots");
+            if (slotsNode.isArray()) {
+                List<AdminDoctorDutySlot> slots = new ArrayList<>();
+                for (JsonNode slotNode : slotsNode) {
+                    String from = slotNode.path("from").asText("");
+                    String to = slotNode.path("to").asText("");
+                    if (!from.isEmpty() && !to.isEmpty()) {
+                        AdminDoctorDutySlot slot = new AdminDoctorDutySlot();
+                        slot.setStartTime(from);
+                        slot.setEndTime(to);
+                        slots.add(slot);
+                    }
+                }
+                dutyDay.setSlots(slots);
+            }
+            dutyDays.add(dutyDay);
+        }
+
+        config.setDutyDays(dutyDays);
+    }
+
+    private Map<String, Object> toResponse(AdminDoctorFeeConfig config) {
+        List<Map<String, Object>> scheduleList = new ArrayList<>();
+
+        List<AdminDoctorDutyDay> sortedDays = new ArrayList<>(config.getDutyDays());
+        sortedDays.sort((d1, d2) -> {
+            int idx1 = DAY_ORDER.indexOf(d1.getDayOfWeek());
+            int idx2 = DAY_ORDER.indexOf(d2.getDayOfWeek());
+            return Integer.compare(idx1 == -1 ? 99 : idx1, idx2 == -1 ? 99 : idx2);
+        });
+
+        for (AdminDoctorDutyDay day : sortedDays) {
+            List<Map<String, String>> slots = new ArrayList<>();
+            for (AdminDoctorDutySlot slot : day.getSlots()) {
+                slots.add(Map.of("from", slot.getStartTime(), "to", slot.getEndTime()));
+            }
+
+            scheduleList.add(Map.of(
+                "day", day.getDayOfWeek(),
+                "active", day.isActive(),
+                "offDuty", day.isOffDuty(),
+                "slots", slots
+            ));
+        }
+
         return Map.of(
             "id", config.getId(),
             "doctorName", config.getDoctorName(),
@@ -211,7 +283,7 @@ public class DoctorDutyFeeController {
             "consultationFee", config.getConsultationFee(),
             "followUpFee", config.getFollowUpFee(),
             "emergencyFee", config.getEmergencyFee(),
-            "schedule", readJson(config.getScheduleJson()),
+            "schedule", scheduleList,
             "updatedAt", config.getUpdatedAt()
         );
     }
@@ -225,22 +297,6 @@ public class DoctorDutyFeeController {
             return null;
         }
         return value.setScale(2, RoundingMode.HALF_UP);
-    }
-
-    private JsonNode readJson(String json) {
-        try {
-            return objectMapper.readTree(json);
-        } catch (Exception ex) {
-            throw new IllegalStateException("Invalid stored doctor schedule JSON", ex);
-        }
-    }
-
-    private String writeJson(Object value) {
-        try {
-            return objectMapper.writeValueAsString(value);
-        } catch (Exception ex) {
-            throw new IllegalStateException("Failed to serialize doctor schedule JSON", ex);
-        }
     }
 
     private ResponseEntity<Map<String, Object>> badRequest(String message) {
