@@ -53,7 +53,7 @@ public class DoctorProfileController {
      */
     @PutMapping
     public ResponseEntity<DoctorProfileDto> updateProfile(@RequestBody DoctorProfileDto updatePayload) {
-        DoctorProfileDto updatedProfile = doctorProfileService.updateDoctorProfile(1L, updatePayload);
+        DoctorProfileDto updatedProfile = doctorProfileService.updateCurrentDoctorProfile(updatePayload);
         return ResponseEntity.ok(updatedProfile);
     }
 }

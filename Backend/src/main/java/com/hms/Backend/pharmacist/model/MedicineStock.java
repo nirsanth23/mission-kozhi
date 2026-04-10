@@ -3,6 +3,7 @@ package com.hms.Backend.pharmacist.model;
 import jakarta.persistence.*;
 
 @Entity
+@Table(name = "medicine_stock", schema = "public")
 public class MedicineStock {
 
     @Id

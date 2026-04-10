@@ -53,7 +53,7 @@ export default function Dashboard() {
       title: "67",
       subtitle: "Pending Prescriptions",
       icon: FileText,
-      to: "/pending-prescriptions",
+      to: "/prescriptions",
       iconBg: "bg-[#E8F6FD]",
       iconColor: "text-primary",
     },

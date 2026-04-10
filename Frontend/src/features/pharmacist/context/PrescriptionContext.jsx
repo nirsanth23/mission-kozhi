@@ -35,7 +35,9 @@ function mapPrescription(p) {
 function mapHistory(p) {
   return {
     pid: p.patientCode,
+    patientName: p.patientName,
     doctorId: p.doctorCode,
+    doctorName: p.doctorName,
     date: p.updatedAt
         ? new Date(p.updatedAt).toLocaleDateString("en-GB")
         : "-",
@@ -97,7 +99,9 @@ export function PrescriptionProvider({ children }) {
 
       const finishedEntry = {
         pid: found.pid,
+        patientName: found.patientName,
         doctorId: found.doctorId,
+        doctorName: found.doctorName,
         age: found.age,
         date: found.date,
         items: found.items.map((it) => ({ ...it, status: "Finished" })),

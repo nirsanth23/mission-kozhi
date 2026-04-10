@@ -11,4 +11,5 @@ import com.hms.Backend.doctor.model.Doctor;
 public interface DoctorProfileRepository extends JpaRepository<Doctor, Long> {
     Optional<Doctor> findByDoctorCode(String doctorCode);
     Optional<Doctor> findByEmailAddress(String emailAddress);
+    Optional<Doctor> findFirstByOrderByIdAsc();
 }

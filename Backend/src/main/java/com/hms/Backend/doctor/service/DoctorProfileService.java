@@ -11,6 +11,9 @@ import com.hms.Backend.doctor.repository.DoctorProfileRepository;
 @Service
 public class DoctorProfileService {
 
+    private static final Long DEFAULT_DOCTOR_ID = 1L;
+    private static final String DEFAULT_DOCTOR_CODE = "D-4492";
+
     @Autowired
     private DoctorProfileRepository doctorRepository;
 
@@ -36,21 +39,16 @@ public class DoctorProfileService {
      */
     @Transactional
     public DoctorProfileDto getCurrentDoctorProfile() {
-        // For now, using default doctor ID 1
-        // In production, get this from SecurityContext or authentication token
-        Doctor doctor = doctorRepository.findById(1L).orElse(null);
-        
+        Doctor doctor = resolveCurrentDoctor();
         if (doctor == null) {
-            // Create and ensure default doctor exists
-            ensureDefaultDoctorExists();
-            doctor = doctorRepository.findById(1L).orElse(null);
+            doctor = ensureDefaultDoctorExists();
         }
         
         // Ensure wardNumber is set
         if (doctor != null && doctor.getWardNumber() == null) {
             // Update wardNumber if null
             doctor.setWardNumber("ICU");
-            doctorRepository.save(doctor);
+            doctor = doctorRepository.save(doctor);
         }
         
         return doctor != null ? toDoctorProfileDto(doctor) : null;
@@ -64,6 +62,27 @@ public class DoctorProfileService {
     public DoctorProfileDto updateDoctorProfile(Long doctorId, DoctorProfileDto updatePayload) {
         Doctor doctor = doctorRepository.findById(doctorId)
             .orElseThrow(() -> new RuntimeException("Doctor not found with ID: " + doctorId));
+
+        applyProfileUpdates(doctor, updatePayload);
+
+        Doctor updatedDoctor = doctorRepository.save(doctor);
+        return toDoctorProfileDto(updatedDoctor);
+    }
+
+    @Transactional
+    public DoctorProfileDto updateCurrentDoctorProfile(DoctorProfileDto updatePayload) {
+        Doctor doctor = resolveCurrentDoctor();
+        if (doctor == null) {
+            doctor = ensureDefaultDoctorExists();
+        }
+
+        applyProfileUpdates(doctor, updatePayload);
+
+        Doctor updatedDoctor = doctorRepository.save(doctor);
+        return toDoctorProfileDto(updatedDoctor);
+    }
+
+    private void applyProfileUpdates(Doctor doctor, DoctorProfileDto updatePayload) {
 
         // Only allow updating certain fields
         if (updatePayload.getFullName() != null && !updatePayload.getFullName().trim().isEmpty()) {
@@ -88,31 +107,47 @@ public class DoctorProfileService {
             doctor.setProfilePicture(updatePayload.getProfilePicture());
         }
 
-        Doctor updatedDoctor = doctorRepository.save(doctor);
-        return toDoctorProfileDto(updatedDoctor);
+        if (doctor.getWardNumber() == null || doctor.getWardNumber().trim().isEmpty()) {
+            doctor.setWardNumber("ICU");
+        }
     }
 
     /**
      * Ensure a default doctor exists for testing/demo purposes
      */
     @Transactional
-    public void ensureDefaultDoctorExists() {
-        Doctor doctor = doctorRepository.findById(1L).orElse(null);
-        
+    public Doctor ensureDefaultDoctorExists() {
+        Doctor doctor = resolveCurrentDoctor();
+
         if (doctor == null) {
-            // Create default doctor if doesn't exist
-            doctor = new Doctor("D-4492", "Dr. Nirukshith Premkumar");
+            // Create default doctor only when table is empty / no resolvable doctor exists.
+            doctor = new Doctor(DEFAULT_DOCTOR_CODE, "Dr. Nirukshith Premkumar");
             doctor.setSpecialization("Neurologist");
             doctor.setEmailAddress("niru.p@hospital.com");
             doctor.setPhoneNumber("+94 77 123 4567");
             doctor.setQualifications("MD, DNB");
             doctor.setWardNumber("ICU");
-            doctorRepository.save(doctor);
-        } else if (doctor.getWardNumber() == null) {
-            // If doctor exists but wardNumber is null, set it
+            doctor = doctorRepository.save(doctor);
+        } else if (doctor.getWardNumber() == null || doctor.getWardNumber().trim().isEmpty()) {
             doctor.setWardNumber("ICU");
-            doctorRepository.save(doctor);
+            doctor = doctorRepository.save(doctor);
         }
+
+        return doctor;
+    }
+
+    private Doctor resolveCurrentDoctor() {
+        Doctor doctor = doctorRepository.findById(DEFAULT_DOCTOR_ID).orElse(null);
+        if (doctor != null) {
+            return doctor;
+        }
+
+        doctor = doctorRepository.findByDoctorCode(DEFAULT_DOCTOR_CODE).orElse(null);
+        if (doctor != null) {
+            return doctor;
+        }
+
+        return doctorRepository.findFirstByOrderByIdAsc().orElse(null);
     }
 
     private DoctorProfileDto toDoctorProfileDto(Doctor doctor) {
