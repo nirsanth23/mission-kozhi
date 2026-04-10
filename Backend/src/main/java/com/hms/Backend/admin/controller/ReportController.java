@@ -9,7 +9,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/admin/reports")
-@CrossOrigin(origins = "http://localhost:5173")
 public class ReportController {
 
     private final ReportRepository reportRepository;
@@ -49,3 +48,4 @@ public class ReportController {
                 .orElse(ResponseEntity.notFound().build());
     }
 }
+

@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -18,7 +17,6 @@ import com.hms.Backend.admin.repository.AdminStaffDirectoryRepository;
 
 @RestController
 @RequestMapping("/api/admin/staff-directory")
-@CrossOrigin(originPatterns = {"http://localhost:*", "http://127.0.0.1:*"})
 public class StaffDirectoryController {
 
     private final AdminStaffDirectoryRepository staffDirectoryRepository;
@@ -93,3 +91,4 @@ public class StaffDirectoryController {
         return defaults;
     }
 }
+

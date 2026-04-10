@@ -3,7 +3,6 @@ package com.hms.Backend.doctor.controller;
 import java.util.List;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -14,7 +13,6 @@ import com.hms.Backend.doctor.service.DoctorPatientService;
 
 @RestController
 @RequestMapping("/api/doctor/patients")
-@CrossOrigin(originPatterns = "http://localhost:*")
 @ConditionalOnProperty(name = "doctor.api.enabled", havingValue = "true", matchIfMissing = true)
 public class DoctorPatientController {
 

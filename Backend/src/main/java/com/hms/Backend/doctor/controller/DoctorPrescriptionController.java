@@ -3,7 +3,6 @@ package com.hms.Backend.doctor.controller;
 import java.util.List;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -18,7 +17,6 @@ import com.hms.Backend.doctor.service.DoctorPrescriptionService;
 
 @RestController
 @RequestMapping("/api/doctor/prescriptions")
-@CrossOrigin(originPatterns = "http://localhost:*")
 @ConditionalOnProperty(name = "doctor.api.enabled", havingValue = "true", matchIfMissing = true)
 public class DoctorPrescriptionController {
 
@@ -38,3 +36,4 @@ public class DoctorPrescriptionController {
         return doctorPrescriptionService.createPrescription(payload);
     }
 }
+

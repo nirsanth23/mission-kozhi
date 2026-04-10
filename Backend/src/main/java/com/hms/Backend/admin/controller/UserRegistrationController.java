@@ -11,7 +11,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/admin/users")
-@CrossOrigin(origins = { "http://localhost:5173", "http://localhost:5174" })
 public class UserRegistrationController {
 
   @Autowired
@@ -33,3 +32,4 @@ public class UserRegistrationController {
     }
   }
 }
+

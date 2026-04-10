@@ -47,4 +47,13 @@ public class Doctor {
 
   @Column(nullable = false)
   private String status = "Available"; // "Available" or "Unavailable"
+
+  @Column
+  private String qualifications;
+
+  @Column(columnDefinition = "TEXT")
+  private String bio;
+
+  @Column
+  private String wardNumber;
 }

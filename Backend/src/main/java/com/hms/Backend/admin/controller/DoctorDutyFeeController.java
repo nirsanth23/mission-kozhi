@@ -11,7 +11,6 @@ import java.util.Optional;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,7 +29,6 @@ import com.hms.Backend.admin.repository.AdminDoctorFeeConfigRepository;
 
 @RestController
 @RequestMapping("/api/admin/doctor-duty-fee")
-@CrossOrigin(originPatterns = {"http://localhost:*", "http://127.0.0.1:*"})
 public class DoctorDutyFeeController {
 
     private final AdminDoctorFeeConfigRepository configRepository;
@@ -379,3 +377,4 @@ public class DoctorDutyFeeController {
 
     private record DoctorGroupSeed(String title, List<String> doctors) {}
 }
+
