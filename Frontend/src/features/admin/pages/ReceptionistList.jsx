@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { Search, Filter, Loader2, ChevronLeft, ChevronRight, ChevronDown, Plus } from "lucide-react";
 import { getAllReceptionists } from "../../../services/adminService";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 
 const ITEMS_PER_PAGE = 7;
 
@@ -45,7 +45,7 @@ const ReceptionistList = () => {
           <p className="text-sm text-gray-500 mt-1">Showing all registered receptionists</p>
         </div>
         <button
-          onClick={() => navigate("/admin/add-user")}
+          onClick={() => navigate("/admin/add-user?role=Receptionist")}
           className="flex items-center gap-2 bg-[#4FC3F7] hover:bg-sky-400 text-white px-4 py-2 rounded-md font-medium transition-colors"
         >
           <Plus size={18} />
@@ -96,7 +96,14 @@ const ReceptionistList = () => {
               <tbody>
                 {paginated.map((r) => (
                   <tr key={r.id} className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
-                    <td className="py-4 px-6 text-sm text-gray-700 font-medium">{r.name}</td>
+                    <td className="py-4 px-6 text-sm font-medium">
+                      <Link
+                        to={`/admin/management/user/${r.id}?role=Receptionist&name=${encodeURIComponent(r.name)}`}
+                        className="text-gray-700 hover:text-[#4FC3F7] transition-colors font-semibold"
+                      >
+                        {r.name}
+                      </Link>
+                    </td>
                     <td className="py-4 px-6 text-sm text-gray-600">{r.receptionistId}</td>
                     <td className="py-4 px-6 text-sm text-gray-600">{r.nic}</td>
                     <td className="py-4 px-6 text-sm text-gray-600">{r.phoneCode} {r.phone}</td>

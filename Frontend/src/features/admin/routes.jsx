@@ -20,6 +20,7 @@ import DoctorDutyFee from "./pages/DoctorDutyFee";
 import ServicesLabPricing from "./pages/ServicesLabPricing";
 import NotificationsPage from "./pages/Notifications";
 import PlaceholderPage from "./pages/PlaceholderPage";
+import UserProfile from "./pages/UserProfile";
 
 // Small local auth guard for the admin feature routes (frontend-only)
 function RequireAdminAuth({ children }) {
@@ -86,6 +87,7 @@ export default function AdminRoutes() {
       <Route path="management/receptionists" element={<ReceptionistList />} />
       <Route path="management/lab-technicians" element={<LabTechnicianList />} />
       <Route path="management/pharmacists" element={<PharmacistList />} />
+      <Route path="management/user/:id" element={<UserProfile />} />
       <Route path="management/patients" element={<PlaceholderPage title="Patient Management" />} />
 
       {/* Pages */}

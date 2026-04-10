@@ -3,117 +3,21 @@ import {
   Plus, Search, Filter, Edit, Trash2,
   ChevronLeft, ChevronRight, ChevronDown, X, Loader2,
 } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import {
   getDoctors, addDoctor, updateDoctor, deleteDoctor,
 } from "../services/doctorService";
-
-// ── Blank form used for Add / Edit ─────────────────────────────────────────
-const EMPTY_FORM = {
-  name: "", doctorId: "", department: "", phone: "", status: "Available",
-};
-
-// ── Small reusable labeled input ────────────────────────────────────────────
-function Field({ label, name, value, onChange, required }) {
-  return (
-    <div>
-      <label className="block text-xs font-semibold text-gray-600 mb-1">
-        {label} {required && <span className="text-red-500">*</span>}
-      </label>
-      <input
-        name={name}
-        value={value}
-        onChange={onChange}
-        className="w-full border border-gray-200 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-[#4FC3F7]"
-        required={required}
-      />
-    </div>
-  );
-}
-
-// ── Add / Edit Modal ────────────────────────────────────────────────────────
-function DoctorModal({ doctor, onClose, onSaved }) {
-  const isEdit = Boolean(doctor?.id);
-  const [form, setForm] = useState(doctor ?? EMPTY_FORM);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-
-  function handleChange(e) {
-    setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
-  }
-
-  async function handleSubmit(e) {
-    e.preventDefault();
-    setSaving(true);
-    setError("");
-    try {
-      const saved = isEdit
-        ? await updateDoctor(form.id, form)
-        : await addDoctor(form);
-      onSaved(saved, isEdit);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 relative">
-        <button onClick={onClose} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
-          <X size={18} />
-        </button>
-        <h2 className="text-lg font-semibold text-gray-800 mb-5">
-          {isEdit ? "Edit Doctor" : "Add New Doctor"}
-        </h2>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Field label="Full Name" name="name" value={form.name} onChange={handleChange} required />
-          <Field label="Doctor ID" name="doctorId" value={form.doctorId} onChange={handleChange} required />
-          <Field label="Department" name="department" value={form.department} onChange={handleChange} required />
-          <Field label="Phone" name="phone" value={form.phone} onChange={handleChange} required />
-
-          {/* Status select */}
-          <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1">Status</label>
-            <select
-              name="status"
-              value={form.status}
-              onChange={handleChange}
-              className="w-full border border-gray-200 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-[#4FC3F7]"
-            >
-              <option value="Available">Available</option>
-              <option value="Unavailable">Unavailable</option>
-            </select>
-          </div>
-
-          {error && <p className="text-sm text-red-600">{error}</p>}
-
-          <div className="flex gap-3 pt-1">
-            <button type="button" onClick={onClose}
-              className="flex-1 border border-gray-200 rounded-md py-2 text-sm hover:bg-gray-50">
-              Cancel
-            </button>
-            <button type="submit" disabled={saving}
-              className="flex-1 bg-[#4FC3F7] hover:bg-sky-400 text-white rounded-md py-2 text-sm font-medium disabled:opacity-60">
-              {saving ? "Saving…" : isEdit ? "Update" : "Add Doctor"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-}
 
 // ── Main DoctorList page ────────────────────────────────────────────────────
 const ITEMS_PER_PAGE = 7;
 
 const DoctorList = () => {
+  const navigate = useNavigate();
   const [doctors, setDoctors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [modal, setModal] = useState(null); // null | "add" | { ...doctor }
   const [deleteTarget, setDeleteTarget] = useState(null); // id to delete
 
   // ── Fetch from backend ──────────────────────────────────────────────────
@@ -144,7 +48,6 @@ const DoctorList = () => {
     setDoctors((prev) =>
       isEdit ? prev.map((d) => (d.id === saved.id ? saved : d)) : [...prev, saved]
     );
-    setModal(null);
   }
 
   // ── Confirm delete ──────────────────────────────────────────────────────
@@ -175,7 +78,7 @@ const DoctorList = () => {
           </p>
         </div>
         <button
-          onClick={() => setModal("add")}
+          onClick={() => navigate("/admin/add-user?role=Doctor")}
           className="flex items-center gap-2 bg-[#4FC3F7] hover:bg-sky-400 text-white px-4 py-2 rounded-md font-medium transition-colors"
         >
           <Plus size={18} />
@@ -236,7 +139,14 @@ const DoctorList = () => {
               <tbody>
                 {paginated.map((doc) => (
                   <tr key={doc.id} className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
-                    <td className="py-4 px-6 text-sm text-gray-700 font-medium">{doc.name}</td>
+                    <td className="py-4 px-6 text-sm font-medium">
+                      <Link
+                        to={`/admin/management/user/${doc.id}?role=Doctor&name=${encodeURIComponent(doc.name)}`}
+                        className="text-gray-700 hover:text-[#4FC3F7] transition-colors font-semibold"
+                      >
+                        {doc.name}
+                      </Link>
+                    </td>
                     <td className="py-4 px-6 text-sm text-gray-600">{doc.doctorId}</td>
                     <td className="py-4 px-6 text-sm text-gray-600">{doc.department}</td>
                     <td className="py-4 px-6 text-sm text-gray-600">{doc.phone}</td>
@@ -251,7 +161,7 @@ const DoctorList = () => {
                     <td className="py-4 px-6 text-center">
                       <div className="flex items-center justify-center gap-4">
                         <button
-                          onClick={() => setModal(doc)}
+                          onClick={() => navigate(`/admin/add-user?edit=${doc.id}&role=Doctor`)}
                           className="text-yellow-500 hover:text-yellow-600 transition-colors"
                         >
                           <Edit size={18} />
@@ -296,40 +206,6 @@ const DoctorList = () => {
         </div>
       </div>
 
-      {/* ── Add / Edit Modal ─────────────────────────────────────────────── */}
-      {modal && (
-        <DoctorModal
-          doctor={modal === "add" ? null : modal}
-          onClose={() => setModal(null)}
-          onSaved={handleSaved}
-        />
-      )}
-
-      {/* ── Delete Confirmation ───────────────────────────────────────────── */}
-      {deleteTarget && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm p-6">
-            <h3 className="text-base font-semibold text-gray-800 mb-2">Delete Doctor?</h3>
-            <p className="text-sm text-gray-500 mb-5">
-              This action cannot be undone. Are you sure you want to delete this doctor?
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setDeleteTarget(null)}
-                className="flex-1 border border-gray-200 rounded-md py-2 text-sm hover:bg-gray-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={confirmDelete}
-                className="flex-1 bg-red-500 hover:bg-red-600 text-white rounded-md py-2 text-sm font-medium"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

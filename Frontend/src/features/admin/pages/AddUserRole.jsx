@@ -1,11 +1,14 @@
 import React, { useState } from "react";
 import { UserPlus, Upload, Calendar as CalendarIcon, X, CheckCircle2, Loader2 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import * as adminService from "../../../services/adminService";
 
 const AddUserRole = () => {
   const navigate = useNavigate();
-  const [role, setRole] = useState("Doctor");
+  const [searchParams] = useSearchParams();
+  // Pre-select role from URL query param (e.g. ?role=Nurse from the Nurse list page)
+  const roleFromUrl = searchParams.get("role") || "Doctor";
+  const [role, setRole] = useState(roleFromUrl);
   const [profilePic, setProfilePic] = useState(null);
   const [licensePic, setLicensePic] = useState(null);
 
