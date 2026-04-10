@@ -128,12 +128,11 @@ const DoctorList = () => {
                 <tr className="bg-[#F8FAFC]">
                   <th className="py-3 px-6 font-semibold text-gray-700 text-sm w-[15%]">Name</th>
                   <th className="py-3 px-6 font-semibold text-gray-700 text-sm w-[18%]">ID</th>
-                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm w-[22%]">Department</th>
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm w-[22%]">Specialization</th>
                   <th className="py-3 px-6 font-semibold text-gray-700 text-sm w-[18%]">Phone Number</th>
                   <th className="py-3 px-6 font-semibold text-gray-700 text-sm text-center w-[20%]">
                     Availability Status
                   </th>
-                  <th className="py-3 px-6 text-sm w-[7%]" />
                 </tr>
               </thead>
               <tbody>
@@ -148,7 +147,7 @@ const DoctorList = () => {
                       </Link>
                     </td>
                     <td className="py-4 px-6 text-sm text-gray-600">{doc.doctorId}</td>
-                    <td className="py-4 px-6 text-sm text-gray-600">{doc.department}</td>
+                    <td className="py-4 px-6 text-sm text-gray-600">{doc.specialization}</td>
                     <td className="py-4 px-6 text-sm text-gray-600">{doc.phone}</td>
                     <td className="py-4 px-6 text-sm text-center">
                       <span
@@ -157,22 +156,6 @@ const DoctorList = () => {
                       >
                         {doc.status}
                       </span>
-                    </td>
-                    <td className="py-4 px-6 text-center">
-                      <div className="flex items-center justify-center gap-4">
-                        <button
-                          onClick={() => navigate(`/admin/add-user?edit=${doc.id}&role=Doctor`)}
-                          className="text-yellow-500 hover:text-yellow-600 transition-colors"
-                        >
-                          <Edit size={18} />
-                        </button>
-                        <button
-                          onClick={() => setDeleteTarget(doc.id)}
-                          className="text-red-500 hover:text-red-600 transition-colors"
-                        >
-                          <Trash2 size={18} />
-                        </button>
-                      </div>
                     </td>
                   </tr>
                 ))}
