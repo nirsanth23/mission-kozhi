@@ -1,16 +1,15 @@
 package com.hms.Backend.doctor.dto;
 
-import com.hms.Backend.doctor.model.enums.LabRequestItemStatus;
 import lombok.Data;
 import java.time.LocalDateTime;
 
 @Data
 public class LabRequestItemResponseDto {
     private Long id;
-    private Long testId;
+    private String testId; // Using String to match testCode if needed, or keeping it for backward compat
     private String testName;
     private String testCode;
-    private LabRequestItemStatus status;
+    private String status;
     private String assignedTo;
     private LocalDateTime startedAt;
     private LocalDateTime completedAt;
