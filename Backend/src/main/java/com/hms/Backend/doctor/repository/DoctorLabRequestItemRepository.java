@@ -1,7 +1,6 @@
 package com.hms.Backend.doctor.repository;
 
 import com.hms.Backend.doctor.model.DoctorLabRequestItem;
-import com.hms.Backend.doctor.model.enums.LabRequestItemStatus;
 import com.hms.Backend.lab.model.enums.LabCategory;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -16,16 +15,16 @@ import java.util.Optional;
 @Repository
 public interface DoctorLabRequestItemRepository extends JpaRepository<DoctorLabRequestItem, Long> {
     
-    @Query("SELECT i FROM DoctorLabRequestItem i JOIN DoctorLabTest t ON i.testId = t.id WHERE t.labCategory = :category")
+    @Query("SELECT i FROM DoctorLabRequestItem i JOIN DoctorLabTest t ON i.testCode = t.testCode WHERE t.labCategory = :category")
     List<DoctorLabRequestItem> findByLabCategory(@Param("category") LabCategory category);
 
-    @Query("SELECT i FROM DoctorLabRequestItem i JOIN DoctorLabTest t ON i.testId = t.id WHERE t.labCategory = :category AND i.status = :status")
-    List<DoctorLabRequestItem> findByLabCategoryAndStatus(@Param("category") LabCategory category, @Param("status") LabRequestItemStatus status);
+    @Query("SELECT i FROM DoctorLabRequestItem i JOIN DoctorLabTest t ON i.testCode = t.testCode WHERE t.labCategory = :category AND i.status = :status")
+    List<DoctorLabRequestItem> findByLabCategoryAndStatus(@Param("category") LabCategory category, @Param("status") String status);
 
-    @Query("SELECT COUNT(i) FROM DoctorLabRequestItem i JOIN DoctorLabTest t ON i.testId = t.id WHERE t.labCategory = :category AND i.status = 'SENT_TO_LAB' AND i.assignedTo IS NULL")
+    @Query("SELECT COUNT(i) FROM DoctorLabRequestItem i JOIN DoctorLabTest t ON i.testCode = t.testCode WHERE t.labCategory = :category AND i.status = 'SENT_TO_LAB' AND i.assignedTo IS NULL")
     long countPendingByLabCategory(@Param("category") LabCategory category);
 
-    long countByAssignedToAndStatus(String assignedTo, LabRequestItemStatus status);
+    long countByAssignedToAndStatus(String assignedTo, String status);
 
     @Query("SELECT i FROM DoctorLabRequestItem i WHERE i.assignedTo = :username AND i.status <> 'COMPLETED'")
     List<DoctorLabRequestItem> findActiveTestsForTechnician(@Param("username") String username);

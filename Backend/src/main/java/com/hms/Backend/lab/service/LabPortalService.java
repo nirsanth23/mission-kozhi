@@ -5,7 +5,6 @@ import com.hms.Backend.admin.model.LabTechnician;
 import com.hms.Backend.admin.repository.LabTechnicianRepository;
 import com.hms.Backend.doctor.model.DoctorLabRequestItem;
 import com.hms.Backend.doctor.model.DoctorLabTest;
-import com.hms.Backend.doctor.model.enums.LabRequestItemStatus;
 import com.hms.Backend.doctor.repository.DoctorLabRequestItemRepository;
 import com.hms.Backend.doctor.repository.DoctorLabTestRepository;
 import com.hms.Backend.lab.dto.ActiveTestDto;
@@ -14,12 +13,10 @@ import com.hms.Backend.lab.dto.LabRequestItemDto;
 import com.hms.Backend.lab.model.Sample;
 import com.hms.Backend.lab.model.enums.LabCategory;
 import com.hms.Backend.lab.repository.SampleRepository;
-import com.hms.Backend.login.model.User;
 import com.hms.Backend.login.repository.UserRepository;
 import com.hms.Backend.receptionist.repository.PatientRegistrationRepository;
 import lombok.RequiredArgsConstructor;
 import com.hms.Backend.doctor.model.DoctorLabRequest;
-import com.hms.Backend.doctor.model.enums.LabRequestStatus;
 import com.hms.Backend.doctor.repository.DoctorLabRequestRepository;
 import com.hms.Backend.lab.dto.LabResultSubmissionDto;
 import com.hms.Backend.lab.model.LabReport;
@@ -62,11 +59,18 @@ public class LabPortalService {
     @Value("${app.upload.dir:uploads/lab}")
     private String uploadDir;
 
+    // Status Constants for consistency
+    private static final String STATUS_SENT = "SENT_TO_LAB";
+    private static final String STATUS_IN_PROGRESS = "IN_PROGRESS";
+    private static final String STATUS_SAMPLE_COLLECTED = "SAMPLE_COLLECTED";
+    private static final String STATUS_PROCESSING = "PROCESSING";
+    private static final String STATUS_COMPLETED = "COMPLETED";
+
     public LabTechnicianDto getCurrentlyLoggedInTechnicianProfile() {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         LabTechnician labTech = labTechnicianRepository.findByLabTechId(username)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Technician profile not found"));
-        return toDto(labTech);
+        return resolveProfileDto(labTech);
     }
 
     public List<LabRequestItemDto> getLabRequests(String statusStr) {
@@ -77,12 +81,7 @@ public class LabPortalService {
         if (statusStr == null || "All".equalsIgnoreCase(statusStr)) {
             items = itemRepository.findByLabCategory(category);
         } else {
-            try {
-                LabRequestItemStatus status = LabRequestItemStatus.valueOf(statusStr.toUpperCase());
-                items = itemRepository.findByLabCategoryAndStatus(category, status);
-            } catch (IllegalArgumentException e) {
-                return List.of();
-            }
+            items = itemRepository.findByLabCategoryAndStatus(category, statusStr.toUpperCase());
         }
 
         return items.stream().map(this::toItemDto).collect(Collectors.toList());
@@ -94,30 +93,25 @@ public class LabPortalService {
         LabTechnicianDto profile = getCurrentlyLoggedInTechnicianProfile();
         LabCategory technicianLab = normalizeLabCategory(profile.getAssignedLab());
 
-        // Pessimistic Locking
         DoctorLabRequestItem item = itemRepository.findByIdForUpdate(itemId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Test order not found"));
 
-        // Validate Lab Access
-        DoctorLabTest test = testRepository.findById(item.getTestId())
+        DoctorLabTest test = testRepository.findByTestCodeIgnoreCase(item.getTestCode())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Test definition not found"));
         
         if (test.getLabCategory() != technicianLab) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This test belongs to " + test.getLabCategory() + " lab.");
         }
 
-        // Validate Status
-        if (item.getStatus() != LabRequestItemStatus.SENT_TO_LAB || item.getAssignedTo() != null) {
+        if (!STATUS_SENT.equals(item.getStatus()) || item.getAssignedTo() != null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This test has already been taken or processed.");
         }
 
-        // Update Item
-        item.setStatus(LabRequestItemStatus.IN_PROGRESS);
+        item.setStatus(STATUS_IN_PROGRESS);
         item.setAssignedTo(username);
         item.setStartedAt(LocalDateTime.now());
         itemRepository.save(item);
 
-        // Generate Barcode & Create Sample
         String barcode = generateBarcode(technicianLab);
         Sample sample = new Sample();
         sample.setSampleType(test.getSampleType());
@@ -126,7 +120,6 @@ public class LabPortalService {
         sample.setRequestItem(item);
         sampleRepository.save(sample);
 
-        // Update link in item (using the existing barcode column if present, or just trust the Sample table)
         item.setBarcode(barcode);
         itemRepository.save(item);
 
@@ -140,10 +133,10 @@ public class LabPortalService {
 
         return LabDashboardResponseDto.builder()
                 .pendingTests(itemRepository.countPendingByLabCategory(category))
-                .myInProgress(itemRepository.countByAssignedToAndStatus(username, LabRequestItemStatus.IN_PROGRESS))
-                .mySampleCollected(itemRepository.countByAssignedToAndStatus(username, LabRequestItemStatus.SAMPLE_COLLECTED))
-                .myProcessing(itemRepository.countByAssignedToAndStatus(username, LabRequestItemStatus.PROCESSING))
-                .myCompleted(itemRepository.countByAssignedToAndStatus(username, LabRequestItemStatus.COMPLETED))
+                .myInProgress(itemRepository.countByAssignedToAndStatus(username, STATUS_IN_PROGRESS))
+                .mySampleCollected(itemRepository.countByAssignedToAndStatus(username, STATUS_SAMPLE_COLLECTED))
+                .myProcessing(itemRepository.countByAssignedToAndStatus(username, STATUS_PROCESSING))
+                .myCompleted(itemRepository.countByAssignedToAndStatus(username, STATUS_COMPLETED))
                 .build();
     }
 
@@ -157,18 +150,18 @@ public class LabPortalService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This test is assigned to another technician.");
         }
 
-        if (item.getStatus() != LabRequestItemStatus.IN_PROGRESS) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid status transition for sample collection.");
+        if (!STATUS_IN_PROGRESS.equals(item.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid status transition.");
         }
 
         Sample sample = sampleRepository.findByRequestItem(item)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Sample record missing for item"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Sample missing"));
 
         sample.setStatus("COLLECTED");
         sample.setCollectedAt(LocalDateTime.now());
         sampleRepository.save(sample);
 
-        item.setStatus(LabRequestItemStatus.SAMPLE_COLLECTED);
+        item.setStatus(STATUS_SAMPLE_COLLECTED);
         item.setSampleStatus("COLLECTED");
         itemRepository.save(item);
 
@@ -182,21 +175,21 @@ public class LabPortalService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Test not found"));
 
         if (!username.equals(item.getAssignedTo())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This test is assigned to another technician.");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not assigned to you.");
         }
 
-        if (item.getStatus() != LabRequestItemStatus.SAMPLE_COLLECTED) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid status transition. Sample must be collected first.");
+        if (!STATUS_SAMPLE_COLLECTED.equals(item.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Sample not collected.");
         }
 
         Sample sample = sampleRepository.findByRequestItem(item)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Sample record missing for item"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Sample missing"));
 
         sample.setStatus("SENT_TO_MACHINE");
         sample.setSentToMachineAt(LocalDateTime.now());
         sampleRepository.save(sample);
 
-        item.setStatus(LabRequestItemStatus.PROCESSING);
+        item.setStatus(STATUS_PROCESSING);
         itemRepository.save(item);
 
         return toItemDto(item);
@@ -207,20 +200,17 @@ public class LabPortalService {
         List<DoctorLabRequestItem> activeItems = itemRepository.findActiveTestsForTechnician(username);
 
         return activeItems.stream().map(item -> {
-            String patientName = patientRepository.findByPatientId(item.getRequest().getPatientId())
-                    .map(p -> p.getName()).orElse("Unknown");
-
             return ActiveTestDto.builder()
                     .itemId(item.getId())
-                    .testName(testRepository.findById(item.getTestId()).map(t -> t.getTestName()).orElse("Unknown"))
-                    .patientName(patientName)
+                    .testName(item.getTestName())
+                    .patientName(item.getRequest().getPatientName())
                     .status(item.getStatus())
-                    .sampleCollected(item.getStatus() == LabRequestItemStatus.SAMPLE_COLLECTED || 
-                                     item.getStatus() == LabRequestItemStatus.PROCESSING || 
-                                     item.getStatus() == LabRequestItemStatus.COMPLETED)
-                    .sentToMachine(item.getStatus() == LabRequestItemStatus.PROCESSING || 
-                                   item.getStatus() == LabRequestItemStatus.COMPLETED)
-                    .resultsEntered(item.getStatus() == LabRequestItemStatus.COMPLETED)
+                    .sampleCollected(STATUS_SAMPLE_COLLECTED.equals(item.getStatus()) || 
+                                     STATUS_PROCESSING.equals(item.getStatus()) || 
+                                     STATUS_COMPLETED.equals(item.getStatus()))
+                    .sentToMachine(STATUS_PROCESSING.equals(item.getStatus()) || 
+                                   STATUS_COMPLETED.equals(item.getStatus()))
+                    .resultsEntered(STATUS_COMPLETED.equals(item.getStatus()))
                     .barcodeNumber(item.getBarcode())
                     .build();
         }).collect(Collectors.toList());
@@ -233,11 +223,11 @@ public class LabPortalService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Test not found"));
 
         if (!username.equals(item.getAssignedTo())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This test is assigned to another technician.");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not assigned to you.");
         }
 
-        if (item.getStatus() != LabRequestItemStatus.PROCESSING) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid status transition. Test must be in processing.");
+        if (!STATUS_PROCESSING.equals(item.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not in processing state.");
         }
 
         LabResult result = new LabResult();
@@ -265,33 +255,27 @@ public class LabPortalService {
 
         resultRepository.save(result);
 
-        // Update Item
-        item.setStatus(LabRequestItemStatus.COMPLETED);
+        item.setStatus(STATUS_COMPLETED);
         item.setCompletedAt(LocalDateTime.now());
         itemRepository.save(item);
 
-        // Check Parent Request
         checkAndGenerateReport(item.getRequest());
     }
 
     private void checkAndGenerateReport(DoctorLabRequest request) {
         boolean allCompleted = request.getItems().stream()
-                .allMatch(i -> i.getStatus() == LabRequestItemStatus.COMPLETED);
+                .allMatch(i -> STATUS_COMPLETED.equals(i.getStatus()));
 
         if (allCompleted) {
-            request.setStatus(LabRequestStatus.COMPLETED);
+            request.setStatus(STATUS_COMPLETED);
             requestRepository.save(request);
-
-            // Generate Report Record
-            String patientName = patientRepository.findByPatientId(request.getPatientId())
-                    .map(p -> p.getName()).orElse("Unknown");
 
             LabReport report = LabReport.builder()
                     .requestId(request.getId())
-                    .patientId(request.getPatientId())
-                    .doctorId(request.getDoctorId())
+                    .patientId(request.getPatientCode())
+                    .doctorId(0L) // Simplified for now since Doctor ID in Dev is Code (String)
                     .generatedAt(LocalDateTime.now())
-                    .reportSummary("Lab results for " + patientName + " — " + request.getItems().size() + " tests completed")
+                    .reportSummary("Lab results for " + request.getPatientName() + " — " + request.getItems().size() + " tests completed")
                     .status("GENERATED")
                     .build();
 
@@ -301,41 +285,34 @@ public class LabPortalService {
 
     public LabReport getReport(Long requestId) {
         return reportRepository.findByRequestId(requestId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Report not found or request not yet completed."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Report not found."));
     }
 
     private LabRequestItemDto toItemDto(DoctorLabRequestItem item) {
         LabRequestItemDto dto = new LabRequestItemDto();
         dto.setItemId(item.getId());
         dto.setRequestId(item.getRequest().getId());
-        dto.setPatientId(item.getRequest().getPatientId());
+        dto.setPatientId(item.getRequest().getPatientCode());
+        dto.setPatientName(item.getRequest().getPatientName());
+        dto.setDoctorName(item.getRequest().getDoctorName());
         dto.setStatus(item.getStatus());
-        dto.setOrderedAt(item.getRequest().getCreatedAt());
+        dto.setOrderedAt(item.getRequest().getSentToLabAt());
         dto.setBarcode(item.getBarcode());
-
-        // Fetch Test Details
-        testRepository.findById(item.getTestId()).ifPresent(t -> {
-            dto.setTestName(t.getTestName());
-            dto.setTestCode(t.getTestCode());
-            dto.setSampleType(t.getSampleType().name());
-            dto.setResultType(t.getResultType().name());
+        dto.setTestName(item.getTestName());
+        dto.setTestCode(item.getTestCode());
+        
+        // Fetch remaining metadata from test definition
+        testRepository.findByTestCodeIgnoreCase(item.getTestCode()).ifPresent(t -> {
+            dto.setSampleType(t.getSampleType() != null ? t.getSampleType().name() : "BLOOD");
+            dto.setResultType(t.getResultType() != null ? t.getResultType().name() : "NUMERIC");
         });
 
-        // Fetch Patient Name
-        patientRepository.findByPatientId(item.getRequest().getPatientId())
-                .ifPresent(p -> dto.setPatientName(p.getName()));
-
-        // Fetch Doctor Name
-        userRepository.findById(item.getRequest().getDoctorId())
-                .ifPresent(u -> dto.setDoctorName(u.getFullName()));
-
-        // Assigned Technician Name
         if (item.getAssignedTo() != null) {
             userRepository.findByUsername(item.getAssignedTo())
                     .ifPresent(u -> dto.setAssignedToName(u.getFullName()));
         }
 
-        dto.setAvailable(item.getStatus() == LabRequestItemStatus.SENT_TO_LAB && item.getAssignedTo() == null);
+        dto.setAvailable(STATUS_SENT.equals(item.getStatus()) && item.getAssignedTo() == null);
         
         return dto;
     }
@@ -352,7 +329,7 @@ public class LabPortalService {
         return String.format("LAB-%s-%d-%d", code, ts, rand);
     }
 
-    private LabTechnicianDto toDto(LabTechnician labTech) {
+    private LabTechnicianDto resolveProfileDto(LabTechnician labTech) {
         LabTechnicianDto dto = new LabTechnicianDto();
         dto.setId(labTech.getId());
         dto.setName(labTech.getName());
