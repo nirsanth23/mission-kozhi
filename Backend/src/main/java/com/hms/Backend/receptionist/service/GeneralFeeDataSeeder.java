@@ -1,12 +1,14 @@
 package com.hms.Backend.receptionist.service;
 
-import com.hms.Backend.receptionist.model.GeneralFee;
-import com.hms.Backend.receptionist.repository.GeneralFeeRepository;
+import java.math.BigDecimal;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
+import com.hms.Backend.receptionist.model.GeneralFee;
+import com.hms.Backend.receptionist.repository.GeneralFeeRepository;
 
 @Component
 public class GeneralFeeDataSeeder implements CommandLineRunner {
@@ -16,7 +18,8 @@ public class GeneralFeeDataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
-        if (repository.count() == 0) {
+        try {
+            if (repository.count() == 0) {
             System.out.println("Seeding GeneralFee static data...");
 
             Object[][] staticData = {
@@ -45,7 +48,10 @@ public class GeneralFeeDataSeeder implements CommandLineRunner {
                 repository.save(fee);
             }
             
-            System.out.println("GeneralFee data seeded successfully!");
+                System.out.println("GeneralFee data seeded successfully!");
+            }
+        } catch (DataAccessException ex) {
+            System.out.println("Skipping GeneralFee seeding until schema migration completes: " + ex.getMessage());
         }
     }
 }

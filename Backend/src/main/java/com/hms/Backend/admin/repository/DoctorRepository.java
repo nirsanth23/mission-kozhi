@@ -1,15 +1,19 @@
 package com.hms.Backend.admin.repository;
 
-import com.hms.Backend.admin.model.Doctor;
+import java.util.List;
+import java.util.Optional;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
-import java.util.List;
+import com.hms.Backend.admin.model.Doctor;
 
 @Repository
 public interface DoctorRepository extends JpaRepository<Doctor, Long> {
   java.util.Optional<Doctor> findByDoctorId(String doctorId);
+  Optional<Doctor> findByEmailIgnoreCase(String email);
+  Optional<Doctor> findTopByOrderByIdAsc();
   
   List<Doctor> findBySpecialization(String specialization);
 

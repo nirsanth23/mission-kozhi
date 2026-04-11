@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
-import { Download } from 'lucide-react';
+import { Download, Eye } from 'lucide-react';
 import { getDoctorPatient } from '../api/patientsApi';
 
 const PatientDetails = () => {
@@ -188,7 +188,7 @@ const PatientDetails = () => {
                   <th className="py-4 px-6 whitespace-nowrap">Severity</th>
                   <th className="py-4 px-6 text-center whitespace-nowrap">Total Visits</th>
                   <th className="py-4 px-6 text-center whitespace-nowrap">Status</th>
-                  <th className="py-4 px-6 text-center rounded-r-xl whitespace-nowrap">Documents</th>
+                  <th className="py-4 px-6 text-center rounded-r-xl whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -198,8 +198,19 @@ const PatientDetails = () => {
                   <td className="py-4 px-6"><span className="bg-[#FAD9D9] text-[#D84B4B] px-4 py-1.5 rounded-full font-bold text-[11px]">High</span></td>
                   <td className="py-4 px-6 text-center">2</td>
                   <td className="py-4 px-6 text-center"><span className="bg-[#FAD9D9] text-[#D84B4B] px-4 py-1.5 rounded-full font-bold text-[11px]">Under Treatment</span></td>
-                  <td className="py-4 px-6 flex justify-center">
-                    <button className="text-gray-900 hover:text-[#4DA3D4] transition-colors p-1"><Download size={18} strokeWidth={2.5} /></button>
+                  <td className="py-4 px-6">
+                    <div className="flex items-center justify-center gap-2">
+                      <button
+                        onClick={() => navigate(`/doctor/patients/${id}/notes`, { state: breadcrumbState })}
+                        className="text-[#53B4E4] hover:text-[#53B4E4] transition-colors p-1 outline-none"
+                        title="View notes and files"
+                      >
+                        <Eye size={20} strokeWidth={2.5} />
+                      </button>
+                      <button className="text-gray-900 hover:text-[#4DA3D4] transition-colors p-1" title="Download file">
+                        <Download size={18} strokeWidth={2.5} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
                 <tr className="text-[13px] text-gray-600 hover:bg-gray-50 transition-colors">
@@ -208,8 +219,19 @@ const PatientDetails = () => {
                   <td className="py-4 px-6"><span className="bg-[#D9FADF] text-[#3BB54A] px-4 py-1.5 rounded-full font-bold text-[11px]">Low</span></td>
                   <td className="py-4 px-6 text-center">1</td>
                   <td className="py-4 px-6 text-center"><span className="bg-[#D9FADF] text-[#3BB54A] px-4 py-1.5 rounded-full font-bold text-[11px]">Cured</span></td>
-                  <td className="py-4 px-6 flex justify-center">
-                    <button className="text-gray-900 hover:text-[#4DA3D4] transition-colors p-1"><Download size={18} strokeWidth={2.5} /></button>
+                  <td className="py-4 px-6">
+                    <div className="flex items-center justify-center gap-2">
+                      <button
+                        onClick={() => navigate(`/doctor/patients/${id}/notes`, { state: breadcrumbState })}
+                        className="text-[#53B4E4] hover:text-[#53B4E4] transition-colors p-1 outline-none"
+                        title="View notes and files"
+                      >
+                        <Eye size={20} strokeWidth={2.5} />
+                      </button>
+                      <button className="text-gray-900 hover:text-[#4DA3D4] transition-colors p-1" title="Download file">
+                        <Download size={18} strokeWidth={2.5} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               </tbody>
