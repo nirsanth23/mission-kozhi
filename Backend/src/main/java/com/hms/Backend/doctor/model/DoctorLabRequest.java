@@ -3,8 +3,6 @@ package com.hms.Backend.doctor.model;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-
-import com.hms.Backend.doctor.model.enums.LabRequestStatus;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -19,15 +17,20 @@ public class DoctorLabRequest {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "doctor_id", nullable = false)
-    private Long doctorId;
+    @Column(nullable = false, length = 60)
+    private String doctorCode;
 
-    @Column(name = "patient_id", nullable = false, length = 60)
-    private String patientId;
+    @Column(nullable = false, length = 180)
+    private String doctorName;
 
-    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 60)
+    private String patientCode;
+
+    @Column(nullable = false, length = 180)
+    private String patientName;
+
     @Column(nullable = false, length = 40)
-    private LabRequestStatus status;
+    private String status;
 
     @Column(unique = true, length = 120)
     private String clientRequestId;
@@ -35,8 +38,8 @@ public class DoctorLabRequest {
     @Column(length = 2000)
     private String notes;
 
-    @Column(name = "sent_to_lab_at", nullable = false)
-    private LocalDateTime createdAt;
+    @Column(nullable = false)
+    private LocalDateTime sentToLabAt;
 
     @Column(nullable = false)
     private LocalDateTime updatedAt;
@@ -45,18 +48,15 @@ public class DoctorLabRequest {
     private List<DoctorLabRequestItem> items = new ArrayList<>();
 
     @PrePersist
-    public void onCreate() {
-        LocalDateTime now = LocalDateTime.now();
-        this.createdAt = now;
-        this.updatedAt = now;
-        if (this.status == null) {
-            this.status = LabRequestStatus.PENDING;
-        }
-    }
-
     @PreUpdate
-    public void onUpdate() {
+    public void touchUpdatedAt() {
         this.updatedAt = LocalDateTime.now();
+        if (this.status == null || this.status.isBlank()) {
+            this.status = "SENT_TO_LAB";
+        }
+        if (this.sentToLabAt == null) {
+            this.sentToLabAt = LocalDateTime.now();
+        }
     }
 
     public void addItem(DoctorLabRequestItem item) {

@@ -1,6 +1,5 @@
 package com.hms.Backend.doctor.model;
 
-import com.hms.Backend.doctor.model.enums.LabRequestItemStatus;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -20,20 +19,22 @@ public class DoctorLabRequestItem {
     @JoinColumn(name = "request_id", nullable = false)
     private DoctorLabRequest request;
 
-    @Column(name = "test_id", nullable = false)
-    private Long testId;
-
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 40)
-    private LabRequestItemStatus status;
+    private String testCode;
+
+    @Column(nullable = false, length = 180)
+    private String testName;
+
+    @Column(nullable = false)
+    private String status; // SENT_TO_LAB, IN_PROGRESS, SAMPLE_COLLECTED, PROCESSING, COMPLETED
 
     @Column(nullable = false)
     private Boolean emergency = false;
 
-    @Column(name = "requested_before")
+    @Column(name = "requested_before", length = 80)
     private String requestedBefore;
 
-    @Column(name = "specification")
+    @Column(name = "specification", length = 500)
     private String specification;
 
     @Column(name = "assigned_to", length = 60)
