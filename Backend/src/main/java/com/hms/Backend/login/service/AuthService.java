@@ -36,8 +36,12 @@ public class AuthService {
             throw new RuntimeException("Account is disabled");
         }
 
+        log.info("Comparing passwords for user: {}", user.getUsername());
+        log.info("Raw password length: {}", request.getPassword() != null ? request.getPassword().length() : 0);
+        
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            log.warn("Password mismatch for user: {}", request.getUsername());
+            log.info("Password mismatch details - Provided: [{}], Stored hash: [{}]", 
+                request.getPassword(), user.getPassword());
             throw new RuntimeException("Invalid username or password");
         }
 

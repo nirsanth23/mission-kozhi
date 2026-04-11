@@ -7,7 +7,8 @@ const normalizePatientId = (value) => {
   if (!raw) return "";
   const match = raw.replace(/\s+/g, "").match(/^HMS-?(\d+)$/);
   if (!match) return raw;
-  return `HMS${match[1].padStart(2, "0")}`;
+  // Use the number as-is to match backend's non-padded sequential ID
+  return `HMS${match[1]}`;
 };
 
 export default function NewAppointment() {
@@ -28,6 +29,14 @@ export default function NewAppointment() {
   });
 
   const [doctors, setDoctors] = useState([]);
+  const [patientError, setPatientError] = useState("");
+
+  // Handle pre-filled patient from navigation
+  React.useEffect(() => {
+    if (form.patientId) {
+      handlePatientIdBlur();
+    }
+  }, []);
 
   React.useEffect(() => {
     const fetchDoctors = async () => {
@@ -57,15 +66,20 @@ export default function NewAppointment() {
 
   const handlePatientIdBlur = async () => {
     if (!form.patientId) return;
+    setPatientError("");
     try {
       const response = await fetch(`http://localhost:8080/api/patients/${form.patientId}`);
       if (response.ok) {
         const patientData = await response.json();
         setForm((prev) => ({ ...prev, patientName: patientData.name }));
         setPatientNic(patientData.nic);
+      } else {
+        setPatientError("Patient not found. Please check ID.");
+        setPatientNic("");
       }
     } catch (err) {
       console.error("Failed to fetch patient details:", err);
+      setPatientError("Could not verify patient. Check connection.");
     }
   };
 
@@ -221,10 +235,13 @@ export default function NewAppointment() {
                   value={form.patientId}
                   onChange={handleChange}
                   onBlur={handlePatientIdBlur}
-                  placeholder="HMS01"
+                  placeholder="HMS18090"
                   required
-                  className="w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 outline-none focus:ring-2 focus:ring-blue-200"
+                  className={`w-full h-12 rounded-md border ${patientError ? 'border-red-400 focus:ring-red-100' : 'border-gray-200'} bg-[#E3EBF3] px-3 outline-none focus:ring-2 focus:ring-blue-200`}
                 />
+                {patientError && (
+                  <p className="text-xs text-red-500 mt-1 font-medium">{patientError}</p>
+                )}
               </div>
 
               {/* Doctor Name */}
