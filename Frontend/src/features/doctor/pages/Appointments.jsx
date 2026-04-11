@@ -91,24 +91,41 @@ const Appointments = () => {
   });
 
   // ================= HANDLERS =================
+
+  const resolvePatientRouteId = (appointment) => {
+    if (appointment?.patientId !== null && appointment?.patientId !== undefined) {
+      return String(appointment.patientId);
+    }
+
+    const codeDigits = String(appointment?.patientCode || '').replace(/\D/g, '');
+    if (codeDigits) {
+      return codeDigits;
+    }
+
+    return '';
+  };
   
-  const handleStartSession = (patientId) => {
-    // 1. Update the counts
+  const handleStartSession = (appointment) => {
+    const patientRouteId = resolvePatientRouteId(appointment);
+    if (!patientRouteId) {
+      return;
+    }
+
+    // Mark the appointment as started and remove it from today's queue.
     setCounts(prev => ({
       ...prev,
       completed: prev.completed + 1,
       remaining: Math.max(0, prev.remaining - 1)
     }));
 
-    // 2. Redirect to the profile using the matching ID
-    if (patientId) {
-      navigate(`/doctor/patients/${patientId}`, {
-        state: {
-          fromLabel: 'Appointments',
-          fromPath: '/doctor/appointments'
-        }
-      });
-    }
+    setAppointments(prev => prev.filter(app => app.id !== appointment.id));
+
+    navigate(`/doctor/patients/${patientRouteId}`, {
+      state: {
+        fromLabel: 'Appointments',
+        fromPath: '/doctor/appointments'
+      }
+    });
   };
 
   const handleCancel = (id) => {
@@ -122,7 +139,7 @@ const Appointments = () => {
   };
 
   return (
-    <div className="flex flex-col gap-8 h-full">
+    <div className="flex h-full min-h-0 flex-col gap-8 overflow-hidden">
       
       {/* ================= HEADER ================= */}
       <div className="flex justify-between items-center shrink-0">
@@ -152,10 +169,10 @@ const Appointments = () => {
       </div>
 
       {/* ================= TABLE ================= */}
-      <div className="flex flex-col gap-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
         <h2 className="text-[18px] font-semibold text-gray-900 tracking-tight">Today's Schedule</h2>
-        <div className="bg-white rounded-[2rem] p-6 shadow-[4px_0_20px_rgba(0,0,0,0.05)] flex flex-col flex-1 min-h-0">
-          <div className="overflow-y-auto flex-1 pr-2">
+        <div className="bg-white rounded-[2rem] p-6 shadow-[4px_0_20px_rgba(0,0,0,0.05)] flex h-full min-h-0 flex-col">
+          <div className="flex-1 overflow-y-auto pr-2">
           <table className="w-full text-left border-collapse">
             <thead className="sticky top-0 bg-white z-10">
               <tr className="bg-[#F4F5F7] text-gray-800 text-[13px] font-bold tracking-wide">
@@ -191,7 +208,7 @@ const Appointments = () => {
                     <td className="py-5 px-6 relative">
                       <div className="flex justify-center items-center gap-4">
                         <button 
-                          onClick={() => handleStartSession(app.patientId)}
+                          onClick={() => handleStartSession(app)}
                           className="flex items-center gap-2 bg-[#53B4E4] hover:bg-[#53B4E4] text-white px-4 py-1.5 rounded-lg font-bold text-[11px] transition-all"
                         >
                           <Play size={12} fill="currentColor" />

@@ -26,9 +26,7 @@ public class DoctorProfileController {
     public ResponseEntity<DoctorProfileDto> getCurrentProfile() {
         DoctorProfileDto profile = doctorProfileService.getCurrentDoctorProfile();
         if (profile == null) {
-            // Ensure default doctor exists and return
-            doctorProfileService.ensureDefaultDoctorExists();
-            profile = doctorProfileService.getCurrentDoctorProfile();
+            return ResponseEntity.notFound().build();
         }
         return ResponseEntity.ok(profile);
     }

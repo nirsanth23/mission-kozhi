@@ -9,4 +9,5 @@ import java.util.List;
 @Repository
 public interface InpatientRepository extends JpaRepository<Inpatient, Long> {
     List<Inpatient> findAllByOrderByIdDesc();
+    List<Inpatient> findByWard(String ward);
 }

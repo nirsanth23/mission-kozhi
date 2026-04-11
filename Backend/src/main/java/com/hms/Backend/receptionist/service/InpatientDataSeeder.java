@@ -1,13 +1,14 @@
 package com.hms.Backend.receptionist.service;
 
-import com.hms.Backend.receptionist.model.Inpatient;
-import com.hms.Backend.receptionist.repository.InpatientRepository;
+import java.math.BigDecimal;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
+import com.hms.Backend.receptionist.model.Inpatient;
+import com.hms.Backend.receptionist.repository.InpatientRepository;
 
 @Component
 public class InpatientDataSeeder implements CommandLineRunner {

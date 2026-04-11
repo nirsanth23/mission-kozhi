@@ -1,29 +1,32 @@
 package com.hms.Backend.doctor.service;
 
+import java.util.Objects;
+
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.hms.Backend.doctor.dto.DoctorProfileDto;
 import com.hms.Backend.admin.model.Doctor;
 import com.hms.Backend.admin.repository.DoctorRepository;
+import com.hms.Backend.doctor.dto.DoctorProfileDto;
 
 @Service
 public class DoctorProfileService {
 
-    private static final Long DEFAULT_DOCTOR_ID = 1L;
     private static final String DEFAULT_DOCTOR_CODE = "HMS-DOC-001";
 
     @Autowired
     private DoctorRepository doctorRepository;
 
     /**
-     * Get doctor profile by ID. For demo/testing, using hardcoded ID 1.
-     * In a real system, this would get the logged-in user's ID from authentication context.
+     * Get doctor profile by ID.
      */
     @Transactional(readOnly = true)
     public DoctorProfileDto getDoctorProfile(Long doctorId) {
-        Doctor doctor = doctorRepository.findById(doctorId)
+        Long safeDoctorId = Objects.requireNonNull(doctorId, "Doctor id must not be null");
+        Doctor doctor = doctorRepository.findById(safeDoctorId)
             .orElse(null);
         
         if (doctor == null) {
@@ -34,19 +37,14 @@ public class DoctorProfileService {
     }
 
     /**
-     * Get current doctor profile.
-     * In a real system, this would use authentication context to get the logged-in doctor's ID.
+     * Get current doctor profile based on authenticated user.
      */
     @Transactional
     public DoctorProfileDto getCurrentDoctorProfile() {
         Doctor doctor = resolveCurrentDoctor();
-        if (doctor == null) {
-            doctor = ensureDefaultDoctorExists();
-        }
         
-        // Ensure wardNumber is set
-        if (doctor != null && doctor.getWardNumber() == null) {
-            // Update wardNumber if null
+        // Ensure wardNumber is set for consistency in dashboard
+        if (doctor != null && (doctor.getWardNumber() == null || doctor.getWardNumber().trim().isEmpty())) {
             doctor.setWardNumber("ICU");
             doctor = doctorRepository.save(doctor);
         }
@@ -59,12 +57,16 @@ public class DoctorProfileService {
      */
     @Transactional
     public DoctorProfileDto updateDoctorProfile(Long doctorId, DoctorProfileDto updatePayload) {
-        Doctor doctor = doctorRepository.findById(doctorId)
+        Long safeDoctorId = Objects.requireNonNull(doctorId, "Doctor id must not be null");
+        Doctor doctor = doctorRepository.findById(safeDoctorId)
             .orElseThrow(() -> new RuntimeException("Doctor not found with ID: " + doctorId));
 
         applyProfileUpdates(doctor, updatePayload);
 
         Doctor updatedDoctor = doctorRepository.save(doctor);
+        if (updatedDoctor == null) {
+            throw new RuntimeException("Failed to update doctor profile");
+        }
         return toDoctorProfileDto(updatedDoctor);
     }
 
@@ -72,7 +74,7 @@ public class DoctorProfileService {
     public DoctorProfileDto updateCurrentDoctorProfile(DoctorProfileDto updatePayload) {
         Doctor doctor = resolveCurrentDoctor();
         if (doctor == null) {
-            doctor = ensureDefaultDoctorExists();
+            throw new RuntimeException("No authenticated doctor found to update.");
         }
 
         applyProfileUpdates(doctor, updatePayload);
@@ -112,50 +114,26 @@ public class DoctorProfileService {
     }
 
     /**
-     * Ensure a default doctor exists for testing/demo purposes
+     * Resolve the current doctor from the authentication context.
+     * The username in HMS matches the doctorId (e.g., HMS-DOC-001).
      */
-    @Transactional
-    public Doctor ensureDefaultDoctorExists() {
-        Doctor doctor = resolveCurrentDoctor();
-
-        if (doctor == null) {
-            // Create default doctor only when table is empty / no resolvable doctor exists.
-            doctor = new Doctor();
-            doctor.setDoctorId(DEFAULT_DOCTOR_CODE);
-            doctor.setName("Dr. Nirukshith Premkumar");
-            doctor.setSpecialization("Neurologist");
-            doctor.setEmail("niru.p@hospital.com");
-            doctor.setPhone("0771234567");
-            doctor.setPhoneCode("+94");
-            doctor.setNic("123456789V");
-            doctor.setDob("1980-01-01");
-            doctor.setLicenseNumber("MC12345");
-            doctor.setQualifications("MD, DNB");
-            doctor.setWardNumber("ICU");
-            doctor = doctorRepository.save(doctor);
-        } else if (doctor.getWardNumber() == null || doctor.getWardNumber().trim().isEmpty()) {
-            doctor.setWardNumber("ICU");
-            doctor = doctorRepository.save(doctor);
-        }
-
-        return doctor;
-    }
-
     private Doctor resolveCurrentDoctor() {
-        // Try to find by ID 1
-        Doctor doctor = doctorRepository.findById(DEFAULT_DOCTOR_ID).orElse(null);
-        if (doctor != null) {
-            return doctor;
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.isAuthenticated()
+            && authentication.getName() != null
+            && !"anonymousUser".equalsIgnoreCase(authentication.getName())) {
+            String username = authentication.getName().trim();
+
+            return doctorRepository.findByDoctorId(username)
+                .or(() -> doctorRepository.findByEmailIgnoreCase(username))
+                .or(() -> doctorRepository.findByDoctorId(DEFAULT_DOCTOR_CODE))
+                .or(() -> doctorRepository.findTopByOrderByIdAsc())
+                .orElse(null);
         }
 
-        // Try to find by default code
-        doctor = doctorRepository.findByDoctorId(DEFAULT_DOCTOR_CODE).orElse(null);
-        if (doctor != null) {
-            return doctor;
-        }
-
-        // Fallback to first doctor
-        return doctorRepository.findAll().stream().findFirst().orElse(null);
+        return doctorRepository.findByDoctorId(DEFAULT_DOCTOR_CODE)
+            .or(() -> doctorRepository.findTopByOrderByIdAsc())
+            .orElse(null);
     }
 
     private DoctorProfileDto toDoctorProfileDto(Doctor doctor) {
