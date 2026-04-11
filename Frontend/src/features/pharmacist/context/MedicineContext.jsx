@@ -11,8 +11,12 @@ const MEDICINES_API_URL = `${API_BASE.replace(/\/$/, '')}/medicines`;
 const GROUPS_API_URL    = `${API_BASE.replace(/\/$/, '')}/medicine-groups`;
 
 const getAuthHeaders = () => {
-  const token = localStorage.getItem("token");
-  return token ? { headers: { Authorization: `Bearer ${token}` } } : {};
+    try {
+        const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+        return session?.token ? { headers: { Authorization: `Bearer ${session.token}` } } : {};
+    } catch (e) {
+        return {};
+    }
 };
 
 export function MedicineProvider({ children }) {

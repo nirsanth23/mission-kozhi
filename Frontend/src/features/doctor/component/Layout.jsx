@@ -291,7 +291,9 @@ const Layout = () => {
               <>
                 <div className="w-[110px] h-[110px] rounded-full overflow-hidden bg-gray-100 mb-3 shadow-sm border-2 border-white ring-2 ring-gray-100">
                   <img 
-                    src={doctor.profilePicture ? `${doctor.profilePicture}?t=${Date.now()}` : "https://randomuser.me/api/portraits/men/32.jpg"} 
+                    src={doctor.profilePicture 
+                      ? (doctor.profilePicture.startsWith('http') ? doctor.profilePicture : `http://localhost:8080/uploads/${doctor.profilePicture}?t=${Date.now()}`) 
+                      : "https://randomuser.me/api/portraits/men/32.jpg"} 
                     alt="Doctor" 
                     className="w-full h-full object-cover" 
                   />

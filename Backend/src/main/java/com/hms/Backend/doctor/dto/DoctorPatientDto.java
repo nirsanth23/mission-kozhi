@@ -12,6 +12,7 @@ public class DoctorPatientDto {
     private LocalDate dateOfBirth;
     private LocalDate admittedOn;
     private Integer appointments;
+    private String wardNumber;
 
     public DoctorPatientDto() {
     }
@@ -78,5 +79,13 @@ public class DoctorPatientDto {
 
     public void setAppointments(Integer appointments) {
         this.appointments = appointments;
+    }
+
+    public String getWardNumber() {
+        return wardNumber;
+    }
+
+    public void setWardNumber(String wardNumber) {
+        this.wardNumber = wardNumber;
     }
 }

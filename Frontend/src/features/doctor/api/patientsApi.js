@@ -66,12 +66,25 @@ const isRetryableApiError = (error) => {
   return status === 404 || (status >= 500 && status <= 599);
 };
 
+const getAuthHeader = () => {
+  try {
+    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+    return session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+  } catch (e) {
+    return {};
+  }
+};
+
 const requestDoctorApi = async (path) => {
   let lastError;
+  const headers = getAuthHeader();
 
   for (const baseUrl of API_BASE_CANDIDATES) {
     try {
-      return await axios.get(buildUrl(baseUrl, path), { timeout: 5000 });
+      return await axios.get(buildUrl(baseUrl, path), { 
+        headers: { ...headers },
+        timeout: 5000 
+      });
     } catch (error) {
       lastError = error;
       if (!isRetryableApiError(error)) {
@@ -83,8 +96,9 @@ const requestDoctorApi = async (path) => {
   throw lastError || new Error('Unable to connect to doctor patient API');
 };
 
-export const getDoctorPatients = async () => {
-  const response = await requestDoctorApi(API_PATH);
+export const getDoctorPatients = async (filterByMyWard = false) => {
+  const path = filterByMyWard ? `${API_PATH}?filter=true` : API_PATH;
+  const response = await requestDoctorApi(path);
   return Array.isArray(response.data) ? response.data.map(mapDoctorPatient) : [];
 };
 

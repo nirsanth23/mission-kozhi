@@ -1,9 +1,26 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Eye } from 'lucide-react';
-
-const reportData = [];
+import { getDoctorReports } from '../api/reportsApi';
 
 const ReportDetails = () => {
+  const [reports, setReports] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const loadReports = async () => {
+      try {
+        setLoading(true);
+        const data = await getDoctorReports();
+        setReports(data);
+      } catch (err) {
+        console.error('Failed to load reports:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadReports();
+  }, []);
+
   return (
     <div className="flex flex-col gap-6 h-full">
       
@@ -29,37 +46,32 @@ const ReportDetails = () => {
             </thead>
             
             <tbody>
-              {reportData.length === 0 ? (
+              {loading ? (
                 <tr>
-                  <td colSpan="6" className="text-center py-12 text-gray-400 italic">No reports yet.</td>
+                  <td colSpan="6" className="text-center py-12 text-gray-400 italic">Loading reports...</td>
+                </tr>
+              ) : reports.length === 0 ? (
+                <tr>
+                  <td colSpan="6" className="text-center py-12 text-gray-400 italic">No reports found.</td>
                 </tr>
               ) : (
-                reportData.map((row, index) => (
+                reports.map((report, index) => (
                   <tr 
                     key={index} 
                     className="text-[13px] text-gray-600 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors"
                   >
-                    <td className="py-4 px-6 font-medium text-gray-800">{row.id}</td>
-                    <td className="py-4 px-6">{row.name}</td>
-                    <td className="py-4 px-6">{row.report}</td>
-                    <td className="py-4 px-6">{row.spec}</td>
-                    <td className="py-4 px-6">{row.date}</td>
+                    <td className="py-4 px-6 font-medium text-gray-800">{report.id}</td>
+                    <td className="py-4 px-6">{report.reportType}</td>
+                    <td className="py-4 px-6 font-bold">{report.reportName}</td>
+                    <td className="py-4 px-6 font-medium">{report.generatedBy}</td>
+                    <td className="py-4 px-6">{report.generatedDate}</td>
                     <td className="py-4 px-6 flex justify-center items-center">
-                      
-                      {/* Render either the exact Pending pill OR the Blue Eye Icon based on status */}
-                      {row.status === 'Pending' ? (
-                        <span className="bg-[#DF8686] text-white px-5 py-1.5 rounded-full font-semibold text-[12px] tracking-wide">
-                          Pending
-                        </span>
-                      ) : (
-                        <button 
-                          className="text-[#53B4E4] hover:text-[#53B4E4] transition-colors p-1 outline-none"
-                          title="View Report"
-                        >
-                          <Eye size={20} strokeWidth={2.5} />
-                        </button>
-                      )}
-                      
+                      <button 
+                        className="text-[#53B4E4] hover:text-[#53B4E4] transition-colors p-1 outline-none"
+                        title="View Report"
+                      >
+                        <Eye size={20} strokeWidth={2.5} />
+                      </button>
                     </td>
                   </tr>
                 ))

@@ -62,6 +62,7 @@ public class UserRegistrationService {
         doctor.setEmail(request.getEmail());
         doctor.setSpecialization(request.getSpecialization());
         doctor.setLicenseNumber(request.getLicenseNumber());
+        doctor.setWardNumber(request.getWard()); // Added ward
         if (request.getProfilePic() != null) doctor.setProfilePic(request.getProfilePic());
         if (request.getNicImage() != null) doctor.setNicImage(request.getNicImage());
         newId = generateNextId("HMS-DOC-", doctorRepository.findLastDoctorId());
@@ -79,6 +80,7 @@ public class UserRegistrationService {
         nurse.setEmail(request.getEmail());
         if (request.getProfilePic() != null) nurse.setProfilePic(request.getProfilePic());
         if (request.getNicImage() != null) nurse.setNicImage(request.getNicImage());
+        nurse.setWardNumber(request.getWard()); // Added ward
 
         newId = generateNextId("HMS-NUR-", nurseRepository.findLastNurseId());
         nurse.setNurseId(newId);
@@ -218,6 +220,7 @@ public class UserRegistrationService {
         profile.put("dob", nurse.getDob());
         profile.put("nic", nurse.getNic());
         profile.put("status", nurse.getStatus());
+        profile.put("wardNumber", nurse.getWardNumber()); // Added ward
         profile.put("profilePic", nurse.getProfilePic());
         profile.put("nicImage", nurse.getNicImage());
         break;

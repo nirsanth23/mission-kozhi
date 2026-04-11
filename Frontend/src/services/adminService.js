@@ -2,6 +2,22 @@ import axios from "axios";
 
 const API_BASE = "http://localhost:8080/api/admin";
 
+// Add interceptor to include Authorization header
+axios.interceptors.request.use(
+  (config) => {
+    try {
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+      if (session?.token) {
+        config.headers.Authorization = `Bearer ${session.token}`;
+      }
+    } catch (e) {
+      // Ignored
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
+
 // ===== REPORT API =====
 export const getAllReports = () => axios.get(`${API_BASE}/reports`);
 export const getReportById = (id) => axios.get(`${API_BASE}/reports/${id}`);

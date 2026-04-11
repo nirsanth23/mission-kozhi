@@ -1,8 +1,16 @@
 import React from "react";
 import { Bell, LogOut } from "lucide-react";
 import PharmacistButton from "./PharmacistButton.jsx";
+import {useNavigate} from "react-router-dom";
+import { logout } from "../../auth/services/authService"; 
 
 export default function Topbar() {
+  const navigate = useNavigate();
+const handleLogout = () => {
+  logout(); // This clears the localStorage/sessionStorage
+  navigate("/login"); // This redirects the browser
+};
+
   return (
     <header className="fixed top-0 left-0 right-0 z-50 bg-white">
       <div className="flex h-16 items-center justify-between px-10">
@@ -26,8 +34,11 @@ export default function Topbar() {
             <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-[#53B4E4]" />
           </PharmacistButton>
 
-          <PharmacistButton variant="subtle" size="sm" className="px-0 py-0">
+          <PharmacistButton variant="subtle" size="sm" className="px-0 py-0"
+            onClick={handleLogout}>
             <LogOut size={18} />
+
+
             <span className="text-sm font-semibold">Logout</span>
           </PharmacistButton>
         </div>

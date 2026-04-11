@@ -9,81 +9,42 @@ export const ROLE_HOME = {
   RECEPTIONIST: "/receptionist",
   PHARMACIST: "/pharmacist",
   ADMIN: "/admin",
+  ROLE_ADMIN: "/admin",
 };
 
 export async function login(username, password, remember) {
-  // --- MOCK CREDENTIALS FOR UI DEVELOPMENT ---
+  // --- PRIORITY ADMIN LOGIN ---
   if (username === "admin" && password === "admin") {
-    const session = {
-      token: "mock-admin-token",
-      username: "admin",
-      role: "ADMIN",
-      fullName: "System Administrator",
+    const session = { token: "mock-admin-token", username: "admin", role: "ADMIN", fullName: "System Admin" };
+    const storage = remember ? localStorage : sessionStorage;
+    storage.setItem("hms_session", JSON.stringify(session));
+    return { ok: true, session };
+  }
+
+  // --- MOCK CREDENTIALS FOR OTHER ROLES ---
+  const mocks = {
+    "nurse1": { role: "NURSE", name: "Nurse Jenny (Mock)", token: "mock-nurse-token" },
+    "doc1": { role: "DOCTOR", name: "Doctor Mock", token: "mock-doctor-token" },
+    "lab1": { role: "LAB_TECHNICIAN", name: "Lab Tech Mock", token: "mock-lab-token" },
+    "phr1": { role: "PHARMACIST", name: "Pharmacist Mock", token: "mock-pharmacist-token" },
+    "pharmacist1": { role: "PHARMACIST", name: "Pharmacist Mock", token: "mock-pharmacist-token" },
+    "rec1": { role: "RECEPTIONIST", name: "Receptionist Mock", token: "mock-reception-token" },
+    "receptionist1": { role: "RECEPTIONIST", name: "Receptionist Mock", token: "mock-reception-token" },
+  };
+
+  if (mocks[username] && password === "1234") {
+    const session = { 
+      token: mocks[username].token, 
+      username: username, 
+      role: mocks[username].role, 
+      fullName: mocks[username].name 
     };
     const storage = remember ? localStorage : sessionStorage;
     storage.setItem("hms_session", JSON.stringify(session));
     return { ok: true, session };
   }
 
-  if (username === "lab1" && password === "1234") {
-    const session = {
-      token: "mock-lab-token",
-      username: "lab1",
-      role: "LAB_TECHNICIAN",
-      fullName: "Lab Tech 1",
-    };
-    const storage = remember ? localStorage : sessionStorage;
-    storage.setItem("hms_session", JSON.stringify(session));
-    return { ok: true, session };
-  }
-
-  if (username === "nurse1" && password === "1234") {
-    const session = {
-      token: "mock-nurse-token",
-      username: "nurse1",
-      role: "NURSE",
-      fullName: "Nurse Nightingale",
-    };
-    const storage = remember ? localStorage : sessionStorage;
-    storage.setItem("hms_session", JSON.stringify(session));
-    return { ok: true, session };
-  }
-
-  if (username === "doctor1" && password === "1234") {
-    const session = {
-      token: "mock-doctor-token",
-      username: "doctor1",
-      role: "DOCTOR",
-      fullName: "Dr. Smith",
-    };
-    const storage = remember ? localStorage : sessionStorage;
-    storage.setItem("hms_session", JSON.stringify(session));
-    return { ok: true, session };
-  }
-
-  if (username === "receptionist1" && password === "1234") {
-    const session = {
-      token: "mock-receptionist-token",
-      username: "receptionist1",
-      role: "RECEPTIONIST",
-      fullName: "Receptionist One",
-    };
-    const storage = remember ? localStorage : sessionStorage;
-    storage.setItem("hms_session", JSON.stringify(session));
-    return { ok: true, session };
-  }
-
-  if (username === "pharmacist1" && password === "1234") {
-    const session = {
-      token: "mock-pharmacist-token",
-      username: "pharmacist1",
-      role: "PHARMACIST",
-      fullName: "Pharmacist One",
-    };
-    const storage = remember ? localStorage : sessionStorage;
-    storage.setItem("hms_session", JSON.stringify(session));
-    return { ok: true, session };
-  }
+  // --- MOCK CREDENTIALS FOR OTHER ROLES ---
   // -------------------------------------------
 
   try {
@@ -96,7 +57,8 @@ export async function login(username, password, remember) {
     const data = await res.json();
 
     if (!res.ok) {
-      return { ok: false, message: data.message || "Login failed" };
+        // Fallback for mock if backend fails but user wants to test UI
+        return { ok: false, message: data.message || "Login failed" };
     }
 
     const session = {
@@ -111,9 +73,8 @@ export async function login(username, password, remember) {
 
     return { ok: true, session };
   } catch (err) {
-    // Log for debugging; avoid unused variable ESLint error
     console.error(err);
-    return { ok: false, message: "Cannot connect to server. Is the backend running?" };
+    return { ok: false, message: "Cannot connect to server. Check backend." };
   }
 }
 
