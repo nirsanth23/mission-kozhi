@@ -1,0 +1,63 @@
+package com.hms.Backend.doctor.model;
+
+import com.hms.Backend.lab.model.enums.LabCategory;
+import com.hms.Backend.lab.model.enums.ResultType;
+import com.hms.Backend.lab.model.enums.SampleType;
+import jakarta.persistence.*;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "doctor_lab_tests")
+@Data
+@NoArgsConstructor
+public class DoctorLabTest {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "test_code", nullable = false, unique = true, length = 40)
+    private String testCode;
+
+    @Column(name = "test_name", nullable = false, length = 180)
+    private String testName;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lab_category", nullable = false)
+    private LabCategory labCategory;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "sample_type", nullable = false)
+    private SampleType sampleType;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "result_type", nullable = false)
+    private ResultType resultType;
+
+    @Column(nullable = false)
+    private Boolean active = true;
+
+    @Column(nullable = false)
+    private LocalDateTime createdAt;
+
+    @Column(nullable = false)
+    private LocalDateTime updatedAt;
+
+    @PrePersist
+    public void onCreate() {
+        LocalDateTime now = LocalDateTime.now();
+        this.createdAt = now;
+        this.updatedAt = now;
+        if (this.active == null) {
+            this.active = true;
+        }
+    }
+
+    @PreUpdate
+    public void onUpdate() {
+        this.updatedAt = LocalDateTime.now();
+    }
+}
