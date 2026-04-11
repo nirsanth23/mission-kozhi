@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
-import { Image as ImageIcon, Paperclip } from 'lucide-react';
+import { Image as ImageIcon, Paperclip, X } from 'lucide-react';
 import { getDoctorPatient } from '../api/patientsApi';
+import { addPatientNote } from '../api/patientNotesStorage';
 
 const MOCK_SPECIALISTS = [];
 
@@ -12,9 +13,10 @@ const AddNotes = () => {
   
   // ================= STATES =================
   const [noteText, setNoteText] = useState('');
-  const [selectedFile, setSelectedFile] = useState(null);
+  const [attachments, setAttachments] = useState([]);
   const [showNoteSuccessPopup, setShowNoteSuccessPopup] = useState(false);
   const [showNoteErrorPopup, setShowNoteErrorPopup] = useState(false);
+  const [noteErrorMessage, setNoteErrorMessage] = useState('Please enter a text note or attach a document before submitting.');
 
   const [specialistName, setSpecialistName] = useState('');
   const [showDropdown, setShowDropdown] = useState(false);
@@ -62,16 +64,52 @@ const AddNotes = () => {
   const handleImageClick = () => imageInputRef.current?.click();
   const handleFileClick = () => fileInputRef.current?.click();
 
-  const handleFileChange = (event) => {
-    const file = event.target.files[0];
-    if (file) setSelectedFile(file);
+  const addAttachmentFiles = (fileList, attachmentType) => {
+    const incomingFiles = Array.from(fileList || []);
+    if (incomingFiles.length === 0) {
+      return;
+    }
+
+    const nextAttachments = incomingFiles.map((file) => ({
+      id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      file,
+      attachmentType,
+    }));
+
+    setAttachments((current) => [...current, ...nextAttachments]);
   };
 
-  const handleAddNotesClick = () => {
-    if (noteText.trim() === '' && !selectedFile) {
+  const handleImageChange = (event) => {
+    addAttachmentFiles(event.target.files, 'image');
+    event.target.value = '';
+  };
+
+  const handleFileChange = (event) => {
+    addAttachmentFiles(event.target.files, 'document');
+    event.target.value = '';
+  };
+
+  const handleRemoveAttachment = (attachmentId) => {
+    setAttachments((current) => current.filter((item) => item.id !== attachmentId));
+  };
+
+  const handleAddNotesClick = async () => {
+    if (noteText.trim() === '' && attachments.length === 0) {
+      setNoteErrorMessage('Please enter a text note or attach a document before submitting.');
       setShowNoteErrorPopup(true);
     } else {
-      setShowNoteSuccessPopup(true);
+      try {
+        await addPatientNote({
+          patientId: id,
+          patientName: patient?.name,
+          noteText,
+          attachments,
+        });
+        setShowNoteSuccessPopup(true);
+      } catch (_) {
+        setNoteErrorMessage('Failed to save note. Please try again.');
+        setShowNoteErrorPopup(true);
+      }
     }
   };
 
@@ -132,8 +170,8 @@ const AddNotes = () => {
               className="flex-1 w-full bg-transparent outline-none resize-none text-gray-800 placeholder-gray-400 text-[15px] pr-24 pt-1"
             ></textarea>
             
-            <input type="file" accept="image/*" ref={imageInputRef} onChange={handleFileChange} className="hidden" />
-            <input type="file" accept=".pdf,.doc,.docx,.txt" ref={fileInputRef} onChange={handleFileChange} className="hidden" />
+            <input type="file" accept="image/*" multiple ref={imageInputRef} onChange={handleImageChange} className="hidden" />
+            <input type="file" accept=".pdf,.doc,.docx,.txt" multiple ref={fileInputRef} onChange={handleFileChange} className="hidden" />
 
             <div className="absolute top-0 right-0 flex gap-4 text-gray-400">
                 <button onClick={handleImageClick} className="hover:text-[#4DA3D4] transition-colors outline-none p-1" title="Upload Image">
@@ -146,8 +184,23 @@ const AddNotes = () => {
           </div>
 
           <div className="flex justify-between items-center mt-auto pt-4 shrink-0">
-            <div className="text-[13px] font-medium text-[#4DA3D4] truncate max-w-[250px]">
-              {selectedFile ? `📎 ${selectedFile.name}` : ''}
+            <div className="flex flex-wrap gap-2 max-w-[70%]">
+              {attachments.map((item) => (
+                <span
+                  key={item.id}
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F1F8FD] text-[#2B8FBF] text-[12px] font-semibold"
+                >
+                  <span className="max-w-[180px] truncate">{item.file.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveAttachment(item.id)}
+                    className="text-[#2B8FBF] hover:text-[#1F6F95]"
+                    title="Remove attachment"
+                  >
+                    <X size={14} strokeWidth={2.5} />
+                  </button>
+                </span>
+              ))}
             </div>
             <button 
               onClick={handleAddNotesClick}
@@ -228,7 +281,7 @@ const AddNotes = () => {
               onClick={() => {
                 setShowNoteSuccessPopup(false);
                 setNoteText('');
-                setSelectedFile(null);
+                setAttachments([]);
               }} 
               className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white w-[200px] py-3 rounded-xl font-bold text-[15px] transition-colors shadow-sm outline-none"
             >
@@ -243,7 +296,7 @@ const AddNotes = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/30 backdrop-blur-[1px]">
           <div className="bg-white rounded-[2rem] shadow-2xl flex flex-col items-center justify-center w-[450px] py-12 px-8 transform transition-all animate-in fade-in zoom-in duration-200">
             <h2 className="text-[#D84B4B] text-[32px] font-extrabold tracking-tight mb-2">Failed!</h2>
-            <p className="text-gray-500 text-[15px] mb-8 text-center px-4">Please enter a text note or attach a document before submitting.</p>
+            <p className="text-gray-500 text-[15px] mb-8 text-center px-4">{noteErrorMessage}</p>
             <button onClick={() => setShowNoteErrorPopup(false)} className="bg-[#D84B4B] hover:bg-[#b83b3b] text-white w-[200px] py-3 rounded-xl font-bold text-[15px] transition-colors shadow-sm outline-none">
               Try Again
             </button>

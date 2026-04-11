@@ -4,6 +4,7 @@ import com.hms.Backend.receptionist.model.Inpatient;
 import com.hms.Backend.receptionist.repository.InpatientRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -16,7 +17,8 @@ public class InpatientDataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
-        if (repository.count() == 0) {
+        try {
+            if (repository.count() == 0) {
             System.out.println("Seeding initial Inpatients data...");
 
             Object[][] staticData = {
@@ -47,7 +49,10 @@ public class InpatientDataSeeder implements CommandLineRunner {
                 repository.save(inp);
             }
 
-            System.out.println("Inpatient static data seeded perfectly!");
+                System.out.println("Inpatient static data seeded perfectly!");
+            }
+        } catch (DataAccessException ex) {
+            System.out.println("Skipping Inpatient seeding until schema migration completes: " + ex.getMessage());
         }
     }
 }
