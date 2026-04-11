@@ -23,8 +23,9 @@ public class DoctorPatientController {
     }
 
     @GetMapping
-    public List<DoctorPatientDto> getPatients() {
-        return doctorPatientService.getPatients();
+    public List<DoctorPatientDto> getPatients(
+            @org.springframework.web.bind.annotation.RequestParam(required = false, defaultValue = "false") boolean filter) {
+        return doctorPatientService.getPatients(filter);
     }
 
     @GetMapping("/{id}")

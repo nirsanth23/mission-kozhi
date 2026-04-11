@@ -60,8 +60,9 @@ function RequireAdminAuth({ children }) {
   }
 
   // Deny access when a non-admin session is present
-  if (session.role !== "ADMIN" || !session.token) {
-    return <Navigate to="/" replace />;
+  const userRole = session.role ? session.role.toUpperCase() : "";
+  if (!userRole.includes("ADMIN") || !session.token) {
+    return <Navigate to="/login" replace />;
   }
 
   return children;

@@ -15,7 +15,7 @@ const Patients = () => {
       try {
         setLoading(true);
         setError('');
-        const data = await getDoctorPatients();
+        const data = await getDoctorPatients(true);
         setPatients(data);
       } catch (loadError) {
         setError('Failed to load patients from database.');

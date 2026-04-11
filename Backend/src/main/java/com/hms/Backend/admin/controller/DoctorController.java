@@ -2,6 +2,7 @@ package com.hms.Backend.admin.controller;
 
 import com.hms.Backend.admin.dto.DoctorDto;
 import com.hms.Backend.admin.service.DoctorService;
+import lombok.extern.slf4j.Slf4j;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -14,6 +15,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/doctors")
 @RequiredArgsConstructor
+@Slf4j
 public class DoctorController {
 
   private final DoctorService doctorService;
@@ -23,6 +25,7 @@ public class DoctorController {
   @GetMapping
   public ResponseEntity<List<DoctorDto>> getAllDoctors(
       @RequestParam(required = false) String search) {
+    log.info("Received request to fetch all doctors (search: {})", search);
     return ResponseEntity.ok(doctorService.getAllDoctors(search));
   }
 
