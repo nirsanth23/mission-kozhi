@@ -16,108 +16,7 @@ const STATUS_STYLES = {
   Cancelled: "bg-[#D73F3F] text-white",
 };
 
-const INITIAL_ROWS = [
-  {
-    invoiceId: "INV18",
-    patientId: "HMS18",
-    patientName: "Nirsanth",
-    doctorName: "Dr. Thirumaran",
-    department: "General OPD",
-    date: "2026-03-26",
-    totalAmount: 2500.0,
-    status: "Paid",
-  },
-  {
-    invoiceId: "INV12",
-    patientId: "HMS12",
-    patientName: "Harikeshan",
-    doctorName: "Dr. Geetha",
-    department: "Neurology",
-    date: "2026-01-18",
-    totalAmount: 2000.0,
-    status: "Paid",
-  },
-  {
-    invoiceId: "INV09",
-    patientId: "HMS09",
-    patientName: "Krishnamoorthy",
-    doctorName: "Dr. Vijay",
-    department: "Cardiology",
-    date: "2026-03-26",
-    totalAmount: 3000.0,
-    status: "Paid",
-  },
-  {
-    invoiceId: "INV08",
-    patientId: "HMS08",
-    patientName: "Raveedramoorthy",
-    doctorName: "Dr. Thirumaran",
-    department: "General OPD",
-    date: "2026-03-10",
-    totalAmount: 2500.0,
-    status: "Pending",
-  },
-  {
-    invoiceId: "INV02",
-    patientId: "HMS02",
-    patientName: "Arulanantharasa",
-    doctorName: "Dr. Vijay",
-    department: "General OPD",
-    date: "2026-01-18",
-    totalAmount: 2750.0,
-    status: "Pending",
-  },
-  {
-    invoiceId: "INV238",
-    patientId: "HMS238",
-    patientName: "Nirukshith",
-    doctorName: "Dr. Nirmal",
-    department: "Cardiology",
-    date: "2026-06-10",
-    totalAmount: 2000.0,
-    status: "Paid",
-  },
-  {
-    invoiceId: "INV223",
-    patientId: "HMS223",
-    patientName: "Janakan",
-    doctorName: "Dr. Thirumaran",
-    department: "Neurology",
-    date: "2026-03-26",
-    totalAmount: 2500.0,
-    status: "Pending",
-  },
-  {
-    invoiceId: "INV167",
-    patientId: "HMS167",
-    patientName: "Vibhushan",
-    doctorName: "Dr. Geetha",
-    department: "Cardiology",
-    date: "2026-04-19",
-    totalAmount: 2500.0,
-    status: "Paid",
-  },
-  {
-    invoiceId: "INV129",
-    patientId: "HMS129",
-    patientName: "Sharanen",
-    doctorName: "Dr. Thirumaran",
-    department: "General OPD",
-    date: "2026-02-09",
-    totalAmount: 2500.0,
-    status: "Paid",
-  },
-  {
-    invoiceId: "INV48",
-    patientId: "HMS48",
-    patientName: "Ganeshan",
-    doctorName: "Dr. Geetha",
-    department: "General OPD",
-    date: "2026-03-26",
-    totalAmount: 2000.0,
-    status: "Pending",
-  },
-];
+// Mock data removed
 
 const STORAGE_KEY = "general_fee_rows";
 
@@ -135,19 +34,7 @@ function normalizeDate(value) {
   return `${y}-${m}-${d}`;
 }
 
-// Map patient names to patient IDs
-const PATIENT_ID_MAP = {
-  "Nirsanth": "HMS18",
-  "Harikeshan": "HMS12",
-  "Krishnamoorthy": "HMS09",
-  "Raveedramoorthy": "HMS08",
-  "Arulanantharasa": "HMS02",
-  "Nirukshith": "HMS238",
-  "Janakan": "HMS223",
-  "Vibhushan": "HMS167",
-  "Sharanen": "HMS129",
-  "Ganeshan": "HMS48",
-};
+// Removed hardcoded patient mapping
 
 function normalizeRows(items) {
   if (!Array.isArray(items)) return [];
@@ -156,7 +43,7 @@ function normalizeRows(items) {
     ...row,
     invoiceId: String(row.invoiceId || "").replace(/^INV-/, "INV"),
     date: normalizeDate(row.date),
-    patientId: row.patientId || PATIENT_ID_MAP[row.patientName] || "-",
+    patientId: row.patientId || "-",
   }));
 }
 
