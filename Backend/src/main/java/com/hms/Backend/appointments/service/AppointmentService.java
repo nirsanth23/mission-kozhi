@@ -45,4 +45,11 @@ public class AppointmentService {
             return appointmentRepository.save(appointment);
         }).orElseThrow(() -> new RuntimeException("Appointment not found with id " + id));
     }
+
+    public void deleteAppointment(Long id) {
+        if (!appointmentRepository.existsById(id)) {
+            throw new RuntimeException("Appointment not found with id " + id);
+        }
+        appointmentRepository.deleteById(id);
+    }
 }

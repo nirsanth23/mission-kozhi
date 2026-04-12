@@ -56,4 +56,10 @@ public class PatientAppointmentController {
         Appointment updated = appointmentService.updateArrivedStatus(id, arrived);
         return new ResponseEntity<>(updated, HttpStatus.OK);
     }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteAppointment(@PathVariable Long id) {
+        appointmentService.deleteAppointment(id);
+        return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+    }
 }

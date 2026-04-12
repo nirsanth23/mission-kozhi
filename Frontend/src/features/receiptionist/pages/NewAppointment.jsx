@@ -29,6 +29,8 @@ export default function NewAppointment() {
   });
 
   const [doctors, setDoctors] = useState([]);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [showDocs, setShowDocs] = useState(false);
   const [patientError, setPatientError] = useState("");
 
   // Handle pre-filled patient from navigation
@@ -52,6 +54,16 @@ export default function NewAppointment() {
     };
     fetchDoctors();
   }, []);
+
+  const filteredDoctors = doctors.filter((d) =>
+    d.name.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  const selectDoctor = (doc) => {
+    setForm((p) => ({ ...p, doctorName: doc.name }));
+    setSearchTerm(""); // Clear search term after selection
+    setShowDocs(false);
+  };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -143,20 +155,61 @@ export default function NewAppointment() {
       
       const specialization = selectedDoctor.specialization || "General OPD";
       
-      // Try to fetch fee from config, otherwise use default
-      let doctorFee = 1500;
+      // Try to fetch doctor's consultation fee from config
+      let doctorFee = 2000; // Default if not set
       try {
         const feeRes = await fetch(`http://localhost:8080/api/admin/doctor-duty-fee/config?doctorName=${encodeURIComponent(selectedDoctor.name)}&specialization=${encodeURIComponent(specialization)}`);
         if (feeRes.ok) {
           const feeData = await feeRes.json();
-          doctorFee = feeData.consultationFee || 1500;
+          doctorFee = feeData.consultationFee || 2000;
         }
       } catch (err) {
         console.error("Failed to fetch doctor fee config:", err);
       }
 
-      const HOSPITAL_FEE = 500;
-      const totalAmount = doctorFee + HOSPITAL_FEE;
+      // Try to fetch doctor-specific Hospital Fee from Service & Lab Pricing
+      let hospitalFee = 500; // Default fallback
+      try {
+        const pricingRes = await fetch("http://localhost:8080/api/admin/service-lab-pricing");
+        if (pricingRes.ok) {
+          const pricingData = await pricingRes.json();
+          
+          let foundFee = null;
+          // Strategy: Search for an item matching the doctor name or "Hospital Fee"
+          for (const section of pricingData) {
+            // Check for a section likely containing hospital fees
+            const isHospitalFeeSection = section.title.toLowerCase().includes("hospital");
+            
+            // 1. Look for an item named exactly after the doctor
+            const doctorSpecificItem = section.items.find(it => 
+              it.name.toLowerCase() === selectedDoctor.name.toLowerCase()
+            );
+            
+            if (doctorSpecificItem) {
+              foundFee = doctorSpecificItem.charge;
+              break; 
+            }
+            
+            // 2. If no exact match, look for "Hospital Fee" in a hospital section
+            if (isHospitalFeeSection) {
+              const genericFeeItem = section.items.find(it => 
+                it.name.toLowerCase().includes("hospital fee")
+              );
+              if (genericFeeItem) {
+                foundFee = genericFeeItem.charge;
+              }
+            }
+          }
+          
+          if (foundFee !== null) {
+            hospitalFee = Number(foundFee);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to fetch hospital fee pricing:", err);
+      }
+
+      const totalAmount = doctorFee + hospitalFee;
 
       let nextNumber = 100;
       try {
@@ -252,28 +305,46 @@ export default function NewAppointment() {
                 </label>
 
                 <div className="relative">
-                  <select
-                    name="doctorName"
-                    value={form.doctorName}
-                    onChange={handleChange}
-                    required
-                    className="no-native-select w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 pr-10 outline-none focus:ring-2 focus:ring-blue-200"
-                  >
-                    <option value="" disabled hidden>
-                      Select doctor
-                    </option>
-
-                    {doctors.map((doc) => (
-                      <option key={doc.id} value={doc.name}>
-                        {doc.name}
-                      </option>
-                    ))}
-                  </select>
-
-                  <ChevronDown
-                    size={18}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"
+                  <input
+                    type="text"
+                    placeholder="Search doctor"
+                    value={searchTerm || form.doctorName}
+                    onFocus={() => {
+                      if (searchTerm) setShowDocs(true);
+                    }}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSearchTerm(val);
+                      setShowDocs(val.length > 0);
+                      if (form.doctorName) setForm(p => ({ ...p, doctorName: "" }));
+                    }}
+                    onBlur={() => {
+                      // Small delay to allow clicking the list
+                      setTimeout(() => setShowDocs(false), 200);
+                    }}
+                    className="w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 outline-none focus:ring-2 focus:ring-blue-200"
                   />
+
+                  {showDocs && searchTerm && (
+                    <div className="absolute z-20 mt-1 w-full max-h-60 overflow-y-auto rounded-md border border-gray-100 bg-white shadow-xl">
+                      {filteredDoctors.length > 0 ? (
+                        filteredDoctors.map((doc) => (
+                          <div
+                            key={doc.id}
+                            onMouseDown={() => selectDoctor(doc)} // Use mousedown to fire before blur
+                            className="cursor-pointer px-4 py-3 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 transition-colors border-b border-gray-50 last:border-0"
+                          >
+                            <div className="font-semibold">{doc.name}</div>
+                            <div className="text-xs text-gray-500">{doc.specialization || "General OPD"}</div>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="px-4 py-3 text-sm text-gray-500 italic">
+                          No doctors found
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

@@ -71,6 +71,19 @@ export default function Appointments() {
       }
     };
     fetchAppointments();
+
+    const fetchDoctors = async () => {
+      try {
+        const res = await fetch("http://localhost:8080/api/doctors");
+        if (res.ok) {
+          const data = await res.json();
+          setAllDoctors(data);
+        }
+      } catch (err) {
+        console.error("Error fetching doctors:", err);
+      }
+    };
+    fetchDoctors();
   }, []);
 
   const [query, setQuery] = useState("");
@@ -87,6 +100,11 @@ export default function Appointments() {
   const [showFilters, setShowFilters] = useState(false);
   const [editingRow, setEditingRow] = useState(null);
   const [editForm, setEditForm] = useState({});
+  const [allDoctors, setAllDoctors] = useState([]);
+  const [doctorSearch, setDoctorSearch] = useState("");
+  const [showDoctorFilter, setShowDoctorFilter] = useState(false);
+  const [editDoctorSearch, setEditDoctorSearch] = useState("");
+  const [showEditDocs, setShowEditDocs] = useState(false);
 
   const pageSize = 10;
 
@@ -152,6 +170,7 @@ export default function Appointments() {
       status: row.status,
       bookingVia: row.bookingVia || "Walk-in",
     });
+    setEditDoctorSearch(row.doctor);
   };
 
   const handleEditChange = (field, value) => {
@@ -241,12 +260,30 @@ export default function Appointments() {
     }
   };
 
-  // confirm + delete from UI + localStorage
-  const onDelete = (row) => {
+  // confirm + delete from UI + database
+  const onDelete = async (row) => {
     const ok = window.confirm(
       `Delete this appointment?\n\nPatient: ${row.name}\nID: ${row.id}\nDoctor: ${row.doctor}\nDate: ${row.date}  Time: ${row.time}`
     );
     if (!ok) return;
+
+    // Persist to backend
+    if (row.uid) {
+      try {
+        const res = await fetch(`http://localhost:8080/api/appointments/${row.uid}`, {
+          method: "DELETE",
+        });
+        
+        if (!res.ok) {
+          alert("Failed to delete appointment from database.");
+          return;
+        }
+      } catch (err) {
+        console.error("Error deleting appointment:", err);
+        alert("An error occurred while deleting the appointment.");
+        return;
+      }
+    }
 
     // delete from UI
     setRows((prev) =>
@@ -311,22 +348,60 @@ export default function Appointments() {
         {showFilters && (
           <div className="mt-3 flex flex-wrap items-end gap-4">
             {/* Doctor */}
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-1 relative">
               <span className="text-[12px] font-medium text-gray-700">Doctor</span>
-              <select
-                value={doctorFilter}
-                onChange={(e) => {
-                  setDoctorFilter(e.target.value);
-                  setPage(1);
-                }}
-                className="h-9 min-w-[200px] rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none"
-              >
-                {DOCTORS.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="Search doctor"
+                  value={doctorFilter === "All" ? doctorSearch : doctorFilter}
+                  onFocus={() => {
+                    if (doctorSearch) setShowDoctorFilter(true);
+                  }}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setDoctorSearch(val);
+                    setDoctorFilter("All");
+                    setShowDoctorFilter(val.length > 0);
+                    setPage(1);
+                  }}
+                  onBlur={() => {
+                    setTimeout(() => setShowDoctorFilter(false), 200);
+                  }}
+                  className="h-9 min-w-[200px] rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none"
+                />
+                
+                {showDoctorFilter && doctorSearch && (
+                  <div className="absolute z-20 mt-1 w-full max-h-48 overflow-y-auto rounded-md border border-gray-100 bg-white shadow-lg">
+                    <div
+                      onMouseDown={() => {
+                        setDoctorFilter("All");
+                        setDoctorSearch("");
+                        setShowDoctorFilter(false);
+                      }}
+                      className="cursor-pointer px-3 py-2 text-sm text-gray-700 hover:bg-blue-50"
+                    >
+                      All
+                    </div>
+                    {allDoctors
+                      .filter(d => d.name.toLowerCase().includes(doctorSearch.toLowerCase()))
+                      .map((d) => (
+                        <div
+                          key={d.id}
+                          onMouseDown={() => {
+                            setDoctorFilter(d.name);
+                            setDoctorSearch(""); // Clear search
+                            setShowDoctorFilter(false);
+                          }}
+                          className="cursor-pointer px-3 py-2 text-sm text-gray-700 hover:bg-blue-50 border-b border-gray-50 last:border-0"
+                        >
+                          <div className="font-semibold">{d.name}</div>
+                          <div className="text-xs text-gray-500">{d.specialization || "General OPD"}</div>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Date */}
@@ -583,15 +658,47 @@ export default function Appointments() {
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Doctor *</label>
-                <select
-                  value={editForm.doctor}
-                  onChange={(e) => handleEditChange("doctor", e.target.value)}
-                  className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
-                >
-                  {DOCTORS.filter(d => d !== "All").map((d) => (
-                    <option key={d} value={d}>{d}</option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <input
+                    type="text"
+                    placeholder="Search doctor"
+                    value={editDoctorSearch || editForm.doctor}
+                    onFocus={() => {
+                      if (editDoctorSearch) setShowEditDocs(true);
+                    }}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setEditDoctorSearch(val);
+                      setShowEditDocs(val.length > 0);
+                      handleEditChange("doctor", "");
+                    }}
+                    onBlur={() => {
+                      setTimeout(() => setShowEditDocs(false), 200);
+                    }}
+                    className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
+                  />
+
+                   {showEditDocs && editDoctorSearch && (
+                    <div className="absolute z-20 mt-1 w-full max-h-48 overflow-y-auto rounded-md border border-gray-100 bg-white shadow-lg text-sm">
+                      {allDoctors
+                        .filter(d => d.name.toLowerCase().includes(editDoctorSearch.toLowerCase()))
+                        .map((d) => (
+                          <div
+                            key={d.id}
+                            onMouseDown={() => {
+                              handleEditChange("doctor", d.name);
+                              setEditDoctorSearch(""); // Clear search after selection
+                              setShowEditDocs(false);
+                            }}
+                            className="cursor-pointer px-3 py-2 text-gray-700 hover:bg-blue-50 border-b border-gray-50 last:border-0"
+                          >
+                            <div className="font-semibold">{d.name}</div>
+                            <div className="text-xs text-gray-500">{d.specialization || "General OPD"}</div>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div>
