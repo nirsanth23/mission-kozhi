@@ -312,11 +312,11 @@ public class DoctorDutyFeeController {
 
     private List<Map<String, Object>> defaultSchedule() {
         return Arrays.asList(
-            day("Monday", Arrays.asList(slot("09:00 AM", "01:00 PM"), slot("02:00 PM", "05:00 PM")), true, false),
-            day("Tuesday", Arrays.asList(slot("09:00 AM", "05:00 PM")), true, false),
+            day("Monday", new ArrayList<>(), false, true),
+            day("Tuesday", new ArrayList<>(), false, true),
             day("Wednesday", new ArrayList<>(), false, true),
-            day("Thursday", Arrays.asList(slot("09:00 AM", "05:00 PM")), true, false),
-            day("Friday", Arrays.asList(slot("10:00 AM", "04:00 PM")), true, false),
+            day("Thursday", new ArrayList<>(), false, true),
+            day("Friday", new ArrayList<>(), false, true),
             day("Saturday", new ArrayList<>(), false, true),
             day("Sunday", new ArrayList<>(), false, true)
         );
@@ -331,9 +331,6 @@ public class DoctorDutyFeeController {
         );
     }
 
-    private Map<String, String> slot(String from, String to) {
-        return Map.of("from", from, "to", to);
-    }
 
     // Default seeds removed
 

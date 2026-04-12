@@ -122,13 +122,13 @@ function isDoctorAvailableNow(doctor) {
   const now = new Date();
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
   const todayKey = getDayKeyFromDate(now);
-  const currentSlot = doctor.slots[todayKey];
+  const slots = doctor.slots[todayKey];
 
-  if (!currentSlot || currentSlot.status !== "remaining") {
+  if (!slots || !Array.isArray(slots) || slots.length === 0) {
     return false;
   }
 
-  return isNowInRange(currentSlot.line1, nowMinutes);
+  return slots.some((s) => isNowInRange(s.time, nowMinutes));
 }
 
 function slotStatusTextClass(status) {
@@ -247,14 +247,12 @@ export default function DoctorsSchedule() {
               doc.schedule.forEach((dayItem) => {
                 const key = dayMap[dayItem.day];
                 if (key && !dayItem.offDuty && dayItem.active) {
-                  const timeStr = dayItem.slots
-                    .map((s) => `${s.from} - ${s.to}`)
-                    .join(", ");
-                  slots[key] = {
-                    line1: timeStr,
-                    status: "remaining",
-                    slotsRemaining: 10, // Default mock for remaining slots
-                  };
+                  // Map each raw slot to a display object
+                  slots[key] = dayItem.slots.map(s => ({
+                    time: `${s.from} - ${s.to}`,
+                    slotsRemaining: 10, // Mock value as per requirement
+                    status: "remaining"
+                  }));
                 }
               });
             }
@@ -345,6 +343,28 @@ export default function DoctorsSchedule() {
 
   return (
     <div className="min-h-screen bg-[#F9F9F9]">
+      <style>{`
+        .scrollbar-thin::-webkit-scrollbar {
+          width: 4px;
+        }
+        .scrollbar-thin::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .scrollbar-thin::-webkit-scrollbar-thumb {
+          background: #e2e8f0;
+          border-radius: 10px;
+        }
+        .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+          background: #cbd5e1;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+          display: none;
+        }
+        .no-scrollbar {
+          -ms-overflow-style: none;
+          scrollbar-width: none;
+        }
+      `}</style>
       <div className="py-6">
         <div className="px-8 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-6">
           <h1 className="text-2xl font-bold text-gray-900">
@@ -464,7 +484,7 @@ export default function DoctorsSchedule() {
             </div>
           ) : (
             <div className="mt-4 rounded-xl bg-white pt-4 shadow-[0_8px_20px_rgba(0,0,0,0.08)]">
-              <div className="overflow-x-auto px-2 pb-4">
+              <div className="overflow-x-auto px-2 pb-4 no-scrollbar">
                 <div
                   className={`overflow-hidden rounded-2xl border border-gray-200 bg-white ${
                     viewMode === "daily"
@@ -522,29 +542,29 @@ export default function DoctorsSchedule() {
                         return (
                           <div
                             key={`${doctor.name}-${day.key}`}
-                            className="border-r border-gray-200 px-2 py-6 last:border-r-0"
+                            className="border-r border-gray-200 px-0.5 py-6 last:border-r-0"
                           >
                             {!slot && <div className="h-[54px]" />}
 
                             {slot && (
-                              <div className="py-1">
-                                {slot.line1 ? (
-                                  <div className="flex flex-col gap-0.5">
-                                    {slot.line1.split(", ").map((t, i) => (
-                                      <p
-                                        key={i}
-                                        className="whitespace-nowrap text-[13px] font-bold tracking-tight text-gray-800"
-                                      >
-                                        {t}
+                              <div className={`max-h-[68px] overflow-x-hidden px-0 ${slot.length > 1 ? 'overflow-y-auto scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent' : 'overflow-y-hidden'}`}>
+                                <div className="flex flex-col gap-4">
+                                  {slot.map((s, i) => (
+                                    <div key={i} className="flex flex-col items-center">
+                                      <p className="whitespace-nowrap text-[13px] font-bold tracking-tight text-gray-800">
+                                        {s.time}
                                       </p>
-                                    ))}
-                                  </div>
-                                ) : null}
-                                <p
-                                  className={`mt-1 text-[15px] text-center font-bold tracking-[0.04em] ${slotStatusTextClass(slot.status)}`}
-                                >
-                                  {getSlotStatusText(slot)}
-                                </p>
+                                      <div className={`mt-1 flex flex-col items-center leading-tight ${slotStatusTextClass(s.status)}`}>
+                                        <p className="text-[15px] font-bold">
+                                          {s.slotsRemaining}
+                                        </p>
+                                        <p className="text-[11px] font-bold tracking-tight">
+                                          slots remaining
+                                        </p>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
                               </div>
                             )}
                           </div>
