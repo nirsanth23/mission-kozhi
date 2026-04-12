@@ -106,6 +106,36 @@ public class DoctorDutyFeeController {
         return ResponseEntity.ok(toResponse(config));
     }
 
+    @GetMapping("/all-configs")
+    public ResponseEntity<?> getAllDoctorConfigs() {
+        log.info("Fetching all doctor duty configurations...");
+        List<Doctor> allDoctors = doctorRepository.findAll();
+        List<Map<String, Object>> responses = new ArrayList<>();
+
+        for (Doctor doc : allDoctors) {
+            String name = doc.getName();
+            String spec = doc.getSpecialization() != null ? doc.getSpecialization() : "General";
+
+            Optional<AdminDoctorFeeConfig> existing = configRepository
+                .findByDoctorNameIgnoreCaseAndSpecializationIgnoreCase(name, spec);
+
+            AdminDoctorFeeConfig config = existing.orElseGet(() -> {
+                AdminDoctorFeeConfig def = new AdminDoctorFeeConfig();
+                def.setDoctorName(name);
+                def.setSpecialization(spec);
+                def.setConsultationFee(new BigDecimal("2000.00"));
+                def.setFollowUpFee(new BigDecimal("1500.00"));
+                def.setEmergencyFee(new BigDecimal("5000.00"));
+                applyScheduleJson(def, objectMapper.valueToTree(defaultSchedule()));
+                return def;
+            });
+
+            responses.add(toResponse(config));
+        }
+
+        return ResponseEntity.ok(responses);
+    }
+
     @PutMapping("/config")
     @Transactional
     public ResponseEntity<?> upsertDoctorConfig(
@@ -245,24 +275,24 @@ public class DoctorDutyFeeController {
                 slots.add(Map.of("from", slot.getStartTime(), "to", slot.getEndTime()));
             }
 
-            scheduleList.add(Map.of(
-                "day", day.getDayOfWeek(),
-                "active", day.isActive(),
-                "offDuty", day.isOffDuty(),
-                "slots", slots
-            ));
+            Map<String, Object> dayMap = new LinkedHashMap<>();
+            dayMap.put("day", day.getDayOfWeek());
+            dayMap.put("active", day.isActive());
+            dayMap.put("offDuty", day.isOffDuty());
+            dayMap.put("slots", slots);
+            scheduleList.add(dayMap);
         }
 
-        return Map.of(
-            "id", config.getId(),
-            "doctorName", config.getDoctorName(),
-            "specialization", config.getSpecialization(),
-            "consultationFee", config.getConsultationFee(),
-            "followUpFee", config.getFollowUpFee(),
-            "emergencyFee", config.getEmergencyFee(),
-            "schedule", scheduleList,
-            "updatedAt", config.getUpdatedAt()
-        );
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("id", config.getId());
+        response.put("doctorName", config.getDoctorName());
+        response.put("specialization", config.getSpecialization());
+        response.put("consultationFee", config.getConsultationFee());
+        response.put("followUpFee", config.getFollowUpFee());
+        response.put("emergencyFee", config.getEmergencyFee());
+        response.put("schedule", scheduleList);
+        response.put("updatedAt", config.getUpdatedAt());
+        return response;
     }
 
     private String normalizeValue(String value) {

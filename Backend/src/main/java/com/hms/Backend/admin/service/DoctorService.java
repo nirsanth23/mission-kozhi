@@ -16,6 +16,22 @@ public class DoctorService {
 
   private final DoctorRepository doctorRepository;
 
+  private static final List<String> DEFAULT_SPECIALIZATIONS = List.of(
+      "General Medicine", "Cardiology", "Neurology", "Pediatrics",
+      "Orthopedics", "Dermatology", "Oncology", "Psychiatry"
+  );
+
+  public List<String> getSpecializations() {
+    List<String> existing = doctorRepository.findDistinctSpecializations();
+    
+    // Combine defaults with existing, using a set for uniqueness
+    java.util.Set<String> specs = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+    specs.addAll(DEFAULT_SPECIALIZATIONS);
+    specs.addAll(existing);
+    
+    return new java.util.ArrayList<>(specs);
+  }
+
   // ───── GET ALL / SEARCH ─────────────────────────────────────────────
   public List<DoctorDto> getAllDoctors(String search) {
     List<Doctor> doctors;

@@ -50,16 +50,28 @@ const AddUserRole = () => {
     "Immunology Lab",
   ];
 
-  const specializations = [
-    "General Medicine",
-    "Cardiology",
-    "Neurology",
-    "Pediatrics",
-    "Orthopedics",
-    "Dermatology",
-    "Oncology",
-    "Psychiatry",
-  ];
+  const [specializations, setSpecializations] = useState([]);
+  
+  React.useEffect(() => {
+    const fetchMetadata = async () => {
+      try {
+        const res = await adminService.getSpecializations();
+        setSpecializations(res.data);
+        if (res.data.length > 0 && !formData.specialization) {
+          setFormData(prev => ({ ...prev, specialization: res.data[0] }));
+        }
+      } catch (err) {
+        console.error("Failed to fetch specializations", err);
+        // Fallback
+        setSpecializations([
+          "General Medicine", "Cardiology", "Neurology", "Pediatrics",
+          "Orthopedics", "Dermatology", "Oncology", "Psychiatry"
+        ]);
+      }
+    };
+    fetchMetadata();
+  }, []);
+
   
   const wards = [
     "General Ward",
