@@ -291,9 +291,6 @@ const AddUserRole = () => {
           title: 'Error',
           text: 'Unknown error occurred'
         });
-        alert(`Registration Failed: ${err.response.data.error}`);
-      } else {
-        alert("Failed to register user. Please try again.");
       }
     } finally {
       setLoading(false);
