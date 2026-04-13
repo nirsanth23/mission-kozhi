@@ -99,6 +99,7 @@ export default function Registration() {
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       next.email = "Enter a valid email";
     }
+
     
     if (form.mobile && !/^\d{10}$/.test(form.mobile.trim())) {
       next.mobile = "Must be exactly 10 digits";

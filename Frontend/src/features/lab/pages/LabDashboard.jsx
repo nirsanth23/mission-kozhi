@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
 import { getLabRequests, getLabDashboardStats } from '../services/labService';
 
 function LabDashboard() {
+  const navigate = useNavigate();
   const [calendarMonth, setCalendarMonth] = useState(new Date(2025, 3, 1)); // April 2025
   const [testData, setTestData] = useState([]);
   const [stats, setStats] = useState([
@@ -197,6 +199,10 @@ function LabDashboard() {
                           </span>
                         </div>
                         <div className="flex justify-center">
+                          <button 
+                            onClick={() => navigate(`/lab/requests/${test.itemId}`)}
+                            className="text-[#2aa7ff] text-sm hover:underline inline-flex items-center justify-center"
+                          >
                           <button className="text-[#2aa7ff] text-sm hover:underline inline-flex items-center justify-center">
                             Manage Order »
                           </button>
