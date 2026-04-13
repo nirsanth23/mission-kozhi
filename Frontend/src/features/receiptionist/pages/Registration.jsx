@@ -100,6 +100,7 @@ export default function Registration() {
       next.email = "Enter a valid email";
     }
 
+    
     if (form.mobile && !/^\d{10}$/.test(form.mobile.trim())) {
       next.mobile = "Must be exactly 10 digits";
     }

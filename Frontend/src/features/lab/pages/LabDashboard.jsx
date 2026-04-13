@@ -203,6 +203,7 @@ function LabDashboard() {
                             onClick={() => navigate(`/lab/requests/${test.itemId}`)}
                             className="text-[#2aa7ff] text-sm hover:underline inline-flex items-center justify-center"
                           >
+                          <button className="text-[#2aa7ff] text-sm hover:underline inline-flex items-center justify-center">
                             Manage Order »
                           </button>
                         </div>

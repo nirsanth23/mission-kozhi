@@ -31,10 +31,12 @@ public class LabPortalController {
         return ResponseEntity.ok(labPortalService.getLabRequests(status));
     }
 
+LabTech/Backend-Updated-6/Hari
     @GetMapping("/requests/{id}")
     public ResponseEntity<LabRequestItemDto> getRequestDetails(@PathVariable Long id) {
         return ResponseEntity.ok(labPortalService.getRequestItemDetails(id));
     }
+
 
     @PostMapping("/requests/{id}/take")
     public ResponseEntity<LabRequestItemDto> takeTest(@PathVariable Long id) {

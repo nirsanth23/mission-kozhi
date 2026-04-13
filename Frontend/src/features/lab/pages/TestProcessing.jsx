@@ -104,6 +104,8 @@ function TestProcessing() {
                            <p className="font-bold text-gray-800">{test.testName}</p>
                            <p className="text-[10px] text-gray-500">Item ID: #{test.itemId}</p>
                         </Link>
+                        <p className="font-bold text-gray-800">{test.testName}</p>
+                        <p className="text-[10px] text-gray-500">Item ID: #{test.itemId}</p>
                       </div>
                       <div>{test.patientName}</div>
                       

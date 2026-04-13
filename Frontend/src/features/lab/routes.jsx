@@ -1,5 +1,3 @@
-<<<<<<< Updated upstream
-=======
 import React from "react";
 import { Route, Navigate } from "react-router-dom";
 
@@ -88,6 +86,7 @@ export default function LabRoutes() {
 				}
 			/>
 
+
 			<Route
 				path="/lab/requests/:id"
 				element={
@@ -99,4 +98,8 @@ export default function LabRoutes() {
 		</>
 	);
 }
->>>>>>> Stashed changes
+
+		</>
+	);
+}
+

@@ -37,6 +37,7 @@ ALTER TABLE IF EXISTS infera.users SET SCHEMA public;
 
 SET search_path TO public;
 
+LabTech/Backend-Updated-6/Hari
 -- Ensure doctor_lab_requests has all required columns
 ALTER TABLE IF EXISTS public.doctor_lab_requests 
     ADD COLUMN IF NOT EXISTS doctor_code VARCHAR(60),
@@ -70,7 +71,7 @@ ALTER TABLE IF EXISTS public.doctor_lab_request_items
     DROP COLUMN IF EXISTS test_id;
 
 
-
+Development
 UPDATE public.doctor_prescriptions
 SET doctor_code = 'D-4492'
 WHERE doctor_code IS NULL;
