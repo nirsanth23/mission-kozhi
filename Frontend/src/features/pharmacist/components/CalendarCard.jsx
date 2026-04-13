@@ -1,19 +1,49 @@
-import React from "react";
+import React, { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, ChevronRight as Arrow } from "lucide-react";
 import PharmacistButton from "./PharmacistButton.jsx";
 
 export default function CalendarCard() {
-  const monthTitle = "April 2025";
-  const dow = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
-  const weeks = [
-    ["", "", "1", "2", "3", "4", "5",],
-    ["6", "7", "8", "9", "10", "11", "12"],
-    ["13", "14", "15", "16", "17", "18", "19"],
-    ["20", "21", "22", "23", "24", "25", "26"],
-    ["27", "28", "29", "30", "", "", ""],
-  ];
+  const [viewDate, setViewDate] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
 
-  const selected = "20";
+  const today = useMemo(() => new Date(), []);
+  const monthTitle = viewDate.toLocaleDateString("en-GB", {
+    month: "long",
+    year: "numeric",
+  });
+  const dow = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+
+  const weeks = useMemo(() => {
+    const year = viewDate.getFullYear();
+    const month = viewDate.getMonth();
+    const firstDayIndex = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    const cells = [
+      ...Array(firstDayIndex).fill(""),
+      ...Array.from({ length: daysInMonth }, (_, i) => String(i + 1)),
+    ];
+
+    while (cells.length % 7 !== 0) {
+      cells.push("");
+    }
+
+    const builtWeeks = [];
+    for (let i = 0; i < cells.length; i += 7) {
+      builtWeeks.push(cells.slice(i, i + 7));
+    }
+    return builtWeeks;
+  }, [viewDate]);
+
+  const handlePrevMonth = () => {
+    setViewDate((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
+  };
+
+  const handleNextMonth = () => {
+    setViewDate((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));
+  };
 
   return (
     <div className="rounded-2xl bg-white shadow-card ring-1 ring-transparent">
@@ -25,10 +55,20 @@ export default function CalendarCard() {
           </div>
 
           <div className="flex items-center gap-3 text-[#53B4E4]">
-            <PharmacistButton variant="icon" size="iconSm" className="hover:bg-[#E8F6FD]">
+            <PharmacistButton
+              variant="icon"
+              size="iconSm"
+              className="hover:bg-[#E8F6FD]"
+              onClick={handlePrevMonth}
+            >
               <ChevronLeft size={18} />
             </PharmacistButton>
-            <PharmacistButton variant="icon" size="iconSm" className="hover:bg-[#E8F6FD]">
+            <PharmacistButton
+              variant="icon"
+              size="iconSm"
+              className="hover:bg-[#E8F6FD]"
+              onClick={handleNextMonth}
+            >
               <ChevronRight size={18} />
             </PharmacistButton>
           </div>
@@ -47,7 +87,11 @@ export default function CalendarCard() {
             <div key={wi} className="grid grid-cols-7 text-center text-[13px]">
               {week.map((d, di) => {
                 const empty = d === "";
-                const active = d === selected;
+                const active =
+                  !empty &&
+                  Number(d) === today.getDate() &&
+                  viewDate.getMonth() === today.getMonth() &&
+                  viewDate.getFullYear() === today.getFullYear();
                 return (
                   <div key={`${wi}-${di}`} className="flex items-center justify-center">
                     <div

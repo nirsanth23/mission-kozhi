@@ -10,15 +10,27 @@ import {
   Calendar
 } from "lucide-react";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
+import { useMedicines } from "../context/MedicineContext.jsx";
+import { calculatePrescriptionBill, formatBillAmount } from "../utils/prescriptionBilling.js";
 
 export default function Prescriptions() {
   const { pendingPrescriptions, patientHistory } = usePrescription();
+  const { medicines } = useMedicines();
   const [activeTab, setActiveTab] = useState("pending");
 
   const currentRows = useMemo(() => {
     const list = activeTab === "pending" ? pendingPrescriptions : patientHistory;
     return [...list].reverse(); // Show latest first
   }, [activeTab, pendingPrescriptions, patientHistory]);
+
+  const currentRowsWithBill = useMemo(
+    () =>
+      currentRows.map((item) => ({
+        ...item,
+        bill: calculatePrescriptionBill(item.items, medicines),
+      })),
+    [currentRows, medicines]
+  );
 
   return (
     <div className="min-h-screen bg-[#FDFDFD] text-slate-900" style={{ fontFamily: "Poppins" }}>
@@ -70,7 +82,7 @@ export default function Prescriptions() {
 
         {/* Content List */}
         <div className="space-y-4">
-          {currentRows.map((item, idx) => (
+          {currentRowsWithBill.map((item, idx) => (
             <div 
               key={idx}
               className="group relative bg-white border border-slate-200 p-3 rounded-3xl hover:border-primary/40 hover:shadow-xl hover:shadow-primary/10 transition-all duration-300"
@@ -100,6 +112,9 @@ export default function Prescriptions() {
                     <div className="flex items-center gap-1.5 text-slate-600 text-sm font-semibold">
                       <Calendar size={14} className="text-slate-400" />
                       {item.date || item.dt}
+                    </div>
+                    <div className="mt-1 text-xs font-bold text-slate-500">
+                      Bill: {formatBillAmount(item.bill.total)}
                     </div>
                     <div className={`mt-1 text-xs font-bold uppercase tracking-widest ${activeTab === 'pending' ? 'text-amber-500' : 'text-emerald-500'}`}>
                       {activeTab === 'pending' ? 'Needs Dispensing' : 'Completed'}

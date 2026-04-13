@@ -1,12 +1,14 @@
-import React from "react";
+import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Search,
   Users,
   Wallet,
   Download,
 } from "lucide-react";
 import PharmacistButton from "../components/PharmacistButton.jsx";
+import { usePrescription } from "../context/PrescriptionContext.jsx";
+import { useMedicines } from "../context/MedicineContext.jsx";
+import { formatBillAmount } from "../utils/prescriptionBilling.js";
 import {
   LineChart,
   Line,
@@ -19,25 +21,171 @@ import {
 } from "recharts";
 
 export default function ReportDetails() {
-  const lastUpdated = "14 January 2025";
+  const { patientHistory } = usePrescription();
+  const { medicines } = useMedicines();
+  const [selectedMedicine, setSelectedMedicine] = useState("");
+  const [selectedPatientId, setSelectedPatientId] = useState("");
+  const [selectedDoctorId, setSelectedDoctorId] = useState("");
 
-  const data = [
-    { name: "1 Dec", value: 45 },
-    { name: "8 Dec", value: 165 },
-    { name: "16 Dec", value: 55 },
-    { name: "31 Dec", value: 150 },
-  ];
+  const parseDispensedDate = (entry) => {
+    if (entry.dispensedAt) {
+      const parsed = new Date(entry.dispensedAt);
+      if (!Number.isNaN(parsed.getTime())) {
+        return parsed;
+      }
+    }
 
-  const transactions = [
-    { id: "2485855848598", date: "01 Dec 2021 10:25" },
-    { id: "2485855848577", date: "02 Dec 2021 18:25" },
-    { id: "2485855848563", date: "03 Dec 2021 18:25" },
-    { id: "2485855848599", date: "05 Dec 2021 18:25" },
-    { id: "2485855848568", date: "09 Dec 2021 18:25" },
-    { id: "2485855848567", date: "10 Dec 2021 18:25" },
-    { id: "2485855848564", date: "15 Dec 2021 18:25" },
-    { id: "2485855848544", date: "21 Dec 2021 18:25" },
-  ];
+    if (entry.date && /^\d{2}\/\d{2}\/\d{4}$/.test(entry.date)) {
+      const [day, month, year] = entry.date.split("/").map(Number);
+      return new Date(year, month - 1, day);
+    }
+
+    return null;
+  };
+
+  const medicineOptions = useMemo(() => {
+    return [...new Set((medicines || []).map((medicine) => medicine.name).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b));
+  }, [medicines]);
+
+  const patientIdOptions = useMemo(() => {
+    return [...new Set((patientHistory || []).map((entry) => entry.pid).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b));
+  }, [patientHistory]);
+
+  const doctorIdOptions = useMemo(() => {
+    return [...new Set((patientHistory || []).map((entry) => entry.doctorId).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b));
+  }, [patientHistory]);
+
+  const filteredHistory = useMemo(() => {
+    return (patientHistory || []).filter((entry) => {
+      if (selectedPatientId && entry.pid !== selectedPatientId) {
+        return false;
+      }
+
+      if (selectedDoctorId && entry.doctorId !== selectedDoctorId) {
+        return false;
+      }
+
+      if (selectedMedicine) {
+        const hasMedicine = (entry.items || []).some((item) => item.medicine === selectedMedicine);
+        if (!hasMedicine) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [patientHistory, selectedMedicine, selectedPatientId, selectedDoctorId]);
+
+  const { lastDayRevenue, lastDayCustomers, lastUpdated } = useMemo(() => {
+    const now = new Date();
+    const lastDayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 0, 0, 0, 0);
+    const lastDayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+
+    const lastDayEntries = filteredHistory.filter((entry) => {
+      const dispensedDate = parseDispensedDate(entry);
+      return dispensedDate && dispensedDate >= lastDayStart && dispensedDate < lastDayEnd;
+    });
+
+    const revenue = lastDayEntries.reduce(
+      (sum, entry) => sum + Number(entry.billedAmount ?? 0),
+      0
+    );
+
+    const customers = new Set(lastDayEntries.map((entry) => entry.pid)).size;
+
+    const latestDispensedDate = filteredHistory
+      .map((entry) => parseDispensedDate(entry))
+      .filter(Boolean)
+      .sort((a, b) => b.getTime() - a.getTime())[0];
+
+    const updatedLabel = latestDispensedDate
+      ? latestDispensedDate.toLocaleDateString("en-GB", {
+          day: "2-digit",
+          month: "long",
+          year: "numeric",
+        })
+      : "-";
+
+    return {
+      lastDayRevenue: revenue,
+      lastDayCustomers: customers,
+      lastUpdated: updatedLabel,
+    };
+  }, [filteredHistory]);
+
+  const chartData = useMemo(() => {
+    const byDate = new Map();
+
+    filteredHistory.forEach((entry) => {
+      const dispensedDate = parseDispensedDate(entry);
+      if (!dispensedDate) {
+        return;
+      }
+
+      const dayKey = dispensedDate.toISOString().slice(0, 10);
+      const current = byDate.get(dayKey) || 0;
+      byDate.set(dayKey, current + Number(entry.billedAmount ?? 0));
+    });
+
+    const points = Array.from(byDate.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .slice(-7)
+      .map(([dayKey, total]) => {
+        const dayDate = new Date(`${dayKey}T00:00:00`);
+        return {
+          name: dayDate.toLocaleDateString("en-GB", {
+            day: "numeric",
+            month: "short",
+          }),
+          value: Number(total.toFixed(2)),
+        };
+      });
+
+    return points.length > 0 ? points : [{ name: "No Data", value: 0 }];
+  }, [filteredHistory]);
+
+  const transactions = useMemo(() => {
+    const formatDateTime = (entry) => {
+      if (entry.dispensedAt) {
+        const parsed = new Date(entry.dispensedAt);
+        if (!Number.isNaN(parsed.getTime())) {
+          return parsed.toLocaleString("en-GB", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: false,
+          });
+        }
+      }
+
+      return entry.date || "-";
+    };
+
+    return [...filteredHistory]
+      .sort((a, b) => {
+        const aDate = parseDispensedDate(a);
+        const bDate = parseDispensedDate(b);
+
+        if (aDate && bDate) {
+          return bDate.getTime() - aDate.getTime();
+        }
+
+        if (aDate && !bDate) return -1;
+        if (!aDate && bDate) return 1;
+
+        return Number(b.dbId || 0) - Number(a.dbId || 0);
+      })
+      .map((entry, index) => ({
+        key: entry.dbId ? `rx-${entry.dbId}` : `rx-${entry.pid}-${index}`,
+        id: entry.transactionId || (entry.dbId ? `T${String(entry.dbId).padStart(4, "0")}` : `T${String(index + 1).padStart(4, "0")}`),
+        date: formatDateTime(entry),
+      }));
+  }, [filteredHistory]);
 
   return (
     <div className="p-8 bg-[#F8FAFC] min-h-screen">
@@ -64,7 +212,7 @@ export default function ReportDetails() {
         <div className="bg-white rounded-2xl shadow-md p-6 flex justify-between">
           <div>
             <p className="text-sm text-slate-500 font-medium">Total Revenue</p>
-            <h2 className="text-2xl font-bold mt-4">Rs. 40,367.00</h2>
+            <h2 className="text-2xl font-bold mt-4">{formatBillAmount(lastDayRevenue)}</h2>
             <p className="text-xs text-slate-400 mt-1">Last Day</p>
           </div>
           <Wallet className="text-[#53B4E4]" size={28} />
@@ -73,7 +221,7 @@ export default function ReportDetails() {
         <div className="bg-white rounded-2xl shadow-md p-6 flex justify-between">
           <div>
             <p className="text-sm text-slate-500 font-medium">Total Customers</p>
-            <h2 className="text-2xl font-bold mt-4">294</h2>
+            <h2 className="text-2xl font-bold mt-4">{lastDayCustomers}</h2>
             <p className="text-xs text-slate-400 mt-1">Last Day</p>
           </div>
           <Users className="text-[#53B4E4]" size={28} />
@@ -93,19 +241,43 @@ export default function ReportDetails() {
 
         <div>
           <label className="text-sm font-medium text-slate-700">Medicine Name</label>
-          <select className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-sky-200 focus:border-sky-300">            <option>- Select Medicine -</option>
+          <select
+            value={selectedMedicine}
+            onChange={(e) => setSelectedMedicine(e.target.value)}
+            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-sky-200 focus:border-sky-300"
+          >
+            <option value="">- Select Medicine -</option>
+            {medicineOptions.map((medicineName) => (
+              <option key={medicineName} value={medicineName}>{medicineName}</option>
+            ))}
           </select>
         </div>
 
         <div>
           <label className="text-sm font-medium text-slate-700">Patient ID</label>
-          <select className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-sky-200 focus:border-sky-300">            <option>- Select Patient ID -</option>
+          <select
+            value={selectedPatientId}
+            onChange={(e) => setSelectedPatientId(e.target.value)}
+            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-sky-200 focus:border-sky-300"
+          >
+            <option value="">- Select Patient ID -</option>
+            {patientIdOptions.map((patientId) => (
+              <option key={patientId} value={patientId}>{patientId}</option>
+            ))}
           </select>
         </div>
 
         <div>
           <label className="text-sm font-medium text-slate-700">Doctor ID</label>
-          <select className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-sky-200 focus:border-sky-300">            <option>- Select Doctor ID -</option>
+          <select
+            value={selectedDoctorId}
+            onChange={(e) => setSelectedDoctorId(e.target.value)}
+            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-sky-200 focus:border-sky-300"
+          >
+            <option value="">- Select Doctor ID -</option>
+            {doctorIdOptions.map((doctorId) => (
+              <option key={doctorId} value={doctorId}>{doctorId}</option>
+            ))}
           </select>
         </div>
       </div>
@@ -118,7 +290,7 @@ export default function ReportDetails() {
           <h3 className="font-semibold text-slate-800 mb-6">Sales Made</h3>
 
           <ResponsiveContainer width="100%" height={260}>
-            <LineChart data={data}>
+            <LineChart data={chartData}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} />
               <XAxis dataKey="name" />
               <YAxis />
@@ -148,21 +320,32 @@ export default function ReportDetails() {
           </div>
 
           <div className="mt-4 space-y-4 max-h-[260px] overflow-y-auto">
+            {transactions.length === 0 && (
+              <p className="text-sm text-slate-500">No dispensed prescriptions found.</p>
+            )}
             {transactions.map((t) => (
               <div
-                key={t.id}
+                key={t.key}
                 className="grid grid-cols-3 text-sm text-slate-700"
               >
                 <div>{t.id}</div>
                 <div>{t.date}</div>
-                <Link
-                to={`/report-details/${t.id}`}
-                className="text-[#53B4E4] font-semibold hover:opacity-80"
-                >
-                View Detail »
-                </Link>
+                <div className="text-right">
+                  <Link
+                    to={`/pharmacist/transactions/${t.id}`}
+                    className="text-[#53B4E4] font-semibold hover:opacity-80"
+                  >
+                    View Detail »
+                  </Link>
+                </div>
               </div>
             ))}
+          </div>
+
+          <div className="pt-4 mt-4 border-t border-slate-100 text-right">
+            <Link to="/pharmacist/transactions" className="text-xs font-semibold text-[#53B4E4] hover:opacity-80">
+              View All
+            </Link>
           </div>
         </div>
 

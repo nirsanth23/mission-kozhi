@@ -1,13 +1,16 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, User, Stethoscope, Hash, Calendar, CheckCircle2, History } from "lucide-react";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
+import { useMedicines } from "../context/MedicineContext.jsx";
 import PharmacistButton from "../components/PharmacistButton.jsx";
+import { calculatePrescriptionBill, formatBillAmount } from "../utils/prescriptionBilling.js";
 
 export default function PrescriptionDetails() {
   const { pid } = useParams();
   const navigate = useNavigate();
   const { getPendingByPid, patientHistory, submitDispense } = usePrescription();
+  const { medicines } = useMedicines();
   const [isPaymentVerified, setIsPaymentVerified] = useState(false);
   const [isMedicinesVerified, setIsMedicinesVerified] = useState(false);
 
@@ -29,11 +32,15 @@ export default function PrescriptionDetails() {
   }
 
   const historyForPid = patientHistory.filter((h) => h.pid === data.pid);
+  const bill = useMemo(
+    () => calculatePrescriptionBill(data.items, medicines),
+    [data.items, medicines]
+  );
   const canDispense = isPaymentVerified && isMedicinesVerified;
 
   const handleSubmit = () => {
     if (!canDispense) return;
-    submitDispense(data.pid);
+    submitDispense(data.pid, bill.total);
     navigate("/patient-history"); 
   };
 
@@ -67,7 +74,7 @@ export default function PrescriptionDetails() {
               <div className="p-8">
                 <h3 className="text-xs font-black uppercase tracking-[0.2em] text-slate-400 mb-6">Medication List</h3>
                 <div className="space-y-4">
-                  {data.items.map((it, idx) => (
+                  {bill.lineItems.map((it, idx) => (
                     <div 
                       key={idx}
                       className="flex items-center justify-between p-5 rounded-2xl border border-slate-50 bg-slate-50/30 group hover:bg-white hover:border-sky-100 hover:shadow-md hover:shadow-sky-500/5 transition-all"
@@ -80,9 +87,13 @@ export default function PrescriptionDetails() {
                           <span>Duration: <b className="text-slate-700">{it.duration}</b></span>
                         </p>
                       </div>
-                      <span className="bg-amber-50 text-amber-600 text-[11px] font-black uppercase tracking-wider px-4 py-2 rounded-xl border border-amber-100">
-                        Pending
-                      </span>
+                      <div className="text-right ml-4">
+                        <p className="text-xs font-bold text-slate-500">Unit: {formatBillAmount(it.unitPrice)}</p>
+                        <p className="text-sm font-black text-slate-900 mt-1">{formatBillAmount(it.lineTotal)}</p>
+                        <span className="inline-block mt-2 bg-amber-50 text-amber-600 text-[11px] font-black uppercase tracking-wider px-4 py-2 rounded-xl border border-amber-100">
+                          Pending
+                        </span>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -136,6 +147,30 @@ export default function PrescriptionDetails() {
               <div className="bg-white/10 rounded-2xl p-6 mb-8 backdrop-blur-md">
                 <p className="text-white/60 text-xs font-bold uppercase tracking-widest mb-1">Queue Token</p>
                 <p className="text-5xl font-black text-white leading-none">{data.tokenNo}</p>
+              </div>
+
+              <div className="bg-white/10 rounded-2xl p-6 mb-8 backdrop-blur-md">
+                <p className="text-white/60 text-xs font-bold uppercase tracking-widest mb-3">Prescription Bill</p>
+                <div className="space-y-2 text-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="text-white/70 font-semibold">Items</span>
+                    <span className="font-bold">{bill.lineItems.length}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-white/70 font-semibold">Subtotal</span>
+                    <span className="font-bold">{formatBillAmount(bill.total)}</span>
+                  </div>
+                  <div className="h-px bg-white/20 my-2" />
+                  <div className="flex items-center justify-between text-lg">
+                    <span className="text-white font-black">Total</span>
+                    <span className="font-black">{formatBillAmount(bill.total)}</span>
+                  </div>
+                  {bill.unpricedCount > 0 && (
+                    <p className="text-[11px] font-semibold text-amber-200 pt-1">
+                      {bill.unpricedCount} medicine(s) are missing price in inventory and counted as Rs 0.00.
+                    </p>
+                  )}
+                </div>
               </div>
 
               <div className="space-y-4 mb-10">

@@ -4,10 +4,12 @@ import com.hms.Backend.pharmacist.dto.PrescriptionDto;
 import com.hms.Backend.pharmacist.dto.PrescriptionItemDto;
 import com.hms.Backend.pharmacist.model.Prescription;
 import com.hms.Backend.pharmacist.repository.PrescriptionRepository;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import java.math.BigDecimal;
 import java.util.List;
 @RestController
 @RequestMapping("/pharmacist/prescriptions")
@@ -46,11 +48,56 @@ public class PrescriptionController {
 
     // Pharmacist marks as dispensed
     @PutMapping("/{id}/status")
-    public PrescriptionDto updateStatus(@PathVariable Long id, @RequestBody String status) {
+    public PrescriptionDto updateStatus(@PathVariable Long id, @RequestBody JsonNode payload) {
         Prescription prescription = repository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Prescription not found"));
-        prescription.setStatus(status.trim().replace("\"", ""));
+
+        String status = extractStatus(payload);
+        prescription.setStatus(status);
+
+        BigDecimal billedAmount = extractBilledAmount(payload);
+        if (billedAmount != null) {
+            prescription.setBilledAmount(billedAmount);
+        }
+
         return toDto(repository.save(prescription));
+    }
+
+    private String extractStatus(JsonNode payload) {
+        if (payload == null || payload.isNull()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Status payload is required");
+        }
+
+        if (payload.isTextual()) {
+            String textStatus = payload.asText("").trim();
+            if (textStatus.isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Status cannot be empty");
+            }
+            return textStatus;
+        }
+
+        String objectStatus = payload.path("status").asText("").trim();
+        if (objectStatus.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Status cannot be empty");
+        }
+        return objectStatus;
+    }
+
+    private BigDecimal extractBilledAmount(JsonNode payload) {
+        if (payload == null || payload.isNull() || payload.isTextual()) {
+            return null;
+        }
+
+        JsonNode billedNode = payload.get("billedAmount");
+        if (billedNode == null || billedNode.isNull() || billedNode.asText("").isBlank()) {
+            return null;
+        }
+
+        try {
+            return new BigDecimal(billedNode.asText()).setScale(2, java.math.RoundingMode.HALF_UP);
+        } catch (NumberFormatException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid billedAmount value");
+        }
     }
 
     // Map entity → DTO
@@ -63,6 +110,7 @@ public class PrescriptionController {
         dto.setPatientName(p.getPatientName());
         dto.setStatus(p.getStatus());
         dto.setNotes(p.getNotes());
+        dto.setBilledAmount(p.getBilledAmount());
         dto.setSentToPharmacyAt(p.getSentToPharmacyAt());
         dto.setUpdatedAt(p.getUpdatedAt());
         dto.setItems(
