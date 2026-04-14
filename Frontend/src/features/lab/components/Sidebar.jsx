@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { NavLink } from "react-router-dom";
+import { Home, ClipboardList, Droplet, TestTube, FileText, Package, Settings2 } from "lucide-react";
 import { Home, ClipboardList, Droplet, TestTube, FileText, Package } from "lucide-react";
 import { getLabProfile } from "../services/labService";
 
@@ -40,6 +41,8 @@ const Sidebar = () => {
 
     // Option 1: keep it but you MUST add a route in App.jsx
     { icon: Package, label: "Inventory", path: "/lab/inventory" },
+    { icon: Settings2, label: "Settings", path: "/lab/settings" },
+
   ];
 
   return (

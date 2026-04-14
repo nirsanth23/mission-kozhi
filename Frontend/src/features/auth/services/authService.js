@@ -1,6 +1,8 @@
 // src/services/authService.js
 
 const API_URL = "http://localhost:8080/api/auth";
+const USER_API_URL = "http://localhost:8080/api/user";
+
 
 export const ROLE_HOME = {
   LAB_TECHNICIAN: "/lab/dashboard",
@@ -86,4 +88,55 @@ export function getSession() {
 export function logout() {
   localStorage.removeItem("hms_session");
   sessionStorage.removeItem("hms_session");
+}
+
+export async function changePassword(currentPassword, newPassword) {
+  const session = getSession();
+  if (!session?.token) throw new Error("Not authenticated");
+
+  const res = await fetch(`${USER_API_URL}/change-password`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${session.token}`,
+    },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || data.message || "Failed to change password");
+  }
+
+  return data;
+}
+
+export async function getSecurityPolicy() {
+  const session = getSession();
+  if (!session?.token) throw new Error("Not authenticated");
+
+  const res = await fetch(`http://localhost:8080/api/admin/security/policy`, {
+    headers: { Authorization: `Bearer ${session.token}` },
+  });
+
+  if (!res.ok) throw new Error("Failed to fetch security policy");
+  return await res.json();
+}
+
+export async function updateSecurityPolicy(policy) {
+  const session = getSession();
+  if (!session?.token) throw new Error("Not authenticated");
+
+  const res = await fetch(`http://localhost:8080/api/admin/security/policy`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${session.token}`,
+    },
+    body: JSON.stringify(policy),
+  });
+
+  if (!res.ok) throw new Error("Failed to update security policy");
+  return await res.json();
+
 }
