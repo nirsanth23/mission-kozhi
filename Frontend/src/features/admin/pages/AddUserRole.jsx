@@ -192,8 +192,6 @@ const AddUserRole = () => {
         showConfirmButton: false
       });
 
-      alert(`OTP sent to ${formData.email}. Please check your inbox.`);
-
     } catch (err) {
       console.error("Failed to send OTP", err);
       if (err.response?.data?.error) {
@@ -205,8 +203,6 @@ const AddUserRole = () => {
           title: 'System Error',
           text: 'Failed to connect to mail server'
         });
-
-        alert("Failed to send OTP. Make sure your application.properties has the right Gmail app password.");
 
       }
     } finally {
@@ -221,7 +217,6 @@ const AddUserRole = () => {
         title: 'Incomplete',
         text: 'Please enter the full 6-digit code'
       });
-      alert("Please enter the 6-digit OTP code");
       return;
     }
 
@@ -238,7 +233,6 @@ const AddUserRole = () => {
         title: 'Invalid Code',
         text: 'Verification failed'
       });
-      alert("Invalid OTP code. Please try again.");
     } finally {
       setOtpState(prev => ({ ...prev, verifying: false }));
     }
@@ -254,7 +248,6 @@ const AddUserRole = () => {
         title: 'Verification',
         text: 'Verify your email to continue'
       });
-      alert("Please verify your email address using the OTP before registering.");
       return;
     }
 
@@ -269,7 +262,6 @@ const AddUserRole = () => {
         html: `<div class="mt-2"><p class="font-bold text-gray-900">${response.message}</p><p class="mt-4 text-[13px] bg-gray-50 p-3 rounded-xl border border-gray-100 font-mono text-[#4fc3f7]">ID: ${response.generatedId}</p></div>`,
         confirmButtonText: 'Done'
       });
-      alert(`${response.message}\nUser ID: ${response.generatedId}`);
 
       // After success, navigate to the respective management page
       if (role === "Doctor") navigate("/admin/management/doctors");
