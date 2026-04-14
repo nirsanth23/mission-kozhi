@@ -3,6 +3,7 @@
 const API_URL = "http://localhost:8080/api/auth";
 const USER_API_URL = "http://localhost:8080/api/user";
 
+
 export const ROLE_HOME = {
   LAB_TECHNICIAN: "/lab/dashboard",
   DOCTOR: "/doctor",
@@ -137,4 +138,5 @@ export async function updateSecurityPolicy(policy) {
 
   if (!res.ok) throw new Error("Failed to update security policy");
   return await res.json();
+
 }

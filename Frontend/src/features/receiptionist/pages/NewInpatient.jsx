@@ -1,0 +1,297 @@
+import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { ChevronDown, Calendar } from "lucide-react";
+
+const normalizePatientId = (value) => {
+  const raw = String(value || "").trim().toUpperCase();
+  if (!raw) return "";
+  const match = raw.replace(/\s+/g, "").match(/^HMS-?(\d+)$/);
+  if (!match) return raw;
+  return `HMS${match[1].padStart(2, "0")}`;
+};
+
+export default function NewInpatient() {
+  const navigate = useNavigate();
+
+  const [form, setForm] = useState({
+    patientId: "",
+    patientName: "",
+    ward: "",
+    room: "",
+    admissionDate: "",
+    dischargeDate: "",
+    diagnosis: "",
+  });
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    if (name === "patientId") {
+      setForm((p) => ({ ...p, [name]: normalizePatientId(value) }));
+      return;
+    }
+    setForm((p) => ({ ...p, [name]: value }));
+  };
+
+  const handlePatientIdBlur = async () => {
+    if (!form.patientId) return;
+    try {
+      const response = await fetch(`http://localhost:8080/api/patients/${form.patientId}`);
+      if (response.ok) {
+        const patientData = await response.json();
+        setForm((prev) => ({ ...prev, patientName: patientData.name }));
+      }
+    } catch (err) {
+      console.error("Failed to fetch patient details:", err);
+    }
+  };
+
+  const handleCancel = () => {
+    navigate("/receptionist/inpatient");
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    // dischargeDate is optional
+    if (
+      !form.patientId ||
+      !form.patientName ||
+      !form.ward ||
+      !form.room ||
+      !form.admissionDate ||
+      !form.diagnosis
+    ) {
+      alert("Please fill all required fields.");
+      return;
+    }
+
+    const newRow = {
+      patientId: form.patientId,
+      patientName: form.patientName,
+      diagnosis: form.diagnosis,
+      ward: form.ward,
+      room: form.room,
+      admissionDate: form.admissionDate,
+      dischargeDate: form.dischargeDate || null,
+    };
+
+    try {
+      const response = await fetch("http://localhost:8080/api/inpatient", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(newRow),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to add inpatient");
+      }
+      
+      navigate("/receptionist/inpatient", { state: { refresh: Date.now() } });
+    } catch (error) {
+      console.error("Error saving inpatient:", error);
+      alert("Failed to save inpatient data.");
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F9F9F9]">
+      <div className="px-8 py-6">
+        {/* Breadcrumb / Title */}
+        <div className="mb-5">
+          <p className="text-lg font-semibold text-gray-900">
+            <span className="text-gray-500 text-2xl font-bold">
+              List Inpatients
+            </span>{" "}
+            <span className="text-gray-400 text-3xl">›</span>{" "}
+            <span className="text-2xl font-bold">New Inpatient</span>
+          </p>
+        </div>
+
+        {/* Form Card */}
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
+          <form onSubmit={handleSubmit}>
+            {/* Row 1 */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
+              {/* Patient ID */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Patient ID <span className="text-red-500">*</span>
+                </label>
+                <input
+                  name="patientId"
+                  value={form.patientId}
+                  onChange={handleChange}
+                  onBlur={handlePatientIdBlur}
+                  className="w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 outline-none focus:ring-2 focus:ring-blue-200"
+                />
+              </div>
+
+              {/* Patient Name */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Patient Name <span className="text-red-500">*</span>
+                </label>
+                <input
+                  name="patientName"
+                  value={form.patientName}
+                  onChange={handleChange}
+                  className="w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 outline-none focus:ring-2 focus:ring-blue-200"
+                />
+              </div>
+            </div>
+
+            {/* Row 2 */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-10 mt-6">
+              {/* Ward */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Ward <span className="text-red-500">*</span>
+                </label>
+
+                <div className="relative">
+                  <select
+                    name="ward"
+                    value={form.ward}
+                    onChange={handleChange}
+                    className="no-native-select w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 pr-10 outline-none focus:ring-2 focus:ring-blue-200"
+                  >
+                    <option value="" disabled hidden>
+                      Select ward
+                    </option>
+                    <option value="01">01</option>
+                    <option value="02">02</option>
+                    <option value="03">03</option>
+                  </select>
+
+                  <ChevronDown
+                    size={18}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"
+                  />
+                </div>
+              </div>
+
+              {/* Room */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Room <span className="text-red-500">*</span>
+                </label>
+
+                <div className="relative">
+                  <select
+                    name="room"
+                    value={form.room}
+                    onChange={handleChange}
+                    className="no-native-select w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 pr-10 outline-none focus:ring-2 focus:ring-blue-200"
+                  >
+                    <option value="" disabled hidden>
+                      Select room
+                    </option>
+                    <option value="11">11</option>
+                    <option value="12">12</option>
+                    <option value="23">23</option>
+                  </select>
+
+                  <ChevronDown
+                    size={18}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"
+                  />
+                </div>
+              </div>
+
+              {/* Admission Date */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Admission Date <span className="text-red-500">*</span>
+                </label>
+                <div className="relative">
+                  <input
+                    id="admissionDate"
+                    type="date"
+                    name="admissionDate"
+                    value={form.admissionDate}
+                    onChange={handleChange}
+                    className="no-native-picker w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 pr-12 outline-none focus:ring-2 focus:ring-blue-200"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      document.getElementById("admissionDate")?.showPicker?.()
+                    }
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#53B4E4] hover:opacity-80 cursor-pointer"
+                    title="Pick date"
+                  >
+                    <Calendar size={20} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Discharge Date */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Discharge Date
+                </label>
+                <div className="relative">
+                  <input
+                    id="dischargeDate"
+                    type="date"
+                    name="dischargeDate"
+                    value={form.dischargeDate}
+                    onChange={handleChange}
+                    className="no-native-picker w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 pr-12 outline-none focus:ring-2 focus:ring-blue-200"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      document.getElementById("dischargeDate")?.showPicker?.()
+                    }
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#53B4E4] hover:opacity-80 cursor-pointer"
+                    title="Pick date"
+                  >
+                    <Calendar size={20} />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Diagnosis */}
+            <div className="mt-6">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Diagnosis <span className="text-red-500">*</span>
+              </label>
+              <textarea
+                name="diagnosis"
+                value={form.diagnosis}
+                onChange={handleChange}
+                rows={5}
+                className="w-full rounded-md border border-gray-200 bg-[#E3EBF3] px-3 py-3 outline-none focus:ring-2 focus:ring-blue-200"
+              />
+            </div>
+
+            {/* Buttons */}
+            <div className="mt-10 flex items-center justify-end gap-4">
+              <button
+                type="button"
+                onClick={handleCancel}
+                className="h-9 px-5 rounded-lg border border-gray-400 text-[#000000] font-semibold hover:bg-gray-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="submit"
+                className="h-9 px-6 rounded-lg bg-[#53B4E4] text-white font-semibold hover:opacity-90 cursor-pointer"
+              >
+                <span className="text-xl font-semibold relative top-[2px]">
+                  +{" "}
+                </span>
+                Add Inpatient
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}

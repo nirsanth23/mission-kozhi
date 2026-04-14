@@ -25,9 +25,16 @@ public class LabRequestItemDto {
     private LocalDateTime orderedAt;
     private LocalDateTime startedAt;
     private LocalDateTime completedAt;
+    private String patientName;
+    private String doctorName;
+    private LocalDateTime orderedAt;
+
     private String status;
     private String assignedToName;
     private boolean isAvailable;
     private String barcode;
     private String notes;
+    private String notes;
+
+
 }

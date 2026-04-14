@@ -23,6 +23,7 @@ import PlaceholderPage from "./pages/PlaceholderPage";
 import UserProfile from "./pages/UserProfile";
 import SecuritySettings from "./pages/SecuritySettings";
 
+
 // Small local auth guard for the admin feature routes (frontend-only)
 function RequireAdminAuth({ children }) {
   const sessionString =
@@ -106,7 +107,6 @@ export default function AdminRoutes() {
       <Route path="settings/dutyschedule" element={<DutySchedule />} />
       <Route path="settings/servicelabpricing" element={<ServicesLabPricing />} />
       <Route path="settings/security" element={<SecuritySettings />} />
-
       <Route path="*" element={<Navigate to="/admin" replace />} />
     </Route>
   );
