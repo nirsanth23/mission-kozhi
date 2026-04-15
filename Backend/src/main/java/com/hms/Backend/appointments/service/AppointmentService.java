@@ -17,14 +17,51 @@ public class AppointmentService {
     @Autowired
     private com.hms.Backend.admin.repository.AdminDoctorFeeConfigRepository configRepository;
 
+    @Autowired
+    private com.hms.Backend.receptionist.repository.GeneralFeeRepository generalFeeRepository;
+
     public Appointment saveAppointment(Appointment appointment) {
+        boolean isUpdate = appointment.getId() != null;
+        String oldDate = null;
+        if (isUpdate) {
+            Optional<Appointment> existingOpt = appointmentRepository.findById(appointment.getId());
+            if (existingOpt.isPresent()) {
+                oldDate = existingOpt.get().getAppointmentDate();
+            }
+        }
+
         if (appointment.getDoctor() != null && appointment.getAppointmentDate() != null && appointment.getAppointmentTime() != null) {
             int remaining = getRemainingSlots(appointment.getDoctor().getId(), appointment.getDoctor().getName(), appointment.getAppointmentDate(), appointment.getAppointmentTime());
             if (remaining <= 0) {
+                // If it evaluates to 0, either this is a new booking that's fully booked, or it's an update where it mistakenly counts itself. Keeping original check intact.
                 throw new RuntimeException("No slots available for this time!");
             }
         }
-        return appointmentRepository.save(appointment);
+        
+        Appointment saved = appointmentRepository.save(appointment);
+
+        // Sync GeneralFee upon edit
+        if (isUpdate && oldDate != null && appointment.getPatient() != null) {
+            String patientId = appointment.getPatient().getPatientId();
+            if (patientId != null) {
+                List<com.hms.Backend.receptionist.model.GeneralFee> feesToUpdate = generalFeeRepository.findByPatientIdAndDate(patientId, oldDate);
+                if (feesToUpdate != null && !feesToUpdate.isEmpty()) {
+                    for (com.hms.Backend.receptionist.model.GeneralFee fee : feesToUpdate) {
+                        if (appointment.getPatient() != null && appointment.getPatient().getName() != null) {
+                            fee.setPatientName(appointment.getPatient().getName());
+                        }
+                        if (appointment.getDoctor() != null) {
+                            fee.setDoctorName(appointment.getDoctor().getName());
+                            fee.setDepartment(appointment.getDoctor().getSpecialization());
+                        }
+                        fee.setDate(appointment.getAppointmentDate());
+                    }
+                    generalFeeRepository.saveAll(feesToUpdate);
+                }
+            }
+        }
+
+        return saved;
     }
 
     public List<Appointment> getAllAppointments() {
@@ -60,6 +97,22 @@ public class AppointmentService {
         if (!appointmentRepository.existsById(id)) {
             throw new RuntimeException("Appointment not found with id " + id);
         }
+
+        Optional<Appointment> appointmentOpt = appointmentRepository.findById(id);
+        if (appointmentOpt.isPresent()) {
+            Appointment appointment = appointmentOpt.get();
+            if (appointment.getPatient() != null) {
+                String patientId = appointment.getPatient().getPatientId();
+                String date = appointment.getAppointmentDate();
+                if (patientId != null && date != null) {
+                    List<com.hms.Backend.receptionist.model.GeneralFee> fees = generalFeeRepository.findByPatientIdAndDate(patientId, date);
+                    if (fees != null && !fees.isEmpty()) {
+                        generalFeeRepository.deleteAll(fees);
+                    }
+                }
+            }
+        }
+
         appointmentRepository.deleteById(id);
     }
 

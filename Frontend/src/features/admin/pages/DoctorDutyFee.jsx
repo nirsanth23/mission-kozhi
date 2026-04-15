@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, Plus, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Plus, X, Pencil, Trash } from "lucide-react";
 import { Link } from "react-router-dom";
+import Swal from "sweetalert2";
 
 const API_HOST = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 const DOCTOR_DUTY_FEE_API_BASE_URL = `${API_HOST}/api/admin/doctor-duty-fee`;
@@ -28,6 +29,7 @@ export default function DutySchedule() {
   const [addSlotModal, setAddSlotModal] = useState(null);
   const [newSlotFrom, setNewSlotFrom] = useState("");
   const [newSlotTo, setNewSlotTo] = useState("");
+  const [newSlotMaxSlots, setNewSlotMaxSlots] = useState("");
   const doctorDropdownRef = useRef(null);
   const skipNextScheduleSyncRef = useRef(true);
 
@@ -284,6 +286,42 @@ export default function DutySchedule() {
     setAddSlotModal({ dayIndex });
     setNewSlotFrom("");
     setNewSlotTo("");
+    setNewSlotMaxSlots(10);
+  };
+
+  const parse12HourTo24Hour = (time12h) => {
+    if (!time12h) return "";
+    const m = String(time12h).match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+    if (!m) return time12h;
+    let h = parseInt(m[1], 10);
+    const min = m[2];
+    const ampm = m[3] ? m[3].toUpperCase() : "";
+    if (ampm === "PM" && h < 12) h += 12;
+    if (ampm === "AM" && h === 12) h = 0;
+    return `${String(h).padStart(2, '0')}:${min}`;
+  };
+
+  const handleOpenEditSlotModal = (dayIndex, slotIndex, slot) => {
+    setAddSlotModal({ dayIndex, slotIndex });
+    setNewSlotFrom(parse12HourTo24Hour(slot.from));
+    setNewSlotTo(parse12HourTo24Hour(slot.to));
+    setNewSlotMaxSlots(slot.maxSlots || 10);
+  };
+
+  const confirmRemoveSlot = (dayIndex, slotIndex) => {
+    Swal.fire({
+      title: "Are you sure?",
+      text: "Do you really want to delete this time slot?",
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#d33",
+      cancelButtonColor: "#808080",
+      confirmButtonText: "Yes, delete it!"
+    }).then((result) => {
+      if (result.isConfirmed) {
+        handleRemoveSlot(dayIndex, slotIndex);
+      }
+    });
   };
 
   const handleFeeInputChange = (field, value) => {
@@ -327,19 +365,27 @@ export default function DutySchedule() {
     if (!addSlotModal || !newSlotFrom || !newSlotTo || newSlotFrom >= newSlotTo)
       return;
 
-    const { dayIndex } = addSlotModal;
+    const { dayIndex, slotIndex } = addSlotModal;
     const newSlot = {
       from: formatTimeTo12Hour(newSlotFrom),
       to: formatTimeTo12Hour(newSlotTo),
+      maxSlots: parseInt(newSlotMaxSlots, 10) || 10,
     };
 
     setSchedule((prev) =>
       prev.map((item, index) => {
         if (index !== dayIndex) return item;
 
+        const updatedSlots = [...item.slots];
+        if (slotIndex !== undefined) {
+            updatedSlots[slotIndex] = newSlot;
+        } else {
+            updatedSlots.push(newSlot);
+        }
+
         return {
           ...item,
-          slots: [...item.slots, newSlot],
+          slots: updatedSlots,
           offDuty: false,
           active: true,
         };
@@ -349,6 +395,7 @@ export default function DutySchedule() {
     setAddSlotModal(null);
     setNewSlotFrom("");
     setNewSlotTo("");
+    setNewSlotMaxSlots("");
   };
 
   const activeDutyDays = schedule.filter((day) => !day.offDuty).length;
@@ -444,7 +491,7 @@ export default function DutySchedule() {
                   Off Days: {offDutyDays}
                 </span>
                 <span className="rounded-md bg-white border border-[#d9e2ee] px-2.5 py-1 text-[12px] font-medium text-[#1f2937]">
-                  Total Slots: {totalDutySlots}
+                  Total Shifts: {totalDutySlots}
                 </span>
               </div>
             </div>
@@ -545,7 +592,7 @@ export default function DutySchedule() {
                 className={`grid grid-cols-[105px_1fr_90px] items-center min-h-[58px] px-2 ${
                   dayIndex === schedule.length - 1
                     ? ""
-                    : "border-b border-[#f0f0f0]"
+                    : "border-b border-gray-300"
                 } ${item.offDuty ? "bg-[#fbfcfd]" : "bg-transparent"}`}
               >
                 {/* Day */}
@@ -578,20 +625,39 @@ export default function DutySchedule() {
                       {item.slots.map((slot, slotIndex) => (
                         <div
                           key={`${item.day}-${slotIndex}`}
-                          className="min-h-[32px] border border-[#dfe5ec] rounded bg-white flex items-center gap-2 px-2.5 text-[13px] text-slate-600"
+                          className="border border-[#dfe5ec] rounded bg-white flex items-center p-2 text-[13px] text-slate-600 gap-3"
                         >
-                          <span>{slot.from}</span>
-                          <span className="text-[11px] font-bold text-[#bcc3ca]">
-                            TO
-                          </span>
-                          <span>{slot.to}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveSlot(dayIndex, slotIndex)}
-                            className="cursor-pointer text-[#c4cad1]"
-                          >
-                            <X size={12} />
-                          </button>
+                          <div className="flex flex-col border-r pr-3 border-[#dfe5ec]">
+                            <div className="flex items-center gap-1 font-semibold text-slate-700">
+                              <span>{slot.from}</span>
+                              <span className="text-[11px] font-bold text-[#bcc3ca]">
+                                TO
+                              </span>
+                              <span>{slot.to}</span>
+                            </div>
+                          </div>
+                          
+                          <div className="flex flex-col items-center border-r pr-3 border-[#dfe5ec] min-w-[40px]">
+                            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wide">slots</span>
+                            <span className="font-bold text-slate-700">{slot.maxSlots || 10}</span>
+                          </div>
+                          
+                          <div className="flex items-center gap-3 pl-2">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditSlotModal(dayIndex, slotIndex, slot)}
+                              className="cursor-pointer text-[#f59e0b] hover:text-[#d97706] transition-colors"
+                            >
+                              <Pencil size={15} strokeWidth={2} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => confirmRemoveSlot(dayIndex, slotIndex)}
+                              className="cursor-pointer text-[#dc2626] hover:text-[#991b1b] transition-colors"
+                            >
+                              <Trash size={15} strokeWidth={2} />
+                            </button>
+                          </div>
                         </div>
                       ))}
 
@@ -642,7 +708,7 @@ export default function DutySchedule() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
           <div className="bg-white rounded-2xl shadow-2xl p-6 w-[80%] max-w-[400px] border border-slate-200">
             <h3 className="text-lg font-semibold text-gray-900 mb-4">
-              Add Time Slot ({schedule[addSlotModal.dayIndex].day})
+              {addSlotModal.slotIndex !== undefined ? "Edit" : "Add"} Time Slot ({schedule[addSlotModal.dayIndex].day})
             </h3>
 
             <div className="mb-4">
@@ -657,7 +723,7 @@ export default function DutySchedule() {
               />
             </div>
 
-            <div className="mb-6">
+            <div className="mb-4">
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 To
               </label>
@@ -665,6 +731,20 @@ export default function DutySchedule() {
                 type="time"
                 value={newSlotTo}
                 onChange={(e) => setNewSlotTo(e.target.value)}
+                className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Slots Count
+              </label>
+              <input
+                type="number"
+                value={newSlotMaxSlots}
+                min="1"
+                max="999"
+                onChange={(e) => setNewSlotMaxSlots(e.target.value)}
                 className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
@@ -688,7 +768,7 @@ export default function DutySchedule() {
                 className="px-4 py-2 text-white rounded-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 style={{ backgroundColor: "#53B4E4" }}
               >
-                Add Slot
+                {addSlotModal.slotIndex !== undefined ? "Save Slot" : "Add Slot"}
               </button>
             </div>
           </div>
