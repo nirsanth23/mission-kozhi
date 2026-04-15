@@ -30,6 +30,9 @@ public class AdminDoctorDutySlot {
     @Column(name = "end_time", nullable = false, length = 20)
     private String endTime;
 
+    @Column(name = "max_slots")
+    private Integer maxSlots = 10;
+
     public Long getId() {
         return id;
     }
@@ -60,5 +63,13 @@ public class AdminDoctorDutySlot {
 
     public void setEndTime(String endTime) {
         this.endTime = endTime;
+    }
+
+    public Integer getMaxSlots() {
+        return maxSlots;
+    }
+
+    public void setMaxSlots(Integer maxSlots) {
+        this.maxSlots = maxSlots;
     }
 }
