@@ -9,20 +9,41 @@ export default function NurseDashboard() {
   const [calendarMonth, setCalendarMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
 
-  // Stats Data
-  const stats = [
-    { label: "Patient Under Care", value: "64", path: "/nurse/patients" },
-    { label: "Pending Vital Updates", value: "64", path: "/nurse/vitals" },
-    { label: "Bed Occupancy Percentage", value: "64", path: "/nurse/beds" },
-    { label: "Urgent Tasks or Alerts", value: "64", path: "/nurse/notifications" },
-  ];
+  // Stats Data — fetched from API
+  const [stats, setStats] = useState([
+    { label: "Patient Under Care", value: "—", path: "/nurse/patients" },
+    { label: "Pending Vital Updates", value: "—", path: "/nurse/vitals" },
+    { label: "Bed Occupancy Percentage", value: "—", path: "/nurse/beds" },
+    { label: "Urgent Tasks or Alerts", value: "—", path: "/nurse/notifications" },
+  ]);
 
   // Appointment Data
   const [appointments, setAppointments] = useState([]);
 
   useEffect(() => {
     fetchAppointments();
+    fetchDashboardStats();
   }, []);
+
+  const fetchDashboardStats = async () => {
+    try {
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').trim();
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+
+      const response = await axios.get(`${API_BASE_URL}/api/nurse/dashboard/stats`, { headers });
+      const data = response.data;
+
+      setStats([
+        { label: "Patient Under Care", value: String(data.patientsUnderCare || 0), path: "/nurse/patients" },
+        { label: "Pending Vital Updates", value: String(data.pendingVitalUpdates || 0), path: "/nurse/vitals" },
+        { label: "Bed Occupancy Percentage", value: `${data.bedOccupancyPercent || 0}%`, path: "/nurse/beds" },
+        { label: "Urgent Tasks or Alerts", value: String(data.urgentAlerts || 0), path: "/nurse/notifications" },
+      ]);
+    } catch (error) {
+      console.error("Error fetching dashboard stats:", error);
+    }
+  };
 
   const fetchAppointments = async () => {
     try {
