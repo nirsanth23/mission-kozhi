@@ -8,15 +8,33 @@ public class LabRequestItemDto {
     private Long itemId;
     private Long requestId;
     private String patientId;
+    private String patientName;
+    private String patientPhone;
+    private String patientGender;
+    private Integer patientAge;
     private String testName;
     private String testCode;
     private String sampleType;
     private String resultType;
+    private String doctorName;
+    private String doctorCode;
+    private String doctorPhone;
+    private String doctorEmail;
+    private String doctorProfilePic;
+    private String doctorSpecialization;
+    private LocalDateTime orderedAt;
+    private LocalDateTime startedAt;
+    private LocalDateTime completedAt;
     private String patientName;
     private String doctorName;
     private LocalDateTime orderedAt;
+
     private String status;
     private String assignedToName;
     private boolean isAvailable;
     private String barcode;
+    private String notes;
+    private String notes;
+
+
 }

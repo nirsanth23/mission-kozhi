@@ -3,6 +3,7 @@ package com.hms.Backend.lab.service;
 import com.hms.Backend.admin.dto.LabTechnicianDto;
 import com.hms.Backend.admin.model.LabTechnician;
 import com.hms.Backend.admin.repository.LabTechnicianRepository;
+import com.hms.Backend.admin.repository.DoctorRepository;
 import com.hms.Backend.doctor.model.DoctorLabRequestItem;
 import com.hms.Backend.doctor.model.DoctorLabTest;
 import com.hms.Backend.doctor.repository.DoctorLabRequestItemRepository;
@@ -55,6 +56,7 @@ public class LabPortalService {
     private final LabResultRepository resultRepository;
     private final LabReportRepository reportRepository;
     private final DoctorLabRequestRepository requestRepository;
+    private final DoctorRepository doctorRepository;
 
     @Value("${app.upload.dir:uploads/lab}")
     private String uploadDir;
@@ -288,12 +290,47 @@ public class LabPortalService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Report not found."));
     }
 
+    public LabRequestItemDto getRequestItemDetails(Long itemId) {
+        DoctorLabRequestItem item = itemRepository.findById(itemId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Test not found"));
+        return toItemDto(item);
+    }
+
     private LabRequestItemDto toItemDto(DoctorLabRequestItem item) {
         LabRequestItemDto dto = new LabRequestItemDto();
         dto.setItemId(item.getId());
         dto.setRequestId(item.getRequest().getId());
         dto.setPatientId(item.getRequest().getPatientCode());
         dto.setPatientName(item.getRequest().getPatientName());
+
+        // Fetch patient registration details
+        patientRepository.findByPatientId(item.getRequest().getPatientCode()).ifPresent(p -> {
+            dto.setPatientPhone(p.getMobileNumber());
+            dto.setPatientAge(p.getAge());
+            dto.setPatientGender(p.getGender());
+        });
+
+        dto.setDoctorName(item.getRequest().getDoctorName());
+        dto.setDoctorCode(item.getRequest().getDoctorCode());
+        
+        // Fetch doctor profile details - attempting robust lookup
+        String docCode = item.getRequest().getDoctorCode();
+        if (docCode != null) {
+            doctorRepository.findByDoctorId(docCode).ifPresentOrElse(doc -> {
+                dto.setDoctorPhone(doc.getPhone());
+                dto.setDoctorEmail(doc.getEmail());
+                dto.setDoctorProfilePic(doc.getProfilePic());
+                dto.setDoctorSpecialization(doc.getSpecialization());
+            }, () -> {
+                System.out.println("DEBUG: Doctor not found for code: " + docCode);
+            });
+        }
+
+        dto.setStatus(item.getStatus());
+        dto.setOrderedAt(item.getRequest().getSentToLabAt());
+        dto.setStartedAt(item.getStartedAt());
+        dto.setCompletedAt(item.getCompletedAt());
+
         dto.setDoctorName(item.getRequest().getDoctorName());
         dto.setStatus(item.getStatus());
         dto.setOrderedAt(item.getRequest().getSentToLabAt());
@@ -313,6 +350,7 @@ public class LabPortalService {
         }
 
         dto.setAvailable(STATUS_SENT.equals(item.getStatus()) && item.getAssignedTo() == null);
+        dto.setNotes(item.getRequest().getNotes());
         
         return dto;
     }

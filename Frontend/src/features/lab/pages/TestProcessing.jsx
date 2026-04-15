@@ -100,6 +100,10 @@ function TestProcessing() {
                         {test.barcodeNumber}
                       </div>
                       <div className="text-center px-4">
+                        <Link to={`/lab/requests/${test.itemId}`} className="hover:text-[#2aa7ff] transition">
+                           <p className="font-bold text-gray-800">{test.testName}</p>
+                           <p className="text-[10px] text-gray-500">Item ID: #{test.itemId}</p>
+                        </Link>
                         <p className="font-bold text-gray-800">{test.testName}</p>
                         <p className="text-[10px] text-gray-500">Item ID: #{test.itemId}</p>
                       </div>

@@ -36,6 +36,39 @@ ALTER TABLE IF EXISTS infera.reports SET SCHEMA public;
 ALTER TABLE IF EXISTS infera.users SET SCHEMA public;
 
 SET search_path TO public;
+-- Ensure doctor_lab_requests has all required columns
+ALTER TABLE IF EXISTS public.doctor_lab_requests 
+    ADD COLUMN IF NOT EXISTS doctor_code VARCHAR(60),
+    ADD COLUMN IF NOT EXISTS doctor_name VARCHAR(180),
+    ADD COLUMN IF NOT EXISTS patient_code VARCHAR(60),
+    ADD COLUMN IF NOT EXISTS patient_name VARCHAR(180),
+    ADD COLUMN IF NOT EXISTS status VARCHAR(40),
+    ADD COLUMN IF NOT EXISTS client_request_id VARCHAR(120),
+    ADD COLUMN IF NOT EXISTS notes VARCHAR(2000),
+    ADD COLUMN IF NOT EXISTS sent_to_lab_at TIMESTAMP,
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP,
+    DROP COLUMN IF EXISTS doctor_id,
+    DROP COLUMN IF EXISTS patient_id;
+
+-- Ensure doctor_lab_request_items has all required columns and no old ones
+ALTER TABLE IF EXISTS public.doctor_lab_request_items
+    ADD COLUMN IF NOT EXISTS request_id BIGINT,
+    ADD COLUMN IF NOT EXISTS test_code VARCHAR(40),
+    ADD COLUMN IF NOT EXISTS test_name VARCHAR(180),
+    ADD COLUMN IF NOT EXISTS status VARCHAR(255),
+    ADD COLUMN IF NOT EXISTS emergency BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS requested_before VARCHAR(80),
+    ADD COLUMN IF NOT EXISTS specification VARCHAR(500),
+    ADD COLUMN IF NOT EXISTS assigned_to VARCHAR(60),
+    ADD COLUMN IF NOT EXISTS started_at TIMESTAMP,
+    ADD COLUMN IF NOT EXISTS completed_at TIMESTAMP,
+    ADD COLUMN IF NOT EXISTS result_value VARCHAR(2000),
+    ADD COLUMN IF NOT EXISTS result_type VARCHAR(40),
+    ADD COLUMN IF NOT EXISTS barcode VARCHAR(120),
+    ADD COLUMN IF NOT EXISTS sample_status VARCHAR(40),
+    DROP COLUMN IF EXISTS test_id;
+
+
 
 UPDATE public.doctor_prescriptions
 SET doctor_code = 'D-4492'
