@@ -1,4 +1,17 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+
+const API_HOST = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+const ALL_CONFIGS_API_URL = `${API_HOST}/api/admin/doctor-duty-fee/all-configs`;
+
+const dayMap = {
+  Monday: "mon",
+  Tuesday: "tue",
+  Wednesday: "wed",
+  Thursday: "thu",
+  Friday: "fri",
+  Saturday: "sat",
+  Sunday: "sun",
+};
 
 const dayKeyOrder = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const dayLabelOrder = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
@@ -17,109 +30,7 @@ const monthLabels = [
   "Dec",
 ];
 
-const timeRanges = [
-  "08:00 - 12:00",
-  "09:00 - 13:00",
-  "10:00 - 14:00",
-  "11:00 - 15:00",
-  "14:00 - 18:00",
-  "15:00 - 19:00",
-  "16:00 - 20:00",
-];
-
-const opdPatterns = [
-  ["mon", "tue", "wed", "thu", "sun"],
-  ["mon", "tue", "thu", "fri", "sun"],
-  ["mon", "wed", "thu", "sat", "sun"],
-  ["mon", "tue", "wed", "thu", "fri", "sun"],
-  ["mon", "tue", "wed", "fri", "sat", "sun"],
-];
-
-const otherPatterns = [
-  ["mon", "sun"],
-  ["tue", "sun"],
-  ["wed", "sun"],
-  ["thu", "sun"],
-  ["fri", "sun"],
-  ["mon", "wed", "sun"],
-  ["tue", "thu", "sun"],
-  ["fri", "sat", "sun"],
-];
-
-function getDutyDays(department, doctorIndex) {
-  if (department === "OPD") {
-    return opdPatterns[doctorIndex % opdPatterns.length];
-  }
-
-  return otherPatterns[doctorIndex % otherPatterns.length];
-}
-
-function buildDoctorSlots(department, doctorIndex, hasLeave) {
-  const slots = {
-    mon: null,
-    tue: null,
-    wed: null,
-    thu: null,
-    fri: null,
-    sat: null,
-    sun: null,
-  };
-
-  const dutyDays = getDutyDays(department, doctorIndex);
-  const leaveDay = hasLeave ? dutyDays[dutyDays.length - 1] : null;
-
-  dutyDays.forEach((dayKey, dutyIndex) => {
-    const line1 = timeRanges[(doctorIndex + dutyIndex) % timeRanges.length];
-
-    if (leaveDay === dayKey) {
-      slots[dayKey] = { line1, status: "leave" };
-      return;
-    }
-
-    const isFull = (doctorIndex + dutyIndex) % 4 === 0;
-    if (isFull) {
-      slots[dayKey] = { line1, status: "full" };
-      return;
-    }
-
-    slots[dayKey] = {
-      line1,
-      status: "remaining",
-      slotsRemaining: 2 + ((doctorIndex * 3 + dutyIndex) % 10),
-    };
-  });
-
-  return slots;
-}
-
-const firstNames = [
-  "Aarav",
-  "Anaya",
-  "Bhavik",
-  "Diya",
-  "Eshan",
-  "Farah",
-  "Gokul",
-  "Hema",
-  "Ishaan",
-  "Jiya",
-];
-
-const lastInitials = ["A", "B", "C", "D", "E"];
-const departmentCycle = ["OPD", "CARDIOLOGY", "DERMATOLOGY", "NEUROLOGY", "PEDIATRICS"];
-const leaveDoctorIndexes = new Set([2, 7, 12, 18, 24, 31, 38, 45]);
-
-const doctorsSchedule = Array.from({ length: 50 }, (_, idx) => {
-  const first = firstNames[idx % firstNames.length];
-  const lastInitial = lastInitials[Math.floor(idx / firstNames.length)];
-  const department = departmentCycle[idx % departmentCycle.length];
-
-  return {
-    name: `Dr. ${first} ${lastInitial}.`,
-    department,
-    slots: buildDoctorSlots(department, idx, leaveDoctorIndexes.has(idx)),
-  };
-});
+// Mock data removed in favor of dynamic API data
 
 const departments = [
   "ALL DEPARTMENTS",
@@ -158,29 +69,48 @@ function formatDateRange(startDate, mode, activeDayIndex) {
 }
 
 function parseClockToMinutes(value) {
-  const [hoursRaw, minsRaw] = String(value).trim().split(":");
-  const hours = Number(hoursRaw);
-  const mins = Number(minsRaw);
-
-  if (!Number.isFinite(hours) || !Number.isFinite(mins)) {
+  if (!value) return null;
+  const match = String(value)
+    .trim()
+    .match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+  if (!match) {
+    // Try simple HH:MM if no AM/PM
+    const parts = String(value).trim().split(":");
+    if (parts.length === 2) {
+      const h = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10);
+      return h * 60 + m;
+    }
     return null;
   }
 
-  return hours * 60 + mins;
+  let hours = parseInt(match[1], 10);
+  const minutes = parseInt(match[2], 10);
+  const ampm = match[3] ? match[3].toUpperCase() : null;
+
+  if (ampm === "PM" && hours < 12) hours += 12;
+  if (ampm === "AM" && hours === 12) hours = 0;
+
+  return hours * 60 + minutes;
 }
 
-function isNowInRange(range, nowMinutes) {
-  if (!range) return false;
+function isNowInRange(rangeString, nowMinutes) {
+  if (!rangeString) return false;
 
-  const [startRaw, endRaw] = String(range).split("-").map((part) => part.trim());
-  const start = parseClockToMinutes(startRaw);
-  const end = parseClockToMinutes(endRaw);
+  const ranges = String(rangeString)
+    .split(",")
+    .map((r) => r.trim());
 
-  if (start == null || end == null) {
-    return false;
-  }
+  return ranges.some((range) => {
+    const parts = range.split("-").map((part) => part.trim());
+    if (parts.length !== 2) return false;
 
-  return nowMinutes >= start && nowMinutes <= end;
+    const start = parseClockToMinutes(parts[0]);
+    const end = parseClockToMinutes(parts[1]);
+
+    if (start == null || end == null) return false;
+    return nowMinutes >= start && nowMinutes <= end;
+  });
 }
 
 function getDayKeyFromDate(date) {
@@ -192,13 +122,13 @@ function isDoctorAvailableNow(doctor) {
   const now = new Date();
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
   const todayKey = getDayKeyFromDate(now);
-  const currentSlot = doctor.slots[todayKey];
+  const slots = doctor.slots[todayKey];
 
-  if (!currentSlot || currentSlot.status !== "remaining") {
+  if (!slots || !Array.isArray(slots) || slots.length === 0) {
     return false;
   }
 
-  return isNowInRange(currentSlot.line1, nowMinutes);
+  return slots.some((s) => isNowInRange(s.time, nowMinutes));
 }
 
 function slotStatusTextClass(status) {
@@ -227,6 +157,14 @@ function getSlotStatusText(slot) {
   }
 
   return "";
+}
+
+function ChevronDown() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5 opacity-60">
+      <path d="M6 9l6 6 6-6" />
+    </svg>
+  );
 }
 
 function ChevronLeft() {
@@ -258,12 +196,103 @@ function ChevronRight() {
 }
 
 export default function DoctorsSchedule() {
+  const [doctorsSchedule, setDoctorsSchedule] = useState([]);
+  const [allAppointments, setAllAppointments] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [departments, setDepartments] = useState(["ALL DEPARTMENTS"]);
+
+  useEffect(() => {
+    const fetchDepartments = async () => {
+      try {
+        const response = await fetch(`${API_HOST}/api/doctors/specializations`);
+        if (response.ok) {
+          const data = await response.json();
+          // Prepend "ALL DEPARTMENTS" to the list from backend
+          const uniqueDepts = ["ALL DEPARTMENTS", ...data];
+          setDepartments(uniqueDepts);
+        }
+      } catch (err) {
+        console.error("Failed to fetch departments", err);
+      }
+    };
+    fetchDepartments();
+  }, []);
+
+  useEffect(() => {
+    const fetchAppointments = async () => {
+      try {
+        const response = await fetch(`${API_HOST}/api/appointments/all`);
+        if (response.ok) {
+          const data = await response.json();
+          setAllAppointments(data);
+        }
+      } catch (err) {
+        console.error("Failed to fetch appointments", err);
+      }
+    };
+    fetchAppointments();
+  }, []);
+
   const currentWeekState = useMemo(() => getCurrentWeekState(), []);
   const [viewMode, setViewMode] = useState("weekly");
   const [weekStartDate, setWeekStartDate] = useState(currentWeekState.weekStart);
   const [activeDayIndex, setActiveDayIndex] = useState(currentWeekState.activeDayIndex);
   const [selectedDepartment, setSelectedDepartment] = useState("ALL DEPARTMENTS");
   const [onlyAvailableNow, setOnlyAvailableNow] = useState(false);
+  const [isDeptDropdownOpen, setIsDeptDropdownOpen] = useState(false);
+
+  useEffect(() => {
+    const fetchSchedules = async () => {
+      setIsLoading(true);
+      try {
+        const response = await fetch(ALL_CONFIGS_API_URL);
+        if (response.ok) {
+          const data = await response.json();
+          const mapped = data.map((doc) => {
+            const slots = {
+              mon: null,
+              tue: null,
+              wed: null,
+              thu: null,
+              fri: null,
+              sat: null,
+              sun: null,
+            };
+
+            if (Array.isArray(doc.schedule)) {
+              doc.schedule.forEach((dayItem) => {
+                const key = dayMap[dayItem.day];
+                if (key && !dayItem.offDuty && dayItem.active) {
+                  // Map each raw slot to a display object
+                  slots[key] = dayItem.slots.map(s => ({
+                    time: `${s.from} - ${s.to}`,
+                    maxSlots: s.maxSlots || 10,
+                    status: "remaining"
+                  }));
+                }
+              });
+            }
+
+            return {
+              id: doc.id,
+              doctorEntityId: doc.doctorEntityId, // Use the actual entity ID
+              name: `Dr. ${doc.doctorName}`,
+              doctorNameOnly: doc.doctorName,
+              department: doc.specialization,
+              slots,
+            };
+          });
+          setDoctorsSchedule(mapped);
+        }
+      } catch (error) {
+        console.error("Failed to fetch doctor schedules:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchSchedules();
+  }, []);
 
   const dayHeaders = useMemo(
     () =>
@@ -297,7 +326,55 @@ export default function DoctorsSchedule() {
     }
 
     return next;
-  }, [onlyAvailableNow, selectedDepartment]);
+  }, [onlyAvailableNow, selectedDepartment, doctorsSchedule]);
+
+  // Enhanced schedule with real-time slots
+  const scheduleWithRealTimeSlots = useMemo(() => {
+    return visibleDoctors.map(doctor => {
+       const augmentedSlots = { ...doctor.slots };
+       
+       Object.keys(augmentedSlots).forEach(dayKey => {
+         const dayIndex = dayKeyOrder.indexOf(dayKey);
+         const dateObj = addDays(weekStartDate, dayIndex);
+         const dateString = dateObj.toISOString().split('T')[0]; // YYYY-MM-DD
+         
+         if (augmentedSlots[dayKey]) {
+            augmentedSlots[dayKey] = augmentedSlots[dayKey].map(slot => {
+               // Normalize slot time for comparison (e.g., "09:00 AM" to "09:00")
+               const normalize = (t) => {
+                  if (!t) return "";
+                  const m = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+                  if (!m) return t;
+                  let h = parseInt(m[1], 10);
+                  const min = m[2];
+                  const ampm = m[3] ? m[3].toUpperCase() : "";
+                  if (ampm === "PM" && h < 12) h += 12;
+                  if (ampm === "AM" && h === 12) h = 0;
+                  return `${String(h).padStart(2, '0')}:${min}`;
+               };
+
+               const normalizedSlotTime = normalize(slot.time.split(' - ')[0]);
+
+               // Count matching appointments
+               const count = allAppointments.filter(app => 
+                  app.doctor.id === doctor.doctorEntityId && 
+                  app.appointmentDate === dateString &&
+                  normalize(app.appointmentTime) === normalizedSlotTime
+               ).length;
+               
+               const remaining = Math.max(0, slot.maxSlots - count);
+               return {
+                  ...slot,
+                  slotsRemaining: remaining,
+                  status: remaining <= 0 ? "full" : "remaining"
+               };
+            });
+         }
+       });
+       
+       return { ...doctor, slots: augmentedSlots };
+    });
+  }, [visibleDoctors, allAppointments, weekStartDate]);
 
   const dateDisplayText = formatDateRange(weekStartDate, viewMode, activeDayIndex);
 
@@ -333,187 +410,245 @@ export default function DoctorsSchedule() {
 
   return (
     <div className="min-h-screen bg-[#F9F9F9]">
-      <div className="px-8 py-6">
-          <div className="flex flex-col gap-4 xl:grid xl:grid-cols-[1fr_auto_1fr] xl:items-center">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">
-                Doctor schedule
-              </h1>
-            </div>
+      <style>{`
+        .scrollbar-thin::-webkit-scrollbar {
+          width: 4px;
+        }
+        .scrollbar-thin::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .scrollbar-thin::-webkit-scrollbar-thumb {
+          background: #e2e8f0;
+          border-radius: 10px;
+        }
+        .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+          background: #cbd5e1;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+          display: none;
+        }
+        .no-scrollbar {
+          -ms-overflow-style: none;
+          scrollbar-width: none;
+        }
+      `}</style>
+      <div className="py-6">
+        <div className="px-8 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-6">
+          <h1 className="text-2xl font-bold text-gray-900">
+            Doctor schedule
+          </h1>
 
-            <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 xl:justify-self-center">
-              <div className="flex rounded-xl bg-gray-100 p-1">
-                <button
-                  type="button"
-                  onClick={() => setViewMode("weekly")}
-                  className={`rounded-lg px-7 py-2 text-xs font-semibold tracking-wide ${
-                    viewMode === "weekly"
-                      ? "bg-white text-[#53B4E4] shadow-sm"
-                      : "text-gray-500"
-                  }`}
-                >
-                  WEEKLY
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode("daily")}
-                  className={`rounded-lg px-7 py-2 text-xs font-semibold tracking-wide ${
-                    viewMode === "daily"
-                      ? "bg-white text-[#53B4E4] shadow-sm"
-                      : "text-gray-500"
-                  }`}
-                >
-                  DAILY
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2 rounded-xl border border-gray-200 px-2 py-2 text-sm font-semibold text-gray-700">
-                <button
-                  type="button"
-                  onClick={handlePrevious}
-                  className="rounded-md p-1 text-gray-700 transition hover:bg-gray-100"
-                  aria-label="Previous"
-                >
-                <ChevronLeft />
-                </button>
-                <span className="min-w-[138px] text-center leading-tight">{dateDisplayText}</span>
-                <button
-                  type="button"
-                  onClick={handleNext}
-                  className="rounded-md p-1 text-gray-700 transition hover:bg-gray-100"
-                  aria-label="Next"
-                >
-                <ChevronRight />
-                </button>
-              </div>
-
-            </div>
-
-            <div className="hidden xl:block" />
-          </div>
-
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            {departments.map((dept) => (
+          <div className="flex flex-wrap items-center gap-8">
+            {/* 1. All Departments */}
+            <div className="relative">
               <button
-                key={dept}
                 type="button"
-                onClick={() => setSelectedDepartment(dept)}
-                className={
-                  selectedDepartment === dept
-                    ? "rounded-xl bg-[#53B4E4] px-5 py-2 text-xs font-semibold tracking-wide text-white"
-                    : "rounded-xl border border-gray-200 px-5 py-2 text-xs font-semibold tracking-wide text-gray-700"
-                }
+                onClick={() => setIsDeptDropdownOpen(!isDeptDropdownOpen)}
+                className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-5 py-2 text-xs font-semibold tracking-wide text-gray-700 shadow-sm transition-all hover:border-[#53B4E4]/30 hover:bg-gray-50 active:scale-95"
               >
-                {dept}
+                {selectedDepartment}
+                <ChevronDown />
               </button>
-            ))}
 
-            <div className="mx-2 hidden h-5 w-px bg-gray-200 lg:block" />
+              {isDeptDropdownOpen && (
+                <>
+                  <div 
+                    className="fixed inset-0 z-40" 
+                    onClick={() => setIsDeptDropdownOpen(false)} 
+                  />
+                  <div className="absolute left-1/2 top-full z-50 mt-2 w-48 -translate-x-1/2 overflow-hidden rounded-xl border border-gray-100 bg-white py-1 shadow-[0_10px_25px_-5px_rgba(0,0,0,0.1),0_8px_10px_-6px_rgba(0,0,0,0.1)]">
+                    {departments.map((dept) => (
+                      <button
+                        key={dept}
+                        type="button"
+                        onClick={() => {
+                          setSelectedDepartment(dept);
+                          setIsDeptDropdownOpen(false);
+                        }}
+                        className={`w-full px-4 py-2 text-left text-xs font-semibold transition-colors hover:bg-gray-50 ${
+                          selectedDepartment === dept
+                            ? "bg-[#53B4E4]/5 text-[#53B4E4]"
+                            : "text-gray-600"
+                        }`}
+                      >
+                        {dept}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
 
+            {/* 2. Date Navigation */}
+            <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-2 py-1.5 text-sm font-semibold text-gray-700 shadow-sm">
+              <button
+                type="button"
+                onClick={handlePrevious}
+                className="rounded-md p-1 text-gray-700 transition hover:bg-gray-100"
+                aria-label="Previous"
+              >
+                <ChevronLeft />
+              </button>
+              <span className="min-w-[138px] text-center text-xs tracking-wide leading-tight">
+                {dateDisplayText}
+              </span>
+              <button
+                type="button"
+                onClick={handleNext}
+                className="rounded-md p-1 text-gray-700 transition hover:bg-gray-100"
+                aria-label="Next"
+              >
+                <ChevronRight />
+              </button>
+            </div>
+
+            {/* 3. Weekly/Daily Toggle */}
+            <div className="flex rounded-xl bg-gray-100 p-1 shadow-inner">
+              <button
+                type="button"
+                onClick={() => setViewMode("weekly")}
+                className={`rounded-lg px-6 py-1.5 text-[10px] font-bold tracking-widest ${
+                  viewMode === "weekly"
+                    ? "bg-white text-[#53B4E4] shadow-sm"
+                    : "text-gray-500 hover:text-gray-700"
+                }`}
+              >
+                WEEKLY
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("daily")}
+                className={`rounded-lg px-6 py-1.5 text-[10px] font-bold tracking-widest ${
+                  viewMode === "daily"
+                    ? "bg-white text-[#53B4E4] shadow-sm"
+                    : "text-gray-500 hover:text-gray-700"
+                }`}
+              >
+                DAILY
+              </button>
+            </div>
+
+            {/* 4. Available Now Toggle */}
             <button
               type="button"
               onClick={() => setOnlyAvailableNow((prev) => !prev)}
-              className={`flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold tracking-wide ${
+              className={`flex items-center gap-2 rounded-xl border px-5 py-2 text-xs font-semibold tracking-wide transition-all active:scale-95 ${
                 onlyAvailableNow
-                  ? "border-emerald-300 bg-emerald-50 text-emerald-700"
-                  : "border-gray-200 text-gray-700"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm"
+                  : "border-gray-200 bg-white text-gray-700 shadow-sm hover:bg-gray-50"
               }`}
             >
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              <span className={`h-2 w-2 rounded-full ${onlyAvailableNow ? 'bg-emerald-500 animate-pulse' : 'bg-gray-300'}`} />
               Available Now
             </button>
           </div>
+        </div>
 
-        <div className="mt-4 rounded-xl bg-white pt-4 shadow-[0_8px_20px_rgba(0,0,0,0.08)]">
-          <div className="overflow-x-auto px-4 pb-4">
-            <div
-              className={`overflow-hidden rounded-2xl border border-gray-200 bg-white ${
-                viewMode === "daily"
-                  ? "mx-auto w-full max-w-[500px]"
-                  : "w-full min-w-[980px]"
-              }`}
-            >
-            <div
-              className={`grid border-b border-gray-200 bg-[#F1F1F1] ${
-                viewMode === "daily"
-                  ? "grid-cols-[1.6fr_minmax(0,1fr)]"
-                  : "grid-cols-[1.6fr_repeat(7,minmax(0,1fr))]"
-              }`}
-            >
-              <div className="border-r border-gray-200 px-6 py-4 text-[11px] font-semibold tracking-[0.22em] text-gray-500">
-                SPECIALIST
-              </div>
-
-              {visibleDayHeaders.map((day) => (
+        <div className="px-2">
+          {isLoading ? (
+            <div className="mt-8 flex justify-center">
+              <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#53B4E4] border-t-transparent"></div>
+            </div>
+          ) : (
+            <div className="mt-4 rounded-xl bg-white pt-4 shadow-[0_8px_20px_rgba(0,0,0,0.08)]">
+              <div className="overflow-x-auto px-2 pb-4 no-scrollbar">
                 <div
-                  key={day.key}
-                  className="border-r border-gray-200 px-2 py-3 text-center last:border-r-0"
+                  className={`overflow-hidden rounded-2xl border border-gray-200 bg-white ${
+                    viewMode === "daily"
+                      ? "mx-auto w-full max-w-[500px]"
+                      : "w-full min-w-[980px]"
+                  }`}
                 >
-                  <p className="text-[11px] font-semibold tracking-[0.18em] text-gray-500">
-                    {day.label}
-                  </p>
-                  <p className="mt-1 text-[28px] font-bold leading-none text-gray-900">
-                    {day.date}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            {visibleDoctors.map((doctor) => (
-              <div
-                key={doctor.name}
-                className={`grid border-b border-gray-200 last:border-b-0 ${
-                  viewMode === "daily"
-                    ? "grid-cols-[1.6fr_minmax(0,1fr)]"
-                    : "grid-cols-[1.6fr_repeat(7,minmax(0,1fr))]"
-                }`}
-              >
-                <div className="border-r border-gray-200 px-6 py-8">
-                  <p className="text-[18px] font-semibold leading-none text-gray-900">
-                    {doctor.name}
-                  </p>
-                  <p className="mt-2 text-[12px] font-bold tracking-[0.2em] text-[#53B4E4]">
-                    {doctor.department}
-                  </p>
-                </div>
-
-                {visibleDayHeaders.map((day) => {
-                  const slot = doctor.slots[day.key];
-
-                  return (
-                    <div
-                      key={`${doctor.name}-${day.key}`}
-                      className="border-r border-gray-200 px-3 py-6 last:border-r-0"
-                    >
-                      {!slot && <div className="h-[54px]" />}
-
-                      {slot && (
-                        <div className="px-1 py-1">
-                          {slot.line1 ? (
-                            <p className="whitespace-nowrap text-sm font-bold tracking-wide text-gray-800">
-                              {slot.line1}
-                            </p>
-                          ) : null}
-                          <p
-                            className={`mt-1 text-[15px] font-bold tracking-[0.04em] ${slotStatusTextClass(slot.status)}`}
-                          >
-                            {getSlotStatusText(slot)}
-                          </p>
-                        </div>
-                      )}
+                  <div
+                    className={`grid border-b border-gray-200 bg-[#F1F1F1] ${
+                      viewMode === "daily"
+                        ? "grid-cols-[1.6fr_minmax(0,1fr)]"
+                        : "grid-cols-[1.6fr_repeat(7,minmax(0,1fr))]"
+                    }`}
+                  >
+                    <div className="border-r border-gray-200 px-6 py-4 text-[11px] font-semibold tracking-[0.22em] text-gray-500">
+                      SPECIALIST
                     </div>
-                  );
-                })}
-              </div>
-            ))}
 
-            {visibleDoctors.length === 0 && (
-              <div className="border-b border-gray-200 px-6 py-14 text-center text-sm font-medium text-gray-500">
-                No doctors match the current filters.
+                    {visibleDayHeaders.map((day) => (
+                      <div
+                        key={day.key}
+                        className="border-r border-gray-200 px-2 py-3 text-center last:border-r-0"
+                      >
+                        <p className="text-[11px] font-semibold tracking-[0.18em] text-gray-500">
+                          {day.label}
+                        </p>
+                        <p className="mt-1 text-[28px] font-bold leading-none text-gray-900">
+                          {day.date}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {scheduleWithRealTimeSlots.map((doctor) => (
+                    <div
+                      key={doctor.name}
+                      className={`grid border-b border-gray-200 last:border-b-0 ${
+                        viewMode === "daily"
+                          ? "grid-cols-[1.6fr_minmax(0,1fr)]"
+                          : "grid-cols-[1.6fr_repeat(7,minmax(0,1fr))]"
+                      }`}
+                    >
+                      <div className="border-r border-gray-200 px-6 py-8">
+                        <p className="text-[18px] font-semibold leading-none text-gray-900">
+                          {doctor.name}
+                        </p>
+                        <p className="mt-2 text-[12px] font-bold tracking-[0.2em] text-[#53B4E4]">
+                          {doctor.department}
+                        </p>
+                      </div>
+
+                      {visibleDayHeaders.map((day) => {
+                        const slot = doctor.slots[day.key];
+
+                        return (
+                          <div
+                            key={`${doctor.name}-${day.key}`}
+                            className="border-r border-gray-200 px-0.5 py-6 last:border-r-0"
+                          >
+                            {!slot && <div className="h-[54px]" />}
+
+                            {slot && (
+                              <div className={`max-h-[68px] overflow-x-hidden px-0 ${slot.length > 1 ? 'overflow-y-auto scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent' : 'overflow-y-hidden'}`}>
+                                <div className="flex flex-col gap-4">
+                                  {slot.map((s, i) => (
+                                    <div key={i} className="flex flex-col items-center">
+                                      <p className="whitespace-nowrap text-[13px] font-bold tracking-tight text-gray-800">
+                                        {s.time}
+                                      </p>
+                                      <div className={`mt-1 flex flex-col items-center leading-tight ${slotStatusTextClass(s.status)}`}>
+                                        <p className="text-[15px] font-bold">
+                                          {s.slotsRemaining}
+                                        </p>
+                                        <p className="text-[11px] font-bold tracking-tight">
+                                          slots remaining
+                                        </p>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ))}
+
+                  {visibleDoctors.length === 0 && (
+                    <div className="border-b border-gray-200 px-6 py-14 text-center text-sm font-medium text-gray-500">
+                      No doctors match the current filters.
+                    </div>
+                  )}
+                </div>
               </div>
-            )}
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

@@ -20,6 +20,13 @@ public class DoctorController {
 
   private final DoctorService doctorService;
 
+  // GET /api/doctors/specializations -> returns list of strings
+  @GetMapping("/specializations")
+  public ResponseEntity<List<String>> getSpecializations() {
+    log.info("Received request to fetch all doctor specializations");
+    return ResponseEntity.ok(doctorService.getSpecializations());
+  }
+
   // GET /api/doctors -> returns all doctors
   // GET /api/doctors?search=x -> returns doctors matching the search term
   @GetMapping
