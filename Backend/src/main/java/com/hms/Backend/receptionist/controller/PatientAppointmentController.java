@@ -62,4 +62,21 @@ public class PatientAppointmentController {
         appointmentService.deleteAppointment(id);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
+
+    @GetMapping("/next-no")
+    public ResponseEntity<Integer> getNextNo(
+            @RequestParam Long doctorId,
+            @RequestParam String date,
+            @RequestParam String time) {
+        return ResponseEntity.ok(appointmentService.getNextAppointmentNo(doctorId, date, time));
+    }
+
+    @GetMapping("/remaining-slots")
+    public ResponseEntity<Integer> getRemainingSlots(
+            @RequestParam Long doctorId,
+            @RequestParam String doctorName,
+            @RequestParam String date,
+            @RequestParam String time) {
+        return ResponseEntity.ok(appointmentService.getRemainingSlots(doctorId, doctorName, date, time));
+    }
 }

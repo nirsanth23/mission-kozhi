@@ -11,6 +11,10 @@ public interface AdminDoctorFeeConfigRepository extends JpaRepository<AdminDocto
 
     List<AdminDoctorFeeConfig> findAllByOrderBySpecializationAscDoctorNameAsc();
 
+    Optional<AdminDoctorFeeConfig> findByDoctorNameIgnoreCase(
+        String doctorName
+    );
+
     Optional<AdminDoctorFeeConfig> findByDoctorNameIgnoreCaseAndSpecializationIgnoreCase(
         String doctorName,
         String specialization

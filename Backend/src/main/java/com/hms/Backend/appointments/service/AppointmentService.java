@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class AppointmentService {
@@ -13,7 +14,16 @@ public class AppointmentService {
     @Autowired
     private AppointmentRepository appointmentRepository;
 
+    @Autowired
+    private com.hms.Backend.admin.repository.AdminDoctorFeeConfigRepository configRepository;
+
     public Appointment saveAppointment(Appointment appointment) {
+        if (appointment.getDoctor() != null && appointment.getAppointmentDate() != null && appointment.getAppointmentTime() != null) {
+            int remaining = getRemainingSlots(appointment.getDoctor().getId(), appointment.getDoctor().getName(), appointment.getAppointmentDate(), appointment.getAppointmentTime());
+            if (remaining <= 0) {
+                throw new RuntimeException("No slots available for this time!");
+            }
+        }
         return appointmentRepository.save(appointment);
     }
 
@@ -51,5 +61,41 @@ public class AppointmentService {
             throw new RuntimeException("Appointment not found with id " + id);
         }
         appointmentRepository.deleteById(id);
+    }
+
+    public Integer getNextAppointmentNo(Long doctorId, String date, String time) {
+        long count = appointmentRepository.countByDoctorIdAndAppointmentDateAndAppointmentTime(doctorId, date, time);
+        return (int) (count + 1);
+    }
+
+    public Integer getRemainingSlots(Long doctorId, String doctorName, String date, String time) {
+        // 1. Get doctor's max slots for this time slot
+        // Need to find the slot in AdminDoctorFeeConfig
+        // This is a bit complex as we need to match DayOfWeek and Time
+        // For now, let's assume a simplified version or find the config
+        
+        // Find the day of week for the given date
+        java.time.LocalDate localDate = java.time.LocalDate.parse(date);
+        String dayOfWeek = localDate.getDayOfWeek().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH);
+
+        Optional<com.hms.Backend.admin.model.AdminDoctorFeeConfig> configOpt = configRepository.findByDoctorNameIgnoreCase(doctorName);
+        if (configOpt.isPresent()) {
+            com.hms.Backend.admin.model.AdminDoctorFeeConfig config = configOpt.get();
+            for (com.hms.Backend.admin.model.AdminDoctorDutyDay day : config.getDutyDays()) {
+                if (day.getDayOfWeek().equalsIgnoreCase(dayOfWeek)) {
+                    for (com.hms.Backend.admin.model.AdminDoctorDutySlot slot : day.getSlots()) {
+                        if (slot.getStartTime().equals(time)) {
+                            int max = slot.getMaxSlots() != null ? slot.getMaxSlots() : 10;
+                            long current = appointmentRepository.countByDoctorIdAndAppointmentDateAndAppointmentTime(doctorId, date, time);
+                            return (int) Math.max(0, max - current);
+                        }
+                    }
+                }
+            }
+        }
+        
+        // Default fallback if not found
+        long current = appointmentRepository.countByDoctorIdAndAppointmentDateAndAppointmentTime(doctorId, date, time);
+        return (int) Math.max(0, 10 - current);
     }
 }

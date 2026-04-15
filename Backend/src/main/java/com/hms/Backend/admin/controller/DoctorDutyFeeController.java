@@ -103,7 +103,10 @@ public class DoctorDutyFeeController {
             return configRepository.save(created);
         });
 
-        return ResponseEntity.ok(toResponse(config));
+        Map<String, Object> resp = toResponse(config);
+        doctorRepository.findByNameContainingIgnoreCaseOrDoctorIdContainingIgnoreCase(config.getDoctorName(), "")
+            .stream().findFirst().ifPresent(d -> resp.put("doctorEntityId", d.getId()));
+        return ResponseEntity.ok(resp);
     }
 
     @GetMapping("/all-configs")
@@ -130,7 +133,9 @@ public class DoctorDutyFeeController {
                 return def;
             });
 
-            responses.add(toResponse(config));
+            Map<String, Object> resp = toResponse(config);
+            resp.put("doctorEntityId", doc.getId());
+            responses.add(resp);
         }
 
         return ResponseEntity.ok(responses);
@@ -177,7 +182,10 @@ public class DoctorDutyFeeController {
         applyScheduleJson(config, request.getSchedule());
 
         AdminDoctorFeeConfig saved = configRepository.save(config);
-        return ResponseEntity.ok(toResponse(saved));
+        Map<String, Object> resp = toResponse(saved);
+        doctorRepository.findByNameContainingIgnoreCaseOrDoctorIdContainingIgnoreCase(saved.getDoctorName(), "")
+            .stream().findFirst().ifPresent(d -> resp.put("doctorEntityId", d.getId()));
+        return ResponseEntity.ok(resp);
     }
 
     @PostMapping("/seed-defaults")
@@ -248,6 +256,7 @@ public class DoctorDutyFeeController {
                         AdminDoctorDutySlot slot = new AdminDoctorDutySlot();
                         slot.setStartTime(from);
                         slot.setEndTime(to);
+                        slot.setMaxSlots(slotNode.path("maxSlots").asInt(10));
                         slots.add(slot);
                     }
                 }
@@ -270,9 +279,13 @@ public class DoctorDutyFeeController {
         });
 
         for (AdminDoctorDutyDay day : sortedDays) {
-            List<Map<String, String>> slots = new ArrayList<>();
+            List<Map<String, Object>> slots = new ArrayList<>();
             for (AdminDoctorDutySlot slot : day.getSlots()) {
-                slots.add(Map.of("from", slot.getStartTime(), "to", slot.getEndTime()));
+                Map<String, Object> slotMap = new LinkedHashMap<>();
+                slotMap.put("from", slot.getStartTime());
+                slotMap.put("to", slot.getEndTime());
+                slotMap.put("maxSlots", slot.getMaxSlots() != null ? slot.getMaxSlots() : 10);
+                slots.add(slotMap);
             }
 
             Map<String, Object> dayMap = new LinkedHashMap<>();

@@ -11,6 +11,23 @@ const normalizePatientId = (value) => {
   return `HMS${match[1]}`;
 };
 
+const convertTo24Hour = (timeStr) => {
+  if (!timeStr) return "";
+  const parts = timeStr.trim().split(/\s+/);
+  const time = parts[0];
+  const modifier = parts[1];
+  
+  if (!modifier) return time; // Already 24h or no modifier
+  
+  let [hours, minutes] = time.split(":");
+  let h = parseInt(hours, 10);
+  
+  if (modifier.toUpperCase() === "PM" && h < 12) h += 12;
+  if (modifier.toUpperCase() === "AM" && h === 12) h = 0;
+  
+  return `${String(h).padStart(2, '0')}:${minutes}`;
+};
+
 export default function NewAppointment() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -28,9 +45,14 @@ export default function NewAppointment() {
     appointmentNo: "",
   });
 
+  const [remainingSlots, setRemainingSlots] = useState(null);
+  const [isSlotsFull, setIsSlotsFull] = useState(false);
+
   const [doctors, setDoctors] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [showDocs, setShowDocs] = useState(false);
+  const [availableSlots, setAvailableSlots] = useState([]);
+  const [showSlots, setShowSlots] = useState(false);
   const [patientError, setPatientError] = useState("");
 
   // Handle pre-filled patient from navigation
@@ -60,7 +82,7 @@ export default function NewAppointment() {
   );
 
   const selectDoctor = (doc) => {
-    setForm((p) => ({ ...p, doctorName: doc.name }));
+    setForm((p) => ({ ...p, doctorName: doc.name, appointmentTime: "" }));
     setSearchTerm(""); // Clear search term after selection
     setShowDocs(false);
   };
@@ -71,8 +93,74 @@ export default function NewAppointment() {
       setForm((p) => ({ ...p, [name]: normalizePatientId(value) }));
       return;
     }
+    if (name === "appointmentDate") {
+      setForm((p) => ({ ...p, [name]: value, appointmentTime: "" }));
+      return;
+    }
     setForm((p) => ({ ...p, [name]: value }));
   };
+
+  const selectedDoctorObj = doctors.find((d) => d.name === form.doctorName);
+
+  // Auto-fetch appointment number and slots info
+  React.useEffect(() => {
+    const fetchSlotsForDay = async () => {
+      if (selectedDoctorObj && form.appointmentDate) {
+        try {
+          const dayName = new Intl.DateTimeFormat('en-US', { weekday: 'long' }).format(new Date(form.appointmentDate));
+          const response = await fetch(`http://localhost:8080/api/admin/doctor-duty-fee/config?doctorName=${encodeURIComponent(form.doctorName)}&specialization=${encodeURIComponent(selectedDoctorObj.specialization || "General")}`);
+          if (response.ok) {
+            const data = await response.json();
+            const dayConfig = data.schedule.find(d => d.day === dayName);
+            if (dayConfig && dayConfig.slots) {
+              setAvailableSlots(dayConfig.slots.map(s => `${s.from} - ${s.to}`));
+            } else {
+              setAvailableSlots([]);
+            }
+          }
+        } catch (err) {
+          console.error("Failed to fetch duty config:", err);
+        }
+      } else {
+        setAvailableSlots([]);
+      }
+    };
+    fetchSlotsForDay();
+  }, [form.doctorName, form.appointmentDate, selectedDoctorObj]);
+
+  React.useEffect(() => {
+    if (selectedDoctorObj && form.appointmentDate && form.appointmentTime) {
+      const fetchSlotInfo = async () => {
+        try {
+          // Fetch next appointment number
+          const noRes = await fetch(
+            `http://localhost:8080/api/appointments/next-no?doctorId=${selectedDoctorObj.id}&date=${form.appointmentDate}&time=${form.appointmentTime}`
+          );
+          if (noRes.ok) {
+            const nextNo = await noRes.json();
+            setForm((p) => ({ ...p, appointmentNo: nextNo.toString() }));
+          }
+
+          // Fetch remaining slots
+          const slotsRes = await fetch(
+            `http://localhost:8080/api/appointments/remaining-slots?doctorId=${selectedDoctorObj.id}&doctorName=${encodeURIComponent(form.doctorName)}&date=${form.appointmentDate}&time=${form.appointmentTime}`
+          );
+          if (slotsRes.ok) {
+            const remaining = await slotsRes.json();
+            setRemainingSlots(remaining);
+            setIsSlotsFull(remaining <= 0);
+          }
+        } catch (err) {
+          console.error("Failed to fetch slot info:", err);
+        }
+      };
+      fetchSlotInfo();
+    } else {
+      setForm((p) => ({ ...p, appointmentNo: "" }));
+      setRemainingSlots(null);
+      setIsSlotsFull(false);
+    }
+  }, [form.doctorName, form.appointmentDate, form.appointmentTime, doctors]);
 
   const [patientNic, setPatientNic] = useState("");
 
@@ -403,27 +491,57 @@ export default function NewAppointment() {
 
                 <div className="relative">
                   <input
-                    type="time"
-                    id="appointmentTime"
-                    name="appointmentTime"
+                    type="text"
+                    placeholder="Select time"
                     value={form.appointmentTime}
-                    onChange={handleChange}
-                    lang="en-GB"
-                    step="60"
+                    onFocus={() => {
+                      if (availableSlots.length > 0) setShowSlots(true);
+                    }}
+                    readOnly
                     required
-                    className="no-native-picker w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 pr-12 outline-none focus:ring-2 focus:ring-blue-200"
+                    className="w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 pr-12 outline-none focus:ring-2 focus:ring-blue-200 cursor-pointer"
                   />
 
                   <button
                     type="button"
-                    onClick={() =>
-                      document.getElementById("appointmentTime")?.showPicker?.()
-                    }
+                    onClick={() => {
+                       if (!form.doctorName || !form.appointmentDate) {
+                          alert("Please select a doctor and date first.");
+                          return;
+                       }
+                       setShowSlots(!showSlots);
+                    }}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-[#53B4E4] hover:opacity-80 cursor-pointer"
-                    title="Pick time"
+                    title="List available slots"
                   >
                     <Clock size={20} />
                   </button>
+
+                  {showSlots && (
+                    <div className="absolute z-20 mt-1 w-full max-h-48 overflow-y-auto rounded-md border border-gray-100 bg-white shadow-xl">
+                      {availableSlots.length > 0 ? (
+                        availableSlots.map((range) => (
+                          <div
+                            key={range}
+                            onClick={() => {
+                              const rangeParts = range.split(' - ');
+                              const startTime12h = rangeParts[0];
+                              const startTime24h = convertTo24Hour(startTime12h);
+                              setForm(p => ({ ...p, appointmentTime: startTime24h }));
+                              setShowSlots(false);
+                            }}
+                            className="cursor-pointer px-4 py-3 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 transition-colors border-b border-gray-50 last:border-0"
+                          >
+                            <div className="font-medium">{range}</div>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="px-4 py-3 text-sm text-gray-500 italic">
+                          No slots on this day
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* Dot format preview (09.00 / 16.00) */}
@@ -519,9 +637,16 @@ export default function NewAppointment() {
                   name="appointmentNo"
                   value={form.appointmentNo}
                   onChange={handleChange}
+                  readOnly
                   required
-                  className="w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 outline-none focus:ring-2 focus:ring-blue-200"
+                  className="w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 outline-none focus:ring-2 focus:ring-blue-200 cursor-not-allowed"
                 />
+                {isSlotsFull && (
+                   <p className="text-xs text-red-500 mt-1 font-bold">Slots full for this time!</p>
+                )}
+                {remainingSlots !== null && !isSlotsFull && (
+                   <p className="text-xs text-emerald-600 mt-1 font-medium">{remainingSlots} slots remaining</p>
+                )}
               </div>
             </div>
 
@@ -537,7 +662,8 @@ export default function NewAppointment() {
 
               <button
                 type="submit"
-                className="h-9 px-6 rounded-lg bg-[#53B4E4] text-white font-semibold hover:opacity-90 cursor-pointer"
+                disabled={isSlotsFull}
+                className={`h-9 px-6 rounded-lg bg-[#53B4E4] text-white font-semibold hover:opacity-90 cursor-pointer ${isSlotsFull ? 'opacity-50 cursor-not-allowed' : ''}`}
               >
                 Create Appointment
               </button>

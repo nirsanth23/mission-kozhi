@@ -197,6 +197,7 @@ function ChevronRight() {
 
 export default function DoctorsSchedule() {
   const [doctorsSchedule, setDoctorsSchedule] = useState([]);
+  const [allAppointments, setAllAppointments] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [departments, setDepartments] = useState(["ALL DEPARTMENTS"]);
 
@@ -215,6 +216,21 @@ export default function DoctorsSchedule() {
       }
     };
     fetchDepartments();
+  }, []);
+
+  useEffect(() => {
+    const fetchAppointments = async () => {
+      try {
+        const response = await fetch(`${API_HOST}/api/appointments/all`);
+        if (response.ok) {
+          const data = await response.json();
+          setAllAppointments(data);
+        }
+      } catch (err) {
+        console.error("Failed to fetch appointments", err);
+      }
+    };
+    fetchAppointments();
   }, []);
 
   const currentWeekState = useMemo(() => getCurrentWeekState(), []);
@@ -250,7 +266,7 @@ export default function DoctorsSchedule() {
                   // Map each raw slot to a display object
                   slots[key] = dayItem.slots.map(s => ({
                     time: `${s.from} - ${s.to}`,
-                    slotsRemaining: 10, // Mock value as per requirement
+                    maxSlots: s.maxSlots || 10,
                     status: "remaining"
                   }));
                 }
@@ -258,7 +274,10 @@ export default function DoctorsSchedule() {
             }
 
             return {
+              id: doc.id,
+              doctorEntityId: doc.doctorEntityId, // Use the actual entity ID
               name: `Dr. ${doc.doctorName}`,
+              doctorNameOnly: doc.doctorName,
               department: doc.specialization,
               slots,
             };
@@ -308,6 +327,54 @@ export default function DoctorsSchedule() {
 
     return next;
   }, [onlyAvailableNow, selectedDepartment, doctorsSchedule]);
+
+  // Enhanced schedule with real-time slots
+  const scheduleWithRealTimeSlots = useMemo(() => {
+    return visibleDoctors.map(doctor => {
+       const augmentedSlots = { ...doctor.slots };
+       
+       Object.keys(augmentedSlots).forEach(dayKey => {
+         const dayIndex = dayKeyOrder.indexOf(dayKey);
+         const dateObj = addDays(weekStartDate, dayIndex);
+         const dateString = dateObj.toISOString().split('T')[0]; // YYYY-MM-DD
+         
+         if (augmentedSlots[dayKey]) {
+            augmentedSlots[dayKey] = augmentedSlots[dayKey].map(slot => {
+               // Normalize slot time for comparison (e.g., "09:00 AM" to "09:00")
+               const normalize = (t) => {
+                  if (!t) return "";
+                  const m = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+                  if (!m) return t;
+                  let h = parseInt(m[1], 10);
+                  const min = m[2];
+                  const ampm = m[3] ? m[3].toUpperCase() : "";
+                  if (ampm === "PM" && h < 12) h += 12;
+                  if (ampm === "AM" && h === 12) h = 0;
+                  return `${String(h).padStart(2, '0')}:${min}`;
+               };
+
+               const normalizedSlotTime = normalize(slot.time.split(' - ')[0]);
+
+               // Count matching appointments
+               const count = allAppointments.filter(app => 
+                  app.doctor.id === doctor.doctorEntityId && 
+                  app.appointmentDate === dateString &&
+                  normalize(app.appointmentTime) === normalizedSlotTime
+               ).length;
+               
+               const remaining = Math.max(0, slot.maxSlots - count);
+               return {
+                  ...slot,
+                  slotsRemaining: remaining,
+                  status: remaining <= 0 ? "full" : "remaining"
+               };
+            });
+         }
+       });
+       
+       return { ...doctor, slots: augmentedSlots };
+    });
+  }, [visibleDoctors, allAppointments, weekStartDate]);
 
   const dateDisplayText = formatDateRange(weekStartDate, viewMode, activeDayIndex);
 
@@ -518,7 +585,7 @@ export default function DoctorsSchedule() {
                     ))}
                   </div>
 
-                  {visibleDoctors.map((doctor) => (
+                  {scheduleWithRealTimeSlots.map((doctor) => (
                     <div
                       key={doctor.name}
                       className={`grid border-b border-gray-200 last:border-b-0 ${
