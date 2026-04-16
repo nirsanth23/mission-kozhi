@@ -1,4 +1,5 @@
-import { Route } from "react-router-dom";
+import { Route, Outlet } from "react-router-dom";
+import { NurseProfileProvider } from "./context/NurseProfileContext";
 import NurseDashboard from "./pages/NurseDashboard";
 import NursePatients from "./pages/NursePatients";
 import NurseVitals from "./pages/NurseVitals";
@@ -15,7 +16,14 @@ import NurseEditAppointment from "./pages/NurseEditAppointment";
 
 export default function NurseRoutes() {
   return (
-    <Route path="/nurse">
+    <Route path="/nurse" element={
+      <NurseProfileProvider>
+        <div style={{ display: 'contents' }}>
+          {/* This wrapper div handles React Router requirements for nested routes */}
+          <Outlet />
+        </div>
+      </NurseProfileProvider>
+    }>
       <Route index element={<NurseDashboard />} />
       <Route path="patients" element={<NursePatients />} />
       <Route path="vitals" element={<NurseVitals />} />

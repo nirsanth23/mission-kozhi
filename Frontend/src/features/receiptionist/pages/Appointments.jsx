@@ -24,140 +24,25 @@ const normalizePatientId = (value) => {
   if (!raw) return "";
   const match = raw.replace(/\s+/g, "").match(/^HMS-?(\d+)$/);
   if (!match) return raw;
-  return `HMS${match[1].padStart(2, "0")}`;
+  // Use the number as-is to match backend's non-padded sequential ID
+  return `HMS${match[1]}`;
 };
 
-const normalizeRows = (items) => {
-  if (!Array.isArray(items)) return [];
-  return items.map((row) => ({
-    ...row,
-    id: normalizePatientId(row.id),
-  }));
-};
+// Removed normalizeRows helper as it was only used for mock data
 
 const isSameAppointment = (a, b) =>
   normalizePatientId(a.id) === normalizePatientId(b.id) &&
   String(a.date) === String(b.date) &&
   String(a.time) === String(b.time);
 
-const ALL_ROWS = [
-  {
-    no: 15,
-    id: "HMS18",
-    name: "Nirsanth",
-    doctor: "Dr. Thirumaran",
-    date: "2026-02-26",
-    time: "09.00",
-    bookingVia: "Walk-in",
-    status: "Completed",
-  },
-  {
-    no: 22,
-    id: "HMS12",
-    name: "Harikeshan",
-    doctor: "Dr. Geetha",
-    date: "2026-01-18",
-    time: "14.30",
-    bookingVia: "Phone Call",
-    status: "Completed",
-  },
-  {
-    no: 56,
-    id: "HMS09",
-    name: "Krishnamoorthy",
-    doctor: "Dr. Thirumaran",
-    date: "2026-03-26",
-    time: "16.00",
-    bookingVia: "Walk-in",
-    status: "Scheduled",
-  },
-  {
-    no: 45,
-    id: "HMS08",
-    name: "Raveedramoorthy",
-    doctor: "Dr. Thirumaran",
-    date: "2026-04-26",
-    time: "10.00",
-    bookingVia: "Phone Call",
-    status: "Scheduled",
-  },
-  {
-    no: 39,
-    id: "HMS02",
-    name: "Arulanantharasa",
-    doctor: "Dr. Vijay",
-    date: "2026-06-10",
-    time: "09.00",
-    bookingVia: "Walk-in",
-    status: "Cancelled",
-  },
-  {
-    no: 6,
-    id: "HMS238",
-    name: "Nirukshith",
-    doctor: "Dr. Thirumaran",
-    date: "2026-03-18",
-    time: "11.00",
-    bookingVia: "Phone Call",
-    status: "Completed",
-  },
-  {
-    no: 19,
-    id: "HMS223",
-    name: "Janakan",
-    doctor: "Dr. Vijay",
-    date: "2026-03-26",
-    time: "12.30",
-    bookingVia: "Walk-in",
-    status: "Scheduled",
-  },
-  {
-    no: 36,
-    id: "HMS167",
-    name: "Vibhushan",
-    doctor: "Dr. Thirumaran",
-    date: "2026-01-18",
-    time: "18.00",
-    bookingVia: "Phone Call",
-    status: "Completed",
-  },
-  {
-    no: 56,
-    id: "HMS129",
-    name: "Sharanen",
-    doctor: "Dr. Rukumani",
-    date: "2026-01-18",
-    time: "18.30",
-    bookingVia: "Walk-in",
-    status: "Cancelled",
-  },
-  {
-    no: 4,
-    id: "HMS48",
-    name: "Ganeshan",
-    doctor: "Dr. Geetha",
-    date: "2026-03-26",
-    time: "17.00",
-    bookingVia: "Phone Call",
-    status: "Scheduled",
-  },
-  {
-    no: 18,
-    id: "HMS28",
-    name: "Shanuraj",
-    doctor: "Dr. Geetha",
-    date: "2026-11-06",
-    time: "15.00",
-    bookingVia: "Walk-in",
-    status: "Cancelled",
-  },
-];
+// Mock data removed
 
 export default function Appointments() {
   const navigate = useNavigate();
 
   // Load saved + default rows
-  const [rows, setRows] = useState(() => normalizeRows(ALL_ROWS));
+  // Load rows from database
+  const [rows, setRows] = useState([]);
 
   useEffect(() => {
     const fetchAppointments = async () => {
@@ -180,7 +65,7 @@ export default function Appointments() {
         }));
         
         // Reverse so newest DB entries are first
-        setRows([...mapped.reverse(), ...normalizeRows(ALL_ROWS)]);
+        setRows(mapped.reverse());
       } catch (err) {
         console.error("Error fetching appointments:", err);
       }

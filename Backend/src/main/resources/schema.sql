@@ -1,20 +1,18 @@
-UPDATE doctor_prescriptions
+-- Legacy infera -> public table migration is intentionally disabled in app startup scripts.
+-- Run migration manually if needed to avoid repeat-start failures when both schemas already contain tables.
+
+SET search_path TO public;
+
+UPDATE public.doctor_prescriptions
 SET doctor_code = 'D-4492'
 WHERE doctor_code IS NULL;
 
-ALTER TABLE IF EXISTS doctor_prescriptions DROP COLUMN IF EXISTS doctor_id;
-ALTER TABLE IF EXISTS doctor_prescriptions DROP COLUMN IF EXISTS patient_id;
-ALTER TABLE IF EXISTS doctor_prescriptions ADD COLUMN IF NOT EXISTS billed_amount NUMERIC(12, 2);
+ALTER TABLE IF EXISTS public.doctor_prescriptions DROP COLUMN IF EXISTS doctor_id;
+ALTER TABLE IF EXISTS public.doctor_prescriptions DROP COLUMN IF EXISTS patient_id;
 
-ALTER TABLE IF EXISTS doctor_profiles ADD COLUMN IF NOT EXISTS ward_number VARCHAR(255);
+ALTER TABLE IF EXISTS public.doctor_profiles ADD COLUMN IF NOT EXISTS ward_number VARCHAR(255);
 
-ALTER TABLE IF EXISTS pharmacists ADD COLUMN IF NOT EXISTS notif_stock_alerts BOOLEAN NOT NULL DEFAULT TRUE;
-ALTER TABLE IF EXISTS pharmacists ADD COLUMN IF NOT EXISTS notif_prescription_queue BOOLEAN NOT NULL DEFAULT TRUE;
-ALTER TABLE IF EXISTS pharmacists ADD COLUMN IF NOT EXISTS notif_sound BOOLEAN NOT NULL DEFAULT FALSE;
-ALTER TABLE IF EXISTS pharmacists ADD COLUMN IF NOT EXISTS session_timeout INTEGER NOT NULL DEFAULT 30;
-ALTER TABLE IF EXISTS pharmacists ADD COLUMN IF NOT EXISTS two_factor BOOLEAN NOT NULL DEFAULT FALSE;
-
-CREATE TABLE IF NOT EXISTS patient_details (
+CREATE TABLE IF NOT EXISTS public.patient_details (
                                                id BIGSERIAL PRIMARY KEY,
                                                patient_code VARCHAR(50) NOT NULL UNIQUE,
     name VARCHAR(150) NOT NULL,
@@ -25,7 +23,7 @@ CREATE TABLE IF NOT EXISTS patient_details (
     updated_at TIMESTAMP NOT NULL
     );
 
-CREATE TABLE IF NOT EXISTS doctor_patients (
+CREATE TABLE IF NOT EXISTS public.doctor_patients (
                                                id BIGSERIAL PRIMARY KEY,
                                                patient_code VARCHAR(50) NOT NULL UNIQUE,
     name VARCHAR(150) NOT NULL,
@@ -36,7 +34,7 @@ CREATE TABLE IF NOT EXISTS doctor_patients (
     updated_at TIMESTAMP NOT NULL
     );
 
-INSERT INTO patient_details (
+INSERT INTO public.patient_details (
     patient_code,
     name,
     nic,
@@ -53,10 +51,10 @@ SELECT
     date_of_birth,
     admitted_on,
     updated_at
-FROM doctor_patients
+FROM public.doctor_patients
     ON CONFLICT (patient_code) DO NOTHING;
 
-INSERT INTO patient_details (
+INSERT INTO public.patient_details (
     patient_code,
     name,
     nic,
@@ -75,15 +73,15 @@ SELECT
     NOW()
 WHERE NOT EXISTS (
     SELECT 1
-    FROM patient_details
+    FROM public.patient_details
     WHERE patient_code = 'P004'
 );
 
-DROP TABLE IF EXISTS doctor_patients;
+DROP TABLE IF EXISTS public.doctor_patients;
 
 -- Removed obsolete doctor_appointments seeding
 
-INSERT INTO medicine (
+INSERT INTO public.medicine (
     name,
     medicine_group,
     manufacturer,
@@ -106,11 +104,11 @@ SELECT
     'May cause nausea or dizziness.'
     WHERE NOT EXISTS (
 	SELECT 1
-	FROM medicine
+	FROM public.medicine
 	WHERE name = 'Paracetamol'
 );
 
-INSERT INTO medicine_stock (
+INSERT INTO public.medicine_stock (
     quantity,
     manufacturing_date,
     expiry_date,
@@ -121,10 +119,14 @@ SELECT
     '2025-12-01',
     '2027-12-01',
     m.id
-FROM medicine m
+FROM public.medicine m
 WHERE m.name = 'Paracetamol'
   AND NOT EXISTS (
     SELECT 1
-    FROM medicine_stock ms
+        FROM public.medicine_stock ms
     WHERE ms.medicine_id = m.id
 );
+
+-- Keep infera schema intact for now to avoid startup failures when legacy objects still exist.
+-- Drop manually after confirming migration completion.
+-- DROP SCHEMA IF EXISTS infera;

@@ -1,155 +1,143 @@
-import React, { useState } from 'react';
-import { Search } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { Search, Loader2, PlayCircle, MonitorStop } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
+import { getMyActiveTests, sendToMachine } from '../services/labService';
 
 function TestProcessing() {
-  const [statusFilter, setStatusFilter] = useState('Collected');
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeTests, setActiveTests] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [processingId, setProcessingId] = useState(null);
 
-  // Test processing data
-  const allTests = [
-    { id: 'HMS01', test: 'Bio Chemistry', sampleType: 'Blood', machine: 'Glucometer', status: 'completed' },
-    { id: 'HMS02', test: 'Urine Test', sampleType: 'Urine', machine: 'Glucometer', status: 'processing' },
-    { id: 'HMS03', test: 'Bio Chemistry', sampleType: 'Blood', machine: 'Analyzer X200', status: 'processing' },
-    { id: 'HMS04', test: 'Hormone Test', sampleType: 'Urine', machine: '--', status: 'pending' },
-    { id: 'HMS05', test: 'Hormone Test', sampleType: 'Davidson', machine: '--', status: 'completed' },
-    { id: 'HMS06', test: 'Urine Test', sampleType: 'Ezhil', machine: '--', status: 'pending' },
-    { id: 'HMS07', test: 'Hematology', sampleType: 'Praveen', machine: '--', status: 'completed' },
-    { id: 'HMS08', test: 'Bio Chemistry', sampleType: 'Balu', machine: '--', status: 'completed' },
-    { id: 'HMS02', test: 'Hematology', sampleType: 'Jegan', machine: '--', status: 'completed' },
-    { id: 'HMS03', test: 'Urine Test', sampleType: 'Blood', machine: '--', status: 'completed' },
-  ];
-
-  // Filter tests
-  const filteredTests = allTests.filter(test => {
-    const matchesStatus = statusFilter === 'All' || 
-      (statusFilter === 'Collected' && (test.status === 'completed' || test.status === 'processing' || test.status === 'pending')) ||
-      (statusFilter === 'Processing' && test.status === 'processing') ||
-      (statusFilter === 'Completed' && test.status === 'completed') ||
-      (statusFilter === 'Pending' && test.status === 'pending');
-    const matchesSearch = searchQuery === '' || 
-      test.id.toLowerCase().includes(searchQuery.toLowerCase());
-    
-    return matchesStatus && matchesSearch;
-  });
-
-  const getStatusIndicator = (status) => {
-    switch (status) {
-      case 'completed':
-        return 'bg-green-500';
-      case 'processing':
-        return 'bg-blue-500';
-      case 'pending':
-        return 'bg-yellow-400';
-      default:
-        return 'bg-gray-300';
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const data = await getMyActiveTests();
+      // Show tests that are COLLECTED (ready for machine) or PROCESSING (already in machine)
+      setActiveTests(data.filter(t => t.sampleCollected));
+    } catch (error) {
+      console.error("Error fetching processing tests:", error);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleStartTest = (testId) => {
-    console.log(`Starting test for ${testId}`);
-    // Add your logic here to start the test processing
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const handleSendToMachine = async (itemId) => {
+    setProcessingId(itemId);
+    try {
+      await sendToMachine(itemId);
+      alert("Sample sent to laboratory machine successfully!");
+      fetchData();
+    } catch (error) {
+      alert("Error: " + (error.response?.data?.message || "Unknown error"));
+    } finally {
+      setProcessingId(null);
+    }
   };
+
+  const filteredTests = activeTests.filter(test => {
+    const matchesSearch = searchQuery === '' || 
+      test.patientName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      test.barcodeNumber?.includes(searchQuery);
+    return matchesSearch;
+  });
 
   return (
     <div className="flex flex-col h-screen bg-[#F9F9F9]">
-      {/* Top Navbar */}
       <Navbar />
-
-      {/* Main Layout: Sidebar + Content */}
       <div className="flex flex-1 overflow-hidden">
         <Sidebar />
-
-        {/* Main Content */}
         <div className="flex-1 overflow-auto">
           <div className="px-8 py-6">
-            <h1 className="text-[22px] font-bold text-black mb-6">Test Processing</h1>
-          {/* Filters Section */}
+            <h1 className="text-[22px] font-bold text-black mb-6">Laboratory Analyzer Management</h1>
+          
           <div className="bg-white rounded-xl shadow-[0_8px_20px_rgba(0,0,0,0.08)] p-6 mb-6">
-            <div className="grid grid-cols-2 gap-4">
-              {/* Status Filter */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2aa7ff] focus:border-transparent bg-white"
-                >
-                  <option value="All">All</option>
-                  <option value="Collected">Collected</option>
-                  <option value="Processing">Processing</option>
-                  <option value="Completed">Completed</option>
-                  <option value="Pending">Pending</option>
-                </select>
+            <div className="flex items-center gap-4">
+              <div className="flex-1 relative">
+                <input
+                  type="text"
+                  placeholder="Search by Barcode or Patient Name..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full px-4 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2aa7ff]"
+                />
+                <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
               </div>
-
-              {/* Search */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Search Patient ID</label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    placeholder="Search Patient ID"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full px-4 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2aa7ff] focus:border-transparent"
-                  />
-                  <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
-                </div>
-              </div>
+              <button onClick={fetchData} className="px-4 py-2 text-sm text-[#2aa7ff] hover:bg-blue-50 rounded-lg transition">
+                Sync Machine List
+              </button>
             </div>
           </div>
 
-          {/* Test Processing Table */}
           <div className="bg-white rounded-xl shadow-[0_8px_20px_rgba(0,0,0,0.08)] overflow-hidden">
             <div className="px-4 py-3">
-              {/* Header */}
-              <div className="bg-[#F1F1F1] px-6 py-4 rounded-2xl">
-                <div className="grid grid-cols-[140px_1fr_1fr_140px_100px_140px] items-center text-sm font-semibold text-gray-800 text-center">
-                  <div>Patient ID</div>
-                  <div>Test</div>
-                  <div>Sample Type</div>
-                  <div>Machine</div>
+              <div className="bg-[#212121] px-6 py-4 rounded-2xl">
+                <div className="grid grid-cols-[160px_1fr_1fr_120px_140px] items-center text-sm font-semibold text-gray-300 text-center">
+                  <div>Barcode Number</div>
+                  <div>Specimen Type / Test</div>
+                  <div>Patient Name</div>
                   <div>Status</div>
-                  <div>Action</div>
+                  <div>Machine Action</div>
                 </div>
               </div>
 
-              {/* Rows */}
               <div className="px-6 py-2 max-h-[500px] overflow-y-auto">
-                {filteredTests.length > 0 ? (
-                  filteredTests.map((test, index) => (
+                {loading ? (
+                  <div className="py-20 text-center text-gray-500">Communicating with Analyzers...</div>
+                ) : filteredTests.length > 0 ? (
+                  filteredTests.map((test) => (
                     <div
-                      key={index}
-                      className="grid grid-cols-[140px_1fr_1fr_140px_100px_140px] items-center py-4 text-sm text-gray-700 border-b border-gray-100 last:border-b-0 text-center"
+                      key={test.itemId}
+                      className="grid grid-cols-[160px_1fr_1fr_120px_140px] items-center py-4 text-sm text-gray-700 border-b border-gray-100 last:border-b-0 text-center"
                     >
-                      <div>{test.id}</div>
-                      <div>{test.test}</div>
-                      <div>{test.sampleType}</div>
-                      <div>{test.machine}</div>
-                      <div className="flex items-center justify-center">
-                        <div className={`w-3 h-3 rounded-full ${getStatusIndicator(test.status)}`}></div>
+                      <div className="font-mono bg-yellow-50 text-yellow-800 px-2 py-1 rounded text-xs font-bold border border-yellow-200">
+                        {test.barcodeNumber}
                       </div>
+                      <div className="text-center px-4">
+                        <p className="font-bold text-gray-800">{test.testName}</p>
+                        <p className="text-[10px] text-gray-500">Item ID: #{test.itemId}</p>
+                      </div>
+                      <div>{test.patientName}</div>
+                      
                       <div className="flex justify-center">
-                        {test.status === 'processing' ? (
+                        {test.sentToMachine ? (
+                          <span className="flex items-center gap-1 text-blue-600 font-bold text-[10px] bg-blue-50 px-2 py-0.5 rounded-full uppercase">
+                            <MonitorStop size={12} /> Processing
+                          </span>
+                        ) : (
+                          <span className="text-gray-400 font-semibold text-[10px] uppercase">Awaiting Machine</span>
+                        )}
+                      </div>
+
+                      <div className="flex justify-center">
+                        {!test.sentToMachine ? (
                           <button 
-                            onClick={() => handleStartTest(test.id)}
-                            className="px-4 py-2 bg-[#2aa7ff] text-white rounded-lg text-sm font-medium hover:bg-[#0a84ff] transition-colors"
+                            onClick={() => handleSendToMachine(test.itemId)}
+                            disabled={processingId === test.itemId}
+                            className="bg-[#2aa7ff] text-white px-4 py-1.5 rounded-lg text-xs font-bold hover:bg-blue-600 transition flex items-center justify-center gap-2"
                           >
-                            Start Test
+                            {processingId === test.itemId ? <Loader2 size={14} className="animate-spin" /> : <><PlayCircle size={14} /> Send to Machine</>}
                           </button>
                         ) : (
-                          <button className="text-[#2aa7ff] text-sm hover:underline inline-flex items-center justify-center">
-                            View »
-                          </button>
+                           <Link 
+                             to={`/lab/upload/${test.itemId}`}
+                             className="text-blue-500 border border-blue-500 px-4 py-1.5 rounded-lg text-xs font-bold hover:bg-blue-50 inline-flex items-center"
+                           >
+                             Enter Results
+                           </Link>
                         )}
                       </div>
                     </div>
                   ))
                 ) : (
-                  <div className="py-8 text-center text-gray-500">
-                    No tests found matching your filters
+                  <div className="py-20 text-center text-gray-400">
+                    No collected samples are ready for processing.
                   </div>
                 )}
               </div>

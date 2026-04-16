@@ -8,6 +8,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,44 +28,50 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hms.Backend.admin.model.AdminDoctorDutyDay;
 import com.hms.Backend.admin.model.AdminDoctorDutySlot;
 import com.hms.Backend.admin.model.AdminDoctorFeeConfig;
+import com.hms.Backend.admin.model.Doctor;
 import com.hms.Backend.admin.repository.AdminDoctorFeeConfigRepository;
+import com.hms.Backend.admin.repository.DoctorRepository;
 
 @RestController
 @RequestMapping("/api/admin/doctor-duty-fee")
 public class DoctorDutyFeeController {
 
     private final AdminDoctorFeeConfigRepository configRepository;
+    private final DoctorRepository doctorRepository;
     private final ObjectMapper objectMapper;
+    private static final Logger log = LoggerFactory.getLogger(DoctorDutyFeeController.class);
 
     // Day ordering map for sorting
     private static final List<String> DAY_ORDER = Arrays.asList(
         "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"
     );
 
-    public DoctorDutyFeeController(AdminDoctorFeeConfigRepository configRepository, ObjectMapper objectMapper) {
+    public DoctorDutyFeeController(AdminDoctorFeeConfigRepository configRepository, DoctorRepository doctorRepository, ObjectMapper objectMapper) {
         this.configRepository = configRepository;
+        this.doctorRepository = doctorRepository;
         this.objectMapper = objectMapper;
     }
 
     @GetMapping("/doctors")
     public ResponseEntity<?> getDoctorGroups() {
-        if (configRepository.count() == 0) {
-            seedDefaultsInternal();
-        }
-
-        List<AdminDoctorFeeConfig> rows = configRepository.findAllByOrderBySpecializationAscDoctorNameAsc();
+        log.info("Fetching doctor groups for duty settings...");
+        // Fetch real doctors from the doctors table
+        List<Doctor> allDoctors = doctorRepository.findAll();
+        log.info("Found {} doctors in database", allDoctors.size());
 
         Map<String, List<String>> grouped = new LinkedHashMap<>();
-        for (AdminDoctorFeeConfig row : rows) {
-            grouped.computeIfAbsent(row.getSpecialization(), ignored -> new ArrayList<>()).add(row.getDoctorName());
+        // Group doctors by specialization
+        for (Doctor doc : allDoctors) {
+            String specialization = doc.getSpecialization() != null ? doc.getSpecialization() : "General";
+            grouped.computeIfAbsent(specialization, ignored -> new ArrayList<>()).add(doc.getName());
         }
 
         List<Map<String, Object>> doctorGroups = new ArrayList<>();
         for (Map.Entry<String, List<String>> entry : grouped.entrySet()) {
-            doctorGroups.add(Map.of(
-                "title", entry.getKey(),
-                "doctors", entry.getValue()
-            ));
+            Map<String, Object> groupObj = new LinkedHashMap<>();
+            groupObj.put("title", entry.getKey());
+            groupObj.put("doctors", entry.getValue());
+            doctorGroups.add(groupObj);
         }
 
         return ResponseEntity.ok(Map.of("doctorGroups", doctorGroups));
@@ -143,11 +152,7 @@ public class DoctorDutyFeeController {
 
     @PostMapping("/seed-defaults")
     public ResponseEntity<?> seedDefaults() {
-        int created = seedDefaultsInternal();
-        return ResponseEntity.ok(Map.of(
-            "message", "Doctor duty and fee default seed completed",
-            "created", created
-        ));
+        return ResponseEntity.ok(Map.of("message", "Seeding is now disabled to use real database doctors"));
     }
 
     @PostMapping("/reset-defaults")
@@ -155,12 +160,9 @@ public class DoctorDutyFeeController {
     public ResponseEntity<?> resetDefaults() {
         long removed = configRepository.count();
         configRepository.deleteAllInBatch();
-        int created = seedDefaultsInternal();
-
         return ResponseEntity.ok(Map.of(
-            "message", "Doctor duty and fee data reset to defaults",
-            "removed", removed,
-            "created", created
+            "message", "Doctor configs reset (real doctor list remains)",
+            "removed", removed
         ));
     }
 
@@ -188,30 +190,7 @@ public class DoctorDutyFeeController {
         return ResponseEntity.noContent().build();
     }
 
-    private int seedDefaultsInternal() {
-        int created = 0;
-        for (DoctorGroupSeed group : defaultDoctorGroups()) {
-            for (String doctorName : group.doctors()) {
-                if (configRepository.existsByDoctorNameIgnoreCaseAndSpecializationIgnoreCase(doctorName, group.title())) {
-                    continue;
-                }
-
-                AdminDoctorFeeConfig config = new AdminDoctorFeeConfig();
-                config.setDoctorName(doctorName);
-                config.setSpecialization(group.title());
-                config.setConsultationFee(new BigDecimal("2000.00"));
-                config.setFollowUpFee(new BigDecimal("1500.00"));
-                config.setEmergencyFee(new BigDecimal("5000.00"));
-                
-                // Construct default objects
-                applyScheduleJson(config, objectMapper.valueToTree(defaultSchedule()));
-                
-                configRepository.save(config);
-                created++;
-            }
-        }
-        return created;
-    }
+    // Internal seeding removed to favor real database doctors
 
     // Helper to map JSON Array into Entities
     private void applyScheduleJson(AdminDoctorFeeConfig config, JsonNode scheduleArray) {
@@ -326,15 +305,7 @@ public class DoctorDutyFeeController {
         return Map.of("from", from, "to", to);
     }
 
-    private List<DoctorGroupSeed> defaultDoctorGroups() {
-        return Arrays.asList(
-            new DoctorGroupSeed("OPD", Arrays.asList("DR.T.PERANANTHARAJAH", "DR.S.SIVANSUTHAN", "DR.S.GHETHEESWARAN")),
-            new DoctorGroupSeed("Dermatologist", Arrays.asList("DR.I.KAVITHA", "DR.S.THANUYA", "DR.S.SATHIYAREKA")),
-            new DoctorGroupSeed("Neurologist", Arrays.asList("DR.M.ARAVINTHAN", "DR.S.SIVANSUTHAN", "DR.A.NARANI")),
-            new DoctorGroupSeed("ENT Specialist", Arrays.asList("DR.T.PERANANTHARAJAH", "DR.S.SIVANSUTHAN", "DR.S.GHETHEESWARAN")),
-            new DoctorGroupSeed("Cardiologist", Arrays.asList("Prof.T.KUMANAN", "DR.R.GAJANTHAN"))
-        );
-    }
+    // Default seeds removed
 
     public static class DoctorDutyFeeUpsertRequest {
         private BigDecimal consultationFee;

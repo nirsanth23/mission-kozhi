@@ -414,11 +414,11 @@ export default function DutySchedule() {
                                 });
                                 setIsDoctorDropdownOpen(false);
                               }}
-                              className={`block w-full text-left text-[15px] uppercase cursor-pointer ${
+                              className={`block w-full text-left text-[15px] uppercase cursor-pointer transition-colors ${
                                 selectedDoctor.name === doctor &&
                                 selectedDoctor.specialization === group.title
-                                  ? "font-semibold text-[#1f2937]"
-                                  : "text-[#2f343b]"
+                                  ? "font-bold text-[#53B4E4]"
+                                  : "text-[#2f343b] hover:text-[#53B4E4]"
                               }`}
                             >
                               {doctor}

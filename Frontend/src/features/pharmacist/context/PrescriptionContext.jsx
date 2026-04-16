@@ -64,14 +64,29 @@ export function PrescriptionProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  const getAuthHeader = () => {
+    try {
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+      return session?.token ? { Authorization: `Bearer ${session.token}` } : null;
+    } catch (e) {
+      return null;
+    }
+  };
+
   useEffect(() => {
     async function fetchAll() {
+      const header = getAuthHeader();
+      if (!header) {
+        setLoading(false);
+        return;
+      }
+
       try {
         setLoading(true);
 
         const [pendingRes, finishedRes] = await Promise.all([
-          fetch(`${API}/pharmacist/prescriptions/pending`),
-          fetch(`${API}/pharmacist/prescriptions/finished`),
+          fetch(`${API}/pharmacist/prescriptions/pending`, { headers: header }),
+          fetch(`${API}/pharmacist/prescriptions/finished`, { headers: header }),
         ]);
 
         const pendingData = await pendingRes.json();
@@ -98,6 +113,7 @@ export function PrescriptionProvider({ children }) {
     if (!found) return;
 
     try {
+      const header = getAuthHeader();
       await fetch(`${API}/pharmacist/prescriptions/${found.dbId}/status`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },

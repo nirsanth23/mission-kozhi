@@ -1,9 +1,28 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { NavLink } from "react-router-dom";
 import { Home, ClipboardList, Droplet, TestTube, FileText, Package } from "lucide-react";
+import { getLabProfile } from "../services/labService";
 
 const Sidebar = () => {
-  const currentDate = new Date(2025, 11, 3); // December 3, 2025
+  const [profile, setProfile] = useState({
+    name: "Loading...",
+    assignedLab: "Loading...",
+    profilePic: null
+  });
+
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const data = await getLabProfile();
+        setProfile(data);
+      } catch (error) {
+        console.error("Error fetching lab tech profile:", error);
+      }
+    };
+    fetchProfile();
+  }, []);
+
+  const currentDate = new Date();
   const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const dayName = dayNames[currentDate.getDay()];
@@ -30,14 +49,14 @@ const Sidebar = () => {
         <div className="flex flex-col items-center">
           <div className="mb-3 h-30 w-30 overflow-hidden rounded-full">
             <img
-              src="https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop"
-              alt="Nirukshith Premkumar"
+              src={profile.profilePic || "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop"}
+              alt={profile.name}
               className="h-full w-full object-cover"
             />
           </div>
 
-          <h3 className="text-base font-semibold text-gray-900">Nirukshith Premkumar</h3>
-          <p className="text-sm text-gray-600">Pathology Lab</p>
+          <h3 className="text-base font-semibold text-gray-900">{profile.name}</h3>
+          <p className="text-sm text-gray-600">{profile.assignedLab}</p>
         </div>
 
         <div className="mt-4 border-y border-[#333333] pb-4 pt-4 text-left">

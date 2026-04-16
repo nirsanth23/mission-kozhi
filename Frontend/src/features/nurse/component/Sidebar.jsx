@@ -12,8 +12,10 @@ import {
   Settings,
 } from "lucide-react";
 import { NavLink } from "react-router-dom";
+import { useNurseProfile } from "../context/NurseProfileContext";
 
 const Sidebar = () => {
+  const { profile, loading } = useNurseProfile();
   const dayName = "Monday";
   const day = "03";
   const month = "Dec";
@@ -37,15 +39,23 @@ const Sidebar = () => {
       {/* Profile Section */}
       <div className="p-6">
         <div className="flex flex-col items-center">
-          <div className="w-30 h-30 rounded-full overflow-hidden mb-3">
-            <img
-              src="https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=200&h=200&fit=crop"
-              alt="Profile"
-              className="w-full h-full object-cover"
-            />
+          <div className="w-30 h-30 rounded-full overflow-hidden mb-3 bg-gray-200">
+            {profile.imageUrl ? (
+              <img
+                src={profile.imageUrl}
+                alt="Profile"
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-gray-500 font-bold text-xl uppercase">
+                {profile.name?.charAt(0) || "N"}
+              </div>
+            )}
           </div>
 
-          <h3 className="text-base font-semibold text-gray-900">Nirukshith Premkumar</h3>
+          <h3 className="text-base font-semibold text-gray-900">
+            {loading ? "Loading..." : profile.name}
+          </h3>
         </div>
 
         <div className="mt-4 pt-4 pb-4 border-t border-b border-[#333333] text-left">

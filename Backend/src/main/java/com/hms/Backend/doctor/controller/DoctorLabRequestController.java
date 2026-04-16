@@ -1,39 +1,34 @@
 package com.hms.Backend.doctor.controller;
 
-import java.util.List;
-
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
-import com.hms.Backend.doctor.dto.DoctorLabRequestCreateRequestDto;
-import com.hms.Backend.doctor.dto.DoctorLabRequestDto;
-import com.hms.Backend.doctor.dto.DoctorLabTestDto;
+import com.hms.Backend.doctor.dto.CreateLabRequestDto;
+import com.hms.Backend.doctor.dto.LabRequestResponseDto;
 import com.hms.Backend.doctor.service.DoctorLabRequestService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/doctor/lab-requests")
-@ConditionalOnProperty(name = "doctor.api.enabled", havingValue = "true", matchIfMissing = true)
+@RequiredArgsConstructor
 public class DoctorLabRequestController {
 
-    private final DoctorLabRequestService doctorLabRequestService;
-
-    public DoctorLabRequestController(DoctorLabRequestService doctorLabRequestService) {
-        this.doctorLabRequestService = doctorLabRequestService;
-    }
-
-    @GetMapping("/tests")
-    public List<DoctorLabTestDto> getLabTests(@RequestParam(required = false) String query) {
-        return doctorLabRequestService.getLabTests(query);
-    }
+    private final DoctorLabRequestService requestService;
 
     @PostMapping
-    public DoctorLabRequestDto createLabRequest(@RequestBody DoctorLabRequestCreateRequestDto payload) {
-        return doctorLabRequestService.createLabRequest(payload);
+    public ResponseEntity<LabRequestResponseDto> createLabRequest(@Valid @RequestBody CreateLabRequestDto dto) {
+        return ResponseEntity.ok(requestService.createLabRequest(dto));
+    }
+
+    @GetMapping
+    public ResponseEntity<List<LabRequestResponseDto>> getDoctorRequests() {
+        return ResponseEntity.ok(requestService.getDoctorRequests());
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<LabRequestResponseDto> getRequestById(@PathVariable Long id) {
+        return ResponseEntity.ok(requestService.getRequestById(id));
     }
 }
-

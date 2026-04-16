@@ -66,6 +66,15 @@ export default function LabRoutes() {
 				}
 			/>
 
+			<Route
+				path="/lab/upload/:itemId"
+				element={
+					<RequireAuth>
+						<UploadReport />
+					</RequireAuth>
+				}
+			/>
+
 			{/* placeholder inventory route (keeps parity with Sidebar) */}
 			<Route
 				path="/lab/inventory"

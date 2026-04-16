@@ -16,4 +16,6 @@ public interface LabTechnicianRepository extends JpaRepository<LabTechnician, Lo
   boolean existsByNic(String nic);
 
   boolean existsByPhone(String phone);
+
+  java.util.Optional<LabTechnician> findByLabTechId(String labTechId);
 }

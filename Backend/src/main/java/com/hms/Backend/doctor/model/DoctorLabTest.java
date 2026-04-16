@@ -1,18 +1,17 @@
 package com.hms.Backend.doctor.model;
 
+import com.hms.Backend.lab.model.enums.LabCategory;
+import com.hms.Backend.lab.model.enums.ResultType;
+import com.hms.Backend.lab.model.enums.SampleType;
+import jakarta.persistence.*;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 import java.time.LocalDateTime;
-
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.PreUpdate;
-import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "doctor_lab_tests")
+@Data
+@NoArgsConstructor
 public class DoctorLabTest {
 
     @Id
@@ -25,6 +24,18 @@ public class DoctorLabTest {
     @Column(nullable = false, length = 180)
     private String testName;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lab_category", nullable = false)
+    private LabCategory labCategory;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "sample_type", nullable = false)
+    private SampleType sampleType;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "result_type", nullable = false)
+    private ResultType resultType;
+
     @Column(nullable = false)
     private Boolean active = true;
 
@@ -33,57 +44,6 @@ public class DoctorLabTest {
 
     @Column(nullable = false)
     private LocalDateTime updatedAt;
-
-    public DoctorLabTest() {
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getTestCode() {
-        return testCode;
-    }
-
-    public void setTestCode(String testCode) {
-        this.testCode = testCode;
-    }
-
-    public String getTestName() {
-        return testName;
-    }
-
-    public void setTestName(String testName) {
-        this.testName = testName;
-    }
-
-    public Boolean getActive() {
-        return active;
-    }
-
-    public void setActive(Boolean active) {
-        this.active = active;
-    }
-
-    public LocalDateTime getCreatedAt() {
-        return createdAt;
-    }
-
-    public void setCreatedAt(LocalDateTime createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    public LocalDateTime getUpdatedAt() {
-        return updatedAt;
-    }
-
-    public void setUpdatedAt(LocalDateTime updatedAt) {
-        this.updatedAt = updatedAt;
-    }
 
     @PrePersist
     public void onCreate() {

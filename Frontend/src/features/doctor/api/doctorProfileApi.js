@@ -21,11 +21,22 @@ const isRetryableApiError = (error) => {
   return status === 404 || (status >= 500 && status <= 599);
 };
 
+const getAuthHeader = () => {
+  try {
+    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+    return session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+  } catch (e) {
+    return {};
+  }
+};
+
 const requestDoctorApi = async (requestFn) => {
   let lastError;
+  const headers = getAuthHeader();
+  
   for (const baseUrl of API_BASE_CANDIDATES) {
     try {
-      return await requestFn(baseUrl);
+      return await requestFn(baseUrl, headers);
     } catch (error) {
       lastError = error;
       if (!isRetryableApiError(error)) {
@@ -38,7 +49,8 @@ const requestDoctorApi = async (requestFn) => {
 
 // Get current doctor's profile
 export const getDoctorProfile = async () => {
-  const response = await requestDoctorApi((base) => axios.get(buildUrl(base, PROFILE_PATH), {
+  const response = await requestDoctorApi((base, headers) => axios.get(buildUrl(base, PROFILE_PATH), {
+    headers: { ...headers },
     timeout: 5000
   }));
   return response.data;
@@ -46,7 +58,8 @@ export const getDoctorProfile = async () => {
 
 // Update doctor's profile (name, phone, email, etc.)
 export const updateDoctorProfile = async (payload) => {
-  const response = await requestDoctorApi((base) => axios.put(buildUrl(base, PROFILE_PATH), payload, {
+  const response = await requestDoctorApi((base, headers) => axios.put(buildUrl(base, PROFILE_PATH), payload, {
+    headers: { ...headers },
     timeout: 5000
   }));
   return response.data;

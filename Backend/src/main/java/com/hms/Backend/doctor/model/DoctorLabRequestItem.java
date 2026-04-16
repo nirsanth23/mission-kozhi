@@ -1,17 +1,14 @@
 package com.hms.Backend.doctor.model;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "doctor_lab_request_items")
+@Data
+@NoArgsConstructor
 public class DoctorLabRequestItem {
 
     @Id
@@ -28,71 +25,36 @@ public class DoctorLabRequestItem {
     @Column(nullable = false, length = 180)
     private String testName;
 
-    @Column(nullable = false, length = 80)
-    private String requestedBefore;
-
-    @Column(nullable = false, length = 500)
-    private String specification;
+    @Column(nullable = false)
+    private String status; // SENT_TO_LAB, IN_PROGRESS, SAMPLE_COLLECTED, PROCESSING, COMPLETED
 
     @Column(nullable = false)
     private Boolean emergency = false;
 
-    public DoctorLabRequestItem() {
-    }
+    @Column(name = "requested_before", length = 80)
+    private String requestedBefore;
 
-    public Long getId() {
-        return id;
-    }
+    @Column(name = "specification", length = 500)
+    private String specification;
 
-    public void setId(Long id) {
-        this.id = id;
-    }
+    @Column(name = "assigned_to", length = 60)
+    private String assignedTo;
 
-    public DoctorLabRequest getRequest() {
-        return request;
-    }
+    @Column(name = "started_at")
+    private LocalDateTime startedAt;
 
-    public void setRequest(DoctorLabRequest request) {
-        this.request = request;
-    }
+    @Column(name = "completed_at")
+    private LocalDateTime completedAt;
 
-    public String getTestCode() {
-        return testCode;
-    }
+    @Column(length = 2000)
+    private String resultValue;
 
-    public void setTestCode(String testCode) {
-        this.testCode = testCode;
-    }
+    @Column(length = 40)
+    private String resultType;
 
-    public String getTestName() {
-        return testName;
-    }
+    @Column(unique = true, length = 120)
+    private String barcode;
 
-    public void setTestName(String testName) {
-        this.testName = testName;
-    }
-
-    public String getRequestedBefore() {
-        return requestedBefore;
-    }
-
-    public void setRequestedBefore(String requestedBefore) {
-        this.requestedBefore = requestedBefore;
-    }
-
-    public String getSpecification() {
-        return specification;
-    }
-
-    public void setSpecification(String specification) {
-        this.specification = specification;
-    }
-
-    public Boolean getEmergency() {
-        return emergency;
-    }
-
-    public void setEmergency(Boolean emergency) {
-        this.emergency = emergency;
-    }
+    @Column(length = 40)
+    private String sampleStatus; 
 }

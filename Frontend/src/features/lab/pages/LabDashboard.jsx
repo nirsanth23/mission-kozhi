@@ -1,31 +1,42 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
+import { getLabRequests, getLabDashboardStats } from '../services/labService';
 
 function LabDashboard() {
   const [calendarMonth, setCalendarMonth] = useState(new Date(2025, 3, 1)); // April 2025
+  const [testData, setTestData] = useState([]);
+  const [stats, setStats] = useState([
+    { label: 'Pending Tests', value: '0' },
+    { label: 'My In Progress', value: '0' },
+    { label: 'My Samples', value: '0' },
+    { label: 'My Completed', value: '0' },
+  ]);
+  const [loading, setLoading] = useState(true);
 
-  // Sample test data
-  const testData = [
-    { id: 'HMS01', test: 'Bio', doctor: 'Sundar', priority: 'medium', status: 'In Progress' },
-    { id: 'HMS02', test: 'Urine Test', doctor: 'Jegan', priority: 'medium', status: 'Pending' },
-    { id: 'HMS03', test: 'Bio Chemistry', doctor: 'Francis', priority: 'medium', status: 'Completed' },
-    { id: 'HMS04', test: 'Hormone Test', doctor: 'George', priority: 'medium', status: 'Pending' },
-    { id: 'HMS05', test: 'Hormone Test', doctor: 'Davidson', priority: 'high', status: 'Pending' },
-    { id: 'HMS06', test: 'Urine Test', doctor: 'Ezhil', priority: 'medium', status: 'Pending' },
-    { id: 'HMS07', test: 'Hematology', doctor: 'Praveen', priority: 'high', status: 'Pending' },
-    { id: 'HMS08', test: 'Bio Chemistry', doctor: 'Balu', priority: 'medium', status: 'In Progress' },
-    { id: 'HMS02', test: 'Hematology', doctor: 'Jegan', priority: 'medium', status: 'Pending' },
-    { id: 'HMS03', test: 'Urine Test', doctor: 'Francis', priority: 'medium', status: 'In Progress' },
-  ];
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const queue = await getLabRequests();
+        setTestData(queue);
 
-  const stats = [
-    { label: 'Pending Tests', value: '5' },
-    { label: 'Urgent Tests', value: '1' },
-    { label: 'In Progress', value: '3' },
-    { label: 'Completed', value: '10' },
-  ];
+        const backendStats = await getLabDashboardStats();
+        setStats([
+          { label: 'Pending Tests', value: backendStats.pendingTests || '0' },
+          { label: 'My In Progress', value: backendStats.myInProgress || '0' },
+          { label: 'My Samples', value: backendStats.mySampleCollected || '0' },
+          { label: 'My Completed', value: backendStats.myCompleted || '0' },
+        ]);
+      } catch (error) {
+        console.error("Error fetching lab dashboard data:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
 
   const getPriorityColor = (priority) => {
     return priority === 'high' ? 'bg-red-500' : 'bg-blue-500';
@@ -33,12 +44,14 @@ function LabDashboard() {
 
   const getStatusStyle = (status) => {
     switch (status) {
-      case 'In Progress':
+      case 'IN_PROGRESS':
         return 'bg-orange-500 text-white';
-      case 'Completed':
+      case 'COMPLETED':
         return 'bg-green-500 text-white';
-      case 'Pending':
+      case 'SENT_TO_LAB':
         return 'bg-gray-300 text-gray-700';
+      case 'SAMPLE_COLLECTED':
+        return 'bg-blue-600 text-white';
       default:
         return 'bg-gray-200 text-gray-700';
     }
@@ -135,7 +148,7 @@ function LabDashboard() {
             {/* Test Queue Table */}
             <div className="col-span-12 mt-1">
               <h2 className="mb-3 text-base font-bold text-gray-800">
-                Test Queue - Today
+                Work Queue Summary
               </h2>
               <div className="px-4 py-3 rounded-xl bg-white shadow-[0_8px_20px_rgba(0,0,0,0.08)] overflow-hidden">
                 {/* Header */}
@@ -144,7 +157,7 @@ function LabDashboard() {
                     <div>Patient ID</div>
                     <div>Test</div>
                     <div>Doctor</div>
-                    <div>Priority</div>
+                    <div>Availability</div>
                     <div>Status</div>
                     <div>Action</div>
                   </div>
@@ -152,33 +165,45 @@ function LabDashboard() {
 
                 {/* Rows (scroll) */}
                 <div className="px-6 py-2 max-h-[260px] overflow-y-auto">
-                  {testData.map((test, idx) => (
-                    <div
-                      key={`${test.id}-${idx}`}
-                      className="grid grid-cols-[140px_1fr_1.2fr_100px_140px_140px] items-center py-4 text-sm text-gray-700 border-b border-gray-100 last:border-b-0 text-center"
-                    >
-                      <div>{test.id}</div>
-                      <div>{test.test}</div>
-                      <div>{test.doctor}</div>
-                      <div className="flex items-center justify-center">
-                        <div className={`w-3 h-3 rounded-full ${getPriorityColor(test.priority)}`}></div>
+                  {loading ? (
+                    <div className="py-10 text-center text-gray-500">Loading data...</div>
+                  ) : testData.length === 0 ? (
+                    <div className="py-10 text-center text-gray-500">No tests in your lab queue.</div>
+                  ) : (
+                    testData.map((test, idx) => (
+                      <div
+                        key={`${test.itemId}-${idx}`}
+                        className="grid grid-cols-[140px_1fr_1.2fr_100px_140px_140px] items-center py-4 text-sm text-gray-700 border-b border-gray-100 last:border-b-0 text-center"
+                      >
+                        <div className="font-medium text-gray-900">{test.patientId || "P-N/A"}</div>
+                        <div>{test.testName}</div>
+                        <div>{test.doctorName}</div>
+                        <div className="flex items-center justify-center">
+                          {test.available ? (
+                            <span className="text-green-500 font-bold text-xs uppercase">Available</span>
+                          ) : (
+                            <span className="text-blue-500 text-xs italic">
+                              Locked by: {test.assignedToName || "Technician"}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex justify-center">
+                          <span
+                            className={`inline-flex items-center justify-center min-w-[120px] h-8 rounded-full text-xs font-medium ${getStatusStyle(
+                              test.status
+                            )}`}
+                          >
+                            {test.status.replace(/_/g, " ")}
+                          </span>
+                        </div>
+                        <div className="flex justify-center">
+                          <button className="text-[#2aa7ff] text-sm hover:underline inline-flex items-center justify-center">
+                            Manage Order »
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex justify-center">
-                        <span
-                          className={`inline-flex items-center justify-center min-w-[120px] h-8 rounded-full text-xs font-medium ${getStatusStyle(
-                            test.status
-                          )}`}
-                        >
-                          {test.status}
-                        </span>
-                      </div>
-                      <div className="flex justify-center">
-                        <button className="text-[#2aa7ff] text-sm hover:underline inline-flex items-center justify-center">
-                          View Full Detail »
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               </div>
             </div>

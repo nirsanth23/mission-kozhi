@@ -13,7 +13,7 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
 @Entity
-@Table(name = "patient_details", schema = "infera")
+@Table(name = "patient_details")
 public class DoctorPatient {
 
     @Id

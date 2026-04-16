@@ -1,217 +1,120 @@
 package com.hms.Backend.doctor.service;
 
-import static org.springframework.http.HttpStatus.BAD_REQUEST;
-
-import java.util.ArrayList;
-import java.util.List;
-
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import com.hms.Backend.doctor.dto.CreateLabRequestDto;
+import com.hms.Backend.doctor.dto.LabRequestItemResponseDto;
+import com.hms.Backend.doctor.dto.LabRequestResponseDto;
+import com.hms.Backend.doctor.model.DoctorLabRequest;
+import com.hms.Backend.doctor.model.DoctorLabRequestItem;
+import com.hms.Backend.doctor.model.DoctorLabTest;
+import com.hms.Backend.doctor.repository.DoctorLabRequestItemRepository;
+import com.hms.Backend.doctor.repository.DoctorLabRequestRepository;
+import com.hms.Backend.doctor.repository.DoctorLabTestRepository;
+import com.hms.Backend.login.model.User;
+import com.hms.Backend.login.repository.UserRepository;
+import com.hms.Backend.receptionist.model.PatientRegistration;
+import com.hms.Backend.receptionist.repository.PatientRegistrationRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.hms.Backend.doctor.dto.DoctorLabRequestCreateRequestDto;
-import com.hms.Backend.doctor.dto.DoctorLabRequestDto;
-import com.hms.Backend.doctor.dto.DoctorLabRequestItemDto;
-import com.hms.Backend.doctor.dto.DoctorLabRequestItemRequestDto;
-import com.hms.Backend.doctor.dto.DoctorLabTestDto;
-import com.hms.Backend.doctor.model.DoctorLabRequest;
-import com.hms.Backend.doctor.model.DoctorLabRequestItem;
-import com.hms.Backend.doctor.model.DoctorLabTest;
-import com.hms.Backend.doctor.repository.DoctorLabRequestRepository;
-import com.hms.Backend.doctor.repository.DoctorLabTestRepository;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
-@ConditionalOnProperty(name = "doctor.api.enabled", havingValue = "true", matchIfMissing = true)
+@RequiredArgsConstructor
 public class DoctorLabRequestService {
 
-    private final DoctorLabTestRepository doctorLabTestRepository;
-    private final DoctorLabRequestRepository doctorLabRequestRepository;
-
-    public DoctorLabRequestService(
-        DoctorLabTestRepository doctorLabTestRepository,
-        DoctorLabRequestRepository doctorLabRequestRepository
-    ) {
-        this.doctorLabTestRepository = doctorLabTestRepository;
-        this.doctorLabRequestRepository = doctorLabRequestRepository;
-    }
+    private final DoctorLabRequestRepository requestRepository;
+    private final DoctorLabRequestItemRepository itemRepository;
+    private final DoctorLabTestRepository testRepository;
+    private final UserRepository userRepository;
+    private final PatientRegistrationRepository patientRepository;
 
     @Transactional
-    public List<DoctorLabTestDto> getLabTests(String query) {
-        seedLabTestsIfEmpty();
+    public LabRequestResponseDto createLabRequest(CreateLabRequestDto dto) {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        User doctor = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Doctor not found"));
 
-        List<DoctorLabTest> tests;
-        if (query == null || query.isBlank()) {
-            tests = doctorLabTestRepository.findByActiveTrueOrderByTestCodeAsc();
-        } else {
-            String normalizedQuery = query.trim();
-            tests = doctorLabTestRepository
-                .findByActiveTrueAndTestCodeContainingIgnoreCaseOrActiveTrueAndTestNameContainingIgnoreCaseOrderByTestCodeAsc(
-                    normalizedQuery,
-                    normalizedQuery
-                );
-        }
-
-        return tests.stream().map(this::toLabTestDto).toList();
-    }
-
-    @Transactional
-    public DoctorLabRequestDto createLabRequest(DoctorLabRequestCreateRequestDto payload) {
-        validateCreatePayload(payload);
-
-        String clientRequestId = payload.getClientRequestId().trim();
-        DoctorLabRequest existingRequest = doctorLabRequestRepository
-            .findByClientRequestId(clientRequestId)
-            .orElse(null);
-
-        if (existingRequest != null) {
-            return toLabRequestDto(existingRequest);
-        }
+        PatientRegistration patient = patientRepository.findByPatientId(dto.getPatientId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Patient registration not found for ID: " + dto.getPatientId()));
 
         DoctorLabRequest request = new DoctorLabRequest();
-        request.setClientRequestId(clientRequestId);
-        request.setDoctorCode(payload.getDoctorCode().trim());
-        request.setDoctorName(payload.getDoctorName().trim());
-        request.setPatientCode(payload.getPatientCode().trim());
-        request.setPatientName(payload.getPatientName().trim());
-        request.setNotes(trimToNull(payload.getNotes()));
+        request.setDoctorCode(doctor.getUsername()); // Using username as doctorCode
+        request.setDoctorName(doctor.getFullName());
+        request.setPatientCode(patient.getPatientId());
+        request.setPatientName(patient.getName());
+        request.setNotes(dto.getNotes());
+        request.setClientRequestId(dto.getClientRequestId());
         request.setStatus("SENT_TO_LAB");
+        request.setSentToLabAt(LocalDateTime.now());
+        request.setUpdatedAt(LocalDateTime.now());
 
-        List<DoctorLabRequestItem> items = new ArrayList<>();
-        for (DoctorLabRequestItemRequestDto itemRequest : payload.getItems()) {
+        // Assuming dto.getTestIds() is now a list of testCodes or we look them up
+        // If the DTO still has testIds, we fetch by ID then use the Code
+        for (Long testId : dto.getTestIds()) {
+            DoctorLabTest test = testRepository.findById(testId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Test not found: " + testId));
+
             DoctorLabRequestItem item = new DoctorLabRequestItem();
-            item.setTestCode(itemRequest.getTestCode().trim());
-            item.setTestName(itemRequest.getTestName().trim());
-            item.setRequestedBefore(itemRequest.getRequestedBefore().trim());
-            item.setSpecification(itemRequest.getSpecification().trim());
-            item.setEmergency(Boolean.TRUE.equals(itemRequest.getEmergency()));
-            items.add(item);
+            item.setTestCode(test.getTestCode());
+            item.setTestName(test.getTestName());
+            item.setStatus("SENT_TO_LAB");
+            request.addItem(item);
         }
-        request.setItems(items);
 
-        return toLabRequestDto(doctorLabRequestRepository.save(request));
+        DoctorLabRequest savedRequest = requestRepository.save(request);
+        return toDto(savedRequest);
     }
 
-    @Transactional(readOnly = true)
-    public List<DoctorLabRequestDto> getRequestsForLabTech(String status) {
-        if (status == null || status.isBlank()) {
-            return doctorLabRequestRepository.findAllByOrderBySentToLabAtDesc()
+    public List<LabRequestResponseDto> getDoctorRequests() {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        
+        return requestRepository.findByDoctorCodeOrderBySentToLabAtDesc(username)
                 .stream()
-                .map(this::toLabRequestDto)
-                .toList();
-        }
-
-        String normalizedStatus = status.trim().toUpperCase();
-        return doctorLabRequestRepository.findByStatusOrderBySentToLabAtDesc(normalizedStatus)
-            .stream()
-            .map(this::toLabRequestDto)
-            .toList();
+                .map(this::toDto)
+                .collect(Collectors.toList());
     }
 
-    private void validateCreatePayload(DoctorLabRequestCreateRequestDto payload) {
-        if (payload == null) {
-            throw new ResponseStatusException(BAD_REQUEST, "Lab request payload is required");
-        }
-
-        if (payload.getClientRequestId() == null || payload.getClientRequestId().isBlank()) {
-            throw new ResponseStatusException(BAD_REQUEST, "Client request ID is required");
-        }
-
-        if (payload.getDoctorCode() == null || payload.getDoctorCode().isBlank()) {
-            throw new ResponseStatusException(BAD_REQUEST, "Doctor code is required");
-        }
-
-        if (payload.getDoctorName() == null || payload.getDoctorName().isBlank()) {
-            throw new ResponseStatusException(BAD_REQUEST, "Doctor name is required");
-        }
-
-        if (payload.getPatientCode() == null || payload.getPatientCode().isBlank()) {
-            throw new ResponseStatusException(BAD_REQUEST, "Patient code is required");
-        }
-
-        if (payload.getPatientName() == null || payload.getPatientName().isBlank()) {
-            throw new ResponseStatusException(BAD_REQUEST, "Patient name is required");
-        }
-
-        if (payload.getItems() == null || payload.getItems().isEmpty()) {
-            throw new ResponseStatusException(BAD_REQUEST, "At least one test is required");
-        }
-
-        for (DoctorLabRequestItemRequestDto item : payload.getItems()) {
-            if (item == null
-                || item.getTestCode() == null || item.getTestCode().isBlank()
-                || item.getTestName() == null || item.getTestName().isBlank()
-                || item.getRequestedBefore() == null || item.getRequestedBefore().isBlank()
-                || item.getSpecification() == null || item.getSpecification().isBlank()) {
-                throw new ResponseStatusException(BAD_REQUEST, "Each test must include code, name, requested-before and specification");
-            }
-        }
+    public LabRequestResponseDto getRequestById(Long id) {
+        DoctorLabRequest request = requestRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lab request not found"));
+        
+        return toDto(request);
     }
 
-    private String trimToNull(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        return value.trim();
-    }
-
-    private DoctorLabTestDto toLabTestDto(DoctorLabTest test) {
-        DoctorLabTestDto dto = new DoctorLabTestDto();
-        dto.setId(test.getId());
-        dto.setCode(test.getTestCode());
-        dto.setName(test.getTestName());
-        return dto;
-    }
-
-    private DoctorLabRequestDto toLabRequestDto(DoctorLabRequest request) {
-        DoctorLabRequestDto dto = new DoctorLabRequestDto();
+    private LabRequestResponseDto toDto(DoctorLabRequest request) {
+        LabRequestResponseDto dto = new LabRequestResponseDto();
         dto.setId(request.getId());
-        dto.setDoctorCode(request.getDoctorCode());
-        dto.setDoctorName(request.getDoctorName());
-        dto.setPatientCode(request.getPatientCode());
-        dto.setPatientName(request.getPatientName());
+        dto.setPatientId(request.getPatientCode());
+        // Handling potential Long vs String ID mapping for frontend DTO compatibility
         dto.setStatus(request.getStatus());
-        dto.setSentToLabAt(request.getSentToLabAt());
-        dto.setUpdatedAt(request.getUpdatedAt());
-        dto.setClientRequestId(request.getClientRequestId());
         dto.setNotes(request.getNotes());
-        dto.setItems(
-            request.getItems().stream().map(item -> {
-                DoctorLabRequestItemDto itemDto = new DoctorLabRequestItemDto();
-                itemDto.setId(item.getId());
-                itemDto.setTestCode(item.getTestCode());
-                itemDto.setTestName(item.getTestName());
-                itemDto.setRequestedBefore(item.getRequestedBefore());
-                itemDto.setSpecification(item.getSpecification());
-                itemDto.setEmergency(item.getEmergency());
-                return itemDto;
-            }).toList()
-        );
+        dto.setCreatedAt(request.getSentToLabAt());
+        dto.setItemCount(request.getItems().size());
+        dto.setPatientName(request.getPatientName());
+        dto.setDoctorName(request.getDoctorName());
+
+        dto.setItems(request.getItems().stream().map(this::toItemDto).collect(Collectors.toList()));
+        
         return dto;
     }
 
-    private void seedLabTestsIfEmpty() {
-        if (doctorLabTestRepository.count() > 0) {
-            return;
-        }
+    private LabRequestItemResponseDto toItemDto(DoctorLabRequestItem item) {
+        LabRequestItemResponseDto dto = new LabRequestItemResponseDto();
+        dto.setId(item.getId());
+        dto.setTestCode(item.getTestCode());
+        dto.setTestName(item.getTestName());
+        dto.setStatus(item.getStatus());
+        dto.setAssignedTo(item.getAssignedTo());
+        dto.setStartedAt(item.getStartedAt());
+        dto.setCompletedAt(item.getCompletedAt());
+        dto.setResultValue(item.getResultValue());
 
-        saveLabTestIfMissing("T01", "Complete Blood Count (CBC)");
-        saveLabTestIfMissing("T02", "Lipid Profile");
-        saveLabTestIfMissing("T03", "Liver Function Test (LFT)");
-        saveLabTestIfMissing("T04", "Renal Function Test (RFT)");
-        saveLabTestIfMissing("T05", "Thyroid Function Test (TFT)");
-        saveLabTestIfMissing("T06", "X-Ray");
-    }
-
-    private void saveLabTestIfMissing(String code, String name) {
-        if (doctorLabTestRepository.existsByTestCodeIgnoreCase(code)) {
-            return;
-        }
-
-        DoctorLabTest test = new DoctorLabTest();
-        test.setTestCode(code);
-        test.setTestName(name);
-        test.setActive(true);
-        doctorLabTestRepository.save(test);
+        return dto;
     }
 }

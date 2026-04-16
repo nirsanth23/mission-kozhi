@@ -218,6 +218,8 @@ export default function Topbar() {
             onClick={handleLogout}
           >
             <LogOut size={18} />
+
+
             <span className="text-sm font-semibold">Logout</span>
           </PharmacistButton>
         </div>

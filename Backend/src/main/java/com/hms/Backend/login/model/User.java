@@ -26,4 +26,10 @@ public class User {
 
     @Column(nullable = false)
     private boolean enabled = true;
+
+    @Column(nullable = true)
+    private Boolean firstLogin = true;
+
+    @Column(name = "last_login_at")
+    private java.time.LocalDateTime lastLoginAt;
 }
