@@ -108,15 +108,37 @@ export default function NewAppointment() {
       if (selectedDoctorObj && form.appointmentDate) {
         try {
           const dayName = new Intl.DateTimeFormat('en-US', { weekday: 'long' }).format(new Date(form.appointmentDate));
-          const response = await fetch(`http://localhost:8080/api/admin/doctor-duty-fee/config?doctorName=${encodeURIComponent(form.doctorName)}&specialization=${encodeURIComponent(selectedDoctorObj.specialization || "General")}`);
-          if (response.ok) {
-            const data = await response.json();
-            const dayConfig = data.schedule.find(d => d.day === dayName);
-            if (dayConfig && dayConfig.slots) {
-              setAvailableSlots(dayConfig.slots.map(s => `${s.from} - ${s.to}`));
-            } else {
-              setAvailableSlots([]);
-            }
+          const encodedDoctor = encodeURIComponent(form.doctorName);
+          const encodedSpecialization = encodeURIComponent(selectedDoctorObj.specialization || "General");
+          
+          const [configRes, overrideRes] = await Promise.all([
+             fetch(`http://localhost:8080/api/admin/doctor-duty-fee/config?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}`),
+             fetch(`http://localhost:8080/api/admin/doctor-duty-fee/overrides?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}&startDate=${form.appointmentDate}&endDate=${form.appointmentDate}`)
+          ]);
+
+          if (configRes.ok && overrideRes.ok) {
+             const data = await configRes.json();
+             const overridesData = await overrideRes.json();
+             
+             // Map overrides by slot time
+             const overridesMap = {};
+             overridesData.forEach(o => {
+                overridesMap[`${o.startTime}_${o.endTime}`] = o.isOff;
+             });
+
+             const dayConfig = data.schedule.find(d => d.day === dayName);
+             if (dayConfig && dayConfig.active && !dayConfig.offDuty && dayConfig.slots) {
+                const activeSlots = dayConfig.slots.filter(s => {
+                   const key = `${s.from}_${s.to}`;
+                   const isSlotOff = overridesMap[key] !== undefined ? overridesMap[key] : (s.active === false);
+                   return !isSlotOff;
+                });
+                setAvailableSlots(activeSlots.map(s => `${s.from} - ${s.to}`));
+             } else {
+                setAvailableSlots([]);
+             }
+          } else {
+            setAvailableSlots([]);
           }
         } catch (err) {
           console.error("Failed to fetch duty config:", err);

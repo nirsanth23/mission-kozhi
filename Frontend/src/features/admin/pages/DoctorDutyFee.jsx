@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, Plus, X, Pencil, Trash } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronLeft, Plus, X, Pencil, Trash } from "lucide-react";
 import { Link } from "react-router-dom";
 import Swal from "sweetalert2";
 
@@ -24,6 +24,7 @@ export default function DutySchedule() {
   const [schedule, setSchedule] = useState([]);
   const [savedFees, setSavedFees] = useState(EMPTY_FEES);
   const [draftFees, setDraftFees] = useState(EMPTY_FEES);
+  const [overrides, setOverrides] = useState({});
   const [isDoctorGroupsLoading, setIsDoctorGroupsLoading] = useState(true);
   const [isConfigLoading, setIsConfigLoading] = useState(true);
   const [addSlotModal, setAddSlotModal] = useState(null);
@@ -32,6 +33,83 @@ export default function DutySchedule() {
   const [newSlotMaxSlots, setNewSlotMaxSlots] = useState("");
   const doctorDropdownRef = useRef(null);
   const skipNextScheduleSyncRef = useRef(true);
+
+  const [currentWeekStart, setCurrentWeekStart] = useState(() => {
+    const today = new Date();
+    const day = today.getDay();
+    const diff = today.getDate() - day + (day === 0 ? -6 : 1);
+    const monday = new Date(today);
+    monday.setDate(diff);
+    monday.setHours(0, 0, 0, 0);
+    return monday;
+  });
+
+  const getWeekRangeStr = (monday) => {
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    return `${monday.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+    })} - ${sunday.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    })}`;
+  };
+
+  const goToPreviousWeek = () => {
+    setCurrentWeekStart((prev) => {
+      const next = new Date(prev);
+      next.setDate(prev.getDate() - 7);
+      return next;
+    });
+  };
+
+  const goToNextWeek = () => {
+    setCurrentWeekStart((prev) => {
+      const next = new Date(prev);
+      next.setDate(prev.getDate() + 7);
+      return next;
+    });
+  };
+
+  const getDateStringForDayIndex = useCallback((index) => {
+    const d = new Date(currentWeekStart);
+    d.setDate(d.getDate() + index);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }, [currentWeekStart]);
+
+  useEffect(() => {
+    if (!selectedDoctor.name || !selectedDoctor.specialization) return;
+
+    let isActive = true;
+    const loadOverrides = async () => {
+      const sDate = getDateStringForDayIndex(0);
+      const eDate = getDateStringForDayIndex(6);
+      
+      const encodedDoctor = encodeURIComponent(selectedDoctor.name);
+      const encodedSpecialization = encodeURIComponent(selectedDoctor.specialization);
+      
+      try {
+        const res = await fetch(`${DOCTOR_DUTY_FEE_API_BASE_URL}/overrides?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}&startDate=${sDate}&endDate=${eDate}`);
+        if (!isActive || !res.ok) return;
+        
+        const data = await res.json();
+        const nextOverrides = {};
+        data.forEach(o => {
+           const key = `${o.date}_${o.startTime}_${o.endTime}`;
+           nextOverrides[key] = o.isOff;
+        });
+        setOverrides(nextOverrides);
+      } catch (err) {
+        console.error("Failed to load overrides", err);
+      }
+    };
+    
+    loadOverrides();
+    
+    return () => { isActive = false; };
+  }, [selectedDoctor.name, selectedDoctor.specialization, currentWeekStart, getDateStringForDayIndex]);
 
   const formatDoctorLabel = (doctorName, specialization) =>
     doctorName && specialization
@@ -273,13 +351,47 @@ export default function DutySchedule() {
     );
   };
 
-  const handleToggleStatus = (dayIndex) => {
-    setSchedule((prev) =>
-      prev.map((item, index) => {
-        if (index !== dayIndex || item.offDuty) return item;
-        return { ...item, active: !item.active };
-      })
-    );
+  const handleToggleSlotStatus = async (dayIndex, slotIndex) => {
+    const item = schedule[dayIndex];
+    if (!item) return;
+    const slot = item.slots[slotIndex];
+    if (!slot) return;
+    
+    const dateStr = getDateStringForDayIndex(dayIndex);
+    const key = `${dateStr}_${slot.from}_${slot.to}`;
+    
+    const currentlyOff = overrides[key] !== undefined ? overrides[key] : (slot.active === false);
+    const setOff = !currentlyOff;
+
+    // Optimistic UI update
+    setOverrides(prev => ({ ...prev, [key]: setOff }));
+
+    try {
+      const params = new URLSearchParams({
+        doctorName: selectedDoctor.name,
+        specialization: selectedDoctor.specialization,
+        date: dateStr,
+        startTime: slot.from,
+        endTime: slot.to,
+        isOff: setOff
+      });
+      
+      const res = await fetch(`${DOCTOR_DUTY_FEE_API_BASE_URL}/override`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: params
+      });
+      
+      if (!res.ok) {
+        console.error("Failed to save override");
+        // Revert on failure
+        setOverrides(prev => ({ ...prev, [key]: currentlyOff }));
+      }
+    } catch (e) {
+      console.error("Network error overriding slot", e);
+      // Revert on failure
+      setOverrides(prev => ({ ...prev, [key]: currentlyOff }));
+    }
   };
 
   const handleOpenAddSlotModal = (dayIndex) => {
@@ -370,6 +482,7 @@ export default function DutySchedule() {
       from: formatTimeTo12Hour(newSlotFrom),
       to: formatTimeTo12Hour(newSlotTo),
       maxSlots: parseInt(newSlotMaxSlots, 10) || 10,
+      active: true,
     };
 
     setSchedule((prev) =>
@@ -573,15 +686,36 @@ export default function DutySchedule() {
 
         {/* Manage Duty Schedule */}
         <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-          <h3 className="px-6 pt-4 text-[16px] font-bold text-[#2a2a2a] mb-4">
-            Manage Duty Schedule
-          </h3>
+          <div className="flex justify-between items-center px-6 pt-5 mb-4">
+            <h3 className="text-[16px] font-bold text-[#2a2a2a]">
+              Manage Duty Schedule
+            </h3>
+            
+            <div className="flex items-center justify-between w-[210px] rounded-[10px] border border-[#dfe5ec] px-3 py-1.5 bg-white">
+              <button
+                type="button"
+                onClick={goToPreviousWeek}
+                className="text-[#425a75] hover:text-[#53B4E4] transition-colors cursor-pointer"
+              >
+                <ChevronLeft size={16} className="stroke-[2px]" />
+              </button>
+              <span className="text-[13px] font-semibold text-[#425a75] tracking-wide">
+                {getWeekRangeStr(currentWeekStart)}
+              </span>
+              <button
+                type="button"
+                onClick={goToNextWeek}
+                className="text-[#425a75] hover:text-[#53B4E4] transition-colors cursor-pointer"
+              >
+                <ChevronRight size={16} className="stroke-[2px]" />
+              </button>
+            </div>
+          </div>
 
           {/* Table Header */}
-          <div className="mx-6 rounded-2xl bg-[#f2f2f2] h-[34px] grid grid-cols-[105px_1fr_90px] items-center px-6 text-[13px] font-semibold text-[#666]">
+          <div className="mx-6 rounded-2xl bg-[#f2f2f2] h-[34px] grid grid-cols-[105px_1fr] items-center px-6 text-[13px] font-semibold text-[#666]">
             <div>Day</div>
             <div>Shift Time Slots</div>
-            <div className="pl-5">Status</div>
           </div>
 
           {/* Rows */}
@@ -589,7 +723,7 @@ export default function DutySchedule() {
             {schedule.map((item, dayIndex) => (
               <div
                 key={item.day}
-                className={`grid grid-cols-[105px_1fr_90px] items-center min-h-[58px] px-2 ${
+                className={`grid grid-cols-[105px_1fr] items-center min-h-[58px] px-2 ${
                   dayIndex === schedule.length - 1
                     ? ""
                     : "border-b border-gray-300"
@@ -622,44 +756,73 @@ export default function DutySchedule() {
                     </div>
                   ) : (
                     <div className="flex flex-wrap items-center gap-2.5">
-                      {item.slots.map((slot, slotIndex) => (
-                        <div
-                          key={`${item.day}-${slotIndex}`}
-                          className="border border-[#dfe5ec] rounded bg-white flex items-center p-2 text-[13px] text-slate-600 gap-3"
-                        >
-                          <div className="flex flex-col border-r pr-3 border-[#dfe5ec]">
-                            <div className="flex items-center gap-1 font-semibold text-slate-700">
-                              <span>{slot.from}</span>
-                              <span className="text-[11px] font-bold text-[#bcc3ca]">
-                                TO
-                              </span>
-                              <span>{slot.to}</span>
+                      {item.slots.map((slot, slotIndex) => {
+                        const dateStr = getDateStringForDayIndex(dayIndex);
+                        const key = `${dateStr}_${slot.from}_${slot.to}`;
+                        const isSlotOff = overrides[key] !== undefined ? overrides[key] : (slot.active === false);
+
+                        return (
+                          <div
+                            key={`${item.day}-${slotIndex}`}
+                            className={`border border-[#dfe5ec] rounded bg-white flex items-center p-2 text-[13px] text-slate-600 gap-3 ${isSlotOff ? 'opacity-60 bg-slate-50' : ''}`}
+                          >
+                            <div className="flex flex-col border-r pr-3 border-[#dfe5ec]">
+                              <div className="flex items-center gap-1 font-semibold text-slate-700">
+                                <span>{slot.from}</span>
+                                <span className="text-[11px] font-bold text-[#bcc3ca]">
+                                  TO
+                                </span>
+                                <span>{slot.to}</span>
+                              </div>
+                            </div>
+                            
+                            <div className="flex flex-col items-center border-r pr-3 border-[#dfe5ec] min-w-[40px]">
+                              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wide">slots</span>
+                              <span className="font-bold text-slate-700">{slot.maxSlots || 10}</span>
+                            </div>
+                            
+                            <div className="flex items-center gap-2 pl-2">
+                              {/* Slot Toggle */}
+                              <label className="relative inline-block w-[30px] h-[16px] mr-2">
+                                <input
+                                  type="checkbox"
+                                  checked={!isSlotOff}
+                                  onChange={() => handleToggleSlotStatus(dayIndex, slotIndex)}
+                                  className="opacity-0 w-0 h-0"
+                                />
+                                <span
+                                  className="absolute inset-0 rounded-full cursor-pointer transition-colors"
+                                  style={{
+                                    backgroundColor: !isSlotOff ? "#53B4E4" : "#cbd5e1",
+                                  }}
+                                >
+                                  <span
+                                    className="absolute top-[2px] w-3 h-3 rounded-full bg-white transition-all shadow-sm"
+                                    style={{
+                                      left: !isSlotOff ? "15px" : "2px",
+                                    }}
+                                  />
+                                </span>
+                              </label>
+                              
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditSlotModal(dayIndex, slotIndex, slot)}
+                                className="cursor-pointer text-[#f59e0b] hover:text-[#d97706] transition-colors"
+                              >
+                                <Pencil size={15} strokeWidth={2} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => confirmRemoveSlot(dayIndex, slotIndex)}
+                                className="cursor-pointer text-[#dc2626] hover:text-[#991b1b] transition-colors"
+                              >
+                                <Trash size={15} strokeWidth={2} />
+                              </button>
                             </div>
                           </div>
-                          
-                          <div className="flex flex-col items-center border-r pr-3 border-[#dfe5ec] min-w-[40px]">
-                            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wide">slots</span>
-                            <span className="font-bold text-slate-700">{slot.maxSlots || 10}</span>
-                          </div>
-                          
-                          <div className="flex items-center gap-3 pl-2">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEditSlotModal(dayIndex, slotIndex, slot)}
-                              className="cursor-pointer text-[#f59e0b] hover:text-[#d97706] transition-colors"
-                            >
-                              <Pencil size={15} strokeWidth={2} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => confirmRemoveSlot(dayIndex, slotIndex)}
-                              className="cursor-pointer text-[#dc2626] hover:text-[#991b1b] transition-colors"
-                            >
-                              <Trash size={15} strokeWidth={2} />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
 
                       <button
                         type="button"
@@ -672,32 +835,7 @@ export default function DutySchedule() {
                   )}
                 </div>
 
-                {/* Status Toggle */}
-                <div className="flex justify-center mr-10">
-                  {!item.offDuty && (
-                    <label className="relative inline-block w-[38px] h-[22px]">
-                      <input
-                        type="checkbox"
-                        checked={item.active}
-                        onChange={() => handleToggleStatus(dayIndex)}
-                        className="opacity-0 w-0 h-0"
-                      />
-                      <span
-                        className="absolute inset-0 rounded-full cursor-pointer transition-colors"
-                        style={{
-                          backgroundColor: item.active ? "#55b6ea" : "#cfd8e3",
-                        }}
-                      >
-                        <span
-                          className="absolute top-[3px] w-4 h-4 rounded-full bg-white transition-all"
-                          style={{
-                            left: item.active ? "19px" : "3px",
-                          }}
-                        />
-                      </span>
-                    </label>
-                  )}
-                </div>
+
               </div>
             ))}
           </div>
