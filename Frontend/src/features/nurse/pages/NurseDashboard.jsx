@@ -1,29 +1,71 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Edit, Trash2 } from "lucide-react";
+import axios from "axios";
 import NurseLayout from "../component/layout/NurseLayout";
 
 export default function NurseDashboard() {
   const navigate = useNavigate();
-  const [calendarMonth, setCalendarMonth] = useState(new Date(2025, 3, 1)); // April 2025
-  const [selectedDate, setSelectedDate] = useState(new Date(2025, 3, 3)); // Default selected
+  const [calendarMonth, setCalendarMonth] = useState(new Date());
+  const [selectedDate, setSelectedDate] = useState(new Date());
 
-  // Stats Data
-  const stats = [
-    { label: "Patient Under Care", value: "64", path: "/nurse/patients" },
-    { label: "Pending Vital Updates", value: "64", path: "/nurse/vitals" },
-    { label: "Bed Occupancy Percentage", value: "64", path: "/nurse/beds" },
-    { label: "Urgent Tasks or Alerts", value: "64", path: "/nurse/notifications" },
-  ];
+  // Stats Data — fetched from API
+  const [stats, setStats] = useState([
+    { label: "Patient Under Care", value: "—", path: "/nurse/patients" },
+    { label: "Pending Vital Updates", value: "—", path: "/nurse/vitals" },
+    { label: "Bed Occupancy Percentage", value: "—", path: "/nurse/beds" },
+    { label: "Urgent Tasks or Alerts", value: "—", path: "/nurse/notifications" },
+  ]);
 
   // Appointment Data
-  const [appointments, setAppointments] = useState([
-    { id: "15", patientId: "HMS-18", name: "Nirsanth", doctor: "Dr. Perera", date: "March 26, 2025", time: "09.00" },
-    { id: "22", patientId: "HMS-12", name: "Harikehsan", doctor: "Dr. Perera", date: "March 26, 2025", time: "14.30" },
-    { id: "56", patientId: "HMS-9", name: "Krishnamoorthy", doctor: "Dr. Perera", date: "March 26, 2025", time: "16.00" },
-    { id: "45", patientId: "HMS-8", name: "Raveedramoorthy", doctor: "Dr. Perera", date: "March 26, 2025", time: "10.00" },
-    { id: "39", patientId: "HMS-2", name: "Arulanantharasa", doctor: "Dr. Perera", date: "March 26, 2025", time: "09.00" },
-  ]);
+  const [appointments, setAppointments] = useState([]);
+
+  useEffect(() => {
+    fetchAppointments();
+    fetchDashboardStats();
+  }, []);
+
+  const fetchDashboardStats = async () => {
+    try {
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').trim();
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+
+      const response = await axios.get(`${API_BASE_URL}/api/nurse/dashboard/stats`, { headers });
+      const data = response.data;
+
+      setStats([
+        { label: "Patient Under Care", value: String(data.patientsUnderCare || 0), path: "/nurse/patients" },
+        { label: "Pending Vital Updates", value: String(data.pendingVitalUpdates || 0), path: "/nurse/vitals" },
+        { label: "Bed Occupancy Percentage", value: `${data.bedOccupancyPercent || 0}%`, path: "/nurse/beds" },
+        { label: "Urgent Tasks or Alerts", value: String(data.urgentAlerts || 0), path: "/nurse/notifications" },
+      ]);
+    } catch (error) {
+      console.error("Error fetching dashboard stats:", error);
+    }
+  };
+
+  const fetchAppointments = async () => {
+    try {
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').trim();
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+
+      const response = await axios.get(`${API_BASE_URL}/api/appointments/all`, { headers });
+      
+      const mappedAppointments = response.data.map(apt => ({
+        id: apt.id.toString(),
+        patientId: apt.patient?.patientId || "N/A",
+        name: apt.patient?.name || "Unknown",
+        doctor: apt.doctor ? `Dr. ${apt.doctor.name}` : "Unknown",
+        date: apt.appointmentDate || "-",
+        time: apt.appointmentTime || "-"
+      }));
+      setAppointments(mappedAppointments);
+    } catch (error) {
+      console.error("Error fetching appointments:", error);
+    }
+  };
 
   const changeMonth = (direction) => {
     setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + direction, 1));

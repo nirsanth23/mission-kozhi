@@ -10,6 +10,9 @@ import {
   AlertTriangle,
   Bell,
   Settings,
+  Pill,
+  FlaskConical,
+  MessageSquare,
 } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import { useNurseProfile } from "../context/NurseProfileContext";
@@ -26,6 +29,9 @@ const Sidebar = () => {
     { icon: UserPlus, label: "Admissions", path: "/nurse/admissions" },
     { icon: Bed, label: "Bed & Ward Management", path: "/nurse/beds" },
     { icon: Activity, label: "Vitals & Monitoring", path: "/nurse/vitals" },
+    { icon: Pill, label: "Medication Administration", path: "/nurse/mar" },
+    { icon: FlaskConical, label: "Lab Integration", path: "/nurse/lab" },
+    { icon: MessageSquare, label: "Doctor Coordination", path: "/nurse/coordination" },
     { icon: FileText, label: "Daily Nursing Notes", path: "/nurse/daily-notes" },
     { icon: ArrowRightLeft, label: "Patient Transfer", path: "/nurse/patient-transfer" },
     { icon: ClipboardList, label: "Inventory Requests", path: "/nurse/inventory" },

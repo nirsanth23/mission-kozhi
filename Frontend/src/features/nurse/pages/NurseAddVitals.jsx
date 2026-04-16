@@ -1,5 +1,6 @@
 import { useMemo, useState, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import axios from "axios";
 import NurseLayout from "../component/layout/NurseLayout";
 
 const defaultVitals = [
@@ -59,11 +60,33 @@ export default function NurseAddVitals() {
     }
   };
 
-  function onSubmit() {
-    const data = { meta, values, notes, fileName: attachment?.name };
-    console.log("Submitting Data:", data);
-    alert(`✅ Submitted vitals for ${meta.patientId} successfully!`);
-    navigate("/nurse/vitals");
+  async function onSubmit() {
+    try {
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').trim();
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+
+      const payload = {
+        patientId: meta.patientId,
+        status: "Stable",
+        heartRate: values.pulse,
+        bloodPressure: values.pressure,
+        spo2: "",
+        temperature: values.temperature,
+        glucose: values.glucose,
+        cholesterol: values.cholesterol,
+        notes: notes,
+        attachmentUrl: attachment?.name || ""
+      };
+
+      await axios.post(`${API_BASE_URL}/api/nurse/vitals`, payload, { headers });
+      
+      alert(`✅ Submitted vitals for ${meta.patientId} successfully!`);
+      navigate("/nurse/vitals");
+    } catch (error) {
+      console.error("Error submitting vitals:", error);
+      alert("Failed to submit vitals!");
+    }
   }
 
   return (

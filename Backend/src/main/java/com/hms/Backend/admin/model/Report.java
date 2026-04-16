@@ -23,14 +23,18 @@ public class Report {
     @Column(name = "generated_by", nullable = false)
     private String generatedBy;
 
+    @Column(name = "report_summary", length = 1000)
+    private String reportSummary;
+
     // Constructors
     public Report() {}
 
-    public Report(String reportName, String reportType, LocalDate generatedDate, String generatedBy) {
+    public Report(String reportName, String reportType, LocalDate generatedDate, String generatedBy, String reportSummary) {
         this.reportName = reportName;
         this.reportType = reportType;
         this.generatedDate = generatedDate;
         this.generatedBy = generatedBy;
+        this.reportSummary = reportSummary;
     }
 
     // Getters and Setters
@@ -48,4 +52,7 @@ public class Report {
 
     public String getGeneratedBy() { return generatedBy; }
     public void setGeneratedBy(String generatedBy) { this.generatedBy = generatedBy; }
+
+    public String getReportSummary() { return reportSummary; }
+    public void setReportSummary(String reportSummary) { this.reportSummary = reportSummary; }
 }

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import axios from "axios";
 import NurseLayout from "../component/layout/NurseLayout";
 import Modal from "../component/common/Modal";
 
@@ -8,14 +9,44 @@ export default function NursePatients() {
   const [openDropdownId, setOpenDropdownId] = useState(null);
   const [detailModal, setDetailModal] = useState({ open: false, patient: null });
 
-  const [patients, setPatients] = useState([
-    { id: "HMS-101", name: "Sarah Johnson", age: 45, gender: "Female", diagnosis: "Post-Op Recovery", room: "204", bed: "A", status: "Stable", vitals: { hr: "78", bp: "120/80", spo2: "98%" } },
-    { id: "HMS-102", name: "Michael Chen", age: 62, gender: "Male", diagnosis: "Hypertension", room: "205", bed: "B", status: "Critical", vitals: { hr: "92", bp: "150/95", spo2: "94%" } },
-    { id: "HMS-103", name: "Emily Davis", age: 28, gender: "Female", diagnosis: "Severe Migraine", room: "201", bed: "A", status: "Recovering", vitals: { hr: "72", bp: "115/75", spo2: "99%" } },
-    { id: "HMS-104", name: "James Wilson", age: 55, gender: "Male", diagnosis: "Diabetes Analysis", room: "208", bed: "C", status: "Stable", vitals: { hr: "80", bp: "130/85", spo2: "97%" } },
-    { id: "HMS-105", name: "Robert Taylor", age: 70, gender: "Male", diagnosis: "Pneumonia", room: "210", bed: "A", status: "Critical", vitals: { hr: "95", bp: "140/90", spo2: "92%" } },
-    { id: "HMS-106", name: "Linda Brown", age: 34, gender: "Female", diagnosis: "Observation", room: "202", bed: "B", status: "Stable", vitals: { hr: "75", bp: "118/78", spo2: "98%" } },
-  ]);
+  const [patients, setPatients] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    fetchPatients();
+  }, []);
+
+  const fetchPatients = async () => {
+    try {
+      setIsLoading(true);
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').trim();
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+
+      const response = await axios.get(`${API_BASE_URL}/api/nurse/patients`, { headers });
+      
+      const mappedData = response.data.map(p => ({
+        id: p.patientId || p.id?.toString() || "Unknown",
+        name: p.patientName || "Unknown",
+        age: p.age || "N/A", 
+        gender: p.gender || "N/A",
+        diagnosis: p.diagnosis || "No diagnosis",
+        room: p.room || "-",
+        bed: p.bed || "-",
+        status: p.status || "Stable", 
+        vitals: { 
+          hr: p.vitals?.hr || "-", 
+          bp: p.vitals?.bp || "-", 
+          spo2: p.vitals?.spo2 || "-" 
+        }
+      }));
+      setPatients(mappedData);
+    } catch (error) {
+      console.error("Error fetching patients:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const filteredPatients = patients.filter(patient => {
     const matchesSearch = patient.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
