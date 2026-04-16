@@ -1,17 +1,35 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import axios from "axios";
 import NurseLayout from "../component/layout/NurseLayout";
 import Modal from "../component/common/Modal";
 
 export default function NurseEmergencyBeds() {
-  const [beds, setBeds] = useState([
-    { id: "G-24-101", status: "available" },
-    { id: "G-24-102", status: "occupied", patient: "Jane Doe", nurse: "Dr. Perera", admission: "2024-03-08" },
-    { id: "G-24-103", status: "occupied", patient: "Antony", nurse: "Dr. Perera", admission: "2024-03-10" },
-    { id: "G-24-104", status: "occupied", patient: "Mark", nurse: "Dr. Perera", admission: "2024-03-12" },
-    { id: "G-24-105", status: "reserved" },
-    { id: "G-24-106", status: "cleaning" },
-    ...Array.from({ length: 44 }, (_, i) => ({ id: `EXT-${107 + i}`, status: "available" }))
-  ]);
+  const [beds, setBeds] = useState([]);
+
+  useEffect(() => {
+    fetchBeds();
+  }, []);
+
+  const fetchBeds = async () => {
+    try {
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').trim();
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+
+      const response = await axios.get(`${API_BASE_URL}/api/nurse/beds`, { headers });
+      const mappedBeds = response.data.map(b => ({
+        id: b.id,
+        bedId: `${b.wardUnit}-${b.bedNumber}`,
+        status: (b.status || "Available").toLowerCase(),
+        patient: b.patientName || null,
+        nurse: null,
+        admission: null,
+      }));
+      setBeds(mappedBeds);
+    } catch (error) {
+      console.error("Error fetching emergency beds:", error);
+    }
+  };
 
   const [selectedBed, setSelectedBed] = useState(null);
   const [activeFilter, setActiveFilter] = useState("all");
@@ -36,9 +54,21 @@ export default function NurseEmergencyBeds() {
     return beds.filter(b => b.status === activeFilter);
   }, [beds, activeFilter]);
 
-  const updateBedStatus = (id, newStatus) => {
-    setBeds(prev => prev.map(b => b.id === id ? { ...b, status: newStatus } : b));
-    setSelectedBed(null);
+  const updateBedStatus = async (id, newStatus) => {
+    try {
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').trim();
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+
+      const dbStatus = newStatus.charAt(0).toUpperCase() + newStatus.slice(1);
+      await axios.put(`${API_BASE_URL}/api/nurse/beds/${id}/status`, { status: dbStatus }, { headers });
+
+      setBeds(prev => prev.map(b => b.id === id ? { ...b, status: newStatus } : b));
+      setSelectedBed(null);
+    } catch (error) {
+      console.error("Error updating bed status:", error);
+      alert("Failed to update bed status!");
+    }
   };
 
   function statusPillClass(status) {
@@ -104,7 +134,7 @@ export default function NurseEmergencyBeds() {
                 className="border border-gray-200 rounded-xl overflow-hidden cursor-pointer hover:border-labBlue hover:shadow-md transition-all bg-white group"
               >
                 <div className={`${getStatusBg(bed.status)} text-white px-2 py-2 text-center font-bold text-xs`}>
-                  {bed.id}
+                  {bed.bedId}
                 </div>
                 <div className="py-2 text-center">
                   <span className={`text-xs font-medium capitalize ${getStatusText(bed.status)}`}>{bed.status}</span>
@@ -118,7 +148,7 @@ export default function NurseEmergencyBeds() {
       {/* Action Modal */}
       <Modal
         open={!!selectedBed}
-        title={`Bed — ${selectedBed?.id}`}
+        title={`Bed — ${selectedBed?.bedId}`}
         onClose={() => setSelectedBed(null)}
       >
         {selectedBed && (

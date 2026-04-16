@@ -1,0 +1,275 @@
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import {
+  ArrowLeft,
+  User,
+  Stethoscope,
+  CheckCircle2,
+  Beaker,
+  Settings,
+  Phone,
+  Mail,
+  Clock,
+  Activity,
+  UserCheck,
+  Tag
+} from 'lucide-react';
+import Navbar from '../components/Navbar';
+import Sidebar from '../components/Sidebar';
+import { getTestDetails, collectSample, sendToMachine } from '../services/labService';
+
+function TestDetails() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [test, setTest] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    fetchDetails();
+  }, [id]);
+
+  const fetchDetails = async () => {
+    try {
+      setLoading(true);
+      const data = await getTestDetails(id);
+      setTest(data);
+    } catch (err) {
+      console.error("Error:", err);
+      setError("Failed to load details.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAction = async (actionFn) => {
+    try {
+      await actionFn(id);
+      fetchDetails();
+    } catch (err) {
+      alert("Error: " + (err.response?.data?.message || err.message));
+    }
+  };
+
+  const formatTime = (dateStr) => {
+    if (!dateStr) return null;
+    return new Date(dateStr).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  };
+
+  if (loading) return (
+    <div className="flex h-screen items-center justify-center bg-[#f8f9fa] font-['Poppins',sans-serif]">
+      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#2aa7ff]"></div>
+    </div>
+  );
+
+  const steps = [
+    { id: 'SENT_TO_LAB', label: 'Requested', time: formatTime(test.orderedAt) },
+    { id: 'IN_PROGRESS', label: 'Accepted', time: formatTime(test.startedAt) },
+    { id: 'SAMPLE_COLLECTED', label: 'Sample', time: test.status === 'SAMPLE_COLLECTED' || test.status === 'PROCESSING' || test.status === 'COMPLETED' ? "Updated" : null },
+    { id: 'PROCESSING', label: 'Analyzing', time: test.status === 'PROCESSING' || test.status === 'COMPLETED' ? "In Machine" : null },
+    { id: 'COMPLETED', label: 'Finished', time: formatTime(test.completedAt) },
+  ];
+
+  const currentIdx = steps.findIndex(s => s.id === test?.status);
+
+  return (
+    <div className="flex flex-col h-screen bg-[#F8F9FB] font-['Poppins',sans-serif]">
+      <Navbar />
+      <div className="flex flex-1 overflow-hidden">
+        <Sidebar />
+        <div className="flex-1 overflow-auto">
+          <div className="p-6 max-w-5xl mx-auto">
+
+            {/* Header */}
+            <div className="flex items-center justify-between mb-6">
+              <button
+                onClick={() => navigate(-1)}
+                className="flex items-center gap-2 text-gray-500 hover:text-[#2aa7ff] text-sm font-medium transition"
+              >
+                <ArrowLeft size={16} /> Dashboard
+              </button>
+              <div className="flex items-center gap-3">
+                <span className="text-[10px] bg-gray-100 text-gray-400 px-2 py-0.5 rounded font-bold uppercase tracking-wider">Order #{test.requestId}</span>
+                <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-tight ${test.status === 'COMPLETED' ? 'bg-green-100 text-green-600' : 'bg-blue-100 text-[#2aa7ff]'
+                  }`}>
+                  {test.status.replace(/_/g, ' ')}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-12 gap-6">
+
+              {/* Timeline (Simplified & Smaller) */}
+              <div className="col-span-12 md:col-span-3">
+                <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                  <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-6 flex items-center gap-2">
+                    <Clock size={14} /> Timeline
+                  </h4>
+                  <div className="relative pl-2">
+                    <div className="absolute left-[13px] top-2 bottom-2 w-[1.5px] bg-gray-100"></div>
+                    <div
+                      className="absolute left-[13px] top-2 w-[1.5px] bg-[#2aa7ff] transition-all duration-700"
+                      style={{ height: `${(currentIdx / (steps.length - 1)) * 100}%` }}
+                    ></div>
+
+                    <div className="space-y-6 relative">
+                      {steps.map((step, idx) => {
+                        const done = idx <= currentIdx;
+                        return (
+                          <div key={idx} className="flex gap-4 items-start group">
+                            <div className={`w-3 h-3 rounded-full mt-1 z-10 border-2 transition-all ${done ? 'bg-[#2aa7ff] border-[#2aa7ff] scale-125' : 'bg-white border-gray-200'
+                              }`}></div>
+                            <div>
+                              <p className={`text-[11px] font-bold ${done ? 'text-gray-900' : 'text-gray-300'}`}>{step.label}</p>
+                              {step.time && <p className="text-[9px] text-gray-400 font-medium mt-0.5">{step.time}</p>}
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Data Section */}
+              <div className="col-span-12 md:col-span-9 space-y-6">
+
+                {/* Person Cards (Simpler & Light) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  {/* Patient Info Card */}
+                  <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex gap-4 items-center">
+                    <div className="h-14 w-14 bg-gray-50 rounded-xl flex items-center justify-center text-gray-300">
+                      <User size={28} />
+                    </div>
+                    <div className="flex-1 overflow-hidden">
+                      <p className="text-[9px] font-bold text-gray-400 uppercase leading-none mb-1">Patient Details</p>
+                      <h4 className="text-base font-bold text-gray-900 truncate">{test.patientName}</h4>
+                      <p className="text-[11px] text-[#2aa7ff] font-bold">{test.patientId}</p>
+                      <div className="flex gap-3 mt-2 text-[10px] text-gray-500 font-medium border-t border-gray-50 pt-2">
+                        <span className="flex items-center gap-1"><UserCheck size={10} /> {test.patientGender || 'Male'}</span>
+                        <span className="flex items-center gap-1"><Phone size={10} /> {test.patientPhone || 'N/A'}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Doctor Info Card */}
+                  <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex gap-4 items-center">
+                    <div className="h-14 w-14 bg-blue-50 rounded-xl flex items-center justify-center overflow-hidden">
+                      {test.doctorProfilePic ? (
+                        <img
+                          src={test.doctorProfilePic.startsWith('http') ? test.doctorProfilePic : `http://localhost:8080${test.doctorProfilePic.startsWith('/') ? '' : '/'}${test.doctorProfilePic}`}
+                          alt="D"
+                          className="w-full h-full object-cover"
+                          onError={(e) => {
+                            e.target.style.display = 'none';
+                            e.target.parentElement.innerHTML = '<div class="text-[#2aa7ff] flex items-center justify-center w-full h-full"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-stethoscope"><path d="M4.8 2.3A.3.3 0 1 0 5 2a.3.3 0 1 0-.2.3Z"/><path d="M10 22v-2"/><path d="M16 18a4 4 0 0 0-8 0v2a4 4 0 0 0 8 0Z"/><path d="M12 2v2"/><path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/><path d="M4 11v3a8 8 0 0 0 16 0v-3"/><path d="M20 7h-4"/><path d="M8 7H4"/></svg></div>';
+                          }}
+                        />
+                      ) : (
+                        <Stethoscope size={24} className="text-[#2aa7ff]" />
+                      )}
+                    </div>
+                    <div className="flex-1 overflow-hidden">
+                      <p className="text-[9px] font-bold text-gray-400 uppercase leading-none mb-1">Doctor in charge</p>
+                      <h4 className="text-base font-bold text-gray-900 truncate">{test.doctorName}</h4>
+                      <div className="flex flex-col gap-0.5 mt-2 text-[10px] text-gray-500 font-medium border-t border-gray-50 pt-2">
+                        <span className="flex items-center gap-1"><Mail size={10} /> {test.doctorEmail || 'No Email'}</span>
+                        <span className="flex items-center gap-1"><Phone size={10} /> {test.doctorPhone || 'No Phone'}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Test Details (Smaller size) */}
+                <div className="bg-white p-6 rounded-3xl shadow-sm border border-gray-100 relative overflow-hidden">
+                  <div className="flex items-center justify-between mb-6">
+                    <div className="flex items-center gap-3">
+                      <div className="p-3 bg-orange-50 text-orange-400 rounded-xl">
+                        <Activity size={24} />
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-bold text-gray-900">{test.testName}</h3>
+                        <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">{test.testCode}</p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[10px] text-gray-400 font-bold uppercase">Barcode</p>
+                      <p className="text-sm font-bold text-[#2aa7ff] font-mono">{test.barcode || 'PENDING'}</p>
+                    </div>
+                  </div>
+
+                  {/* Notes Section (Simple) */}
+                  <div className="bg-[#FAFBFD] p-5 rounded-2xl mb-6 flex gap-4">
+                    <div className="text-[#2aa7ff] mt-1"><Tag size={16} /></div>
+                    <div>
+                      <p className="text-[9px] font-bold text-gray-400 uppercase mb-1">Clinical Instruction</p>
+                      <p className="text-sm text-gray-700 font-medium italic">
+                        "{test.notes || "Follow standard laboratory safety and processing protocols."}"
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Sub-details (Small boxes) */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
+                    <div className="p-3 bg-gray-50 rounded-xl text-center">
+                      <p className="text-[8px] font-bold text-gray-400 uppercase mb-1">Sample</p>
+                      <p className="text-xs font-bold text-gray-800">{test.sampleType || 'Blood'}</p>
+                    </div>
+                    <div className="p-3 bg-gray-50 rounded-xl text-center">
+                      <p className="text-[8px] font-bold text-gray-400 uppercase mb-1">Format</p>
+                      <p className="text-xs font-bold text-gray-800">{test.resultType}</p>
+                    </div>
+                    <div className="p-3 bg-gray-50 rounded-xl text-center">
+                      <p className="text-[8px] font-bold text-gray-400 uppercase mb-1">Assigned</p>
+                      <p className="text-xs font-bold text-gray-800">{test.assignedToName || 'None'}</p>
+                    </div>
+                    <div className="p-3 bg-gray-50 rounded-xl text-center">
+                      <p className="text-[8px] font-bold text-gray-400 uppercase mb-1">Admitted</p>
+                      <p className="text-xs font-bold text-gray-800">{test.patientAge || '28'}y / M</p>
+                    </div>
+                  </div>
+
+                  {/* Action Buttons (Full width but cleaner) */}
+                  <div className="pt-4 border-t border-gray-50">
+                    {test.status === 'IN_PROGRESS' && (
+                      <button
+                        onClick={() => handleAction(collectSample)}
+                        className="w-full bg-[#2aa7ff] text-white py-3.5 rounded-xl font-bold text-sm tracking-wide shadow-lg shadow-blue-100 transition hover:bg-blue-600"
+                      >
+                        Complete Sample Collection
+                      </button>
+                    )}
+                    {test.status === 'SAMPLE_COLLECTED' && (
+                      <button
+                        onClick={() => handleAction(sendToMachine)}
+                        className="w-full bg-[#212121] text-white py-3.5 rounded-xl font-bold text-sm tracking-wide shadow-lg shadow-gray-200 transition hover:bg-black"
+                      >
+                        Initiate Machine Analysis
+                      </button>
+                    )}
+                    {test.status === 'PROCESSING' && (
+                      <button
+                        onClick={() => navigate(`/lab/upload/${test.itemId}`)}
+                        className="w-full bg-green-500 text-white py-3.5 rounded-xl font-bold text-sm tracking-wide shadow-lg shadow-green-100 transition hover:bg-green-600"
+                      >
+                        Enter Final Results
+                      </button>
+                    )}
+                    {test.status === 'COMPLETED' && (
+                      <div className="w-full py-4 bg-green-50 text-green-600 rounded-xl font-bold text-sm text-center border border-green-100">
+                        Verification Complete — Report Generated
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default TestDetails;

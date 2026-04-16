@@ -1,5 +1,6 @@
 import { useState, useRef } from "react";
 import { User, Edit2, Camera, CheckCircle } from "lucide-react";
+import axios from "axios";
 import NurseLayout from "../component/layout/NurseLayout";
 import { useNurseProfile } from "../context/NurseProfileContext";
 
@@ -41,11 +42,32 @@ export default function NurseSettings() {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!validate()) return;
-    updateProfile(formData);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 3000);
+
+    try {
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').trim();
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+
+      await axios.put(`${API_BASE_URL}/api/nurse/profile`, {
+        nurseId: formData.id,
+        name: formData.name,
+        phone: formData.phone,
+        email: formData.email,
+        wardNumber: formData.department,
+      }, { headers });
+
+      updateProfile(formData);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 3000);
+    } catch (error) {
+      console.error("Error saving profile:", error);
+      // Still update locally even if backend fails
+      updateProfile(formData);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 3000);
+    }
   };
 
   return (

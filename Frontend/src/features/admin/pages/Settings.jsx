@@ -58,6 +58,7 @@ const settingCards = [
     title: 'Security Settings',
     description: 'Manage passwords and security rules',
     icon: Lock,
+    to: '/admin/settings/security',
   },
   {
     title: 'Data & Backup Settings',

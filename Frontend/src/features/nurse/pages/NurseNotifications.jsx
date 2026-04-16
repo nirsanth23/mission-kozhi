@@ -1,13 +1,34 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import axios from "axios";
 import NurseLayout from "../component/layout/NurseLayout";
 
 export default function NurseNotifications() {
-  const [notifications, setNotifications] = useState([
-    { id: 1, type: "Emergency Alert", detail: "Patient in Ward G-24 Bed 102 requires immediate assistance. Heart rate elevated.", time: "2024-10-26 10:30AM", isRead: false, isCritical: true },
-    { id: 2, type: "Emergency Alert", detail: "Vitals update missed for Patient HMS-9 (Antony). Please check status.", time: "2024-10-26 10:35AM", isRead: false, isCritical: true },
-    { id: 3, type: "System Alert", detail: "Inventory request for Augmentin 625 has been rejected by pharmacy.", time: "2024-10-26 10:40AM", isRead: true, isCritical: false },
-    { id: 4, type: "Emergency Alert", detail: "New patient admission transfer pending for Bed ICU-2-101.", time: "2024-10-26 10:45AM", isRead: false, isCritical: true },
-  ]);
+  const [notifications, setNotifications] = useState([]);
+
+  useEffect(() => {
+    fetchNotifications();
+  }, []);
+
+  const fetchNotifications = async () => {
+    try {
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').trim();
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+
+      const response = await axios.get(`${API_BASE_URL}/api/nurse/notifications`, { headers });
+      const mapped = response.data.map(n => ({
+        id: n.id,
+        type: n.type || "System Alert",
+        detail: n.detail || "",
+        time: n.createdAt ? new Date(n.createdAt).toLocaleString() : "N/A",
+        isRead: n.isRead || false,
+        isCritical: n.isCritical || false,
+      }));
+      setNotifications(mapped);
+    } catch (error) {
+      console.error("Error fetching notifications:", error);
+    }
+  };
 
   const [filter, setFilter] = useState("all");
 
@@ -23,10 +44,24 @@ export default function NurseNotifications() {
     return notifications;
   }, [notifications, filter]);
 
-  const toggleReadStatus = (id) => {
-    setNotifications(prev => prev.map(n =>
-      n.id === id ? { ...n, isRead: !n.isRead } : n
-    ));
+  const toggleReadStatus = async (id) => {
+    try {
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').trim();
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+
+      const response = await axios.put(`${API_BASE_URL}/api/nurse/notifications/${id}/read`, {}, { headers });
+      
+      setNotifications(prev => prev.map(n =>
+        n.id === id ? { ...n, isRead: response.data.isRead } : n
+      ));
+    } catch (error) {
+      console.error("Error toggling read status:", error);
+      // Fallback to local toggle
+      setNotifications(prev => prev.map(n =>
+        n.id === id ? { ...n, isRead: !n.isRead } : n
+      ));
+    }
   };
 
   return (
@@ -73,7 +108,7 @@ export default function NurseNotifications() {
 
             {/* TABLE BODY */}
             <div>
-              {filteredList.map((note) => (
+              {filteredList.length > 0 ? filteredList.map((note) => (
                 <div
                   key={note.id}
                   className={`px-6 py-5 grid grid-cols-[140px_1fr_180px_100px_130px] gap-4 items-center border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors font-[Poppins] text-[14px] font-normal
@@ -108,11 +143,9 @@ export default function NurseNotifications() {
                     </button>
                   </div>
                 </div>
-              ))}
-
-              {filteredList.length === 0 && (
+              )) : (
                 <div className="text-center py-16 text-gray-400 font-medium">
-                  No notifications in this category.
+                  No notifications found.
                 </div>
               )}
             </div>

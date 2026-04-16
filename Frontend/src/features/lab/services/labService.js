@@ -83,6 +83,11 @@ export const submitLabResult = async (id, resultData, file = null) => {
     return response.data;
 };
 
+export const getTestDetails = async (id) => {
+    const response = await axios.get(`${API_BASE}/requests/${id}`, { headers: getAuthHeaders() });
+    return response.data;
+};
+
 export const getLabReport = async (requestId) => {
     const response = await axios.get(`${API_BASE}/reports/${requestId}`, { headers: getAuthHeaders() });
     return response.data;

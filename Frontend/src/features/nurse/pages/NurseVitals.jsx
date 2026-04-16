@@ -1,25 +1,44 @@
 import NurseLayout from "../component/layout/NurseLayout";
 import { useNavigate } from "react-router-dom";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import axios from "axios";
 
 export default function NurseVitals() {
   const navigate = useNavigate();
+  const [rows, setRows] = useState([]);
+  const [openDropdownId, setOpenDropdownId] = useState(null);
 
-  const initialRows = [
-    { id: "HMS-18", name: "Jane", doctor: "Dr. Perera", wardBed: "G-24 / 101", last: "2025/5/10", status: "normal" },
-    { id: "HMS-12", name: "Charles", doctor: "Dr. Perera", wardBed: "ICU-1 / 101", last: "2025", status: "critical" },
-    { id: "HMS-9", name: "Antony", doctor: "Dr. Perera", wardBed: "G-24 / 102", last: "March 26, 2025", status: "missed" },
-    { id: "HMS-8", name: "Mark", doctor: "Dr. Perera", wardBed: "G-24 / 103", last: "March 26, 2025", status: "critical" },
-    { id: "HMS-2", name: "Mano", doctor: "Dr. Perera", wardBed: "G-24 / 104", last: "March 26, 2025", status: "normal" },
-    { id: "HMS-238", name: "Andrew", doctor: "Dr. Perera", wardBed: "G-24 / 105", last: "March 26, 2025", status: "missed" },
-    { id: "HMS-223", name: "Dhanu", doctor: "Dr. Perera", wardBed: "G-24 / 106", last: "March 26, 2025", status: "critical" },
-    { id: "HMS-167", name: "Jospeph", doctor: "Dr. Perera", wardBed: "G-24 / 107", last: "March 26, 2025", status: "normal" },
-    { id: "HMS-129", name: "Varadha", doctor: "Dr. Perera", wardBed: "G-24 / 108", last: "March 26, 2025", status: "missed" },
-    { id: "HMS-48", name: "Vidyut", doctor: "Dr. Perera", wardBed: "G-24 / 109", last: "March 26, 2025", status: "critical" },
-  ];
+  useEffect(() => {
+    fetchVitals();
+  }, []);
 
-  const [rows, setRows] = useState(initialRows);
-  const [openDropdownId, setOpenDropdownId] = useState(null); // ID of the row with open dropdown
+  const fetchVitals = async () => {
+    try {
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').trim();
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+
+      const response = await axios.get(`${API_BASE_URL}/api/nurse/patients`, { headers });
+      
+      const mappedData = response.data.map(p => {
+        let mappedStatus = "normal";
+        if (p.status?.toLowerCase() === "critical") mappedStatus = "critical";
+        else if (p.status?.toLowerCase() === "missed" || p.status === "") mappedStatus = "missed";
+        
+        return {
+          id: p.patientId || p.id?.toString(),
+          name: p.patientName || "Unknown",
+          doctor: "Unassigned",
+          wardBed: `${p.room || '-'} / ${p.bed || '-'}`,
+          last: "Today",
+          status: mappedStatus
+        };
+      });
+      setRows(mappedData);
+    } catch (error) {
+      console.error("Error fetching vitals:", error);
+    }
+  };
 
   function changeStatus(id, newStatus) {
     setRows(prev =>
