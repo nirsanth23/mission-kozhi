@@ -22,6 +22,13 @@ axios.interceptors.request.use(
 export const getAllReports = () => axios.get(`${API_BASE}/reports`);
 export const getReportById = (id) => axios.get(`${API_BASE}/reports/${id}`);
 
+// ===== WARD API =====
+export const getAllWards = () => axios.get(`${API_BASE}/wards`);
+export const getWardById = (id) => axios.get(`${API_BASE}/wards/${id}`);
+export const createWard = (data) => axios.post(`${API_BASE}/wards`, data);
+export const updateWard = (id, data) => axios.put(`${API_BASE}/wards/${id}`, data);
+export const deleteWard = (id) => axios.delete(`${API_BASE}/wards/${id}`);
+
 // ===== BED / WARD API =====
 export const getAllBeds = () => axios.get(`${API_BASE}/beds`);
 export const getBedById = (id) => axios.get(`${API_BASE}/beds/${id}`);

@@ -13,6 +13,9 @@ import NursePatientTransfer from "./pages/NursePatientTransfer";
 import NurseSettings from "./pages/NurseSettings";
 import NurseAddVitals from "./pages/NurseAddVitals";
 import NurseEditAppointment from "./pages/NurseEditAppointment";
+import NurseMAR from "./pages/NurseMAR";
+import NurseLabIntegration from "./pages/NurseLabIntegration";
+import NurseDoctorCoordination from "./pages/NurseDoctorCoordination";
 
 export default function NurseRoutes() {
   return (
@@ -37,6 +40,9 @@ export default function NurseRoutes() {
       <Route path="patient-transfer" element={<NursePatientTransfer />} />
       <Route path="settings" element={<NurseSettings />} />
       <Route path="appointments/edit/:id" element={<NurseEditAppointment />} />
+      <Route path="mar" element={<NurseMAR />} />
+      <Route path="lab" element={<NurseLabIntegration />} />
+      <Route path="coordination" element={<NurseDoctorCoordination />} />
     </Route>
   );
 }
