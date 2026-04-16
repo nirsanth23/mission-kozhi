@@ -29,6 +29,9 @@ export const createBed = (data) => axios.post(`${API_BASE}/beds`, data);
 export const updateBed = (id, data) => axios.put(`${API_BASE}/beds/${id}`, data);
 export const deleteBed = (id) => axios.delete(`${API_BASE}/beds/${id}`);
 
+// ===== DOCTOR METADATA API =====
+export const getSpecializations = () => axios.get(`http://localhost:8080/api/doctors/specializations`);
+
 // ===== OTP & REGISTRATION API =====
 export const sendOtp = async (email) => {
   const response = await axios.post(`${API_BASE}/otp/send`, { email });

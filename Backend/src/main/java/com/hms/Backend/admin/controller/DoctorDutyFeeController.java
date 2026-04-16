@@ -103,7 +103,42 @@ public class DoctorDutyFeeController {
             return configRepository.save(created);
         });
 
-        return ResponseEntity.ok(toResponse(config));
+        Map<String, Object> resp = toResponse(config);
+        doctorRepository.findByNameContainingIgnoreCaseOrDoctorIdContainingIgnoreCase(config.getDoctorName(), "")
+            .stream().findFirst().ifPresent(d -> resp.put("doctorEntityId", d.getId()));
+        return ResponseEntity.ok(resp);
+    }
+
+    @GetMapping("/all-configs")
+    public ResponseEntity<?> getAllDoctorConfigs() {
+        log.info("Fetching all doctor duty configurations...");
+        List<Doctor> allDoctors = doctorRepository.findAll();
+        List<Map<String, Object>> responses = new ArrayList<>();
+
+        for (Doctor doc : allDoctors) {
+            String name = doc.getName();
+            String spec = doc.getSpecialization() != null ? doc.getSpecialization() : "General";
+
+            Optional<AdminDoctorFeeConfig> existing = configRepository
+                .findByDoctorNameIgnoreCaseAndSpecializationIgnoreCase(name, spec);
+
+            AdminDoctorFeeConfig config = existing.orElseGet(() -> {
+                AdminDoctorFeeConfig def = new AdminDoctorFeeConfig();
+                def.setDoctorName(name);
+                def.setSpecialization(spec);
+                def.setConsultationFee(new BigDecimal("2000.00"));
+                def.setFollowUpFee(new BigDecimal("1500.00"));
+                def.setEmergencyFee(new BigDecimal("5000.00"));
+                applyScheduleJson(def, objectMapper.valueToTree(defaultSchedule()));
+                return def;
+            });
+
+            Map<String, Object> resp = toResponse(config);
+            resp.put("doctorEntityId", doc.getId());
+            responses.add(resp);
+        }
+
+        return ResponseEntity.ok(responses);
     }
 
     @PutMapping("/config")
@@ -147,7 +182,10 @@ public class DoctorDutyFeeController {
         applyScheduleJson(config, request.getSchedule());
 
         AdminDoctorFeeConfig saved = configRepository.save(config);
-        return ResponseEntity.ok(toResponse(saved));
+        Map<String, Object> resp = toResponse(saved);
+        doctorRepository.findByNameContainingIgnoreCaseOrDoctorIdContainingIgnoreCase(saved.getDoctorName(), "")
+            .stream().findFirst().ifPresent(d -> resp.put("doctorEntityId", d.getId()));
+        return ResponseEntity.ok(resp);
     }
 
     @PostMapping("/seed-defaults")
@@ -218,6 +256,7 @@ public class DoctorDutyFeeController {
                         AdminDoctorDutySlot slot = new AdminDoctorDutySlot();
                         slot.setStartTime(from);
                         slot.setEndTime(to);
+                        slot.setMaxSlots(slotNode.path("maxSlots").asInt(10));
                         slots.add(slot);
                     }
                 }
@@ -240,29 +279,33 @@ public class DoctorDutyFeeController {
         });
 
         for (AdminDoctorDutyDay day : sortedDays) {
-            List<Map<String, String>> slots = new ArrayList<>();
+            List<Map<String, Object>> slots = new ArrayList<>();
             for (AdminDoctorDutySlot slot : day.getSlots()) {
-                slots.add(Map.of("from", slot.getStartTime(), "to", slot.getEndTime()));
+                Map<String, Object> slotMap = new LinkedHashMap<>();
+                slotMap.put("from", slot.getStartTime());
+                slotMap.put("to", slot.getEndTime());
+                slotMap.put("maxSlots", slot.getMaxSlots() != null ? slot.getMaxSlots() : 10);
+                slots.add(slotMap);
             }
 
-            scheduleList.add(Map.of(
-                "day", day.getDayOfWeek(),
-                "active", day.isActive(),
-                "offDuty", day.isOffDuty(),
-                "slots", slots
-            ));
+            Map<String, Object> dayMap = new LinkedHashMap<>();
+            dayMap.put("day", day.getDayOfWeek());
+            dayMap.put("active", day.isActive());
+            dayMap.put("offDuty", day.isOffDuty());
+            dayMap.put("slots", slots);
+            scheduleList.add(dayMap);
         }
 
-        return Map.of(
-            "id", config.getId(),
-            "doctorName", config.getDoctorName(),
-            "specialization", config.getSpecialization(),
-            "consultationFee", config.getConsultationFee(),
-            "followUpFee", config.getFollowUpFee(),
-            "emergencyFee", config.getEmergencyFee(),
-            "schedule", scheduleList,
-            "updatedAt", config.getUpdatedAt()
-        );
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("id", config.getId());
+        response.put("doctorName", config.getDoctorName());
+        response.put("specialization", config.getSpecialization());
+        response.put("consultationFee", config.getConsultationFee());
+        response.put("followUpFee", config.getFollowUpFee());
+        response.put("emergencyFee", config.getEmergencyFee());
+        response.put("schedule", scheduleList);
+        response.put("updatedAt", config.getUpdatedAt());
+        return response;
     }
 
     private String normalizeValue(String value) {
@@ -282,11 +325,11 @@ public class DoctorDutyFeeController {
 
     private List<Map<String, Object>> defaultSchedule() {
         return Arrays.asList(
-            day("Monday", Arrays.asList(slot("09:00 AM", "01:00 PM"), slot("02:00 PM", "05:00 PM")), true, false),
-            day("Tuesday", Arrays.asList(slot("09:00 AM", "05:00 PM")), true, false),
+            day("Monday", new ArrayList<>(), false, true),
+            day("Tuesday", new ArrayList<>(), false, true),
             day("Wednesday", new ArrayList<>(), false, true),
-            day("Thursday", Arrays.asList(slot("09:00 AM", "05:00 PM")), true, false),
-            day("Friday", Arrays.asList(slot("10:00 AM", "04:00 PM")), true, false),
+            day("Thursday", new ArrayList<>(), false, true),
+            day("Friday", new ArrayList<>(), false, true),
             day("Saturday", new ArrayList<>(), false, true),
             day("Sunday", new ArrayList<>(), false, true)
         );
@@ -301,9 +344,6 @@ public class DoctorDutyFeeController {
         );
     }
 
-    private Map<String, String> slot(String from, String to) {
-        return Map.of("from", from, "to", to);
-    }
 
     // Default seeds removed
 

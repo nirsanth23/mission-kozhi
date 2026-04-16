@@ -417,7 +417,7 @@ export default function DutySchedule() {
                               className={`block w-full text-left text-[15px] uppercase cursor-pointer transition-colors ${
                                 selectedDoctor.name === doctor &&
                                 selectedDoctor.specialization === group.title
-                                  ? "font-bold text-[#53B4E4]"
+                                  ? "font-semibold text-[#53B4E4]"
                                   : "text-[#2f343b] hover:text-[#53B4E4]"
                               }`}
                             >

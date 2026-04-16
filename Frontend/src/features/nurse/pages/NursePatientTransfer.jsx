@@ -1,47 +1,77 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import axios from "axios";
 import NurseLayout from "../component/layout/NurseLayout";
 
-// Mock patient database — typing a valid ID auto-fills the rest
-const patientDB = {
-  "HMS-18": { name: "Jane", currentWard: "G-24", currentBed: "101", doctor: "Dr. Perera" },
-  "HMS-12": { name: "Charles", currentWard: "ICU-1", currentBed: "101", doctor: "Dr. Perera" },
-  "HMS-9": { name: "Antony", currentWard: "G-24", currentBed: "102", doctor: "Dr. Perera" },
-  "HMS-8": { name: "Mark", currentWard: "G-24", currentBed: "103", doctor: "Dr. Perera" },
-  "HMS-2": { name: "Mano", currentWard: "G-24", currentBed: "104", doctor: "Dr. Perera" },
-  "HMS-101": { name: "Sarah Johnson", currentWard: "G-24", currentBed: "105", doctor: "Dr. Perera" },
-  "HMS-102": { name: "Michael Chen", currentWard: "ICU-2", currentBed: "301", doctor: "Dr. Perera" },
-};
-
 export default function NursePatientTransfer() {
+  const [patients, setPatients] = useState([]);
+  const [beds, setBeds] = useState([]);
   const [patientId, setPatientId] = useState("");
-  const [matched, setMatched] = useState(null); // null = not found yet
+  const [matched, setMatched] = useState(null);
   const [transferWard, setTransferWard] = useState("");
   const [transferBed, setTransferBed] = useState("");
   const [doctorApproved, setDoctorApproved] = useState(false);
   const [reason, setReason] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
-  const wardOptions = ["G-24", "ICU-1", "ICU-2", "General-B"];
-  const availableBeds = {
-    "G-24": ["101", "103", "105", "106", "107"],
-    "ICU-1": ["201", "202"],
-    "ICU-2": ["301"],
-    "General-B": ["401", "402", "403", "404"],
+  useEffect(() => {
+    fetchPatients();
+    fetchBeds();
+  }, []);
+
+  const getApiConfig = () => {
+    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').trim();
+    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+    return { API_BASE_URL, headers };
   };
+
+  const fetchPatients = async () => {
+    try {
+      const { API_BASE_URL, headers } = getApiConfig();
+      const response = await axios.get(`${API_BASE_URL}/api/nurse/patients`, { headers });
+      setPatients(response.data);
+    } catch (error) {
+      console.error("Error fetching patients:", error);
+    }
+  };
+
+  const fetchBeds = async () => {
+    try {
+      const { API_BASE_URL, headers } = getApiConfig();
+      const response = await axios.get(`${API_BASE_URL}/api/nurse/beds`, { headers });
+      setBeds(response.data);
+    } catch (error) {
+      console.error("Error fetching beds:", error);
+    }
+  };
+
+  // Get unique wards from beds
+  const wardOptions = [...new Set(beds.map(b => b.wardUnit))].filter(Boolean);
+
+  // Get available beds for selected ward
+  const availableBedsForWard = beds
+    .filter(b => b.wardUnit === transferWard && (b.status || "").toLowerCase() === "available")
+    .map(b => String(b.bedNumber));
 
   // Auto-lookup when patient ID changes
   const handleIdChange = (value) => {
     setPatientId(value);
     setSuccessMsg("");
     const upper = value.toUpperCase().trim();
-    if (patientDB[upper]) {
-      setMatched(patientDB[upper]);
+    const found = patients.find(p => (p.patientId || "").toUpperCase() === upper);
+    if (found) {
+      setMatched({
+        name: found.patientName || "Unknown",
+        currentWard: found.room || "N/A",
+        currentBed: found.bed || "N/A",
+        doctor: "Assigned Doctor",
+      });
     } else {
       setMatched(null);
     }
   };
 
-  const handleTransfer = () => {
+  const handleTransfer = async () => {
     if (!matched) return alert("Please enter a valid Patient ID first.");
     if (!transferWard || !transferBed) return alert("Please select a target Ward and Bed.");
     if (!doctorApproved) return alert("Transfer requires doctor approval confirmation.");
@@ -49,11 +79,30 @@ export default function NursePatientTransfer() {
       return alert("Target bed cannot be the same as the current bed.");
     }
 
-    setSuccessMsg(`✅ Patient ${matched.name} (${patientId.toUpperCase()}) transferred to ${transferWard}-${transferBed}`);
-    setTransferWard("");
-    setTransferBed("");
-    setDoctorApproved(false);
-    setReason("");
+    try {
+      const { API_BASE_URL, headers } = getApiConfig();
+      
+      await axios.post(`${API_BASE_URL}/api/nurse/transfers`, {
+        patientId: patientId.toUpperCase(),
+        patientName: matched.name,
+        fromWard: matched.currentWard,
+        fromBed: matched.currentBed,
+        toWard: transferWard,
+        toBed: transferBed,
+        reason: reason,
+        doctorApproved: doctorApproved,
+        transferredBy: "Nurse",
+      }, { headers });
+
+      setSuccessMsg(`✅ Patient ${matched.name} (${patientId.toUpperCase()}) transferred to ${transferWard}-${transferBed}`);
+      setTransferWard("");
+      setTransferBed("");
+      setDoctorApproved(false);
+      setReason("");
+    } catch (error) {
+      console.error("Error creating transfer:", error);
+      alert("Failed to process transfer!");
+    }
   };
 
   const handleReset = () => {
@@ -78,7 +127,7 @@ export default function NursePatientTransfer() {
               type="text"
               value={patientId}
               onChange={(e) => handleIdChange(e.target.value)}
-              placeholder="Type patient ID (e.g. HMS-18, HMS-12, HMS-9)..."
+              placeholder="Type patient ID (e.g. HMS-PAT-001)..."
               className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none focus:ring-2 focus:ring-labBlue focus:border-transparent transition shadow-sm text-lg font-semibold"
             />
           </Field>
@@ -93,7 +142,7 @@ export default function NursePatientTransfer() {
         {/* Form body — only show when patient is matched */}
         {matched && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
-            {/* LEFT SIDE: Current Status (auto-filled, read-only) */}
+            {/* LEFT SIDE: Current Status */}
             <div className="lg:col-span-6 space-y-5">
               <h4 className="text-sm font-bold text-gray-500 uppercase tracking-widest mb-3">Current Status</h4>
 
@@ -110,19 +159,16 @@ export default function NursePatientTransfer() {
                 </Field>
               </div>
 
-              <Field label="Admitting Doctor">
-                <div className="space-y-3">
-                  <ReadOnlyInput value={matched.doctor} />
-                  <label className="flex items-center gap-3 cursor-pointer group p-3 rounded-xl border border-dashed border-gray-300 hover:border-labBlue transition bg-gray-50 hover:bg-white">
-                    <input
-                      type="checkbox"
-                      checked={doctorApproved}
-                      onChange={(e) => setDoctorApproved(e.target.checked)}
-                      className="w-5 h-5 accent-labBlue rounded cursor-pointer"
-                    />
-                    <span className="text-sm font-semibold text-gray-700 group-hover:text-labBlue transition">Doctor Approval Confirmed</span>
-                  </label>
-                </div>
+              <Field label="Doctor Approval">
+                <label className="flex items-center gap-3 cursor-pointer group p-3 rounded-xl border border-dashed border-gray-300 hover:border-labBlue transition bg-gray-50 hover:bg-white">
+                  <input
+                    type="checkbox"
+                    checked={doctorApproved}
+                    onChange={(e) => setDoctorApproved(e.target.checked)}
+                    className="w-5 h-5 accent-labBlue rounded cursor-pointer"
+                  />
+                  <span className="text-sm font-semibold text-gray-700 group-hover:text-labBlue transition">Doctor Approval Confirmed</span>
+                </label>
               </Field>
             </div>
 
@@ -142,7 +188,7 @@ export default function NursePatientTransfer() {
                   </select>
                 </Field>
 
-                <Field label="Transfer Bed">
+                <Field label="Transfer Bed (Available)">
                   <select
                     value={transferBed}
                     disabled={!transferWard}
@@ -150,7 +196,7 @@ export default function NursePatientTransfer() {
                     className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none focus:ring-2 focus:ring-labBlue focus:border-transparent disabled:bg-gray-50 disabled:text-gray-400 transition shadow-sm"
                   >
                     <option value="">Select Bed</option>
-                    {transferWard && availableBeds[transferWard]?.map(b => (
+                    {availableBedsForWard.map(b => (
                       <option key={b} value={b}>{b}</option>
                     ))}
                   </select>
@@ -167,7 +213,6 @@ export default function NursePatientTransfer() {
                 />
               </Field>
 
-              {/* Success message */}
               {successMsg && (
                 <div className="bg-green-50 border border-green-200 rounded-xl p-4 text-sm font-semibold text-[#2EB67D]">
                   {successMsg}

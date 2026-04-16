@@ -1,19 +1,12 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
+import axios from "axios";
 import NurseLayout from "../component/layout/NurseLayout";
 import Modal from "../component/common/Modal";
 
-const initialBeds = [
-  { id: "G-24-101", ward: "G-24", bed: "101", status: "available" },
-  { id: "G-24-102", ward: "G-24", bed: "102", status: "occupied", patient: "Jane Doe", doctor: "Dr. Perera", admission: "2024-03-08" },
-  { id: "G-24-103", ward: "G-24", bed: "103", status: "cleaning" },
-  { id: "G-24-104", ward: "G-24", bed: "104", status: "reserved" },
-  { id: "ICU-1-101", ward: "ICU-1", bed: "101", status: "occupied", patient: "Charles", doctor: "Dr. Perera", admission: "2024-03-01" },
-  { id: "ICU-2-101", ward: "ICU-2", bed: "101", status: "available" },
-];
-
 function statusPill(status) {
   const base = "px-3 py-1 rounded-full text-[12px] font-medium capitalize text-white";
-  switch (status) {
+  const normalized = status?.toLowerCase();
+  switch (normalized) {
     case "available": return `${base} bg-[#2EB67D]`;
     case "occupied": return `${base} bg-[#D73F3F]`;
     case "cleaning": return `${base} bg-[#E4A812]`;
@@ -23,11 +16,36 @@ function statusPill(status) {
 }
 
 export default function NurseBedWard() {
-  const [beds, setBeds] = useState(initialBeds);
+  const [beds, setBeds] = useState([]);
   const [wardFilter, setWardFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState(null);
+
+  useEffect(() => {
+    fetchBeds();
+  }, []);
+
+  const fetchBeds = async () => {
+    try {
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').trim();
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+
+      const response = await axios.get(`${API_BASE_URL}/api/nurse/beds`, { headers });
+      const mappedBeds = response.data.map(b => ({
+        id: b.id,
+        bedId: `${b.wardUnit}-${b.bedNumber}`,
+        ward: b.wardUnit,
+        bed: String(b.bedNumber),
+        status: (b.status || "Available").toLowerCase(),
+        patient: b.patientName || null,
+      }));
+      setBeds(mappedBeds);
+    } catch (error) {
+      console.error("Error fetching beds:", error);
+    }
+  };
 
   const wards = useMemo(() => ["All", ...Array.from(new Set(beds.map((b) => b.ward)))], [beds]);
 
@@ -44,11 +62,25 @@ export default function NurseBedWard() {
     setOpen(true);
   }
 
-  function updateStatus(newStatus) {
-    setBeds((prev) =>
-      prev.map((b) => (b.id === selected.id ? { ...b, status: newStatus } : b))
-    );
-    setSelected((p) => ({ ...p, status: newStatus }));
+  async function updateStatus(newStatus) {
+    try {
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').trim();
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+
+      // Capitalize first letter for DB consistency
+      const dbStatus = newStatus.charAt(0).toUpperCase() + newStatus.slice(1);
+
+      await axios.put(`${API_BASE_URL}/api/nurse/beds/${selected.id}/status`, { status: dbStatus }, { headers });
+
+      setBeds((prev) =>
+        prev.map((b) => (b.id === selected.id ? { ...b, status: newStatus } : b))
+      );
+      setSelected((p) => ({ ...p, status: newStatus }));
+    } catch (error) {
+      console.error("Error updating bed status:", error);
+      alert("Failed to update bed status!");
+    }
   }
 
   return (
@@ -114,7 +146,7 @@ export default function NurseBedWard() {
                   key={b.id}
                   className="px-6 py-5 grid grid-cols-[120px_100px_80px_120px_180px_180px_150px_100px] gap-4 items-center border-b border-gray-50 last:border-0 text-[#1D242E] hover:bg-gray-50 transition-colors font-[Poppins] text-[14px] font-normal"
                 >
-                  <div className="font-semibold">{b.id}</div>
+                  <div className="font-semibold">{b.bedId}</div>
                   <div>{b.ward}</div>
                   <div>{b.bed}</div>
                   <div className="text-center">
@@ -147,7 +179,7 @@ export default function NurseBedWard() {
       {/* Bed Detail Modal */}
       <Modal
         open={open}
-        title={selected ? `Bed Details — ${selected.id}` : "Bed Details"}
+        title={selected ? `Bed Details — ${selected.bedId}` : "Bed Details"}
         onClose={() => setOpen(false)}
       >
         {!selected ? null : (

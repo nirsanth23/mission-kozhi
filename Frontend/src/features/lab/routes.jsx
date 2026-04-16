@@ -6,6 +6,8 @@ import LabTests from "./pages/LabTests";
 import SampleCollection from "./pages/SampleCollection";
 import TestProcessing from "./pages/TestProcessing";
 import UploadReport from "./pages/UploadReport";
+import TestDetails from "./pages/TestDetails";
+import LabSettings from "./pages/LabSettings";
 
 // Small local auth guard for the lab feature routes (frontend-only)
 function RequireAuth({ children }) {
@@ -84,6 +86,26 @@ export default function LabRoutes() {
 					</RequireAuth>
 				}
 			/>
+
+
+			<Route
+				path="/lab/requests/:id"
+				element={
+					<RequireAuth>
+						<TestDetails />
+					</RequireAuth>
+				}
+			/>
+
+			<Route
+				path="/lab/settings"
+				element={
+					<RequireAuth>
+						<LabSettings />
+					</RequireAuth>
+				}
+			/>
 		</>
 	);
 }
+

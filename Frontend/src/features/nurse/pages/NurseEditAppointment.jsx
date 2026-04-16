@@ -1,12 +1,12 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import axios from "axios";
 import NurseLayout from "../component/layout/NurseLayout";
 
 export default function NurseEditAppointment() {
     const { id } = useParams();
     const navigate = useNavigate();
 
-    // Mock data simulation - in a real app this would come from an API based on ID
     const [formData, setFormData] = useState({
         patientName: "Loading...",
         patientId: "",
@@ -17,30 +17,61 @@ export default function NurseEditAppointment() {
         notes: ""
     });
 
+    const getApiConfig = () => {
+        const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').trim();
+        const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+        const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+        return { API_BASE_URL, headers };
+    };
+
     useEffect(() => {
-        // Simulate fetching data
-        // For demo purposes, we just pre-fill with some generic data + ID
-        setFormData({
-            patientName: "Nirsanth", // Mocked name matching the dashboard example
-            patientId: "HMS-18",
-            doctor: "Dr. Perera",
-            date: "2025-03-26",
-            time: "09:00",
-            status: "Scheduled",
-            notes: "Routine checkup following previous treatment."
-        });
+        fetchAppointment();
     }, [id]);
+
+    const fetchAppointment = async () => {
+        try {
+            const { API_BASE_URL, headers } = getApiConfig();
+            const response = await axios.get(`${API_BASE_URL}/api/appointments/all`, { headers });
+            const appointment = response.data.find(a => String(a.id) === String(id));
+
+            if (appointment) {
+                setFormData({
+                    patientName: appointment.patient?.fullName || appointment.patient?.name || "Unknown",
+                    patientId: appointment.patient?.nic || "N/A",
+                    doctor: appointment.doctor?.name || "N/A",
+                    date: appointment.appointmentDate || "",
+                    time: appointment.appointmentTime || "",
+                    status: appointment.status || "Scheduled",
+                    notes: appointment.notes || ""
+                });
+            }
+        } catch (error) {
+            console.error("Error fetching appointment:", error);
+        }
+    };
 
     const handleChange = (e) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        // Simulate API call
-        console.log("Saving appointment update:", formData);
-        alert("✅ Appointment details updated successfully!");
-        navigate("/nurse"); // Go back to dashboard
+        try {
+            const { API_BASE_URL, headers } = getApiConfig();
+            await axios.put(`${API_BASE_URL}/api/appointments/${id}`, {
+                appointmentDate: formData.date,
+                appointmentTime: formData.time,
+                status: formData.status,
+                notes: formData.notes,
+            }, { headers });
+
+            alert("✅ Appointment details updated successfully!");
+            navigate("/nurse");
+        } catch (error) {
+            console.error("Error updating appointment:", error);
+            alert("Failed to update appointment. The API may not support PUT yet.");
+            navigate("/nurse");
+        }
     };
 
     return (
