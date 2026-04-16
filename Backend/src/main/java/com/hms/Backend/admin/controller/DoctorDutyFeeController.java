@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.time.LocalDate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -29,7 +30,9 @@ import com.hms.Backend.admin.model.AdminDoctorDutyDay;
 import com.hms.Backend.admin.model.AdminDoctorDutySlot;
 import com.hms.Backend.admin.model.AdminDoctorFeeConfig;
 import com.hms.Backend.admin.model.Doctor;
+import com.hms.Backend.admin.model.AdminDoctorSlotOverride;
 import com.hms.Backend.admin.repository.AdminDoctorFeeConfigRepository;
+import com.hms.Backend.admin.repository.AdminDoctorSlotOverrideRepository;
 import com.hms.Backend.admin.repository.DoctorRepository;
 
 @RestController
@@ -38,6 +41,7 @@ public class DoctorDutyFeeController {
 
     private final AdminDoctorFeeConfigRepository configRepository;
     private final DoctorRepository doctorRepository;
+    private final AdminDoctorSlotOverrideRepository overrideRepository;
     private final ObjectMapper objectMapper;
     private static final Logger log = LoggerFactory.getLogger(DoctorDutyFeeController.class);
 
@@ -46,9 +50,13 @@ public class DoctorDutyFeeController {
         "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"
     );
 
-    public DoctorDutyFeeController(AdminDoctorFeeConfigRepository configRepository, DoctorRepository doctorRepository, ObjectMapper objectMapper) {
+    public DoctorDutyFeeController(AdminDoctorFeeConfigRepository configRepository, 
+                                   DoctorRepository doctorRepository, 
+                                   AdminDoctorSlotOverrideRepository overrideRepository,
+                                   ObjectMapper objectMapper) {
         this.configRepository = configRepository;
         this.doctorRepository = doctorRepository;
+        this.overrideRepository = overrideRepository;
         this.objectMapper = objectMapper;
     }
 
@@ -228,7 +236,79 @@ public class DoctorDutyFeeController {
         return ResponseEntity.noContent().build();
     }
 
-    // Internal seeding removed to favor real database doctors
+    @PostMapping("/override")
+    @Transactional
+    public ResponseEntity<?> toggleSlotOverride(
+        @RequestParam String doctorName,
+        @RequestParam String specialization,
+        @RequestParam String date, // "YYYY-MM-DD"
+        @RequestParam String startTime,
+        @RequestParam String endTime,
+        @RequestParam boolean isOff
+    ) {
+        String nDoctorName = normalizeValue(doctorName);
+        String nSpec = normalizeValue(specialization);
+        LocalDate overrideDate = LocalDate.parse(date);
+
+        if (nDoctorName.isEmpty() || nSpec.isEmpty()) {
+            return badRequest("doctorName and specialization are required");
+        }
+
+        Optional<AdminDoctorSlotOverride> existing = overrideRepository
+            .findByDoctorNameIgnoreCaseAndSpecializationIgnoreCaseAndOverrideDateAndStartTimeAndEndTime(
+                nDoctorName, nSpec, overrideDate, startTime, endTime
+            );
+
+        if (existing.isPresent()) {
+            AdminDoctorSlotOverride override = existing.get();
+            override.setIsOff(isOff);
+            overrideRepository.save(override);
+            return ResponseEntity.ok(Map.of("message", "Override updated", "status", isOff));
+        } else {
+            AdminDoctorSlotOverride override = new AdminDoctorSlotOverride();
+            override.setDoctorName(nDoctorName);
+            override.setSpecialization(nSpec);
+            override.setOverrideDate(overrideDate);
+            override.setStartTime(startTime);
+            override.setEndTime(endTime);
+            override.setIsOff(isOff);
+            overrideRepository.save(override);
+            return ResponseEntity.ok(Map.of("message", "Override created", "status", isOff));
+        }
+    }
+
+    @GetMapping("/overrides")
+    public ResponseEntity<?> getOverrides(
+        @RequestParam String doctorName,
+        @RequestParam String specialization,
+        @RequestParam String startDate, 
+        @RequestParam String endDate
+    ) {
+        String nDoctorName = normalizeValue(doctorName);
+        String nSpec = normalizeValue(specialization);
+        LocalDate sDate = LocalDate.parse(startDate);
+        LocalDate eDate = LocalDate.parse(endDate);
+
+        if (nDoctorName.isEmpty() || nSpec.isEmpty()) {
+            return badRequest("doctorName and specialization are required");
+        }
+
+        List<AdminDoctorSlotOverride> overrides = overrideRepository
+            .findByDoctorNameIgnoreCaseAndSpecializationIgnoreCaseAndOverrideDateBetween(
+                nDoctorName, nSpec, sDate, eDate
+            );
+
+        List<Map<String, Object>> response = overrides.stream().map(o -> {
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put("date", o.getOverrideDate().toString());
+            map.put("startTime", o.getStartTime());
+            map.put("endTime", o.getEndTime());
+            map.put("isOff", o.getIsOff());
+            return map;
+        }).collect(Collectors.toList());
+
+        return ResponseEntity.ok(response);
+    }
 
     // Helper to map JSON Array into Entities
     private void applyScheduleJson(AdminDoctorFeeConfig config, JsonNode scheduleArray) {
@@ -257,6 +337,7 @@ public class DoctorDutyFeeController {
                         slot.setStartTime(from);
                         slot.setEndTime(to);
                         slot.setMaxSlots(slotNode.path("maxSlots").asInt(10));
+                        slot.setActive(slotNode.path("active").asBoolean(true));
                         slots.add(slot);
                     }
                 }
@@ -285,6 +366,7 @@ public class DoctorDutyFeeController {
                 slotMap.put("from", slot.getStartTime());
                 slotMap.put("to", slot.getEndTime());
                 slotMap.put("maxSlots", slot.getMaxSlots() != null ? slot.getMaxSlots() : 10);
+                slotMap.put("active", slot.getActive());
                 slots.add(slotMap);
             }
 

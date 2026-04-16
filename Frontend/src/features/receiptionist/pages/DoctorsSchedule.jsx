@@ -58,6 +58,10 @@ function addDays(date, days) {
   return result;
 }
 
+function toLocalDateString(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
 function formatDateRange(startDate, mode, activeDayIndex) {
   if (mode === "daily") {
     const dayDate = addDays(startDate, activeDayIndex);
@@ -196,6 +200,8 @@ function ChevronRight() {
 }
 
 export default function DoctorsSchedule() {
+  const [genericConfigs, setGenericConfigs] = useState([]);
+  const [dateOverrides, setDateOverrides] = useState({});
   const [doctorsSchedule, setDoctorsSchedule] = useState([]);
   const [allAppointments, setAllAppointments] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -248,41 +254,7 @@ export default function DoctorsSchedule() {
         const response = await fetch(ALL_CONFIGS_API_URL);
         if (response.ok) {
           const data = await response.json();
-          const mapped = data.map((doc) => {
-            const slots = {
-              mon: null,
-              tue: null,
-              wed: null,
-              thu: null,
-              fri: null,
-              sat: null,
-              sun: null,
-            };
-
-            if (Array.isArray(doc.schedule)) {
-              doc.schedule.forEach((dayItem) => {
-                const key = dayMap[dayItem.day];
-                if (key && !dayItem.offDuty && dayItem.active) {
-                  // Map each raw slot to a display object
-                  slots[key] = dayItem.slots.map(s => ({
-                    time: `${s.from} - ${s.to}`,
-                    maxSlots: s.maxSlots || 10,
-                    status: "remaining"
-                  }));
-                }
-              });
-            }
-
-            return {
-              id: doc.id,
-              doctorEntityId: doc.doctorEntityId, // Use the actual entity ID
-              name: `Dr. ${doc.doctorName}`,
-              doctorNameOnly: doc.doctorName,
-              department: doc.specialization,
-              slots,
-            };
-          });
-          setDoctorsSchedule(mapped);
+          setGenericConfigs(data);
         }
       } catch (error) {
         console.error("Failed to fetch doctor schedules:", error);
@@ -290,9 +262,92 @@ export default function DoctorsSchedule() {
         setIsLoading(false);
       }
     };
-
     fetchSchedules();
   }, []);
+
+  useEffect(() => {
+    if (genericConfigs.length === 0) return;
+
+    const fetchOverrides = async () => {
+      const startDateStr = toLocalDateString(weekStartDate);
+      const endDateStr = toLocalDateString(addDays(weekStartDate, 6));
+
+      try {
+        const overridesPromises = genericConfigs.map(doc => {
+          const encodedDoctor = encodeURIComponent(doc.doctorName);
+          const encodedSpecialization = encodeURIComponent(doc.specialization);
+          return fetch(`${API_HOST}/api/admin/doctor-duty-fee/overrides?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}&startDate=${startDateStr}&endDate=${endDateStr}`)
+            .then(r => r.ok ? r.json() : [])
+            .then(overridesArr => ({ docId: doc.id, overrides: overridesArr }))
+            .catch(() => ({ docId: doc.id, overrides: [] }));
+        });
+
+        const overridesResults = await Promise.all(overridesPromises);
+        
+        const overridesMap = {};
+        overridesResults.forEach(res => {
+           overridesMap[res.docId] = {};
+           res.overrides.forEach(o => {
+              overridesMap[res.docId][`${o.date}_${o.startTime}_${o.endTime}`] = o.isOff;
+           });
+        });
+        
+        setDateOverrides(overridesMap);
+      } catch (e) {
+        console.error("Failed to fetch overrides:", e);
+      }
+    };
+    fetchOverrides();
+  }, [weekStartDate, genericConfigs]);
+
+  useEffect(() => {
+    if (genericConfigs.length === 0) return;
+
+    const mapped = genericConfigs.map((doc) => {
+      const slots = {
+        mon: null, tue: null, wed: null, thu: null, fri: null, sat: null, sun: null,
+      };
+
+      if (Array.isArray(doc.schedule)) {
+        doc.schedule.forEach((dayItem) => {
+          const key = dayMap[dayItem.day];
+          const dayIndex = dayKeyOrder.indexOf(key);
+          const dateObj = addDays(weekStartDate, dayIndex);
+          const dateString = toLocalDateString(dateObj);
+
+          if (key && !dayItem.offDuty && dayItem.active) {
+            const mappedSlots = [];
+            dayItem.slots.forEach(s => {
+               const oKey = `${dateString}_${s.from}_${s.to}`;
+               const docOverrides = dateOverrides[doc.id] || {};
+               const isSlotOff = docOverrides[oKey] !== undefined ? docOverrides[oKey] : (s.active === false);
+               
+               if (!isSlotOff) {
+                 mappedSlots.push({
+                   time: `${s.from} - ${s.to}`,
+                   maxSlots: s.maxSlots || 10,
+                   status: "remaining"
+                 });
+               }
+            });
+            if (mappedSlots.length > 0) {
+              slots[key] = mappedSlots;
+            }
+          }
+        });
+      }
+
+      return {
+        id: doc.id,
+        doctorEntityId: doc.doctorEntityId,
+        name: `Dr. ${doc.doctorName}`,
+        doctorNameOnly: doc.doctorName,
+        department: doc.specialization,
+        slots,
+      };
+    });
+    setDoctorsSchedule(mapped);
+  }, [genericConfigs, dateOverrides, weekStartDate]);
 
   const dayHeaders = useMemo(
     () =>
