@@ -59,6 +59,30 @@ public class NursePatientController {
     @Autowired
     private MedicineRepository medicineRepository;
 
+    @Autowired
+    private NurseMedicationAdministrationRepository nurseMedicationAdministrationRepository;
+
+    @Autowired
+    private com.hms.Backend.nurse.service.NurseMedicationAdministrationService nurseMedicationAdministrationService;
+
+    @Autowired
+    private NurseLabRequestRepository nurseLabRequestRepository;
+
+    @Autowired
+    private NurseLabResultRepository nurseLabResultRepository;
+
+    @Autowired
+    private com.hms.Backend.nurse.service.NurseLabIntegrationService nurseLabIntegrationService;
+
+    @Autowired
+    private NurseDoctorMessageRepository nurseDoctorMessageRepository;
+
+    @Autowired
+    private NurseTransferApprovalRepository nurseTransferApprovalRepository;
+
+    @Autowired
+    private com.hms.Backend.nurse.service.NurseDoctorCoordinationService nurseDoctorCoordinationService;
+
     // ═══════════════════════════════════════════
     //  PATIENTS
     // ═══════════════════════════════════════════
@@ -214,6 +238,199 @@ public class NursePatientController {
     @GetMapping("/inventory/medicines")
     public ResponseEntity<List<Medicine>> getMedicines() {
         return ResponseEntity.ok(medicineRepository.findAll());
+    }
+
+    // ═══════════════════════════════════════════
+    //  MEDICATION ADMINISTRATION RECORD (MAR)
+    // ═══════════════════════════════════════════
+    @GetMapping("/mar/patient/{patientId}")
+    public ResponseEntity<List<com.hms.Backend.nurse.dto.NurseMedicationAdministrationDto>> getMedicationsByPatient(
+            @PathVariable String patientId) {
+        return ResponseEntity.ok(nurseMedicationAdministrationService.getMedicationsByPatient(patientId));
+    }
+
+    @GetMapping("/mar/nurse/{nurseId}")
+    public ResponseEntity<List<com.hms.Backend.nurse.dto.NurseMedicationAdministrationDto>> getMedicationsByNurse(
+            @PathVariable Integer nurseId) {
+        return ResponseEntity.ok(nurseMedicationAdministrationService.getMedicationsByNurse(nurseId));
+    }
+
+    @PostMapping("/mar/record")
+    public ResponseEntity<com.hms.Backend.nurse.dto.NurseMedicationAdministrationDto> recordMedication(
+            @RequestBody com.hms.Backend.nurse.dto.NurseMedicationAdministrationDto dto) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(nurseMedicationAdministrationService.recordMedicationAdministration(dto));
+    }
+
+    @PutMapping("/mar/{medAdminId}/hold")
+    public ResponseEntity<com.hms.Backend.nurse.dto.NurseMedicationAdministrationDto> holdMedication(
+            @PathVariable Integer medAdminId, @RequestParam String reason) {
+        return ResponseEntity.ok(nurseMedicationAdministrationService.holdMedication(medAdminId, reason));
+    }
+
+    @PutMapping("/mar/{medAdminId}/refuse")
+    public ResponseEntity<com.hms.Backend.nurse.dto.NurseMedicationAdministrationDto> refuseMedication(
+            @PathVariable Integer medAdminId, @RequestParam String reason) {
+        return ResponseEntity.ok(nurseMedicationAdministrationService.refuseMedication(medAdminId, reason));
+    }
+
+    @PutMapping("/mar/{medAdminId}/side-effects")
+    public ResponseEntity<com.hms.Backend.nurse.dto.NurseMedicationAdministrationDto> updateSideEffects(
+            @PathVariable Integer medAdminId, @RequestParam String sideEffects) {
+        return ResponseEntity.ok(nurseMedicationAdministrationService.updateSideEffects(medAdminId, sideEffects));
+    }
+
+    @GetMapping("/mar/history/{patientId}/{medicationId}")
+    public ResponseEntity<List<com.hms.Backend.nurse.dto.NurseMedicationAdministrationDto>> getMedicationHistory(
+            @PathVariable String patientId, @PathVariable Integer medicationId) {
+        return ResponseEntity.ok(nurseMedicationAdministrationService.getMedicationHistory(patientId, medicationId));
+    }
+
+    // ═══════════════════════════════════════════
+    //  LAB INTEGRATION
+    // ═══════════════════════════════════════════
+    @PostMapping("/lab/request")
+    public ResponseEntity<com.hms.Backend.nurse.dto.NurseLabRequestDto> requestLabTest(
+            @RequestBody com.hms.Backend.nurse.dto.NurseLabRequestDto dto) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(nurseLabIntegrationService.requestLabTest(dto));
+    }
+
+    @GetMapping("/lab/requests/patient/{patientId}")
+    public ResponseEntity<List<com.hms.Backend.nurse.dto.NurseLabRequestDto>> getLabRequestsByPatient(
+            @PathVariable String patientId) {
+        return ResponseEntity.ok(nurseLabIntegrationService.getLabRequestsByPatient(patientId));
+    }
+
+    @GetMapping("/lab/requests/pending")
+    public ResponseEntity<List<com.hms.Backend.nurse.dto.NurseLabRequestDto>> getPendingLabRequests() {
+        return ResponseEntity.ok(nurseLabIntegrationService.getPendingLabRequests());
+    }
+
+    @GetMapping("/lab/requests/pending/{patientId}")
+    public ResponseEntity<List<com.hms.Backend.nurse.dto.NurseLabRequestDto>> getPendingLabRequestsByPatient(
+            @PathVariable String patientId) {
+        return ResponseEntity.ok(nurseLabIntegrationService.getPendingLabRequestsByPatient(patientId));
+    }
+
+    @GetMapping("/lab/requests/urgent")
+    public ResponseEntity<List<com.hms.Backend.nurse.dto.NurseLabRequestDto>> getUrgentLabRequests() {
+        return ResponseEntity.ok(nurseLabIntegrationService.getUrgentLabRequests());
+    }
+
+    @DeleteMapping("/lab/requests/{labRequestId}")
+    public ResponseEntity<com.hms.Backend.nurse.dto.NurseLabRequestDto> cancelLabRequest(
+            @PathVariable Integer labRequestId) {
+        return ResponseEntity.ok(nurseLabIntegrationService.cancelLabRequest(labRequestId));
+    }
+
+    @GetMapping("/lab/results/patient/{patientId}")
+    public ResponseEntity<List<com.hms.Backend.nurse.dto.NurseLabResultDto>> getLabResultsByPatient(
+            @PathVariable String patientId) {
+        return ResponseEntity.ok(nurseLabIntegrationService.getLabResultsByPatient(patientId));
+    }
+
+    @GetMapping("/lab/results/abnormal/{patientId}")
+    public ResponseEntity<List<com.hms.Backend.nurse.dto.NurseLabResultDto>> getAbnormalLabResults(
+            @PathVariable String patientId) {
+        return ResponseEntity.ok(nurseLabIntegrationService.getAbnormalLabResults(patientId));
+    }
+
+    @GetMapping("/lab/results/critical/{patientId}")
+    public ResponseEntity<List<com.hms.Backend.nurse.dto.NurseLabResultDto>> getCriticalLabResults(
+            @PathVariable String patientId) {
+        return ResponseEntity.ok(nurseLabIntegrationService.getCriticalLabResults(patientId));
+    }
+
+    @GetMapping("/lab/results/request/{labRequestId}")
+    public ResponseEntity<List<com.hms.Backend.nurse.dto.NurseLabResultDto>> getLabResultsByRequest(
+            @PathVariable Integer labRequestId) {
+        return ResponseEntity.ok(nurseLabIntegrationService.getLabResultsByRequest(labRequestId));
+    }
+
+    @GetMapping("/lab/history/{patientId}/{testName}")
+    public ResponseEntity<List<com.hms.Backend.nurse.dto.NurseLabResultDto>> getTestHistory(
+            @PathVariable String patientId, @PathVariable String testName) {
+        return ResponseEntity.ok(nurseLabIntegrationService.getTestHistory(patientId, testName));
+    }
+
+    // ═══════════════════════════════════════════
+    //  DOCTOR-NURSE COORDINATION
+    // ═══════════════════════════════════════════
+    @PostMapping("/coordination/message")
+    public ResponseEntity<com.hms.Backend.nurse.dto.NurseDoctorMessageDto> sendMessage(
+            @RequestBody com.hms.Backend.nurse.dto.NurseDoctorMessageDto dto) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(nurseDoctorCoordinationService.sendMessageFromNurse(dto));
+    }
+
+    @GetMapping("/coordination/messages/patient/{patientId}")
+    public ResponseEntity<List<com.hms.Backend.nurse.dto.NurseDoctorMessageDto>> getPatientConversation(
+            @PathVariable String patientId) {
+        return ResponseEntity.ok(nurseDoctorCoordinationService.getPatientConversation(patientId));
+    }
+
+    @GetMapping("/coordination/messages/unread/{recipientId}")
+    public ResponseEntity<List<com.hms.Backend.nurse.dto.NurseDoctorMessageDto>> getUnreadMessages(
+            @PathVariable Integer recipientId) {
+        return ResponseEntity.ok(nurseDoctorCoordinationService.getUnreadMessages(recipientId));
+    }
+
+    @PutMapping("/coordination/messages/{messageId}/read")
+    public ResponseEntity<com.hms.Backend.nurse.dto.NurseDoctorMessageDto> markMessageAsRead(
+            @PathVariable Integer messageId) {
+        return ResponseEntity.ok(nurseDoctorCoordinationService.markMessageAsRead(messageId));
+    }
+
+    @GetMapping("/coordination/messages/urgent/{nurseId}")
+    public ResponseEntity<List<com.hms.Backend.nurse.dto.NurseDoctorMessageDto>> getUrgentMessages(
+            @PathVariable Integer nurseId) {
+        return ResponseEntity.ok(nurseDoctorCoordinationService.getUrgentMessages(nurseId));
+    }
+
+    @PostMapping("/coordination/transfer-approval")
+    public ResponseEntity<com.hms.Backend.nurse.dto.NurseTransferApprovalDto> requestTransferApproval(
+            @RequestBody com.hms.Backend.nurse.dto.NurseTransferApprovalDto dto) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(nurseDoctorCoordinationService.requestTransferApproval(dto));
+    }
+
+    @GetMapping("/coordination/transfers/pending/{doctorId}")
+    public ResponseEntity<List<com.hms.Backend.nurse.dto.NurseTransferApprovalDto>> getPendingTransfersForDoctor(
+            @PathVariable Integer doctorId) {
+        return ResponseEntity.ok(nurseDoctorCoordinationService.getPendingTransfersForDoctor(doctorId));
+    }
+
+    @PutMapping("/coordination/transfers/{transferApprovalId}/approve")
+    public ResponseEntity<com.hms.Backend.nurse.dto.NurseTransferApprovalDto> approveTransfer(
+            @PathVariable Integer transferApprovalId, @RequestParam String comments) {
+        return ResponseEntity.ok(nurseDoctorCoordinationService.approveTransfer(transferApprovalId, comments));
+    }
+
+    @PutMapping("/coordination/transfers/{transferApprovalId}/reject")
+    public ResponseEntity<com.hms.Backend.nurse.dto.NurseTransferApprovalDto> rejectTransfer(
+            @PathVariable Integer transferApprovalId, 
+            @RequestParam String reason, 
+            @RequestParam String comments) {
+        return ResponseEntity.ok(nurseDoctorCoordinationService.rejectTransfer(transferApprovalId, reason, comments));
+    }
+
+    @PutMapping("/coordination/transfers/{transferApprovalId}/complete")
+    public ResponseEntity<com.hms.Backend.nurse.dto.NurseTransferApprovalDto> completeTransfer(
+            @PathVariable Integer transferApprovalId) {
+        return ResponseEntity.ok(nurseDoctorCoordinationService.completeTransfer(transferApprovalId));
+    }
+
+    @GetMapping("/coordination/transfers/history/{patientId}")
+    public ResponseEntity<List<com.hms.Backend.nurse.dto.NurseTransferApprovalDto>> getTransferHistoryForPatient(
+            @PathVariable String patientId) {
+        return ResponseEntity.ok(nurseDoctorCoordinationService.getTransferHistoryForPatient(patientId));
+    }
+
+    @GetMapping("/coordination/transfers/nurse/{nurseId}")
+    public ResponseEntity<List<com.hms.Backend.nurse.dto.NurseTransferApprovalDto>> getTransferHistoryForNurse(
+            @PathVariable Integer nurseId) {
+        return ResponseEntity.ok(nurseDoctorCoordinationService.getTransferHistoryForNurse(nurseId));
     }
 
     // ═══════════════════════════════════════════
