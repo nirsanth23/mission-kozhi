@@ -9,6 +9,11 @@ import com.hms.Backend.nurse.model.*;
 import com.hms.Backend.nurse.repository.*;
 import com.hms.Backend.nurse.service.NurseDashboardService;
 import com.hms.Backend.nurse.service.NursePatientService;
+import com.hms.Backend.nurse.service.NurseExtraServiceService;
+import com.hms.Backend.nurse.service.NurseInpatientVisitService;
+import com.hms.Backend.nurse.service.NurseInpatientBillingService;
+import com.hms.Backend.admin.model.AdminServiceLabPricing;
+import com.hms.Backend.admin.repository.AdminServiceLabPricingRepository;
 import com.hms.Backend.pharmacist.model.Medicine;
 import com.hms.Backend.pharmacist.repository.MedicineRepository;
 import com.hms.Backend.receptionist.model.Inpatient;
@@ -82,6 +87,18 @@ public class NursePatientController {
 
     @Autowired
     private com.hms.Backend.nurse.service.NurseDoctorCoordinationService nurseDoctorCoordinationService;
+
+    @Autowired
+    private NurseExtraServiceService nurseExtraServiceService;
+
+    @Autowired
+    private NurseInpatientVisitService nurseInpatientVisitService;
+
+    @Autowired
+    private NurseInpatientBillingService nurseInpatientBillingService;
+
+    @Autowired
+    private AdminServiceLabPricingRepository adminServiceLabPricingRepository;
 
     // ═══════════════════════════════════════════
     //  PATIENTS
@@ -455,5 +472,67 @@ public class NursePatientController {
         if (body.containsKey("wardNumber")) nurse.setWardNumber(body.get("wardNumber"));
 
         return ResponseEntity.ok(nurseRepository.save(nurse));
+    }
+
+    // ═══════════════════════════════════════════
+    //  INPATIENT VISITS & SERVICES
+    // ═══════════════════════════════════════════
+
+    // --- VISITS ---
+    @GetMapping("/inpatient/visits/patient/{patientId}")
+    public ResponseEntity<List<NurseInpatientVisit>> getVisitsByPatient(@PathVariable String patientId) {
+        return ResponseEntity.ok(nurseInpatientVisitService.getVisitsByPatientId(patientId));
+    }
+
+    @GetMapping("/inpatient/visits/nurse/{nurseId}")
+    public ResponseEntity<List<NurseInpatientVisit>> getVisitsByNurse(@PathVariable String nurseId) {
+        return ResponseEntity.ok(nurseInpatientVisitService.getVisitsByNurseId(nurseId));
+    }
+
+    @PostMapping("/inpatient/visits")
+    public ResponseEntity<NurseInpatientVisit> addVisit(@RequestBody NurseInpatientVisit visit) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(nurseInpatientVisitService.saveVisit(visit));
+    }
+
+    @DeleteMapping("/inpatient/visits/{id}")
+    public ResponseEntity<Void> deleteVisit(@PathVariable Long id) {
+        nurseInpatientVisitService.deleteVisit(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    // --- EXTRA SERVICES ---
+    @GetMapping("/inpatient/services/patient/{patientId}")
+    public ResponseEntity<List<NurseExtraService>> getServicesByPatient(@PathVariable String patientId) {
+        return ResponseEntity.ok(nurseExtraServiceService.getServicesByPatientId(patientId));
+    }
+
+    @GetMapping("/inpatient/services/nurse/{nurseId}")
+    public ResponseEntity<List<NurseExtraService>> getServicesByNurse(@PathVariable String nurseId) {
+        return ResponseEntity.ok(nurseExtraServiceService.getServicesByNurseId(nurseId));
+    }
+
+    @PostMapping("/inpatient/services")
+    public ResponseEntity<NurseExtraService> addService(@RequestBody NurseExtraService service) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(nurseExtraServiceService.saveService(service));
+    }
+
+    @DeleteMapping("/inpatient/services/{id}")
+    public ResponseEntity<Void> deleteService(@PathVariable Long id) {
+        nurseExtraServiceService.deleteService(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    // --- SERVICE TYPES (from admin pricing) ---
+    @GetMapping("/inpatient/service-types")
+    public ResponseEntity<List<AdminServiceLabPricing>> getServiceTypes() {
+        List<AdminServiceLabPricing> nursingServices =
+            adminServiceLabPricingRepository.findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc("nursing_services");
+        return ResponseEntity.ok(nursingServices);
+    }
+
+    // --- BILLING ---
+    @GetMapping("/inpatient/billing/{patientId}")
+    public ResponseEntity<Map<String, Object>> getBillingBreakdown(@PathVariable String patientId) {
+        return ResponseEntity.ok(nurseInpatientBillingService.getBillingBreakdown(patientId));
     }
 }
