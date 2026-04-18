@@ -2,12 +2,14 @@ package com.hms.Backend.receptionist.controller;
 
 import com.hms.Backend.receptionist.model.Inpatient;
 import com.hms.Backend.receptionist.service.InpatientService;
+import com.hms.Backend.nurse.service.NurseInpatientBillingService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/inpatient")
@@ -15,6 +17,9 @@ public class InpatientController {
 
     @Autowired
     private InpatientService inpatientService;
+
+    @Autowired
+    private NurseInpatientBillingService nurseInpatientBillingService;
 
     @GetMapping
     public ResponseEntity<List<Inpatient>> getAllInpatients() {
@@ -49,5 +54,13 @@ public class InpatientController {
     public ResponseEntity<Void> deleteInpatient(@PathVariable Long id) {
         inpatientService.deleteInpatient(id);
         return ResponseEntity.noContent().build();
+    }
+
+    // Nursing charges breakdown for a specific inpatient
+    @GetMapping("/{id}/nursing-charges")
+    public ResponseEntity<Map<String, Object>> getNursingCharges(@PathVariable Long id) {
+        return inpatientService.getInpatientById(id)
+                .map(ip -> ResponseEntity.ok(nurseInpatientBillingService.getBillingBreakdown(ip.getPatientId())))
+                .orElse(ResponseEntity.notFound().build());
     }
 }

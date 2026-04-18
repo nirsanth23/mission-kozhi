@@ -7,15 +7,12 @@ import NurseAdmissions from "./pages/NurseAdmissions";
 import NurseBedWard from "./pages/NurseBedWard";
 import NurseDailyNotes from "./pages/NurseDailyNotes";
 import NurseEmergencyBeds from "./pages/NurseEmergencyBeds";
-import NurseInventory from "./pages/NurseInventory";
 import NurseNotifications from "./pages/NurseNotifications";
 import NursePatientTransfer from "./pages/NursePatientTransfer";
 import NurseSettings from "./pages/NurseSettings";
 import NurseAddVitals from "./pages/NurseAddVitals";
 import NurseEditAppointment from "./pages/NurseEditAppointment";
-import NurseMAR from "./pages/NurseMAR";
-import NurseLabIntegration from "./pages/NurseLabIntegration";
-import NurseDoctorCoordination from "./pages/NurseDoctorCoordination";
+import NurseInpatientServices from "./pages/NurseInpatientServices";
 
 export default function NurseRoutes() {
   return (
@@ -35,14 +32,11 @@ export default function NurseRoutes() {
       <Route path="beds" element={<NurseBedWard />} />
       <Route path="daily-notes" element={<NurseDailyNotes />} />
       <Route path="emergency-beds" element={<NurseEmergencyBeds />} />
-      <Route path="inventory" element={<NurseInventory />} />
       <Route path="notifications" element={<NurseNotifications />} />
       <Route path="patient-transfer" element={<NursePatientTransfer />} />
       <Route path="settings" element={<NurseSettings />} />
       <Route path="appointments/edit/:id" element={<NurseEditAppointment />} />
-      <Route path="mar" element={<NurseMAR />} />
-      <Route path="lab" element={<NurseLabIntegration />} />
-      <Route path="coordination" element={<NurseDoctorCoordination />} />
+      <Route path="inpatient-services" element={<NurseInpatientServices />} />
     </Route>
   );
 }
