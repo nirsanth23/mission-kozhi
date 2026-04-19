@@ -45,4 +45,9 @@ public class PatientRegistrationController {
         }
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Patient not found");
     }
+
+    @GetMapping("/all")
+    public ResponseEntity<java.util.List<PatientRegistration>> getAllPatients() {
+        return ResponseEntity.ok(patientRegistrationService.getAllPatients());
+    }
 }
