@@ -13,6 +13,7 @@ export default function NurseAdmissions() {
     ward: "",
     bed: "",
     notes: "",
+    isEmergency: false,
   });
 
   const [beds, setBeds] = useState([]);
@@ -62,7 +63,7 @@ export default function NurseAdmissions() {
   }
 
   function onCancel() {
-    setForm({ patientId: "", name: "", gender: "Male", dob: "", doctor: "", reason: "", ward: "", bed: "", notes: "" });
+    setForm({ patientId: "", name: "", gender: "Male", dob: "", doctor: "", reason: "", ward: "", bed: "", notes: "", isEmergency: false });
     setStatusMsg("");
   }
 
@@ -86,11 +87,17 @@ export default function NurseAdmissions() {
         ward: form.ward,
         bed: form.bed,
         admissionNotes: form.notes,
+        emergencyCase: form.isEmergency,
         requestedBy: "Nurse",
       }, { headers });
 
-      setStatusMsg(`✅ Admission request submitted for ${form.patientId}. Waiting for Receptionist approval.`);
+      if (form.isEmergency) {
+        setStatusMsg(`✅ EMERGENCY Admission complete for ${form.patientId}. Patient is now in the Inpatient list.`);
+      } else {
+        setStatusMsg(`✅ Admission request submitted for ${form.patientId}. Waiting for Receptionist approval.`);
+      }
       fetchRequests();
+      fetchBeds(); // Refresh bed list
     } catch (error) {
       console.error("Error submitting admission:", error);
       alert("Failed to submit admission request!");
@@ -159,6 +166,20 @@ export default function NurseAdmissions() {
             <Field label="Admission Notes">
               <Textarea value={form.notes} onChange={(e) => update("notes", e.target.value)} placeholder="Additional notes..." />
             </Field>
+
+            <div className="flex items-center gap-3 p-4 bg-red-50 border border-red-100 rounded-xl">
+              <input
+                type="checkbox"
+                id="isEmergency"
+                checked={form.isEmergency}
+                onChange={(e) => update("isEmergency", e.target.checked)}
+                className="w-5 h-5 accent-red-600 cursor-pointer"
+              />
+              <label htmlFor="isEmergency" className="text-sm font-bold text-red-700 cursor-pointer flex flex-col">
+                <span>Emergency Case? (Direct Admission)</span>
+                <span className="text-[11px] font-normal opacity-80 italic">Skips receptionist approval and admits patient immediately.</span>
+              </label>
+            </div>
 
             {statusMsg && (
               <div className={`font-semibold px-4 py-3 rounded-lg text-sm transition-colors border ${statusMsg.includes("✅") ? "bg-green-50 border-green-200 text-green-700" : "bg-red-50 border-red-200 text-red-700"}`}>
