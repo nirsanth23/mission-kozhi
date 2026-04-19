@@ -34,11 +34,8 @@ ALTER TABLE IF EXISTS public.doctor_lab_request_items
     ADD COLUMN IF NOT EXISTS sample_status VARCHAR(40),
     DROP COLUMN IF EXISTS test_id;
 
-
-
-UPDATE public.doctor_prescriptions
-SET doctor_code = 'D-4492'
-WHERE doctor_code IS NULL;
+ALTER TABLE IF EXISTS public.doctor_prescriptions
+    ADD COLUMN IF NOT EXISTS doctor_code VARCHAR(60);
 
 ALTER TABLE IF EXISTS public.doctor_prescriptions DROP COLUMN IF EXISTS doctor_id;
 ALTER TABLE IF EXISTS public.doctor_prescriptions DROP COLUMN IF EXISTS patient_id;
