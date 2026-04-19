@@ -1,0 +1,71 @@
+package com.hms.Backend.nurse.service;
+
+import com.hms.Backend.admin.model.AdminServiceLabPricing;
+import com.hms.Backend.admin.repository.AdminServiceLabPricingRepository;
+import com.hms.Backend.nurse.model.NurseExtraService;
+import com.hms.Backend.nurse.repository.NurseExtraServiceRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+@Service
+public class NurseExtraServiceService {
+
+    @Autowired
+    private NurseExtraServiceRepository serviceRepository;
+
+    @Autowired
+    private AdminServiceLabPricingRepository pricingRepository;
+
+    @Autowired
+    private NurseInpatientBillingService billingService;
+
+    public List<NurseExtraService> getServicesByPatientId(String patientId) {
+        return serviceRepository.findByPatientIdOrderByCreatedAtDesc(patientId);
+    }
+
+    public List<NurseExtraService> getServicesByNurseId(String nurseId) {
+        return serviceRepository.findByNurseIdOrderByCreatedAtDesc(nurseId);
+    }
+
+    public NurseExtraService saveService(NurseExtraService service) {
+        // Auto-lookup price from admin pricing by service name
+        if (service.getUnitPrice() == null || service.getUnitPrice().compareTo(BigDecimal.ZERO) == 0) {
+            try {
+                List<AdminServiceLabPricing> pricingList = pricingRepository.findAll();
+                for (AdminServiceLabPricing pricing : pricingList) {
+                    if (pricing.getItemName() != null &&
+                        pricing.getItemName().equalsIgnoreCase(service.getServiceType()) &&
+                        "Active".equals(pricing.getStatus())) {
+                        service.setUnitPrice(pricing.getCharge());
+                        break;
+                    }
+                }
+            } catch (Exception e) {
+                // If pricing lookup fails, use zero
+            }
+        }
+
+        // Calculate total price
+        int qty = service.getQuantity() != null ? service.getQuantity() : 1;
+        BigDecimal unit = service.getUnitPrice() != null ? service.getUnitPrice() : BigDecimal.ZERO;
+        service.setTotalPrice(unit.multiply(BigDecimal.valueOf(qty)));
+
+        NurseExtraService saved = serviceRepository.save(service);
+
+        // Recalculate billing for the patient
+        billingService.recalculateInpatientBilling(saved.getPatientId());
+
+        return saved;
+    }
+
+    public void deleteService(Long id) {
+        serviceRepository.findById(id).ifPresent(service -> {
+            String patientId = service.getPatientId();
+            serviceRepository.deleteById(id);
+            billingService.recalculateInpatientBilling(patientId);
+        });
+    }
+}

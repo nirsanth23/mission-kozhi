@@ -33,6 +33,9 @@ public class AdminDoctorDutySlot {
     @Column(name = "max_slots")
     private Integer maxSlots = 10;
 
+    @Column(name = "active")
+    private Boolean active = true;
+
     public Long getId() {
         return id;
     }
@@ -71,5 +74,13 @@ public class AdminDoctorDutySlot {
 
     public void setMaxSlots(Integer maxSlots) {
         this.maxSlots = maxSlots;
+    }
+
+    public Boolean getActive() {
+        return active != null ? active : true;
+    }
+
+    public void setActive(Boolean active) {
+        this.active = active;
     }
 }

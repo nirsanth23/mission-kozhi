@@ -161,4 +161,67 @@ WHERE m.name = 'Paracetamol'
     WHERE ms.medicine_id = m.id
 );
 
--- DROP SCHEMA IF EXISTS infera;
+DROP SCHEMA IF EXISTS infera;
+
+-- Migration for admin_service_lab_pricing table to add section_id column
+-- First, ensure the admin_service_lab_pricing_section table exists and has the required columns
+ALTER TABLE IF EXISTS public.admin_service_lab_pricing_section
+    ADD COLUMN IF NOT EXISTS section_key VARCHAR(80),
+    ADD COLUMN IF NOT EXISTS section_title VARCHAR(120),
+    ADD COLUMN IF NOT EXISTS status VARCHAR(40),
+    ADD COLUMN IF NOT EXISTS display_order INT,
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP;
+
+INSERT INTO public.admin_service_lab_pricing_section (section_key, section_title, status, display_order, updated_at)
+SELECT 'general_lab_services', 'General Lab Services', 'Active', 1, CURRENT_TIMESTAMP
+WHERE NOT EXISTS (SELECT 1 FROM public.admin_service_lab_pricing_section WHERE section_key = 'general_lab_services');
+
+-- Add section_id column as nullable first
+ALTER TABLE IF EXISTS public.admin_service_lab_pricing
+ADD COLUMN IF NOT EXISTS section_id BIGINT;
+
+-- Update existing rows to use the default section
+UPDATE public.admin_service_lab_pricing
+SET section_id = (SELECT id FROM public.admin_service_lab_pricing_section WHERE section_key = 'general_lab_services' LIMIT 1)
+WHERE section_id IS NULL;
+
+-- Now make the column NOT NULL and add the foreign key constraint
+ALTER TABLE IF EXISTS public.admin_service_lab_pricing
+ALTER COLUMN section_id SET NOT NULL;
+
+ALTER TABLE IF EXISTS public.admin_service_lab_pricing
+DROP CONSTRAINT IF EXISTS FK_admin_service_lab_pricing_section;
+
+ALTER TABLE IF EXISTS public.admin_service_lab_pricing
+ADD CONSTRAINT FK_admin_service_lab_pricing_section
+FOREIGN KEY (section_id) REFERENCES public.admin_service_lab_pricing_section(id);
+-- Nurse Inpatient Services Tables
+CREATE TABLE IF NOT EXISTS public.nurse_extra_services (
+    id BIGSERIAL PRIMARY KEY,
+    patient_id VARCHAR(255) NOT NULL,
+    nurse_id VARCHAR(255) NOT NULL,
+    patient_name VARCHAR(255),
+    nurse_name VARCHAR(255),
+    service_type VARCHAR(255) NOT NULL,
+    details VARCHAR(500),
+    quantity INTEGER NOT NULL DEFAULT 1,
+    unit_price DECIMAL(12, 2) DEFAULT 0.00,
+    total_price DECIMAL(12, 2) DEFAULT 0.00,
+    status VARCHAR(20) NOT NULL DEFAULT 'Completed',
+    service_date TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS public.nurse_inpatient_visits (
+    id BIGSERIAL PRIMARY KEY,
+    patient_id VARCHAR(255) NOT NULL,
+    nurse_id VARCHAR(255) NOT NULL,
+    patient_name VARCHAR(255),
+    nurse_name VARCHAR(255),
+    visit_date_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    visit_type VARCHAR(50) NOT NULL DEFAULT 'Routine Round',
+    activities VARCHAR(500),
+    notes VARCHAR(500),
+    fee DECIMAL(12, 2) NOT NULL DEFAULT 500.00,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
