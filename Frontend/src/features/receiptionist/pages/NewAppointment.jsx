@@ -65,7 +65,7 @@ export default function NewAppointment() {
   React.useEffect(() => {
     const fetchDoctors = async () => {
       try {
-        const response = await fetch("http://localhost:8080/api/doctors");
+        const response = await fetch("http://localhost:8081/api/doctors");
         if (response.ok) {
           const data = await response.json();
           setDoctors(data);
@@ -112,8 +112,8 @@ export default function NewAppointment() {
           const encodedSpecialization = encodeURIComponent(selectedDoctorObj.specialization || "General");
           
           const [configRes, overrideRes] = await Promise.all([
-             fetch(`http://localhost:8080/api/admin/doctor-duty-fee/config?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}`),
-             fetch(`http://localhost:8080/api/admin/doctor-duty-fee/overrides?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}&startDate=${form.appointmentDate}&endDate=${form.appointmentDate}`)
+             fetch(`http://localhost:8081/api/admin/doctor-duty-fee/config?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}`),
+             fetch(`http://localhost:8081/api/admin/doctor-duty-fee/overrides?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}&startDate=${form.appointmentDate}&endDate=${form.appointmentDate}`)
           ]);
 
           if (configRes.ok && overrideRes.ok) {
@@ -156,7 +156,7 @@ export default function NewAppointment() {
         try {
           // Fetch next appointment number
           const noRes = await fetch(
-            `http://localhost:8080/api/appointments/next-no?doctorId=${selectedDoctorObj.id}&date=${form.appointmentDate}&time=${form.appointmentTime}`
+            `http://localhost:8081/api/appointments/next-no?doctorId=${selectedDoctorObj.id}&date=${form.appointmentDate}&time=${form.appointmentTime}`
           );
           if (noRes.ok) {
             const nextNo = await noRes.json();
@@ -165,7 +165,7 @@ export default function NewAppointment() {
 
           // Fetch remaining slots
           const slotsRes = await fetch(
-            `http://localhost:8080/api/appointments/remaining-slots?doctorId=${selectedDoctorObj.id}&doctorName=${encodeURIComponent(form.doctorName)}&date=${form.appointmentDate}&time=${form.appointmentTime}`
+            `http://localhost:8081/api/appointments/remaining-slots?doctorId=${selectedDoctorObj.id}&doctorName=${encodeURIComponent(form.doctorName)}&date=${form.appointmentDate}&time=${form.appointmentTime}`
           );
           if (slotsRes.ok) {
             const remaining = await slotsRes.json();
@@ -190,7 +190,7 @@ export default function NewAppointment() {
     if (!form.patientId) return;
     setPatientError("");
     try {
-      const response = await fetch(`http://localhost:8080/api/patients/${form.patientId}`);
+      const response = await fetch(`http://localhost:8081/api/patients/${form.patientId}`);
       if (response.ok) {
         const patientData = await response.json();
         setForm((prev) => ({ ...prev, patientName: patientData.name }));
@@ -239,7 +239,7 @@ export default function NewAppointment() {
     }
 
     try {
-      const response = await fetch("http://localhost:8080/api/appointments/create", {
+      const response = await fetch("http://localhost:8081/api/appointments/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -268,7 +268,7 @@ export default function NewAppointment() {
       // Try to fetch doctor's consultation fee from config
       let doctorFee = 2000; // Default if not set
       try {
-        const feeRes = await fetch(`http://localhost:8080/api/admin/doctor-duty-fee/config?doctorName=${encodeURIComponent(selectedDoctor.name)}&specialization=${encodeURIComponent(specialization)}`);
+        const feeRes = await fetch(`http://localhost:8081/api/admin/doctor-duty-fee/config?doctorName=${encodeURIComponent(selectedDoctor.name)}&specialization=${encodeURIComponent(specialization)}`);
         if (feeRes.ok) {
           const feeData = await feeRes.json();
           doctorFee = feeData.consultationFee || 2000;
@@ -280,7 +280,7 @@ export default function NewAppointment() {
       // Try to fetch doctor-specific Hospital Fee from Service & Lab Pricing
       let hospitalFee = 500; // Default fallback
       try {
-        const pricingRes = await fetch("http://localhost:8080/api/admin/service-lab-pricing");
+        const pricingRes = await fetch("http://localhost:8081/api/admin/service-lab-pricing");
         if (pricingRes.ok) {
           const pricingData = await pricingRes.json();
           
@@ -323,7 +323,7 @@ export default function NewAppointment() {
 
       let nextNumber = 100;
       try {
-        const feesResponse = await fetch("http://localhost:8080/api/generalfee");
+        const feesResponse = await fetch("http://localhost:8081/api/generalfee");
         if (feesResponse.ok) {
           const feesData = await feesResponse.json();
           nextNumber = feesData.length + 1;
@@ -347,7 +347,7 @@ export default function NewAppointment() {
       };
 
       try {
-        await fetch("http://localhost:8080/api/generalfee", {
+        await fetch("http://localhost:8081/api/generalfee", {
            method: "POST",
            headers: { "Content-Type": "application/json" },
            body: JSON.stringify(feeRow),

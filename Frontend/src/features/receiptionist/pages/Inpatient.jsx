@@ -387,7 +387,7 @@ export default function Inpatient() {
 
   const fetchInpatients = async () => {
     try {
-      const response = await fetch("http://localhost:8080/api/inpatient");
+      const response = await fetch("http://localhost:8081/api/inpatient");
       if (!response.ok) throw new Error("Failed to fetch");
       const data = await response.json();
       
@@ -486,7 +486,7 @@ export default function Inpatient() {
           admissionDate: editForm.admissionDate,
           dischargeDate: editForm.dischargeDate || null,
         };
-        const response = await fetch(`http://localhost:8080/api/inpatient/${editingRow.uid}`, {
+        const response = await fetch(`http://localhost:8081/api/inpatient/${editingRow.uid}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
@@ -531,7 +531,7 @@ export default function Inpatient() {
 
     if (row.uid && typeof row.uid === 'number') {
       try {
-        const response = await fetch(`http://localhost:8080/api/inpatient/${row.uid}`, {
+        const response = await fetch(`http://localhost:8081/api/inpatient/${row.uid}`, {
           method: "DELETE",
         });
         if (!response.ok) throw new Error("Failed to delete");
