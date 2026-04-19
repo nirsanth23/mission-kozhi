@@ -1,6 +1,8 @@
 package com.hms.Backend.doctor.service;
 
-import com.hms.Backend.doctor.dto.CreateLabRequestDto;
+import com.hms.Backend.doctor.dto.DoctorLabRequestCreateRequestDto;
+import com.hms.Backend.doctor.dto.DoctorLabRequestItemRequestDto;
+import com.hms.Backend.doctor.dto.DoctorLabTestDto;
 import com.hms.Backend.doctor.dto.LabRequestItemResponseDto;
 import com.hms.Backend.doctor.dto.LabRequestResponseDto;
 import com.hms.Backend.doctor.model.DoctorLabRequest;
@@ -35,40 +37,41 @@ public class DoctorLabRequestService {
     private final PatientRegistrationRepository patientRepository;
 
     @Transactional
-    public LabRequestResponseDto createLabRequest(CreateLabRequestDto dto) {
-        String username = SecurityContextHolder.getContext().getAuthentication().getName();
-        User doctor = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Doctor not found"));
-
-        PatientRegistration patient = patientRepository.findByPatientId(dto.getPatientId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Patient registration not found for ID: " + dto.getPatientId()));
+    public LabRequestResponseDto createLabRequest(DoctorLabRequestCreateRequestDto dto) {
+        PatientRegistration patient = patientRepository.findByPatientId(dto.getPatientCode())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, 
+                    "Patient not found with ID: " + dto.getPatientCode()));
 
         DoctorLabRequest request = new DoctorLabRequest();
-        request.setDoctorCode(doctor.getUsername()); // Using username as doctorCode
-        request.setDoctorName(doctor.getFullName());
-        request.setPatientCode(patient.getPatientId());
-        request.setPatientName(patient.getName());
-        request.setNotes(dto.getNotes());
         request.setClientRequestId(dto.getClientRequestId());
+        request.setDoctorCode(dto.getDoctorCode());
+        request.setDoctorName(dto.getDoctorName());
+        request.setPatientCode(dto.getPatientCode());
+        request.setPatientName(dto.getPatientName());
         request.setStatus("SENT_TO_LAB");
         request.setSentToLabAt(LocalDateTime.now());
         request.setUpdatedAt(LocalDateTime.now());
 
-        // Assuming dto.getTestIds() is now a list of testCodes or we look them up
-        // If the DTO still has testIds, we fetch by ID then use the Code
-        for (Long testId : dto.getTestIds()) {
-            DoctorLabTest test = testRepository.findById(testId)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Test not found: " + testId));
-
-            DoctorLabRequestItem item = new DoctorLabRequestItem();
-            item.setTestCode(test.getTestCode());
-            item.setTestName(test.getTestName());
-            item.setStatus("SENT_TO_LAB");
-            request.addItem(item);
-        }
+        List<DoctorLabRequestItem> items = dto.getItems().stream()
+                .map(itemRequest -> createRequestItem(itemRequest))
+                .collect(Collectors.toList());
+        
+        request.setItems(items);
+        items.forEach(item -> item.setRequest(request));
 
         DoctorLabRequest savedRequest = requestRepository.save(request);
         return toDto(savedRequest);
+    }
+
+    private DoctorLabRequestItem createRequestItem(DoctorLabRequestItemRequestDto itemRequest) {
+        DoctorLabRequestItem item = new DoctorLabRequestItem();
+        item.setTestCode(itemRequest.getTestCode());
+        item.setTestName(itemRequest.getTestName());
+        item.setRequestedBefore(itemRequest.getRequestedBefore());
+        item.setSpecification(itemRequest.getSpecification());
+        item.setEmergency(itemRequest.getEmergency() != null ? itemRequest.getEmergency() : false);
+        item.setStatus("SENT_TO_LAB");
+        return item;
     }
 
     public List<LabRequestResponseDto> getDoctorRequests() {
@@ -87,11 +90,26 @@ public class DoctorLabRequestService {
         return toDto(request);
     }
 
+    @Transactional(readOnly = true)
+    public List<DoctorLabTestDto> getAvailableTests() {
+        return testRepository.findByActiveTrueOrderByTestCodeAsc()
+                .stream()
+                .map(this::toTestDto)
+                .collect(Collectors.toList());
+    }
+
+    private DoctorLabTestDto toTestDto(DoctorLabTest test) {
+        DoctorLabTestDto dto = new DoctorLabTestDto();
+        dto.setId(test.getId());
+        dto.setCode(test.getTestCode());
+        dto.setName(test.getTestName());
+        return dto;
+    }
+
     private LabRequestResponseDto toDto(DoctorLabRequest request) {
         LabRequestResponseDto dto = new LabRequestResponseDto();
         dto.setId(request.getId());
         dto.setPatientId(request.getPatientCode());
-        // Handling potential Long vs String ID mapping for frontend DTO compatibility
         dto.setStatus(request.getStatus());
         dto.setNotes(request.getNotes());
         dto.setCreatedAt(request.getSentToLabAt());
