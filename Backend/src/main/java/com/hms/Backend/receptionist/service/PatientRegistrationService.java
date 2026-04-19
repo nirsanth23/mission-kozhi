@@ -1,6 +1,7 @@
 package com.hms.Backend.receptionist.service;
 
 import java.util.Optional;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -14,6 +15,10 @@ public class PatientRegistrationService {
     @Autowired
     private PatientRegistrationRepository patientRegistrationRepository;
 
+    public List<PatientRegistration> getAllPatients() {
+        return patientRegistrationRepository.findAll();
+    }
+
     public PatientRegistration registerPatient(PatientRegistration patient) {
         // Optional logic to check if patient already exists by NIC
         Optional<PatientRegistration> existing = patientRegistrationRepository.findById(patient.getNic());
@@ -24,7 +29,7 @@ public class PatientRegistrationService {
     }
 
     public String getNextPatientId() {
-        Optional<PatientRegistration> lastPatient = patientRegistrationRepository.findTopByPatientIdIsNotNullOrderByPatientIdDesc();
+        Optional<PatientRegistration> lastPatient = patientRegistrationRepository.findLastPatientByNumericId();
         if (lastPatient.isPresent() && lastPatient.get().getPatientId() != null) {
             String lastId = lastPatient.get().getPatientId();
             if (lastId.startsWith("HMS")) {
@@ -32,11 +37,11 @@ public class PatientRegistrationService {
                     int num = Integer.parseInt(lastId.substring(3));
                     return "HMS" + (num + 1);
                 } catch (NumberFormatException e) {
-                    return "HMS18090";
+                    return "HMS1";
                 }
             }
         }
-        return "HMS18090"; // Starting ID if table is empty
+        return "HMS1"; // Starting ID if table is empty
     }
 
     public PatientRegistration getPatientByNic(String nic) {

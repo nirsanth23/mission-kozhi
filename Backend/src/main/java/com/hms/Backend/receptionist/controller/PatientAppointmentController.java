@@ -63,6 +63,26 @@ public class PatientAppointmentController {
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
+    @PutMapping("/{id}")
+    public ResponseEntity<Appointment> updateAppointment(@PathVariable Long id, @RequestBody Appointment appointment) {
+        appointment.setId(id);
+        
+        // Resolve Patient
+        if (appointment.getPatient() != null && appointment.getPatient().getNic() != null) {
+            PatientRegistration patient = patientService.getPatientByNic(appointment.getPatient().getNic());
+            appointment.setPatient(patient);
+        }
+
+        // Resolve Doctor
+        if (appointment.getDoctor() != null && appointment.getDoctor().getId() != null) {
+            Doctor doctor = doctorRepository.findById(appointment.getDoctor().getId()).orElse(null);
+            appointment.setDoctor(doctor);
+        }
+
+        Appointment updated = appointmentService.saveAppointment(appointment);
+        return new ResponseEntity<>(updated, HttpStatus.OK);
+    }
+
     @GetMapping("/next-no")
     public ResponseEntity<Integer> getNextNo(
             @RequestParam Long doctorId,

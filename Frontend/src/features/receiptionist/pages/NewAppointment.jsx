@@ -4,7 +4,10 @@ import { ChevronDown, Calendar, Clock } from "lucide-react";
 
 const normalizePatientId = (value) => {
   const raw = String(value || "").trim().toUpperCase();
-  if (!raw) return "";
+  if (!raw) return "HMS";
+  // If user typed only numbers, prepend HMS
+  if (/^\d+$/.test(raw)) return `HMS${raw}`;
+  
   const match = raw.replace(/\s+/g, "").match(/^HMS-?(\d+)$/);
   if (!match) return raw;
   // Use the number as-is to match backend's non-padded sequential ID
@@ -34,7 +37,7 @@ export default function NewAppointment() {
   const state = location.state || {};
 
   const [form, setForm] = useState({
-    patientId: state.prefillId || "",
+    patientId: state.prefillId || "HMS",
     doctorName: "",
     patientName: state.prefillName || "",
     appointmentDate: "",
@@ -187,7 +190,10 @@ export default function NewAppointment() {
   const [patientNic, setPatientNic] = useState("");
 
   const handlePatientIdBlur = async () => {
-    if (!form.patientId) return;
+    if (!form.patientId || form.patientId === "HMS") {
+      setPatientError("");
+      return;
+    }
     setPatientError("");
     try {
       const response = await fetch(`http://localhost:8081/api/patients/${form.patientId}`);
@@ -285,28 +291,29 @@ export default function NewAppointment() {
           const pricingData = await pricingRes.json();
           
           let foundFee = null;
-          // Strategy: Search for an item matching the doctor name or "Hospital Fee"
+          
+          // 1. Search for "Hospital Fee" across ALL sections (Prioritized)
           for (const section of pricingData) {
-            // Check for a section likely containing hospital fees
-            const isHospitalFeeSection = section.title.toLowerCase().includes("hospital");
-            
-            // 1. Look for an item named exactly after the doctor
-            const doctorSpecificItem = section.items.find(it => 
-              it.name.toLowerCase() === selectedDoctor.name.toLowerCase()
+            const hospitalFeeItem = section.items.find(it => 
+              it.name.toLowerCase().includes("hospital fee")
             );
             
-            if (doctorSpecificItem) {
-              foundFee = doctorSpecificItem.charge;
-              break; 
+            if (hospitalFeeItem) {
+              foundFee = hospitalFeeItem.charge;
+              break; // Found it, stop searching
             }
-            
-            // 2. If no exact match, look for "Hospital Fee" in a hospital section
-            if (isHospitalFeeSection) {
-              const genericFeeItem = section.items.find(it => 
-                it.name.toLowerCase().includes("hospital fee")
+          }
+
+          // 2. Fallback: If "Hospital Fee" not found, search for an item named exactly after the doctor
+          if (foundFee === null) {
+            for (const section of pricingData) {
+              const doctorSpecificItem = section.items.find(it => 
+                it.name.toLowerCase() === selectedDoctor.name.toLowerCase()
               );
-              if (genericFeeItem) {
-                foundFee = genericFeeItem.charge;
+              
+              if (doctorSpecificItem) {
+                foundFee = doctorSpecificItem.charge;
+                break; 
               }
             }
           }
@@ -332,7 +339,7 @@ export default function NewAppointment() {
         console.error("Failed to fetch general fee count");
       }
       
-      const invoiceId = `INV${String(nextNumber).padStart(2, "0")}`;
+      const invoiceId = `ING${nextNumber}`;
       const paymentStatus = form.bookingVia === "Walk-in" ? "Paid" : "Pending";
 
       const feeRow = {
@@ -344,6 +351,8 @@ export default function NewAppointment() {
         date: form.appointmentDate,
         totalAmount,
         status: paymentStatus,
+        appointmentNo: Number(form.appointmentNo),
+        time: form.appointmentTime,
       };
 
       try {

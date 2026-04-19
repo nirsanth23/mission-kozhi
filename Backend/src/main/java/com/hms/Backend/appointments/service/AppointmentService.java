@@ -69,7 +69,7 @@ public class AppointmentService {
     }
 
     public List<Appointment> getAppointmentsByDoctor(Long doctorId) {
-        return appointmentRepository.findByDoctorId(doctorId);
+        return appointmentRepository.findByDoctor_Id(doctorId);
     }
 
     public Appointment updateArrivedStatus(Long id, Boolean arrived) {
@@ -93,31 +93,45 @@ public class AppointmentService {
         }).orElseThrow(() -> new RuntimeException("Appointment not found with id " + id));
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public void deleteAppointment(Long id) {
-        if (!appointmentRepository.existsById(id)) {
+        Optional<Appointment> appointmentOpt = appointmentRepository.findById(id);
+        if (!appointmentOpt.isPresent()) {
             throw new RuntimeException("Appointment not found with id " + id);
         }
 
-        Optional<Appointment> appointmentOpt = appointmentRepository.findById(id);
-        if (appointmentOpt.isPresent()) {
-            Appointment appointment = appointmentOpt.get();
-            if (appointment.getPatient() != null) {
-                String patientId = appointment.getPatient().getPatientId();
-                String date = appointment.getAppointmentDate();
-                if (patientId != null && date != null) {
-                    List<com.hms.Backend.receptionist.model.GeneralFee> fees = generalFeeRepository.findByPatientIdAndDate(patientId, date);
-                    if (fees != null && !fees.isEmpty()) {
-                        generalFeeRepository.deleteAll(fees);
-                    }
-                }
+        Appointment appointment = appointmentOpt.get();
+        Long doctorId = appointment.getDoctor() != null ? appointment.getDoctor().getId() : null;
+        String doctorName = appointment.getDoctor() != null ? appointment.getDoctor().getName() : null;
+        String date = appointment.getAppointmentDate();
+        String time = appointment.getAppointmentTime();
+        Integer deletedNo = appointment.getAppointmentNo();
+
+        // 1. Delete associated General Fee(s)
+        if (appointment.getPatient() != null && date != null && doctorName != null && deletedNo != null && time != null) {
+            String patientId = appointment.getPatient().getPatientId();
+            List<com.hms.Backend.receptionist.model.GeneralFee> fees = generalFeeRepository.findByPatientIdAndDateAndDoctorNameAndAppointmentNoAndTime(patientId, date, doctorName, deletedNo, time);
+            if (fees != null && !fees.isEmpty()) {
+                generalFeeRepository.deleteAll(fees);
             }
         }
 
+        // 2. Delete the Appointment
         appointmentRepository.deleteById(id);
+
+        // 3. Reorder remaining appointments in the same shift
+        if (doctorId != null && date != null && time != null && deletedNo != null) {
+            appointmentRepository.decrementAppointmentNo(doctorId, date, time, deletedNo);
+        }
+
+        // 4. Reorder remaining General Fees in the same shift
+        if (doctorName != null && date != null && time != null && deletedNo != null) {
+            generalFeeRepository.decrementAppointmentNo(doctorName, date, time, deletedNo);
+        }
     }
 
     public Integer getNextAppointmentNo(Long doctorId, String date, String time) {
-        long count = appointmentRepository.countByDoctorIdAndAppointmentDateAndAppointmentTime(doctorId, date, time);
+        long count = appointmentRepository.countByDoctor_IdAndAppointmentDateAndAppointmentTime(doctorId, date, time);
         return (int) (count + 1);
     }
 
@@ -139,7 +153,7 @@ public class AppointmentService {
                     for (com.hms.Backend.admin.model.AdminDoctorDutySlot slot : day.getSlots()) {
                         if (slot.getStartTime().equals(time)) {
                             int max = slot.getMaxSlots() != null ? slot.getMaxSlots() : 10;
-                            long current = appointmentRepository.countByDoctorIdAndAppointmentDateAndAppointmentTime(doctorId, date, time);
+        long current = appointmentRepository.countByDoctor_IdAndAppointmentDateAndAppointmentTime(doctorId, date, time);
                             return (int) Math.max(0, max - current);
                         }
                     }
@@ -148,7 +162,7 @@ public class AppointmentService {
         }
         
         // Default fallback if not found
-        long current = appointmentRepository.countByDoctorIdAndAppointmentDateAndAppointmentTime(doctorId, date, time);
+        long current = appointmentRepository.countByDoctor_IdAndAppointmentDateAndAppointmentTime(doctorId, date, time);
         return (int) Math.max(0, 10 - current);
     }
 }
