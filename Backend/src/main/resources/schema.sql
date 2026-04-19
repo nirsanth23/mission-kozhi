@@ -3,18 +3,6 @@
 
 SET search_path TO public;
 -- Ensure doctor_lab_requests has all required columns
--- Create users table if not exists
-CREATE TABLE IF NOT EXISTS public.users (
-    id BIGSERIAL PRIMARY KEY,
-    username VARCHAR(255) NOT NULL UNIQUE,
-    password VARCHAR(255) NOT NULL,
-    role VARCHAR(50) NOT NULL,
-    full_name VARCHAR(255),
-    enabled BOOLEAN NOT NULL DEFAULT TRUE,
-    first_login BOOLEAN DEFAULT TRUE,
-    last_login_at TIMESTAMP
-);
-
 ALTER TABLE IF EXISTS public.doctor_lab_requests 
     ADD COLUMN IF NOT EXISTS doctor_code VARCHAR(60),
     ADD COLUMN IF NOT EXISTS doctor_name VARCHAR(180),
@@ -122,52 +110,6 @@ WHERE NOT EXISTS (
 DROP TABLE IF EXISTS public.doctor_patients;
 
 -- Removed obsolete doctor_appointments seeding
-
-INSERT INTO public.medicine (
-    name,
-    medicine_group,
-    manufacturer,
-    dosage_form,
-    strength,
-    price,
-    last_updated,
-    how_to_use,
-    side_effects
-)
-SELECT
-    'Paracetamol',
-    'Pain Relief',
-    'Acme Pharma',
-    'Tablet',
-    '500mg',
-    'Rs. 120',
-    '2026-04-09',
-    'Take after meals with water.',
-    'May cause nausea or dizziness.'
-    WHERE NOT EXISTS (
-	SELECT 1
-	FROM public.medicine
-	WHERE name = 'Paracetamol'
-);
-
-INSERT INTO public.medicine_stock (
-    quantity,
-    manufacturing_date,
-    expiry_date,
-    medicine_id
-)
-SELECT
-    100,
-    '2025-12-01',
-    '2027-12-01',
-    m.id
-FROM public.medicine m
-WHERE m.name = 'Paracetamol'
-  AND NOT EXISTS (
-    SELECT 1
-        FROM public.medicine_stock ms
-    WHERE ms.medicine_id = m.id
-);
 
 -- Keep infera schema intact for now to avoid startup failures when legacy objects still exist.
 -- Drop manually after confirming migration completion.
