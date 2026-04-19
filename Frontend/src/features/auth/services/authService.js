@@ -1,7 +1,7 @@
 // src/services/authService.js
 
-const API_URL = "http://localhost:8080/api/auth";
-const USER_API_URL = "http://localhost:8080/api/user";
+const API_URL = "http://localhost:8081/api/auth";
+const USER_API_URL = "http://localhost:8081/api/user";
 
 
 export const ROLE_HOME = {

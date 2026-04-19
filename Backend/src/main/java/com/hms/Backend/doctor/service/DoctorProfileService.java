@@ -7,6 +7,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import com.hms.Backend.admin.model.Doctor;
 import com.hms.Backend.admin.repository.DoctorRepository;
 import com.hms.Backend.doctor.dto.DoctorProfileDto;
@@ -48,7 +49,27 @@ public class DoctorProfileService {
             doctor = doctorRepository.save(doctor);
         }
         
-        return doctor != null ? toDoctorProfileDto(doctor) : null;
+        // Return mock doctor if no doctor found in database
+        if (doctor == null) {
+            return createMockDoctorProfile();
+        }
+        
+        return toDoctorProfileDto(doctor);
+    }
+    
+    private DoctorProfileDto createMockDoctorProfile() {
+        DoctorProfileDto dto = new DoctorProfileDto();
+        dto.setId(1L);
+        dto.setDoctorCode("HMS-DOC-001");
+        dto.setFullName("Dr. John Doe");
+        dto.setSpecialization("General Medicine");
+        dto.setPhoneNumber("+1-234-567-8900");
+        dto.setEmailAddress("doctor@hospital.com");
+        dto.setQualifications("MBBS, MD");
+        dto.setBio("Experienced general practitioner with 10+ years of experience");
+        dto.setProfilePicture(null);
+        dto.setActive(true);
+        return dto;
     }
 
     /**

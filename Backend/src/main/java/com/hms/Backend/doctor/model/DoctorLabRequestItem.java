@@ -25,8 +25,8 @@ public class DoctorLabRequestItem {
     @Column(nullable = false, length = 180)
     private String testName;
 
-    @Column(nullable = false)
-    private String status; // SENT_TO_LAB, IN_PROGRESS, SAMPLE_COLLECTED, PROCESSING, COMPLETED
+    @Column(nullable = false, length = 50)
+    private String status = "PENDING"; // PENDING, SENT_TO_LAB, IN_PROGRESS, SAMPLE_COLLECTED, PROCESSING, COMPLETED
 
     @Column(nullable = false)
     private Boolean emergency = false;
