@@ -110,6 +110,8 @@ WHERE NOT EXISTS (
 DROP TABLE IF EXISTS public.doctor_patients;
 
 -- Removed obsolete doctor_appointments seeding
+-- Remove hardcoded test medicine data
+DELETE FROM public.medicine WHERE name = 'Paracetamol';
 
 -- Keep infera schema intact for now to avoid startup failures when legacy objects still exist.
 -- Drop manually after confirming migration completion.
