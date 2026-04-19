@@ -3,6 +3,18 @@
 
 SET search_path TO public;
 -- Ensure doctor_lab_requests has all required columns
+-- Create users table if not exists
+CREATE TABLE IF NOT EXISTS public.users (
+    id BIGSERIAL PRIMARY KEY,
+    username VARCHAR(255) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    role VARCHAR(50) NOT NULL,
+    full_name VARCHAR(255),
+    enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    first_login BOOLEAN DEFAULT TRUE,
+    last_login_at TIMESTAMP
+);
+
 ALTER TABLE IF EXISTS public.doctor_lab_requests 
     ADD COLUMN IF NOT EXISTS doctor_code VARCHAR(60),
     ADD COLUMN IF NOT EXISTS doctor_name VARCHAR(180),
