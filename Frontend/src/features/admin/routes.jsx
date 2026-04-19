@@ -6,6 +6,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 import DoctorList from "./pages/DoctorList";
 import AdminWard from "./pages/AdminWard";
 import AdminReportsList from "./pages/AdminReportsList";
+import AdminReportDetails from "./pages/AdminReportDetails";
 import AddUserRole from "./pages/AddUserRole";
 import NurseList from "./pages/NurseList";
 import PharmacistList from "./pages/PharmacistList";
@@ -95,6 +96,7 @@ export default function AdminRoutes() {
 
       {/* Pages */}
       <Route path="reports" element={<AdminReportsList />} />
+      <Route path="reports/:id" element={<AdminReportDetails />} />
       <Route path="ward" element={<AdminWard />} />
       <Route path="notifications" element={<NotificationsPage />} />
 

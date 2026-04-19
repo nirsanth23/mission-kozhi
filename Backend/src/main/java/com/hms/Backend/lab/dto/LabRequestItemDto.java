@@ -32,5 +32,4 @@ public class LabRequestItemDto {
     private String barcode;
     private String notes;
 
-
 }
