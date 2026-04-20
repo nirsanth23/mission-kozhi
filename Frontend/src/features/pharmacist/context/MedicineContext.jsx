@@ -5,7 +5,7 @@ const MedicineContext = createContext(null);
 
 const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_BASE_URL)
     ? import.meta.env.VITE_API_BASE_URL
-    : 'http://localhost:8080';
+    : 'http://localhost:8081';
 
 const MEDICINES_API_URL = `${API_BASE.replace(/\/$/, '')}/medicines`;
 const GROUPS_API_URL    = `${API_BASE.replace(/\/$/, '')}/medicine-groups`;

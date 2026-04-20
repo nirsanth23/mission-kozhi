@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   Search,
   Filter,
@@ -47,7 +47,7 @@ export default function Appointments() {
   useEffect(() => {
     const fetchAppointments = async () => {
       try {
-        const res = await fetch("http://localhost:8080/api/appointments/all");
+        const res = await fetch("http://localhost:8081/api/appointments/all");
         if (!res.ok) return;
         const data = await res.json();
         
@@ -61,7 +61,8 @@ export default function Appointments() {
           time: app.appointmentTime ? app.appointmentTime.replace(":", ".") : "",
           bookingVia: app.bookingType,
           arrived: app.arrived,
-          status: app.status
+          status: app.status,
+          patientNic: app.patient?.nic // Ensure we have NIC for updates
         }));
         
         // Reverse so newest DB entries are first
@@ -74,7 +75,7 @@ export default function Appointments() {
 
     const fetchDoctors = async () => {
       try {
-        const res = await fetch("http://localhost:8080/api/doctors");
+        const res = await fetch("http://localhost:8081/api/doctors");
         if (res.ok) {
           const data = await res.json();
           setAllDoctors(data);
@@ -85,6 +86,21 @@ export default function Appointments() {
     };
     fetchDoctors();
   }, []);
+
+  const location = useLocation();
+
+  // Pick up edit request from Dashboard
+  useEffect(() => {
+    if (location.state?.editRow && rows.length > 0) {
+      // Find the actual row in our current loaded rows to ensure consistency
+      const rowToEdit = rows.find(r => r.uid === location.state.editRow.dbId);
+      if (rowToEdit) {
+        onEdit(rowToEdit);
+        // Clear state so it doesn't reopen on refresh
+        window.history.replaceState({}, document.title);
+      }
+    }
+  }, [location.state, rows]);
 
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -177,34 +193,59 @@ export default function Appointments() {
     setEditForm((prev) => ({ ...prev, [field]: value }));
   };
 
-  const saveEdit = () => {
+  const saveEdit = async () => {
     if (!editForm.doctor || !editForm.date || !editForm.time || !editForm.status) {
       alert("Please fill all required fields.");
       return;
     }
 
-    const updatedRow = {
-      ...editingRow,
-      doctor: editForm.doctor,
-      date: editForm.date,
-      time: editForm.time.replace(":", "."),
+    // Find the doctor object to send to backend
+    const selectedDoctor = allDoctors.find(d => d.name === editForm.doctor);
+
+    const payload = {
+      appointmentDate: editForm.date,
+      appointmentTime: editForm.time.replace(":", "."),
       status: editForm.status,
-      bookingVia: editForm.bookingVia,
+      bookingType: editForm.bookingVia,
+      doctor: selectedDoctor ? { id: selectedDoctor.id } : null,
+      // patient is retrieved by NIC on backend from the existing record's patient.nic
+      patient: { nic: editingRow.patientNic || rows.find(r => r.uid === editingRow.uid)?.patientNic } 
     };
+    
+    // In case patientNic is missing in the row object, we might need a fallback.
+    // Let's ensure our row mapping includes patientNic.
 
-    setRows((prev) =>
-      prev.map((r) =>
-        r.id === editingRow.id &&
-        r.date === editingRow.date &&
-        r.time === editingRow.time
-          ? updatedRow
-          : r
-      )
-    );
+    try {
+      const res = await fetch(`http://localhost:8080/api/appointments/${editingRow.uid}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
 
-    setEditingRow(null);
-
-    setEditingRow(null);
+      if (res.ok) {
+        const updatedApp = await res.json();
+        setRows((prev) =>
+          prev.map((r) =>
+            r.uid === editingRow.uid
+              ? {
+                  ...r,
+                  doctor: updatedApp.doctor?.name || editForm.doctor,
+                  date: updatedApp.appointmentDate,
+                  time: updatedApp.appointmentTime ? updatedApp.appointmentTime.replace(":", ".") : "",
+                  status: updatedApp.status,
+                  bookingVia: updatedApp.bookingType,
+                }
+              : r
+          )
+        );
+        setEditingRow(null);
+      } else {
+        alert("Failed to update appointment in database.");
+      }
+    } catch (err) {
+      console.error("Error updating appointment:", err);
+      alert("An error occurred.");
+    }
   };
 
   // Toggle arrived status for phone appointments
@@ -216,7 +257,7 @@ export default function Appointments() {
     // Persist to backend if this appointment has a backend UID
     if (row.uid) {
       try {
-        const res = await fetch(`http://localhost:8080/api/appointments/${row.uid}/arrived`, {
+        const res = await fetch(`http://localhost:8081/api/appointments/${row.uid}/arrived`, {
           method: "PATCH",
           headers: {
             "Content-Type": "application/json",
@@ -250,7 +291,7 @@ export default function Appointments() {
     try {
       const statusPayload = newArrivedStatus ? "Paid" : "Pending";
       const normalizedPatientId = normalizePatientId(row.id);
-      await fetch(`http://localhost:8080/api/generalfee/status/${normalizedPatientId}/${row.date}`, {
+      await fetch(`http://localhost:8081/api/generalfee/status/${normalizedPatientId}/${row.date}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(statusPayload),
@@ -270,7 +311,7 @@ export default function Appointments() {
     // Persist to backend
     if (row.uid) {
       try {
-        const res = await fetch(`http://localhost:8080/api/appointments/${row.uid}`, {
+        const res = await fetch(`http://localhost:8081/api/appointments/${row.uid}`, {
           method: "DELETE",
         });
         
@@ -288,7 +329,7 @@ export default function Appointments() {
     // delete from UI
     setRows((prev) =>
       prev.filter(
-        (x) => !isSameAppointment(x, row)
+        (x) => x.uid !== row.uid
       )
     );
   };

@@ -19,6 +19,8 @@ public class GeneralFee {
     private String date;
     private BigDecimal totalAmount;
     private String status;
+    private Integer appointmentNo;
+    private String time;
 
     public Long getId() {
         return id;
@@ -90,5 +92,21 @@ public class GeneralFee {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public Integer getAppointmentNo() {
+        return appointmentNo;
+    }
+
+    public void setAppointmentNo(Integer appointmentNo) {
+        this.appointmentNo = appointmentNo;
+    }
+
+    public String getTime() {
+        return time;
+    }
+
+    public void setTime(String time) {
+        this.time = time;
     }
 }
