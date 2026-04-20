@@ -82,7 +82,7 @@ export default function MedicineDetails() {
             <div className="flex items-start justify-between gap-6">
                 <div>
                     <h1 className="text-3xl font-extrabold text-slate-900">
-                        <span className="text-slate-400">Inventory</span>
+                        <Link to="/inventory" className="text-slate-400 hover:opacity-80">Inventory</Link>
                         <span className="text-slate-400"> &nbsp;›&nbsp; </span>
                         <Link to="/medicines" className="text-slate-400 hover:opacity-80">Medicines</Link>
                         <span className="text-slate-400"> &nbsp;›&nbsp; </span>

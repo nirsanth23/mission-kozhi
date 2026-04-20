@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, User, Stethoscope, Hash, Calendar, CheckCircle2, History } from "lucide-react";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
 import { useMedicines } from "../context/MedicineContext.jsx";
@@ -8,13 +8,24 @@ import { calculatePrescriptionBill, formatBillAmount } from "../utils/prescripti
 
 export default function PrescriptionDetails() {
   const { pid } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { getPendingByPid, patientHistory, submitDispense } = usePrescription();
   const { medicines } = useMedicines();
   const [isPaymentVerified, setIsPaymentVerified] = useState(false);
   const [isMedicinesVerified, setIsMedicinesVerified] = useState(false);
+  const source = searchParams.get("source");
+  const historyIdParam = searchParams.get("id");
+  const historyId = historyIdParam ? Number(historyIdParam) : null;
 
-  const data = getPendingByPid(pid);
+  const pendingData = getPendingByPid(pid);
+  const historyData = historyId
+    ? patientHistory.find((h) => h.dbId === historyId)
+    : patientHistory.find((h) => h.pid === pid);
+
+  const isFinishedView = source === "finished";
+  const data = isFinishedView ? historyData : (pendingData || historyData);
+  const isDispensed = !pendingData && Boolean(historyData);
 
   if (!data) {
     return (
@@ -36,7 +47,7 @@ export default function PrescriptionDetails() {
     () => calculatePrescriptionBill(data.items, medicines),
     [data.items, medicines]
   );
-  const canDispense = isPaymentVerified && isMedicinesVerified;
+  const canDispense = !isDispensed && isPaymentVerified && isMedicinesVerified;
 
   const handleSubmit = () => {
     if (!canDispense) return;
@@ -54,7 +65,7 @@ export default function PrescriptionDetails() {
           className="group flex items-center gap-2 text-slate-400 hover:text-slate-900 font-bold transition-colors mb-8"
         >
           <ArrowLeft size={18} className="group-hover:-translate-x-1 transition-transform" />
-          Back to Prescriptions
+          {isDispensed ? "Back to Patient History" : "Back to Prescriptions"}
         </button>
 
         <div className="grid grid-cols-12 gap-8 items-start">
@@ -90,8 +101,8 @@ export default function PrescriptionDetails() {
                       <div className="text-right ml-4">
                         <p className="text-xs font-bold text-slate-500">Unit: {formatBillAmount(it.unitPrice)}</p>
                         <p className="text-sm font-black text-slate-900 mt-1">{formatBillAmount(it.lineTotal)}</p>
-                        <span className="inline-block mt-2 bg-amber-50 text-amber-600 text-[11px] font-black uppercase tracking-wider px-4 py-2 rounded-xl border border-amber-100">
-                          Pending
+                        <span className={`inline-block mt-2 text-[11px] font-black uppercase tracking-wider px-4 py-2 rounded-xl border ${isDispensed ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-amber-50 text-amber-600 border-amber-100'}`}>
+                          {isDispensed ? "Finished" : "Pending"}
                         </span>
                       </div>
                     </div>
@@ -173,30 +184,42 @@ export default function PrescriptionDetails() {
                 </div>
               </div>
 
-              <div className="space-y-4 mb-10">
-                <StatusCheckbox
-                  id="payment-verified"
-                  label="Payment Verified"
-                  checked={isPaymentVerified}
-                  onChange={setIsPaymentVerified}
-                />
-                <StatusCheckbox
-                  id="medicines-verified"
-                  label="Medicines Verified"
-                  checked={isMedicinesVerified}
-                  onChange={setIsMedicinesVerified}
-                />
-              </div>
+              {isDispensed ? (
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 text-emerald-700">
+                  <p className="text-xs font-black uppercase tracking-widest">Status</p>
+                  <p className="mt-1 text-lg font-black">Finished</p>
+                  <p className="mt-1 text-sm font-semibold text-emerald-800/80">
+                    This prescription is already dispensed and shown in read-only mode.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="space-y-4 mb-10">
+                    <StatusCheckbox
+                      id="payment-verified"
+                      label="Payment Verified"
+                      checked={isPaymentVerified}
+                      onChange={setIsPaymentVerified}
+                    />
+                    <StatusCheckbox
+                      id="medicines-verified"
+                      label="Medicines Verified"
+                      checked={isMedicinesVerified}
+                      onChange={setIsMedicinesVerified}
+                    />
+                  </div>
 
-              <PharmacistButton
-                onClick={handleSubmit}
-                variant="primary"
-                size="lg"
-                disabled={!canDispense}
-                className="w-full bg-sky-500 hover:bg-sky-400 text-white font-black h-16 rounded-2xl shadow-xl shadow-sky-500/20 transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-sky-500"
-              >
-                DISPENSE NOW
-              </PharmacistButton>
+                  <PharmacistButton
+                    onClick={handleSubmit}
+                    variant="primary"
+                    size="lg"
+                    disabled={!canDispense}
+                    className="w-full bg-sky-500 hover:bg-sky-400 text-white font-black h-16 rounded-2xl shadow-xl shadow-sky-500/20 transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-sky-500"
+                  >
+                    DISPENSE NOW
+                  </PharmacistButton>
+                </>
+              )}
             </div>
           </div>
 

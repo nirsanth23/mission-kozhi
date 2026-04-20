@@ -119,7 +119,11 @@ export default function Transactions() {
 
   return (
     <div className="p-8 bg-[#F8FAFC] min-h-screen">
-      <h1 className="text-3xl font-extrabold text-slate-900">Transactions</h1>
+      <h1 className="text-3xl font-extrabold text-slate-900">
+        <Link to="/report-details" className="text-slate-400 hover:opacity-80">Report Details</Link>
+        <span className="text-slate-400"> &nbsp;›&nbsp; </span>
+        Transactions
+      </h1>
 
       <div className="grid grid-cols-4 gap-6 mt-8">
         <div>
