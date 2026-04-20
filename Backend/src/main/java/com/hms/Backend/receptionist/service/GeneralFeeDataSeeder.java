@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 import com.hms.Backend.receptionist.model.GeneralFee;
 import com.hms.Backend.receptionist.repository.GeneralFeeRepository;
 
-@Component
+// @Component
 public class GeneralFeeDataSeeder implements CommandLineRunner {
 
     @Autowired

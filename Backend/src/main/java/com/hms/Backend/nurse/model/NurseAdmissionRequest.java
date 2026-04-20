@@ -38,6 +38,9 @@ public class NurseAdmissionRequest {
 
     // Status: PENDING, APPROVED, REJECTED
     private String status = "PENDING";
+    
+    @Column(name = "emergency_case")
+    private boolean emergencyCase = false;
 
     @Column(name = "reviewed_by")
     private String reviewedBy;

@@ -11,7 +11,7 @@ export default function NurseDashboard() {
 
   // Stats Data — fetched from API
   const [stats, setStats] = useState([
-    { label: "Patient Under Care", value: "—", path: "/nurse/patients" },
+    { label: "Patient Under Care", value: "—", path: "/nurse/inpatient-services" },
     { label: "Pending Vital Updates", value: "—", path: "/nurse/vitals" },
     { label: "Bed Occupancy Percentage", value: "—", path: "/nurse/beds" },
     { label: "Urgent Tasks or Alerts", value: "—", path: "/nurse/notifications" },
@@ -35,7 +35,7 @@ export default function NurseDashboard() {
       const data = response.data;
 
       setStats([
-        { label: "Patient Under Care", value: String(data.patientsUnderCare || 0), path: "/nurse/patients" },
+        { label: "Patient Under Care", value: String(data.patientsUnderCare || 0), path: "/nurse/inpatient-services" },
         { label: "Pending Vital Updates", value: String(data.pendingVitalUpdates || 0), path: "/nurse/vitals" },
         { label: "Bed Occupancy Percentage", value: `${data.bedOccupancyPercent || 0}%`, path: "/nurse/beds" },
         { label: "Urgent Tasks or Alerts", value: String(data.urgentAlerts || 0), path: "/nurse/notifications" },

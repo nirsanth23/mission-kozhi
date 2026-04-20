@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const API_BASE = "http://localhost:8080/api/admin";
+const API_BASE = "http://localhost:8081/api/admin";
 
 // Add interceptor to include Authorization header
 axios.interceptors.request.use(
@@ -37,7 +37,7 @@ export const updateBed = (id, data) => axios.put(`${API_BASE}/beds/${id}`, data)
 export const deleteBed = (id) => axios.delete(`${API_BASE}/beds/${id}`);
 
 // ===== DOCTOR METADATA API =====
-export const getSpecializations = () => axios.get(`http://localhost:8080/api/doctors/specializations`);
+export const getSpecializations = () => axios.get(`http://localhost:8081/api/doctors/specializations`);
 
 // ===== OTP & REGISTRATION API =====
 export const sendOtp = async (email) => {

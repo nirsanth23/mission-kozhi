@@ -1,56 +1,107 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import { Pencil, Trash2, ChevronLeft, ChevronRight, Check } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
-const stats = [
-  { label: "Today Appointments", value: "50" },
-  { label: "New Patients Registrations", value: "36" },
-  { label: "In-Patients Admitted", value: "28" },
-  { label: "Today Collection", value: "64" },
-];
-
-const APPOINTMENT_STORAGE_KEY = "appointments";
-
-const DEFAULT_APPOINTMENTS = [
-  { no: 15, id: "HMS18", name: "Nirsanth", doctor: "Dr. Thirumaran", date: "2026-02-26", time: "09.00", bookingVia: "Walk-in", status: "Completed", arrived: true },
-  { no: 22, id: "HMS12", name: "Harikeshan", doctor: "Dr. Geetha", date: "2026-01-18", time: "14.30", bookingVia: "Phone Call", status: "Completed", arrived: false },
-  { no: 56, id: "HMS09", name: "Krishnamoorthy", doctor: "Dr. Thirumaran", date: "2026-03-26", time: "16.00", bookingVia: "Walk-in", status: "Scheduled", arrived: true },
-  { no: 45, id: "HMS08", name: "Raveedramoorthy", doctor: "Dr. Thirumaran", date: "2026-04-26", time: "10.00", bookingVia: "Phone Call", status: "Scheduled", arrived: false },
-  { no: 39, id: "HMS02", name: "Arulanantharasa", doctor: "Dr. Vijay", date: "2026-06-10", time: "09.00", bookingVia: "Walk-in", status: "Cancelled", arrived: true },
-  { no: 6, id: "HMS238", name: "Nirukshith", doctor: "Dr. Thirumaran", date: "2026-03-18", time: "11.00", bookingVia: "Phone Call", status: "Completed", arrived: false },
-  { no: 19, id: "HMS223", name: "Janakan", doctor: "Dr. Vijay", date: "2026-03-26", time: "12.30", bookingVia: "Walk-in", status: "Scheduled", arrived: true },
-  { no: 36, id: "HMS167", name: "Vibhushan", doctor: "Dr. Thirumaran", date: "2026-01-18", time: "18.00", bookingVia: "Phone Call", status: "Completed", arrived: false },
-  { no: 56, id: "HMS129", name: "Sharanen", doctor: "Dr. Rukumani", date: "2026-01-18", time: "18.30", bookingVia: "Walk-in", status: "Cancelled", arrived: true },
-  { no: 4, id: "HMS48", name: "Ganeshan", doctor: "Dr. Geetha", date: "2026-03-26", time: "17.00", bookingVia: "Phone Call", status: "Scheduled", arrived: false },
-  { no: 18, id: "HMS28", name: "Shanuraj", doctor: "Dr. Geetha", date: "2026-11-06", time: "15.00", bookingVia: "Walk-in", status: "Cancelled", arrived: true },
-];
-
-const normalizePatientId = (value) => {
-  const raw = String(value || "").trim().toUpperCase();
-  if (!raw) return "";
-  const match = raw.replace(/\s+/g, "").match(/^HMS-?(\d+)$/);
-  if (!match) return raw;
-  return `HMS${match[1].padStart(2, "0")}`;
-};
-
-const getQueueRows = () => {
-  const saved = JSON.parse(localStorage.getItem(APPOINTMENT_STORAGE_KEY) || "[]");
-  const merged = [...saved, ...DEFAULT_APPOINTMENTS].map((row) => ({
-    ...row,
-    id: normalizePatientId(row.id),
-    bookingVia: row.bookingVia || "Walk-in",
-    arrived: row.bookingVia === "Walk-in" ? true : Boolean(row.arrived),
-  }));
-
-  return merged.filter((row) => row.status === "Scheduled");
-};
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const rows = useMemo(() => getQueueRows(), []);
+  const [rows, setRows] = useState([]);
+  const [counts, setCounts] = useState({
+    appointments: 0,
+    patients: 0,
+    inpatients: 0,
+    collection: 0
+  });
+
+  // Get today's date in YYYY-MM-DD format based on local time
+  const getTodayString = () => {
+    const d = new Date();
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  const fetchDashboardData = async () => {
+    const todayStr = getTodayString();
+    
+    try {
+      // 1. Fetch Appointments
+      const appRes = await fetch("http://localhost:8080/api/appointments/all");
+      let todayApps = [];
+      if (appRes.ok) {
+        const data = await appRes.json();
+        todayApps = data.filter(a => a.appointmentDate === todayStr);
+        
+        // Update table rows (SCHEDULED only)
+        const tableFiltered = todayApps
+          .filter(a => a.status === "Scheduled")
+          .map(a => ({
+            dbId: a.id,
+            no: a.appointmentNo,
+            id: a.patient?.patientId || "N/A",
+            name: a.patient?.name || "N/A",
+            doctor: a.doctor?.name || "N/A",
+            date: a.appointmentDate,
+            time: a.appointmentTime,
+            bookingVia: a.bookingType,
+            arrived: a.arrived,
+            status: a.status
+          }));
+        setRows(tableFiltered);
+      }
+
+      // Helper to compare backend date with todayStr (YYYY-MM-DD)
+      const isDateToday = (backendDate) => {
+        if (!backendDate) return false;
+        // Handle array format [YYYY, M, D, ...]
+        if (Array.isArray(backendDate)) {
+          const y = backendDate[0];
+          const m = String(backendDate[1]).padStart(2, '0');
+          const d = String(backendDate[2]).padStart(2, '0');
+          return `${y}-${m}-${d}` === todayStr;
+        }
+        // Handle ISO string format YYYY-MM-DD...
+        return backendDate.toString().startsWith(todayStr);
+      };
+
+      // 2. Fetch Patients for New Registrations count
+      const patientRes = await fetch("http://localhost:8080/api/patients/all");
+      let todayPatientsCount = 0;
+      if (patientRes.ok) {
+        const patients = await patientRes.json();
+        todayPatientsCount = patients.filter(p => isDateToday(p.createdAt)).length;
+      }
+
+      // 3. Fetch Inpatients for Admissions count
+      const ipRes = await fetch("http://localhost:8080/api/inpatient");
+      let todayIpCount = 0;
+      if (ipRes.ok) {
+        const inpatients = await ipRes.json();
+        todayIpCount = inpatients.filter(i => isDateToday(i.createdAt)).length;
+      }
+
+      setCounts({
+        appointments: todayApps.length,
+        patients: todayPatientsCount,
+        inpatients: todayIpCount,
+        collection: 0 // Will implement collection logic later if needed
+      });
+
+    } catch (err) {
+      console.error("Dashboard fetch error:", err);
+    }
+  };
+
+  useEffect(() => {
+    fetchDashboardData();
+    // Refresh every minute to keep 'today' accurate if left open overnight
+    const interval = setInterval(fetchDashboardData, 60000);
+    return () => clearInterval(interval);
+  }, []);
 
   // Calendar state
-  const [currentDate, setCurrentDate] = useState(new Date(2026, 2, 8)); // March 8, 2026
+  const [currentDate, setCurrentDate] = useState(new Date()); 
 
   const monthNames = ["January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December"
@@ -73,7 +124,7 @@ export default function Dashboard() {
   };
 
   const { firstDay, daysInMonth } = getDaysInMonth(currentDate);
-  const today = new Date(2026, 2, 8); // Current date March 8, 2026
+  const today = new Date();
   const isToday = (day) => {
     return currentDate.getMonth() === today.getMonth() &&
            currentDate.getFullYear() === today.getFullYear() &&
@@ -82,21 +133,57 @@ export default function Dashboard() {
 
   const onEdit = (row) => {
     // Navigate to appointments page with edit state
+    // The Appointments page will need to pick this up and open the modal
     navigate("/receptionist/appointments", { state: { editRow: row } });
   };
 
-  const onDelete = (row) => {
+  const onDelete = async (row) => {
     const ok = window.confirm(
       `Delete this appointment?\n\nPatient: ${row.name}\nID: ${row.id}\nDoctor: ${row.doctor}\nDate: ${row.date}  Time: ${row.time}`
     );
     if (!ok) return;
 
-    const saved = JSON.parse(localStorage.getItem(APPOINTMENT_STORAGE_KEY) || "[]");
-    const updated = saved.filter(
-      (x) => !(x.id === row.id && x.date === row.date && x.time === row.time)
-    );
-    localStorage.setItem(APPOINTMENT_STORAGE_KEY, JSON.stringify(updated));
-    window.location.reload();
+    try {
+      const res = await fetch(`http://localhost:8080/api/appointments/${row.dbId}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        fetchAppointments(); // Refresh the list
+      } else {
+        alert("Failed to delete appointment.");
+      }
+    } catch (err) {
+      console.error("Error deleting appointment:", err);
+    }
+  };
+
+  const onToggleArrived = async (row) => {
+    // Basic arrival toggle logic
+    const newStatus = !row.arrived;
+    try {
+      const res = await fetch(`http://localhost:8080/api/appointments/${row.dbId}/arrived`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newStatus),
+      });
+      if (res.ok) {
+        // Also update General Fee status
+        const feeStatus = newStatus ? "Paid" : "Pending";
+        try {
+          await fetch(`http://localhost:8080/api/generalfee/status/${row.id}/${row.date}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(feeStatus),
+          });
+        } catch (feeErr) {
+          console.error("Failed to update general fee status:", feeErr);
+        }
+        
+        fetchAppointments();
+      }
+    } catch (err) {
+      console.error("Error toggling arrival:", err);
+    }
   };
 
   return (
@@ -104,17 +191,22 @@ export default function Dashboard() {
       <div className="mt-2 grid grid-cols-12 gap-7">
         {/* LEFT: Stats */}
         <div className="col-span-12 lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-7">
-          {stats.map((s) => (
-            <div
-              key={s.label}
-              className="rounded-3xl bg-[#F2F2F7] px-8 py-7 text-center shadow-sm"
-            >
-              <p className="text-[14px] font-semibold text-gray-800">{s.label}</p>
-              <p className="mt-3 text-[56px] leading-none font-extrabold text-black">
-                {s.value}
-              </p>
-            </div>
-          ))}
+          <div className="rounded-3xl bg-[#F2F2F7] px-8 py-7 text-center shadow-sm">
+            <p className="text-[14px] font-semibold text-gray-800">Today Appointments</p>
+            <p className="mt-3 text-[56px] leading-none font-extrabold text-black">{counts.appointments}</p>
+          </div>
+          <div className="rounded-3xl bg-[#F2F2F7] px-8 py-7 text-center shadow-sm">
+            <p className="text-[14px] font-semibold text-gray-800">New Patients Registrations</p>
+            <p className="mt-3 text-[56px] leading-none font-extrabold text-black">{counts.patients}</p>
+          </div>
+          <div className="rounded-3xl bg-[#F2F2F7] px-8 py-7 text-center shadow-sm">
+            <p className="text-[14px] font-semibold text-gray-800">In-Patients Admitted Today</p>
+            <p className="mt-3 text-[56px] leading-none font-extrabold text-black">{counts.inpatients}</p>
+          </div>
+          <div className="rounded-3xl bg-[#F2F2F7] px-8 py-7 text-center shadow-sm">
+            <p className="text-[14px] font-semibold text-gray-800">Today Collection</p>
+            <p className="mt-3 text-[56px] leading-none font-extrabold text-black">{counts.collection || 0}</p>
+          </div>
         </div>
 
         {/* RIGHT: Calendar */}
@@ -169,7 +261,7 @@ export default function Dashboard() {
 
          <div className="col-span-12 mt-1 px-2 lg:px-4">
           <h2 className="mb-3 text-base font-bold text-gray-800">
-            Upcoming Appointment Queue - Today
+            Appointment Queue - Today
           </h2>
           <div className="w-full px-4 py-3 rounded-xl bg-white shadow-[0_8px_20px_rgba(0,0,0,0.08)] overflow-hidden">
             {/* Header */}
@@ -203,13 +295,19 @@ export default function Dashboard() {
                   <div className="flex justify-center">
                     <button
                       type="button"
-                      disabled
-                      className={`flex h-4 w-4 items-center justify-center rounded-full border-2 transition ${
+                      onClick={() => onToggleArrived(r)}
+                      className={`flex h-4 w-4 items-center justify-center rounded-full border-2 transition cursor-pointer ${
                         r.bookingVia === "Walk-in" || r.arrived
                           ? "border-[#53B4E4] bg-[#53B4E4]"
-                          : "border-gray-300 bg-white"
+                          : "border-gray-300 bg-white hover:border-[#53B4E4]"
                       }`}
-                      title={r.arrived ? "Arrived" : "Not Arrived"}
+                      title={
+                        r.bookingVia === "Walk-in"
+                          ? "Walk-in patient (auto-arrived)"
+                          : r.arrived
+                          ? "Patient arrived"
+                          : "Click when patient arrives"
+                      }
                     >
                       {(r.bookingVia === "Walk-in" || r.arrived) && (
                         <Check size={10} className="text-white" strokeWidth={3} />
