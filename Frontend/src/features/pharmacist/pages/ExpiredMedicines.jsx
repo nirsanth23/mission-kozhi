@@ -104,7 +104,7 @@ export default function ExpiredMedicines() {
                     {rows.length === 0 && (
                         <div className="py-16 text-center">
                             <p className="text-sm font-semibold text-slate-500">
-                                {query ? "No matching expired medicines found." : "🎉 No expired medicines found!"}
+                                {query ? "No matching expired medicines found." : "No expired medicines found!"}
                             </p>
                         </div>
                     )}

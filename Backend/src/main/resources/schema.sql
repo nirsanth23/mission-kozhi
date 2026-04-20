@@ -53,6 +53,22 @@ CREATE TABLE IF NOT EXISTS public.patient_details (
     updated_at TIMESTAMP NOT NULL
     );
 
+-- Mock patient details for development and UI testing
+INSERT INTO public.patient_details (
+    patient_code,
+    name,
+    nic,
+    mobile_number,
+    date_of_birth,
+    admitted_on,
+    updated_at
+)
+VALUES
+    ('P001', 'Amaya Silva', '199812345678', '+94 71 234 5678', DATE '1998-03-21', CURRENT_DATE - 5, NOW()),
+    ('P002', 'Nimal Perera', '200112345679', '+94 77 345 6789', DATE '2001-07-14', CURRENT_DATE - 2, NOW()),
+    ('P003', 'Kavindi Fernando', '199512345670', '+94 70 456 7890', DATE '1995-11-03', CURRENT_DATE - 1, NOW())
+ON CONFLICT (patient_code) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS public.doctor_patients (
                                                id BIGSERIAL PRIMARY KEY,
                                                patient_code VARCHAR(50) NOT NULL UNIQUE,
@@ -93,24 +109,26 @@ INSERT INTO public.patient_details (
     admitted_on,
     updated_at
 )
-SELECT
+VALUES (
     'P004',
-    'Kasun Fernando',
+    'Kasun Perera',
     '200012345678',
     '+94 71 555 1122',
     DATE '2000-06-15',
     CURRENT_DATE,
     NOW()
-WHERE NOT EXISTS (
-    SELECT 1
-    FROM public.patient_details
-    WHERE patient_code = 'P004'
-);
+)
+ON CONFLICT (patient_code) DO UPDATE SET
+    name = EXCLUDED.name,
+    nic = EXCLUDED.nic,
+    mobile_number = EXCLUDED.mobile_number,
+    date_of_birth = EXCLUDED.date_of_birth,
+    admitted_on = EXCLUDED.admitted_on,
+    updated_at = EXCLUDED.updated_at;
 
 DROP TABLE IF EXISTS public.doctor_patients;
 
 -- Removed obsolete doctor_appointments seeding
--- Remove hardcoded test medicine data
 DELETE FROM public.medicine WHERE name = 'Paracetamol';
 
 -- Keep infera schema intact for now to avoid startup failures when legacy objects still exist.
