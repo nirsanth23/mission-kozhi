@@ -1,12 +1,23 @@
 import React from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
 
 export default function PatientHistory() {
   const { patientHistory } = usePrescription();
+  const navigate = useNavigate();
 
   return (
     <div className="min-h-screen bg-[#F9F9F9]">
       <div className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6">
+        <button 
+          onClick={() => navigate(-1)}
+          className="group flex items-center gap-2 text-slate-400 hover:text-slate-900 font-bold transition-colors mb-8"
+        >
+          <ArrowLeft size={18} className="group-hover:-translate-x-1 transition-transform" />
+          Back to Prescriptions
+        </button>
+
         <h1 className="text-3xl font-extrabold text-slate-900">Patient History</h1>
 
         <div className="mt-6 rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
@@ -18,6 +29,15 @@ export default function PatientHistory() {
                   <Meta label="Doctor ID" value={h.doctorId} />
                   <Meta label="Age" value={String(h.age)} />
                   <Meta label="Date" value={h.date} />
+                </div>
+
+                <div className="mt-4 flex justify-end">
+                  <Link
+                    to={`/prescription/${h.pid}?source=finished&id=${h.dbId ?? ""}`}
+                    className="text-xs font-bold text-primary hover:opacity-80"
+                  >
+                    View Details
+                  </Link>
                 </div>
 
                 <div className="mt-6 grid grid-cols-[1.2fr_1.7fr_0.8fr_0.8fr] text-sm font-semibold text-slate-500">

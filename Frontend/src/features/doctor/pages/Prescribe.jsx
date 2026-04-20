@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
-import { Edit3, Trash2 } from 'lucide-react';
+import { ChevronDown, Edit3, Trash2 } from 'lucide-react';
 import { getDoctorPatient } from '../api/patientsApi';
 import { createDoctorPrescription, getDoctorMedicines } from '../api/prescriptionsApi';
 import { getDoctorProfile } from '../api/doctorProfileApi';
@@ -116,6 +116,17 @@ const Prescribe = () => {
     ...med,
     label: `${med.code} - ${med.name}`
   }));
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setShowDropdown(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const resetForm = () => {
     setMedicine('');
@@ -272,12 +283,19 @@ const Prescribe = () => {
                     setShowDropdown(true);
                   }} 
                   onFocus={() => setShowDropdown(true)}
-                  onBlur={() => setShowDropdown(false)}
                   className="w-full bg-[#E3EBF3] rounded-md px-4 py-2.5 text-[14px] outline-none shadow-[inset_0_0_0_0.2px_#1D242E]" 
                   placeholder="e.g. D19" 
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowDropdown((prev) => !prev)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                  aria-label="Toggle medicine dropdown"
+                >
+                  <ChevronDown size={16} className={`transition-transform ${showDropdown ? 'rotate-180' : ''}`} />
+                </button>
                 {/* Dropdown Menu */}
-                {showDropdown && medicine && (
+                {showDropdown && (
                   <ul className="absolute top-full left-0 right-0 mt-1 bg-white rounded-xl shadow-xl border border-gray-100 max-h-48 overflow-y-auto z-50 py-2">
                     {filteredMedicines.length > 0 ? (
                       filteredMedicines.map((med, index) => (

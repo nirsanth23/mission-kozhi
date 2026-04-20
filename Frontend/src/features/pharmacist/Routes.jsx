@@ -14,11 +14,13 @@ import MedicineGroupDetails from "./pages/MedicineGroupDetails.jsx";
 import AddNewGroup from "./pages/AddNewGroup.jsx";
 import ReportDetails from "./pages/ReportDetails.jsx";
 import TransactionDetail from "./pages/TransactionDetail.jsx";
+import Transactions from "./pages/Transactions.jsx";
 import Settings from "./pages/Settings.jsx";
 import ProfileSettings from "./pages/ProfileSettings.jsx";
 import EditGroup from "./pages/EditGroup.jsx";
 import AddMedicineStock from "./pages/AddMedicineStock.jsx";
 import ExpiredMedicines from "./pages/ExpiredMedicines.jsx";
+import Notifications from "./pages/Notifications.jsx";
 
 // Providers
 import { MedicineProvider } from "./context/MedicineContext.jsx";
@@ -27,15 +29,17 @@ import { MedicineGroupProvider } from "./context/MedicineGroupContext.jsx";
 
 export default function PharmacistRoutes() {
     return (
-        <Route element={
-            <MedicineProvider>
-                <PrescriptionProvider>
-                    <MedicineGroupProvider>
-                        <MainLayout />
-                    </MedicineGroupProvider>
-                </PrescriptionProvider>
-            </MedicineProvider>
-        }>
+        <Route
+            element={
+                <MedicineProvider>
+                    <PrescriptionProvider>
+                        <MedicineGroupProvider>
+                            <MainLayout />
+                        </MedicineGroupProvider>
+                    </PrescriptionProvider>
+                </MedicineProvider>
+            }
+        >
             <Route path="/pharmacist" element={<Dashboard />} />
             <Route path="/prescriptions" element={<Prescriptions />} />
             <Route path="/prescription/:pid" element={<PrescriptionDetails />} />
@@ -50,8 +54,14 @@ export default function PharmacistRoutes() {
             <Route path="/medicine-groups/new" element={<AddNewGroup />} />
             <Route path="/report-details" element={<ReportDetails />} />
             <Route path="/report-details/:id" element={<TransactionDetail />} />
+            <Route path="/pharmacist/transactions" element={<Transactions />} />
+            <Route path="/pharmacist/transactions/:id" element={<TransactionDetail />} />
+            <Route path="/transactions" element={<Transactions />} />
+            <Route path="/transactions/:id" element={<TransactionDetail />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/settings/profile" element={<ProfileSettings />} />
+            <Route path="/notifications" element={<Notifications />} />
+            <Route path="/pharmacist/notifications" element={<Notifications />} />
             <Route path="/medicine-groups/:groupId/edit" element={<EditGroup />} />
             <Route path="/medicines/:medicineId/add-stock" element={<AddMedicineStock />} />
             <Route path="/expired-medicines" element={<ExpiredMedicines />} />

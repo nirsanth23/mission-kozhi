@@ -51,7 +51,7 @@ export default function MedicineGroups() {
         <div className="flex items-start justify-between gap-6">
           <div>
             <h1 className="text-3xl font-extrabold text-slate-900">
-              <span className="text-slate-400 font-extrabold">Inventory</span>
+              <Link to="/inventory" className="text-slate-400 font-extrabold hover:opacity-80">Inventory</Link>
               <span className="text-slate-400 font-extrabold"> &nbsp;›&nbsp; </span>
               Medicine Groups <span className="text-slate-900">({totalLabel})</span>
             </h1>

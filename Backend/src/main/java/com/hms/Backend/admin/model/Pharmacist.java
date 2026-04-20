@@ -1,6 +1,11 @@
 package com.hms.Backend.admin.model;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 import lombok.Data;
 
 @Entity
@@ -44,4 +49,19 @@ public class Pharmacist {
 
   @Column(nullable = false)
   private String status = "Available";
+
+  @Column(name = "notif_stock_alerts", nullable = false)
+  private Boolean notifStockAlerts = true;
+
+  @Column(name = "notif_prescription_queue", nullable = false)
+  private Boolean notifPrescriptionQueue = true;
+
+  @Column(name = "notif_sound", nullable = false)
+  private Boolean notifSound = false;
+
+  @Column(name = "session_timeout", nullable = false)
+  private Integer sessionTimeout = 30;
+
+  @Column(name = "two_factor", nullable = false)
+  private Boolean twoFactor = false;
 }

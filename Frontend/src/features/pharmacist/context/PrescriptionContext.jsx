@@ -7,7 +7,9 @@ const PrescriptionContext = createContext(null);
 function mapPrescription(p) {
   return {
     dbId: p.id,
+    transactionId: p.id ? `T${String(p.id).padStart(4, "0")}` : "-",
     pid: p.patientCode,
+    queuedAt: p.sentToPharmacyAt || null,
     dt: p.sentToPharmacyAt
         ? new Date(p.sentToPharmacyAt).toLocaleString("en-GB", {
           day: "2-digit", month: "short", year: "numeric",
@@ -23,6 +25,7 @@ function mapPrescription(p) {
     age: "-",
     tokenNo: p.id,
     notes: p.notes,
+    billedAmount: Number(p.billedAmount ?? 0),
     items: (p.items || []).map((it) => ({
       medicine: it.medicineName,
       qty: it.quantity,
@@ -34,10 +37,14 @@ function mapPrescription(p) {
 
 function mapHistory(p) {
   return {
+    dbId: p.id,
+    transactionId: p.id ? `T${String(p.id).padStart(4, "0")}` : "-",
     pid: p.patientCode,
     patientName: p.patientName,
     doctorId: p.doctorCode,
     doctorName: p.doctorName,
+    billedAmount: Number(p.billedAmount ?? 0),
+    dispensedAt: p.updatedAt || null,
     date: p.updatedAt
         ? new Date(p.updatedAt).toLocaleDateString("en-GB")
         : "-",
@@ -101,7 +108,7 @@ export function PrescriptionProvider({ children }) {
 
   const getPendingByPid = (pid) => pendingPrescriptions.find((p) => p.pid === pid);
 
-  const submitDispense = async (pid) => {
+  const submitDispense = async (pid, billedAmount = 0) => {
     const found = pendingPrescriptions.find((p) => p.pid === pid);
     if (!found) return;
 
@@ -109,8 +116,11 @@ export function PrescriptionProvider({ children }) {
       const header = getAuthHeader();
       await fetch(`${API}/pharmacist/prescriptions/${found.dbId}/status`, {
         method: "PUT",
-        headers: { ...header, "Content-Type": "application/json" },
-        body: JSON.stringify("DISPENSED"),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: "DISPENSED",
+          billedAmount: Number(billedAmount.toFixed(2)),
+        }),
       });
 
       const finishedEntry = {
@@ -118,6 +128,7 @@ export function PrescriptionProvider({ children }) {
         patientName: found.patientName,
         doctorId: found.doctorId,
         doctorName: found.doctorName,
+        billedAmount: Number(billedAmount.toFixed(2)),
         age: found.age,
         date: found.date,
         items: found.items.map((it) => ({ ...it, status: "Finished" })),

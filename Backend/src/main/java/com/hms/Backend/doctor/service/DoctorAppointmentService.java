@@ -94,4 +94,4 @@ public class DoctorAppointmentService {
         DoctorProfileDto doctorProfile = doctorProfileService.getCurrentDoctorProfile();
         return doctorProfile != null && doctorProfile.getDoctorCode() != null ? doctorProfile.getDoctorCode() : "UNKNOWN";
     }
-}
+}
