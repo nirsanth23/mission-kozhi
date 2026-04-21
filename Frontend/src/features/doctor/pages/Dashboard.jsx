@@ -216,8 +216,8 @@ const Dashboard = () => {
           <button 
             onClick={() => navigate('/doctor/ward')}
             className="bg-white rounded-[2rem] p-5 flex flex-col items-center justify-center shadow-[4px_0_20px_rgba(0,0,0,0.05)] h-36 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 outline-none w-full">
-            <h3 className="text-gray-900 font-semibold text-[20px] mb-2">Ward Number</h3>
-            <p className="text-[64px] font-semibold text-gray-900 leading-none">{wardNumber}</p>
+            <h3 className="text-gray-900 font-semibold text-[20px] mb-2">Ward</h3>
+            <p className={`font-semibold text-gray-900 leading-none ${/^\d+$/.test(wardNumber) ? 'text-[64px]' : 'text-[18px]'}`}>{wardNumber}</p>
             {loadingDoctor && <p className="text-[12px] text-gray-400">Loading...</p>}
           </button>
 
