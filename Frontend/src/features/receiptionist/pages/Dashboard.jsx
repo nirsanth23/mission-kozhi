@@ -27,7 +27,7 @@ export default function Dashboard() {
     
     try {
       // 1. Fetch Appointments
-      const appRes = await fetch("http://localhost:8080/api/appointments/all");
+      const appRes = await fetch("/api/appointments/all");
       let todayApps = [];
       if (appRes.ok) {
         const data = await appRes.json();
@@ -66,7 +66,7 @@ export default function Dashboard() {
       };
 
       // 2. Fetch Patients for New Registrations count
-      const patientRes = await fetch("http://localhost:8080/api/patients/all");
+      const patientRes = await fetch("/api/patients/all");
       let todayPatientsCount = 0;
       if (patientRes.ok) {
         const patients = await patientRes.json();
@@ -74,7 +74,7 @@ export default function Dashboard() {
       }
 
       // 3. Fetch Inpatients for Admissions count
-      const ipRes = await fetch("http://localhost:8080/api/inpatient");
+      const ipRes = await fetch("/api/inpatient");
       let todayIpCount = 0;
       if (ipRes.ok) {
         const inpatients = await ipRes.json();
@@ -144,7 +144,7 @@ export default function Dashboard() {
     if (!ok) return;
 
     try {
-      const res = await fetch(`http://localhost:8080/api/appointments/${row.dbId}`, {
+      const res = await fetch(`/api/appointments/${row.dbId}`, {
         method: "DELETE",
       });
       if (res.ok) {
@@ -161,7 +161,7 @@ export default function Dashboard() {
     // Basic arrival toggle logic
     const newStatus = !row.arrived;
     try {
-      const res = await fetch(`http://localhost:8080/api/appointments/${row.dbId}/arrived`, {
+      const res = await fetch(`/api/appointments/${row.dbId}/arrived`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newStatus),
@@ -170,7 +170,7 @@ export default function Dashboard() {
         // Also update General Fee status
         const feeStatus = newStatus ? "Paid" : "Pending";
         try {
-          await fetch(`http://localhost:8080/api/generalfee/status/${row.id}/${row.date}`, {
+          await fetch(`/api/generalfee/status/${row.id}/${row.date}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(feeStatus),
@@ -348,3 +348,4 @@ export default function Dashboard() {
     </div>
   );
 }
+

@@ -1,7 +1,7 @@
 // src/context/PrescriptionContext.jsx
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 
-const API = "http://localhost:8081";
+const API = "";
 const PrescriptionContext = createContext(null);
 
 function mapPrescription(p) {

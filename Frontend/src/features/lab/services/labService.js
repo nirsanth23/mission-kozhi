@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const API_BASE = "http://localhost:8081/api/lab";
+const API_BASE = "/api/lab";
 
 const getAuthHeaders = () => {
     try {

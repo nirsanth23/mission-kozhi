@@ -5,7 +5,7 @@ const MedicineGroupContext = createContext(null);
 // Use Vite environment variable if provided, otherwise fall back to localhost:8080
 const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_BASE_URL)
   ? import.meta.env.VITE_API_BASE_URL
-  : 'http://localhost:8081';
+  : '';
 const GROUPS_API_URL = `${API_BASE.replace(/\/$/, '')}/medicine-groups`;
 
 export function MedicineGroupProvider({ children }) {
@@ -61,4 +61,5 @@ export function useMedicineGroups() {
   }
   return ctx;
 }
+
 

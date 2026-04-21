@@ -35,7 +35,7 @@ export default function NewInpatient() {
   const handlePatientIdBlur = async () => {
     if (!form.patientId) return;
     try {
-      const response = await fetch(`http://localhost:8081/api/patients/${form.patientId}`);
+      const response = await fetch(`/api/patients/${form.patientId}`);
       if (response.ok) {
         const patientData = await response.json();
         setForm((prev) => ({ ...prev, patientName: patientData.name }));
@@ -76,7 +76,7 @@ export default function NewInpatient() {
     };
 
     try {
-      const response = await fetch("http://localhost:8081/api/inpatient", {
+      const response = await fetch("/api/inpatient", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

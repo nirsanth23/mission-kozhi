@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_URL = "http://localhost:8081/api/admin/notifications";
+const API_URL = "/api/admin/notifications";
 
 export const getNotifications = async () => {
     const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
@@ -24,3 +24,4 @@ export const markAsRead = async (id) => {
         headers: { Authorization: `Bearer ${session?.token}` }
     });
 };
+
