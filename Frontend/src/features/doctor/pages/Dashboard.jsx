@@ -207,31 +207,39 @@ const Dashboard = () => {
         <div className="lg:col-span-2 grid grid-cols-2 gap-4">
           <button 
             onClick={() => navigate('/doctor/patients')}
-            className="bg-white rounded-[2rem] p-5 flex flex-col items-center justify-center shadow-[4px_0_20px_rgba(0,0,0,0.05)] h-36 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 outline-none w-full">
-            <h3 className="text-gray-900 font-semibold text-[20px] mb-2">Today's Patients</h3>
-            <p className="text-[64px] font-semibold text-gray-900 leading-none">{totalPatients}</p>
-            {totalPatients === 0 && <p className="text-[12px] text-gray-400">No patients yet.</p>}
+            className="bg-white rounded-[2rem] p-5 flex flex-col items-center shadow-[4px_0_20px_rgba(0,0,0,0.05)] h-36 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 outline-none w-full">
+            <h3 className="text-gray-900 font-semibold text-[20px] mb-2 w-full text-center">Today's Patients</h3>
+            <div className="flex flex-col items-center justify-center flex-1 w-full">
+              <p className="text-[64px] font-semibold text-gray-900 leading-none">{totalPatients}</p>
+              {totalPatients === 0 && <p className="text-[12px] text-gray-400">No patients yet.</p>}
+            </div>
           </button>
 
           <button 
             onClick={() => navigate('/doctor/ward')}
-            className="bg-white rounded-[2rem] p-5 flex flex-col items-center justify-center shadow-[4px_0_20px_rgba(0,0,0,0.05)] h-36 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 outline-none w-full">
-            <h3 className="text-gray-900 font-semibold text-[20px] mb-2">Ward</h3>
-            <p className={`font-semibold text-gray-900 leading-none ${/^\d+$/.test(wardNumber) ? 'text-[64px]' : 'text-[18px]'}`}>{wardNumber}</p>
-            {loadingDoctor && <p className="text-[12px] text-gray-400">Loading...</p>}
+            className="bg-white rounded-[2rem] p-5 flex flex-col items-center shadow-[4px_0_20px_rgba(0,0,0,0.05)] h-36 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 outline-none w-full">
+            <h3 className="text-gray-900 font-semibold text-[20px] mb-2 w-full text-center">Ward</h3>
+            <div className="flex flex-col items-center justify-center flex-1 w-full">
+              <p className={`font-semibold text-gray-900 leading-none ${/^\d+$/.test(wardNumber) ? 'text-[64px]' : 'text-[18px]'}`}>{wardNumber}</p>
+              {loadingDoctor && <p className="text-[12px] text-gray-400">Loading...</p>}
+            </div>
           </button>
 
           <button 
             onClick={() => navigate('/doctor/appointments')}
-            className="bg-white rounded-[2rem] p-5 flex flex-col items-center justify-center shadow-[4px_0_20px_rgba(0,0,0,0.05)] h-36 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 outline-none w-full">
-            <h3 className="text-gray-900 font-semibold text-[20px] mb-2">Appointments</h3>
-            <p className="text-[64px] font-semibold text-gray-900 leading-none">{appointmentCount}</p>
-            <p className="text-[12px] text-gray-400">Today's remaining</p>
+            className="bg-white rounded-[2rem] p-5 flex flex-col items-center shadow-[4px_0_20px_rgba(0,0,0,0.05)] h-36 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 outline-none w-full">
+            <h3 className="text-gray-900 font-semibold text-[20px] mb-2 w-full text-center">Appointments</h3>
+            <div className="flex flex-col items-center justify-center flex-1 w-full">
+              <p className="text-[64px] font-semibold text-gray-900 leading-none">{appointmentCount}</p>
+              <p className="text-[12px] text-gray-400">Today's remaining</p>
+            </div>
           </button>
 
-          <button className="bg-white rounded-[2rem] p-5 flex flex-col items-center justify-center shadow-[4px_0_20px_rgba(0,0,0,0.05)] h-36 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 outline-none w-full">
-            <h3 className="text-gray-900 font-semibold text-[20px] mb-2">Surgeries</h3>
-            <p className="text-[64px] font-semibold text-gray-900 leading-none">{surgeryCount}</p>
+          <button className="bg-white rounded-[2rem] p-5 flex flex-col items-center shadow-[4px_0_20px_rgba(0,0,0,0.05)] h-36 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 outline-none w-full">
+            <h3 className="text-gray-900 font-semibold text-[20px] mb-2 w-full text-center">Surgeries</h3>
+            <div className="flex flex-col items-center justify-center flex-1 w-full">
+              <p className="text-[64px] font-semibold text-gray-900 leading-none">{surgeryCount}</p>
+            </div>
           </button>
         </div>
 
