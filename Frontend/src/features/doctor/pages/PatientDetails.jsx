@@ -149,31 +149,33 @@ const PatientDetails = () => {
       </div>
 
       {/* ================= VITALS CARDS (Static for now) ================= */}
-      <div>
-        <h3 className="text-[16px] font-bold text-gray-900 mb-4 tracking-tight">Patient Current Vitals</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <div className="bg-white rounded-[1.5rem] p-6 shadow-[4px_0_20px_rgba(0,0,0,0.05)]">
-            <p className="text-gray-500 text-[13px] mb-2 font-medium">Blood Pressure</p>
-            <p className="text-[26px] font-extrabold text-gray-900 leading-none mb-2">100/89 <span className="text-[14px] font-medium text-gray-500">mm/hg</span></p>
-            <p className="text-[#3BB54A] text-[13px] font-bold">Normal</p>
-          </div>
-          <div className="bg-white rounded-[1.5rem] p-6 shadow-[4px_0_20px_rgba(0,0,0,0.05)]">
-            <p className="text-gray-500 text-[13px] mb-2 font-medium">Heart Rate</p>
-            <p className="text-[26px] font-extrabold text-gray-900 leading-none mb-2">120 <span className="text-[14px] font-medium text-gray-500">BPM</span></p>
-            <p className="text-[#D84B4B] text-[13px] font-bold uppercase">High</p>
-          </div>
-          <div className="bg-white rounded-[1.5rem] p-6 shadow-[4px_0_20px_rgba(0,0,0,0.05)]">
-            <p className="text-gray-500 text-[13px] mb-2 font-medium">Glucose</p>
-            <p className="text-[26px] font-extrabold text-gray-900 leading-none mb-2">120 <span className="text-[14px] font-medium text-gray-500">mg/dl</span></p>
-            <p className="text-[#D84B4B] text-[13px] font-bold uppercase">High</p>
-          </div>
-          <div className="bg-white rounded-[1.5rem] p-6 shadow-[4px_0_20px_rgba(0,0,0,0.05)]">
-            <p className="text-gray-500 text-[13px] mb-2 font-medium">Cholestrol</p>
-            <p className="text-[26px] font-extrabold text-gray-900 leading-none mb-2">85 <span className="text-[14px] font-medium text-gray-500">mg/dl</span></p>
-            <p className="text-[#3BB54A] text-[13px] font-bold">Normal</p>
+      {patient.isInpatient && (
+        <div>
+          <h3 className="text-[16px] font-bold text-gray-900 mb-4 tracking-tight">Patient Current Vitals</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="bg-white rounded-[1.5rem] p-6 shadow-[4px_0_20px_rgba(0,0,0,0.05)]">
+              <p className="text-gray-500 text-[13px] mb-2 font-medium">Blood Pressure</p>
+              <p className="text-[26px] font-extrabold text-gray-900 leading-none mb-2">100/89 <span className="text-[14px] font-medium text-gray-500">mm/hg</span></p>
+              <p className="text-[#3BB54A] text-[13px] font-bold">Normal</p>
+            </div>
+            <div className="bg-white rounded-[1.5rem] p-6 shadow-[4px_0_20px_rgba(0,0,0,0.05)]">
+              <p className="text-gray-500 text-[13px] mb-2 font-medium">Heart Rate</p>
+              <p className="text-[26px] font-extrabold text-gray-900 leading-none mb-2">120 <span className="text-[14px] font-medium text-gray-500">BPM</span></p>
+              <p className="text-[#D84B4B] text-[13px] font-bold uppercase">High</p>
+            </div>
+            <div className="bg-white rounded-[1.5rem] p-6 shadow-[4px_0_20px_rgba(0,0,0,0.05)]">
+              <p className="text-gray-500 text-[13px] mb-2 font-medium">Glucose</p>
+              <p className="text-[26px] font-extrabold text-gray-900 leading-none mb-2">120 <span className="text-[14px] font-medium text-gray-500">mg/dl</span></p>
+              <p className="text-[#D84B4B] text-[13px] font-bold uppercase">High</p>
+            </div>
+            <div className="bg-white rounded-[1.5rem] p-6 shadow-[4px_0_20px_rgba(0,0,0,0.05)]">
+              <p className="text-gray-500 text-[13px] mb-2 font-medium">Cholestrol</p>
+              <p className="text-[26px] font-extrabold text-gray-900 leading-none mb-2">85 <span className="text-[14px] font-medium text-gray-500">mg/dl</span></p>
+              <p className="text-[#3BB54A] text-[13px] font-bold">Normal</p>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* ================= PREVIOUS VISITS TABLE (Static for now) ================= */}
       <div>

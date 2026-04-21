@@ -2,6 +2,7 @@ package com.hms.Backend.doctor.controller;
 
 import com.hms.Backend.receptionist.model.PatientRegistration;
 import com.hms.Backend.receptionist.repository.PatientRegistrationRepository;
+import com.hms.Backend.receptionist.repository.InpatientRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,6 +16,9 @@ public class DoctorPatientsController {
 
     @Autowired
     private PatientRegistrationRepository patientRegistrationRepository;
+
+    @Autowired
+    private InpatientRepository inpatientRepository;
 
     @GetMapping
     public ResponseEntity<List<Map<String, Object>>> getAllPatients(
@@ -50,6 +54,11 @@ public class DoctorPatientsController {
         map.put("age", patient.getAge());
         map.put("address", patient.getAddress());
         map.put("emergencyContact", patient.getEmergencyContact());
+        
+        // Check if patient is an inpatient
+        boolean isInpatient = inpatientRepository.existsByPatientId(patient.getPatientId());
+        map.put("isInpatient", isInpatient);
+        
         return map;
     }
 }
