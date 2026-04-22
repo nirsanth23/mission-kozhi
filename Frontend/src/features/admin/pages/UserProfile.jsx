@@ -31,8 +31,9 @@ import {
   Maximize2,
   ExternalLink,
   X,
+  Camera,
 } from "lucide-react";
-import { getUserById } from "../../../services/adminService";
+import { getUserById, updateUserProfile, uploadFile } from "../../../services/adminService";
 
 // ── Role config (only used for role badge label + icon + id key) ──────────────
 const ROLE_CONFIG = {
@@ -70,16 +71,16 @@ const DEFAULT_CONFIG = {
 };
 
 // ── Info card ─────────────────────────────────────────────────────────────────
-function InfoCard({ icon, label, value, mono = false, editableKey = null, isEditing = false, editForm = {}, setEditForm = null }) {
-  const isEditable = isEditing && editableKey;
+function InfoCard({ icon, label, value, mono = false, editableKey = null, isEditing = false, editForm = {}, setEditForm = null, readOnly = false }) {
+  const isEditable = isEditing && editableKey && !readOnly;
 
   const handleChange = (e) => {
     if (setEditForm) setEditForm({ ...editForm, [editableKey]: e.target.value });
   };
 
   return (
-    <div className="flex items-start gap-3 p-4 bg-white rounded-xl border border-gray-100 shadow-sm">
-      <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-gray-50 flex items-center justify-center text-gray-400 border border-gray-100">
+    <div className={`flex items-start gap-3 p-4 bg-white rounded-xl border border-gray-100 shadow-sm transition-all ${isEditable ? "ring-2 ring-[#4FC3F7]/10 border-[#4FC3F7]/30" : ""}`}>
+      <div className={`flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center border border-gray-100 ${isEditable ? "bg-[#4FC3F7]/5 text-[#4FC3F7]" : "bg-gray-50 text-gray-400"}`}>
         {icon}
       </div>
       <div className="min-w-0 w-full pr-2">
@@ -91,9 +92,14 @@ function InfoCard({ icon, label, value, mono = false, editableKey = null, isEdit
             onChange={handleChange}
           />
         ) : (
-          <p className={`text-[14px] font-semibold text-gray-800 break-all leading-snug ${mono ? "font-mono" : ""}`}>
-            {value || <span className="text-gray-300 font-normal italic">—</span>}
-          </p>
+          <div className="flex items-center justify-between group">
+            <p className={`text-[14px] font-semibold text-gray-800 break-all leading-snug ${mono ? "font-mono" : ""} ${isEditing && readOnly ? "text-gray-400" : ""}`}>
+              {value || <span className="text-gray-300 font-normal italic">—</span>}
+            </p>
+            {isEditing && readOnly && (
+              <span className="text-[10px] font-bold text-gray-300 uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity">Fixed</span>
+            )}
+          </div>
         )}
       </div>
     </div>
@@ -204,6 +210,9 @@ const UserProfile = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] = useState({});
   const [savingEdit, setSavingEdit] = useState(false);
+  const [newProfilePic, setNewProfilePic] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState(null);
+  const fileInputRef = React.useRef(null);
 
   useEffect(() => {
     async function load() {
@@ -254,11 +263,38 @@ const UserProfile = () => {
   async function handleSaveEdit() {
     setSavingEdit(true);
     try {
-      // For now, we update local state to reflect UI changes.
-      setUser({ ...user, ...editForm });
+      let profilePicUrl = editForm.profilePic;
+
+      // 1. If there's a new image, upload it first
+      if (newProfilePic) {
+        const uploadRes = await uploadFile(newProfilePic, "profile");
+        profilePicUrl = uploadRes.url;
+      }
+
+      // 2. Prepare payload for backend
+      const payload = {
+        role: role,
+        name: editForm.name,
+        email: editForm.email,
+        phone: editForm.phone,
+        phoneCode: editForm.phoneCode,
+        profilePic: profilePicUrl,
+        assignedLab: editForm.assignedLab,
+        department: editForm.department,
+        wardNumber: editForm.wardNumber
+      };
+
+      // 3. Call update API
+      await updateUserProfile(id, payload);
+
+      // 4. Update local state
+      setUser({ ...user, ...editForm, profilePic: profilePicUrl });
       setIsEditing(false);
-    } catch {
-      alert("Failed to save changes.");
+      setNewProfilePic(null);
+      setPreviewUrl(null);
+    } catch (err) {
+      console.error("Save failed:", err);
+      alert("Failed to save changes: " + (err.response?.data?.error || err.message));
     } finally {
       setSavingEdit(false);
     }
@@ -267,12 +303,22 @@ const UserProfile = () => {
   function handleCancelEdit() {
     setIsEditing(false);
     setEditForm({});
+    setNewProfilePic(null);
+    setPreviewUrl(null);
   }
 
   function startEditing() {
     setEditForm({ ...user });
     setIsEditing(true);
   }
+
+  const handleImageChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      setNewProfilePic(file);
+      setPreviewUrl(URL.createObjectURL(file));
+    }
+  };
 
   if (loading) {
     return (
@@ -307,13 +353,43 @@ const UserProfile = () => {
         {/* Profile header row */}
         <div className="px-8 py-6 flex flex-col sm:flex-row sm:items-center gap-5">
           {/* Avatar */}
-          {user?.profilePic ? (
-            <div className="w-20 h-20 rounded-2xl overflow-hidden shadow-md ring-4 ring-white flex-shrink-0">
-              <img src={user.profilePic} alt={user.name} className="w-full h-full object-cover" />
-            </div>
-          ) : (
-            <AvatarInitials name={user?.name} />
-          )}
+          <div className="relative group/avatar">
+            {/* Hidden File Input */}
+            <input
+              type="file"
+              ref={fileInputRef}
+              className="hidden"
+              accept="image/*"
+              onChange={handleImageChange}
+            />
+
+            {(previewUrl || user?.profilePic) ? (
+              <div className="w-20 h-20 rounded-2xl overflow-hidden shadow-md ring-4 ring-white flex-shrink-0 relative">
+                <img src={previewUrl || user.profilePic} alt={user.name} className="w-full h-full object-cover" />
+                {isEditing && (
+                  <div 
+                    onClick={() => fileInputRef.current.click()}
+                    className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center opacity-0 group-hover/avatar:opacity-100 transition-opacity cursor-pointer backdrop-blur-[2px]"
+                  >
+                    <Camera size={20} className="text-white mb-1" />
+                    <span className="text-[9px] font-bold text-white uppercase tracking-tighter">Change</span>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="relative">
+                <AvatarInitials name={user?.name} />
+                {isEditing && (
+                  <button 
+                    onClick={() => fileInputRef.current.click()}
+                    className="absolute -bottom-1 -right-1 w-7 h-7 bg-white rounded-lg shadow-lg border border-gray-100 flex items-center justify-center text-gray-500 hover:text-[#4FC3F7] transition-colors"
+                  >
+                    <Camera size={14} />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* Name + badges */}
           <div className="flex-1 min-w-0">
@@ -368,8 +444,8 @@ const UserProfile = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <InfoCard icon={<Mail size={14} />}       label="Email Address" value={user?.email} editableKey="email" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
               <InfoCard icon={<Phone size={14} />}      label="Phone Number"  value={user?.phoneCode ? `${user.phoneCode} ${user.phone}` : user?.phone} editableKey="phone" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
-              <InfoCard icon={<Calendar size={14} />}   label="Date of Birth" value={user?.dob ? formatDate(user.dob) : "—"} editableKey="dob" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
-              <InfoCard icon={<CreditCard size={14} />} label="NIC Number"    value={user?.nic} mono editableKey="nic" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
+              <InfoCard icon={<Calendar size={14} />}   label="Date of Birth" value={user?.dob ? formatDate(user.dob) : "—"} editableKey="dob" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
+              <InfoCard icon={<CreditCard size={14} />} label="NIC Number"    value={user?.nic} mono editableKey="nic" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
               <div className="sm:col-span-2">
                 <InfoCard icon={<Activity size={14} />} label="Account Status" value={user?.status || "Active"} />
               </div>
@@ -382,12 +458,12 @@ const UserProfile = () => {
               <InfoCard icon={cfg.icon}                 label={cfg.idLabel}       value={staffId} mono />
               {role === "Doctor" && (
                 <>
-                  <InfoCard icon={<Stethoscope size={14} />} label="Specialization"   value={user?.specialization} editableKey="specialization" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
-                  <InfoCard icon={<BadgeCheck size={14} />}  label="License Number"   value={user?.licenseNumber} mono editableKey="licenseNumber" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
+                  <InfoCard icon={<Stethoscope size={14} />} label="Specialization"   value={user?.specialization} editableKey="specialization" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
+                  <InfoCard icon={<BadgeCheck size={14} />}  label="License Number"   value={user?.licenseNumber} mono editableKey="licenseNumber" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
                 </>
               )}
               {role === "Pharmacist" && (
-                <InfoCard icon={<BadgeCheck size={14} />} label="Pharmacy License" value={user?.licenseNumber} mono editableKey="licenseNumber" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
+                <InfoCard icon={<BadgeCheck size={14} />} label="Pharmacy License" value={user?.licenseNumber} mono editableKey="licenseNumber" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
               )}
               {role === "Lab Technician" && (
                 <InfoCard icon={<Building2 size={14} />} label="Assigned Lab" value={user?.assignedLab || user?.lab} editableKey="assignedLab" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />

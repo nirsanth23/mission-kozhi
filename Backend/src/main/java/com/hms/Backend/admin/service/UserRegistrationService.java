@@ -1,6 +1,7 @@
 package com.hms.Backend.admin.service;
 
 import com.hms.Backend.admin.dto.UserRegistrationRequest;
+import com.hms.Backend.admin.dto.UserProfileUpdateRequest;
 import com.hms.Backend.admin.model.*;
 import com.hms.Backend.admin.repository.*;
 import com.hms.Backend.login.model.User;
@@ -281,6 +282,85 @@ public class UserRegistrationService {
     profile.put("emailVerified", true);
     
     return profile;
+  }
+
+  public Map<String, Object> updateUserProfile(Long id, UserProfileUpdateRequest request) {
+    String role = request.getRole();
+    String staffId = "";
+    
+    switch (role) {
+      case "Doctor":
+        Doctor doctor = doctorRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Doctor not found"));
+        if (request.getName() != null) doctor.setName(request.getName());
+        if (request.getEmail() != null) doctor.setEmail(request.getEmail());
+        if (request.getPhone() != null) doctor.setPhone(request.getPhone());
+        if (request.getPhoneCode() != null) doctor.setPhoneCode(request.getPhoneCode());
+        if (request.getProfilePic() != null) doctor.setProfilePic(request.getProfilePic());
+        staffId = doctor.getDoctorId();
+        doctorRepository.save(doctor);
+        break;
+
+      case "Nurse":
+        Nurse nurse = nurseRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Nurse not found"));
+        if (request.getName() != null) nurse.setName(request.getName());
+        if (request.getEmail() != null) nurse.setEmail(request.getEmail());
+        if (request.getPhone() != null) nurse.setPhone(request.getPhone());
+        if (request.getPhoneCode() != null) nurse.setPhoneCode(request.getPhoneCode());
+        if (request.getProfilePic() != null) nurse.setProfilePic(request.getProfilePic());
+        if (request.getWardNumber() != null) nurse.setWardNumber(request.getWardNumber());
+        staffId = nurse.getNurseId();
+        nurseRepository.save(nurse);
+        break;
+
+      case "Pharmacist":
+        Pharmacist pharmacist = pharmacistRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Pharmacist not found"));
+        if (request.getName() != null) pharmacist.setName(request.getName());
+        if (request.getEmail() != null) pharmacist.setEmail(request.getEmail());
+        if (request.getPhone() != null) pharmacist.setPhone(request.getPhone());
+        if (request.getPhoneCode() != null) pharmacist.setPhoneCode(request.getPhoneCode());
+        if (request.getProfilePic() != null) pharmacist.setProfilePic(request.getProfilePic());
+        staffId = pharmacist.getPharmacistId();
+        pharmacistRepository.save(pharmacist);
+        break;
+
+      case "Lab Technician":
+        LabTechnician labTech = labTechnicianRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Lab Technician not found"));
+        if (request.getName() != null) labTech.setName(request.getName());
+        if (request.getEmail() != null) labTech.setEmail(request.getEmail());
+        if (request.getPhone() != null) labTech.setPhone(request.getPhone());
+        if (request.getPhoneCode() != null) labTech.setPhoneCode(request.getPhoneCode());
+        if (request.getProfilePic() != null) labTech.setProfilePic(request.getProfilePic());
+        if (request.getAssignedLab() != null) labTech.setAssignedLab(request.getAssignedLab());
+        staffId = labTech.getLabTechId();
+        labTechnicianRepository.save(labTech);
+        break;
+
+      case "Receptionist":
+        Receptionist receptionist = receptionistRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Receptionist not found"));
+        if (request.getName() != null) receptionist.setName(request.getName());
+        if (request.getEmail() != null) receptionist.setEmail(request.getEmail());
+        if (request.getPhone() != null) receptionist.setPhone(request.getPhone());
+        if (request.getPhoneCode() != null) receptionist.setPhoneCode(request.getPhoneCode());
+        if (request.getProfilePic() != null) receptionist.setProfilePic(request.getProfilePic());
+        staffId = receptionist.getReceptionistId();
+        receptionistRepository.save(receptionist);
+        break;
+
+      default:
+        throw new IllegalArgumentException("Invalid role specified.");
+    }
+
+    // Sync with User table for login
+    if (staffId != null && !staffId.isEmpty()) {
+        userRepository.findByUsername(staffId).ifPresent(user -> {
+            if (request.getName() != null) user.setFullName(request.getName());
+            userRepository.save(user);
+        });
+    }
+
+    Map<String, Object> response = new HashMap<>();
+    response.put("message", "Profile updated successfully.");
+    return response;
   }
 
   private void sendWelcomeEmailAsync(String email, String fullName, String username, String rawPassword) {
