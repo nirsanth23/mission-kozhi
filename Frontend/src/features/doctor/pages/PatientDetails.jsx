@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { Download, Eye } from 'lucide-react';
 import { getDoctorPatient } from '../api/patientsApi';
+import { getPatientVisits } from '../api/patientVisitsApi';
 
 const PatientDetails = () => {
   // Grab the dynamic ID from the URL
@@ -13,6 +14,7 @@ const PatientDetails = () => {
 
   const [patient, setPatient] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [visits, setVisits] = useState([]);
 
   useEffect(() => {
     const loadPatient = async () => {
@@ -20,8 +22,15 @@ const PatientDetails = () => {
         setLoading(true);
         const data = await getDoctorPatient(id);
         setPatient(data);
+        
+        // Fetch patient visits
+        if (data?.patientCode) {
+          const visitsData = await getPatientVisits(data.patientCode);
+          setVisits(visitsData);
+        }
       } catch (loadError) {
         setPatient(null);
+        setVisits([]);
       } finally {
         setLoading(false);
       }
@@ -177,69 +186,69 @@ const PatientDetails = () => {
         </div>
       )}
 
-      {/* ================= PREVIOUS VISITS TABLE (Static for now) ================= */}
+      {/* ================= PREVIOUS VISITS TABLE ================= */}
       <div>
         <h3 className="text-[16px] font-bold text-gray-900 mb-4 tracking-tight">Previous Visits</h3>
-        <div className="bg-white rounded-[2rem] p-4 shadow-[4px_0_20px_rgba(0,0,0,0.05)] overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-[#F4F5F7] text-gray-800 text-[13px] font-bold tracking-wide">
-                  <th className="py-4 px-6 rounded-l-xl whitespace-nowrap">Date of Visit</th>
-                  <th className="py-4 px-6 whitespace-nowrap">Diagnosis</th>
-                  <th className="py-4 px-6 whitespace-nowrap">Severity</th>
-                  <th className="py-4 px-6 text-center whitespace-nowrap">Total Visits</th>
-                  <th className="py-4 px-6 text-center whitespace-nowrap">Status</th>
-                  <th className="py-4 px-6 text-center rounded-r-xl whitespace-nowrap">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr className="text-[13px] text-gray-600 hover:bg-gray-50 transition-colors border-b border-gray-50">
-                  <td className="py-4 px-6 font-medium text-gray-800">15 December 2025</td>
-                  <td className="py-4 px-6">Dengue</td>
-                  <td className="py-4 px-6"><span className="bg-[#FAD9D9] text-[#D84B4B] px-4 py-1.5 rounded-full font-bold text-[11px]">High</span></td>
-                  <td className="py-4 px-6 text-center">2</td>
-                  <td className="py-4 px-6 text-center"><span className="bg-[#FAD9D9] text-[#D84B4B] px-4 py-1.5 rounded-full font-bold text-[11px]">Under Treatment</span></td>
-                  <td className="py-4 px-6">
-                    <div className="flex items-center justify-center gap-2">
-                      <button
-                        onClick={() => navigate(`/doctor/patients/${id}/notes`, { state: breadcrumbState })}
-                        className="text-[#53B4E4] hover:text-[#53B4E4] transition-colors p-1 outline-none"
-                        title="View notes and files"
-                      >
-                        <Eye size={20} strokeWidth={2.5} />
-                      </button>
-                      <button className="text-gray-900 hover:text-[#4DA3D4] transition-colors p-1" title="Download file">
-                        <Download size={18} strokeWidth={2.5} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-                <tr className="text-[13px] text-gray-600 hover:bg-gray-50 transition-colors">
-                  <td className="py-4 px-6 font-medium text-gray-800">28 September 2025</td>
-                  <td className="py-4 px-6">Covid 19</td>
-                  <td className="py-4 px-6"><span className="bg-[#D9FADF] text-[#3BB54A] px-4 py-1.5 rounded-full font-bold text-[11px]">Low</span></td>
-                  <td className="py-4 px-6 text-center">1</td>
-                  <td className="py-4 px-6 text-center"><span className="bg-[#D9FADF] text-[#3BB54A] px-4 py-1.5 rounded-full font-bold text-[11px]">Cured</span></td>
-                  <td className="py-4 px-6">
-                    <div className="flex items-center justify-center gap-2">
-                      <button
-                        onClick={() => navigate(`/doctor/patients/${id}/notes`, { state: breadcrumbState })}
-                        className="text-[#53B4E4] hover:text-[#53B4E4] transition-colors p-1 outline-none"
-                        title="View notes and files"
-                      >
-                        <Eye size={20} strokeWidth={2.5} />
-                      </button>
-                      <button className="text-gray-900 hover:text-[#4DA3D4] transition-colors p-1" title="Download file">
-                        <Download size={18} strokeWidth={2.5} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+        {visits.length === 0 ? (
+          <div className="bg-white rounded-[2rem] p-8 shadow-[4px_0_20px_rgba(0,0,0,0.05)] text-center">
+            <p className="text-gray-500 text-[14px]">No previous visits recorded</p>
           </div>
-        </div>
+        ) : (
+          <div className="bg-white rounded-[2rem] p-4 shadow-[4px_0_20px_rgba(0,0,0,0.05)] overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-[#F4F5F7] text-gray-800 text-[13px] font-bold tracking-wide">
+                    <th className="py-4 px-6 rounded-l-xl whitespace-nowrap">Date of Visit</th>
+                    <th className="py-4 px-6 whitespace-nowrap">Type</th>
+                    <th className="py-4 px-6 whitespace-nowrap">Status</th>
+                    <th className="py-4 px-6 whitespace-nowrap">Notes</th>
+                    <th className="py-4 px-6 text-center rounded-r-xl whitespace-nowrap">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visits.map((visit) => (
+                    <tr key={visit.visitId} className="text-[13px] text-gray-600 hover:bg-gray-50 transition-colors border-b border-gray-50">
+                      <td className="py-4 px-6 font-medium text-gray-800">{visit.visitDateDisplay}</td>
+                      <td className="py-4 px-6">
+                        <span className="capitalize">{visit.visitType.replace('_', ' ')}</span>
+                      </td>
+                      <td className="py-4 px-6">
+                        <span className={`px-4 py-1.5 rounded-full font-bold text-[11px] ${
+                          visit.status === 'completed' 
+                            ? 'bg-[#D9FADF] text-[#3BB54A]' 
+                            : 'bg-[#FAD9D9] text-[#D84B4B]'
+                        }`}>
+                          {visit.status.charAt(0).toUpperCase() + visit.status.slice(1)}
+                        </span>
+                      </td>
+                      <td className="py-4 px-6">
+                        {visit.notes && visit.notes !== '-' ? (
+                          <span className="truncate max-w-xs" title={visit.notes}>
+                            {visit.notes}
+                          </span>
+                        ) : (
+                          <span className="text-gray-400">-</span>
+                        )}
+                      </td>
+                      <td className="py-4 px-6">
+                        <div className="flex items-center justify-center gap-2">
+                          <button
+                            onClick={() => navigate(`/doctor/patients/${id}/notes`, { state: breadcrumbState })}
+                            className="text-[#53B4E4] hover:text-[#53B4E4] transition-colors p-1 outline-none"
+                            title="View notes and files"
+                          >
+                            <Eye size={20} strokeWidth={2.5} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </div>
 
     </div>

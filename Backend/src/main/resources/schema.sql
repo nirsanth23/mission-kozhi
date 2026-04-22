@@ -258,3 +258,29 @@ CREATE TABLE IF NOT EXISTS public.nurse_inpatient_visits (
     fee DECIMAL(12, 2) NOT NULL DEFAULT 500.00,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Patient Visits Tracking Table
+CREATE TABLE IF NOT EXISTS public.patients_visits (
+    visit_id BIGSERIAL PRIMARY KEY,
+    patient_code VARCHAR(60) NOT NULL,
+    doctor_code VARCHAR(60) NOT NULL,
+    visit_date TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    visit_type VARCHAR(60) NOT NULL,
+    status VARCHAR(40) NOT NULL DEFAULT 'pending',
+    notes VARCHAR(2000),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_patient_visits_patient FOREIGN KEY (patient_code) REFERENCES public.patient_details(patient_code),
+    INDEX idx_patient_visit ON patient_code, visit_date
+);
+
+-- Add visit_id column to doctor_prescriptions table
+ALTER TABLE IF EXISTS public.doctor_prescriptions
+    ADD COLUMN IF NOT EXISTS visit_id BIGINT,
+    ADD CONSTRAINT IF NOT EXISTS fk_prescription_visit 
+        FOREIGN KEY (visit_id) REFERENCES public.patients_visits(visit_id) ON DELETE SET NULL;
+
+-- Add visit_id column to doctor_lab_requests table
+ALTER TABLE IF EXISTS public.doctor_lab_requests
+    ADD COLUMN IF NOT EXISTS visit_id BIGINT,
+    ADD CONSTRAINT IF NOT EXISTS fk_lab_request_visit 
+        FOREIGN KEY (visit_id) REFERENCES public.patients_visits(visit_id) ON DELETE SET NULL;
