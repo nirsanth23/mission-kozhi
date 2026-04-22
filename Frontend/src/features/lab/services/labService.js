@@ -20,6 +20,11 @@ export const getLabProfile = async () => {
     return response.data;
 };
 
+export const updateLabProfile = async (profileData) => {
+    const response = await axios.put(`${API_BASE}/profile`, profileData, { headers: getAuthHeaders() });
+    return response.data;
+};
+
 export const getLabRequests = async (status = null) => {
     const response = await axios.get(`${API_BASE}/requests`, { 
         params: { status },

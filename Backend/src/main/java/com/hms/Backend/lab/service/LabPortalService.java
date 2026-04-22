@@ -367,13 +367,41 @@ public class LabPortalService {
         return String.format("LAB-%s-%d-%d", code, ts, rand);
     }
 
+    @Transactional
+    public LabTechnicianDto updateCurrentlyLoggedInTechnicianProfile(LabTechnicianDto dto) {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        LabTechnician labTech = labTechnicianRepository.findByLabTechId(username)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Technician profile not found"));
+        
+        // Update only the fields specified by the user requirements: phone and profile pic
+        if (dto.getPhone() != null) {
+            labTech.setPhone(dto.getPhone());
+        }
+        if (dto.getProfilePic() != null) {
+            labTech.setProfilePic(dto.getProfilePic());
+        }
+        
+        LabTechnician saved = labTechnicianRepository.save(labTech);
+        return resolveProfileDto(saved);
+    }
+
     private LabTechnicianDto resolveProfileDto(LabTechnician labTech) {
         LabTechnicianDto dto = new LabTechnicianDto();
         dto.setId(labTech.getId());
         dto.setName(labTech.getName());
         dto.setLabTechId(labTech.getLabTechId());
+        dto.setNic(labTech.getNic());
+        dto.setDob(labTech.getDob());
+        dto.setPhoneCode(labTech.getPhoneCode());
+        dto.setPhone(labTech.getPhone());
+        dto.setEmail(labTech.getEmail());
+        dto.setFullName(labTech.getName());
+        dto.setPhoneNumber(labTech.getPhone());
+        dto.setEmailAddress(labTech.getEmail());
         dto.setAssignedLab(labTech.getAssignedLab());
         dto.setProfilePic(labTech.getProfilePic());
+        dto.setNicImage(labTech.getNicImage());
+        dto.setStatus(labTech.getStatus());
         return dto;
     }
 }
