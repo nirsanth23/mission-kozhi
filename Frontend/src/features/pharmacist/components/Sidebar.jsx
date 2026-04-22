@@ -15,12 +15,43 @@ import PharmacistButton from "./PharmacistButton.jsx";
 
 import avatarImg from "../../../assets/doc.jpg";
 
+const PROFILE_KEY = "hms_pharmacist_profile";
+
+function resolvePharmacistFullName() {
+    try {
+        const storedProfileRaw = localStorage.getItem(PROFILE_KEY);
+        if (storedProfileRaw) {
+            const storedProfile = JSON.parse(storedProfileRaw);
+            if (storedProfile?.fullName?.trim()) {
+                return storedProfile.fullName.trim();
+            }
+        }
+
+        const sessionRaw = localStorage.getItem("hms_session") || sessionStorage.getItem("hms_session");
+        if (sessionRaw) {
+            const session = JSON.parse(sessionRaw);
+            if (session?.fullName?.trim()) {
+                return session.fullName.trim();
+            }
+        }
+    } catch (error) {
+        console.warn("Failed to resolve pharmacist full name", error);
+    }
+
+    return "Pharmacist User";
+}
+
 export default function Sidebar() {
     const location = useLocation();
     const [now, setNow] = useState(() => new Date());
+    const [fullName, setFullName] = useState(() => resolvePharmacistFullName());
+
+    useEffect(() => {
+        setFullName(resolvePharmacistFullName());
+    }, [location.pathname]);
 
     const user = {
-        name: "Nirukshith Premkumar",
+        name: fullName,
         role: "Pharmacist",
         avatar: avatarImg,
     };

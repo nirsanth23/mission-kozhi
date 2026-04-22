@@ -132,9 +132,6 @@ export default function Settings() {
   const handleSaveProfile = async () => {
     const profilePayload = {
       fullName: fullName.trim(),
-      emailAddress: emailAddress.trim(),
-      phoneNumber: phoneNumber.trim(),
-      licenseNumber: licenseNo.trim(),
     };
 
     setIsSaving(true);
@@ -150,9 +147,9 @@ export default function Settings() {
       PROFILE_KEY,
       JSON.stringify({
         fullName: profilePayload.fullName,
-        emailAddress: profilePayload.emailAddress,
-        phoneNumber: profilePayload.phoneNumber,
-        licenseNo: profilePayload.licenseNumber,
+        emailAddress,
+        phoneNumber,
+        licenseNo,
       })
     );
 
@@ -260,6 +257,10 @@ export default function Settings() {
                   />
                 </div>
 
+                <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-semibold text-slate-600">
+                  Only name can be edited by user. Other profile fields are managed by admin.
+                </div>
+
                 <div className="flex flex-col gap-2">
                   <label className="text-[13px] font-bold text-gray-700">Username</label>
                   <input
@@ -275,8 +276,9 @@ export default function Settings() {
                   <input
                     type="email"
                     value={emailAddress}
-                    onChange={(e) => setEmailAddress(e.target.value)}
-                    className="bg-[#F0F5F9] rounded-xl px-4 py-3 text-[14px] outline-none"
+                    readOnly
+                    disabled
+                    className="bg-gray-100 rounded-xl px-4 py-3 text-[14px] outline-none text-gray-500 cursor-not-allowed"
                     placeholder="pharmacist@hospital.com"
                   />
                 </div>
@@ -286,8 +288,9 @@ export default function Settings() {
                   <input
                     type="text"
                     value={phoneNumber}
-                    onChange={(e) => setPhoneNumber(e.target.value)}
-                    className="bg-[#F0F5F9] rounded-xl px-4 py-3 text-[14px] outline-none"
+                    readOnly
+                    disabled
+                    className="bg-gray-100 rounded-xl px-4 py-3 text-[14px] outline-none text-gray-500 cursor-not-allowed"
                     placeholder="+94 77 000 0000"
                   />
                 </div>
@@ -297,8 +300,9 @@ export default function Settings() {
                   <input
                     type="text"
                     value={licenseNo}
-                    onChange={(e) => setLicenseNo(e.target.value)}
-                    className="bg-[#F0F5F9] rounded-xl px-4 py-3 text-[14px] outline-none"
+                    readOnly
+                    disabled
+                    className="bg-gray-100 rounded-xl px-4 py-3 text-[14px] outline-none text-gray-500 cursor-not-allowed"
                     placeholder="Enter license number"
                   />
                 </div>

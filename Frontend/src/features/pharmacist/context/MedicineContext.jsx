@@ -9,13 +9,14 @@ const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env && impor
 
 const API_BASE_CANDIDATES = [
   API_BASE,
+  'http://localhost:8080',
   'http://localhost:8082',
   'http://localhost:8081',
   ''
 ].filter((value, index, array) => value !== undefined && value !== null && array.indexOf(value) === index);
 
-const MEDICINES_PATH_CANDIDATES = ['/api/medicines', '/medicines'];
-const GROUPS_PATH_CANDIDATES = ['/api/medicine-groups', '/medicine-groups'];
+const MEDICINES_PATH_CANDIDATES = ['/medicines', '/api/medicines'];
+const GROUPS_PATH_CANDIDATES = ['/medicine-groups', '/api/medicine-groups'];
 
 const buildUrl = (base, path) => `${(base || '').replace(/\/$/, '')}${path}`;
 
@@ -26,7 +27,7 @@ const isRetryableApiError = (error) => {
     return true;
   }
 
-  return status === 404 || (status >= 500 && status <= 599);
+  return status === 404;
 };
 
 const requestPharmacistApi = async (pathCandidates, requestFn) => {
