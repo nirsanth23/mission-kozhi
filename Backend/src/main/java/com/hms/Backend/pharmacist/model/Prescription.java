@@ -1,6 +1,7 @@
 package com.hms.Backend.pharmacist.model;
 
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,6 +20,8 @@ public class Prescription {
     private String patientName;
     private String status;
     private String notes;
+    @Column(name = "billed_amount", precision = 12, scale = 2)
+    private BigDecimal billedAmount;
     private LocalDateTime sentToPharmacyAt;
     private LocalDateTime updatedAt;
 
@@ -80,6 +83,14 @@ public class Prescription {
 
     public void setNotes(String notes) {
         this.notes = notes;
+    }
+
+    public BigDecimal getBilledAmount() {
+        return billedAmount;
+    }
+
+    public void setBilledAmount(BigDecimal billedAmount) {
+        this.billedAmount = billedAmount;
     }
 
     public LocalDateTime getSentToPharmacyAt() {

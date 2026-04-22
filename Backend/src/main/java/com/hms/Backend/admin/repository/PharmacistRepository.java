@@ -1,9 +1,12 @@
 package com.hms.Backend.admin.repository;
 
-import com.hms.Backend.admin.model.Pharmacist;
+import java.util.Optional;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
+
+import com.hms.Backend.admin.model.Pharmacist;
 
 @Repository
 public interface PharmacistRepository extends JpaRepository<Pharmacist, Long> {
@@ -16,4 +19,6 @@ public interface PharmacistRepository extends JpaRepository<Pharmacist, Long> {
   boolean existsByNic(String nic);
 
   boolean existsByPhone(String phone);
+
+  Optional<Pharmacist> findByPharmacistId(String pharmacistId);
 }

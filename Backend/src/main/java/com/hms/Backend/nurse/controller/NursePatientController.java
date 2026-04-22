@@ -218,8 +218,42 @@ public class NursePatientController {
 
     @PostMapping("/admissions")
     public ResponseEntity<NurseAdmissionRequest> createAdmissionRequest(@RequestBody NurseAdmissionRequest request) {
+        if (request.isEmergencyCase()) {
+            request.setStatus("APPROVED");
+            request.setReviewedBy("System (Emergency)");
+            NurseAdmissionRequest savedRequest = nurseAdmissionRequestRepository.save(request);
+
+            // Create actual Inpatient record immediately
+            Inpatient inpatient = new Inpatient();
+            inpatient.setPatientId(request.getPatientId());
+            inpatient.setPatientName(request.getPatientName());
+            inpatient.setDiagnosis(request.getAdmissionReason() + " (EMERGENCY)");
+            inpatient.setWard(request.getWard());
+            inpatient.setRoom(request.getBed()); // Using room field to store bed
+            inpatient.setAdmissionDate(java.time.LocalDate.now().toString());
+            inpatientRepository.save(inpatient);
+
+            // Update Bed status
+            updateBedStatusOnAdmission(request.getWard(), request.getBed(), request.getPatientName());
+
+            return ResponseEntity.status(HttpStatus.CREATED).body(savedRequest);
+        }
+
         request.setStatus("PENDING");
         return ResponseEntity.status(HttpStatus.CREATED).body(nurseAdmissionRequestRepository.save(request));
+    }
+
+    // Helper to update bed status
+    private void updateBedStatusOnAdmission(String ward, String bedNumber, String patientName) {
+        List<Bed> beds = bedRepository.findAll();
+        for (Bed b : beds) {
+            if (ward.equals(b.getWardUnit()) && bedNumber.equals(String.valueOf(b.getBedNumber()))) {
+                b.setStatus("Occupied");
+                b.setPatientName(patientName);
+                bedRepository.save(b);
+                break;
+            }
+        }
     }
 
     // Receptionist uses this endpoint to approve/reject
@@ -242,6 +276,9 @@ public class NursePatientController {
                         inpatient.setRoom(req.getBed());
                         inpatient.setAdmissionDate(java.time.LocalDate.now().toString());
                         inpatientRepository.save(inpatient);
+
+                        // Update Bed status
+                        updateBedStatusOnAdmission(req.getWard(), req.getBed(), req.getPatientName());
                     }
 
                     return ResponseEntity.ok(nurseAdmissionRequestRepository.save(req));
