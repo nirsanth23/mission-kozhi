@@ -111,3 +111,8 @@ export const uploadFile = async (file, type) => {
   return response.data;
 };
 
+export const updateUserProfile = async (id, data) => {
+  const response = await axios.put(`${API_BASE}/users/${id}`, data);
+  return response.data;
+};
+
