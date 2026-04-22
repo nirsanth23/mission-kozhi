@@ -1,25 +1,32 @@
 import React, { useState, useEffect } from "react";
 import { NavLink } from "react-router-dom";
 import { Home, ClipboardList, Droplet, TestTube, FileText, Package, Settings2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { getLabProfile } from "../services/labService";
 
 const Sidebar = () => {
+  const navigate = useNavigate();
   const [profile, setProfile] = useState({
     name: "Loading...",
     assignedLab: "Loading...",
     profilePic: null
   });
 
+  const fetchProfile = async () => {
+    try {
+      const data = await getLabProfile();
+      setProfile(data);
+    } catch (error) {
+      console.error("Error fetching lab tech profile:", error);
+    }
+  };
+
   useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        const data = await getLabProfile();
-        setProfile(data);
-      } catch (error) {
-        console.error("Error fetching lab tech profile:", error);
-      }
-    };
     fetchProfile();
+
+    // Listen for profile updates
+    window.addEventListener('labProfileUpdated', fetchProfile);
+    return () => window.removeEventListener('labProfileUpdated', fetchProfile);
   }, []);
 
   const currentDate = new Date();
@@ -47,9 +54,12 @@ const Sidebar = () => {
   return (
     <aside className="relative h-screen w-72 bg-[#F9F9F9] shadow-xl flex flex-col overflow-y-auto">
       {/* Profile Section */}
-      <div className="p-4">
+      <div 
+        className="p-4 cursor-pointer hover:bg-gray-100/50 transition-colors group"
+        onClick={() => navigate('/lab/settings')}
+      >
         <div className="flex flex-col items-center">
-          <div className="mb-2 h-[150px] w-[150px] flex-shrink-0 overflow-hidden rounded-full border-2 border-white shadow-sm bg-gray-100">
+          <div className="mb-2 h-[150px] w-[150px] flex-shrink-0 overflow-hidden rounded-full border-2 border-white shadow-sm bg-gray-100 group-hover:border-[#2aa7ff]/30 transition-all">
             <img
               src={profile.profilePic || "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop"}
               alt={profile.name}
@@ -57,7 +67,7 @@ const Sidebar = () => {
             />
           </div>
 
-          <h3 className="text-base font-semibold text-gray-900">{profile.name}</h3>
+          <h3 className="text-base font-semibold text-gray-900 group-hover:text-[#2aa7ff] transition-colors">{profile.name}</h3>
           <p className="text-sm text-gray-600">{profile.assignedLab}</p>
         </div>
 

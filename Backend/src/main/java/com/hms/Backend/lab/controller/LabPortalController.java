@@ -26,6 +26,11 @@ public class LabPortalController {
         return ResponseEntity.ok(labPortalService.getCurrentlyLoggedInTechnicianProfile());
     }
 
+    @PutMapping("/profile")
+    public ResponseEntity<LabTechnicianDto> updateProfile(@RequestBody LabTechnicianDto dto) {
+        return ResponseEntity.ok(labPortalService.updateCurrentlyLoggedInTechnicianProfile(dto));
+    }
+
     @GetMapping("/requests")
     public ResponseEntity<List<LabRequestItemDto>> getRequests(@RequestParam(required = false) String status) {
         return ResponseEntity.ok(labPortalService.getLabRequests(status));
