@@ -11,7 +11,7 @@ export default function NurseDashboard() {
 
   // Stats Data — fetched from API
   const [stats, setStats] = useState([
-    { label: "Patient Under Care", value: "—", path: "/nurse/patients" },
+    { label: "Patient Under Care", value: "—", path: "/nurse/inpatient-services" },
     { label: "Pending Vital Updates", value: "—", path: "/nurse/vitals" },
     { label: "Bed Occupancy Percentage", value: "—", path: "/nurse/beds" },
     { label: "Urgent Tasks or Alerts", value: "—", path: "/nurse/notifications" },
@@ -27,7 +27,7 @@ export default function NurseDashboard() {
 
   const fetchDashboardStats = async () => {
     try {
-      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').trim();
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
       const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
       const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
 
@@ -35,7 +35,7 @@ export default function NurseDashboard() {
       const data = response.data;
 
       setStats([
-        { label: "Patient Under Care", value: String(data.patientsUnderCare || 0), path: "/nurse/patients" },
+        { label: "Patient Under Care", value: String(data.patientsUnderCare || 0), path: "/nurse/inpatient-services" },
         { label: "Pending Vital Updates", value: String(data.pendingVitalUpdates || 0), path: "/nurse/vitals" },
         { label: "Bed Occupancy Percentage", value: `${data.bedOccupancyPercent || 0}%`, path: "/nurse/beds" },
         { label: "Urgent Tasks or Alerts", value: String(data.urgentAlerts || 0), path: "/nurse/notifications" },
@@ -47,7 +47,7 @@ export default function NurseDashboard() {
 
   const fetchAppointments = async () => {
     try {
-      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').trim();
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
       const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
       const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
 
@@ -214,3 +214,4 @@ export default function NurseDashboard() {
     </NurseLayout>
   );
 }
+

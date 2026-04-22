@@ -1,6 +1,7 @@
 package com.hms.Backend.pharmacist.dto;
 
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
 import java.util.List;
 
 public class PrescriptionDto {
@@ -11,6 +12,7 @@ public class PrescriptionDto {
     private String patientName;
     private String status;
     private String notes;
+    private BigDecimal billedAmount;
     private LocalDateTime sentToPharmacyAt;
     private LocalDateTime updatedAt;
     private List<PrescriptionItemDto> items;
@@ -69,6 +71,14 @@ public class PrescriptionDto {
 
     public void setNotes(String notes) {
         this.notes = notes;
+    }
+
+    public BigDecimal getBilledAmount() {
+        return billedAmount;
+    }
+
+    public void setBilledAmount(BigDecimal billedAmount) {
+        this.billedAmount = billedAmount;
     }
 
     public LocalDateTime getSentToPharmacyAt() {

@@ -21,7 +21,7 @@ export default function NurseDailyNotes() {
 
   const fetchNotes = async () => {
     try {
-      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').trim();
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
       const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
       const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
 
@@ -76,7 +76,7 @@ export default function NurseDailyNotes() {
     }
 
     try {
-      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').trim();
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
       const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
       const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
 

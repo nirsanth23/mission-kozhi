@@ -44,6 +44,9 @@ public class AdminDutyScheduleShift {
     @Column(name = "display_order")
     private Integer displayOrder = 0;
 
+    @Column(name = "room_name", length = 120)
+    private String roomName;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -110,6 +113,14 @@ public class AdminDutyScheduleShift {
 
     public void setDisplayOrder(Integer displayOrder) {
         this.displayOrder = displayOrder;
+    }
+
+    public String getRoomName() {
+        return roomName;
+    }
+
+    public void setRoomName(String roomName) {
+        this.roomName = roomName;
     }
 
     public LocalDateTime getCreatedAt() {

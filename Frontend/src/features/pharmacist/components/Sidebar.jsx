@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
     LayoutDashboard,
+    Bell,
     Boxes,
     Pill,
     Layers,
@@ -14,14 +15,44 @@ import PharmacistButton from "./PharmacistButton.jsx";
 
 import avatarImg from "../../../assets/doc.jpg";
 
+const PROFILE_KEY = "hms_pharmacist_profile";
+
+function resolvePharmacistFullName() {
+    try {
+        const storedProfileRaw = localStorage.getItem(PROFILE_KEY);
+        if (storedProfileRaw) {
+            const storedProfile = JSON.parse(storedProfileRaw);
+            if (storedProfile?.fullName?.trim()) {
+                return storedProfile.fullName.trim();
+            }
+        }
+
+        const sessionRaw = localStorage.getItem("hms_session") || sessionStorage.getItem("hms_session");
+        if (sessionRaw) {
+            const session = JSON.parse(sessionRaw);
+            if (session?.fullName?.trim()) {
+                return session.fullName.trim();
+            }
+        }
+    } catch (error) {
+        console.warn("Failed to resolve pharmacist full name", error);
+    }
+
+    return "Pharmacist User";
+}
+
 export default function Sidebar() {
     const location = useLocation();
+    const [now, setNow] = useState(() => new Date());
+    const [fullName, setFullName] = useState(() => resolvePharmacistFullName());
+
+    useEffect(() => {
+        setFullName(resolvePharmacistFullName());
+    }, [location.pathname]);
 
     const user = {
-        name: "Nirukshith Premkumar",
+        name: fullName,
         role: "Pharmacist",
-        day: "03 Dec",
-        year: "2025",
         avatar: avatarImg,
     };
 
@@ -35,6 +66,13 @@ export default function Sidebar() {
         []
     );
 
+    const reportChildren = useMemo(
+        () => [
+            { label: "Transactions", icon: FileText, path: "/pharmacist/transactions" },
+        ],
+        []
+    );
+
     // Auto-open dropdown when you are inside inventory pages
     const isInventoryRoute = useMemo(() => {
         const p = location.pathname;
@@ -44,12 +82,44 @@ export default function Sidebar() {
         );
     }, [location.pathname, inventoryChildren]);
 
+    const isReportRoute = useMemo(() => {
+        const p = location.pathname;
+        return (
+            p === "/report-details" ||
+            p.startsWith("/report-details/") ||
+            p === "/pharmacist/transactions" ||
+            p.startsWith("/pharmacist/transactions/") ||
+            p === "/transactions" ||
+            p.startsWith("/transactions/")
+        );
+    }, [location.pathname]);
+
     const [inventoryOpen, setInventoryOpen] = useState(isInventoryRoute);
+    const [reportOpen, setReportOpen] = useState(isReportRoute);
 
     useEffect(() => {
         // Keep it open if user navigates to a child route
         if (isInventoryRoute) setInventoryOpen(true);
     }, [isInventoryRoute]);
+
+    useEffect(() => {
+        if (isReportRoute) setReportOpen(true);
+    }, [isReportRoute]);
+
+    useEffect(() => {
+        const timerId = window.setInterval(() => {
+            setNow(new Date());
+        }, 1000);
+
+        return () => window.clearInterval(timerId);
+    }, []);
+
+    const weekday = now.toLocaleDateString("en-GB", { weekday: "long" });
+    const dayMonth = now.toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short",
+    });
+    const year = now.getFullYear();
 
     return (
         <aside className="fixed left-0 top-16 h-[calc(100vh-64px)] w-[280px] bg-white shadow-card flex flex-col">
@@ -71,11 +141,11 @@ export default function Sidebar() {
 
             {/* DATE SECTION */}
             <div className="px-6 py-6 text-center">
-                <p className="text-sm font-semibold text-slate-400">Monday</p>
+                <p className="text-sm font-semibold text-slate-400">{weekday}</p>
                 <p className="text-2xl font-extrabold text-slate-900 leading-tight">
-                    {user.day}
+                    {dayMonth}
                 </p>
-                <p className="text-sm font-semibold text-slate-500">{user.year}</p>
+                <p className="text-sm font-semibold text-slate-500">{year}</p>
             </div>
 
             {/* Divider 2 */}
@@ -148,8 +218,65 @@ export default function Sidebar() {
                     </div>
                 </div>
 
-                {/* Other items */}
-                <NavItem label="Report Details" icon={FileText} to="/report-details" />
+                {/* Reports parent */}
+                <div className="space-y-1">
+                    <div
+                        className={[
+                            "flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold transition",
+                            isReportRoute
+                                ? "bg-[#E8F6FD] text-[#53B4E4]"
+                                : "text-slate-600 hover:bg-slate-50",
+                        ].join(" ")}
+                    >
+                        <NavLink
+                            to="/report-details"
+                            className="flex items-center gap-3 flex-1"
+                        >
+                            <FileText size={20} />
+                            Report Details
+                        </NavLink>
+
+                        <PharmacistButton
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setReportOpen((v) => !v);
+                            }}
+                            variant="transparent"
+                            size="iconSm"
+                            className="ml-2"
+                        >
+                            <ChevronDown
+                                size={18}
+                                className={[
+                                    "transition-transform duration-200",
+                                    reportOpen ? "rotate-180" : "rotate-0",
+                                    isReportRoute ? "text-[#53B4E4]" : "text-slate-400",
+                                ].join(" ")}
+                            />
+                        </PharmacistButton>
+                    </div>
+
+                    <div
+                        className={[
+                            "overflow-hidden transition-all duration-300",
+                            reportOpen ? "max-h-40 opacity-100" : "max-h-0 opacity-0",
+                        ].join(" ")}
+                    >
+                        <div className="mt-1 space-y-1">
+                            {reportChildren.map((item) => (
+                                <NavItem
+                                    key={item.path}
+                                    label={item.label}
+                                    icon={item.icon}
+                                    to={item.path}
+                                    indent
+                                />
+                            ))}
+                        </div>
+                    </div>
+                </div>
+
+                <NavItem label="Notifications" icon={Bell} to="/pharmacist/notifications" />
                 <NavItem label="Settings" icon={User} to="/settings" />
             </nav>
         </aside>

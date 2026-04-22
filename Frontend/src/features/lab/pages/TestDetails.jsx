@@ -159,7 +159,7 @@ function TestDetails() {
                     <div className="h-14 w-14 bg-blue-50 rounded-xl flex items-center justify-center overflow-hidden">
                       {test.doctorProfilePic ? (
                         <img
-                          src={test.doctorProfilePic.startsWith('http') ? test.doctorProfilePic : `http://localhost:8081${test.doctorProfilePic.startsWith('/') ? '' : '/'}${test.doctorProfilePic}`}
+                          src={test.doctorProfilePic.startsWith('http') ? test.doctorProfilePic : `${test.doctorProfilePic.startsWith('/') ? '' : '/'}${test.doctorProfilePic}`}
                           alt="D"
                           className="w-full h-full object-cover"
                           onError={(e) => {
@@ -309,3 +309,4 @@ function TestDetails() {
 }
 
 export default TestDetails;
+

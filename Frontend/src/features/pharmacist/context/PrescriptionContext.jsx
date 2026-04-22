@@ -1,13 +1,76 @@
 // src/context/PrescriptionContext.jsx
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 
-const API = "http://localhost:8081";
+const API_BASE = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.VITE_API_BASE_URL)
+  ? import.meta.env.VITE_API_BASE_URL
+  : "";
+
+const API_BASE_CANDIDATES = [
+  API_BASE,
+  "http://localhost:8080",
+  "http://localhost:8082",
+  "http://localhost:8081",
+  "",
+].filter((value, index, array) => value !== undefined && value !== null && array.indexOf(value) === index);
+
+const PRESCRIPTION_BASE_PATHS = ["/pharmacist/prescriptions", "/api/pharmacist/prescriptions"];
+
 const PrescriptionContext = createContext(null);
+
+const buildUrl = (base, path) => `${(base || "").replace(/\/$/, "")}${path}`;
+
+const isRetryableStatus = (status) => !status || status === 404;
+
+const parseJsonResponse = async (response) => {
+  const contentType = response.headers.get("content-type") || "";
+  if (!contentType.toLowerCase().includes("application/json")) {
+    const body = await response.text();
+    throw new Error(`Expected JSON but received ${contentType || "unknown content type"}: ${body.slice(0, 80)}`);
+  }
+  return response.json();
+};
+
+const requestPrescriptionApi = async (suffixPath, options = {}) => {
+  let lastError;
+
+  for (const baseUrl of API_BASE_CANDIDATES) {
+    for (const basePath of PRESCRIPTION_BASE_PATHS) {
+      const url = buildUrl(baseUrl, `${basePath}${suffixPath}`);
+
+      try {
+        const response = await fetch(url, options);
+
+        if (!response.ok) {
+          const error = new Error(`Prescription API request failed (${response.status}) at ${url}`);
+          error.status = response.status;
+          lastError = error;
+
+          if (!isRetryableStatus(response.status)) {
+            throw error;
+          }
+
+          continue;
+        }
+
+        return parseJsonResponse(response);
+      } catch (error) {
+        lastError = error;
+        if (!isRetryableStatus(error?.status)) {
+          throw error;
+        }
+      }
+    }
+  }
+
+  throw lastError || new Error("Unable to connect to prescription API");
+};
 
 function mapPrescription(p) {
   return {
     dbId: p.id,
+    transactionId: p.id ? `T${String(p.id).padStart(4, "0")}` : "-",
     pid: p.patientCode,
+    queuedAt: p.sentToPharmacyAt || null,
     dt: p.sentToPharmacyAt
         ? new Date(p.sentToPharmacyAt).toLocaleString("en-GB", {
           day: "2-digit", month: "short", year: "numeric",
@@ -23,6 +86,7 @@ function mapPrescription(p) {
     age: "-",
     tokenNo: p.id,
     notes: p.notes,
+    billedAmount: Number(p.billedAmount ?? 0),
     items: (p.items || []).map((it) => ({
       medicine: it.medicineName,
       qty: it.quantity,
@@ -34,10 +98,17 @@ function mapPrescription(p) {
 
 function mapHistory(p) {
   return {
+    dbId: p.id,
+    transactionId: p.id ? `T${String(p.id).padStart(4, "0")}` : "-",
     pid: p.patientCode,
     patientName: p.patientName,
     doctorId: p.doctorCode,
     doctorName: p.doctorName,
+    billedAmount: Number(p.billedAmount ?? 0),
+    dispensedAt: p.updatedAt || null,
+    prescribedDate: p.sentToPharmacyAt
+      ? new Date(p.sentToPharmacyAt).toLocaleDateString("en-GB")
+      : "-",
     date: p.updatedAt
         ? new Date(p.updatedAt).toLocaleDateString("en-GB")
         : "-",
@@ -78,15 +149,12 @@ export function PrescriptionProvider({ children }) {
         setLoading(true);
 
         const [pendingRes, finishedRes] = await Promise.all([
-          fetch(`${API}/pharmacist/prescriptions/pending`, { headers: header }),
-          fetch(`${API}/pharmacist/prescriptions/finished`, { headers: header }),
+          requestPrescriptionApi("/pending", { headers: header }),
+          requestPrescriptionApi("/finished", { headers: header }),
         ]);
 
-        const pendingData = await pendingRes.json();
-        const finishedData = await finishedRes.json();
-
-        setPendingPrescriptions(pendingData.map(mapPrescription));
-        setPatientHistory(finishedData.map(mapHistory));
+        setPendingPrescriptions(Array.isArray(pendingRes) ? pendingRes.map(mapPrescription) : []);
+        setPatientHistory(Array.isArray(finishedRes) ? finishedRes.map(mapHistory) : []);
 
       } catch (err) {
         setError("Failed to load prescriptions.");
@@ -101,25 +169,42 @@ export function PrescriptionProvider({ children }) {
 
   const getPendingByPid = (pid) => pendingPrescriptions.find((p) => p.pid === pid);
 
-  const submitDispense = async (pid) => {
+  const submitDispense = async (pid, billedAmount = 0) => {
     const found = pendingPrescriptions.find((p) => p.pid === pid);
     if (!found) return;
 
     try {
       const header = getAuthHeader();
-      await fetch(`${API}/pharmacist/prescriptions/${found.dbId}/status`, {
+      const response = await requestPrescriptionApi(`/${found.dbId}/status`, {
         method: "PUT",
-        headers: { ...header, "Content-Type": "application/json" },
-        body: JSON.stringify("DISPENSED"),
+        headers: {
+          "Content-Type": "application/json",
+          ...(header || {}),
+        },
+        body: JSON.stringify({
+          status: "DISPENSED",
+          billedAmount: Number(billedAmount.toFixed(2)),
+        }),
       });
 
+      if (!response) {
+        throw new Error("Dispense request completed without response body");
+      }
+  const nowIso = new Date().toISOString();
+  const nowDate = new Date(nowIso).toLocaleDateString("en-GB");
+
       const finishedEntry = {
+        dbId: found.dbId,
+        transactionId: found.transactionId,
         pid: found.pid,
         patientName: found.patientName,
         doctorId: found.doctorId,
         doctorName: found.doctorName,
+        billedAmount: Number(billedAmount.toFixed(2)),
         age: found.age,
-        date: found.date,
+        dispensedAt: nowIso,
+        prescribedDate: found.date,
+        date: nowDate,
         items: found.items.map((it) => ({ ...it, status: "Finished" })),
       };
 

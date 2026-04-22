@@ -30,7 +30,7 @@ export const NurseProfileProvider = ({ children }) => {
           name: data.name,
           role: 'Nurse',
           imageUrl: data.profilePic 
-            ? (data.profilePic.startsWith('http') ? data.profilePic : `http://localhost:8081/uploads/profiles/${data.profilePic}`) 
+            ? (data.profilePic.startsWith('http') ? data.profilePic : `/uploads/profiles/${data.profilePic}`) 
             : null,
           wardNumber: data.wardNumber || 'N/A',
           email: data.email,
@@ -65,3 +65,4 @@ export const NurseProfileProvider = ({ children }) => {
     </NurseProfileContext.Provider>
   );
 };
+

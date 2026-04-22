@@ -1,15 +1,124 @@
-import React from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Bell, LogOut } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import PharmacistButton from "./PharmacistButton.jsx";
-import {useNavigate} from "react-router-dom";
-import { logout } from "../../auth/services/authService"; 
+import { logout } from "../../auth/services/authService";
+import { useMedicines } from "../context/MedicineContext.jsx";
+import { usePrescription } from "../context/PrescriptionContext.jsx";
+import {
+  buildPharmacistNotifications,
+  getNotificationPreferences,
+  getReadNotificationIds,
+  isNotificationRead,
+  keepOnlyValidReadNotifications,
+  markNotificationAsRead,
+  PHARMACIST_PREFERENCES_SYNC_EVENT,
+  PHARMACIST_NOTIFICATIONS_SYNC_EVENT,
+} from "../utils/notificationUtils.js";
 
 export default function Topbar() {
   const navigate = useNavigate();
-const handleLogout = () => {
-  logout(); // This clears the localStorage/sessionStorage
-  navigate("/login"); // This redirects the browser
-};
+  const { medicines } = useMedicines();
+  const { pendingPrescriptions } = usePrescription();
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [preferences, setPreferences] = useState(() => getNotificationPreferences());
+  const [readNotificationIds, setReadNotificationIds] = useState(() =>
+    getReadNotificationIds()
+  );
+  const previousUnreadCountRef = useRef(0);
+  const notificationsRef = useRef(null);
+  const notifications = useMemo(
+    () =>
+      buildPharmacistNotifications(medicines, {
+        notifStockAlerts: preferences.notifStockAlerts,
+        notifPrescriptionQueue: preferences.notifPrescriptionQueue,
+        pendingCount: pendingPrescriptions.length,
+      }),
+    [medicines, pendingPrescriptions.length, preferences]
+  );
+
+  const unreadCount = useMemo(
+    () =>
+      notifications.filter(
+        (notification) => !isNotificationRead(notification.id, readNotificationIds)
+      ).length,
+    [notifications, readNotificationIds]
+  );
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (
+        notificationsRef.current &&
+        !notificationsRef.current.contains(event.target)
+      ) {
+        setIsNotificationsOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    keepOnlyValidReadNotifications(notifications);
+  }, [notifications]);
+
+  useEffect(() => {
+    const syncReadNotifications = () => {
+      setReadNotificationIds(getReadNotificationIds());
+    };
+
+    window.addEventListener(PHARMACIST_NOTIFICATIONS_SYNC_EVENT, syncReadNotifications);
+    return () =>
+      window.removeEventListener(
+        PHARMACIST_NOTIFICATIONS_SYNC_EVENT,
+        syncReadNotifications
+      );
+  }, []);
+
+  useEffect(() => {
+    const syncPreferences = () => {
+      setPreferences(getNotificationPreferences());
+    };
+
+    window.addEventListener(PHARMACIST_PREFERENCES_SYNC_EVENT, syncPreferences);
+    return () =>
+      window.removeEventListener(PHARMACIST_PREFERENCES_SYNC_EVENT, syncPreferences);
+  }, []);
+
+  useEffect(() => {
+    if (!preferences.notifSound) {
+      previousUnreadCountRef.current = unreadCount;
+      return;
+    }
+
+    if (unreadCount > previousUnreadCountRef.current) {
+      try {
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(880, audioContext.currentTime);
+        gainNode.gain.setValueAtTime(0.02, audioContext.currentTime);
+
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+
+        oscillator.start();
+        oscillator.stop(audioContext.currentTime + 0.08);
+      } catch (error) {
+        console.warn("Unable to play pharmacist notification sound", error);
+      }
+    }
+
+    previousUnreadCountRef.current = unreadCount;
+  }, [unreadCount, preferences.notifSound]);
+
+  const handleLogout = () => {
+    logout();
+    navigate("/login", { replace: true });
+  };
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 bg-white">
@@ -29,13 +138,85 @@ const handleLogout = () => {
 
         {/* Right: bell + logout */}
         <div className="flex items-center gap-8">
-          <PharmacistButton variant="subtle" size="iconMd" className="relative">
-            <Bell size={20} />
-            <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-[#53B4E4]" />
-          </PharmacistButton>
+          <div className="relative" ref={notificationsRef}>
+            <PharmacistButton
+              variant="subtle"
+              size="iconMd"
+              className="relative"
+              onClick={() => setIsNotificationsOpen((open) => !open)}
+              aria-label="Open notifications"
+            >
+              <Bell size={20} />
+              {unreadCount > 0 && (
+                <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-[#53B4E4] shadow-[0_0_0_2px_white]" />
+              )}
+            </PharmacistButton>
 
-          <PharmacistButton variant="subtle" size="sm" className="px-0 py-0"
-            onClick={handleLogout}>
+            {isNotificationsOpen && (
+              <div className="absolute right-0 mt-2 w-[360px] rounded-2xl border border-slate-200 bg-white shadow-xl">
+                <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                  <p className="text-sm font-bold text-slate-900">Notifications</p>
+                  <span className="rounded-full bg-[#E8F5FC] px-2 py-0.5 text-xs font-bold text-[#2F89B8]">
+                    {unreadCount} unread
+                  </span>
+                </div>
+
+                <div className="max-h-80 overflow-y-auto py-1">
+                  {notifications.map((notification) => (
+                    <button
+                      key={notification.id}
+                      type="button"
+                      className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-slate-50"
+                      onClick={() => {
+                        markNotificationAsRead(notification.id);
+                        navigate(notification.route);
+                        setIsNotificationsOpen(false);
+                      }}
+                    >
+                      <span
+                        className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                          isNotificationRead(notification.id, readNotificationIds)
+                            ? "bg-slate-300"
+                            : notification.severity === "critical"
+                            ? "bg-red-500"
+                            : "bg-yellow-500"
+                        }`}
+                      />
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-slate-900">
+                          {notification.title}
+                        </p>
+                        <p className="line-clamp-2 text-xs text-slate-600">
+                          {notification.message}
+                        </p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="border-t border-slate-100 px-4 py-3">
+                  <PharmacistButton
+                    variant="outline"
+                    size="sm"
+                    className="w-full justify-center"
+                    onClick={() => {
+                      navigate("/pharmacist/notifications");
+                      setIsNotificationsOpen(false);
+                    }}
+                  >
+                    View All Notifications
+                  </PharmacistButton>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <PharmacistButton
+            variant="subtle"
+            size="sm"
+            className="px-0 py-0"
+            onClick={handleLogout}
+          >
             <LogOut size={18} />
 
 

@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { Link } from "react-router-dom";
+import { useMedicines } from "../context/MedicineContext.jsx";
 import {
   ShieldCheck,
   Pill,
@@ -8,18 +9,34 @@ import {
   ChevronRight,
 } from "lucide-react";
 
+const SHORTAGE_THRESHOLD = 100;
+
 export default function Inventory() {
+  const { medicines, groups } = useMedicines();
+
+  const medicinesAvailable = useMemo(() => medicines.length, [medicines]);
+  const groupsCount = useMemo(() => groups.length, [groups]);
+  const lowStockCount = useMemo(
+    () => medicines.filter((m) => (m.activeStock ?? 0) < SHORTAGE_THRESHOLD).length,
+    [medicines]
+  );
+  const expiredStockCount = useMemo(
+    () => medicines.filter((m) => (m.expiredStock ?? 0) > 0).length,
+    [medicines]
+  );
+  const isInventoryBad = lowStockCount > 0 || expiredStockCount > 0;
+
   const cards = [
     {
-      title: "Good",
+      title: isInventoryBad ? "Bad" : "Good",
       subtitle: "Inventory Status",
       icon: ShieldCheck,
-      iconBg: "bg-[#E8F6FD]",
-      iconColor: "text-[#53B4E4]",
+      iconBg: isInventoryBad ? "bg-[#FDECEC]" : "bg-[#E8F6FD]",
+      iconColor: isInventoryBad ? "text-[#E74C3C]" : "text-[#53B4E4]",
       to: "/inventory",
     },
     {
-      title: "298",
+      title: medicinesAvailable,
       subtitle: "Medicines Available",
       icon: Pill,
       iconBg: "bg-[#E8F6FD]",
@@ -27,7 +44,7 @@ export default function Inventory() {
       to: "/medicines",
     },
     {
-      title: "08",
+      title: groupsCount,
       subtitle: "Medicines Groups",
       icon: Layers,
       iconBg: "bg-[#E8F6FD]",
@@ -35,12 +52,12 @@ export default function Inventory() {
       to: "/medicine-groups",
     },
     {
-      title: "01",
+      title: lowStockCount,
       subtitle: "Medicine Shortage",
       icon: TriangleAlert,
       iconBg: "bg-[#FDECEC]",
       iconColor: "text-[#E74C3C]",
-      to: "/medicines",
+      to: "/expired-medicines",
     },
   ];
 

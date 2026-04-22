@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import CalendarCard from "../components/CalendarCard.jsx";
 import TokenCards from "../components/TokenCards.jsx";
 import { useMedicines } from "../context/MedicineContext.jsx";
+import { usePrescription } from "../context/PrescriptionContext.jsx";
 import {
   ShieldCheck,
   Pill,
@@ -16,22 +17,31 @@ const SHORTAGE_THRESHOLD = 100;
 
 export default function Dashboard() {
   const { medicines } = useMedicines();
+  const { pendingPrescriptions } = usePrescription();
 
   const medicinesAvailable = useMemo(() => medicines.length, [medicines]);
+  const pendingCount = useMemo(() => pendingPrescriptions.length, [pendingPrescriptions]);
 
   const medicineShortage = useMemo(
       () => medicines.filter((m) => (m.activeStock ?? 0) < SHORTAGE_THRESHOLD).length,
       [medicines]
   );
 
+    const expiredStockCount = useMemo(
+      () => medicines.filter((m) => (m.expiredStock ?? 0) > 0).length,
+      [medicines]
+    );
+
+    const isInventoryBad = medicineShortage > 0 || expiredStockCount > 0;
+
   const cards = [
     {
-      title: "Good",
+      title: isInventoryBad ? "Bad" : "Good",
       subtitle: "Inventory Status",
       icon: ShieldCheck,
       to: "/inventory",
-      iconBg: "bg-[#E8F6FD]",
-      iconColor: "text-primary",
+      iconBg: isInventoryBad ? "bg-[#FDECEC]" : "bg-[#E8F6FD]",
+      iconColor: isInventoryBad ? "text-[#E74C3C]" : "text-primary",
     },
     {
       title: medicinesAvailable,
@@ -50,7 +60,7 @@ export default function Dashboard() {
       iconColor: "text-[#E74C3C]",
     },
     {
-      title: "67",
+      title: pendingCount,
       subtitle: "Pending Prescriptions",
       icon: FileText,
       to: "/prescriptions",
@@ -59,14 +69,30 @@ export default function Dashboard() {
     },
   ];
 
-  // Table data
-  const rows = [
-    { pid: "HMS01", dt: "01 Dec 2021 10:25", doctor: "Sundar" },
-    { pid: "HMS02", dt: "02 Dec 2021 18:25", doctor: "Jegan" },
-    { pid: "HMS03", dt: "03 Dec 2021 18:25", doctor: "Francis" },
-    { pid: "HMS04", dt: "05 Dec 2021 18:25", doctor: "George" },
-    { pid: "HMS05", dt: "09 Dec 2021 18:25", doctor: "Davidson" },
-  ];
+  const rows = useMemo(
+    () =>
+      [...pendingPrescriptions]
+        .reverse()
+        .slice(0, 5)
+        .map((p) => ({
+          pid: p.pid,
+          dt: p.dt,
+          doctor: p.doctorName || p.doctorId || "-",
+        })),
+    [pendingPrescriptions]
+  );
+
+  const currentToken = useMemo(() => {
+    if (pendingPrescriptions.length === 0) return "--";
+
+    const firstQueued = [...pendingPrescriptions].sort((a, b) => {
+      const aTime = a.queuedAt ? new Date(a.queuedAt).getTime() : Number.MAX_SAFE_INTEGER;
+      const bTime = b.queuedAt ? new Date(b.queuedAt).getTime() : Number.MAX_SAFE_INTEGER;
+      return aTime - bTime;
+    })[0];
+
+    return firstQueued?.tokenNo ?? "--";
+  }, [pendingPrescriptions]);
 
   const tableColumns = [
     { key: "pid",    label: "Patient ID",  className: ""           },
@@ -136,6 +162,11 @@ export default function Dashboard() {
 
               {/* Rows */}
               <div className="max-h-[360px] overflow-y-auto px-6 py-2">
+                {rows.length === 0 && (
+                  <div className="py-8 text-center text-sm font-semibold text-slate-500">
+                    No pending prescriptions found.
+                  </div>
+                )}
                 {rows.map((r, idx) => (
                     <div
                         key={`${r.pid}-${idx}`}
@@ -161,7 +192,7 @@ export default function Dashboard() {
           {/* Calendar + Tokens */}
           <section className="col-span-12 xl:col-span-4 space-y-6 mt-10">
             <CalendarCard />
-            <TokenCards />
+            <TokenCards currentToken={currentToken} toDispense={pendingCount} />
           </section>
         </div>
       </div>

@@ -19,7 +19,7 @@ export default function Registration() {
 
   const fetchNextId = async () => {
     try {
-      const res = await fetch("http://localhost:8081/api/patients/next-id");
+      const res = await fetch("/api/patients/next-id");
       if (res.ok) {
         const data = await res.json();
         setForm((p) => ({ ...p, patientId: data.patientId }));
@@ -136,7 +136,7 @@ export default function Registration() {
         emergencyContact: form.emergency
       };
 
-      const response = await fetch("http://localhost:8081/api/patients/register", {
+      const response = await fetch("/api/patients/register", {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
@@ -467,3 +467,4 @@ function DetailRow({ label, value }) {
     </div>
   );
 }
+
