@@ -114,15 +114,15 @@ const PatientDetails = () => {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-y-8 gap-x-4 pt-2">
             <div>
               <p className="text-gray-500 text-[12px] mb-1">Sex</p>
-              <p className="font-bold text-[14px] text-gray-900">{patient.sex}</p>
+              <p className="font-bold text-[14px] text-gray-900">{patient.sex && patient.sex !== '-' ? patient.sex : 'N/A'}</p>
             </div>
             <div>
               <p className="text-gray-500 text-[12px] mb-1">Age</p>
-              <p className="font-bold text-[14px] text-gray-900">{patient.age}</p>
+              <p className="font-bold text-[14px] text-gray-900">{patient.age && patient.age !== '-' ? `${patient.age} years` : 'N/A'}</p>
             </div>
             <div>
               <p className="text-gray-500 text-[12px] mb-1">Blood</p>
-              <p className="font-bold text-[14px] text-gray-900">{patient.blood}</p>
+              <p className="font-bold text-[14px] text-gray-900">{patient.blood && patient.blood !== '-' ? patient.blood : 'N/A'}</p>
             </div>
             <div>
               <p className="text-gray-500 text-[12px] mb-1">Status</p>
