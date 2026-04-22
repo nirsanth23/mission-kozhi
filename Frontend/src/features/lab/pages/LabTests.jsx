@@ -3,6 +3,7 @@ import { Search, Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
+import '../styles/LabPrint.css';
 import { getLabRequests, takeTest, getLabProfile } from '../services/labService';
 
 function LabTests() {
@@ -13,6 +14,11 @@ function LabTests() {
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState(null);
   const [myProfile, setMyProfile] = useState(null);
+  
+  // Barcode Modal State
+  const [showBarcodeModal, setShowBarcodeModal] = useState(false);
+  const [activeBarcode, setActiveBarcode] = useState('');
+  const [activeTestInfo, setActiveTestInfo] = useState(null);
 
   const fetchData = async () => {
     setLoading(true);
@@ -38,8 +44,17 @@ function LabTests() {
   const handleTakeTest = async (itemId) => {
     setProcessingId(itemId);
     try {
-      await takeTest(itemId);
-      alert("Test successfully assigned to you!");
+      const result = await takeTest(itemId);
+      
+      // Setup and show the barcode modal
+      setActiveBarcode(result.barcode);
+      setActiveTestInfo({
+        patientName: result.patientName,
+        testName: result.testName,
+        patientId: result.patientId
+      });
+      setShowBarcodeModal(true);
+      
       fetchData(); // Refresh list
     } catch (error) {
       const msg = error.response?.data?.message || "Already taken by someone else.";
@@ -209,6 +224,56 @@ function LabTests() {
           </div>
         </div>
       </div>
+
+      {/* Barcode Modal */}
+      {showBarcodeModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white rounded-[2rem] shadow-2xl w-[450px] p-8 transform animate-in zoom-in duration-200">
+            <div className="flex flex-col items-center text-center">
+              <div className="w-16 h-16 bg-blue-50 text-[#2aa7ff] rounded-full flex items-center justify-center mb-6">
+                <Search size={32} />
+              </div>
+              
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">Test Assigned!</h2>
+              <p className="text-gray-500 text-sm mb-8">Test has been assigned to you. Please print and attach the barcode to the sample container.</p>
+              
+              <div className="w-full bg-gray-50 rounded-2xl p-6 mb-8 border border-gray-100 lab-barcode-printable">
+                <div className="flex justify-between text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-4">
+                   <span>Patient: {activeTestInfo?.patientName}</span>
+                   <span>ID: {activeTestInfo?.patientId}</span>
+                </div>
+                
+                <div className="flex flex-col items-center gap-4">
+                  <div className="bg-white px-6 py-4 rounded-xl border-2 border-dashed border-gray-200 w-full">
+                     <p className="text-[10px] font-bold text-gray-400 uppercase text-center mb-2">Unique Barcode ID</p>
+                     <p className="text-2xl font-black text-[#2aa7ff] font-mono tracking-[0.2em] text-center">{activeBarcode}</p>
+                  </div>
+                  <p className="text-[11px] font-bold text-gray-600 uppercase italic">Test: {activeTestInfo?.testName}</p>
+                </div>
+              </div>
+
+              <div className="flex gap-4 w-full">
+                <button 
+                  onClick={() => {
+                    document.body.classList.add('lab-print-active');
+                    window.print();
+                    document.body.classList.remove('lab-print-active');
+                  }}
+                  className="flex-1 bg-gray-900 text-white py-4 rounded-2xl font-bold text-sm shadow-xl shadow-gray-200 hover:bg-black transition-all active:scale-95"
+                >
+                  Print Barcode
+                </button>
+                <button 
+                  onClick={() => setShowBarcodeModal(false)}
+                  className="flex-1 bg-[#2aa7ff] text-white py-4 rounded-2xl font-bold text-sm shadow-xl shadow-blue-100 hover:bg-blue-600 transition-all active:scale-95"
+                >
+                  Continue
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -25,6 +25,9 @@ public class Prescription {
     private LocalDateTime sentToPharmacyAt;
     private LocalDateTime updatedAt;
 
+    @Column(name = "visit_id")
+    private Long visitId;
+
     @OneToMany(mappedBy = "prescription", fetch = FetchType.EAGER)
     // No CascadeType, no orphanRemoval — read only side
     private List<PrescriptionItem> items = new ArrayList<>();
@@ -107,6 +110,14 @@ public class Prescription {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public Long getVisitId() {
+        return visitId;
+    }
+
+    public void setVisitId(Long visitId) {
+        this.visitId = visitId;
     }
 
     public List<PrescriptionItem> getItems() {
