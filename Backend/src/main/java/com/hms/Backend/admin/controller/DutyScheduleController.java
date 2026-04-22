@@ -38,10 +38,15 @@ import com.hms.Backend.admin.repository.AdminDutyScheduleWeekRepository;
 public class DutyScheduleController {
 
     private final AdminDutyScheduleWeekRepository weekRepository;
+    private final com.hms.Backend.admin.repository.AdminDutyShiftAssignmentRepository assignmentRepository;
     private final ObjectMapper objectMapper;
 
-    public DutyScheduleController(AdminDutyScheduleWeekRepository weekRepository, ObjectMapper objectMapper) {
+    public DutyScheduleController(
+            AdminDutyScheduleWeekRepository weekRepository, 
+            com.hms.Backend.admin.repository.AdminDutyShiftAssignmentRepository assignmentRepository,
+            ObjectMapper objectMapper) {
         this.weekRepository = weekRepository;
+        this.assignmentRepository = assignmentRepository;
         this.objectMapper = objectMapper;
     }
 
@@ -152,6 +157,68 @@ public class DutyScheduleController {
         return ResponseEntity.noContent().build();
     }
 
+    @DeleteMapping("/{staffType}/sections")
+    public ResponseEntity<?> deleteSectionAcrossWeeks(
+        @PathVariable String staffType,
+        @RequestParam String title
+    ) {
+        String normalizedStaffType = normalizeStaffType(staffType);
+        if (normalizedStaffType.isEmpty()) {
+            return badRequest("staffType is required");
+        }
+        if (title == null || title.trim().isEmpty()) {
+            return badRequest("title is required");
+        }
+
+        List<AdminDutyScheduleWeek> weeks = weekRepository.findByStaffTypeIgnoreCase(normalizedStaffType);
+        for (AdminDutyScheduleWeek week : weeks) {
+            boolean removed = week.getUnits().removeIf(unit -> unit.getUnitName().equalsIgnoreCase(title.trim()));
+            if (removed) {
+                weekRepository.save(week);
+            }
+        }
+
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{staffType}/rooms")
+    public ResponseEntity<?> deleteRoomAcrossWeeks(
+        @PathVariable String staffType,
+        @RequestParam String sectionTitle,
+        @RequestParam String roomName
+    ) {
+        String normalizedStaffType = normalizeStaffType(staffType);
+        if (normalizedStaffType.isEmpty()) {
+            return badRequest("staffType is required");
+        }
+        if (sectionTitle == null || sectionTitle.trim().isEmpty()) {
+            return badRequest("sectionTitle is required");
+        }
+        if (roomName == null || roomName.trim().isEmpty()) {
+            return badRequest("roomName is required");
+        }
+
+        List<AdminDutyScheduleWeek> weeks = weekRepository.findByStaffTypeIgnoreCase(normalizedStaffType);
+        for (AdminDutyScheduleWeek week : weeks) {
+            Optional<AdminDutyScheduleUnit> unitOpt = week.getUnits().stream()
+                .filter(u -> u.getUnitName().equalsIgnoreCase(sectionTitle.trim()))
+                .findFirst();
+            
+            if (unitOpt.isPresent()) {
+                AdminDutyScheduleUnit unit = unitOpt.get();
+                boolean removed = unit.getShifts().removeIf(shift -> 
+                    (shift.getRoomName() != null && shift.getRoomName().equalsIgnoreCase(roomName.trim())) ||
+                    (roomName.equalsIgnoreCase("General") && (shift.getRoomName() == null || shift.getRoomName().isEmpty()))
+                );
+                if (removed) {
+                    weekRepository.save(week);
+                }
+            }
+        }
+
+        return ResponseEntity.noContent().build();
+    }
+
     private void updateWeekEntitiesFromJson(AdminDutyScheduleWeek week, ArrayNode sections) {
         week.getUnits().clear();
         
@@ -177,6 +244,7 @@ public class DutyScheduleController {
                     AdminDutyScheduleShift shift = new AdminDutyScheduleShift();
                     shift.setUnit(unit);
                     shift.setShiftLabel(shiftNode.path("label").asText(""));
+                    shift.setRoomName(shiftNode.path("roomName").asText(""));
                     shift.setStartTime(startTime);
                     shift.setEndTime(endTime);
                     shift.setDisplayOrder(j);
@@ -232,6 +300,7 @@ public class DutyScheduleController {
             for (AdminDutyScheduleShift shift : unit.getShifts()) {
                 Map<String, Object> shiftMap = new LinkedHashMap<>();
                 shiftMap.put("label", shift.getShiftLabel());
+                shiftMap.put("roomName", shift.getRoomName() != null ? shift.getRoomName() : "");
                 
                 String timeStr = shift.getStartTime();
                 if (shift.getEndTime() != null && !shift.getEndTime().isEmpty()) {
@@ -337,47 +406,14 @@ public class DutyScheduleController {
             section(
                 "Outpatient Department (OPD)",
                 Arrays.asList(
-                    shift(
-                        "Morning Shift",
-                        "07:00 AM - 03:00 PM",
-                        staffByDay(
-                            listOf("N14", "N15", "N05"),
-                            listOf("N07", "N09"),
-                            listOf("N03", "N54"),
-                            listOf("N11", "N54"),
-                            listOf("N12", "N11", "N07"),
-                            listOf("N20")
-                        )
-                    ),
-                    shift(
-                        "Evening Shift",
-                        "03:00 PM - 11:00 PM",
-                        staffByDay(
-                            listOf("N54"),
-                            listOf("N05", "N15"),
-                            listOf("N18", "N15"),
-                            listOf("N07", "N15"),
-                            listOf("N20", "N14", "N03"),
-                            listOf("N15")
-                        )
-                    )
+                    shift("Morning Shift", "07:00 AM - 03:00 PM", emptyStaffByDay()),
+                    shift("Evening Shift", "03:00 PM - 11:00 PM", emptyStaffByDay())
                 )
             ),
             section(
                 "Intensive Care (Ward 1)",
                 Arrays.asList(
-                    shift(
-                        "Night Shift",
-                        "11:00 PM - 07:00 AM",
-                        staffByDay(
-                            listOf("N11", "N20"),
-                            listOf("N18"),
-                            listOf("N14"),
-                            listOf("N07", "N12"),
-                            listOf("N19"),
-                            listOf("N12", "N07")
-                        )
-                    )
+                    shift("Night Shift", "11:00 PM - 07:00 AM", emptyStaffByDay())
                 )
             ),
             section(
@@ -412,19 +448,5 @@ public class DutyScheduleController {
         return days;
     }
 
-    private List<List<String>> staffByDay(
-        List<String> monday,
-        List<String> tuesday,
-        List<String> wednesday,
-        List<String> thursday,
-        List<String> friday,
-        List<String> saturday
-    ) {
-        return new ArrayList<>(Arrays.asList(monday, tuesday, wednesday, thursday, friday, saturday));
-    }
-
-    private List<String> listOf(String... staffIds) {
-        return new ArrayList<>(Arrays.asList(staffIds));
-    }
 }
 

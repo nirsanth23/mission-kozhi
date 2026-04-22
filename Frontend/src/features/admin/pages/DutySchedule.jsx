@@ -101,16 +101,28 @@ export default function DutySchedule() {
   const [addShiftModal, setAddShiftModal] = useState(null);
   const [newShiftLabel, setNewShiftLabel] = useState("");
   const [newShiftTime, setNewShiftTime] = useState("");
+  const [newShiftRoom, setNewShiftRoom] = useState("");
   const [confirmModal, setConfirmModal] = useState(null);
   const [editShiftModal, setEditShiftModal] = useState(null);
   const [editShiftLabel, setEditShiftLabel] = useState("");
   const [editShiftTime, setEditShiftTime] = useState("");
+  const [editShiftRoom, setEditShiftRoom] = useState("");
   const [addWardModal, setAddWardModal] = useState(false);
   const [newWardName, setNewWardName] = useState("");
   const [newWardNumber, setNewWardNumber] = useState("");
+  const [mainCategory, setMainCategory] = useState("Inpatient (IPD)"); // "Inpatient (IPD)" or "Outpatient (OPD)"
+  const [opdType, setOpdType] = useState("Doctor Consultation"); // "Doctor Consultation" or "Nurse Service"
+  const [openMainCategoryDropdown, setOpenMainCategoryDropdown] = useState(false);
+  const [showOpdSubMenu, setShowOpdSubMenu] = useState(false);
+  const [activeRoomsBySection, setActiveRoomsBySection] = useState({}); // { sectionIndex: roomName }
+  const [editRoomModal, setEditRoomModal] = useState(null); // { sectionIndex, roomName }
+  const [newRoomNameInput, setNewRoomNameInput] = useState("");
   const [_saveStatus, setSaveStatus] = useState(null); // null | 'saving' | 'saved' | 'error'
   const weekStartKey = useMemo(() => getWeekStartKey(weekOffset), [weekOffset]);
-  const availableStaffTypes = useMemo(() => Object.keys(staffByType), [staffByType]);
+  const availableStaffTypes = useMemo(() => 
+    Object.keys(staffByType).filter(type => type === "Nurses" || type === "Lab Technicians"), 
+    [staffByType]
+  );
   const skipNextAutoSaveRef = useRef(true);
 
   useEffect(() => {
@@ -134,7 +146,7 @@ export default function DutySchedule() {
         }
 
         setStaffByType(nextStaffByType);
-        const nextStaffTypes = Object.keys(nextStaffByType);
+        const nextStaffTypes = Object.keys(nextStaffByType).filter(type => type === "Nurses" || type === "Lab Technicians");
         if (nextStaffTypes.length === 0) {
           setSelectedStaff("");
           return;
@@ -297,16 +309,31 @@ export default function DutySchedule() {
     Pharmacists: "New Counter",
   };
 
-  const sectionEntityLabel = sectionEntityLabelByStaff[selectedStaff] || "Ward";
-  const sectionNameLabel = sectionNameLabelByStaff[selectedStaff] || "Ward Name";
-  const sectionNamePlaceholder = sectionNamePlaceholderByStaff[selectedStaff] || "e.g., Surgical Ward";
+  const isNurseServiceOPD = selectedStaff === "Nurses" && mainCategory === "Outpatient (OPD)" && opdType === "Nurse Service";
+
+  const dynamicSectionEntityLabel = isNurseServiceOPD ? "Section" : (sectionEntityLabelByStaff[selectedStaff] || "Ward");
+  const dynamicSectionNameLabel = isNurseServiceOPD ? "Section Name" : (sectionNameLabelByStaff[selectedStaff] || "Ward Name");
+  const dynamicSectionNamePlaceholder = isNurseServiceOPD ? "e.g., General Duty" : (sectionNamePlaceholderByStaff[selectedStaff] || "e.g., Surgical Ward");
 
   const handleDeleteSection = (sectionIndex) => {
+    const sectionTitle = sections[sectionIndex].title;
     setConfirmModal({
-      message: `Delete "${sections[sectionIndex].title}"? This will remove all its shifts and staff assignments.`,
-      onConfirm: () => {
-        setSections((prev) => prev.filter((_, idx) => idx !== sectionIndex));
-        if (editingSectionIndex === sectionIndex) setEditingSectionIndex(null);
+      message: `Delete "${sectionTitle}"? This will remove all its shifts and staff assignments from ALL weeks.`,
+      onConfirm: async () => {
+        try {
+          const encodedStaff = encodeURIComponent(selectedStaff);
+          const encodedTitle = encodeURIComponent(sectionTitle);
+          const res = await fetch(`${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}/sections?title=${encodedTitle}`, {
+            method: "DELETE"
+          });
+          
+          if (res.ok) {
+            setSections((prev) => prev.filter((_, idx) => idx !== sectionIndex));
+            if (editingSectionIndex === sectionIndex) setEditingSectionIndex(null);
+          } 
+        } catch (error) {
+          console.error("Error deleting section across weeks", error);
+        }
         setConfirmModal(null);
       },
     });
@@ -359,16 +386,22 @@ export default function DutySchedule() {
     const { sectionIndex } = addShiftModal;
     setSections((prev) => {
       const updated = JSON.parse(JSON.stringify(prev));
+      const roomToAdd = activeRoomsBySection[sectionIndex] || newShiftRoom.trim();
+      if (!roomToAdd) return prev;
       updated[sectionIndex].shifts.push({
         label: newShiftLabel.trim(),
+        roomName: roomToAdd,
         time: newShiftTime.trim(),
         staffByDay: Array.from({ length: 6 }, () => []),
       });
+      // Auto-navigate to the room view
+      setActiveRoomsBySection(prev => ({ ...prev, [sectionIndex]: roomToAdd }));
       return updated;
     });
     setAddShiftModal(null);
     setNewShiftLabel("");
     setNewShiftTime("");
+    setNewShiftRoom("");
   };
 
   const handleAddWard = () => {
@@ -385,16 +418,10 @@ export default function DutySchedule() {
     setSections((prev) => [
       ...prev,
       {
-        title: `${wardName} (${sectionEntityLabel} ${wardNumber})`,
+        title: `${wardName} (${dynamicSectionEntityLabel} ${wardNumber})`,
         badge: "Draft Mode",
         dotColor: "bg-amber-400",
-        shifts: [
-          {
-            label: "General Shift",
-            time: "09:00 AM - 05:00 PM",
-            staffByDay: Array.from({ length: 6 }, () => []),
-          },
-        ],
+        shifts: [],
       },
     ]);
     setAddWardModal(false);
@@ -407,6 +434,7 @@ export default function DutySchedule() {
     setEditShiftModal({ sectionIndex, shiftIndex });
     setEditShiftLabel(shift.label);
     setEditShiftTime(shift.time);
+    setEditShiftRoom(shift.roomName || "");
   };
 
   const handleSaveEditedShift = () => {
@@ -417,11 +445,13 @@ export default function DutySchedule() {
       const updated = JSON.parse(JSON.stringify(prev));
       updated[sectionIndex].shifts[shiftIndex].label = editShiftLabel.trim();
       updated[sectionIndex].shifts[shiftIndex].time = editShiftTime.trim();
+      updated[sectionIndex].shifts[shiftIndex].roomName = editShiftRoom.trim();
       return updated;
     });
     setEditShiftModal(null);
     setEditShiftLabel("");
     setEditShiftTime("");
+    setEditShiftRoom("");
   };
 
   const handleRemoveStaff = (sectionIndex, shiftIndex, dayIndex, staffIndex) => {
@@ -441,95 +471,177 @@ export default function DutySchedule() {
     <div className="w-[calc(100%+3rem)] min-h-full bg-[#F9F9F9] -mx-6 -my-6 px-6 py-6">
       
       {/* Header */}
-      <div className="mb-6 px-6 pt-3">
-        <div className="mb-4 flex items-center gap-2.5 text-[17px] font-semibold text-[#9097a1]">
+      <div className="mb-4 px-6 pt-1 flex items-center justify-between">
+        <div className="flex items-center gap-2.5 text-[17px] font-semibold text-[#9097a1]">
           <Link to="/admin/settings" className="transition hover:text-[#57b6e6]">Settings</Link>
           <ChevronRight size={16} />
           <h1 className="font-bold text-[#111318]">Duty Schedule</h1>
         </div>
       </div>
 
-      {/* Duty Tables */}
+
+      {/* Duty Tables Content */}
       <div className="mt-4 px-6 pb-6 space-y-5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2">
+        
+        {/* Navigation and Actions Row */}
+        <div className="flex flex-col gap-2">
+          {/* Main Controls Row: Navigation (Left) and Actions (Right) */}
+          <div className="flex items-center justify-between">
+            {/* Navigation Group */}
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setWeekOffset((prev) => prev - 1)}
+                  className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 cursor-pointer"
+                  aria-label="Previous week"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                <div className="text-sm font-semibold text-slate-500 min-w-[180px] text-center">{weekRangeLabel}</div>
+                <button
+                  type="button"
+                  onClick={() => setWeekOffset((prev) => prev + 1)}
+                  className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 cursor-pointer"
+                  aria-label="Next week"
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
               <button
                 type="button"
-                onClick={() => setWeekOffset((prev) => prev - 1)}
-                className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 cursor-pointer"
-                aria-label="Previous week"
+                onClick={() => setWeekOffset(0)}
+                className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
               >
-                <ChevronLeft size={16} />
-              </button>
-              <div className="text-sm font-semibold text-slate-500 min-w-[180px] text-center">{weekRangeLabel}</div>
-              <button
-                type="button"
-                onClick={() => setWeekOffset((prev) => prev + 1)}
-                className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 cursor-pointer"
-                aria-label="Next week"
-              >
-                <ChevronRight size={16} />
+                Today
               </button>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setWeekOffset(0);
-              }}
-              className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
-            >
-              Today
-            </button>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="relative w-[220px] -mt-4">
-              <p className="text-sm text-gray-600 mb-1">Support Staff</p>
 
-              <div
-                onClick={() => setOpenDropdown(!openDropdown)}
-                className="flex items-center gap-2 border border-gray-300 rounded-md bg-[#E6EDF5] px-3 py-2 cursor-pointer whitespace-nowrap"
-              >
-                <Check size={14} />
-                {selectedStaff || "Select"}
-              </div>
+            {/* Actions Group: Add Ward, Category, Support Staff */}
+            <div className="flex items-center gap-3">
+              {!(selectedStaff === "Nurses" && mainCategory === "Inpatient (IPD)") && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddWardModal(true);
+                    setNewWardName("");
+                    setNewWardNumber("");
+                  }}
+                  className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:opacity-90 cursor-pointer"
+                  style={{ backgroundColor: "#53B4E4" }}
+                >
+                  <Plus size={16} />
+                  {`Add ${dynamicSectionEntityLabel}`}
+                </button>
+              )}
 
-              {openDropdown && (
-                <div className="absolute z-20 w-full mt-1 bg-[#E6EDF5] border border-gray-300 rounded-md shadow-md">
-                  {availableStaffTypes.map((staff) => (
-                    <div
-                      key={staff}
-                      onClick={() => {
-                        setSelectedStaff(staff);
-                        setEditingSectionIndex(null);
-                        setOpenDropdown(false);
-                      }}
-                      className="flex items-center gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer whitespace-nowrap"
-                    >
-                      {selectedStaff === staff ? (
-                        <Check size={14} />
-                      ) : (
-                        <span className="w-[14px]" />
+              {selectedStaff === "Nurses" && (
+                <div className="relative w-[240px]">
+                  <div
+                    onClick={() => {
+                      setOpenMainCategoryDropdown(!openMainCategoryDropdown);
+                      setShowOpdSubMenu(false);
+                      setOpenDropdown(false);
+                    }}
+                    className="flex items-center gap-2 border border-gray-300 rounded-md bg-[#E6EDF5] px-3 py-2 cursor-pointer"
+                  >
+                    <Check size={14} className="flex-shrink-0" />
+                    <span className="truncate">
+                      {mainCategory === "Outpatient (OPD)" ? `OPD - ${opdType}` : mainCategory}
+                    </span>
+                  </div>
+                  
+                  {openMainCategoryDropdown && (
+                    <div className="absolute z-30 w-full mt-1 bg-[#E6EDF5] border border-gray-300 rounded-md shadow-lg overflow-hidden">
+                      <div
+                        onClick={() => {
+                          setMainCategory("Inpatient (IPD)");
+                          setOpenMainCategoryDropdown(false);
+                        }}
+                        className={`flex items-center gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer ${mainCategory === "Inpatient (IPD)" ? 'bg-blue-50 text-blue-600' : ''}`}
+                      >
+                        {mainCategory === "Inpatient (IPD)" ? <Check size={14} /> : <span className="w-[14px]" />}
+                        Inpatient (IPD)
+                      </div>
+                      
+                      <div
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setShowOpdSubMenu(!showOpdSubMenu);
+                        }}
+                        className={`flex items-center justify-between gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer ${mainCategory === "Outpatient (OPD)" ? 'bg-blue-50 text-blue-600' : ''}`}
+                      >
+                        <div className="flex items-center gap-2">
+                          {mainCategory === "Outpatient (OPD)" ? <Check size={14} /> : <span className="w-[14px]" />}
+                          Outpatient (OPD)
+                        </div>
+                        <ChevronRight size={14} className={`transition-transform ${showOpdSubMenu ? 'rotate-90' : ''}`} />
+                      </div>
+                      
+                      {showOpdSubMenu && (
+                        <div className="bg-white/50 border-t border-gray-200">
+                          {["Doctor Consultation", "Nurse Service"].map((type) => (
+                            <div
+                              key={type}
+                              onClick={() => {
+                                setMainCategory("Outpatient (OPD)");
+                                setOpdType(type);
+                                setOpenMainCategoryDropdown(false);
+                                setShowOpdSubMenu(false);
+                              }}
+                              className={`flex items-center gap-2 pl-8 pr-3 py-2 hover:bg-gray-200 cursor-pointer text-sm ${opdType === type && mainCategory === "Outpatient (OPD)" ? 'font-bold text-blue-600' : ''}`}
+                            >
+                              {opdType === type && mainCategory === "Outpatient (OPD)" ? <Check size={12} /> : <span className="w-[12px]" />}
+                              {type}
+                            </div>
+                          ))}
+                        </div>
                       )}
-                      {staff}
                     </div>
-                  ))}
+                  )}
                 </div>
               )}
+
+              <div className="relative w-[200px]">
+                <div
+                  onClick={() => {
+                    setOpenDropdown(!openDropdown);
+                    setOpenMainCategoryDropdown(false);
+                    setShowOpdSubMenu(false);
+                  }}
+                  className="flex items-center gap-2 border border-gray-300 rounded-md bg-[#E6EDF5] px-3 py-2 cursor-pointer"
+                >
+                  <Check size={14} className="flex-shrink-0" />
+                  <span className="truncate">
+                    {selectedStaff || "Select"}
+                  </span>
+                </div>
+
+                {openDropdown && (
+                  <div className="absolute z-30 w-full mt-1 bg-[#E6EDF5] border border-gray-300 rounded-md shadow-lg">
+                    {availableStaffTypes.map((staff) => (
+                      <div
+                        key={staff}
+                        onClick={() => {
+                          setSelectedStaff(staff);
+                          setEditingSectionIndex(null);
+                          setOpenDropdown(false);
+                        }}
+                        className="flex items-center gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer whitespace-nowrap"
+                      >
+                        {selectedStaff === staff ? (
+                          <Check size={14} />
+                        ) : (
+                          <span className="w-[14px]" />
+                        )}
+                        {staff}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setAddWardModal(true);
-                setNewWardName("");
-                setNewWardNumber("");
-              }}
-              className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:opacity-90 cursor-pointer"
-              style={{ backgroundColor: "#53B4E4" }}
-            >
-              <Plus size={16} />
-              {`Add ${sectionEntityLabel}`}
-            </button>
+
           </div>
         </div>
 
@@ -572,109 +684,248 @@ export default function DutySchedule() {
 
             <div className="overflow-x-auto">
               <div className="min-w-[920px]">
-                <div className="grid grid-cols-[240px_repeat(6,minmax(0,1fr))] border-b border-slate-100 bg-slate-50 text-[12px] uppercase tracking-wide font-semibold text-slate-400">
-                  <div className="px-4 py-3">Time Slot</div>
-                  {visibleDays.map((day, dayIndex) => (
-                    <div key={`head-${day.day}-${day.date}`} className="px-3 py-3 text-center flex items-center justify-center gap-2">
-                      <span>{day.day} {day.date}</span>
-                      {editingSectionIndex === sectionIndex && (
+                {/* Conditional View: Room List or Room Schedule */}
+                {(!activeRoomsBySection[sectionIndex] && !(selectedStaff === "Nurses" && mainCategory === "Outpatient (OPD)" && opdType === "Nurse Service")) ? (
+                  <div className="p-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 bg-slate-50/50">
+                    {Array.from(new Set((section.shifts || []).map((s) => s.roomName).filter(Boolean))).map((roomName) => (
+                      <div key={roomName} className="relative group/card">
                         <button
                           type="button"
-                          onClick={() => handleOpenAddModal(sectionIndex, dayIndex)}
-                          className="text-slate-400 cursor-pointer"
-                          aria-label={`Add staff for ${day.day} ${day.date}`}
+                          onClick={() => setActiveRoomsBySection((prev) => ({ ...prev, [sectionIndex]: roomName }))}
+                          className="w-full flex flex-col items-center justify-center p-5 bg-white border border-slate-200 rounded-2xl hover:border-[#53B4E4] hover:shadow-lg hover:-translate-y-0.5 transition-all group cursor-pointer min-h-[140px]"
                         >
-                          <Plus size={14} />
+                          <span className="text-[14px] font-medium text-slate-500 uppercase tracking-widest mb-1 group-hover:text-[#53B4E4] transition-colors">Room</span>
+                          <span className="text-3xl font-black text-slate-800 mb-4 group-hover:scale-110 transition-transform">{roomName}</span>
+                          <div className="h-[1px] w-8 bg-slate-100 mb-3 group-hover:w-16 transition-all duration-300"></div>
+                          <span className="text-[10px] font-bold text-[#53B4E4] opacity-80 group-hover:opacity-100 uppercase tracking-[0.2em]">VIEW SCHEDULE</span>
                         </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-
-                {section.shifts.map((shift, shiftIndex) => (
-                  <div key={`${section.title}-${shift.label}`} className="grid grid-cols-[240px_repeat(6,minmax(0,1fr))] border-b border-slate-200 last:border-b-0">
-                    <div className="px-4 py-4 flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-[15px] font-semibold text-slate-700">{shift.label}</p>
-                        <p className="text-[12px] font-medium text-slate-400 mt-0.5">{shift.time}</p>
-                      </div>
-                      {editingSectionIndex === sectionIndex && (
-                        <div className="mt-1 flex shrink-0 items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditShiftModal(sectionIndex, shiftIndex)}
-                            className="cursor-pointer"
-                            style={{ color: '#E4A812' }}
-                            aria-label={`Edit ${shift.label}`}
-                          >
-                            <Pencil size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setConfirmModal({
-                                message: `Delete "${shift.label}" shift row from ${getSectionShortLabel(section.title)}?`,
-                                onConfirm: () => {
-                                  setSections((prev) => {
-                                    const updated = JSON.parse(JSON.stringify(prev));
-                                    updated[sectionIndex].shifts.splice(shiftIndex, 1);
-                                    return updated;
-                                  });
-                                  setConfirmModal(null);
-                                },
-                              })
-                            }
-                            style={{ color: '#C40E0E' }}
-                            className="cursor-pointer"
-                            aria-label={`Delete ${shift.label}`}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-
-                    {shift.staffByDay.map((staffList, dayIndex) => (
-                      <div key={`${section.title}-${shift.label}-${dayIndex}`} className="px-2 py-4 text-center">
-                        {Array.isArray(staffList) && staffList.length > 0 ? (
-                          <div className="flex flex-col items-center gap-1">
-                            {staffList.map((staff, staffIndex) => (
-                              <div key={`${staff}-${staffIndex}`} className="inline-flex items-center gap-1">
-                                <span className="inline-flex rounded-md bg-blue-50 px-2.5 py-1 text-[12px] font-semibold text-blue-600">
-                                  {staff}
-                                </span>
-                                {editingSectionIndex === sectionIndex && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRemoveStaff(sectionIndex, shiftIndex, dayIndex, staffIndex)}
-                                    className="text-slate-400 cursor-pointer"
-                                    aria-label={`Remove ${staff}`}
-                                  >
-                                    <X size={14} />
-                                  </button>
-                                )}
-                              </div>
-                            ))}
+                        
+                        {editingSectionIndex === sectionIndex && (
+                          <div className="absolute top-3 right-3 flex gap-1.5 z-10">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditRoomModal({ sectionIndex, roomName });
+                                setNewRoomNameInput(roomName);
+                              }}
+                              className="text-[#E4A812] hover:scale-110 transition-transform cursor-pointer"
+                              aria-label="Edit Room No"
+                            >
+                              <Pencil size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setConfirmModal({
+                                  message: `Delete Room "${roomName}"? This will remove all its shifts and staff assignments from ALL weeks.`,
+                                  onConfirm: async () => {
+                                    try {
+                                      const encodedStaff = encodeURIComponent(selectedStaff);
+                                      const encodedSection = encodeURIComponent(section.title);
+                                      const encodedRoom = encodeURIComponent(roomName);
+                                      const res = await fetch(`${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}/rooms?sectionTitle=${encodedSection}&roomName=${encodedRoom}`, {
+                                        method: "DELETE"
+                                      });
+                                      
+                                      if (res.ok) {
+                                        setSections((prev) => {
+                                          const updated = JSON.parse(JSON.stringify(prev));
+                                          updated[sectionIndex].shifts = updated[sectionIndex].shifts.filter(
+                                            (s) => (s.roomName || "General") !== roomName
+                                          );
+                                          return updated;
+                                        });
+                                      } 
+                                    } catch (error) {
+                                      console.error("Error deleting room across weeks", error);
+                                    }
+                                    setConfirmModal(null);
+                                  },
+                                });
+                              }}
+                              className="text-[#C40E0E] hover:scale-110 transition-transform cursor-pointer"
+                              aria-label="Delete Room"
+                            >
+                              <Trash2 size={15} />
+                            </button>
                           </div>
-                        ) : (
-                          <span className="text-[12px] italic text-slate-300">No staff</span>
                         )}
                       </div>
                     ))}
+                    
+                    {/* Placeholder to add shift which creates a new room */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAddShiftModal({ sectionIndex });
+                        setNewShiftLabel("Morning Shift");
+                        setNewShiftTime("07:00 AM - 03:00 PM");
+                        setNewShiftRoom("");
+                      }}
+                      className="flex flex-col items-center justify-center p-4 border border-dashed border-slate-300 rounded-xl hover:border-[#53B4E4] hover:bg-blue-50/50 transition-all cursor-pointer"
+                    >
+                      <Plus className="text-slate-400 mb-1" size={20} />
+                      <span className="text-xs font-medium text-slate-500">new room</span>
+                    </button>
                   </div>
-                ))}
+                ) : (
+                  <div className="animate-in fade-in slide-in-from-top-1 duration-300">
+                    {/* Table Header - Now inside the Room View */}
+                    <div className="grid grid-cols-[240px_repeat(6,minmax(0,1fr))] border-b border-slate-200 bg-slate-50/50">
+                      <div className="px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center">
+                        Time Slot
+                      </div>
+                      {getWeekDays(weekOffset).map((day, dayIndex) => (
+                        <div key={day.date} className="px-2 py-2 text-center text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center justify-center gap-1.5">
+                          <span className="flex-shrink-0">{day.day} {day.date}</span>
+                          {editingSectionIndex === sectionIndex && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAssignMultipleModal({ sectionIndex, dayIndex });
+                                setMultipleStaffInput("");
+                                setMatchingStaff([]);
+                              }}
+                              className="p-1 hover:bg-slate-200 rounded-md text-slate-400 hover:text-blue-500 transition-colors cursor-pointer"
+                              aria-label={`Add staff for ${day.day} ${day.date}`}
+                            >
+                              <Plus size={14} />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAddShiftModal({ sectionIndex });
-                    setNewShiftLabel("");
-                    setNewShiftTime("");
-                  }}
-                  className="w-full py-3 text-center text-sm font-semibold text-[#53B4E4] hover:bg-blue-50 transition-colors cursor-pointer"
-                >
-                  + Add Shift Row
-                </button>
+                    {/* Room Sub-header with Back Navigation - Only if not in direct Nurse Service view */}
+                    {!(selectedStaff === "Nurses" && mainCategory === "Outpatient (OPD)" && opdType === "Nurse Service") && (
+                      <div className="bg-[#53B4E4]/10 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setActiveRoomsBySection((prev) => ({ ...prev, [sectionIndex]: null }))}
+                            className="p-1 px-2 hover:bg-white rounded-md text-[#53B4E4] transition-colors cursor-pointer flex items-center gap-1 border border-[#53B4E4]/20"
+                          >
+                            <ChevronLeft size={16} />
+                            <span className="text-[10px] font-bold uppercase">Rooms</span>
+                          </button>
+                          <div className="h-4 w-[1px] bg-slate-300 mx-1"></div>
+                          <span className="text-[11px] font-bold text-[#53B4E4] uppercase tracking-widest">
+                            Schedules for Room {activeRoomsBySection[sectionIndex]}
+                          </span>
+                        </div>
+                        
+                        <div className="flex items-center gap-3">
+                          <span className="text-[10px] font-medium text-slate-400 italic">
+                          Showing all shifts for this room
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {(section.shifts || [])
+                      .map((s, idx) => ({ ...s, originalIndex: idx }))
+                      .filter((s) => 
+                        (selectedStaff === "Nurses" && mainCategory === "Outpatient (OPD)" && opdType === "Nurse Service") || 
+                        (s.roomName || "General") === activeRoomsBySection[sectionIndex]
+                      )
+                      .map((shift) => (
+                        <div
+                          key={`${section.title}-${shift.originalIndex}`}
+                          className="grid grid-cols-[240px_repeat(6,minmax(0,1fr))] border-b border-slate-200 last:border-b-0"
+                        >
+                          <div className="px-4 py-4 flex items-start justify-between gap-2 bg-slate-50/30">
+                            <div>
+                              <p className="text-[15px] font-semibold text-slate-700">{shift.label}</p>
+                              <p className="text-[12px] font-medium text-slate-400 mt-0.5">{shift.time}</p>
+                            </div>
+                            {editingSectionIndex === sectionIndex && (
+                              <div className="mt-1 flex shrink-0 items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditShiftModal(sectionIndex, shift.originalIndex)}
+                                  className="cursor-pointer"
+                                  style={{ color: "#E4A812" }}
+                                  aria-label={`Edit ${shift.label}`}
+                                >
+                                  <Pencil size={14} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setConfirmModal({
+                                      message: `Delete "${shift.label}" shift row from ${getSectionShortLabel(
+                                        section.title
+                                      )}?`,
+                                      onConfirm: () => {
+                                        setSections((prev) => {
+                                          const updated = JSON.parse(JSON.stringify(prev));
+                                          updated[sectionIndex].shifts.splice(shift.originalIndex, 1);
+                                          return updated;
+                                        });
+                                        setConfirmModal(null);
+                                      },
+                                    })
+                                  }
+                                  style={{ color: "#C40E0E" }}
+                                  className="cursor-pointer"
+                                  aria-label={`Delete ${shift.label}`}
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+
+                          {shift.staffByDay.map((staffList, dayIndex) => (
+                            <div
+                              key={`${section.title}-${shift.originalIndex}-${dayIndex}`}
+                              className="px-2 py-4 text-center border-l border-slate-100 first:border-l-0"
+                            >
+                              {Array.isArray(staffList) && staffList.length > 0 ? (
+                                <div className="flex flex-col items-center gap-1">
+                                  {staffList.map((staff, staffIndex) => (
+                                    <div key={`${staff}-${staffIndex}`} className="inline-flex items-center gap-1">
+                                      <span className="inline-flex rounded-md bg-blue-50 px-2.5 py-1 text-[12px] font-semibold text-blue-600 border border-blue-100">
+                                        {staff}
+                                      </span>
+                                      {editingSectionIndex === sectionIndex && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleRemoveStaff(sectionIndex, shift.originalIndex, dayIndex, staffIndex)
+                                          }
+                                          className="text-slate-400 cursor-pointer hover:text-red-500 transition-colors"
+                                          aria-label={`Remove ${staff}`}
+                                        >
+                                          <X size={14} />
+                                        </button>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="text-[12px] italic text-slate-300">No staff</span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      ))}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAddShiftModal({ sectionIndex });
+                        setNewShiftLabel("");
+                        setNewShiftTime("");
+                      }}
+                      className="w-full py-3 text-center text-sm font-semibold text-[#53B4E4] hover:bg-[#53B4E4]/5 transition-colors cursor-pointer border-t border-slate-100"
+                    >
+                      + Add Shift Row {(selectedStaff === "Nurses" && mainCategory === "Outpatient (OPD)" && opdType === "Nurse Service") ? "" : `to ${activeRoomsBySection[sectionIndex]}`}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </article>
@@ -712,31 +963,33 @@ export default function DutySchedule() {
       {addWardModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
           <div className="bg-white rounded-2xl shadow-2xl p-6 w-[80%] max-w-[400px] border border-slate-200">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">{`Add ${sectionEntityLabel}`}</h3>
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">{`Add ${dynamicSectionEntityLabel}`}</h3>
 
             <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-2">{sectionNameLabel}</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">{dynamicSectionNameLabel}</label>
               <input
                 type="text"
                 value={newWardName}
                 onChange={(e) => setNewWardName(e.target.value)}
-                placeholder={sectionNamePlaceholder}
+                placeholder={dynamicSectionNamePlaceholder}
                 className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
 
-            <div className="mb-6">
-              <label className="block text-sm font-medium text-gray-700 mb-2">{`${sectionEntityLabel} Number`}</label>
-              <input
-                type="text"
-                value={newWardNumber}
-                onChange={(e) => setNewWardNumber(e.target.value)}
-                placeholder="e.g., 3"
-                className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
+            {!isNurseServiceOPD && (
+              <div className="mb-6">
+                <label className="block text-sm font-medium text-gray-700 mb-2">{`${dynamicSectionEntityLabel} Number`}</label>
+                <input
+                  type="text"
+                  value={newWardNumber}
+                  onChange={(e) => setNewWardNumber(e.target.value)}
+                  placeholder="e.g., 3"
+                  className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+            )}
 
-            <div className="flex gap-3 justify-end">
+            <div className="flex gap-3 justify-end mt-6">
               <button
                 type="button"
                 onClick={() => {
@@ -754,7 +1007,7 @@ export default function DutySchedule() {
                 className="px-4 py-2 text-white rounded-md cursor-pointer"
                 style={{ backgroundColor: "#53B4E4" }}
               >
-                {`Add ${sectionEntityLabel}`}
+                {`Add ${dynamicSectionEntityLabel}`}
               </button>
             </div>
           </div>
@@ -770,26 +1023,41 @@ export default function DutySchedule() {
             </h3>
 
             <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-2">Shift Label</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Room No</label>
               <input
                 type="text"
-                value={newShiftLabel}
-                onChange={(e) => setNewShiftLabel(e.target.value)}
-                placeholder="e.g., Night Shift"
+                value={newShiftRoom}
+                onChange={(e) => setNewShiftRoom(e.target.value)}
+                placeholder="e.g., 101"
                 className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
 
-            <div className="mb-6">
-              <label className="block text-sm font-medium text-gray-700 mb-2">Time Range</label>
-              <input
-                type="text"
-                value={newShiftTime}
-                onChange={(e) => setNewShiftTime(e.target.value)}
-                placeholder="e.g., 11:00 PM - 07:00 AM"
-                className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
+            {!activeRoomsBySection[addShiftModal.sectionIndex] ? null : (
+              <>
+                <div className="mb-4">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Shift Label</label>
+                  <input
+                    type="text"
+                    value={newShiftLabel}
+                    onChange={(e) => setNewShiftLabel(e.target.value)}
+                    placeholder="e.g., Night Shift"
+                    className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                <div className="mb-6">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Time Range</label>
+                  <input
+                    type="text"
+                    value={newShiftTime}
+                    onChange={(e) => setNewShiftTime(e.target.value)}
+                    placeholder="e.g., 11:00 PM - 07:00 AM"
+                    className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </>
+            )}
 
             <div className="flex gap-3 justify-end">
               <button
@@ -823,6 +1091,17 @@ export default function DutySchedule() {
             <h3 className="text-lg font-semibold text-gray-900 mb-4">
               Edit Shift Row ({getSectionShortLabel(sections[editShiftModal.sectionIndex].title)})
             </h3>
+
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">Room No</label>
+              <input
+                type="text"
+                value={editShiftRoom}
+                onChange={(e) => setEditShiftRoom(e.target.value)}
+                placeholder="e.g., 101"
+                className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
 
             <div className="mb-4">
               <label className="block text-sm font-medium text-gray-700 mb-2">Shift Label</label>
@@ -939,6 +1218,61 @@ export default function DutySchedule() {
           </div>
         </div>
       )}
+      {/* Edit Room Name Modal */}
+      {editRoomModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
+          <div className="bg-white rounded-2xl shadow-2xl p-6 w-[80%] max-w-[400px] border border-slate-200">
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">Edit Room No</h3>
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-gray-700 mb-2">New Room No</label>
+              <input
+                type="text"
+                value={newRoomNameInput}
+                onChange={(e) => setNewRoomNameInput(e.target.value)}
+                placeholder="e.g., 102"
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <div className="flex gap-3 justify-end">
+              <button
+                type="button"
+                onClick={() => setEditRoomModal(null)}
+                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const { sectionIndex, roomName: oldRoomName } = editRoomModal;
+                  const newName = newRoomNameInput.trim();
+                  if (newName) {
+                    setSections((prev) => {
+                      const updated = JSON.parse(JSON.stringify(prev));
+                      updated[sectionIndex].shifts = updated[sectionIndex].shifts.map((s) => {
+                        if ((s.roomName || "General") === oldRoomName) {
+                          return { ...s, roomName: newName };
+                        }
+                        return s;
+                      });
+                      return updated;
+                    });
+                    // Also update active room if it was this one
+                    if (activeRoomsBySection[sectionIndex] === oldRoomName) {
+                      setActiveRoomsBySection(prev => ({ ...prev, [sectionIndex]: newName }));
+                    }
+                  }
+                  setEditRoomModal(null);
+                }}
+                className="px-4 py-2 text-white rounded-md cursor-pointer"
+                style={{ backgroundColor: "#53B4E4" }}
+              >
+                Update
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
-}
+};
