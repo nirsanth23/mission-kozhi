@@ -78,7 +78,7 @@ export default function PrescriptionDetails() {
                 <MetaItem icon={Hash} label="Patient ID" value={data.pid} />
                 <MetaItem icon={Stethoscope} label="Doctor" value={data.doctorName} />
                 <MetaItem icon={User} label="Age" value={`${data.age} yrs`} />
-                <MetaItem icon={Calendar} label="Prescribed" value={data.date} />
+                <MetaItem icon={Calendar} label="Prescribed" value={data.prescribedDate || data.date} />
               </div>
 
               {/* Medicine Table */}

@@ -45,6 +45,9 @@ function mapHistory(p) {
     doctorName: p.doctorName,
     billedAmount: Number(p.billedAmount ?? 0),
     dispensedAt: p.updatedAt || null,
+    prescribedDate: p.sentToPharmacyAt
+      ? new Date(p.sentToPharmacyAt).toLocaleDateString("en-GB")
+      : "-",
     date: p.updatedAt
         ? new Date(p.updatedAt).toLocaleDateString("en-GB")
         : "-",
@@ -123,14 +126,21 @@ export function PrescriptionProvider({ children }) {
         }),
       });
 
+      const nowIso = new Date().toISOString();
+      const nowDate = new Date(nowIso).toLocaleDateString("en-GB");
+
       const finishedEntry = {
+        dbId: found.dbId,
+        transactionId: found.transactionId,
         pid: found.pid,
         patientName: found.patientName,
         doctorId: found.doctorId,
         doctorName: found.doctorName,
         billedAmount: Number(billedAmount.toFixed(2)),
         age: found.age,
-        date: found.date,
+        dispensedAt: nowIso,
+        prescribedDate: found.date,
+        date: nowDate,
         items: found.items.map((it) => ({ ...it, status: "Finished" })),
       };
 
