@@ -2,7 +2,6 @@ package com.hms.Backend.doctor.service;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
@@ -15,19 +14,18 @@ import com.hms.Backend.doctor.dto.DoctorPrescriptionCreateRequestDto;
 import com.hms.Backend.doctor.dto.DoctorPrescriptionDto;
 import com.hms.Backend.doctor.dto.DoctorPrescriptionItemDto;
 import com.hms.Backend.doctor.dto.DoctorPrescriptionItemRequestDto;
+import com.hms.Backend.doctor.model.DoctorMedicine;
 import com.hms.Backend.doctor.model.DoctorPrescription;
 import com.hms.Backend.doctor.model.DoctorPrescriptionItem;
 import com.hms.Backend.doctor.model.PatientVisit;
 import com.hms.Backend.doctor.repository.DoctorMedicineRepository;
 import com.hms.Backend.doctor.repository.DoctorPrescriptionRepository;
-import com.hms.Backend.pharmacist.model.Medicine;
-import com.hms.Backend.pharmacist.repository.MedicineRepository;
 
 @Service
 @ConditionalOnProperty(name = "doctor.api.enabled", havingValue = "true", matchIfMissing = true)
 public class DoctorPrescriptionService {
 
-    private final MedicineRepository medicineRepository;
+    private final DoctorMedicineRepository doctorMedicineRepository;
     private final DoctorPrescriptionRepository doctorPrescriptionRepository;
     private final PatientVisitService patientVisitService;
 
@@ -35,35 +33,29 @@ public class DoctorPrescriptionService {
         DoctorMedicineRepository doctorMedicineRepository,
         DoctorPrescriptionRepository doctorPrescriptionRepository,
         PatientVisitService patientVisitService
-        MedicineRepository medicineRepository,
-        DoctorPrescriptionRepository doctorPrescriptionRepository
     ) {
-        this.medicineRepository = medicineRepository;
+        this.doctorMedicineRepository = doctorMedicineRepository;
         this.doctorPrescriptionRepository = doctorPrescriptionRepository;
         this.patientVisitService = patientVisitService;
     }
 
     @Transactional
     public List<DoctorMedicineDto> getMedicines(String query) {
-        String normalizedQuery = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        seedMedicinesIfEmpty();
 
-        return medicineRepository.findAll().stream()
-            .filter(medicine -> {
-                if (normalizedQuery.isEmpty()) {
-                    return true;
-                }
+        List<DoctorMedicine> medicines;
+        if (query == null || query.isBlank()) {
+            medicines = doctorMedicineRepository.findByActiveTrueOrderByMedicineCodeAsc();
+        } else {
+            String normalizedQuery = query.trim();
+            medicines = doctorMedicineRepository
+                .findByActiveTrueAndMedicineCodeContainingIgnoreCaseOrActiveTrueAndMedicineNameContainingIgnoreCaseOrderByMedicineCodeAsc(
+                    normalizedQuery,
+                    normalizedQuery
+                );
+        }
 
-                String name = medicine.getName() == null ? "" : medicine.getName().toLowerCase(Locale.ROOT);
-                String code = buildMedicineCode(medicine.getId()).toLowerCase(Locale.ROOT);
-                return name.contains(normalizedQuery) || code.contains(normalizedQuery);
-            })
-            .sorted((left, right) -> {
-                String leftName = left.getName() == null ? "" : left.getName();
-                String rightName = right.getName() == null ? "" : right.getName();
-                return leftName.compareToIgnoreCase(rightName);
-            })
-            .map(this::toMedicineDto)
-            .toList();
+        return medicines.stream().map(this::toMedicineDto).toList();
     }
 
     @Transactional
@@ -189,25 +181,13 @@ public class DoctorPrescriptionService {
         return value.trim();
     }
 
-    private DoctorMedicineDto toMedicineDto(Medicine medicine) {
+    private DoctorMedicineDto toMedicineDto(DoctorMedicine medicine) {
         DoctorMedicineDto dto = new DoctorMedicineDto();
         dto.setId(medicine.getId());
-        dto.setCode(buildMedicineCode(medicine.getId()));
-        dto.setName(medicine.getName());
-        dto.setUnit(resolveUnit(medicine));
+        dto.setCode(medicine.getMedicineCode());
+        dto.setName(medicine.getMedicineName());
+        dto.setUnit(medicine.getUnit());
         return dto;
-    }
-
-    private String buildMedicineCode(Long medicineId) {
-        return medicineId == null ? "MED-NA" : "MED-" + medicineId;
-    }
-
-    private String resolveUnit(Medicine medicine) {
-        if (medicine.getDosageForm() != null && !medicine.getDosageForm().isBlank()) {
-            return medicine.getDosageForm().trim();
-        }
-
-        return "Units";
     }
 
     private DoctorPrescriptionDto toPrescriptionDto(DoctorPrescription prescription) {
@@ -239,4 +219,29 @@ public class DoctorPrescriptionService {
         return dto;
     }
 
+    private void seedMedicinesIfEmpty() {
+        if (doctorMedicineRepository.count() > 0) {
+            return;
+        }
+
+        saveMedicineIfMissing("D19", "Metformin");
+        saveMedicineIfMissing("D21", "Paracetamol");
+        saveMedicineIfMissing("D34", "Amoxicillin");
+        saveMedicineIfMissing("D45", "Losartan");
+        saveMedicineIfMissing("D52", "Atorvastatin");
+        saveMedicineIfMissing("D63", "Omeprazole");
+    }
+
+    private void saveMedicineIfMissing(String code, String name) {
+        if (doctorMedicineRepository.existsByMedicineCodeIgnoreCase(code)) {
+            return;
+        }
+
+        DoctorMedicine medicine = new DoctorMedicine();
+        medicine.setMedicineCode(code);
+        medicine.setMedicineName(name);
+        medicine.setUnit("Tablets");
+        medicine.setActive(true);
+        doctorMedicineRepository.save(medicine);
+    }
 }
