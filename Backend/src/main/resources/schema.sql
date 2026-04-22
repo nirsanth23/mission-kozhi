@@ -12,9 +12,7 @@ ALTER TABLE IF EXISTS public.doctor_lab_requests
     ADD COLUMN IF NOT EXISTS client_request_id VARCHAR(120),
     ADD COLUMN IF NOT EXISTS notes VARCHAR(2000),
     ADD COLUMN IF NOT EXISTS sent_to_lab_at TIMESTAMP,
-    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP,
-    DROP COLUMN IF EXISTS doctor_id,
-    DROP COLUMN IF EXISTS patient_id;
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP;
 
 -- Ensure doctor_lab_request_items has all required columns and no old ones
 ALTER TABLE IF EXISTS public.doctor_lab_request_items
@@ -125,16 +123,6 @@ ON CONFLICT (patient_code) DO UPDATE SET
     date_of_birth = EXCLUDED.date_of_birth,
     admitted_on = EXCLUDED.admitted_on,
     updated_at = EXCLUDED.updated_at;
-
-DROP TABLE IF EXISTS public.doctor_patients;
-
--- Removed obsolete doctor_appointments seeding
-DELETE FROM public.medicine WHERE name = 'Paracetamol';
-
--- Keep infera schema intact for now to avoid startup failures when legacy objects still exist.
--- Drop manually after confirming migration completion.
--- DROP SCHEMA IF EXISTS infera;
-DROP SCHEMA IF EXISTS infera;
 
 -- Migration for admin_service_lab_pricing table to add section_id column
 -- First, ensure the admin_service_lab_pricing_section table exists and has the required columns

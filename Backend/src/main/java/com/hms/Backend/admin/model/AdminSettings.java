@@ -1,6 +1,15 @@
 package com.hms.Backend.admin.model;
 
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "admin_settings")
 public class AdminSettings {
+
+    @Id
+    private Long id = 1L;
 
     private String hospitalName;
     private String supportEmail;
@@ -15,6 +24,14 @@ public class AdminSettings {
         this.supportEmail = supportEmail;
         this.supportPhone = supportPhone;
         this.timezone = timezone;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
     }
 
     public String getHospitalName() {

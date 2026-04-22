@@ -52,7 +52,7 @@ export default function GeneralFee() {
 
   const fetchFees = async () => {
     try {
-      const response = await fetch("http://localhost:8081/api/generalfee");
+      const response = await fetch("/api/generalfee");
       if (response.ok) {
         const data = await response.json();
         // Display newly added rows at the top
@@ -165,7 +165,7 @@ export default function GeneralFee() {
     };
 
     try {
-      const response = await fetch(`http://localhost:8081/api/generalfee/${editingRow.id}`, {
+      const response = await fetch(`/api/generalfee/${editingRow.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updatedRow),
@@ -191,7 +191,7 @@ export default function GeneralFee() {
     if (!ok) return;
 
     try {
-      const response = await fetch(`http://localhost:8081/api/generalfee/${row.invoiceId}`, {
+      const response = await fetch(`/api/generalfee/${row.invoiceId}`, {
         method: "DELETE",
       });
 
@@ -509,3 +509,4 @@ export default function GeneralFee() {
     </div>
   );
 }
+

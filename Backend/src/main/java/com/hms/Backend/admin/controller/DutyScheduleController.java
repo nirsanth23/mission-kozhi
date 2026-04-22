@@ -1,7 +1,6 @@
 package com.hms.Backend.admin.controller;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -40,20 +39,26 @@ public class DutyScheduleController {
     private final AdminDutyScheduleWeekRepository weekRepository;
     private final ObjectMapper objectMapper;
 
-    public DutyScheduleController(AdminDutyScheduleWeekRepository weekRepository, ObjectMapper objectMapper) {
+    public DutyScheduleController(
+            AdminDutyScheduleWeekRepository weekRepository, 
+            ObjectMapper objectMapper) {
         this.weekRepository = weekRepository;
         this.objectMapper = objectMapper;
     }
 
     @GetMapping("/{staffType}")
-    public ResponseEntity<?> getByStaffType(@PathVariable String staffType, @RequestParam(required = false) String weekStart) {
+    public ResponseEntity<?> getByStaffType(
+            @PathVariable String staffType, 
+            @RequestParam(required = false) String weekStart,
+            @RequestParam(required = false) String mainCategory,
+            @RequestParam(required = false) String opdType) {
         String normalizedStaffType = normalizeStaffType(staffType);
         if (normalizedStaffType.isEmpty()) {
             return badRequest("staffType is required");
         }
 
         LocalDate startDate = parseWeekStart(weekStart);
-        Optional<AdminDutyScheduleWeek> weekOpt = weekRepository.findByStaffTypeIgnoreCaseAndWeekStartDate(normalizedStaffType, startDate);
+        Optional<AdminDutyScheduleWeek> weekOpt = weekRepository.findByStaffTypeIgnoreCaseAndWeekStartDateAndMainCategoryAndOpdType(normalizedStaffType, startDate, mainCategory, opdType);
         if (weekOpt.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "No schedule found for this week"));
         }
@@ -65,6 +70,8 @@ public class DutyScheduleController {
     public ResponseEntity<?> upsertByStaffType(
         @PathVariable String staffType,
         @RequestParam(required = false) String weekStart,
+        @RequestParam(required = false) String mainCategory,
+        @RequestParam(required = false) String opdType,
         @RequestBody JsonNode sections
     ) {
         String normalizedStaffType = normalizeStaffType(staffType);
@@ -79,12 +86,14 @@ public class DutyScheduleController {
         LocalDate startDate = parseWeekStart(weekStart);
 
         AdminDutyScheduleWeek week = weekRepository
-            .findByStaffTypeIgnoreCaseAndWeekStartDate(normalizedStaffType, startDate)
+            .findByStaffTypeIgnoreCaseAndWeekStartDateAndMainCategoryAndOpdType(normalizedStaffType, startDate, mainCategory, opdType)
             .orElseGet(() -> {
                 AdminDutyScheduleWeek newWeek = new AdminDutyScheduleWeek();
                 newWeek.setStaffType(normalizedStaffType);
                 newWeek.setWeekStartDate(startDate);
                 newWeek.setWeekEndDate(startDate.plusDays(6));
+                newWeek.setMainCategory(mainCategory);
+                newWeek.setOpdType(opdType);
                 return newWeek;
             });
 
@@ -97,7 +106,9 @@ public class DutyScheduleController {
     @PostMapping("/seed-defaults/{staffType}")
     public ResponseEntity<?> seedDefaults(
         @PathVariable String staffType,
-        @RequestParam(required = false) String weekStart
+        @RequestParam(required = false) String weekStart,
+        @RequestParam(required = false) String mainCategory,
+        @RequestParam(required = false) String opdType
     ) {
         String normalizedStaffType = normalizeStaffType(staffType);
         if (normalizedStaffType.isEmpty()) {
@@ -106,7 +117,7 @@ public class DutyScheduleController {
 
         LocalDate startDate = parseWeekStart(weekStart);
 
-        Optional<AdminDutyScheduleWeek> weekOpt = weekRepository.findByStaffTypeIgnoreCaseAndWeekStartDate(normalizedStaffType, startDate);
+        Optional<AdminDutyScheduleWeek> weekOpt = weekRepository.findByStaffTypeIgnoreCaseAndWeekStartDateAndMainCategoryAndOpdType(normalizedStaffType, startDate, mainCategory, opdType);
         
         if (weekOpt.isPresent() && !weekOpt.get().getUnits().isEmpty()) {
             return buildScheduleResponse(weekOpt.get(), weekStart);
@@ -117,14 +128,59 @@ public class DutyScheduleController {
             newWeek.setStaffType(normalizedStaffType);
             newWeek.setWeekStartDate(startDate);
             newWeek.setWeekEndDate(startDate.plusDays(6));
+            newWeek.setMainCategory(mainCategory);
+            newWeek.setOpdType(opdType);
             return newWeek;
         });
 
-        JsonNode seededSections = objectMapper.valueToTree(defaultSectionsForStaff(normalizedStaffType));
+        // Try to find ANY existing week to copy structure from
+        List<AdminDutyScheduleWeek> existingWeeks = weekRepository.findByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(normalizedStaffType, mainCategory, opdType);
+        if (!existingWeeks.isEmpty()) {
+            // Sort by week start date descending to get the most recent structure
+            AdminDutyScheduleWeek sourceWeek = existingWeeks.stream()
+                .filter(w -> !w.getUnits().isEmpty())
+                .sorted((w1, w2) -> w2.getWeekStartDate().compareTo(w1.getWeekStartDate()))
+                .findFirst()
+                .orElse(null);
+
+            if (sourceWeek != null) {
+                copyStructure(sourceWeek, week);
+                AdminDutyScheduleWeek saved = weekRepository.save(week);
+                return buildScheduleResponse(saved, weekStart);
+            }
+        }
+
+        // Fallback to hardcoded defaults if no source week found
+        JsonNode seededSections = objectMapper.valueToTree(defaultSectionsForStaff(normalizedStaffType, mainCategory, opdType));
         updateWeekEntitiesFromJson(week, (ArrayNode) seededSections);
 
         AdminDutyScheduleWeek saved = weekRepository.save(week);
         return buildScheduleResponse(saved, weekStart);
+    }
+
+    private void copyStructure(AdminDutyScheduleWeek source, AdminDutyScheduleWeek target) {
+        target.getUnits().clear();
+        for (AdminDutyScheduleUnit sourceUnit : source.getUnits()) {
+            AdminDutyScheduleUnit targetUnit = new AdminDutyScheduleUnit();
+            targetUnit.setScheduleWeek(target);
+            targetUnit.setUnitName(sourceUnit.getUnitName());
+            targetUnit.setBadge(sourceUnit.getBadge());
+            targetUnit.setDotColor(sourceUnit.getDotColor());
+            targetUnit.setDisplayOrder(sourceUnit.getDisplayOrder());
+            
+            for (AdminDutyScheduleShift sourceShift : sourceUnit.getShifts()) {
+                AdminDutyScheduleShift targetShift = new AdminDutyScheduleShift();
+                targetShift.setUnit(targetUnit);
+                targetShift.setShiftLabel(sourceShift.getShiftLabel());
+                targetShift.setRoomName(sourceShift.getRoomName());
+                targetShift.setStartTime(sourceShift.getStartTime());
+                targetShift.setEndTime(sourceShift.getEndTime());
+                targetShift.setDisplayOrder(sourceShift.getDisplayOrder());
+                // We DON'T copy assignments
+                targetUnit.getShifts().add(targetShift);
+            }
+            target.getUnits().add(targetUnit);
+        }
     }
 
     @GetMapping
@@ -142,14 +198,200 @@ public class DutyScheduleController {
     }
 
     @DeleteMapping("/{staffType}")
-    public ResponseEntity<?> deleteByStaffType(@PathVariable String staffType) {
+    public ResponseEntity<?> deleteByStaffType(
+            @PathVariable String staffType,
+            @RequestParam(required = false) String mainCategory,
+            @RequestParam(required = false) String opdType) {
         String normalizedStaffType = normalizeStaffType(staffType);
         if (normalizedStaffType.isEmpty()) {
             return badRequest("staffType is required");
         }
         
-        weekRepository.deleteByStaffTypeIgnoreCase(normalizedStaffType);
+        weekRepository.deleteByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(normalizedStaffType, mainCategory, opdType);
         return ResponseEntity.noContent().build();
+    }
+    @DeleteMapping("/{staffType}/sections")
+    public ResponseEntity<?> deleteSectionAcrossWeeks(
+            @PathVariable String staffType,
+            @RequestParam(required = false) String mainCategory,
+            @RequestParam(required = false) String opdType,
+            @RequestParam String sectionTitle) {
+        String normalizedStaffType = normalizeStaffType(staffType);
+        List<AdminDutyScheduleWeek> allWeeks = weekRepository.findByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(normalizedStaffType, mainCategory, opdType);
+        for (AdminDutyScheduleWeek week : allWeeks) {
+            week.getUnits().removeIf(u -> u.getUnitName().equals(sectionTitle));
+            weekRepository.save(week);
+        }
+        return ResponseEntity.ok(Map.of("message", "Section deleted from all weeks"));
+    }
+
+    @PostMapping("/{staffType}/sections")
+    public ResponseEntity<?> addSectionAcrossWeeks(
+            @PathVariable String staffType,
+            @RequestParam(required = false) String mainCategory,
+            @RequestParam(required = false) String opdType,
+            @RequestBody JsonNode sectionData) {
+        String normalizedStaffType = normalizeStaffType(staffType);
+        String title = sectionData.get("title").asText();
+        
+        List<AdminDutyScheduleWeek> allWeeks = weekRepository.findByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(normalizedStaffType, mainCategory, opdType);
+        for (AdminDutyScheduleWeek week : allWeeks) {
+            AdminDutyScheduleUnit unit = new AdminDutyScheduleUnit();
+            unit.setScheduleWeek(week);
+            unit.setUnitName(title);
+            unit.setBadge(sectionData.has("badge") ? sectionData.get("badge").asText() : "Draft Mode");
+            unit.setDotColor(sectionData.has("dotColor") ? sectionData.get("dotColor").asText() : "bg-amber-400");
+            week.getUnits().add(unit);
+            weekRepository.save(week);
+        }
+        return ResponseEntity.ok(Map.of("message", "Section added to all weeks"));
+    }
+
+    @PutMapping("/{staffType}/sections/rename")
+    public ResponseEntity<?> updateSectionTitleAcrossWeeks(
+            @PathVariable String staffType,
+            @RequestParam(required = false) String mainCategory,
+            @RequestParam(required = false) String opdType,
+            @RequestParam String oldTitle,
+            @RequestParam String newTitle) {
+        String normalizedStaffType = normalizeStaffType(staffType);
+        List<AdminDutyScheduleWeek> allWeeks = weekRepository.findByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(normalizedStaffType, mainCategory, opdType);
+        for (AdminDutyScheduleWeek week : allWeeks) {
+            for (AdminDutyScheduleUnit unit : week.getUnits()) {
+                if (unit.getUnitName().equals(oldTitle)) {
+                    unit.setUnitName(newTitle);
+                }
+            }
+            weekRepository.save(week);
+        }
+        return ResponseEntity.ok(Map.of("message", "Section renamed across all weeks"));
+    }
+
+    @PostMapping("/{staffType}/shifts")
+    public ResponseEntity<?> addShiftAcrossWeeks(
+            @PathVariable String staffType,
+            @RequestParam(required = false) String mainCategory,
+            @RequestParam(required = false) String opdType,
+            @RequestParam String sectionTitle,
+            @RequestBody JsonNode shiftData) {
+        String normalizedStaffType = normalizeStaffType(staffType);
+        List<AdminDutyScheduleWeek> allWeeks = weekRepository.findByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(normalizedStaffType, mainCategory, opdType);
+        for (AdminDutyScheduleWeek week : allWeeks) {
+            for (AdminDutyScheduleUnit unit : week.getUnits()) {
+                if (unit.getUnitName().equals(sectionTitle)) {
+                    AdminDutyScheduleShift shift = new AdminDutyScheduleShift();
+                    shift.setUnit(unit);
+                    shift.setShiftLabel(shiftData.get("label").asText());
+                    shift.setRoomName(shiftData.has("roomName") ? shiftData.get("roomName").asText() : "");
+                    String time = shiftData.get("time").asText();
+                    String[] times = time.split(" - ");
+                    shift.setStartTime(times.length > 0 ? times[0] : "");
+                    shift.setEndTime(times.length > 1 ? times[1] : "");
+                    unit.getShifts().add(shift);
+                }
+            }
+            weekRepository.save(week);
+        }
+        return ResponseEntity.ok(Map.of("message", "Shift added to all weeks"));
+    }
+
+    @DeleteMapping("/{staffType}/shifts")
+    public ResponseEntity<?> deleteShiftAcrossWeeks(
+            @PathVariable String staffType,
+            @RequestParam(required = false) String mainCategory,
+            @RequestParam(required = false) String opdType,
+            @RequestParam String sectionTitle,
+            @RequestParam String label,
+            @RequestParam String time) {
+        String normalizedStaffType = normalizeStaffType(staffType);
+        List<AdminDutyScheduleWeek> allWeeks = weekRepository.findByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(normalizedStaffType, mainCategory, opdType);
+        for (AdminDutyScheduleWeek week : allWeeks) {
+            for (AdminDutyScheduleUnit unit : week.getUnits()) {
+                if (unit.getUnitName().equals(sectionTitle)) {
+                    unit.getShifts().removeIf(s -> s.getShiftLabel().equals(label) && (s.getStartTime() + " - " + s.getEndTime()).equals(time));
+                }
+            }
+            weekRepository.save(week);
+        }
+        return ResponseEntity.ok(Map.of("message", "Shift deleted from all weeks"));
+    }
+
+    @PutMapping("/{staffType}/shifts")
+    public ResponseEntity<?> updateShiftAcrossWeeks(
+            @PathVariable String staffType,
+            @RequestParam(required = false) String mainCategory,
+            @RequestParam(required = false) String opdType,
+            @RequestParam String sectionTitle,
+            @RequestParam String oldLabel,
+            @RequestParam String oldTime,
+            @RequestBody JsonNode shiftData) {
+        String normalizedStaffType = normalizeStaffType(staffType);
+        List<AdminDutyScheduleWeek> allWeeks = weekRepository.findByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(normalizedStaffType, mainCategory, opdType);
+        for (AdminDutyScheduleWeek week : allWeeks) {
+            for (AdminDutyScheduleUnit unit : week.getUnits()) {
+                if (unit.getUnitName().equals(sectionTitle)) {
+                    for (AdminDutyScheduleShift shift : unit.getShifts()) {
+                        String currentLabel = shift.getShiftLabel();
+                        String currentTime = shift.getStartTime() + " - " + shift.getEndTime();
+                        if (currentLabel.equals(oldLabel) && currentTime.equals(oldTime)) {
+                            shift.setShiftLabel(shiftData.get("label").asText());
+                            shift.setRoomName(shiftData.has("roomName") ? shiftData.get("roomName").asText() : "");
+                            String time = shiftData.get("time").asText();
+                            String[] times = time.split(" - ");
+                            shift.setStartTime(times.length > 0 ? times[0] : "");
+                            shift.setEndTime(times.length > 1 ? times[1] : "");
+                        }
+                    }
+                }
+            }
+            weekRepository.save(week);
+        }
+        return ResponseEntity.ok(Map.of("message", "Shift updated across all weeks"));
+    }
+
+    @DeleteMapping("/{staffType}/rooms")
+    public ResponseEntity<?> deleteRoomAcrossWeeks(
+            @PathVariable String staffType,
+            @RequestParam(required = false) String mainCategory,
+            @RequestParam(required = false) String opdType,
+            @RequestParam String sectionTitle,
+            @RequestParam String roomName) {
+        String normalizedStaffType = normalizeStaffType(staffType);
+        List<AdminDutyScheduleWeek> allWeeks = weekRepository.findByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(normalizedStaffType, mainCategory, opdType);
+        for (AdminDutyScheduleWeek week : allWeeks) {
+            for (AdminDutyScheduleUnit unit : week.getUnits()) {
+                if (unit.getUnitName().equals(sectionTitle)) {
+                    unit.getShifts().removeIf(s -> s.getRoomName() != null && s.getRoomName().equals(roomName));
+                }
+            }
+            weekRepository.save(week);
+        }
+        return ResponseEntity.ok(Map.of("message", "Room deleted from all weeks"));
+    }
+
+    @PutMapping("/{staffType}/rooms")
+    public ResponseEntity<?> editRoomAcrossWeeks(
+            @PathVariable String staffType,
+            @RequestParam(required = false) String mainCategory,
+            @RequestParam(required = false) String opdType,
+            @RequestParam String sectionTitle,
+            @RequestParam String oldRoomName,
+            @RequestParam String newRoomName) {
+        String normalizedStaffType = normalizeStaffType(staffType);
+        List<AdminDutyScheduleWeek> allWeeks = weekRepository.findByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(normalizedStaffType, mainCategory, opdType);
+        for (AdminDutyScheduleWeek week : allWeeks) {
+            for (AdminDutyScheduleUnit unit : week.getUnits()) {
+                if (unit.getUnitName().equals(sectionTitle)) {
+                    for (AdminDutyScheduleShift shift : unit.getShifts()) {
+                        if (shift.getRoomName() != null && shift.getRoomName().equals(oldRoomName)) {
+                            shift.setRoomName(newRoomName);
+                        }
+                    }
+                }
+            }
+            weekRepository.save(week);
+        }
+        return ResponseEntity.ok(Map.of("message", "Room renamed across all weeks"));
     }
 
     private void updateWeekEntitiesFromJson(AdminDutyScheduleWeek week, ArrayNode sections) {
@@ -177,6 +419,7 @@ public class DutyScheduleController {
                     AdminDutyScheduleShift shift = new AdminDutyScheduleShift();
                     shift.setUnit(unit);
                     shift.setShiftLabel(shiftNode.path("label").asText(""));
+                    shift.setRoomName(shiftNode.path("roomName").asText(""));
                     shift.setStartTime(startTime);
                     shift.setEndTime(endTime);
                     shift.setDisplayOrder(j);
@@ -232,6 +475,7 @@ public class DutyScheduleController {
             for (AdminDutyScheduleShift shift : unit.getShifts()) {
                 Map<String, Object> shiftMap = new LinkedHashMap<>();
                 shiftMap.put("label", shift.getShiftLabel());
+                shiftMap.put("roomName", shift.getRoomName() != null ? shift.getRoomName() : "");
                 
                 String timeStr = shift.getStartTime();
                 if (shift.getEndTime() != null && !shift.getEndTime().isEmpty()) {
@@ -242,7 +486,7 @@ public class DutyScheduleController {
                 List<List<String>> staffByDay = emptyStaffByDay();
                 for (AdminDutyShiftAssignment assignment : shift.getAssignments()) {
                     long dayIndex = ChronoUnit.DAYS.between(week.getWeekStartDate(), assignment.getDutyDate());
-                    if (dayIndex >= 0 && dayIndex < 6) {
+                    if (dayIndex >= 0 && dayIndex < 7) {
                         staffByDay.get((int) dayIndex).add(assignment.getStaffId());
                     }
                 }
@@ -275,7 +519,11 @@ public class DutyScheduleController {
         }
     }
 
-    private List<Map<String, Object>> defaultSectionsForStaff(String staffType) {
+    private List<Map<String, Object>> defaultSectionsForStaff(String staffType, String mainCategory, String opdType) {
+        if ("Nurses".equalsIgnoreCase(staffType)) {
+            // For Nurses, we start with an empty list to allow specific sections per category
+            return new ArrayList<>();
+        }
         if ("Receptionists".equalsIgnoreCase(staffType)) {
             return Arrays.asList(
                 section(
@@ -337,47 +585,14 @@ public class DutyScheduleController {
             section(
                 "Outpatient Department (OPD)",
                 Arrays.asList(
-                    shift(
-                        "Morning Shift",
-                        "07:00 AM - 03:00 PM",
-                        staffByDay(
-                            listOf("N14", "N15", "N05"),
-                            listOf("N07", "N09"),
-                            listOf("N03", "N54"),
-                            listOf("N11", "N54"),
-                            listOf("N12", "N11", "N07"),
-                            listOf("N20")
-                        )
-                    ),
-                    shift(
-                        "Evening Shift",
-                        "03:00 PM - 11:00 PM",
-                        staffByDay(
-                            listOf("N54"),
-                            listOf("N05", "N15"),
-                            listOf("N18", "N15"),
-                            listOf("N07", "N15"),
-                            listOf("N20", "N14", "N03"),
-                            listOf("N15")
-                        )
-                    )
+                    shift("Morning Shift", "07:00 AM - 03:00 PM", emptyStaffByDay()),
+                    shift("Evening Shift", "03:00 PM - 11:00 PM", emptyStaffByDay())
                 )
             ),
             section(
                 "Intensive Care (Ward 1)",
                 Arrays.asList(
-                    shift(
-                        "Night Shift",
-                        "11:00 PM - 07:00 AM",
-                        staffByDay(
-                            listOf("N11", "N20"),
-                            listOf("N18"),
-                            listOf("N14"),
-                            listOf("N07", "N12"),
-                            listOf("N19"),
-                            listOf("N12", "N07")
-                        )
-                    )
+                    shift("Night Shift", "11:00 PM - 07:00 AM", emptyStaffByDay())
                 )
             ),
             section(
@@ -406,25 +621,11 @@ public class DutyScheduleController {
 
     private List<List<String>> emptyStaffByDay() {
         List<List<String>> days = new ArrayList<>();
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 7; i++) {
             days.add(new ArrayList<>());
         }
         return days;
     }
 
-    private List<List<String>> staffByDay(
-        List<String> monday,
-        List<String> tuesday,
-        List<String> wednesday,
-        List<String> thursday,
-        List<String> friday,
-        List<String> saturday
-    ) {
-        return new ArrayList<>(Arrays.asList(monday, tuesday, wednesday, thursday, friday, saturday));
-    }
-
-    private List<String> listOf(String... staffIds) {
-        return new ArrayList<>(Arrays.asList(staffIds));
-    }
 }
 
