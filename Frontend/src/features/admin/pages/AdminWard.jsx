@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Search, Plus, BedDouble, Lock, Bookmark, X, Trash2 } from "lucide-react";
-import { getAllBeds, getAllWards, createWard, createBed, updateBed, deleteBed } from "../../../services/adminService";
+import { getAllBeds, getAllWards, createWard, createBed, updateBed, deleteBed, assignBed, getAllDoctors, getAllInpatients } from "../../../services/adminService";
 
 const wardCategories = [
   "General Ward",
@@ -28,6 +28,10 @@ const AdminWard = () => {
   const [newBedForm, setNewBedForm] = useState({ bedNumber: "" });
   const [currentPage, setCurrentPage] = useState(1);
   const bedsPerPage = 12;
+  const [doctors, setDoctors] = useState([]);
+  const [inpatients, setInpatients] = useState([]);
+  const [assignForm, setAssignForm] = useState({ patientId: "", doctorId: "" });
+  const [isAssigning, setIsAssigning] = useState(false);
 
   const fetchWards = async () => {
     try {
@@ -56,10 +60,20 @@ const AdminWard = () => {
     }
   };
 
+  const loadMetadata = async () => {
+    try {
+      const [docRes, inpatRes] = await Promise.all([getAllDoctors(), getAllInpatients()]);
+      setDoctors(docRes.data || []);
+      setInpatients(inpatRes.data || []);
+    } catch (e) {
+      console.log("Failed to load doctors/inpatients");
+    }
+  };
+
   useEffect(() => {
     const loadData = async () => {
       setLoading(true);
-      await Promise.all([fetchWards(), fetchBeds()]);
+      await Promise.all([fetchWards(), fetchBeds(), loadMetadata()]);
       setLoading(false);
     };
     loadData();
@@ -174,7 +188,7 @@ const AdminWard = () => {
   };
 
   const handleDeleteBed = async (bed) => {
-    if (!window.confirm(`Delete Bed ${bed.bedNumber} from ${bed.wardUnit}?`)) return;
+    if (!window.confirm(`Delete Room ${bed.bedNumber} from ${bed.wardUnit}?`)) return;
     if (usingApi) {
       try {
         await deleteBed(bed.id);
@@ -186,6 +200,30 @@ const AdminWard = () => {
       setBeds(beds.filter((b) => b.id !== bed.id));
     }
     setShowBedDetailModal(null);
+  };
+
+  const handleAssignSubmit = async (e) => {
+    e.preventDefault();
+    if (!assignForm.patientId || !assignForm.doctorId) return alert("Select both patient and doctor");
+    
+    const patient = inpatients.find(p => String(p.id) === String(assignForm.patientId) || p.patientId === assignForm.patientId);
+    const doctor = doctors.find(d => String(d.id) === String(assignForm.doctorId));
+    
+    const payload = {
+      patientName: patient?.patientName || "Unknown Patient",
+      doctorId: doctor?.doctorId || String(doctor?.id),
+      doctorName: doctor?.name || "Unknown Doctor"
+    };
+
+    try {
+      await assignBed(showBedDetailModal.id, payload);
+      await fetchBeds();
+      setIsAssigning(false);
+      setShowBedDetailModal(null);
+      setAssignForm({ patientId: "", doctorId: "" });
+    } catch (err) {
+      alert("Failed to assign room");
+    }
   };
 
   if (loading) {
@@ -203,7 +241,7 @@ const AdminWard = () => {
           <div className="flex items-center justify-between gap-2 mb-3">
             <div>
               <h2 className="text-[18px] font-semibold text-gray-900">Ward Units</h2>
-              <p className="text-[13px] text-gray-500">Use wards to organize bed allocation and hospital workflows.</p>
+              <p className="text-[13px] text-gray-500">Use wards to organize room allocation and hospital workflows.</p>
             </div>
             <button
               onClick={() => setShowAddWardModal(true)}
@@ -217,7 +255,7 @@ const AdminWard = () => {
               type="text"
               value={searchTerm}
               onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
-              placeholder="Search wards or beds..."
+              placeholder="Search wards or rooms..."
               className="w-full rounded-[12px] border border-gray-300 px-4 py-2.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#4FC3F7]"
             />
           </div>
@@ -239,7 +277,7 @@ const AdminWard = () => {
                   <div className="text-[15px] font-semibold text-gray-900">{ward.name}</div>
                   <div className="mt-1 text-[12px] text-gray-500">{ward.category}</div>
                   <div className="mt-3 flex flex-wrap gap-2 text-[12px] text-gray-600">
-                    <span>{wardBeds.length}/{ward.capacity || 0} beds</span>
+                    <span>{wardBeds.length}/{ward.capacity || 0} rooms</span>
                     <span>Occupied {occupied}</span>
                     <span>Reserved {reserved}</span>
                   </div>
@@ -248,7 +286,7 @@ const AdminWard = () => {
             })}
             {wards.length === 0 && (
               <div className="rounded-3xl border border-dashed border-gray-200 bg-[#F8FAFC] p-4 text-[14px] text-gray-500">
-                No wards created yet. Add a ward, then allocate beds to it.
+                No wards created yet. Add a ward, then allocate rooms to it.
               </div>
             )}
           </div>
@@ -260,7 +298,7 @@ const AdminWard = () => {
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between mb-6">
             <div>
               <h1 className="text-[24px] font-bold text-gray-900">Ward Management</h1>
-              <p className="text-[14px] text-gray-500">Manage ward structure, bed allocation, and hospital ward categories from one admin panel.</p>
+              <p className="text-[14px] text-gray-500">Manage ward structure, room allocation, and hospital ward categories from one admin panel.</p>
             </div>
             <button
               onClick={() => {
@@ -271,13 +309,13 @@ const AdminWard = () => {
               disabled={!selectedWard}
               className="rounded-[10px] bg-[#4FC3F7] px-4 py-2.5 text-[14px] font-medium text-white hover:bg-[#39B0E6] disabled:opacity-40"
             >
-              Allocate Bed
+              Allocate Room
             </button>
           </div>
 
           {!selectedWard ? (
             <div className="flex min-h-[320px] items-center justify-center rounded-3xl border border-dashed border-gray-200 bg-[#FAFCFF] text-[14px] text-gray-500">
-              Select a ward to manage beds and capacity.
+              Select a ward to manage rooms and capacity.
             </div>
           ) : (
             <>
@@ -302,15 +340,15 @@ const AdminWard = () => {
 
               <div className="mb-6 grid gap-4 md:grid-cols-3">
                 <div className="rounded-3xl border border-gray-100 bg-white p-4">
-                  <p className="text-[12px] uppercase tracking-[0.16em] text-gray-500">Occupied Beds</p>
+                  <p className="text-[12px] uppercase tracking-[0.16em] text-gray-500">Occupied Rooms</p>
                   <p className="mt-3 text-[22px] font-semibold text-gray-900">{stats.occupied}</p>
                 </div>
                 <div className="rounded-3xl border border-gray-100 bg-white p-4">
-                  <p className="text-[12px] uppercase tracking-[0.16em] text-gray-500">Reserved Beds</p>
+                  <p className="text-[12px] uppercase tracking-[0.16em] text-gray-500">Reserved Rooms</p>
                   <p className="mt-3 text-[22px] font-semibold text-gray-900">{stats.reserved}</p>
                 </div>
                 <div className="rounded-3xl border border-gray-100 bg-white p-4">
-                  <p className="text-[12px] uppercase tracking-[0.16em] text-gray-500">Untidy Beds</p>
+                  <p className="text-[12px] uppercase tracking-[0.16em] text-gray-500">Untidy Rooms</p>
                   <p className="mt-3 text-[22px] font-semibold text-gray-900">{stats.untidy}</p>
                 </div>
               </div>
@@ -324,7 +362,7 @@ const AdminWard = () => {
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div>
-                        <p className="text-[15px] font-semibold text-gray-900">Bed {bed.bedNumber}</p>
+                        <p className="text-[15px] font-semibold text-gray-900">Room {bed.bedNumber}</p>
                         <p className="text-[12px] text-gray-500">{bed.status}</p>
                       </div>
                       {getStatusIcon(bed.status)}
@@ -434,7 +472,7 @@ const AdminWard = () => {
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
           <div className="bg-white rounded-xl w-full max-w-lg p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-5">
-              <h3 className="text-[18px] font-semibold text-gray-900">Add Bed to {selectedWard.name}</h3>
+              <h3 className="text-[18px] font-semibold text-gray-900">Add Room to {selectedWard.name}</h3>
               <button onClick={() => setShowAddBedModal(false)} className="text-gray-400 hover:text-gray-600"><X size={20} /></button>
             </div>
             <form onSubmit={handleAllocateBed} className="grid gap-4">
@@ -443,7 +481,7 @@ const AdminWard = () => {
                 <input type="text" value={selectedWard.name} disabled className="w-full rounded-[12px] border border-gray-300 px-4 py-2.5 text-[14px] bg-gray-50" />
               </div>
               <div>
-                <label className="block text-[14px] font-medium text-gray-700 mb-1">Bed Number</label>
+                <label className="block text-[14px] font-medium text-gray-700 mb-1">Room Number</label>
                 <input
                   type="number"
                   value={newBedForm.bedNumber}
@@ -455,7 +493,7 @@ const AdminWard = () => {
               </div>
               <div className="flex gap-3 pt-2">
                 <button type="button" onClick={() => setShowAddBedModal(false)} className="flex-1 rounded-[10px] border border-gray-300 px-4 py-2.5 text-[14px] font-medium text-gray-700 hover:bg-gray-50">Cancel</button>
-                <button type="submit" className="flex-1 rounded-[10px] bg-[#4FC3F7] px-4 py-2.5 text-[14px] font-medium text-white hover:bg-[#39B0E6]">Allocate Bed</button>
+                <button type="submit" className="flex-1 rounded-[10px] bg-[#4FC3F7] px-4 py-2.5 text-[14px] font-medium text-white hover:bg-[#39B0E6]">Allocate Room</button>
               </div>
             </form>
           </div>
@@ -466,7 +504,7 @@ const AdminWard = () => {
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
           <div className="bg-white rounded-xl w-full max-w-sm p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-5">
-              <h3 className="text-[18px] font-semibold text-gray-900">Bed {showBedDetailModal.bedNumber}</h3>
+              <h3 className="text-[18px] font-semibold text-gray-900">Room {showBedDetailModal.bedNumber}</h3>
               <button onClick={() => setShowBedDetailModal(null)} className="text-gray-400 hover:text-gray-600"><X size={20} /></button>
             </div>
             <div className="space-y-3 text-[14px] mb-5">
@@ -483,24 +521,64 @@ const AdminWard = () => {
                 <span className="font-medium text-gray-900">{showBedDetailModal.wardUnit}</span>
               </div>
             </div>
-            <p className="text-[12px] text-gray-500 mb-2">Update bed status</p>
-            <div className="flex flex-wrap gap-2 mb-5">
-              {["Available", "Occupied", "Reserved", "Untidy"].map((status) => (
-                <button
-                  key={status}
-                  disabled={status === showBedDetailModal.status}
-                  onClick={() => handleChangeStatus(showBedDetailModal, status)}
-                  className={`px-3 py-1.5 rounded-full text-[12px] font-medium transition-colors ${status === showBedDetailModal.status ? "bg-gray-200 text-gray-400 cursor-not-allowed" : status === "Available" ? "bg-[#E0F7FA] text-[#4FC3F7] hover:bg-[#B2EBF2]" : status === "Occupied" ? "bg-[#F1F5F9] text-[#64748B] hover:bg-[#E2E8F0]" : status === "Reserved" ? "bg-[#FFF3E0] text-[#FFA726] hover:bg-[#FFE0B2]" : "bg-[#F3E5F5] text-[#AB47BC] hover:bg-[#E1BEE7]"}`}
-                >
-                  {status}
-                </button>
-              ))}
-            </div>
+            <p className="text-[12px] text-gray-500 mb-2">Update room status</p>
+            {isAssigning ? (
+              <form onSubmit={handleAssignSubmit} className="mb-5 p-4 border border-[#E0F7FA] bg-[#F3FDFF] rounded-xl">
+                <h4 className="text-[13px] font-semibold text-gray-800 mb-3">Assign Patient & Doctor</h4>
+                <div className="mb-3">
+                  <label className="block text-[12px] font-medium text-gray-600 mb-1">Select Patient</label>
+                  <select 
+                    required
+                    value={assignForm.patientId} 
+                    onChange={e => setAssignForm({...assignForm, patientId: e.target.value})}
+                    className="w-full text-[13px] p-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#4FC3F7] focus:outline-none bg-white"
+                  >
+                    <option value="">-- Select Patient --</option>
+                    {inpatients.map(p => <option key={p.id} value={p.patientId || p.id}>{p.patientName} ({p.patientId || `ID:${p.id}`})</option>)}
+                  </select>
+                </div>
+                <div className="mb-3">
+                  <label className="block text-[12px] font-medium text-gray-600 mb-1">Select Doctor</label>
+                  <select 
+                    required
+                    value={assignForm.doctorId} 
+                    onChange={e => setAssignForm({...assignForm, doctorId: e.target.value})}
+                    className="w-full text-[13px] p-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#4FC3F7] focus:outline-none bg-white"
+                  >
+                    <option value="">-- Select Doctor --</option>
+                    {doctors.map(d => <option key={d.id} value={d.id}>Dr. {d.name} ({d.specialization})</option>)}
+                  </select>
+                </div>
+                <div className="flex gap-2 mt-4">
+                  <button type="button" onClick={() => setIsAssigning(false)} className="flex-1 text-[12px] py-2 border border-gray-200 bg-white rounded-lg text-gray-700 font-medium hover:bg-gray-50 transition-colors">Cancel</button>
+                  <button type="submit" className="flex-1 text-[12px] py-2 bg-[#4FC3F7] text-white rounded-lg font-medium hover:bg-[#39B0E6] transition-colors">Assign Patient</button>
+                </div>
+              </form>
+            ) : (
+              <div className="flex flex-wrap gap-2 mb-5">
+                {["Available", "Occupied", "Reserved", "Untidy"].map((status) => (
+                  <button
+                    key={status}
+                    disabled={status === showBedDetailModal.status}
+                    onClick={() => {
+                      if (status === "Occupied" && showBedDetailModal.status === "Available") {
+                        setIsAssigning(true);
+                      } else {
+                        handleChangeStatus(showBedDetailModal, status);
+                      }
+                    }}
+                    className={`px-3 py-1.5 rounded-full text-[12px] font-medium transition-colors ${status === showBedDetailModal.status ? "bg-gray-200 text-gray-400 cursor-not-allowed" : status === "Available" ? "bg-[#E0F7FA] text-[#4FC3F7] hover:bg-[#B2EBF2]" : status === "Occupied" ? "bg-[#F1F5F9] text-[#64748B] hover:bg-[#E2E8F0]" : status === "Reserved" ? "bg-[#FFF3E0] text-[#FFA726] hover:bg-[#FFE0B2]" : "bg-[#F3E5F5] text-[#AB47BC] hover:bg-[#E1BEE7]"}`}
+                  >
+                    {status}
+                  </button>
+                ))}
+              </div>
+            )}
             <button
               onClick={() => handleDeleteBed(showBedDetailModal)}
               className="w-full rounded-[10px] border border-red-300 px-4 py-2.5 text-[14px] font-medium text-red-600 hover:bg-red-50"
             >
-              <Trash2 size={14} /> Delete Bed
+              <Trash2 size={14} /> Delete Room
             </button>
           </div>
         </div>

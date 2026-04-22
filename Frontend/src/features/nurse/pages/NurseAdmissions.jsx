@@ -72,7 +72,7 @@ export default function NurseAdmissions() {
       return alert("Patient ID and Name are required!");
     }
     if (!form.ward || !form.bed) {
-      return alert("Please select Ward and Bed!");
+      return alert("Please select Ward and Room!");
     }
 
     try {
@@ -155,9 +155,9 @@ export default function NurseAdmissions() {
                   {wardOptions.map(w => <option key={w} value={w}>{w}</option>)}
                 </Select>
               </Field>
-              <Field label="Bed (Available)">
+              <Field label="Room (Available)">
                 <Select value={form.bed} onChange={(e) => update("bed", e.target.value)} disabled={!form.ward}>
-                  <option value="">Select Bed</option>
+                  <option value="">Select Room</option>
                   {availableBedsForWard.map(b => <option key={b} value={b}>{b}</option>)}
                 </Select>
               </Field>
@@ -209,7 +209,7 @@ export default function NurseAdmissions() {
             <div>Patient ID</div>
             <div>Name</div>
             <div>Ward</div>
-            <div>Bed</div>
+            <div>Room</div>
             <div>Date</div>
             <div className="text-center">Status</div>
           </div>

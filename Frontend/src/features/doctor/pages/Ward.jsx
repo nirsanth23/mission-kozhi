@@ -49,7 +49,7 @@ const Ward = () => {
                 <th className="py-4 px-6 rounded-l-xl whitespace-nowrap">Patient ID</th>
                 <th className="py-4 px-6 whitespace-nowrap">Patient Name</th>
                 <th className="py-4 px-6 whitespace-nowrap">Ward</th>
-                <th className="py-4 px-6 whitespace-nowrap">Bed Number</th>
+                <th className="py-4 px-6 whitespace-nowrap">Room Number</th>
                 <th className="py-4 px-6 whitespace-nowrap">Diagnosis</th>
                 <th className="py-4 px-6 whitespace-nowrap">Admitted on</th>
                 <th className="py-4 px-6 text-center rounded-r-xl whitespace-nowrap">Activity</th>
