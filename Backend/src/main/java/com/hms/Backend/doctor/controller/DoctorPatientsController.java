@@ -1,5 +1,6 @@
 package com.hms.Backend.doctor.controller;
 
+import com.hms.Backend.doctor.service.ObservationService;
 import com.hms.Backend.receptionist.model.PatientRegistration;
 import com.hms.Backend.receptionist.repository.PatientRegistrationRepository;
 import com.hms.Backend.receptionist.repository.InpatientRepository;
@@ -19,6 +20,9 @@ public class DoctorPatientsController {
 
     @Autowired
     private InpatientRepository inpatientRepository;
+
+    @Autowired
+    private ObservationService observationService;
 
     @GetMapping
     public ResponseEntity<List<Map<String, Object>>> getAllPatients(
@@ -58,6 +62,10 @@ public class DoctorPatientsController {
         // Check if patient is an inpatient
         boolean isInpatient = inpatientRepository.existsByPatientId(patient.getPatientId());
         map.put("isInpatient", isInpatient);
+        
+        // Get latest observations for this patient
+        var observations = observationService.getObservationsByPatientCode(patient.getPatientId());
+        map.put("observations", observations);
         
         return map;
     }

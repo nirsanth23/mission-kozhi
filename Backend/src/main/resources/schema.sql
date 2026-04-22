@@ -284,3 +284,21 @@ ALTER TABLE IF EXISTS public.doctor_lab_requests
     ADD COLUMN IF NOT EXISTS visit_id BIGINT,
     ADD CONSTRAINT IF NOT EXISTS fk_lab_request_visit 
         FOREIGN KEY (visit_id) REFERENCES public.patients_visits(visit_id) ON DELETE SET NULL;
+
+-- Patient Vitals Observations Table
+CREATE TABLE IF NOT EXISTS public.observations (
+    observation_id BIGSERIAL PRIMARY KEY,
+    visit_id BIGINT NOT NULL,
+    blood_pressure VARCHAR(20),
+    heart_rate INT,
+    temperature DECIMAL(5,2),
+    weight DECIMAL(7,2),
+    respiratory_rate INT,
+    oxygen_saturation INT,
+    glucose INT,
+    notes VARCHAR(500),
+    recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_observations_visit FOREIGN KEY (visit_id) REFERENCES public.patients_visits(visit_id) ON DELETE CASCADE,
+    INDEX idx_observation_visit ON visit_id
+);

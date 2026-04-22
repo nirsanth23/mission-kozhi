@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { Download, Eye } from 'lucide-react';
 import { getDoctorPatient } from '../api/patientsApi';
 import { getPatientVisits } from '../api/patientVisitsApi';
+import { getObservationsByPatient } from '../api/observationsApi';
 
 const PatientDetails = () => {
   // Grab the dynamic ID from the URL
@@ -15,6 +16,7 @@ const PatientDetails = () => {
   const [patient, setPatient] = useState(null);
   const [loading, setLoading] = useState(true);
   const [visits, setVisits] = useState([]);
+  const [observations, setObservations] = useState([]);
 
   useEffect(() => {
     const loadPatient = async () => {
@@ -38,6 +40,21 @@ const PatientDetails = () => {
 
     loadPatient();
   }, [id]);
+
+  useEffect(() => {
+    const loadObservations = async () => {
+      try {
+        if (patient?.patientCode) {
+          const observationsData = await getObservationsByPatient(patient.patientCode);
+          setObservations(observationsData || []);
+        }
+      } catch (error) {
+        setObservations([]);
+      }
+    };
+
+    loadObservations();
+  }, [patient?.patientCode]);
 
   if (loading) {
     return (
@@ -247,6 +264,41 @@ const PatientDetails = () => {
                 </tbody>
               </table>
             </div>
+          </div>
+        )}
+      </div>
+
+      {/* ================= OBSERVATIONS SECTION ================= */}
+      <div>
+        <h3 className="text-[16px] font-bold text-gray-900 mb-4 tracking-tight">Clinical Observations</h3>
+        {observations.length === 0 ? (
+          <div className="bg-white rounded-[2rem] p-8 shadow-[4px_0_20px_rgba(0,0,0,0.05)] text-center">
+            <p className="text-gray-500 text-[14px]">No observations recorded</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {observations.map((observation) => (
+              <div key={observation.observationId} className="bg-white rounded-[2rem] p-6 shadow-[4px_0_20px_rgba(0,0,0,0.05)]">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-3 mb-2">
+                      <h4 className="text-[14px] font-bold text-gray-900">{observation.observationType}</h4>
+                      <span className="text-[12px] text-gray-500">
+                        {new Date(observation.observationDate).toLocaleDateString('en-US', { 
+                          month: 'short', 
+                          day: 'numeric', 
+                          year: 'numeric'
+                        })}
+                      </span>
+                    </div>
+                    <p className="text-[13px] text-gray-600 leading-relaxed">{observation.observationDetails}</p>
+                    {observation.doctorName && (
+                      <p className="text-[12px] text-gray-500 mt-3">By: <span className="font-medium text-gray-700">{observation.doctorName}</span></p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>
