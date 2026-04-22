@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState, useCall
 import axios from "axios";
 
 const MedicineGroupContext = createContext(null);
-// Use Vite environment variable if provided, otherwise fall back to localhost:8081
+// Use Vite environment variable if provided; otherwise rely on localhost fallbacks.
 const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_BASE_URL)
   ? import.meta.env.VITE_API_BASE_URL
   : 'http://localhost:8081';
@@ -10,12 +10,13 @@ const GROUPS_API_URL = `${API_BASE.replace(/\/$/, '')}/medicine-groups`;
 
 const API_BASE_CANDIDATES = [
   API_BASE,
+  'http://localhost:8080',
   'http://localhost:8082',
   'http://localhost:8081',
   ''
 ].filter((value, index, array) => value !== undefined && value !== null && array.indexOf(value) === index);
 
-const GROUPS_PATH_CANDIDATES = ['/api/medicine-groups', '/medicine-groups'];
+const GROUPS_PATH_CANDIDATES = ['/medicine-groups', '/api/medicine-groups'];
 
 const buildUrl = (base, path) => `${(base || '').replace(/\/$/, '')}${path}`;
 
@@ -35,7 +36,7 @@ const isRetryableApiError = (error) => {
     return true;
   }
 
-  return status === 404 || (status >= 500 && status <= 599);
+  return status === 404;
 };
 
 const requestPharmacistGroupApi = async (pathCandidates, requestFn) => {

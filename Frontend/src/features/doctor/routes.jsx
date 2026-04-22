@@ -11,6 +11,7 @@ import RequestTest from './pages/RequestTest';
 import ReportDetails from './pages/ReportDetails';
 import Ward from './pages/Ward';
 import Appointments from './pages/Appointments';
+import Surgeries from './pages/Surgeries';
 import Settings from './pages/Settings';
 import NotificationsPage from './pages/Notifications';
 
@@ -20,6 +21,7 @@ function DoctorRoutes() {
       <Route path="/doctor" element={<Layout />}>
         <Route index element={<Dashboard />} />
         <Route path="appointments" element={<Appointments />} />
+        <Route path="surgeries" element={<Surgeries />} />
         <Route path="patients" element={<Patients />} />
         <Route path="reports" element={<ReportDetails />} />
         <Route path="ward" element={<Ward />} />

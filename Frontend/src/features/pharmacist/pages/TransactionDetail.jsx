@@ -129,7 +129,7 @@ export default function TransactionDetail() {
             <div className="space-y-5">
               <InfoBlock label="Patient ID" value={transaction.pid} />
               <InfoBlock label="Doctor ID" value={transaction.doctorId || "N/A"} />
-              <InfoBlock label="Date & Time" value={formattedDateTime} />
+              <InfoBlock label="Dispensed At" value={formattedDateTime} />
               
               <div className="pt-4 mt-4 border-t border-slate-50">
                 <p className="text-slate-400 text-xs font-medium uppercase mb-1">Total Revenue</p>

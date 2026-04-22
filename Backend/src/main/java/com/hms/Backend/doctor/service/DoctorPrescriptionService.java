@@ -17,6 +17,8 @@ import com.hms.Backend.doctor.dto.DoctorPrescriptionItemDto;
 import com.hms.Backend.doctor.dto.DoctorPrescriptionItemRequestDto;
 import com.hms.Backend.doctor.model.DoctorPrescription;
 import com.hms.Backend.doctor.model.DoctorPrescriptionItem;
+import com.hms.Backend.doctor.model.PatientVisit;
+import com.hms.Backend.doctor.repository.DoctorMedicineRepository;
 import com.hms.Backend.doctor.repository.DoctorPrescriptionRepository;
 import com.hms.Backend.pharmacist.model.Medicine;
 import com.hms.Backend.pharmacist.repository.MedicineRepository;
@@ -27,13 +29,18 @@ public class DoctorPrescriptionService {
 
     private final MedicineRepository medicineRepository;
     private final DoctorPrescriptionRepository doctorPrescriptionRepository;
+    private final PatientVisitService patientVisitService;
 
     public DoctorPrescriptionService(
+        DoctorMedicineRepository doctorMedicineRepository,
+        DoctorPrescriptionRepository doctorPrescriptionRepository,
+        PatientVisitService patientVisitService
         MedicineRepository medicineRepository,
         DoctorPrescriptionRepository doctorPrescriptionRepository
     ) {
         this.medicineRepository = medicineRepository;
         this.doctorPrescriptionRepository = doctorPrescriptionRepository;
+        this.patientVisitService = patientVisitService;
     }
 
     @Transactional
@@ -95,7 +102,19 @@ public class DoctorPrescriptionService {
         }
         prescription.setItems(items);
 
-        return toPrescriptionDto(doctorPrescriptionRepository.save(prescription));
+        DoctorPrescription savedPrescription = doctorPrescriptionRepository.save(prescription);
+        
+        // Create a patient visit record for this prescription
+        PatientVisit visit = patientVisitService.createVisit(
+            payload.getPatientCode().trim(),
+            payload.getDoctorCode().trim(),
+            "prescription",
+            payload.getNotes() != null ? payload.getNotes().trim() : null
+        );
+        savedPrescription.setVisitId(visit.getVisitId());
+        doctorPrescriptionRepository.save(savedPrescription);
+
+        return toPrescriptionDto(savedPrescription);
     }
 
     @Transactional(readOnly = true)

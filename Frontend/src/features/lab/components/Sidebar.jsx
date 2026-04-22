@@ -45,11 +45,11 @@ const Sidebar = () => {
   ];
 
   return (
-    <aside className="relative min-h-screen w-72 bg-[#F9F9F9] shadow-xl">
+    <aside className="relative h-screen w-72 bg-[#F9F9F9] shadow-xl flex flex-col overflow-y-auto">
       {/* Profile Section */}
-      <div className="p-6">
+      <div className="p-4">
         <div className="flex flex-col items-center">
-          <div className="mb-3 h-30 w-30 overflow-hidden rounded-full">
+          <div className="mb-2 h-[150px] w-[150px] flex-shrink-0 overflow-hidden rounded-full border-2 border-white shadow-sm bg-gray-100">
             <img
               src={profile.profilePic || "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop"}
               alt={profile.name}
@@ -61,12 +61,12 @@ const Sidebar = () => {
           <p className="text-sm text-gray-600">{profile.assignedLab}</p>
         </div>
 
-        <div className="mt-4 border-y border-[#333333] pb-4 pt-4 text-left">
-          <p className="text-sm text-gray-600">{dayName}</p>
-          <p className="text-2xl font-bold text-gray-900">
+        <div className="mt-2 border-y border-gray-200 pb-3 pt-3 text-left">
+          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest leading-none mb-1">{dayName}</p>
+          <p className="text-xl font-black text-gray-900 tracking-tighter">
             {day} {month}
           </p>
-          <p className="text-sm text-gray-600">{year}</p>
+          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-0.5">{year}</p>
         </div>
       </div>
 
@@ -82,9 +82,9 @@ const Sidebar = () => {
                   to={item.path}
                   className={({ isActive }) =>
                     `
-                    relative flex cursor-pointer items-center gap-4 rounded-xl px-4 py-2.5 transition-all
-                    ${isActive ? "text-primary font-medium" : "text-gray-900"}
-                    hover:text-primary
+                    relative flex cursor-pointer items-center gap-3 rounded-xl px-4 py-2 transition-all
+                    ${isActive ? "text-[#2aa7ff] font-bold bg-blue-50/50" : "text-gray-600"}
+                    hover:text-[#2aa7ff] hover:bg-gray-100/50
                   `
                   }
                 >

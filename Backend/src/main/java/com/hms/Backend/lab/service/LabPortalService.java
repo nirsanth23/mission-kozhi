@@ -274,8 +274,8 @@ public class LabPortalService {
 
             LabReport report = LabReport.builder()
                     .requestId(request.getId())
-                    .patientId(request.getPatientCode())
-                    .doctorId(0L) // Simplified for now since Doctor ID in Dev is Code (String)
+                    .patientCode(request.getPatientCode())
+                    .doctorCode(request.getDoctorCode())
                     .generatedAt(LocalDateTime.now())
                     .reportSummary("Lab results for " + request.getPatientName() + " — " + request.getItems().size() + " tests completed")
                     .status("GENERATED")
