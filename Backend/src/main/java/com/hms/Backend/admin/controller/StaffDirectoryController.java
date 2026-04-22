@@ -34,23 +34,33 @@ public class StaffDirectoryController {
 
     @GetMapping
     public ResponseEntity<?> getDirectory() {
-        Map<String, List<String>> grouped = new LinkedHashMap<>();
+        Map<String, List<Map<String, String>>> grouped = new LinkedHashMap<>();
 
         // Fetch Real Nurses
-        List<String> nurseIds = nurseRepository.findAll().stream()
-                .map(com.hms.Backend.admin.model.Nurse::getNurseId)
-                .filter(java.util.Objects::nonNull)
-                .sorted()
+        List<Map<String, String>> nurses = nurseRepository.findAll().stream()
+                .filter(n -> n.getNurseId() != null)
+                .map(n -> {
+                    Map<String, String> m = new LinkedHashMap<>();
+                    m.put("id", n.getNurseId());
+                    m.put("assignment", n.getWardNumber());
+                    return m;
+                })
+                .sorted((a, b) -> a.get("id").compareTo(b.get("id")))
                 .toList();
-        grouped.put("Nurses", nurseIds);
+        grouped.put("Nurses", nurses);
 
         // Fetch Real Lab Technicians
-        List<String> labTechIds = labTechnicianRepository.findAll().stream()
-                .map(com.hms.Backend.admin.model.LabTechnician::getLabTechId)
-                .filter(java.util.Objects::nonNull)
-                .sorted()
+        List<Map<String, String>> labTechs = labTechnicianRepository.findAll().stream()
+                .filter(lt -> lt.getLabTechId() != null)
+                .map(lt -> {
+                    Map<String, String> m = new LinkedHashMap<>();
+                    m.put("id", lt.getLabTechId());
+                    m.put("assignment", lt.getAssignedLab());
+                    return m;
+                })
+                .sorted((a, b) -> a.get("id").compareTo(b.get("id")))
                 .toList();
-        grouped.put("Lab Technicians", labTechIds);
+        grouped.put("Lab Technicians", labTechs);
 
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("staffTypes", Arrays.asList("Nurses", "Lab Technicians"));

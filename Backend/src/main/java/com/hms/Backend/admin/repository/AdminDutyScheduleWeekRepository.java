@@ -8,8 +8,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import com.hms.Backend.admin.model.AdminDutyScheduleWeek;
 
 public interface AdminDutyScheduleWeekRepository extends JpaRepository<AdminDutyScheduleWeek, Long> {
-    Optional<AdminDutyScheduleWeek> findByStaffTypeIgnoreCaseAndWeekStartDate(String staffType, LocalDate weekStartDate);
-    java.util.List<AdminDutyScheduleWeek> findByStaffTypeIgnoreCase(String staffType);
-    boolean existsByStaffTypeIgnoreCaseAndWeekStartDate(String staffType, LocalDate weekStartDate);
-    void deleteByStaffTypeIgnoreCase(String staffType);
+    Optional<AdminDutyScheduleWeek> findByStaffTypeIgnoreCaseAndWeekStartDateAndMainCategoryAndOpdType(String staffType, LocalDate weekStartDate, String mainCategory, String opdType);
+    java.util.List<AdminDutyScheduleWeek> findByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(String staffType, String mainCategory, String opdType);
+    boolean existsByStaffTypeIgnoreCaseAndWeekStartDateAndMainCategoryAndOpdType(String staffType, LocalDate weekStartDate, String mainCategory, String opdType);
+    void deleteByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(String staffType, String mainCategory, String opdType);
 }

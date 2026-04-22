@@ -30,6 +30,9 @@ export default {
         },
         border: '#e2e8f0',
       },
+      fontFamily: {
+        sans: ['Poppins', 'sans-serif'],
+      },
     }
   },
   plugins: [],

@@ -62,6 +62,30 @@ const getWeekStartKey = (offset = 0) => {
   return toDateKey(startOfWeek);
 };
 
+const formatTimeTo12Hour = (value) => {
+  if (!value) return "";
+  const [hourString, minuteString] = value.split(":");
+  const hour = Number(hourString);
+  const minute = Number(minuteString);
+  if (Number.isNaN(hour) || Number.isNaN(minute)) return value;
+  const period = hour >= 12 ? "PM" : "AM";
+  const hour12 = hour % 12 === 0 ? 12 : hour % 12;
+  const paddedMinute = String(minute).padStart(2, "0");
+  return `${String(hour12).padStart(2, "0")}:${paddedMinute} ${period}`;
+};
+
+const parse12HourTo24Hour = (time12h) => {
+  if (!time12h) return "";
+  const m = String(time12h).match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+  if (!m) return time12h;
+  let h = parseInt(m[1], 10);
+  const min = m[2];
+  const ampm = m[3] ? m[3].toUpperCase() : "";
+  if (ampm === "PM" && h < 12) h += 12;
+  if (ampm === "AM" && h === 12) h = 0;
+  return `${String(h).padStart(2, "0")}:${min}`;
+};
+
 const getSectionShortLabel = (title) => {
   if (title.includes("OPD")) return "OPD";
   const wardMatch = title.match(/Ward\s*\d+/i);
@@ -100,12 +124,14 @@ export default function DutySchedule() {
   const [selectedShift, setSelectedShift] = useState("");
   const [addShiftModal, setAddShiftModal] = useState(null);
   const [newShiftLabel, setNewShiftLabel] = useState("");
-  const [newShiftTime, setNewShiftTime] = useState("");
+  const [newShiftFrom, setNewShiftFrom] = useState("09:00");
+  const [newShiftTo, setNewShiftTo] = useState("17:00");
   const [newShiftRoom, setNewShiftRoom] = useState("");
   const [confirmModal, setConfirmModal] = useState(null);
   const [editShiftModal, setEditShiftModal] = useState(null);
   const [editShiftLabel, setEditShiftLabel] = useState("");
-  const [editShiftTime, setEditShiftTime] = useState("");
+  const [editShiftFrom, setEditShiftFrom] = useState("09:00");
+  const [editShiftTo, setEditShiftTo] = useState("17:00");
   const [editShiftRoom, setEditShiftRoom] = useState("");
   const [addWardModal, setAddWardModal] = useState(false);
   const [newWardName, setNewWardName] = useState("");
@@ -118,6 +144,10 @@ export default function DutySchedule() {
   const [editRoomModal, setEditRoomModal] = useState(null); // { sectionIndex, roomName }
   const [newRoomNameInput, setNewRoomNameInput] = useState("");
   const [_saveStatus, setSaveStatus] = useState(null); // null | 'saving' | 'saved' | 'error'
+  const [assignMultipleModal, setAssignMultipleModal] = useState(null); // { sectionIndex, dayIndex }
+  const [selectedShiftForAssign, setSelectedShiftForAssign] = useState("ALL");
+  const [multipleStaffInput, setMultipleStaffInput] = useState("");
+  const [matchingStaff, setMatchingStaff] = useState([]);
   const weekStartKey = useMemo(() => getWeekStartKey(weekOffset), [weekOffset]);
   const availableStaffTypes = useMemo(() => 
     Object.keys(staffByType).filter(type => type === "Nurses" || type === "Lab Technicians"), 
@@ -169,11 +199,16 @@ export default function DutySchedule() {
       isActive = false;
     };
   }, []);
+  
+  const getCategoryParams = () => {
+    if (selectedStaff !== "Nurses") return "";
+    return `&mainCategory=${encodeURIComponent(mainCategory)}&opdType=${encodeURIComponent(opdType)}`;
+  };
 
   const upsertSchedule = async (staffType, weekStart, nextSections) => {
     const encodedStaff = encodeURIComponent(staffType);
     const encodedWeek = encodeURIComponent(weekStart);
-    const res = await fetch(`${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}?weekStart=${encodedWeek}`, {
+    const res = await fetch(`${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}?weekStart=${encodedWeek}${getCategoryParams()}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(nextSections),
@@ -205,7 +240,7 @@ export default function DutySchedule() {
       setEditingSectionIndex(null);
 
       try {
-        const res = await fetch(`${DUTY_SCHEDULE_API_BASE_URL}/${encoded}?weekStart=${encodedWeek}`);
+        const res = await fetch(`${DUTY_SCHEDULE_API_BASE_URL}/${encoded}?weekStart=${encodedWeek}${getCategoryParams()}`);
         if (!isActive) return;
 
         if (res.ok) {
@@ -219,7 +254,7 @@ export default function DutySchedule() {
 
         if (res.status === 404) {
           const seededRes = await fetch(
-            `${DUTY_SCHEDULE_API_BASE_URL}/seed-defaults/${encoded}?weekStart=${encodedWeek}`,
+            `${DUTY_SCHEDULE_API_BASE_URL}/seed-defaults/${encoded}?weekStart=${encodedWeek}${getCategoryParams()}`,
             { method: "POST" }
           );
 
@@ -249,7 +284,7 @@ export default function DutySchedule() {
     return () => {
       isActive = false;
     };
-  }, [selectedStaff, weekStartKey]);
+  }, [selectedStaff, weekStartKey, mainCategory, opdType]);
 
   useEffect(() => {
     if (!selectedStaff || isScheduleLoading) {
@@ -277,7 +312,7 @@ export default function DutySchedule() {
   }, [sections, selectedStaff, weekStartKey, isScheduleLoading]);
 
   const days = useMemo(() => getWeekDays(weekOffset), [weekOffset]);
-  const visibleDays = useMemo(() => days.slice(1), [days]);
+  const visibleDays = useMemo(() => days, [days]);
   const weekRangeLabel = useMemo(() => {
     const start = visibleDays[0]?.fullDate;
     const end = visibleDays[visibleDays.length - 1]?.fullDate;
@@ -289,31 +324,20 @@ export default function DutySchedule() {
   }, [visibleDays]);
 
   const sectionEntityLabelByStaff = {
-    Receptionists: "Desk",
-    "Lab Technicians": "Unit",
-    Pharmacists: "Counter",
+    "Lab Technicians": "Lab",
   };
   const sectionNameLabelByStaff = {
-    Receptionists: "Desk Name",
-    "Lab Technicians": "Unit Name",
-    Pharmacists: "Counter Name",
-  };
-  const sectionNamePlaceholderByStaff = {
-    Receptionists: "e.g., Front Desk",
-    "Lab Technicians": "e.g., Hematology Unit",
-    Pharmacists: "e.g., Dispensing Counter",
+    "Lab Technicians": "Lab Name",
   };
   const sectionDefaultNameByStaff = {
-    Receptionists: "New Desk",
-    "Lab Technicians": "New Lab Unit",
-    Pharmacists: "New Counter",
+    "Lab Technicians": "New Lab",
   };
 
   const isNurseServiceOPD = selectedStaff === "Nurses" && mainCategory === "Outpatient (OPD)" && opdType === "Nurse Service";
+  const isDirectShiftView = isNurseServiceOPD || selectedStaff === "Lab Technicians" || mainCategory === "Inpatient (IPD)";
 
   const dynamicSectionEntityLabel = isNurseServiceOPD ? "Section" : (sectionEntityLabelByStaff[selectedStaff] || "Ward");
   const dynamicSectionNameLabel = isNurseServiceOPD ? "Section Name" : (sectionNameLabelByStaff[selectedStaff] || "Ward Name");
-  const dynamicSectionNamePlaceholder = isNurseServiceOPD ? "e.g., General Duty" : (sectionNamePlaceholderByStaff[selectedStaff] || "e.g., Surgical Ward");
 
   const handleDeleteSection = (sectionIndex) => {
     const sectionTitle = sections[sectionIndex].title;
@@ -323,7 +347,7 @@ export default function DutySchedule() {
         try {
           const encodedStaff = encodeURIComponent(selectedStaff);
           const encodedTitle = encodeURIComponent(sectionTitle);
-          const res = await fetch(`${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}/sections?title=${encodedTitle}`, {
+          const res = await fetch(`${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}/sections?sectionTitle=${encodedTitle}${getCategoryParams()}`, {
             method: "DELETE"
           });
           
@@ -381,49 +405,102 @@ export default function DutySchedule() {
     setSelectedShift("");
   };
 
-  const handleAddShiftRow = () => {
-    if (!newShiftLabel.trim() || !newShiftTime.trim()) return;
+  const handleAddShiftRow = async () => {
+    if (!newShiftLabel.trim() || !newShiftFrom || !newShiftTo) return;
     const { sectionIndex } = addShiftModal;
-    setSections((prev) => {
-      const updated = JSON.parse(JSON.stringify(prev));
-      const roomToAdd = activeRoomsBySection[sectionIndex] || newShiftRoom.trim();
-      if (!roomToAdd) return prev;
-      updated[sectionIndex].shifts.push({
-        label: newShiftLabel.trim(),
-        roomName: roomToAdd,
-        time: newShiftTime.trim(),
-        staffByDay: Array.from({ length: 6 }, () => []),
+    const roomToAdd = activeRoomsBySection[sectionIndex] || newShiftRoom.trim();
+    if (!roomToAdd && !isDirectShiftView) return;
+
+    const timeRange = `${formatTimeTo12Hour(newShiftFrom)} - ${formatTimeTo12Hour(newShiftTo)}`;
+
+    if (selectedStaff === "Lab Technicians" || selectedStaff === "Nurses") {
+      try {
+        const encodedStaff = encodeURIComponent(selectedStaff);
+        const encodedSection = encodeURIComponent(sections[sectionIndex].title);
+        const res = await fetch(`${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}/shifts?sectionTitle=${encodedSection}${getCategoryParams()}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            label: newShiftLabel.trim(),
+            roomName: roomToAdd,
+            time: timeRange
+          })
+        });
+        if (res.ok) {
+          // Refresh sections to get the new structure across all weeks
+          skipNextAutoSaveRef.current = true;
+          const encodedWeek = encodeURIComponent(weekStartKey);
+          const syncRes = await fetch(`${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}?weekStart=${encodedWeek}${getCategoryParams()}`);
+          if (syncRes.ok) {
+            const data = await syncRes.json();
+            if (Array.isArray(data.sections)) setSections(data.sections);
+          }
+        }
+      } catch (error) {
+        console.error("Error adding shift across weeks", error);
+      }
+    } else {
+      setSections((prev) => {
+        const updated = JSON.parse(JSON.stringify(prev));
+        updated[sectionIndex].shifts.push({
+          label: newShiftLabel.trim(),
+          roomName: roomToAdd,
+          time: timeRange,
+          staffByDay: Array.from({ length: 7 }, () => []),
+        });
+        return updated;
       });
-      // Auto-navigate to the room view
+    }
+    
+    if (roomToAdd) {
       setActiveRoomsBySection(prev => ({ ...prev, [sectionIndex]: roomToAdd }));
-      return updated;
-    });
+    }
     setAddShiftModal(null);
     setNewShiftLabel("");
-    setNewShiftTime("");
+    setNewShiftFrom("09:00");
+    setNewShiftTo("17:00");
     setNewShiftRoom("");
   };
 
-  const handleAddWard = () => {
+  const handleAddWard = async () => {
     const detectedNextWardNumber =
       sections.reduce((highest, section) => {
-        const match = section.title.match(/(?:Ward|Desk|Unit|Counter)\s*(\d+)/i);
+        const match = section.title.match(/(?:Ward|Desk|Unit|Counter|Section)\s*(\d+)/i);
         if (!match) return highest;
         return Math.max(highest, Number(match[1]));
       }, 0) + 1;
 
     const wardNumber = newWardNumber.trim() || String(detectedNextWardNumber);
     const wardName = newWardName.trim() || sectionDefaultNameByStaff[selectedStaff] || "Draft Ward";
+    const fullTitle = (selectedStaff === "Lab Technicians" || dynamicSectionEntityLabel === "Section" || mainCategory === "Inpatient (IPD)")
+      ? wardName 
+      : `${wardName} (${dynamicSectionEntityLabel} ${wardNumber})`;
 
-    setSections((prev) => [
-      ...prev,
-      {
-        title: `${wardName} (${dynamicSectionEntityLabel} ${wardNumber})`,
-        badge: "Draft Mode",
-        dotColor: "bg-amber-400",
-        shifts: [],
-      },
-    ]);
+    if (selectedStaff === "Lab Technicians" || selectedStaff === "Nurses") {
+      try {
+        const encodedStaff = encodeURIComponent(selectedStaff);
+        const res = await fetch(`${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}/sections?${getCategoryParams().substring(1)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: fullTitle, badge: "Draft Mode", dotColor: "bg-amber-400" })
+        });
+        if (res.ok) {
+          setSections((prev) => [...prev, { title: fullTitle, badge: "Draft Mode", dotColor: "bg-amber-400", shifts: [] }]);
+        }
+      } catch (error) {
+        console.error("Error adding section across weeks", error);
+      }
+    } else {
+      setSections((prev) => [
+        ...prev,
+        {
+          title: fullTitle,
+          badge: "Draft Mode",
+          dotColor: "bg-amber-400",
+          shifts: [],
+        },
+      ]);
+    }
     setAddWardModal(false);
     setNewWardName("");
     setNewWardNumber("");
@@ -433,25 +510,97 @@ export default function DutySchedule() {
     const shift = sections[sectionIndex].shifts[shiftIndex];
     setEditShiftModal({ sectionIndex, shiftIndex });
     setEditShiftLabel(shift.label);
-    setEditShiftTime(shift.time);
+    const times = (shift.time || "").split(" - ");
+    setEditShiftFrom(parse12HourTo24Hour(times[0]) || "09:00");
+    setEditShiftTo(parse12HourTo24Hour(times[1]) || "17:00");
     setEditShiftRoom(shift.roomName || "");
   };
 
-  const handleSaveEditedShift = () => {
-    if (!editShiftModal || !editShiftLabel.trim() || !editShiftTime.trim()) return;
+  const handleSaveEditedShift = async () => {
+    if (!editShiftModal || !editShiftLabel.trim() || !editShiftFrom || !editShiftTo) return;
 
     const { sectionIndex, shiftIndex } = editShiftModal;
-    setSections((prev) => {
-      const updated = JSON.parse(JSON.stringify(prev));
-      updated[sectionIndex].shifts[shiftIndex].label = editShiftLabel.trim();
-      updated[sectionIndex].shifts[shiftIndex].time = editShiftTime.trim();
-      updated[sectionIndex].shifts[shiftIndex].roomName = editShiftRoom.trim();
-      return updated;
-    });
+    const oldShift = sections[sectionIndex].shifts[shiftIndex];
+    const timeRange = `${formatTimeTo12Hour(editShiftFrom)} - ${formatTimeTo12Hour(editShiftTo)}`;
+
+    if (selectedStaff === "Lab Technicians" || selectedStaff === "Nurses") {
+      try {
+        const encodedStaff = encodeURIComponent(selectedStaff);
+        const encodedSection = encodeURIComponent(sections[sectionIndex].title);
+        const res = await fetch(
+          `${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}/shifts?sectionTitle=${encodedSection}&oldLabel=${encodeURIComponent(oldShift.label)}&oldTime=${encodeURIComponent(oldShift.time)}${getCategoryParams()}`, 
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              label: editShiftLabel.trim(),
+              roomName: editShiftRoom.trim(),
+              time: timeRange
+            })
+          }
+        );
+        if (res.ok) {
+          // Update locally for all weeks view
+          setSections((prev) => {
+            const updated = JSON.parse(JSON.stringify(prev));
+            updated[sectionIndex].shifts[shiftIndex].label = editShiftLabel.trim();
+            updated[sectionIndex].shifts[shiftIndex].time = timeRange;
+            updated[sectionIndex].shifts[shiftIndex].roomName = editShiftRoom.trim();
+            return updated;
+          });
+        }
+      } catch (error) {
+        console.error("Error updating shift across weeks", error);
+      }
+    } else {
+      setSections((prev) => {
+        const updated = JSON.parse(JSON.stringify(prev));
+        updated[sectionIndex].shifts[shiftIndex].label = editShiftLabel.trim();
+        updated[sectionIndex].shifts[shiftIndex].time = timeRange;
+        updated[sectionIndex].shifts[shiftIndex].roomName = editShiftRoom.trim();
+        return updated;
+      });
+    }
     setEditShiftModal(null);
     setEditShiftLabel("");
-    setEditShiftTime("");
+    setEditShiftFrom("09:00");
+    setEditShiftTo("17:00");
     setEditShiftRoom("");
+  };
+
+  const handleDeleteShift = (sectionIndex, shiftIndex) => {
+    const shift = sections[sectionIndex].shifts[shiftIndex];
+    setConfirmModal({
+      message: `Delete "${shift.label}" shift row from ${getSectionShortLabel(sections[sectionIndex].title)}?`,
+      onConfirm: async () => {
+        if (selectedStaff === "Lab Technicians" || selectedStaff === "Nurses") {
+          try {
+            const encodedStaff = encodeURIComponent(selectedStaff);
+            const encodedSection = encodeURIComponent(sections[sectionIndex].title);
+            const res = await fetch(
+              `${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}/shifts?sectionTitle=${encodedSection}&label=${encodeURIComponent(shift.label)}&time=${encodeURIComponent(shift.time)}${getCategoryParams()}`,
+              { method: "DELETE" }
+            );
+            if (res.ok) {
+              setSections((prev) => {
+                const updated = JSON.parse(JSON.stringify(prev));
+                updated[sectionIndex].shifts.splice(shiftIndex, 1);
+                return updated;
+              });
+            }
+          } catch (error) {
+            console.error("Error deleting shift across weeks", error);
+          }
+        } else {
+          setSections((prev) => {
+            const updated = JSON.parse(JSON.stringify(prev));
+            updated[sectionIndex].shifts.splice(shiftIndex, 1);
+            return updated;
+          });
+        }
+        setConfirmModal(null);
+      },
+    });
   };
 
   const handleRemoveStaff = (sectionIndex, shiftIndex, dayIndex, staffIndex) => {
@@ -465,6 +614,28 @@ export default function DutySchedule() {
       }
       return updated;
     });
+  };
+  
+  const handleAssignMultiple = (staffId) => {
+    if (!assignMultipleModal) return;
+    const { sectionIndex, dayIndex } = assignMultipleModal;
+    
+    setSections(prev => {
+      const updated = JSON.parse(JSON.stringify(prev));
+      updated[sectionIndex].shifts.forEach(shift => {
+        // If ALL or this specific shift matches
+        if (selectedShiftForAssign === "ALL" || shift.label === selectedShiftForAssign) {
+          if (!Array.isArray(shift.staffByDay[dayIndex])) {
+            shift.staffByDay[dayIndex] = [];
+          }
+          if (!shift.staffByDay[dayIndex].includes(staffId)) {
+            shift.staffByDay[dayIndex].push(staffId);
+          }
+        }
+      });
+      return updated;
+    });
+    setAssignMultipleModal(null);
   };
 
   return (
@@ -518,8 +689,8 @@ export default function DutySchedule() {
             </div>
 
             {/* Actions Group: Add Ward, Category, Support Staff */}
-            <div className="flex items-center gap-3">
-              {!(selectedStaff === "Nurses" && mainCategory === "Inpatient (IPD)") && (
+            <div className="flex items-end gap-3 -mt-8">
+              {!(selectedStaff === "Nurses" && (mainCategory === "Outpatient (OPD)" && opdType === "Doctor Consultation")) && (
                 <button
                   type="button"
                   onClick={() => {
@@ -527,7 +698,7 @@ export default function DutySchedule() {
                     setNewWardName("");
                     setNewWardNumber("");
                   }}
-                  className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:opacity-90 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:opacity-90 cursor-pointer mb-0.5"
                   style={{ backgroundColor: "#53B4E4" }}
                 >
                   <Plus size={16} />
@@ -537,6 +708,7 @@ export default function DutySchedule() {
 
               {selectedStaff === "Nurses" && (
                 <div className="relative w-[240px]">
+                  <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 ml-1">Category</span>
                   <div
                     onClick={() => {
                       setOpenMainCategoryDropdown(!openMainCategoryDropdown);
@@ -558,7 +730,7 @@ export default function DutySchedule() {
                           setMainCategory("Inpatient (IPD)");
                           setOpenMainCategoryDropdown(false);
                         }}
-                        className={`flex items-center gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer ${mainCategory === "Inpatient (IPD)" ? 'bg-blue-50 text-blue-600' : ''}`}
+                        className={`flex items-center gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer ${mainCategory === "Inpatient (IPD)" ? 'bg-blue-50 text-blue-600 font-semibold' : ''}`}
                       >
                         {mainCategory === "Inpatient (IPD)" ? <Check size={14} /> : <span className="w-[14px]" />}
                         Inpatient (IPD)
@@ -569,7 +741,7 @@ export default function DutySchedule() {
                           e.stopPropagation();
                           setShowOpdSubMenu(!showOpdSubMenu);
                         }}
-                        className={`flex items-center justify-between gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer ${mainCategory === "Outpatient (OPD)" ? 'bg-blue-50 text-blue-600' : ''}`}
+                        className={`flex items-center justify-between gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer ${mainCategory === "Outpatient (OPD)" ? 'bg-blue-50 text-blue-600 font-semibold' : ''}`}
                       >
                         <div className="flex items-center gap-2">
                           {mainCategory === "Outpatient (OPD)" ? <Check size={14} /> : <span className="w-[14px]" />}
@@ -589,7 +761,7 @@ export default function DutySchedule() {
                                 setOpenMainCategoryDropdown(false);
                                 setShowOpdSubMenu(false);
                               }}
-                              className={`flex items-center gap-2 pl-8 pr-3 py-2 hover:bg-gray-200 cursor-pointer text-sm ${opdType === type && mainCategory === "Outpatient (OPD)" ? 'font-bold text-blue-600' : ''}`}
+                              className={`flex items-center gap-2 pl-8 pr-3 py-2 hover:bg-gray-200 cursor-pointer text-sm ${opdType === type && mainCategory === "Outpatient (OPD)" ? 'font-semibold text-blue-600' : ''}`}
                             >
                               {opdType === type && mainCategory === "Outpatient (OPD)" ? <Check size={12} /> : <span className="w-[12px]" />}
                               {type}
@@ -603,6 +775,7 @@ export default function DutySchedule() {
               )}
 
               <div className="relative w-[200px]">
+                <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 ml-1">Support Staff</span>
                 <div
                   onClick={() => {
                     setOpenDropdown(!openDropdown);
@@ -627,7 +800,7 @@ export default function DutySchedule() {
                           setEditingSectionIndex(null);
                           setOpenDropdown(false);
                         }}
-                        className="flex items-center gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer whitespace-nowrap"
+                        className={`flex items-center gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer whitespace-nowrap ${selectedStaff === staff ? 'bg-blue-50 text-blue-600 font-semibold' : ''}`}
                       >
                         {selectedStaff === staff ? (
                           <Check size={14} />
@@ -651,11 +824,15 @@ export default function DutySchedule() {
           </div>
         )}
 
-        {!isScheduleLoading && sections.map((section, sectionIndex) => (
+        {!isScheduleLoading && !(selectedStaff === "Nurses" && mainCategory === "Outpatient (OPD)" && opdType === "Doctor Consultation") && sections.map((section, sectionIndex) => (
           <article key={section.title} className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
             <header className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50/40">
               <div className="flex items-center gap-3">
-                <h3 className="text-[17px] font-semibold text-slate-800">{section.title}</h3>
+                <h3 className="text-[17px] font-semibold text-slate-800">
+                  {dynamicSectionEntityLabel === "Section" 
+                    ? section.title.replace(/\s*\(Section\s*\d+\)$/i, "") 
+                    : section.title}
+                </h3>
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
                   {`${getScheduledStaffCount(section)} Staff Assigned`}
                 </span>
@@ -685,7 +862,7 @@ export default function DutySchedule() {
             <div className="overflow-x-auto">
               <div className="min-w-[920px]">
                 {/* Conditional View: Room List or Room Schedule */}
-                {(!activeRoomsBySection[sectionIndex] && !(selectedStaff === "Nurses" && mainCategory === "Outpatient (OPD)" && opdType === "Nurse Service")) ? (
+                {(!activeRoomsBySection[sectionIndex] && !isDirectShiftView) ? (
                   <div className="p-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 bg-slate-50/50">
                     {Array.from(new Set((section.shifts || []).map((s) => s.roomName).filter(Boolean))).map((roomName) => (
                       <div key={roomName} className="relative group/card">
@@ -725,7 +902,7 @@ export default function DutySchedule() {
                                       const encodedStaff = encodeURIComponent(selectedStaff);
                                       const encodedSection = encodeURIComponent(section.title);
                                       const encodedRoom = encodeURIComponent(roomName);
-                                      const res = await fetch(`${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}/rooms?sectionTitle=${encodedSection}&roomName=${encodedRoom}`, {
+                                      const res = await fetch(`${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}/rooms?sectionTitle=${encodedSection}&roomName=${encodedRoom}${getCategoryParams()}`, {
                                         method: "DELETE"
                                       });
                                       
@@ -773,18 +950,19 @@ export default function DutySchedule() {
                 ) : (
                   <div className="animate-in fade-in slide-in-from-top-1 duration-300">
                     {/* Table Header - Now inside the Room View */}
-                    <div className="grid grid-cols-[240px_repeat(6,minmax(0,1fr))] border-b border-slate-200 bg-slate-50/50">
+                    <div className={`grid ${isDirectShiftView ? 'grid-cols-[240px_repeat(7,minmax(0,1fr))]' : 'grid-cols-[240px_repeat(6,minmax(0,1fr))]'} border-b border-slate-200 bg-slate-50/50`}>
                       <div className="px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center">
                         Time Slot
                       </div>
-                      {getWeekDays(weekOffset).map((day, dayIndex) => (
-                        <div key={day.date} className="px-2 py-2 text-center text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center justify-center gap-1.5">
+                      {(isDirectShiftView ? getWeekDays(weekOffset) : getWeekDays(weekOffset).slice(1)).map((day, dayIndex) => (
+                        <div key={day.date} className={`px-2 py-2 text-center text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center justify-center gap-1.5 ${isDirectShiftView ? 'border-l border-slate-200' : ''}`}>
                           <span className="flex-shrink-0">{day.day} {day.date}</span>
                           {editingSectionIndex === sectionIndex && (
                             <button
                               type="button"
                               onClick={() => {
-                                setAssignMultipleModal({ sectionIndex, dayIndex });
+                                setAssignMultipleModal({ sectionIndex, dayIndex: isDirectShiftView ? dayIndex : dayIndex + 1 });
+                                setSelectedShiftForAssign("ALL");
                                 setMultipleStaffInput("");
                                 setMatchingStaff([]);
                               }}
@@ -798,8 +976,8 @@ export default function DutySchedule() {
                       ))}
                     </div>
 
-                    {/* Room Sub-header with Back Navigation - Only if not in direct Nurse Service view */}
-                    {!(selectedStaff === "Nurses" && mainCategory === "Outpatient (OPD)" && opdType === "Nurse Service") && (
+                    {/* Room Sub-header with Back Navigation - Only if not in direct view */}
+                    {!isDirectShiftView && (
                       <div className="bg-[#53B4E4]/10 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
                         <div className="flex items-center gap-3">
                           <button
@@ -827,13 +1005,13 @@ export default function DutySchedule() {
                     {(section.shifts || [])
                       .map((s, idx) => ({ ...s, originalIndex: idx }))
                       .filter((s) => 
-                        (selectedStaff === "Nurses" && mainCategory === "Outpatient (OPD)" && opdType === "Nurse Service") || 
+                        isDirectShiftView || 
                         (s.roomName || "General") === activeRoomsBySection[sectionIndex]
                       )
                       .map((shift) => (
                         <div
                           key={`${section.title}-${shift.originalIndex}`}
-                          className="grid grid-cols-[240px_repeat(6,minmax(0,1fr))] border-b border-slate-200 last:border-b-0"
+                          className={`grid ${isDirectShiftView ? 'grid-cols-[240px_repeat(7,minmax(0,1fr))]' : 'grid-cols-[240px_repeat(6,minmax(0,1fr))]'} border-b border-slate-200 last:border-b-0`}
                         >
                           <div className="px-4 py-4 flex items-start justify-between gap-2 bg-slate-50/30">
                             <div>
@@ -853,21 +1031,7 @@ export default function DutySchedule() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    setConfirmModal({
-                                      message: `Delete "${shift.label}" shift row from ${getSectionShortLabel(
-                                        section.title
-                                      )}?`,
-                                      onConfirm: () => {
-                                        setSections((prev) => {
-                                          const updated = JSON.parse(JSON.stringify(prev));
-                                          updated[sectionIndex].shifts.splice(shift.originalIndex, 1);
-                                          return updated;
-                                        });
-                                        setConfirmModal(null);
-                                      },
-                                    })
-                                  }
+                                  onClick={() => handleDeleteShift(sectionIndex, shift.originalIndex)}
                                   style={{ color: "#C40E0E" }}
                                   className="cursor-pointer"
                                   aria-label={`Delete ${shift.label}`}
@@ -878,16 +1042,19 @@ export default function DutySchedule() {
                             )}
                           </div>
 
-                          {shift.staffByDay.map((staffList, dayIndex) => (
-                            <div
-                              key={`${section.title}-${shift.originalIndex}-${dayIndex}`}
-                              className="px-2 py-4 text-center border-l border-slate-100 first:border-l-0"
-                            >
-                              {Array.isArray(staffList) && staffList.length > 0 ? (
+                          {(isDirectShiftView ? visibleDays : visibleDays.slice(1)).map((_, i) => {
+                            const dayIndex = isDirectShiftView ? i : i + 1;
+                            const staffList = (shift.staffByDay || [])[dayIndex] || [];
+                            return (
+                              <div
+                                key={`${section.title}-${shift.originalIndex}-${dayIndex}`}
+                                className={`px-2 py-4 text-center border-l border-slate-100 ${!isDirectShiftView && i === 0 ? 'border-l-0' : ''}`}
+                              >
+                                {Array.isArray(staffList) && staffList.length > 0 ? (
                                 <div className="flex flex-col items-center gap-1">
                                   {staffList.map((staff, staffIndex) => (
                                     <div key={`${staff}-${staffIndex}`} className="inline-flex items-center gap-1">
-                                      <span className="inline-flex rounded-md bg-blue-50 px-2.5 py-1 text-[12px] font-semibold text-blue-600 border border-blue-100">
+                                      <span className="inline-flex rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-600 border border-blue-100">
                                         {staff}
                                       </span>
                                       {editingSectionIndex === sectionIndex && (
@@ -908,8 +1075,9 @@ export default function DutySchedule() {
                               ) : (
                                 <span className="text-[12px] italic text-slate-300">No staff</span>
                               )}
-                            </div>
-                          ))}
+                              </div>
+                            );
+                          })}
                         </div>
                       ))}
 
@@ -922,7 +1090,7 @@ export default function DutySchedule() {
                       }}
                       className="w-full py-3 text-center text-sm font-semibold text-[#53B4E4] hover:bg-[#53B4E4]/5 transition-colors cursor-pointer border-t border-slate-100"
                     >
-                      + Add Shift Row {(selectedStaff === "Nurses" && mainCategory === "Outpatient (OPD)" && opdType === "Nurse Service") ? "" : `to ${activeRoomsBySection[sectionIndex]}`}
+                      + Add Shift Row {isDirectShiftView ? "" : `to ${activeRoomsBySection[sectionIndex]}`}
                     </button>
                   </div>
                 )}
@@ -971,19 +1139,17 @@ export default function DutySchedule() {
                 type="text"
                 value={newWardName}
                 onChange={(e) => setNewWardName(e.target.value)}
-                placeholder={dynamicSectionNamePlaceholder}
                 className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
 
-            {!isNurseServiceOPD && (
+            {!isDirectShiftView && mainCategory !== "Inpatient (IPD)" && (
               <div className="mb-6">
                 <label className="block text-sm font-medium text-gray-700 mb-2">{`${dynamicSectionEntityLabel} Number`}</label>
                 <input
                   type="text"
                   value={newWardNumber}
                   onChange={(e) => setNewWardNumber(e.target.value)}
-                  placeholder="e.g., 3"
                   className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -1022,18 +1188,19 @@ export default function DutySchedule() {
               Add Shift Row ({getSectionShortLabel(sections[addShiftModal.sectionIndex].title)})
             </h3>
 
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-2">Room No</label>
-              <input
-                type="text"
-                value={newShiftRoom}
-                onChange={(e) => setNewShiftRoom(e.target.value)}
-                placeholder="e.g., 101"
-                className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
+            {!isDirectShiftView && (
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-2">Room No</label>
+                <input
+                  type="text"
+                  value={newShiftRoom}
+                  onChange={(e) => setNewShiftRoom(e.target.value)}
+                  className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+            )}
 
-            {!activeRoomsBySection[addShiftModal.sectionIndex] ? null : (
+            {(!activeRoomsBySection[addShiftModal.sectionIndex] && !isDirectShiftView) ? null : (
               <>
                 <div className="mb-4">
                   <label className="block text-sm font-medium text-gray-700 mb-2">Shift Label</label>
@@ -1041,20 +1208,29 @@ export default function DutySchedule() {
                     type="text"
                     value={newShiftLabel}
                     onChange={(e) => setNewShiftLabel(e.target.value)}
-                    placeholder="e.g., Night Shift"
                     className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
 
-                <div className="mb-6">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Time Range</label>
-                  <input
-                    type="text"
-                    value={newShiftTime}
-                    onChange={(e) => setNewShiftTime(e.target.value)}
-                    placeholder="e.g., 11:00 PM - 07:00 AM"
-                    className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
+                <div className="mb-6 flex gap-4">
+                  <div className="flex-1">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">From</label>
+                    <input
+                      type="time"
+                      value={newShiftFrom}
+                      onChange={(e) => setNewShiftFrom(e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">To</label>
+                    <input
+                      type="time"
+                      value={newShiftTo}
+                      onChange={(e) => setNewShiftTo(e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
                 </div>
               </>
             )}
@@ -1065,7 +1241,8 @@ export default function DutySchedule() {
                 onClick={() => {
                   setAddShiftModal(null);
                   setNewShiftLabel("");
-                  setNewShiftTime("");
+                  setNewShiftFrom("09:00");
+                  setNewShiftTo("17:00");
                 }}
                 className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer"
               >
@@ -1092,16 +1269,17 @@ export default function DutySchedule() {
               Edit Shift Row ({getSectionShortLabel(sections[editShiftModal.sectionIndex].title)})
             </h3>
 
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-2">Room No</label>
-              <input
-                type="text"
-                value={editShiftRoom}
-                onChange={(e) => setEditShiftRoom(e.target.value)}
-                placeholder="e.g., 101"
-                className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
+            {!isDirectShiftView && (
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-2">Room No</label>
+                <input
+                  type="text"
+                  value={editShiftRoom}
+                  onChange={(e) => setEditShiftRoom(e.target.value)}
+                  className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+            )}
 
             <div className="mb-4">
               <label className="block text-sm font-medium text-gray-700 mb-2">Shift Label</label>
@@ -1109,20 +1287,29 @@ export default function DutySchedule() {
                 type="text"
                 value={editShiftLabel}
                 onChange={(e) => setEditShiftLabel(e.target.value)}
-                placeholder="e.g., Morning Shift"
                 className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
 
-            <div className="mb-6">
-              <label className="block text-sm font-medium text-gray-700 mb-2">Time Range</label>
-              <input
-                type="text"
-                value={editShiftTime}
-                onChange={(e) => setEditShiftTime(e.target.value)}
-                placeholder="e.g., 07:00 AM - 03:00 PM"
-                className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
+            <div className="mb-6 flex gap-4">
+              <div className="flex-1">
+                <label className="block text-sm font-medium text-gray-700 mb-2">From</label>
+                <input
+                  type="time"
+                  value={editShiftFrom}
+                  onChange={(e) => setEditShiftFrom(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div className="flex-1">
+                <label className="block text-sm font-medium text-gray-700 mb-2">To</label>
+                <input
+                  type="time"
+                  value={editShiftTo}
+                  onChange={(e) => setEditShiftTo(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
             </div>
 
             <div className="flex gap-3 justify-end">
@@ -1131,7 +1318,8 @@ export default function DutySchedule() {
                 onClick={() => {
                   setEditShiftModal(null);
                   setEditShiftLabel("");
-                  setEditShiftTime("");
+                  setEditShiftFrom("09:00");
+                  setEditShiftTo("17:00");
                 }}
                 className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer"
               >
@@ -1183,11 +1371,27 @@ export default function DutySchedule() {
                 size={8}
               >
                 <option value="">-- Select Staff ID --</option>
-                {(staffByType[selectedStaff] || []).map((id) => (
-                  <option key={id} value={id}>
-                    {id}
-                  </option>
-                ))}
+                {(staffByType[selectedStaff] || [])
+                  .filter(staff => {
+                    // Fallback for strings during backend reload
+                    if (typeof staff !== "object" || staff === null) return true;
+
+                    const currentSectionTitle = sections[addStaffModal.sectionIndex]?.title;
+                    if (selectedStaff === "Lab Technicians") return staff.assignment === currentSectionTitle;
+                    if (selectedStaff === "Nurses") {
+                      const wardFound = currentSectionTitle?.match(/Ward\s*\d+/i);
+                      if (wardFound) return staff.assignment === wardFound[0];
+                    }
+                    return true;
+                  })
+                  .map((staff) => {
+                    const id = typeof staff === "object" ? staff.id : staff;
+                    return (
+                      <option key={id} value={id}>
+                        {id}
+                      </option>
+                    );
+                  })}
               </select>
             </div>
 
@@ -1229,7 +1433,6 @@ export default function DutySchedule() {
                 type="text"
                 value={newRoomNameInput}
                 onChange={(e) => setNewRoomNameInput(e.target.value)}
-                placeholder="e.g., 102"
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
@@ -1243,31 +1446,120 @@ export default function DutySchedule() {
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   const { sectionIndex, roomName: oldRoomName } = editRoomModal;
                   const newName = newRoomNameInput.trim();
-                  if (newName) {
-                    setSections((prev) => {
-                      const updated = JSON.parse(JSON.stringify(prev));
-                      updated[sectionIndex].shifts = updated[sectionIndex].shifts.map((s) => {
-                        if ((s.roomName || "General") === oldRoomName) {
-                          return { ...s, roomName: newName };
-                        }
-                        return s;
-                      });
-                      return updated;
+                  if (!newName) return;
+
+                  try {
+                    const encodedStaff = encodeURIComponent(selectedStaff);
+                    const encodedSection = encodeURIComponent(sections[sectionIndex].title);
+                    const res = await fetch(`${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}/rooms?sectionTitle=${encodedSection}&oldRoomName=${encodeURIComponent(oldRoomName)}&newRoomName=${encodeURIComponent(newName)}${getCategoryParams()}`, {
+                      method: "PUT"
                     });
-                    // Also update active room if it was this one
-                    if (activeRoomsBySection[sectionIndex] === oldRoomName) {
-                      setActiveRoomsBySection(prev => ({ ...prev, [sectionIndex]: newName }));
+
+                    if (res.ok) {
+                      setSections((prev) => {
+                        const updated = JSON.parse(JSON.stringify(prev));
+                        updated[sectionIndex].title = newName;
+                        return updated;
+                      });
+                      // Also update active room if it was this one
+                      if (activeRoomsBySection[sectionIndex] === oldRoomName) {
+                        setActiveRoomsBySection(prev => ({ ...prev, [sectionIndex]: newName }));
+                      }
+                      setEditRoomModal(null);
                     }
+                  } catch (err) {
+                    console.error("Failed to rename section:", err);
                   }
-                  setEditRoomModal(null);
                 }}
                 className="px-4 py-2 text-white rounded-md cursor-pointer"
                 style={{ backgroundColor: "#53B4E4" }}
               >
                 Update
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Assign Multiple Modal */}
+      {assignMultipleModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
+          <div className="bg-white rounded-2xl shadow-2xl p-6 w-[80%] max-w-[400px] border border-slate-200">
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">
+              Assign Staff for Day ({visibleDays[assignMultipleModal.dayIndex]?.day} {visibleDays[assignMultipleModal.dayIndex]?.date})
+            </h3>
+            
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">Target Shift</label>
+              <select
+                value={selectedShiftForAssign}
+                onChange={(e) => setSelectedShiftForAssign(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+              >
+                <option value="ALL">All Shifts for the Day</option>
+                {sections[assignMultipleModal.sectionIndex]?.shifts.map(shift => (
+                  <option key={shift.label} value={shift.label}>
+                    {shift.label} ({shift.time})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <p className="text-xs text-slate-500 mb-4 italic">
+              {selectedShiftForAssign === "ALL" 
+                ? `Select a ${selectedStaff.replace(/s$/, '')} to assign to ALL shifts for this day.`
+                : `Select a ${selectedStaff.replace(/s$/, '')} to assign to the "${selectedShiftForAssign}" shift.`}
+            </p>
+
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-gray-700 mb-2">Registered {selectedStaff}</label>
+              <div className="border border-slate-200 rounded-lg overflow-hidden">
+                <select
+                  className="w-full border-none focus:ring-0 text-sm"
+                  size={8}
+                  onChange={(e) => handleAssignMultiple(e.target.value)}
+                >
+                  {(staffByType[selectedStaff] || []).length === 0 && (
+                    <option disabled className="p-3 text-slate-400 italic">No registered {selectedStaff} found</option>
+                  )}
+                  {(staffByType[selectedStaff] || [])
+                    .filter(staff => {
+                      if (typeof staff !== "object" || staff === null) return true;
+
+                      const currentSectionTitle = sections[assignMultipleModal.sectionIndex]?.title;
+                      if (selectedStaff === "Lab Technicians") return staff.assignment === currentSectionTitle;
+                      if (selectedStaff === "Nurses") {
+                        const wardFound = currentSectionTitle?.match(/Ward\s*\d+/i);
+                        if (wardFound) return staff.assignment === wardFound[0];
+                      }
+                      return true;
+                    })
+                    .map((staff) => {
+                      const id = typeof staff === "object" ? staff.id : staff;
+                      return (
+                        <option 
+                          key={id} 
+                          value={id}
+                          className="px-4 py-2 hover:bg-slate-50 cursor-pointer border-b border-slate-50 last:border-b-0"
+                        >
+                          {id}
+                        </option>
+                      );
+                    })}
+                </select>
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setAssignMultipleModal(null)}
+                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer text-sm font-medium"
+              >
+                Close
               </button>
             </div>
           </div>
