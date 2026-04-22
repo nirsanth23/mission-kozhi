@@ -47,7 +47,7 @@ export default function Appointments() {
   useEffect(() => {
     const fetchAppointments = async () => {
       try {
-        const res = await fetch("http://localhost:8081/api/appointments/all");
+        const res = await fetch("/api/appointments/all");
         if (!res.ok) return;
         const data = await res.json();
         
@@ -75,7 +75,7 @@ export default function Appointments() {
 
     const fetchDoctors = async () => {
       try {
-        const res = await fetch("http://localhost:8081/api/doctors");
+        const res = await fetch("/api/doctors");
         if (res.ok) {
           const data = await res.json();
           setAllDoctors(data);
@@ -216,7 +216,7 @@ export default function Appointments() {
     // Let's ensure our row mapping includes patientNic.
 
     try {
-      const res = await fetch(`http://localhost:8080/api/appointments/${editingRow.uid}`, {
+      const res = await fetch(`/api/appointments/${editingRow.uid}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
@@ -257,7 +257,7 @@ export default function Appointments() {
     // Persist to backend if this appointment has a backend UID
     if (row.uid) {
       try {
-        const res = await fetch(`http://localhost:8081/api/appointments/${row.uid}/arrived`, {
+        const res = await fetch(`/api/appointments/${row.uid}/arrived`, {
           method: "PATCH",
           headers: {
             "Content-Type": "application/json",
@@ -291,7 +291,7 @@ export default function Appointments() {
     try {
       const statusPayload = newArrivedStatus ? "Paid" : "Pending";
       const normalizedPatientId = normalizePatientId(row.id);
-      await fetch(`http://localhost:8081/api/generalfee/status/${normalizedPatientId}/${row.date}`, {
+      await fetch(`/api/generalfee/status/${normalizedPatientId}/${row.date}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(statusPayload),
@@ -311,7 +311,7 @@ export default function Appointments() {
     // Persist to backend
     if (row.uid) {
       try {
-        const res = await fetch(`http://localhost:8081/api/appointments/${row.uid}`, {
+        const res = await fetch(`/api/appointments/${row.uid}`, {
           method: "DELETE",
         });
         
@@ -808,3 +808,5 @@ export default function Appointments() {
     </div>
   );
 }
+
+

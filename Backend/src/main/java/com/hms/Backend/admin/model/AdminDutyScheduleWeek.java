@@ -35,6 +35,12 @@ public class AdminDutyScheduleWeek {
 
     @Column(name = "status", length = 30)
     private String status = "Draft";
+    
+    @Column(name = "main_category", length = 50)
+    private String mainCategory;
+
+    @Column(name = "opd_type", length = 50)
+    private String opdType;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -110,6 +116,22 @@ public class AdminDutyScheduleWeek {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public String getMainCategory() {
+        return mainCategory;
+    }
+
+    public void setMainCategory(String mainCategory) {
+        this.mainCategory = mainCategory;
+    }
+
+    public String getOpdType() {
+        return opdType;
+    }
+
+    public void setOpdType(String opdType) {
+        this.opdType = opdType;
     }
 
     public List<AdminDutyScheduleUnit> getUnits() {

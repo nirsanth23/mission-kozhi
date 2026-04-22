@@ -1,4 +1,4 @@
-const API_URL = "http://localhost:8081/api/doctors";
+const API_URL = "/api/doctors";
 
 const getAuthHeader = () => {
     try {
@@ -50,3 +50,4 @@ export async function deleteDoctor(id) {
   if (!res.ok) throw new Error("Failed to delete doctor");
   return res.json();
 }
+

@@ -1,7 +1,7 @@
 // src/services/authService.js
 
-const API_URL = "http://localhost:8081/api/auth";
-const USER_API_URL = "http://localhost:8081/api/user";
+const API_URL = "/api/auth";
+const USER_API_URL = "/api/user";
 
 
 export const ROLE_HOME = {
@@ -115,7 +115,7 @@ export async function getSecurityPolicy() {
   const session = getSession();
   if (!session?.token) throw new Error("Not authenticated");
 
-  const res = await fetch(`http://localhost:8080/api/admin/security/policy`, {
+  const res = await fetch(`/api/admin/security/policy`, {
     headers: { Authorization: `Bearer ${session.token}` },
   });
 
@@ -127,7 +127,7 @@ export async function updateSecurityPolicy(policy) {
   const session = getSession();
   if (!session?.token) throw new Error("Not authenticated");
 
-  const res = await fetch(`http://localhost:8080/api/admin/security/policy`, {
+  const res = await fetch(`/api/admin/security/policy`, {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
