@@ -6,9 +6,9 @@ const PREFERENCES_PATH = "/api/pharmacist/profile/preferences";
 
 const API_BASE_CANDIDATES = [
   API_BASE_URL,
+  "http://localhost:8080",
   "http://localhost:8082",
   "http://localhost:8081",
-  "http://localhost:8080",
   "",
 ].filter((value, index, array) => value !== undefined && value !== null && array.indexOf(value) === index);
 
