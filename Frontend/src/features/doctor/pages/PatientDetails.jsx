@@ -158,7 +158,7 @@ const PatientDetails = () => {
               <p className="font-bold text-[14px] text-gray-900">{patient.appointments}</p>
             </div>
             <div>
-              <p className="text-gray-500 text-[12px] mb-1">Bed Number</p>
+              <p className="text-gray-500 text-[12px] mb-1">Room Number</p>
               <p className="font-bold text-[14px] text-gray-900">{patient.bedNumber}</p>
             </div>
           </div>

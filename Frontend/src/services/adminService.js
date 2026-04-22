@@ -35,9 +35,14 @@ export const getBedById = (id) => axios.get(`${API_BASE}/beds/${id}`);
 export const createBed = (data) => axios.post(`${API_BASE}/beds`, data);
 export const updateBed = (id, data) => axios.put(`${API_BASE}/beds/${id}`, data);
 export const deleteBed = (id) => axios.delete(`${API_BASE}/beds/${id}`);
+export const assignBed = (id, data) => axios.post(`${API_BASE}/beds/${id}/assign`, data);
 
 // ===== DOCTOR METADATA API =====
 export const getSpecializations = () => axios.get(`/api/doctors/specializations`);
+export const getAllDoctors = () => axios.get(`/api/doctors`);
+
+// ===== INPATIENT API =====
+export const getAllInpatients = () => axios.get(`/api/inpatient`);
 
 // ===== OTP & REGISTRATION API =====
 export const sendOtp = async (email) => {

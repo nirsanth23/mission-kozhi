@@ -122,11 +122,16 @@ public class NursePatientController {
     }
 
     // ═══════════════════════════════════════════
-    //  DASHBOARD STATS
+    //  DASHBOARD STATS & APPOINTMENTS
     // ═══════════════════════════════════════════
     @GetMapping("/dashboard/stats")
-    public ResponseEntity<Map<String, Object>> getDashboardStats() {
-        return ResponseEntity.ok(nurseDashboardService.getDashboardStats());
+    public ResponseEntity<Map<String, Object>> getDashboardStats(@RequestParam(required = false) String nurseId) {
+        return ResponseEntity.ok(nurseDashboardService.getDashboardStats(nurseId));
+    }
+
+    @GetMapping("/dashboard/appointments")
+    public ResponseEntity<List<com.hms.Backend.appointments.model.Appointment>> getDashboardAppointments(@RequestParam(required = false) String nurseId) {
+        return ResponseEntity.ok(nurseDashboardService.getAppointments(nurseId));
     }
 
     // ═══════════════════════════════════════════

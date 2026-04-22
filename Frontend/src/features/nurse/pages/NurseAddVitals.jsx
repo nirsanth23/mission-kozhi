@@ -104,7 +104,7 @@ export default function NurseAddVitals() {
           <Field label="Ward">
             <Input value={meta.ward} onChange={(e) => setMeta({ ...meta, ward: e.target.value })} />
           </Field>
-          <Field label="Bed">
+          <Field label="Room">
             <Input value={meta.bed} onChange={(e) => setMeta({ ...meta, bed: e.target.value })} />
           </Field>
         </div>

@@ -16,6 +16,12 @@ public class Bed {
     @Column(name = "patient_name")
     private String patientName;
 
+    @Column(name = "doctor_id", length = 80)
+    private String doctorId;
+
+    @Column(name = "doctor_name")
+    private String doctorName;
+
     @Column(nullable = false)
     private String status = "Available";
 
@@ -41,6 +47,12 @@ public class Bed {
 
     public String getPatientName() { return patientName; }
     public void setPatientName(String patientName) { this.patientName = patientName; }
+
+    public String getDoctorId() { return doctorId; }
+    public void setDoctorId(String doctorId) { this.doctorId = doctorId; }
+
+    public String getDoctorName() { return doctorName; }
+    public void setDoctorName(String doctorName) { this.doctorName = doctorName; }
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }

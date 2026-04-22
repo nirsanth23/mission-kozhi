@@ -23,7 +23,84 @@ public class NurseDashboardService {
     @Autowired
     private NurseVitalsRepository nurseVitalsRepository;
 
-    public Map<String, Object> getDashboardStats() {
+    @Autowired
+    private com.hms.Backend.admin.repository.NurseRoomAssignmentRepository nurseRoomAssignmentRepository;
+
+    @Autowired
+    private com.hms.Backend.admin.repository.OutpatientRoomAssignmentRepository outpatientRoomAssignmentRepository;
+
+    @Autowired
+    private com.hms.Backend.appointments.repository.AppointmentRepository appointmentRepository;
+
+    public Map<String, Object> getDashboardStats(String nurseId) {
+        Map<String, Object> stats = new HashMap<>();
+        
+        if (nurseId == null || nurseId.isEmpty()) {
+            return getGlobalStats();
+        }
+
+        java.time.LocalDate today = java.time.LocalDate.now();
+        
+        // Find Nurse Room Assignments (Inpatient)
+        List<com.hms.Backend.admin.model.NurseRoomAssignment> inpatientAssignments = 
+                nurseRoomAssignmentRepository.findByNurseIdAndAssignmentDate(nurseId, today);
+                
+        // Find Outpatient Assignments (OPD)
+        List<com.hms.Backend.admin.model.OutpatientRoomAssignment> opdAssignments = 
+                outpatientRoomAssignmentRepository.findByNurseIdAndAssignmentDate(nurseId, today);
+
+        if (!opdAssignments.isEmpty()) {
+            // OPD Nurse Context
+            stats.put("role", "OPD");
+            stats.put("doctorId", opdAssignments.get(0).getDoctorId());
+            stats.put("doctorName", opdAssignments.get(0).getDoctorName());
+            stats.put("patientsUnderCare", 0);
+            stats.put("pendingVitalUpdates", 0);
+            stats.put("bedOccupancyPercent", 0);
+            stats.put("urgentAlerts", 0);
+        } else if (!inpatientAssignments.isEmpty()) {
+            // Inpatient Nurse Context
+            stats.put("role", "INPATIENT");
+            
+            List<String> assignedRooms = inpatientAssignments.stream()
+                .map(com.hms.Backend.admin.model.NurseRoomAssignment::getRoomNumber)
+                .toList();
+                
+            List<Bed> allBeds = bedRepository.findAll();
+            List<Bed> myBeds = allBeds.stream()
+                .filter(b -> assignedRooms.contains(String.valueOf(b.getBedNumber())))
+                .toList();
+
+            long patientCount = myBeds.stream().filter(b -> "Occupied".equalsIgnoreCase(b.getStatus())).count();
+            stats.put("patientsUnderCare", patientCount);
+            
+            List<String> myPatientIds = myBeds.stream()
+                .filter(b -> "Occupied".equalsIgnoreCase(b.getStatus()))
+                .map(Bed::getPatientName) // Usually patientId is needed, but we'll use name for now
+                .toList();
+                
+            long pendingVitals = Math.max(0, patientCount - nurseVitalsRepository.countDistinctPatientIds());
+            stats.put("pendingVitalUpdates", pendingVitals);
+
+            long occupiedBeds = patientCount;
+            int occupancyPercent = myBeds.isEmpty() ? 0 : (int) ((occupiedBeds * 100) / myBeds.size());
+            stats.put("bedOccupancyPercent", occupancyPercent);
+
+            long criticalCount = nurseVitalsRepository.countByStatus("Critical");
+            stats.put("urgentAlerts", criticalCount);
+        } else {
+            // No assignment today
+            stats.put("role", "UNASSIGNED");
+            stats.put("patientsUnderCare", 0);
+            stats.put("pendingVitalUpdates", 0);
+            stats.put("bedOccupancyPercent", 0);
+            stats.put("urgentAlerts", 0);
+        }
+
+        return stats;
+    }
+
+    private Map<String, Object> getGlobalStats() {
         Map<String, Object> stats = new HashMap<>();
 
         // 1. Patients Under Care — count of all inpatient admissions
@@ -37,7 +114,6 @@ public class NurseDashboardService {
         stats.put("pendingVitalUpdates", pendingVitals);
 
         // 3. Bed Occupancy Percentage
-        // Using findAll + stream filter to avoid modifying Admin's BedRepository
         List<Bed> allBeds = bedRepository.findAll();
         long totalBeds = allBeds.size();
         long occupiedBeds = allBeds.stream()
@@ -49,8 +125,27 @@ public class NurseDashboardService {
         // 4. Urgent Tasks / Alerts — for now, count of critical patients
         long criticalCount = nurseVitalsRepository.countByStatus("Critical");
         stats.put("urgentAlerts", criticalCount);
+        
+        stats.put("role", "GLOBAL");
 
         return stats;
+    }
+
+    public List<com.hms.Backend.appointments.model.Appointment> getAppointments(String nurseId) {
+        if (nurseId == null || nurseId.isEmpty()) {
+            return appointmentRepository.findAll();
+        }
+        
+        java.time.LocalDate today = java.time.LocalDate.now();
+        List<com.hms.Backend.admin.model.OutpatientRoomAssignment> opdAssignments = 
+                outpatientRoomAssignmentRepository.findByNurseIdAndAssignmentDate(nurseId, today);
+                
+        if (!opdAssignments.isEmpty()) {
+            String doctorId = opdAssignments.get(0).getDoctorId();
+            return appointmentRepository.findByDoctorDoctorIdOrderByAppointmentDateAscAppointmentTimeAsc(doctorId);
+        }
+        
+        return new java.util.ArrayList<>();
     }
 }
 
