@@ -35,6 +35,9 @@ public class LabReport {
     @Column(name = "report_summary", length = 500)
     private String reportSummary;
 
+    @Column(name = "full_report_data", columnDefinition = "TEXT")
+    private String fullReportData;
+
     @Column(nullable = false)
     private String status; // e.g., GENERATED
 }

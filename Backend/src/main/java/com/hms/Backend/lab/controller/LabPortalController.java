@@ -3,6 +3,7 @@ package com.hms.Backend.lab.controller;
 import com.hms.Backend.admin.dto.LabTechnicianDto;
 import com.hms.Backend.lab.dto.ActiveTestDto;
 import com.hms.Backend.lab.dto.LabAvailabilityDto;
+import com.hms.Backend.lab.dto.LabResultTemplateDto;
 import com.hms.Backend.lab.dto.LabDashboardResponseDto;
 import com.hms.Backend.lab.dto.LabRequestItemDto;
 import com.hms.Backend.lab.dto.LabResultSubmissionDto;
@@ -90,5 +91,10 @@ public class LabPortalController {
     @PatchMapping("/availability/{id}/toggle")
     public ResponseEntity<LabAvailabilityDto> toggleAvailability(@PathVariable Long id) {
         return ResponseEntity.ok(labPortalService.toggleTestStatus(id));
+    }
+
+    @GetMapping("/requests/{itemId}/result-template")
+    public ResponseEntity<LabResultTemplateDto> getResultTemplate(@PathVariable Long itemId) {
+        return ResponseEntity.ok(labPortalService.getResultTemplate(itemId));
     }
 }
