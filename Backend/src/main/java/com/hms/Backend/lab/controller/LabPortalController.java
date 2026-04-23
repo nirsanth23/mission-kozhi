@@ -7,13 +7,22 @@ import com.hms.Backend.lab.dto.LabResultTemplateDto;
 import com.hms.Backend.lab.dto.LabDashboardResponseDto;
 import com.hms.Backend.lab.dto.LabRequestItemDto;
 import com.hms.Backend.lab.dto.LabResultSubmissionDto;
-import com.hms.Backend.lab.model.LabReport;
+import com.hms.Backend.lab.dto.LabResultSubmissionResponseDto;
+import com.hms.Backend.lab.model.LabReportPdf;
+import com.hms.Backend.lab.repository.LabReportPdfRepository;
 import com.hms.Backend.lab.service.LabPortalService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-
+import jakarta.servlet.http.HttpServletRequest;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.List;
 
 @RestController
@@ -22,6 +31,10 @@ import java.util.List;
 public class LabPortalController {
 
     private final LabPortalService labPortalService;
+    private final LabReportPdfRepository pdfRepository;
+    
+    @Value("${app.upload.dir:uploads}")
+    private String baseUploadDir;
 
     @GetMapping("/profile")
     public ResponseEntity<LabTechnicianDto> getProfile() {
@@ -60,18 +73,13 @@ public class LabPortalController {
     }
 
     @PostMapping("/requests/{id}/submit-result")
-    public ResponseEntity<Void> submitResult(
+    public ResponseEntity<LabResultSubmissionResponseDto> submitResult(
             @PathVariable Long id,
             @RequestPart(value = "result", required = false) LabResultSubmissionDto submission,
             @RequestPart(value = "file", required = false) MultipartFile file) {
-        labPortalService.submitResult(id, submission, file);
-        return ResponseEntity.ok().build();
+        return ResponseEntity.ok(labPortalService.submitResult(id, submission, file));
     }
 
-    @GetMapping("/reports/{requestId}")
-    public ResponseEntity<LabReport> getReport(@PathVariable Long requestId) {
-        return ResponseEntity.ok(labPortalService.getReport(requestId));
-    }
 
     @GetMapping("/my-active-tests")
     public ResponseEntity<List<ActiveTestDto>> getMyActiveTests() {
@@ -96,5 +104,39 @@ public class LabPortalController {
     @GetMapping("/requests/{itemId}/result-template")
     public ResponseEntity<LabResultTemplateDto> getResultTemplate(@PathVariable Long itemId) {
         return ResponseEntity.ok(labPortalService.getResultTemplate(itemId));
+    }
+
+    @GetMapping("/reports/file/**")
+    public ResponseEntity<Resource> getReportFile(HttpServletRequest request) {
+        String path = request.getRequestURI().split("/reports/file/")[1];
+        try {
+            Path filePath = Paths.get(baseUploadDir).resolve("lab-reports").resolve(path);
+            Resource resource = new UrlResource(filePath.toUri());
+            
+            if (resource.exists() && resource.isReadable()) {
+                return ResponseEntity.ok()
+                        .contentType(MediaType.APPLICATION_PDF)
+                        .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + resource.getFilename() + "\"")
+                        .header(HttpHeaders.CONTENT_LENGTH, String.valueOf(resource.contentLength()))
+                        .body(resource);
+            } else {
+                return ResponseEntity.notFound().build();
+            }
+        } catch (Exception e) {
+            return ResponseEntity.status(org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    @GetMapping("/my-reports")
+    public ResponseEntity<List<LabReportPdf>> getMyReports() {
+        String username = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getName();
+        return ResponseEntity.ok(pdfRepository.findByGeneratedByOrderByGeneratedAtDesc(username));
+    }
+
+    @GetMapping("/reports/item/{requestItemId}")
+    public ResponseEntity<LabReportPdf> getReportByItem(@PathVariable Long requestItemId) {
+        return pdfRepository.findByRequestItemId(requestItemId)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
 }

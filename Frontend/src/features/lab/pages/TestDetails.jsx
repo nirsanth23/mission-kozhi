@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
   ArrowLeft,
   User,
@@ -13,23 +13,50 @@ import {
   Activity,
   UserCheck,
   Tag,
-  Printer
+  Printer,
+  FileText,
+  ExternalLink
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
 import '../styles/LabPrint.css';
-import { getTestDetails, collectSample, sendToMachine } from '../services/labService';
+import { getTestDetails, collectSample, sendToMachine, getReportByItem } from '../services/labService';
 
 function TestDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [test, setTest] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [report, setReport] = useState(location.state?.pdfUrl ? { pdfUrl: location.state.pdfUrl } : null);
 
   useEffect(() => {
     fetchDetails();
   }, [id]);
+
+  useEffect(() => {
+    if (test?.status === 'COMPLETED') {
+      fetchReport();
+    }
+  }, [test?.status, id]);
+
+  const fetchReport = async (retries = 3) => {
+    try {
+      const data = await getReportByItem(id);
+      if (data) {
+        setReport(data);
+      } else if (retries > 0) {
+        setTimeout(() => fetchReport(retries - 1), 1000);
+      }
+    } catch (err) {
+      if (retries > 0) {
+        setTimeout(() => fetchReport(retries - 1), 1500);
+      } else {
+        console.log("No report record found in DB after retries");
+      }
+    }
+  };
 
   const fetchDetails = async () => {
     try {
@@ -272,9 +299,40 @@ function TestDetails() {
                         Enter Final Results
                       </button>
                     )}
-                    {test.status === 'COMPLETED' && (
-                      <div className="w-full py-4 bg-green-50 text-green-600 rounded-xl font-bold text-sm text-center border border-green-100">
-                        Verification Complete — Report Generated
+                    {(test.status === 'COMPLETED' || report) && (
+                      <div className="space-y-4">
+                        <div className="w-full py-4 bg-green-50 text-green-600 rounded-xl font-bold text-sm text-center border border-green-100 flex items-center justify-center gap-2">
+                          <CheckCircle2 size={18} /> Verification Complete — Report Generated
+                        </div>
+                        
+                        {report && (
+                          <div className="bg-white p-5 rounded-2xl border-2 border-dashed border-blue-100 flex flex-col items-center gap-4">
+                            <div className="flex items-center gap-3 w-full">
+                              <div className="p-3 bg-blue-50 text-[#2aa7ff] rounded-xl">
+                                <FileText size={24} />
+                              </div>
+                              <div className="flex-1">
+                                <h4 className="text-sm font-bold text-gray-900">Laboratory PDF Report</h4>
+                                <p className="text-[10px] text-gray-500">Ready for viewing and clinical distribution</p>
+                              </div>
+                            </div>
+                            
+                            <div className="flex gap-3 w-full">
+                              <button
+                                onClick={() => window.open(`/api/lab/reports/file/${report.pdfUrl.replace('/lab-reports/', '')}`, '_blank')}
+                                className="flex-1 flex items-center justify-center gap-2 bg-[#2aa7ff] text-white py-3 rounded-xl font-bold text-xs transition hover:bg-blue-600"
+                              >
+                                <ExternalLink size={14} /> View PDF Report
+                              </button>
+                              <button
+                                onClick={() => window.open(`/api/lab/reports/file/${report.pdfUrl.replace('/lab-reports/', '')}`, '_blank')}
+                                className="flex-1 flex items-center justify-center gap-2 bg-gray-100 text-gray-600 py-3 rounded-xl font-bold text-xs transition hover:bg-gray-200"
+                              >
+                                <Printer size={14} /> Print
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

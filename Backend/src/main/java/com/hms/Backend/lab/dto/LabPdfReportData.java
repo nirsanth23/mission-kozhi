@@ -1,0 +1,56 @@
+package com.hms.Backend.lab.dto;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class LabPdfReportData {
+    private String patientCode;
+    private String patientName;
+    private String doctorCode;
+    private String doctorName;
+    private String testCode;
+    private String testName;
+    private String labCategory;
+    private String barcode;
+    private String sampleType;
+    private String resultType;
+    private String patientAge;
+    private String patientGender;
+    private String technicianName;
+    private Long requestItemId;
+    private LocalDateTime generatedAt;
+    private String fileUrl;
+
+    // Type-specific data
+    private List<ResultRowData> resultRows;
+    private String positiveNegativeResult;
+    private Double ctValue;
+    private String valueText;
+    private String sensitivityData; // JSON
+    private String structuredFindings; // JSON
+    private String diagnosisSummary;
+    private String organism;
+    private String colonyCount;
+    private String interpretation;
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ResultRowData {
+        private String parameterName;
+        private String value;
+        private String unit;
+        private String refRange;
+        private String flag; // NORMAL, HIGH, LOW
+    }
+}

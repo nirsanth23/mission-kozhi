@@ -128,7 +128,7 @@ function UploadReport() {
     if (template.resultType === 'POSITIVE_NEGATIVE' && !template.positiveNegativeOptions?.length && !resultValue) newErrors.resultValue = "Result is required";
     if (template.resultType === 'POSITIVE_NEGATIVE' && template.positiveNegativeOptions?.length > 0 && Object.values(structuredFindings).some(v => !v)) newErrors.resultValue = "All results are required";
     if (template.resultType === 'FILE' && !diagnosisSummary) newErrors.diagnosisSummary = "Diagnosis summary is required";
-    if (template.resultType === 'FILE' && !file) newErrors.file = "Report file is required";
+    // File is now optional
     
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -183,9 +183,21 @@ function UploadReport() {
           payload.valueText = valueText;
       }
 
-      await submitLabResult(targetItem.itemId, payload, file);
+      const response = await submitLabResult(targetItem.itemId, payload, file);
+      
+      // Extract PDF info from response
+      const pdfUrl = response?.pdfUrl;
+      
       alert("Test results submitted successfully! Report generated.");
-      navigate('/lab/test-processing');
+      
+      // Navigate to TestDetails with state
+      navigate(`/lab/requests/${targetItem.itemId}`, { 
+        state: { 
+          pdfUrl: pdfUrl, 
+          justSubmitted: true 
+        },
+        replace: true
+      });
     } catch (error) {
       alert("Error submitting results: " + (error.response?.data?.message || "Internal server error"));
     } finally {
