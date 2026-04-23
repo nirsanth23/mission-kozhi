@@ -13,6 +13,7 @@ import java.util.Optional;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -37,12 +38,15 @@ import com.hms.Backend.admin.repository.AdminDutyScheduleWeekRepository;
 public class DutyScheduleController {
 
     private final AdminDutyScheduleWeekRepository weekRepository;
+    private final com.hms.Backend.admin.repository.AdminDoctorFeeConfigRepository doctorFeeRepository;
     private final ObjectMapper objectMapper;
 
     public DutyScheduleController(
             AdminDutyScheduleWeekRepository weekRepository, 
+            com.hms.Backend.admin.repository.AdminDoctorFeeConfigRepository doctorFeeRepository,
             ObjectMapper objectMapper) {
         this.weekRepository = weekRepository;
+        this.doctorFeeRepository = doctorFeeRepository;
         this.objectMapper = objectMapper;
     }
 
@@ -104,6 +108,7 @@ public class DutyScheduleController {
     }
 
     @PostMapping("/seed-defaults/{staffType}")
+    @Transactional
     public ResponseEntity<?> seedDefaults(
         @PathVariable String staffType,
         @RequestParam(required = false) String weekStart,
@@ -118,8 +123,9 @@ public class DutyScheduleController {
         LocalDate startDate = parseWeekStart(weekStart);
 
         Optional<AdminDutyScheduleWeek> weekOpt = weekRepository.findByStaffTypeIgnoreCaseAndWeekStartDateAndMainCategoryAndOpdType(normalizedStaffType, startDate, mainCategory, opdType);
-        
-        if (weekOpt.isPresent() && !weekOpt.get().getUnits().isEmpty()) {
+        boolean isDocConsultation = "Nurses".equalsIgnoreCase(normalizedStaffType) && "Outpatient (OPD)".equalsIgnoreCase(mainCategory) && "Doctor Consultation".equalsIgnoreCase(opdType);
+
+        if (weekOpt.isPresent() && !weekOpt.get().getUnits().isEmpty() && !isDocConsultation) {
             return buildScheduleResponse(weekOpt.get(), weekStart);
         }
 
@@ -132,6 +138,110 @@ public class DutyScheduleController {
             newWeek.setOpdType(opdType);
             return newWeek;
         });
+
+        // For Doctor Consultation, we pull from Doctor Duty & Fee Settings
+        if ("Nurses".equalsIgnoreCase(normalizedStaffType) && "Outpatient (OPD)".equalsIgnoreCase(mainCategory) && "Doctor Consultation".equalsIgnoreCase(opdType)) {
+            try {
+                List<com.hms.Backend.admin.model.AdminDoctorFeeConfig> doctorConfigs = doctorFeeRepository.findAll();
+                if (!doctorConfigs.isEmpty()) {
+                    // Map existing units by name to preserve them
+                    java.util.Map<String, com.hms.Backend.admin.model.AdminDutyScheduleUnit> existingUnits = week.getUnits().stream()
+                        .collect(java.util.stream.Collectors.toMap(com.hms.Backend.admin.model.AdminDutyScheduleUnit::getUnitName, u -> u, (u1, u2) -> u1));
+                    
+                    java.util.List<com.hms.Backend.admin.model.AdminDutyScheduleUnit> updatedUnits = new java.util.ArrayList<>();
+                    int unitOrder = 0;
+                    
+                    for (com.hms.Backend.admin.model.AdminDoctorFeeConfig docConfig : doctorConfigs) {
+                        String unitName = docConfig.getDoctorName() + " (" + docConfig.getSpecialization() + ")";
+                        com.hms.Backend.admin.model.AdminDutyScheduleUnit unit = existingUnits.get(unitName);
+                        
+                        if (unit == null) {
+                            unit = new com.hms.Backend.admin.model.AdminDutyScheduleUnit();
+                            unit.setScheduleWeek(week);
+                            unit.setUnitName(unitName);
+                            unit.setShifts(new java.util.ArrayList<>());
+                        }
+                        
+                        unit.setBadge(docConfig.getSpecialization());
+                        unit.setDotColor("bg-blue-400");
+                        unit.setDisplayOrder(unitOrder++);
+                        
+                        // Map existing shifts in this unit by time
+                        java.util.Map<String, com.hms.Backend.admin.model.AdminDutyScheduleShift> existingShifts = unit.getShifts().stream()
+                            .collect(java.util.stream.Collectors.toMap(s -> s.getStartTime() + " - " + s.getEndTime(), s -> s, (s1, s2) -> s1));
+                        
+                        // Reset activeDays for all existing shifts before updating from config
+                        for (com.hms.Backend.admin.model.AdminDutyScheduleShift s : unit.getShifts()) {
+                            s.setActiveDays("");
+                        }
+
+                        int shiftOrder = 0;
+                        if (docConfig.getDutyDays() != null) {
+                            for (com.hms.Backend.admin.model.AdminDoctorDutyDay day : docConfig.getDutyDays()) {
+                                if (!day.isActive()) continue;
+                                int dayIdx = getDayIndex(day.getDayOfWeek());
+                                
+                                if (day.getSlots() != null) {
+                                    for (com.hms.Backend.admin.model.AdminDoctorDutySlot slot : day.getSlots()) {
+                                        String startTime = slot.getStartTime() != null ? slot.getStartTime() : "09:00";
+                                        String endTime = slot.getEndTime() != null ? slot.getEndTime() : "17:00";
+                                        String time = startTime + " - " + endTime;
+                                        String shiftLabel = "Shift (" + time + ")";
+                                        
+                                        com.hms.Backend.admin.model.AdminDutyScheduleShift shift = existingShifts.get(time);
+                                        if (shift == null) {
+                                            shift = new com.hms.Backend.admin.model.AdminDutyScheduleShift();
+                                            shift.setUnit(unit);
+                                            shift.setShiftLabel(shiftLabel);
+                                            shift.setStartTime(startTime);
+                                            shift.setEndTime(endTime);
+                                            unit.getShifts().add(shift);
+                                            existingShifts.put(time, shift);
+                                        }
+                                        
+                                        // Update activeDays for the day
+                                        String current = shift.getActiveDays();
+                                        if (current == null || current.isEmpty()) {
+                                            shift.setActiveDays(String.valueOf(dayIdx));
+                                        } else if (!java.util.Arrays.asList(current.split(",")).contains(String.valueOf(dayIdx))) {
+                                            shift.setActiveDays(current + "," + dayIdx);
+                                        }
+                                        shift.setDisplayOrder(shiftOrder++);
+                                    }
+                                }
+                            }
+                        }
+                        
+                        // Only keep shifts that have at least one active day in this week
+                        unit.getShifts().removeIf(s -> s.getActiveDays() == null || s.getActiveDays().isEmpty());
+                        updatedUnits.add(unit);
+                    }
+                    
+                    // Replace week units with the updated/merged list
+                    week.getUnits().clear();
+                    week.getUnits().addAll(updatedUnits);
+                    
+                    AdminDutyScheduleWeek saved = weekRepository.save(week);
+                    return buildScheduleResponse(saved, weekStart);
+                } else {
+                    // Return a dummy section so user knows sync ran but found no doctors
+                    week.getUnits().clear();
+                    com.hms.Backend.admin.model.AdminDutyScheduleUnit dummy = new com.hms.Backend.admin.model.AdminDutyScheduleUnit();
+                    dummy.setScheduleWeek(week);
+                    dummy.setUnitName("No doctors configured in Duty & Fee Settings");
+                    dummy.setBadge("No Data");
+                    dummy.setDotColor("bg-red-400");
+                    dummy.setDisplayOrder(0);
+                    week.getUnits().add(dummy);
+                    AdminDutyScheduleWeek saved = weekRepository.save(week);
+                    return buildScheduleResponse(saved, weekStart);
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("message", "Sync error: " + e.getMessage(), "stack", Arrays.toString(e.getStackTrace())));
+            }
+        }
 
         // Try to find ANY existing week to copy structure from
         List<AdminDutyScheduleWeek> existingWeeks = weekRepository.findByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(normalizedStaffType, mainCategory, opdType);
@@ -176,6 +286,7 @@ public class DutyScheduleController {
                 targetShift.setStartTime(sourceShift.getStartTime());
                 targetShift.setEndTime(sourceShift.getEndTime());
                 targetShift.setDisplayOrder(sourceShift.getDisplayOrder());
+                targetShift.setActiveDays(sourceShift.getActiveDays());
                 // We DON'T copy assignments
                 targetUnit.getShifts().add(targetShift);
             }
@@ -491,6 +602,7 @@ public class DutyScheduleController {
                     }
                 }
                 shiftMap.put("staffByDay", staffByDay);
+                shiftMap.put("activeDays", shift.getActiveDays() != null ? shift.getActiveDays() : "");
                 shiftsList.add(shiftMap);
             }
             sectionMap.put("shifts", shiftsList);
@@ -625,6 +737,20 @@ public class DutyScheduleController {
             days.add(new ArrayList<>());
         }
         return days;
+    }
+
+    private int getDayIndex(String dayName) {
+        if (dayName == null) return -1;
+        switch (dayName.toLowerCase()) {
+            case "sunday": return 0;
+            case "monday": return 1;
+            case "tuesday": return 2;
+            case "wednesday": return 3;
+            case "thursday": return 4;
+            case "friday": return 5;
+            case "saturday": return 6;
+            default: return -1;
+        }
     }
 
 }

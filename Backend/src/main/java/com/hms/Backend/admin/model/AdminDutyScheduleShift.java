@@ -47,6 +47,9 @@ public class AdminDutyScheduleShift {
     @Column(name = "room_name", length = 120)
     private String roomName;
 
+    @Column(name = "active_days", length = 100)
+    private String activeDays;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -121,6 +124,14 @@ public class AdminDutyScheduleShift {
 
     public void setRoomName(String roomName) {
         this.roomName = roomName;
+    }
+
+    public String getActiveDays() {
+        return activeDays;
+    }
+
+    public void setActiveDays(String activeDays) {
+        this.activeDays = activeDays;
     }
 
     public LocalDateTime getCreatedAt() {
