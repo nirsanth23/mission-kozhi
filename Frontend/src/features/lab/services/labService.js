@@ -107,3 +107,8 @@ export const toggleAvailability = async (id) => {
     const response = await axios.patch(`${API_BASE}/availability/${id}/toggle`, null, { headers: getAuthHeaders() });
     return response.data;
 };
+
+export const getResultTemplate = async (itemId) => {
+    const response = await axios.get(`${API_BASE}/requests/${itemId}/result-template`, { headers: getAuthHeaders() });
+    return response.data;
+};
