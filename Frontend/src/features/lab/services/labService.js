@@ -97,3 +97,13 @@ export const getLabReport = async (requestId) => {
     const response = await axios.get(`${API_BASE}/reports/${requestId}`, { headers: getAuthHeaders() });
     return response.data;
 };
+
+export const getAvailability = async () => {
+    const response = await axios.get(`${API_BASE}/availability`, { headers: getAuthHeaders() });
+    return response.data;
+};
+
+export const toggleAvailability = async (id) => {
+    const response = await axios.patch(`${API_BASE}/availability/${id}/toggle`, null, { headers: getAuthHeaders() });
+    return response.data;
+};

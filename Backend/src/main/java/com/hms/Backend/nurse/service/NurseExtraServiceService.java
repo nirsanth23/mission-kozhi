@@ -1,7 +1,7 @@
 package com.hms.Backend.nurse.service;
 
-import com.hms.Backend.admin.model.AdminServiceLabPricing;
-import com.hms.Backend.admin.repository.AdminServiceLabPricingRepository;
+import com.hms.Backend.admin.model.AdminServiceNursePricing;
+import com.hms.Backend.admin.repository.AdminServiceNursePricingRepository;
 import com.hms.Backend.nurse.model.NurseExtraService;
 import com.hms.Backend.nurse.repository.NurseExtraServiceRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,7 +17,7 @@ public class NurseExtraServiceService {
     private NurseExtraServiceRepository serviceRepository;
 
     @Autowired
-    private AdminServiceLabPricingRepository pricingRepository;
+    private AdminServiceNursePricingRepository pricingRepository;
 
     @Autowired
     private NurseInpatientBillingService billingService;
@@ -34,8 +34,8 @@ public class NurseExtraServiceService {
         // Auto-lookup price from admin pricing by service name
         if (service.getUnitPrice() == null || service.getUnitPrice().compareTo(BigDecimal.ZERO) == 0) {
             try {
-                List<AdminServiceLabPricing> pricingList = pricingRepository.findAll();
-                for (AdminServiceLabPricing pricing : pricingList) {
+                List<AdminServiceNursePricing> pricingList = pricingRepository.findAll();
+                for (AdminServiceNursePricing pricing : pricingList) {
                     if (pricing.getItemName() != null &&
                         pricing.getItemName().equalsIgnoreCase(service.getServiceType()) &&
                         "Active".equals(pricing.getStatus())) {

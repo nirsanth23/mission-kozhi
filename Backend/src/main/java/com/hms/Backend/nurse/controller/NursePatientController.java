@@ -12,8 +12,9 @@ import com.hms.Backend.nurse.service.NursePatientService;
 import com.hms.Backend.nurse.service.NurseExtraServiceService;
 import com.hms.Backend.nurse.service.NurseInpatientVisitService;
 import com.hms.Backend.nurse.service.NurseInpatientBillingService;
-import com.hms.Backend.admin.model.AdminServiceLabPricing;
-import com.hms.Backend.admin.repository.AdminServiceLabPricingRepository;
+import com.hms.Backend.admin.model.AdminServiceNursePricing;
+import com.hms.Backend.admin.repository.AdminServiceLabNursePricingSectionRepository;
+import com.hms.Backend.admin.repository.AdminServiceNursePricingRepository;
 import com.hms.Backend.pharmacist.model.Medicine;
 import com.hms.Backend.pharmacist.repository.MedicineRepository;
 import com.hms.Backend.receptionist.model.Inpatient;
@@ -98,7 +99,7 @@ public class NursePatientController {
     private NurseInpatientBillingService nurseInpatientBillingService;
 
     @Autowired
-    private AdminServiceLabPricingRepository adminServiceLabPricingRepository;
+    private AdminServiceNursePricingRepository adminServiceNursePricingRepository;
 
     // ═══════════════════════════════════════════
     //  PATIENTS
@@ -566,9 +567,9 @@ public class NursePatientController {
 
     // --- SERVICE TYPES (from admin pricing) ---
     @GetMapping("/inpatient/service-types")
-    public ResponseEntity<List<AdminServiceLabPricing>> getServiceTypes() {
-        List<AdminServiceLabPricing> nursingServices =
-            adminServiceLabPricingRepository.findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc("nursing_services");
+    public ResponseEntity<List<AdminServiceNursePricing>> getServiceTypes() {
+        List<AdminServiceNursePricing> nursingServices =
+            adminServiceNursePricingRepository.findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc("nursing_services");
         return ResponseEntity.ok(nursingServices);
     }
 

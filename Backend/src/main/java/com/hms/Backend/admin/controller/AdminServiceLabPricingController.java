@@ -2,7 +2,6 @@ package com.hms.Backend.admin.controller;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,20 +20,20 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.hms.Backend.admin.model.AdminServiceLabPricing;
-import com.hms.Backend.admin.model.AdminServiceLabPricingSection;
+import com.hms.Backend.admin.model.AdminServiceLabNursePricingSection;
 import com.hms.Backend.admin.repository.AdminServiceLabPricingRepository;
-import com.hms.Backend.admin.repository.AdminServiceLabPricingSectionRepository;
+import com.hms.Backend.admin.repository.AdminServiceLabNursePricingSectionRepository;
 
 @RestController
 @RequestMapping("/api/admin/service-lab-pricing")
-public class ServiceLabPricingController {
+public class AdminServiceLabPricingController {
 
     private final AdminServiceLabPricingRepository pricingRepository;
-    private final AdminServiceLabPricingSectionRepository sectionRepository;
+    private final AdminServiceLabNursePricingSectionRepository sectionRepository;
 
-    public ServiceLabPricingController(
+    public AdminServiceLabPricingController(
         AdminServiceLabPricingRepository pricingRepository,
-        AdminServiceLabPricingSectionRepository sectionRepository
+        AdminServiceLabNursePricingSectionRepository sectionRepository
     ) {
         this.pricingRepository = pricingRepository;
         this.sectionRepository = sectionRepository;
@@ -42,11 +41,17 @@ public class ServiceLabPricingController {
 
     @GetMapping
     public ResponseEntity<?> getAllGrouped() {
-        List<AdminServiceLabPricingSection> sections = sectionRepository.findAllByOrderBySectionTitleAsc();
+        List<AdminServiceLabNursePricingSection> sections = sectionRepository.findAllByOrderBySectionTitleAsc();
         List<AdminServiceLabPricing> rows = pricingRepository.findAllByOrderBySectionSectionTitleAscDisplayOrderAscIdAsc();
         Map<String, Map<String, Object>> grouped = new LinkedHashMap<>();
 
-        for (AdminServiceLabPricingSection section : sections) {
+        // We only want sections that are NOT nursing_services for this controller, 
+        // or we can filter by some naming convention. 
+        // For now, let's just show all and frontend can filter if needed, 
+        // but better to filter here if possible.
+        
+        for (AdminServiceLabNursePricingSection section : sections) {
+            if (section.getSectionKey().equalsIgnoreCase("nursing_services")) continue;
             String key = normalizeSectionKey(section.getSectionKey());
             grouped.putIfAbsent(key, createSectionResponse(key, section.getSectionTitle()));
         }
@@ -54,9 +59,10 @@ public class ServiceLabPricingController {
         for (AdminServiceLabPricing row : rows) {
             if (row.getSection() == null) continue;
             String key = normalizeSectionKey(row.getSection().getSectionKey());
-            grouped.putIfAbsent(key, createSectionResponse(key, row.getSection().getSectionTitle()));
-            List<Map<String, Object>> items = castItems(grouped.get(key).get("items"));
-            items.add(toItemMap(row));
+            if (grouped.containsKey(key)) {
+                List<Map<String, Object>> items = castItems(grouped.get(key).get("items"));
+                items.add(toItemMap(row));
+            }
         }
 
         return ResponseEntity.ok(new ArrayList<>(grouped.values()));
@@ -69,7 +75,7 @@ public class ServiceLabPricingController {
             return badRequest("sectionKey is required");
         }
 
-        Optional<AdminServiceLabPricingSection> sectionMetaOpt = sectionRepository
+        Optional<AdminServiceLabNursePricingSection> sectionMetaOpt = sectionRepository
             .findBySectionKeyIgnoreCase(normalizedSectionKey);
 
         List<AdminServiceLabPricing> rows = pricingRepository
@@ -80,7 +86,7 @@ public class ServiceLabPricingController {
         }
 
         String sectionTitle = sectionMetaOpt
-            .map(AdminServiceLabPricingSection::getSectionTitle)
+            .map(AdminServiceLabNursePricingSection::getSectionTitle)
             .orElseGet(() -> rows.isEmpty() ? "Unknown Section" : rows.get(0).getSection().getSectionTitle());
 
         Map<String, Object> section = createSectionResponse(normalizedSectionKey, sectionTitle);
@@ -102,14 +108,31 @@ public class ServiceLabPricingController {
             return badRequest("Request body must include items");
         }
 
+        System.out.println("Updating section items for key: " + normalizedSectionKey);
+        System.out.println("Received items count: " + (request.getItems() != null ? request.getItems().size() : "null"));
+
         String sectionTitle = request.getSectionTitle();
         if (sectionTitle == null || sectionTitle.trim().isEmpty()) {
             sectionTitle = toSectionTitleFromKey(normalizedSectionKey);
         }
 
-        AdminServiceLabPricingSection sectionRef = upsertSection(normalizedSectionKey, sectionTitle.trim());
+        AdminServiceLabNursePricingSection sectionRef = upsertSection(normalizedSectionKey, sectionTitle.trim());
 
-        pricingRepository.deleteBySectionSectionKeyIgnoreCase(normalizedSectionKey);
+        // Capture existing statuses to preserve them (as Admin shouldn't change them anymore)
+        Map<String, String> existingStatuses = new java.util.HashMap<>();
+        try {
+            pricingRepository.findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(normalizedSectionKey)
+                .forEach(row -> {
+                    String key = (row.getTestCode() != null && !row.getTestCode().isEmpty()) ? row.getTestCode() : row.getItemName();
+                    existingStatuses.put(key, row.getStatus());
+                });
+            
+            pricingRepository.deleteBySectionSectionKeyIgnoreCase(normalizedSectionKey);
+            pricingRepository.flush(); // Ensure deletion is committed before re-insertion
+        } catch (Exception e) {
+            System.err.println("Error processing status preservation: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("message", "Error during sync: " + e.getMessage()));
+        }
 
         List<AdminServiceLabPricing> toSave = new ArrayList<>();
         for (int i = 0; i < request.getItems().size(); i++) {
@@ -131,13 +154,25 @@ public class ServiceLabPricingController {
             AdminServiceLabPricing row = new AdminServiceLabPricing();
             row.setSection(sectionRef);
             row.setItemName(itemName);
+            row.setTestCode(item.getTestCode());
             row.setCharge(charge);
-            row.setStatus(normalizeStatus(item.getStatus()));
+            
+            // Logic: Preserve existing status if available, otherwise default to Active
+            String lookupKey = (item.getTestCode() != null && !item.getTestCode().isEmpty()) ? item.getTestCode() : itemName;
+            row.setStatus(existingStatuses.getOrDefault(lookupKey, "Active"));
+            
             row.setDisplayOrder(i);
             toSave.add(row);
         }
 
-        List<AdminServiceLabPricing> saved = pricingRepository.saveAll(toSave);
+        List<AdminServiceLabPricing> saved;
+        try {
+            saved = pricingRepository.saveAll(toSave);
+            System.out.println("Successfully saved " + saved.size() + " items");
+        } catch (Exception e) {
+            System.err.println("Error saving new items: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("message", "Error saving new items: " + e.getMessage()));
+        }
 
         Map<String, Object> section = createSectionResponse(normalizedSectionKey, sectionTitle);
         List<Map<String, Object>> items = castItems(section.get("items"));
@@ -164,7 +199,7 @@ public class ServiceLabPricingController {
             return badRequest("sectionTitle is required");
         }
 
-        AdminServiceLabPricingSection saved = upsertSection(normalizedSectionKey, sectionTitle.trim());
+        AdminServiceLabNursePricingSection saved = upsertSection(normalizedSectionKey, sectionTitle.trim());
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
             "id", saved.getId(),
             "sectionKey", saved.getSectionKey(),
@@ -193,47 +228,6 @@ public class ServiceLabPricingController {
         return ResponseEntity.noContent().build();
     }
 
-    @PostMapping("/seed-defaults")
-    @Transactional
-    public ResponseEntity<?> seedDefaultData() {
-        List<SectionSeed> defaults = defaultSectionSeeds();
-        int createdSections = 0;
-        int createdItems = 0;
-
-        for (SectionSeed seed : defaults) {
-            String sectionKey = normalizeSectionKey(seed.sectionKey());
-            String sectionTitle = seed.sectionTitle().trim();
-
-            if (sectionRepository.findBySectionKeyIgnoreCase(sectionKey).isEmpty()) {
-                upsertSection(sectionKey, sectionTitle);
-                createdSections++;
-            }
-
-            AdminServiceLabPricingSection sectionRef = upsertSection(sectionKey, sectionTitle);
-
-            if (pricingRepository.findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(sectionKey).isEmpty()) {
-                List<AdminServiceLabPricing> toSave = new ArrayList<>();
-                for (int i = 0; i < seed.items().size(); i++) {
-                    SeedItem item = seed.items().get(i);
-                    AdminServiceLabPricing row = new AdminServiceLabPricing();
-                    row.setSection(sectionRef);
-                    row.setItemName(item.name());
-                    row.setCharge(item.charge());
-                    row.setStatus(normalizeStatus(item.status()));
-                    row.setDisplayOrder(i);
-                    toSave.add(row);
-                }
-                createdItems += pricingRepository.saveAll(toSave).size();
-            }
-        }
-
-        return ResponseEntity.ok(Map.of(
-            "message", "Default pricing seed completed",
-            "createdSections", createdSections,
-            "createdItems", createdItems
-        ));
-    }
-
     @PostMapping
     public ResponseEntity<?> addItem(@RequestBody CreateOrUpdateItemRequest request) {
         Optional<ResponseEntity<Map<String, Object>>> validationError = validateCreateOrUpdateRequest(request, true);
@@ -241,7 +235,7 @@ public class ServiceLabPricingController {
             return validationError.get();
         }
 
-        AdminServiceLabPricingSection sectionRef = upsertSection(normalizeSectionKey(request.getSectionKey()), request.getSectionTitle());
+        AdminServiceLabNursePricingSection sectionRef = upsertSection(normalizeSectionKey(request.getSectionKey()), request.getSectionTitle());
         AdminServiceLabPricing row = toEntity(request, new AdminServiceLabPricing(), sectionRef);
         AdminServiceLabPricing saved = pricingRepository.save(row);
         return ResponseEntity.status(HttpStatus.CREATED).body(toItemMap(saved));
@@ -259,7 +253,7 @@ public class ServiceLabPricingController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Item not found"));
         }
 
-        AdminServiceLabPricingSection sectionRef = upsertSection(normalizeSectionKey(request.getSectionKey()), request.getSectionTitle());
+        AdminServiceLabNursePricingSection sectionRef = upsertSection(normalizeSectionKey(request.getSectionKey()), request.getSectionTitle());
         AdminServiceLabPricing row = toEntity(request, existingOpt.get(), sectionRef);
         row.setId(id);
         AdminServiceLabPricing saved = pricingRepository.save(row);
@@ -306,9 +300,10 @@ public class ServiceLabPricingController {
         return Optional.empty();
     }
 
-    private AdminServiceLabPricing toEntity(CreateOrUpdateItemRequest request, AdminServiceLabPricing row, AdminServiceLabPricingSection section) {
+    private AdminServiceLabPricing toEntity(CreateOrUpdateItemRequest request, AdminServiceLabPricing row, AdminServiceLabNursePricingSection section) {
         row.setSection(section);
         row.setItemName(request.getName().trim());
+        row.setTestCode(request.getTestCode());
         row.setCharge(request.getCharge());
         row.setStatus(normalizeStatus(request.getStatus()));
         row.setDisplayOrder(request.getDisplayOrder() == null ? 0 : request.getDisplayOrder());
@@ -332,6 +327,7 @@ public class ServiceLabPricingController {
         Map<String, Object> item = new LinkedHashMap<>();
         item.put("id", row.getId());
         item.put("name", row.getItemName());
+        item.put("testCode", row.getTestCode());
         item.put("charge", row.getCharge());
         item.put("status", row.getStatus());
         item.put("displayOrder", row.getDisplayOrder());
@@ -383,60 +379,10 @@ public class ServiceLabPricingController {
         return title.toString();
     }
 
-    private List<SectionSeed> defaultSectionSeeds() {
-        return Arrays.asList(
-            new SectionSeed(
-                "laboratory-charges",
-                "Laboratory Charges",
-                Arrays.asList(
-                    new SeedItem("Complete Blood Count", new BigDecimal("5000.00"), "Active"),
-                    new SeedItem("Urine Full Report", new BigDecimal("9000.00"), "Inactive"),
-                    new SeedItem("Blood Sugar Test", new BigDecimal("11000.00"), "Active"),
-                    new SeedItem("Liver Function Test", new BigDecimal("7000.00"), "Active"),
-                    new SeedItem("Lipid Profile Test", new BigDecimal("8500.00"), "Active"),
-                    new SeedItem("Thyroid Function Test", new BigDecimal("12000.00"), "Inactive"),
-                    new SeedItem("Kidney Function Test", new BigDecimal("9500.00"), "Active"),
-                    new SeedItem("Dengue Antigen Test", new BigDecimal("6000.00"), "Active"),
-                    new SeedItem("Malaria Parasite Test", new BigDecimal("4500.00"), "Inactive")
-                )
-            ),
-            new SectionSeed(
-                "ward-charges",
-                "Ward Charges",
-                Arrays.asList(
-                    new SeedItem("General Ward", new BigDecimal("5000.00"), "Active"),
-                    new SeedItem("Semi-Private Ward", new BigDecimal("9000.00"), "Inactive"),
-                    new SeedItem("Private Room", new BigDecimal("11000.00"), "Active"),
-                    new SeedItem("ICU Bed", new BigDecimal("7000.00"), "Active")
-                )
-            ),
-            new SectionSeed(
-                "scan-charges",
-                "Scan Charges",
-                Arrays.asList(
-                    new SeedItem("X-Ray", new BigDecimal("5000.00"), "Active"),
-                    new SeedItem("CT Scan", new BigDecimal("9000.00"), "Inactive"),
-                    new SeedItem("MRI Scan", new BigDecimal("11000.00"), "Active"),
-                    new SeedItem("Ultrasound", new BigDecimal("7000.00"), "Active")
-                )
-            ),
-            new SectionSeed(
-                "procedure-charges",
-                "Procedure Charges",
-                Arrays.asList(
-                    new SeedItem("Minor Surgery", new BigDecimal("5000.00"), "Active"),
-                    new SeedItem("Dressing Procedure", new BigDecimal("9000.00"), "Inactive"),
-                    new SeedItem("Catheter Insertion", new BigDecimal("11000.00"), "Active"),
-                    new SeedItem("ECG Procedure", new BigDecimal("7000.00"), "Active")
-                )
-            )
-        );
-    }
-
-    private AdminServiceLabPricingSection upsertSection(String sectionKey, String sectionTitle) {
-        AdminServiceLabPricingSection section = sectionRepository
+    private AdminServiceLabNursePricingSection upsertSection(String sectionKey, String sectionTitle) {
+        AdminServiceLabNursePricingSection section = sectionRepository
             .findBySectionKeyIgnoreCase(sectionKey)
-            .orElseGet(AdminServiceLabPricingSection::new);
+            .orElseGet(AdminServiceLabNursePricingSection::new);
 
         section.setSectionKey(sectionKey);
         section.setSectionTitle(sectionTitle);
@@ -487,6 +433,7 @@ public class ServiceLabPricingController {
 
     public static class PricingItemRequest {
         private String name;
+        private String testCode;
         private BigDecimal charge;
         private String status;
 
@@ -496,6 +443,14 @@ public class ServiceLabPricingController {
 
         public void setName(String name) {
             this.name = name;
+        }
+
+        public String getTestCode() {
+            return testCode;
+        }
+
+        public void setTestCode(String testCode) {
+            this.testCode = testCode;
         }
 
         public BigDecimal getCharge() {
@@ -519,6 +474,7 @@ public class ServiceLabPricingController {
         private String sectionKey;
         private String sectionTitle;
         private String name;
+        private String testCode;
         private BigDecimal charge;
         private String status;
         private Integer displayOrder;
@@ -547,6 +503,14 @@ public class ServiceLabPricingController {
             this.name = name;
         }
 
+        public String getTestCode() {
+            return testCode;
+        }
+
+        public void setTestCode(String testCode) {
+            this.testCode = testCode;
+        }
+
         public BigDecimal getCharge() {
             return charge;
         }
@@ -571,9 +535,4 @@ public class ServiceLabPricingController {
             this.displayOrder = displayOrder;
         }
     }
-
-    private record SeedItem(String name, BigDecimal charge, String status) {}
-
-    private record SectionSeed(String sectionKey, String sectionTitle, List<SeedItem> items) {}
 }
-

@@ -2,19 +2,11 @@ package com.hms.Backend.admin.model;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-
 import com.fasterxml.jackson.annotation.JsonIgnore;
-
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.PreUpdate;
-import jakarta.persistence.Table;
+import com.hms.Backend.lab.model.enums.LabCategory;
+import com.hms.Backend.lab.model.enums.ResultType;
+import com.hms.Backend.lab.model.enums.SampleType;
+import jakarta.persistence.*;
 
 @Entity
 @Table(name = "admin_service_lab_pricing")
@@ -27,7 +19,10 @@ public class AdminServiceLabPricing {
     @ManyToOne
     @JoinColumn(name = "section_id", nullable = false)
     @JsonIgnore
-    private AdminServiceLabPricingSection section;
+    private AdminServiceLabNursePricingSection section;
+
+    @Column(name = "test_code", length = 50)
+    private String testCode;
 
     @Column(name = "item_name", nullable = false, length = 180)
     private String itemName;
@@ -37,6 +32,18 @@ public class AdminServiceLabPricing {
 
     @Column(name = "status", nullable = false, length = 20)
     private String status;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lab_category")
+    private LabCategory labCategory;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "sample_type")
+    private SampleType sampleType;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "result_type")
+    private ResultType resultType;
 
     @Column(name = "display_order", nullable = false)
     private Integer displayOrder;
@@ -51,6 +58,9 @@ public class AdminServiceLabPricing {
         if (this.displayOrder == null) {
             this.displayOrder = 0;
         }
+        if (this.status == null) {
+            this.status = "Active";
+        }
     }
 
     public Long getId() {
@@ -61,12 +71,20 @@ public class AdminServiceLabPricing {
         this.id = id;
     }
 
-    public AdminServiceLabPricingSection getSection() {
+    public AdminServiceLabNursePricingSection getSection() {
         return section;
     }
 
-    public void setSection(AdminServiceLabPricingSection section) {
+    public void setSection(AdminServiceLabNursePricingSection section) {
         this.section = section;
+    }
+
+    public String getTestCode() {
+        return testCode;
+    }
+
+    public void setTestCode(String testCode) {
+        this.testCode = testCode;
     }
 
     public String getItemName() {
@@ -91,6 +109,30 @@ public class AdminServiceLabPricing {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public LabCategory getLabCategory() {
+        return labCategory;
+    }
+
+    public void setLabCategory(LabCategory labCategory) {
+        this.labCategory = labCategory;
+    }
+
+    public SampleType getSampleType() {
+        return sampleType;
+    }
+
+    public void setSampleType(SampleType sampleType) {
+        this.sampleType = sampleType;
+    }
+
+    public ResultType getResultType() {
+        return resultType;
+    }
+
+    public void setResultType(ResultType resultType) {
+        this.resultType = resultType;
     }
 
     public Integer getDisplayOrder() {

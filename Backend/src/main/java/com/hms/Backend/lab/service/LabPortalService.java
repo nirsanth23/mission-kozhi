@@ -8,7 +8,12 @@ import com.hms.Backend.doctor.model.DoctorLabRequestItem;
 import com.hms.Backend.doctor.model.DoctorLabTest;
 import com.hms.Backend.doctor.repository.DoctorLabRequestItemRepository;
 import com.hms.Backend.doctor.repository.DoctorLabTestRepository;
+import com.hms.Backend.admin.model.AdminServiceLabPricing;
+import com.hms.Backend.admin.model.AdminServiceLabNursePricingSection;
+import com.hms.Backend.admin.repository.AdminServiceLabPricingRepository;
+import com.hms.Backend.admin.repository.AdminServiceLabNursePricingSectionRepository;
 import com.hms.Backend.lab.dto.ActiveTestDto;
+import com.hms.Backend.lab.dto.LabAvailabilityDto;
 import com.hms.Backend.lab.dto.LabDashboardResponseDto;
 import com.hms.Backend.lab.dto.LabRequestItemDto;
 import com.hms.Backend.lab.model.Sample;
@@ -57,6 +62,8 @@ public class LabPortalService {
     private final LabReportRepository reportRepository;
     private final DoctorLabRequestRepository requestRepository;
     private final DoctorRepository doctorRepository;
+    private final AdminServiceLabPricingRepository pricingRepository;
+    private final AdminServiceLabNursePricingSectionRepository sectionRepository;
 
     @Value("${app.upload.dir:uploads/lab}")
     private String uploadDir;
@@ -383,6 +390,48 @@ public class LabPortalService {
         
         LabTechnician saved = labTechnicianRepository.save(labTech);
         return resolveProfileDto(saved);
+    }
+
+    public List<LabAvailabilityDto> getTestsForAvailability() {
+        LabTechnicianDto profile = getCurrentlyLoggedInTechnicianProfile();
+        String assignedLab = profile.getAssignedLab(); // e.g. "Hematology Lab"
+
+        // Find the section that matches the assigned lab title
+        AdminServiceLabNursePricingSection section = sectionRepository.findBySectionTitleIgnoreCase(assignedLab)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No pricing section found for " + assignedLab));
+
+        return pricingRepository.findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(section.getSectionKey())
+                .stream()
+                .map(test -> LabAvailabilityDto.builder()
+                        .id(test.getId())
+                        .testCode(test.getTestCode())
+                        .testName(test.getItemName())
+                        .status(test.getStatus())
+                        .build())
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public LabAvailabilityDto toggleTestStatus(Long id) {
+        AdminServiceLabPricing test = pricingRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Test not found"));
+
+        // Security check: Ensure the technician is assigned to this lab
+        LabTechnicianDto profile = getCurrentlyLoggedInTechnicianProfile();
+        if (!test.getSection().getSectionTitle().equalsIgnoreCase(profile.getAssignedLab())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not authorized to manage tests for " + test.getSection().getSectionTitle());
+        }
+
+        String newStatus = "Active".equalsIgnoreCase(test.getStatus()) ? "Inactive" : "Active";
+        test.setStatus(newStatus);
+        AdminServiceLabPricing saved = pricingRepository.save(test);
+
+        return LabAvailabilityDto.builder()
+                .id(saved.getId())
+                .testCode(saved.getTestCode())
+                .testName(saved.getItemName())
+                .status(saved.getStatus())
+                .build();
     }
 
     private LabTechnicianDto resolveProfileDto(LabTechnician labTech) {
