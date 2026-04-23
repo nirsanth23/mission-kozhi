@@ -44,6 +44,7 @@ const Sidebar = () => {
     { icon: Droplet, label: "Sample Collection", path: "/lab/sample-collection" },
     { icon: TestTube, label: "Test Processing", path: "/lab/test-processing" },
     { icon: FileText, label: "Report Entry", path: "/lab/upload" },
+    { icon: Settings2, label: "Lab Services", path: "/lab/availability" },
 
     // Option 1: keep it but you MUST add a route in App.jsx
     { icon: Package, label: "Inventory", path: "/lab/inventory" },

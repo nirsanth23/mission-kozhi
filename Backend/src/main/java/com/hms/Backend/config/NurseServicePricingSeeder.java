@@ -1,9 +1,9 @@
 package com.hms.Backend.config;
 
-import com.hms.Backend.admin.model.AdminServiceLabPricing;
-import com.hms.Backend.admin.model.AdminServiceLabPricingSection;
-import com.hms.Backend.admin.repository.AdminServiceLabPricingRepository;
-import com.hms.Backend.admin.repository.AdminServiceLabPricingSectionRepository;
+import com.hms.Backend.admin.model.AdminServiceNursePricing;
+import com.hms.Backend.admin.model.AdminServiceLabNursePricingSection;
+import com.hms.Backend.admin.repository.AdminServiceNursePricingRepository;
+import com.hms.Backend.admin.repository.AdminServiceLabNursePricingSectionRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
@@ -17,10 +17,10 @@ import java.time.LocalDateTime;
 public class NurseServicePricingSeeder implements CommandLineRunner {
 
     @Autowired
-    private AdminServiceLabPricingSectionRepository sectionRepository;
+    private AdminServiceLabNursePricingSectionRepository sectionRepository;
 
     @Autowired
-    private AdminServiceLabPricingRepository pricingRepository;
+    private AdminServiceNursePricingRepository pricingRepository;
 
     @Override
     public void run(String... args) {
@@ -33,7 +33,7 @@ public class NurseServicePricingSeeder implements CommandLineRunner {
         System.out.println("Seeding Nursing Services pricing...");
 
         // Create the section
-        AdminServiceLabPricingSection section = new AdminServiceLabPricingSection();
+        AdminServiceLabNursePricingSection section = new AdminServiceLabNursePricingSection();
         section.setSectionKey(sectionKey);
         section.setSectionTitle("Nursing Services");
         section.setUpdatedAt(LocalDateTime.now());
@@ -58,7 +58,7 @@ public class NurseServicePricingSeeder implements CommandLineRunner {
 
         int order = 1;
         for (String[] svc : services) {
-            AdminServiceLabPricing pricing = new AdminServiceLabPricing();
+            AdminServiceNursePricing pricing = new AdminServiceNursePricing();
             pricing.setSection(section);
             pricing.setItemName(svc[0]);
             pricing.setCharge(new BigDecimal(svc[1]));

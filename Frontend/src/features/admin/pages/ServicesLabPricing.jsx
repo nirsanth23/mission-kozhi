@@ -6,7 +6,8 @@ import { Link } from "react-router-dom";
 const STATUS_ACTIVE   = "#2EB67D";
 const STATUS_INACTIVE = "#E89929";
 const API_HOST = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
-const API_BASE_URL = `${API_HOST}/api/admin/service-lab-pricing`;
+const API_BASE_URL_NURSE = `${API_HOST}/api/admin/service-nurse-pricing`;
+const API_BASE_URL_LAB = `${API_HOST}/api/admin/service-lab-pricing`;
 
 function toSectionKey(title) {
   return String(title || "")
@@ -39,6 +40,7 @@ function mapApiSectionToUi(section) {
     items: (section.items || []).map((item) => ({
       id: item.id,
       name: item.name,
+      testCode: item.testCode, // Added testCode support
       charge: formatCharge(item.charge),
       status: item.status || "Active",
       displayOrder: item.displayOrder,
@@ -51,6 +53,7 @@ function buildSectionPayload(sectionTitle, items) {
     sectionTitle,
     items: items.map((item) => ({
       name: item.name,
+      testCode: item.testCode, // Added testCode support
       charge: Number(item.charge),
       status: item.status,
     })),
@@ -69,65 +72,82 @@ function StatusBadge({ status }) {
   );
 }
 
-/* ── summary card shown on the overview grid ── */
+/* ── summary card shown on the overview ── */
 function PricingCard({ title, items, onArrowClick, onEditHeading, onDeleteSection }) {
+  // Only show first 3 items as preview
+  const previewItems = items.slice(0, 3);
+  const remainingCount = items.length > 3 ? items.length - 3 : 0;
+
   return (
-    <div className="bg-white rounded-[28px] shadow-sm overflow-hidden border border-slate-100 h-full flex flex-col">
-      <div className="px-6 pt-5 pb-4 flex-1">
-        <div className="mb-4 flex items-center justify-between gap-2">
-          <h3 className="text-[16px] font-semibold text-[#1E1E1E]">{title}</h3>
-          <div className="flex items-center gap-3">
+    <div className="group bg-white rounded-[32px] shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden border border-slate-100 h-full flex flex-col relative">
+      <div className="px-7 pt-6 pb-4 flex-1">
+        <div className="mb-5 flex items-center justify-between gap-2">
+          <div className="flex flex-col">
+            <h3 className="text-[17px] font-bold text-[#1E1E1E] group-hover:text-[#57b6e6] transition-colors">{title}</h3>
+            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">{items.length} items</span>
+          </div>
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onEditHeading}
-              className="cursor-pointer text-[#E89929] hover:opacity-80"
-              title="Edit section title"
-              aria-label="Edit section title"
+              className="p-2 rounded-full hover:bg-orange-50 text-[#E89929] transition-colors"
+              title="Edit title"
             >
-              <Pencil size={16} />
+              <Pencil size={15} />
             </button>
             <button
               type="button"
               onClick={onDeleteSection}
-              className="cursor-pointer text-[#C40E0E] hover:opacity-80"
+              className="p-2 rounded-full hover:bg-red-50 text-[#C40E0E] transition-colors"
               title="Delete section"
-              aria-label="Delete section"
             >
-              <Trash2 size={16} />
+              <Trash2 size={15} />
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 w-[85%] mx-auto text-[14px] font-medium text-[#1E1E1E] mb-3">
-          <p>Type</p>
-          <p className="text-right">Base Charge(LKR)</p>
-        </div>
+        <div className="space-y-3.5">
+          <div className="grid grid-cols-[1fr_auto] text-[11px] font-bold text-slate-400 uppercase tracking-widest px-1">
+            <span>Type / Test</span>
+            <span className="text-right">Charge (LKR)</span>
+          </div>
+          
+          {previewItems.length > 0 ? (
+            previewItems.map((it, i) => (
+              <div key={i} className="flex items-center justify-between group/item py-1">
+                <div className="flex items-center gap-2 overflow-hidden">
+                  <div className="w-1.5 h-1.5 rounded-full bg-[#57b6e6]/40 group-hover/item:bg-[#57b6e6] transition-colors" />
+                  <span className="text-[14px] text-[#2B3442] truncate font-medium">{it.name}</span>
+                </div>
+                <span className="text-[14px] font-bold text-[#111318] tabular-nums">{it.charge}</span>
+              </div>
+            ))
+          ) : (
+            <p className="text-sm text-slate-400 italic py-2 px-1">No services added yet.</p>
+          )}
 
-        <div className="space-y-3 w-[85%] mx-auto">
-          {items.slice(0, 4).map((item, index) => (
-            <div key={`${title}-${index}`} className="grid grid-cols-2 text-[14px] text-[#3A3A3A]">
-              <p>{item.name}</p>
-              <p className="text-right">{item.charge}</p>
-            </div>
-          ))}
+          {remainingCount > 0 && (
+            <p className="text-[12px] font-medium text-[#57b6e6] px-1 pt-1">
+              + {remainingCount} more services...
+            </p>
+          )}
         </div>
       </div>
 
-      <div className="bg-[#53B4E4] h-[40px] flex items-center justify-end px-5">
-        <button
-          type="button"
-          onClick={onArrowClick}
-          className="w-7 h-7 rounded-full border-2 border-white flex items-center justify-center text-white hover:bg-white/20 cursor-pointer transition-colors"
-        >
-          <ArrowRight size={15} />
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={onArrowClick}
+        className="w-full py-4 bg-[#57b6e6]/5 group-hover:bg-[#57b6e6] transition-all duration-300 flex items-center justify-center gap-2 text-[#57b6e6] group-hover:text-white font-bold text-sm"
+      >
+        Manage Pricing
+        <ArrowRight size={18} className="transform group-hover:translate-x-1 transition-transform" />
+      </button>
     </div>
   );
 }
 
 /* ── detailed list modal ── */
-function DetailModal({ sectionIndex, pricingData, onClose, onSave }) {
+function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) {
   const section = pricingData[sectionIndex];
 
   /* local copy so edits are staged */
@@ -138,11 +158,13 @@ function DetailModal({ sectionIndex, pricingData, onClose, onSave }) {
   /* edit state */
   const [editModal, setEditModal]   = useState(null); // { itemIndex }
   const [editName, setEditName]     = useState("");
+  const [editTestCode, setEditTestCode] = useState("");
   const [editCharge, setEditCharge] = useState("");
   const [editStatus, setEditStatus] = useState("Active");
 
   const [addItemModal, setAddItemModal] = useState(false);
   const [addName, setAddName] = useState("");
+  const [addTestCode, setAddTestCode] = useState("");
   const [addCharge, setAddCharge] = useState("");
   const [addStatus, setAddStatus] = useState("Active");
 
@@ -152,6 +174,7 @@ function DetailModal({ sectionIndex, pricingData, onClose, onSave }) {
 
   const openEdit = (idx) => {
     setEditName(items[idx].name);
+    setEditTestCode(items[idx].testCode || "");
     setEditCharge(items[idx].charge);
     setEditStatus(items[idx].status);
     setEditModal({ itemIndex: idx });
@@ -165,7 +188,7 @@ function DetailModal({ sectionIndex, pricingData, onClose, onSave }) {
     setItems((prev) =>
       prev.map((item, i) =>
         i === editModal.itemIndex
-          ? { name: trimmedName, charge: numericCharge.toFixed(2), status: editStatus }
+          ? { ...item, name: trimmedName, testCode: editTestCode.trim(), charge: numericCharge.toFixed(2), status: editStatus }
           : item
       )
     );
@@ -184,7 +207,7 @@ function DetailModal({ sectionIndex, pricingData, onClose, onSave }) {
 
     setItems((prev) => [
       ...prev,
-      { name: trimmedName, charge: numericCharge.toFixed(2), status: addStatus },
+      { name: trimmedName, testCode: addTestCode.trim(), charge: numericCharge.toFixed(2), status: addStatus },
     ]);
 
     setAddItemModal(false);
@@ -229,8 +252,9 @@ function DetailModal({ sectionIndex, pricingData, onClose, onSave }) {
         {/* table */}
         <div className="overflow-y-auto flex-1 px-7 pb-2">
           {/* column headings */}
-          <div className="grid grid-cols-[2fr_1.4fr_1.3fr_auto] bg-[#F4F6F8] rounded-xl px-4 py-3 mb-3 text-[13px] font-semibold text-[#1E1E1E] gap-4">
+          <div className="grid grid-cols-[1.5fr_1fr_1fr_1.3fr_auto] bg-[#F4F6F8] rounded-xl px-4 py-3 mb-3 text-[13px] font-semibold text-[#1E1E1E] gap-4">
             <span>Test Name</span>
+            <span>Test Code</span>
             <span>Price(LKR)</span>
             <span className="text-center">Status</span>
             <span className="text-center pr-2">Action</span>
@@ -243,9 +267,10 @@ function DetailModal({ sectionIndex, pricingData, onClose, onSave }) {
           {items.map((item, idx) => (
             <div
               key={`detail-${idx}`}
-              className="grid grid-cols-[2fr_1.4fr_1.3fr_auto] items-center px-4 py-3 gap-4 border-b border-slate-50 last:border-0"
+              className="grid grid-cols-[1.5fr_1fr_1fr_1.3fr_auto] items-center px-4 py-3 gap-4 border-b border-slate-50 last:border-0"
             >
               <span className="text-[14px] text-[#2B3442]">{item.name}</span>
+              <span className="text-[14px] text-gray-500 italic">{item.testCode || "-"}</span>
               <span className="text-[14px] text-[#2B3442]">{item.charge}</span>
               <div className="flex justify-center">
                 <StatusBadge status={item.status} />
@@ -311,6 +336,17 @@ function DetailModal({ sectionIndex, pricingData, onClose, onSave }) {
             </div>
 
             <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-1">Test Code (Optional)</label>
+              <input
+                type="text"
+                value={editTestCode}
+                onChange={(e) => setEditTestCode(e.target.value)}
+                placeholder="e.code CBC001"
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
+              />
+            </div>
+
+            <div className="mb-4">
               <label className="block text-sm font-medium text-gray-700 mb-1">Price (LKR)</label>
               <input
                 type="text"
@@ -321,17 +357,19 @@ function DetailModal({ sectionIndex, pricingData, onClose, onSave }) {
               />
             </div>
 
-            <div className="mb-6">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-              <select
-                value={editStatus}
-                onChange={(e) => setEditStatus(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
-              >
-                <option value="Active">Active</option>
-                <option value="Inactive">Inactive</option>
-              </select>
-            </div>
+            {activeTab !== "lab" && (
+              <div className="mb-6">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                <select
+                  value={editStatus}
+                  onChange={(e) => setEditStatus(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
+                >
+                  <option value="Active">Active</option>
+                  <option value="Inactive">Inactive</option>
+                </select>
+              </div>
+            )}
 
             <div className="flex gap-3 justify-end">
               <button
@@ -371,6 +409,17 @@ function DetailModal({ sectionIndex, pricingData, onClose, onSave }) {
             </div>
 
             <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-1">Test Code (Optional)</label>
+              <input
+                type="text"
+                value={addTestCode}
+                onChange={(e) => setAddTestCode(e.target.value)}
+                placeholder="e.code CBC001"
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
+              />
+            </div>
+
+            <div className="mb-4">
               <label className="block text-sm font-medium text-gray-700 mb-1">Price (LKR)</label>
               <input
                 type="text"
@@ -381,17 +430,19 @@ function DetailModal({ sectionIndex, pricingData, onClose, onSave }) {
               />
             </div>
 
-            <div className="mb-6">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-              <select
-                value={addStatus}
-                onChange={(e) => setAddStatus(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
-              >
-                <option value="Active">Active</option>
-                <option value="Inactive">Inactive</option>
-              </select>
-            </div>
+            {activeTab !== "lab" && (
+              <div className="mb-6">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                <select
+                  value={addStatus}
+                  onChange={(e) => setAddStatus(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
+                >
+                  <option value="Active">Active</option>
+                  <option value="Inactive">Inactive</option>
+                </select>
+              </div>
+            )}
 
             <div className="flex gap-3 justify-end">
               <button
@@ -448,6 +499,7 @@ function DetailModal({ sectionIndex, pricingData, onClose, onSave }) {
 
 /* ══════════════════════════════════════════ */
 export default function ServiceLabPricing() {
+  const [activeTab, setActiveTab] = useState("nurse"); // "nurse" or "lab"
   const [pricingData, setPricingData] = useState([]);
   const [isLoadingPricing, setIsLoadingPricing] = useState(true);
   const [detailIndex, setDetailIndex]   = useState(null); // which card's detail is open
@@ -457,11 +509,14 @@ export default function ServiceLabPricing() {
   const [editSectionTitle, setEditSectionTitle] = useState("");
   const [deleteSectionIndex, setDeleteSectionIndex] = useState(null);
 
+  const currentApiUrl = activeTab === "nurse" ? API_BASE_URL_NURSE : API_BASE_URL_LAB;
+
   useEffect(() => {
     const loadPricing = async () => {
+      setIsLoadingPricing(true);
       try {
         const fetchSections = async () => {
-          const response = await fetch(API_BASE_URL);
+          const response = await fetch(currentApiUrl);
           if (!response.ok) {
             throw new Error("Failed to load pricing sections");
           }
@@ -472,16 +527,26 @@ export default function ServiceLabPricing() {
         let sections = await fetchSections();
 
         if (sections.length === 0) {
-          const seedResponse = await fetch(`${API_BASE_URL}/seed-defaults`, { method: "POST" });
+          const seedResponse = await fetch(`${currentApiUrl}/seed-defaults`, { method: "POST" });
           if (!seedResponse.ok) {
-            throw new Error("Failed to seed default pricing data");
+            // Some controllers might not have seed-defaults yet, or it's empty
+            console.warn("Seed defaults failed or not available for this tab.");
           }
           sections = await fetchSections();
         }
 
-        setPricingData(sections.map(mapApiSectionToUi));
+        let filteredSections = sections;
+        if (activeTab === "nurse") {
+          // Strictly show ONLY the nursing_services section
+          filteredSections = sections.filter(s => s.sectionKey === "nursing-services" || s.sectionKey === "nursing_services");
+        } else {
+          // Strictly EXCLUDE the nursing_services section from the lab view
+          filteredSections = sections.filter(s => s.sectionKey !== "nursing-services" && s.sectionKey !== "nursing_services");
+        }
+
+        setPricingData(filteredSections.map(mapApiSectionToUi));
       } catch {
-        alert("Cannot connect to backend. Please check server.");
+        console.error("Cannot connect to backend. Please check server.");
         setPricingData([]);
       } finally {
         setIsLoadingPricing(false);
@@ -489,7 +554,7 @@ export default function ServiceLabPricing() {
     };
 
     loadPricing();
-  }, []);
+  }, [activeTab, currentApiUrl]);
 
   /* save edited items back into pricingData */
   const handleDetailSave = async (sectionIndex, updatedItems) => {
@@ -497,7 +562,7 @@ export default function ServiceLabPricing() {
     if (!section) return false;
 
     try {
-      const res = await fetch(`${API_BASE_URL}/${section.sectionKey}`, {
+      const res = await fetch(`${currentApiUrl}/${section.sectionKey}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(buildSectionPayload(section.title, updatedItems)),
@@ -529,7 +594,7 @@ export default function ServiceLabPricing() {
     const sectionKey = toSectionKey(normalizedTitle);
 
     try {
-      const res = await fetch(`${API_BASE_URL}/section`, {
+      const res = await fetch(`${currentApiUrl}/section`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -595,7 +660,7 @@ export default function ServiceLabPricing() {
     }
 
     try {
-      const res = await fetch(`${API_BASE_URL}/section`, {
+      const res = await fetch(`${currentApiUrl}/section`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -639,7 +704,7 @@ export default function ServiceLabPricing() {
     if (!section) return;
 
     try {
-      const res = await fetch(`${API_BASE_URL}/section/${encodeURIComponent(section.sectionKey)}`, {
+      const res = await fetch(`${currentApiUrl}/section/${encodeURIComponent(section.sectionKey)}`, {
         method: "DELETE",
       });
 
@@ -674,14 +739,37 @@ export default function ServiceLabPricing() {
             <h1 className="font-bold text-[#111318]">Service &amp; Lab Pricing</h1>
           </div>
 
+          <div className="flex bg-white p-1 rounded-xl shadow-sm border border-gray-100">
+            <button
+              onClick={() => setActiveTab("nurse")}
+              className={`px-4 py-1.5 text-sm font-medium rounded-lg transition-all ${
+                activeTab === "nurse"
+                  ? "bg-[#57b6e6] text-white shadow-sm"
+                  : "text-gray-500 hover:text-gray-700"
+              }`}
+            >
+              Nursing Services
+            </button>
+            <button
+              onClick={() => setActiveTab("lab")}
+              className={`px-4 py-1.5 text-sm font-medium rounded-lg transition-all ${
+                activeTab === "lab"
+                  ? "bg-[#57b6e6] text-white shadow-sm"
+                  : "text-gray-500 hover:text-gray-700"
+              }`}
+            >
+              Lab Test Pricing
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={() => { setNewChargeType(""); setAddChargeModal(true); }}
-            className="inline-flex mr-3 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white shadow-sm hover:opacity-90 cursor-pointer"
-            style={{ backgroundColor: "#53B4E4" }}
+            className="inline-flex mr-3 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white shadow-lg hover:shadow-xl transition-all active:scale-95 cursor-pointer"
+            style={{ backgroundColor: "#57b6e6" }}
           >
-            <Plus size={16} />
-            Add section
+            <Plus size={18} />
+            {activeTab === "nurse" ? "Add Section" : "Add Laboratory"}
           </button>
         </div>
       </div>
@@ -784,6 +872,7 @@ export default function ServiceLabPricing() {
         <DetailModal
           sectionIndex={detailIndex}
           pricingData={pricingData}
+          activeTab={activeTab}
           onClose={() => setDetailIndex(null)}
           onSave={handleDetailSave}
         />
