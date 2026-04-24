@@ -14,4 +14,6 @@ public interface DoctorPrescriptionRepository extends JpaRepository<DoctorPrescr
     List<DoctorPrescription> findAllByOrderBySentToPharmacyAtDesc();
 
     List<DoctorPrescription> findByStatusOrderBySentToPharmacyAtDesc(String status);
+
+    List<DoctorPrescription> findByVisitIdOrderBySentToPharmacyAtDesc(Long visitId);
 }

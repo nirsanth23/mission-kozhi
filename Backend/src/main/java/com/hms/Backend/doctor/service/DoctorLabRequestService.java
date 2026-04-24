@@ -9,12 +9,8 @@ import com.hms.Backend.doctor.model.DoctorLabRequest;
 import com.hms.Backend.doctor.model.DoctorLabRequestItem;
 import com.hms.Backend.doctor.model.DoctorLabTest;
 import com.hms.Backend.doctor.model.PatientVisit;
-import com.hms.Backend.doctor.repository.DoctorLabRequestItemRepository;
 import com.hms.Backend.doctor.repository.DoctorLabRequestRepository;
 import com.hms.Backend.doctor.repository.DoctorLabTestRepository;
-import com.hms.Backend.login.model.User;
-import com.hms.Backend.login.repository.UserRepository;
-import com.hms.Backend.receptionist.model.PatientRegistration;
 import com.hms.Backend.receptionist.repository.PatientRegistrationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -32,15 +28,13 @@ import java.util.stream.Collectors;
 public class DoctorLabRequestService {
 
     private final DoctorLabRequestRepository requestRepository;
-    private final DoctorLabRequestItemRepository itemRepository;
     private final DoctorLabTestRepository testRepository;
-    private final UserRepository userRepository;
     private final PatientRegistrationRepository patientRepository;
     private final PatientVisitService patientVisitService;
 
     @Transactional
     public LabRequestResponseDto createLabRequest(DoctorLabRequestCreateRequestDto dto) {
-        PatientRegistration patient = patientRepository.findByPatientId(dto.getPatientCode())
+        patientRepository.findByPatientId(dto.getPatientCode())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, 
                     "Patient not found with ID: " + dto.getPatientCode()));
 
@@ -53,6 +47,7 @@ public class DoctorLabRequestService {
         request.setStatus("SENT_TO_LAB");
         request.setSentToLabAt(LocalDateTime.now());
         request.setUpdatedAt(LocalDateTime.now());
+        request.setVisitId(resolveVisitId(dto));
 
         List<DoctorLabRequestItem> items = dto.getItems().stream()
                 .map(itemRequest -> createRequestItem(itemRequest))
@@ -63,17 +58,25 @@ public class DoctorLabRequestService {
 
         DoctorLabRequest savedRequest = requestRepository.save(request);
         
-        // Create a patient visit record for this lab request
+        return toDto(savedRequest);
+    }
+
+    private Long resolveVisitId(DoctorLabRequestCreateRequestDto dto) {
+        if (dto.getVisitId() != null) {
+            PatientVisit visit = patientVisitService.getVisitOrThrow(dto.getVisitId());
+            if (!dto.getPatientCode().equalsIgnoreCase(visit.getPatientCode()) || !dto.getDoctorCode().equalsIgnoreCase(visit.getDoctorCode())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "visitId does not match doctor/patient for this lab request");
+            }
+            return visit.getVisitId();
+        }
+
         PatientVisit visit = patientVisitService.createVisit(
             dto.getPatientCode(),
             dto.getDoctorCode(),
             "lab_request",
             null
         );
-        savedRequest.setVisitId(visit.getVisitId());
-        requestRepository.save(savedRequest);
-        
-        return toDto(savedRequest);
+        return visit.getVisitId();
     }
 
     private DoctorLabRequestItem createRequestItem(DoctorLabRequestItemRequestDto itemRequest) {
@@ -82,7 +85,7 @@ public class DoctorLabRequestService {
         item.setTestName(itemRequest.getTestName());
         item.setRequestedBefore(itemRequest.getRequestedBefore());
         item.setSpecification(itemRequest.getSpecification());
-        item.setEmergency(itemRequest.getEmergency() != null ? itemRequest.getEmergency() : false);
+        item.setEmergency(Boolean.TRUE.equals(itemRequest.getEmergency()));
         item.setStatus("SENT_TO_LAB");
         return item;
     }
@@ -97,6 +100,10 @@ public class DoctorLabRequestService {
     }
 
     public LabRequestResponseDto getRequestById(Long id) {
+        if (id == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Lab request id is required");
+        }
+
         DoctorLabRequest request = requestRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lab request not found"));
         
@@ -126,6 +133,7 @@ public class DoctorLabRequestService {
         dto.setStatus(request.getStatus());
         dto.setNotes(request.getNotes());
         dto.setCreatedAt(request.getSentToLabAt());
+        dto.setVisitId(request.getVisitId());
         dto.setItemCount(request.getItems().size());
         dto.setPatientName(request.getPatientName());
         dto.setDoctorName(request.getDoctorName());
