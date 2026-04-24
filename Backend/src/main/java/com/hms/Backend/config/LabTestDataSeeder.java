@@ -17,8 +17,7 @@ public class LabTestDataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        if (testRepository.count() > 0)
-            return;
+        // We will now always run seed to ensure ResultTypes are updated
 
         // Hematology Lab
         seed("CBC001", "Complete Blood Count (CBC)", LabCategory.HEMATOLOGY, SampleType.BLOOD,
@@ -38,10 +37,10 @@ public class LabTestDataSeeder implements CommandLineRunner {
         seed("ELY009", "Electrolytes Test", LabCategory.BIOCHEMISTRY, SampleType.SERUM, ResultType.MULTIPLE_NUMERIC);
 
         // Microbiology Lab
-        seed("URC010", "Urine Culture", LabCategory.MICROBIOLOGY, SampleType.URINE, ResultType.TEXT);
-        seed("BLC011", "Blood Culture", LabCategory.MICROBIOLOGY, SampleType.BLOOD, ResultType.TEXT);
-        seed("STC012", "Stool Test", LabCategory.MICROBIOLOGY, SampleType.STOOL, ResultType.TEXT);
-        seed("ABS013", "Antibiotic Sensitivity", LabCategory.MICROBIOLOGY, SampleType.CULTURE, ResultType.TEXT);
+        seed("URC010", "Urine Culture", LabCategory.MICROBIOLOGY, SampleType.URINE, ResultType.SENSITIVITY_TABLE);
+        seed("BLC011", "Blood Culture", LabCategory.MICROBIOLOGY, SampleType.BLOOD, ResultType.SENSITIVITY_TABLE);
+        seed("STC012", "Stool Test", LabCategory.MICROBIOLOGY, SampleType.STOOL, ResultType.STRUCTURED_TEXT);
+        seed("ABS013", "Antibiotic Sensitivity", LabCategory.MICROBIOLOGY, SampleType.CULTURE, ResultType.SENSITIVITY_TABLE);
 
         // Immunology Lab
         seed("DEN014", "Dengue Antibody Test", LabCategory.IMMUNOLOGY, SampleType.SERUM, ResultType.POSITIVE_NEGATIVE);
@@ -57,7 +56,7 @@ public class LabTestDataSeeder implements CommandLineRunner {
     }
 
     private void seed(String code, String name, LabCategory cat, SampleType sample, ResultType result) {
-        DoctorLabTest test = new DoctorLabTest();
+        DoctorLabTest test = testRepository.findByTestCodeIgnoreCase(code).orElse(new DoctorLabTest());
         test.setTestCode(code);
         test.setTestName(name);
         test.setLabCategory(cat);

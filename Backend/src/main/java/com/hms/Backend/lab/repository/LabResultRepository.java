@@ -7,4 +7,5 @@ import java.util.Optional;
 
 public interface LabResultRepository extends JpaRepository<LabResult, Long> {
     Optional<LabResult> findByRequestItem(DoctorLabRequestItem requestItem);
+    Optional<LabResult> findByRequestItemId(Long requestItemId);
 }

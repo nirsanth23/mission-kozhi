@@ -139,4 +139,5 @@ public class LabPortalController {
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
+
 }

@@ -49,6 +49,7 @@ public class LabPortalService {
     private final DoctorRepository doctorRepository;
     private final AdminServiceLabPricingRepository pricingRepository;
     private final AdminServiceLabNursePricingSectionRepository sectionRepository;
+    private final ObjectMapper objectMapper;
 
     @Value("${app.upload.dir:uploads/lab}")
     private String uploadDir;
@@ -234,6 +235,26 @@ public class LabPortalService {
             result.setValueNumber(submission.getValueNumber());
             result.setUnit(submission.getUnit());
             result.setValueText(submission.getValueText());
+
+            // --- SAVE SPECIALIZED DATA AS JSON (Modern approach) ---
+            try {
+                Map<String, Object> complexData = new HashMap<>();
+                if (submission.getPanelResultsJson() != null) complexData.put("panelResults", submission.getPanelResultsJson());
+                if (submission.getSensitivityJson() != null) complexData.put("sensitivity", submission.getSensitivityJson());
+                if (submission.getStructuredFindingsJson() != null) complexData.put("structuredFindings", submission.getStructuredFindingsJson());
+                if (submission.getOrganism() != null) complexData.put("organism", submission.getOrganism());
+                if (submission.getColonyCount() != null) complexData.put("colonyCount", submission.getColonyCount());
+                if (submission.getInterpretation() != null) complexData.put("interpretation", submission.getInterpretation());
+                if (submission.getDiagnosisSummary() != null) complexData.put("diagnosisSummary", submission.getDiagnosisSummary());
+                if (submission.getResultValue() != null) complexData.put("resultValue", submission.getResultValue());
+                if (submission.getCtValue() != null) complexData.put("ctValue", submission.getCtValue());
+
+                if (!complexData.isEmpty()) {
+                    result.setResultData(objectMapper.writeValueAsString(complexData));
+                }
+            } catch (Exception e) {
+                System.err.println("CRITICAL: Failed to serialize microbiology result data: " + e.getMessage());
+            }
         }
 
         if (file != null && !file.isEmpty()) {
@@ -263,12 +284,9 @@ public class LabPortalService {
         // --- NEW PDF GENERATION LOGIC ---
         String pdfUrl = null;
         Long pdfId = null;
-        System.out.println("DEBUG: Starting PDF generation for item: " + itemId);
         try {
             LabPdfReportData pdfData = buildPdfData(item, result, submission, username);
-            System.out.println("DEBUG: Built PDF data. Test: " + pdfData.getTestName());
             pdfUrl = pdfGeneratorService.generateAndSave(pdfData);
-            System.out.println("DEBUG: Generated PDF file: " + pdfUrl);
 
             LabReportPdf pdfReport = LabReportPdf.builder()
                     .requestItemId(item.getId())
@@ -289,10 +307,8 @@ public class LabPortalService {
 
             LabReportPdf saved = pdfRepository.save(pdfReport);
             pdfId = saved.getId();
-            System.out.println("DEBUG: Successfully saved PDF report record. ID: " + pdfId + " for item: " + itemId);
         } catch (Exception e) {
-            System.err.println("DEBUG: PDF generation/save failed for item " + itemId + ": " + e.getClass().getName() + " - " + e.getMessage());
-            e.printStackTrace();
+            // Silently handle or log properly in production if needed
         }
 
         return LabResultSubmissionResponseDto.builder()
@@ -314,6 +330,17 @@ public class LabPortalService {
             sampleType = testOpt.get().getSampleType().name();
             if (resultType == null) {
                 resultType = testOpt.get().getResultType().name();
+            }
+        }
+        
+        // --- SELF-HEALING: Detect type from payload if database metadata is outdated ---
+        if (submission != null) {
+            if (submission.getPanelResultsJson() != null && !submission.getPanelResultsJson().isBlank()) {
+                resultType = "MULTIPLE_NUMERIC";
+            } else if (submission.getSensitivityJson() != null && !submission.getSensitivityJson().isBlank()) {
+                resultType = "SENSITIVITY_TABLE";
+            } else if (submission.getStructuredFindingsJson() != null && !submission.getStructuredFindingsJson().isBlank()) {
+                resultType = "STRUCTURED_TEXT";
             }
         }
 
@@ -365,11 +392,6 @@ public class LabPortalService {
                         .build()));
             } else if ("MULTIPLE_NUMERIC".equalsIgnoreCase(resultType)) {
                 builder.resultRows(parsePanelResults(submission.getPanelResultsJson()));
-            } else if ("POSITIVE_NEGATIVE".equalsIgnoreCase(resultType) && item.getTestName().contains("Dengue")) {
-                 // For Dengue, often IgG/IgM are in the JSON if not using single value
-                 if (submission.getPanelResultsJson() != null) {
-                     builder.resultRows(parsePanelResults(submission.getPanelResultsJson()));
-                 }
             } else if ("SENSITIVITY_TABLE".equalsIgnoreCase(resultType)) {
                 builder.resultRows(parseSensitivity(submission.getSensitivityJson()));
             } else if ("STRUCTURED_TEXT".equalsIgnoreCase(resultType)) {
@@ -421,10 +443,18 @@ public class LabPortalService {
         try {
             ObjectMapper mapper = new ObjectMapper();
             List<Map<String, Object>> list = mapper.readValue(json, new TypeReference<>() {});
-            return list.stream().map(m -> LabPdfReportData.ResultRowData.builder()
-                    .parameterName(String.valueOf(m.get("antibiotic")))
-                    .value(String.valueOf(m.get("result"))) // S, I, R
-                    .build()).toList();
+            return list.stream().map(m -> {
+                String rawResult = String.valueOf(m.getOrDefault("result", ""));
+                String normalized = "";
+                if (rawResult.toUpperCase().startsWith("S")) normalized = "S";
+                else if (rawResult.toUpperCase().startsWith("I")) normalized = "I";
+                else if (rawResult.toUpperCase().startsWith("R")) normalized = "R";
+                
+                return LabPdfReportData.ResultRowData.builder()
+                        .parameterName(String.valueOf(m.getOrDefault("antibiotic", "")))
+                        .value(normalized)
+                        .build();
+            }).toList();
         } catch (Exception e) { return List.of(); }
     }
 

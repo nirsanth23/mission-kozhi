@@ -204,7 +204,12 @@ public class LabPdfGeneratorService {
                 for (ResultRowData row : rows) {
                     com.itextpdf.kernel.colors.Color bgColor = (count % 2 == 1) ? ALT_ROW_GRAY : ColorConstants.WHITE;
                     table.addCell(new Cell().add(new Paragraph(row.getParameterName())).setBackgroundColor(bgColor));
-                    table.addCell(new Cell().add(new Paragraph(row.getValue())).setBackgroundColor(bgColor));
+                    
+                    Paragraph valPara = new Paragraph(row.getValue());
+                    if ("HIGH".equalsIgnoreCase(row.getFlag()) || "LOW".equalsIgnoreCase(row.getFlag())) {
+                        valPara.setFontColor(RED).setBold();
+                    }
+                    table.addCell(new Cell().add(valPara).setBackgroundColor(bgColor));
                     table.addCell(new Cell().add(new Paragraph(row.getUnit())).setBackgroundColor(bgColor));
                     table.addCell(new Cell().add(new Paragraph(row.getRefRange())).setBackgroundColor(bgColor));
                     
@@ -228,6 +233,11 @@ public class LabPdfGeneratorService {
                             .setFontSize(8)
                             .setFontColor(ColorConstants.GRAY)
                             .setMarginTop(5));
+                    
+                    // Special case for Dengue Panel Interpretation
+                    if ("DEN014".equalsIgnoreCase(data.getTestCode())) {
+                        addDengueInterpretationTable(document);
+                    }
                 }
             }
         } else if (type.equals("POSITIVE_NEGATIVE")) {
@@ -266,10 +276,20 @@ public class LabPdfGeneratorService {
                 // Sensitivity data expected as JSON array or already processed into ResultRowData
                 if (data.getResultRows() != null) {
                     for (ResultRowData row : data.getResultRows()) {
+                        String val = row.getValue() != null ? row.getValue().toUpperCase().trim() : "";
                         table.addCell(new Cell().add(new Paragraph(row.getParameterName())));
-                        table.addCell(createDotCell(row.getValue().equals("S"), GREEN));
-                        table.addCell(createDotCell(row.getValue().equals("I"), ORANGE));
-                        table.addCell(createDotCell(row.getValue().equals("R"), RED));
+                        
+                        // Sensitive Column
+                        table.addCell(new Cell().add(new Paragraph(val.equals("S") ? "S" : ""))
+                                .setTextAlignment(TextAlignment.CENTER).setFontColor(ColorConstants.BLACK).setBold());
+                        
+                        // Intermediate Column
+                        table.addCell(new Cell().add(new Paragraph(val.equals("I") ? "I" : ""))
+                                .setTextAlignment(TextAlignment.CENTER).setFontColor(ColorConstants.BLACK).setBold());
+                        
+                        // Resistant Column
+                        table.addCell(new Cell().add(new Paragraph(val.equals("R") ? "R" : ""))
+                                .setTextAlignment(TextAlignment.CENTER).setFontColor(ColorConstants.BLACK).setBold());
                     }
                 }
                 document.add(table);
@@ -331,23 +351,54 @@ public class LabPdfGeneratorService {
         }
     }
 
+    private void addDengueInterpretationTable(Document document) {
+        document.add(new Paragraph("Interpretation :").setBold().setFontSize(10).setMarginTop(15));
+        
+        float[] columnWidths = {20, 30, 50};
+        Table table = new Table(UnitValue.createPercentArray(columnWidths)).useAllAvailableWidth();
+        table.setFontSize(8);
+        
+        // Header
+        table.addHeaderCell(new Cell().add(new Paragraph("ANTIBODY").setBold()).setBackgroundColor(ColorConstants.LIGHT_GRAY));
+        table.addHeaderCell(new Cell().add(new Paragraph("RESULT IN INDEX").setBold()).setBackgroundColor(ColorConstants.LIGHT_GRAY));
+        table.addHeaderCell(new Cell().add(new Paragraph("REMARKS").setBold()).setBackgroundColor(ColorConstants.LIGHT_GRAY));
+        
+        // IgG Section
+        table.addCell(new Cell(3, 1).add(new Paragraph("IgG").setBold()).setVerticalAlignment(VerticalAlignment.MIDDLE).setTextAlignment(TextAlignment.CENTER));
+        table.addCell(new Cell().add(new Paragraph("Negative (< 1.80)")));
+        table.addCell(new Cell().add(new Paragraph("No detectable IgG antibody indicating a presumptive evidence that the patients does not have secondary Dengue infection.")));
+        
+        table.addCell(new Cell().add(new Paragraph("Equivocal (1.80 - 2.20)")));
+        table.addCell(new Cell().add(new Paragraph("Retesting advised.")));
+        
+        table.addCell(new Cell().add(new Paragraph("Positive (> 2.20)")));
+        table.addCell(new Cell().add(new Paragraph("IgG antibody detected indicating presumptive evidence that the patient has been recently exposed to/or currently infected with dengue virus")));
+        
+        // IgM Section
+        table.addCell(new Cell(3, 1).add(new Paragraph("IgM").setBold()).setVerticalAlignment(VerticalAlignment.MIDDLE).setTextAlignment(TextAlignment.CENTER));
+        table.addCell(new Cell().add(new Paragraph("Negative (< 0.90)")));
+        table.addCell(new Cell().add(new Paragraph("No detectable IgM antibody. Result does not rule out Dengue infection. Additional sample to be tested after 7-14 days if infection is suspected.")));
+        
+        table.addCell(new Cell().add(new Paragraph("Equivocal (0.90 - 1.10)")));
+        table.addCell(new Cell().add(new Paragraph("Retesting advised.")));
+        
+        table.addCell(new Cell().add(new Paragraph("Positive (> 1.10)")));
+        table.addCell(new Cell().add(new Paragraph("IgM antibody detected. Suggestive of Primary / Secondary Dengue infection.")));
+        
+        document.add(table);
+    }
+
     private Cell createStatusCell(String value) {
         Paragraph p = new Paragraph();
-        if ("POSITIVE".equalsIgnoreCase(value)) p.add(new Text("POSITIVE").setBold().setFontColor(RED));
-        else if ("NEGATIVE".equalsIgnoreCase(value)) p.add(new Text("NEGATIVE").setBold().setFontColor(GREEN));
-        else if ("BORDERLINE".equalsIgnoreCase(value)) p.add(new Text("BORDERLINE").setBold().setFontColor(ORANGE));
-        else if ("NOT_EXAMINED".equalsIgnoreCase(value)) p.add(new Text("NOT EXAMINED").setItalic().setFontColor(ColorConstants.GRAY));
-        else p.add(new Text(value));
+        String safeValue = (value == null) ? "" : value;
+        if ("POSITIVE".equalsIgnoreCase(safeValue)) p.add(new Text("POSITIVE").setBold().setFontColor(RED));
+        else if ("NEGATIVE".equalsIgnoreCase(safeValue)) p.add(new Text("NEGATIVE").setBold().setFontColor(GREEN));
+        else if ("BORDERLINE".equalsIgnoreCase(safeValue)) p.add(new Text("BORDERLINE").setBold().setFontColor(ORANGE));
+        else if ("NOT_EXAMINED".equalsIgnoreCase(safeValue)) p.add(new Text("NOT EXAMINED").setItalic().setFontColor(ColorConstants.GRAY));
+        else p.add(new Text(safeValue));
         return new Cell().add(p);
     }
 
-    private Cell createDotCell(boolean filled, DeviceRgb color) {
-        Cell cell = new Cell().setTextAlignment(TextAlignment.CENTER).setVerticalAlignment(VerticalAlignment.MIDDLE);
-        if (filled) {
-            cell.add(new Paragraph("●").setFontColor(color).setFontSize(14));
-        }
-        return cell;
-    }
 
     private void addFooter(Document document, LabPdfReportData data) {
         float margin = 36;
