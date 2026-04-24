@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, LogOut, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
 import { getDoctorProfile } from '../api/doctorProfileApi';
+import { formatDoctorDisplayName } from '../utils/doctorName';
 
 const DashboardIcon = ({ className }) => (
   <svg
@@ -299,7 +300,7 @@ const Layout = () => {
                   />
                 </div>
                 <h2 className="font-extrabold text-[14px] text-gray-900 text-center leading-tight">
-                  Dr. {doctor.fullName || 'Unnamed'}
+                  {formatDoctorDisplayName(doctor.fullName, 'Dr. Unnamed')}
                 </h2>
                 <p className="text-gray-500 text-[12px] font-medium mt-1">{doctor.specialization || 'Specialist'}</p>
               </>

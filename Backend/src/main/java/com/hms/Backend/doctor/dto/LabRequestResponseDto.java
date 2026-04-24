@@ -14,6 +14,7 @@ public class LabRequestResponseDto {
     private String status;
     private String notes;
     private LocalDateTime createdAt;
+    private Long visitId;
     private List<LabRequestItemResponseDto> items;
     private Integer itemCount;
 }

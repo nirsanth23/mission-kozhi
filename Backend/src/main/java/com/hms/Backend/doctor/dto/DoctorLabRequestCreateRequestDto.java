@@ -11,6 +11,7 @@ public class DoctorLabRequestCreateRequestDto {
     private String patientCode;
     private String patientName;
     private String notes;
+    private Long visitId;
     private List<DoctorLabRequestItemRequestDto> items = new ArrayList<>();
 
     public String getClientRequestId() {
@@ -59,6 +60,14 @@ public class DoctorLabRequestCreateRequestDto {
 
     public void setNotes(String notes) {
         this.notes = notes;
+    }
+
+    public Long getVisitId() {
+        return visitId;
+    }
+
+    public void setVisitId(Long visitId) {
+        this.visitId = visitId;
     }
 
     public List<DoctorLabRequestItemRequestDto> getItems() {
