@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.hms.Backend.admin.model.AdminServiceNursePricing;
 import com.hms.Backend.admin.model.AdminServiceLabNursePricingSection;
+import com.hms.Backend.admin.model.enums.PricingCategory;
 import com.hms.Backend.admin.repository.AdminServiceNursePricingRepository;
 import com.hms.Backend.admin.repository.AdminServiceLabNursePricingSectionRepository;
 
@@ -47,10 +48,17 @@ public class AdminServiceNursePricingController {
         Map<String, Map<String, Object>> grouped = new LinkedHashMap<>();
 
         for (AdminServiceLabNursePricingSection section : sections) {
-            // Only include nursing_services for this controller
-            if (!section.getSectionKey().equalsIgnoreCase("nursing_services")) continue;
+            // Only include NURSE category for this controller
+            PricingCategory cat = section.getCategory();
+            if (cat == null) {
+                // Fallback for legacy data
+                if ("nursing_services".equalsIgnoreCase(section.getSectionKey()) || "nursing-services".equalsIgnoreCase(section.getSectionKey())) {
+                    cat = PricingCategory.NURSE;
+                }
+            }
+            if (cat != PricingCategory.NURSE) continue;
             String key = normalizeSectionKey(section.getSectionKey());
-            grouped.putIfAbsent(key, createSectionResponse(key, section.getSectionTitle()));
+            grouped.putIfAbsent(key, createSectionResponse(key, section.getSectionTitle(), PricingCategory.NURSE));
         }
 
         for (AdminServiceNursePricing row : rows) {
@@ -86,7 +94,7 @@ public class AdminServiceNursePricingController {
             .map(AdminServiceLabNursePricingSection::getSectionTitle)
             .orElseGet(() -> rows.isEmpty() ? "Unknown Section" : rows.get(0).getSection().getSectionTitle());
 
-        Map<String, Object> section = createSectionResponse(normalizedSectionKey, sectionTitle);
+        Map<String, Object> section = createSectionResponse(normalizedSectionKey, sectionTitle, PricingCategory.NURSE);
         List<Map<String, Object>> items = castItems(section.get("items"));
         for (AdminServiceNursePricing row : rows) {
             items.add(toItemMap(row));
@@ -142,7 +150,7 @@ public class AdminServiceNursePricingController {
 
         List<AdminServiceNursePricing> saved = pricingRepository.saveAll(toSave);
 
-        Map<String, Object> section = createSectionResponse(normalizedSectionKey, sectionTitle);
+        Map<String, Object> section = createSectionResponse(normalizedSectionKey, sectionTitle, PricingCategory.NURSE);
         List<Map<String, Object>> items = castItems(section.get("items"));
         saved.stream()
             .sorted((a, b) -> Integer.compare(a.getDisplayOrder(), b.getDisplayOrder()))
@@ -171,7 +179,8 @@ public class AdminServiceNursePricingController {
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
             "id", saved.getId(),
             "sectionKey", saved.getSectionKey(),
-            "title", saved.getSectionTitle()
+            "title", saved.getSectionTitle(),
+            "category", PricingCategory.NURSE.name()
         ));
     }
 
@@ -323,10 +332,11 @@ public class AdminServiceNursePricingController {
         return (List<Map<String, Object>>) items;
     }
 
-    private Map<String, Object> createSectionResponse(String sectionKey, String sectionTitle) {
+    private Map<String, Object> createSectionResponse(String sectionKey, String sectionTitle, PricingCategory category) {
         Map<String, Object> section = new LinkedHashMap<>();
         section.put("sectionKey", sectionKey);
         section.put("title", sectionTitle);
+        section.put("category", category != null ? category.name() : null);
         section.put("items", new ArrayList<Map<String, Object>>());
         return section;
     }
@@ -389,48 +399,15 @@ public class AdminServiceNursePricingController {
     private List<SectionSeed> defaultSectionSeeds() {
         return Arrays.asList(
             new SectionSeed(
-                "laboratory-charges",
-                "Laboratory Charges",
+                "nursing_services",
+                "Nursing Services",
                 Arrays.asList(
-                    new SeedItem("Complete Blood Count", new BigDecimal("5000.00"), "Active"),
-                    new SeedItem("Urine Full Report", new BigDecimal("9000.00"), "Inactive"),
-                    new SeedItem("Blood Sugar Test", new BigDecimal("11000.00"), "Active"),
-                    new SeedItem("Liver Function Test", new BigDecimal("7000.00"), "Active"),
-                    new SeedItem("Lipid Profile Test", new BigDecimal("8500.00"), "Active"),
-                    new SeedItem("Thyroid Function Test", new BigDecimal("12000.00"), "Inactive"),
-                    new SeedItem("Kidney Function Test", new BigDecimal("9500.00"), "Active"),
-                    new SeedItem("Dengue Antigen Test", new BigDecimal("6000.00"), "Active"),
-                    new SeedItem("Malaria Parasite Test", new BigDecimal("4500.00"), "Inactive")
-                )
-            ),
-            new SectionSeed(
-                "ward-charges",
-                "Ward Charges",
-                Arrays.asList(
-                    new SeedItem("General Ward", new BigDecimal("5000.00"), "Active"),
-                    new SeedItem("Semi-Private Ward", new BigDecimal("9000.00"), "Inactive"),
-                    new SeedItem("Private Room", new BigDecimal("11000.00"), "Active"),
-                    new SeedItem("ICU Bed", new BigDecimal("7000.00"), "Active")
-                )
-            ),
-            new SectionSeed(
-                "scan-charges",
-                "Scan Charges",
-                Arrays.asList(
-                    new SeedItem("X-Ray", new BigDecimal("5000.00"), "Active"),
-                    new SeedItem("CT Scan", new BigDecimal("9000.00"), "Inactive"),
-                    new SeedItem("MRI Scan", new BigDecimal("11000.00"), "Active"),
-                    new SeedItem("Ultrasound", new BigDecimal("7000.00"), "Active")
-                )
-            ),
-            new SectionSeed(
-                "procedure-charges",
-                "Procedure Charges",
-                Arrays.asList(
-                    new SeedItem("Minor Surgery", new BigDecimal("5000.00"), "Active"),
-                    new SeedItem("Dressing Procedure", new BigDecimal("9000.00"), "Inactive"),
-                    new SeedItem("Catheter Insertion", new BigDecimal("11000.00"), "Active"),
-                    new SeedItem("ECG Procedure", new BigDecimal("7000.00"), "Active")
+                    new SeedItem("IV Infusion", new BigDecimal("1500.00"), "Active"),
+                    new SeedItem("Wound Dressing", new BigDecimal("800.00"), "Active"),
+                    new SeedItem("Vital Signs Monitoring", new BigDecimal("500.00"), "Active"),
+                    new SeedItem("Nebulization", new BigDecimal("1000.00"), "Active"),
+                    new SeedItem("Catheterization", new BigDecimal("2500.00"), "Active"),
+                    new SeedItem("IM/IV Injection", new BigDecimal("400.00"), "Active")
                 )
             )
         );
@@ -443,6 +420,7 @@ public class AdminServiceNursePricingController {
 
         section.setSectionKey(sectionKey);
         section.setSectionTitle(sectionTitle);
+        section.setCategory(PricingCategory.NURSE); // Force NURSE category for this controller
         return sectionRepository.save(section);
     }
 
