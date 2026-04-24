@@ -10,6 +10,7 @@ import Appointments from "./pages/Appointments";
 import DoctorsSchedule from "./pages/DoctorsSchedule"; 
 import Inpatient from "./pages/Inpatient"; 
 import Settings from "./pages/Settings"; 
+import Emergency from "./pages/Emergency"; 
 
 import GeneralFee from "./pages/Payments/GeneralFee";
 import LabServices from "./pages/Payments/LabServices";
@@ -37,6 +38,7 @@ function ReceptionistLayout() {
             <Route path="doctors-schedule" element={<DoctorsSchedule />} />
             <Route path="inpatient" element={<Inpatient />} />
             <Route path="settings" element={<Settings />} />
+            <Route path="emergency" element={<Emergency />} />
             <Route path="payments/general-fee" element={<GeneralFee />} />
             <Route path="payments/lab-services" element={<LabServices />} />
             <Route path="appointments/new" element={<NewAppointment />} />
