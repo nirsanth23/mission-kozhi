@@ -41,7 +41,7 @@ public class AdminServiceLabNursePricingSection {
     private LocalDateTime updatedAt;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "section_category", nullable = false)
+    @Column(name = "section_category", nullable = false, columnDefinition = "varchar(255) default 'LAB'")
     private PricingCategory category;
 
     @OneToMany(mappedBy = "section", cascade = CascadeType.ALL, orphanRemoval = true)
