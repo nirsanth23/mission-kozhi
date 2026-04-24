@@ -4,17 +4,21 @@ import { ChevronDown, Calendar } from "lucide-react";
 
 const normalizePatientId = (value) => {
   const raw = String(value || "").trim().toUpperCase();
-  if (!raw) return "";
+  if (!raw) return "HMS";
+  // If user typed only numbers, prepend HMS
+  if (/^\d+$/.test(raw)) return `HMS${raw}`;
+  
   const match = raw.replace(/\s+/g, "").match(/^HMS-?(\d+)$/);
   if (!match) return raw;
-  return `HMS${match[1].padStart(2, "0")}`;
+  // Use the number as-is to match backend's non-padded sequential ID
+  return `HMS${match[1]}`;
 };
 
 export default function NewInpatient() {
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
-    patientId: "",
+    patientId: "HMS",
     patientName: "",
     ward: "",
     room: "",
@@ -22,6 +26,7 @@ export default function NewInpatient() {
     dischargeDate: "",
     diagnosis: "",
   });
+  const [patientError, setPatientError] = useState("");
 
   const [wards, setWards] = useState([]);
   const [beds, setBeds] = useState([]);
@@ -76,15 +81,24 @@ export default function NewInpatient() {
   };
 
   const handlePatientIdBlur = async () => {
-    if (!form.patientId) return;
+    if (!form.patientId || form.patientId === "HMS") {
+      setPatientError("");
+      return;
+    }
+    setPatientError("");
     try {
       const response = await fetch(`/api/patients/${form.patientId}`);
       if (response.ok) {
         const patientData = await response.json();
         setForm((prev) => ({ ...prev, patientName: patientData.name }));
+        setPatientError("");
+      } else {
+        setPatientError("Patient not found. Please check ID.");
+        setForm((prev) => ({ ...prev, patientName: "" }));
       }
     } catch (err) {
       console.error("Failed to fetch patient details:", err);
+      setPatientError("Could not verify patient. Check connection.");
     }
   };
 
@@ -104,7 +118,12 @@ export default function NewInpatient() {
       !form.admissionDate ||
       !form.diagnosis
     ) {
-      alert("Please fill all required fields.");
+      alert("Please fill all required fields and ensure the Patient ID is valid.");
+      return;
+    }
+
+    if (patientError) {
+      alert("Please fix existing errors before submitting.");
       return;
     }
 
@@ -167,8 +186,12 @@ export default function NewInpatient() {
                   value={form.patientId}
                   onChange={handleChange}
                   onBlur={handlePatientIdBlur}
-                  className="w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 outline-none focus:ring-2 focus:ring-blue-200"
+                  placeholder="HMS18090"
+                  className={`w-full h-12 rounded-md border ${patientError ? 'border-red-400 focus:ring-red-100' : 'border-gray-200'} bg-[#E3EBF3] px-3 outline-none focus:ring-2 focus:ring-blue-200`}
                 />
+                {patientError && (
+                  <p className="text-xs text-red-500 mt-1 font-medium">{patientError}</p>
+                )}
               </div>
 
               {/* Patient Name */}

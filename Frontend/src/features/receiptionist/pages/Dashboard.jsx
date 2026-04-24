@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useEffect } from "react";
-import { Pencil, Trash2, ChevronLeft, ChevronRight, Check } from "lucide-react";
+import { Pencil, Trash2, ChevronLeft, ChevronRight, Check, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import Swal from "sweetalert2";
 
 
 export default function Dashboard() {
@@ -12,6 +13,14 @@ export default function Dashboard() {
     inpatients: 0,
     collection: 0
   });
+
+  const [editingRow, setEditingRow] = useState(null);
+  const [editForm, setEditForm] = useState({
+    time: "",
+    status: "",
+    bookingVia: ""
+  });
+  const [allDoctors, setAllDoctors] = useState([]);
 
   // Get today's date in YYYY-MM-DD format based on local time
   const getTodayString = () => {
@@ -46,7 +55,9 @@ export default function Dashboard() {
             time: a.appointmentTime,
             bookingVia: a.bookingType,
             arrived: a.arrived,
-            status: a.status
+            status: a.status,
+            patientNic: a.patient?.nic,
+            doctorId: a.doctor?.id
           }));
         setRows(tableFiltered);
       }
@@ -97,6 +108,16 @@ export default function Dashboard() {
     fetchDashboardData();
     // Refresh every minute to keep 'today' accurate if left open overnight
     const interval = setInterval(fetchDashboardData, 60000);
+    
+    // Fetch doctors
+    const fetchDocs = async () => {
+      try {
+        const res = await fetch("/api/doctors");
+        if (res.ok) setAllDoctors(await res.json());
+      } catch (err) { console.error(err); }
+    };
+    fetchDocs();
+
     return () => clearInterval(interval);
   }, []);
 
@@ -132,28 +153,104 @@ export default function Dashboard() {
   };
 
   const onEdit = (row) => {
-    // Navigate to appointments page with edit state
-    // The Appointments page will need to pick this up and open the modal
-    navigate("/receptionist/appointments", { state: { editRow: row } });
+    setEditingRow(row);
+    setEditForm({
+      time: row.time ? row.time.replace(".", ":") : "",
+      status: row.status || "Scheduled",
+      bookingVia: row.bookingVia || "Walk-in"
+    });
+  };
+
+  const handleEditChange = (field, value) => {
+    setEditForm(prev => ({ ...prev, [field]: value }));
+  };
+
+  const saveEdit = async () => {
+    if (!editForm.time || !editForm.status) {
+      Swal.fire("Warning", "Please fill required fields.", "warning");
+      return;
+    }
+
+    try {
+      // Find the appointment in our rows to get the correct doctor/patient data if needed
+      // Actually, Dashboard rows already have dbId
+      // The backend expects Appointment object. We only want to change time/status/bookingVia.
+      
+      const res = await fetch(`/api/appointments/${editingRow.dbId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: editingRow.dbId,
+          appointmentNo: editingRow.no,
+          appointmentDate: editingRow.date,
+          appointmentTime: editForm.time.replace(":", "."),
+          status: editForm.status,
+          bookingType: editForm.bookingVia,
+          doctor: { id: editingRow.doctorId }, 
+          patient: { nic: editingRow.patientNic }
+        })
+      });
+
+      if (res.ok) {
+        Swal.fire({
+          title: "Updated!",
+          text: "Appointment updated successfully.",
+          icon: "success",
+          timer: 1500,
+          showConfirmButton: false
+        });
+        setEditingRow(null);
+        fetchDashboardData();
+      } else {
+        Swal.fire("Error", "Failed to update appointment.", "error");
+      }
+    } catch (err) {
+      console.error(err);
+      Swal.fire("Error", "An unexpected error occurred.", "error");
+    }
   };
 
   const onDelete = async (row) => {
-    const ok = window.confirm(
-      `Delete this appointment?\n\nPatient: ${row.name}\nID: ${row.id}\nDoctor: ${row.doctor}\nDate: ${row.date}  Time: ${row.time}`
-    );
-    if (!ok) return;
+    const result = await Swal.fire({
+      title: "Delete Appointment?",
+      html: `
+        <div style="text-align: left; font-size: 14px; line-height: 1.6;">
+          <p><strong>Patient:</strong> ${row.name}</p>
+          <p><strong>ID:</strong> ${row.id}</p>
+          <p><strong>Doctor:</strong> ${row.doctor}</p>
+          <p><strong>Date:</strong> ${row.date}</p>
+          <p><strong>Time:</strong> ${row.time}</p>
+        </div>
+      `,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#C40E0E",
+      cancelButtonColor: "#6c757d",
+      confirmButtonText: "Yes, delete it!",
+      borderRadius: "15px",
+    });
 
-    try {
-      const res = await fetch(`/api/appointments/${row.dbId}`, {
-        method: "DELETE",
-      });
-      if (res.ok) {
-        fetchAppointments(); // Refresh the list
-      } else {
-        alert("Failed to delete appointment.");
+    if (result.isConfirmed) {
+      try {
+        const res = await fetch(`/api/appointments/${row.dbId}`, {
+          method: "DELETE",
+        });
+        if (res.ok) {
+          Swal.fire({
+            title: "Deleted!",
+            text: "Appointment has been removed.",
+            icon: "success",
+            timer: 1500,
+            showConfirmButton: false,
+          });
+          fetchDashboardData(); // Refresh the list
+        } else {
+          Swal.fire("Error", "Failed to delete appointment.", "error");
+        }
+      } catch (err) {
+        console.error("Error deleting appointment:", err);
+        Swal.fire("Error", "An unexpected error occurred.", "error");
       }
-    } catch (err) {
-      console.error("Error deleting appointment:", err);
     }
   };
 
@@ -179,7 +276,7 @@ export default function Dashboard() {
           console.error("Failed to update general fee status:", feeErr);
         }
         
-        fetchAppointments();
+        fetchDashboardData();
       }
     } catch (err) {
       console.error("Error toggling arrival:", err);
@@ -342,9 +439,119 @@ export default function Dashboard() {
               )}
             </div>
 
-          </div>
         </div>
       </div>
+    </div>
+
+      {/* Edit Modal */}
+      {editingRow && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="relative w-full max-w-lg rounded-3xl bg-white shadow-2xl p-8 transform transition-all scale-100">
+            <button
+              onClick={() => setEditingRow(null)}
+              className="absolute right-6 top-6 text-gray-400 hover:text-gray-600 transition cursor-pointer"
+            >
+              <X size={24} />
+            </button>
+
+            <h2 className="text-2xl font-bold text-gray-900 mb-6">Edit Appointment</h2>
+            
+            <div className="space-y-5">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 ml-1">Patient ID</label>
+                  <input
+                    value={editingRow.id}
+                    disabled
+                    readOnly
+                    className="w-full h-11 rounded-xl border border-gray-200 bg-gray-50 px-4 text-sm text-gray-500 cursor-not-allowed font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 ml-1">Patient Name</label>
+                  <input
+                    value={editingRow.name}
+                    disabled
+                    readOnly
+                    className="w-full h-11 rounded-xl border border-gray-200 bg-gray-50 px-4 text-sm text-gray-500 cursor-not-allowed font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 ml-1">Doctor</label>
+                <input
+                  value={editingRow.doctor}
+                  disabled
+                  readOnly
+                  className="w-full h-11 rounded-xl border border-gray-200 bg-gray-50 px-4 text-sm text-gray-500 cursor-not-allowed font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 ml-1">Date</label>
+                <input
+                  value={editingRow.date}
+                  disabled
+                  readOnly
+                  className="w-full h-11 rounded-xl border border-gray-200 bg-gray-50 px-4 text-sm text-gray-500 cursor-not-allowed font-semibold"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-800 uppercase tracking-wider mb-1.5 ml-1">Time *</label>
+                  <input
+                    type="time"
+                    value={editForm.time}
+                    onChange={(e) => handleEditChange("time", e.target.value)}
+                    className="w-full h-11 rounded-xl border border-gray-200 bg-white px-4 text-sm focus:border-[#53B4E4] focus:ring-2 focus:ring-[#53B4E4]/10 transition outline-none font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-800 uppercase tracking-wider mb-1.5 ml-1">Booking Via *</label>
+                  <select
+                    value={editForm.bookingVia}
+                    onChange={(e) => handleEditChange("bookingVia", e.target.value)}
+                    className="w-full h-11 rounded-xl border border-gray-200 bg-white px-4 text-sm focus:border-[#53B4E4] transition outline-none font-semibold"
+                  >
+                    <option value="Walk-in">Walk-in</option>
+                    <option value="Phone Call">Phone Call</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-800 uppercase tracking-wider mb-1.5 ml-1">Status *</label>
+                <select
+                  value={editForm.status}
+                  onChange={(e) => handleEditChange("status", e.target.value)}
+                  className="w-full h-11 rounded-xl border border-gray-200 bg-white px-4 text-sm focus:border-[#53B4E4] transition outline-none font-semibold"
+                >
+                  <option value="Scheduled">Scheduled</option>
+                  <option value="Completed">Completed</option>
+                  <option value="Cancelled">Cancelled</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="mt-8 flex items-center justify-end gap-4">
+              <button
+                onClick={() => setEditingRow(null)}
+                className="h-11 px-8 rounded-xl border border-gray-300 text-sm font-bold text-gray-600 hover:bg-gray-50 transition active:scale-95 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={saveEdit}
+                className="h-11 px-10 rounded-xl bg-[#53B4E4] text-sm font-bold text-white shadow-lg shadow-[#53B4E4]/20 hover:opacity-90 transition active:scale-95 cursor-pointer"
+              >
+                Save Changes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
