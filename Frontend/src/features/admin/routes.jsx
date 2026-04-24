@@ -23,6 +23,7 @@ import NotificationsPage from "./pages/Notifications";
 import PlaceholderPage from "./pages/PlaceholderPage";
 import UserProfile from "./pages/UserProfile";
 import SecuritySettings from "./pages/SecuritySettings";
+import { MedicineProvider } from "../pharmacist/context/MedicineContext.jsx";
 
 
 // Small local auth guard for the admin feature routes (frontend-only)
@@ -77,7 +78,9 @@ export default function AdminRoutes() {
       path="/admin"
       element={
         <RequireAdminAuth>
-          <AdminLayout />
+          <MedicineProvider>
+            <AdminLayout />
+          </MedicineProvider>
         </RequireAdminAuth>
       }
     >

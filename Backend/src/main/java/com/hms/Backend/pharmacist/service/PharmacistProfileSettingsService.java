@@ -1,5 +1,7 @@
 package com.hms.Backend.pharmacist.service;
 
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -9,9 +11,6 @@ import com.hms.Backend.pharmacist.dto.PharmacistProfileSettingsDto;
 
 @Service
 public class PharmacistProfileSettingsService {
-
-    private static final Long DEFAULT_PHARMACIST_ID = 1L;
-    private static final String DEFAULT_PHARMACIST_CODE = "HMS-PHR-001";
 
     private final PharmacistRepository pharmacistRepository;
 
@@ -23,7 +22,7 @@ public class PharmacistProfileSettingsService {
     public PharmacistProfileSettingsDto getCurrentProfile() {
         Pharmacist pharmacist = resolveCurrentPharmacist();
         if (pharmacist == null) {
-            pharmacist = ensureDefaultPharmacistExists();
+            throw new RuntimeException("No pharmacist profile found for current user.");
         }
         ensureDefaults(pharmacist);
         return toDto(pharmacist);
@@ -33,7 +32,7 @@ public class PharmacistProfileSettingsService {
     public PharmacistProfileSettingsDto updateCurrentProfile(PharmacistProfileSettingsDto payload) {
         Pharmacist pharmacist = resolveCurrentPharmacist();
         if (pharmacist == null) {
-            pharmacist = ensureDefaultPharmacistExists();
+            throw new RuntimeException("No pharmacist profile found for current user.");
         }
 
         if (payload.getFullName() != null && !payload.getFullName().trim().isEmpty()) {
@@ -61,7 +60,7 @@ public class PharmacistProfileSettingsService {
     public PharmacistProfileSettingsDto updateCurrentPreferences(PharmacistProfileSettingsDto payload) {
         Pharmacist pharmacist = resolveCurrentPharmacist();
         if (pharmacist == null) {
-            pharmacist = ensureDefaultPharmacistExists();
+            throw new RuntimeException("No pharmacist profile found for current user.");
         }
 
         if (payload.getNotifStockAlerts() != null) {
@@ -79,6 +78,9 @@ public class PharmacistProfileSettingsService {
         if (payload.getTwoFactor() != null) {
             pharmacist.setTwoFactor(payload.getTwoFactor());
         }
+        if (payload.getReadNotificationIds() != null) {
+            pharmacist.setReadNotificationIds(payload.getReadNotificationIds().trim());
+        }
 
         pharmacist = pharmacistRepository.save(pharmacist);
         ensureDefaults(pharmacist);
@@ -92,32 +94,23 @@ public class PharmacistProfileSettingsService {
             return pharmacist;
         }
 
-        Pharmacist created = new Pharmacist();
-        created.setPharmacistId(DEFAULT_PHARMACIST_CODE);
-        created.setName("Pharmacist User");
-        created.setNic("000000000V");
-        created.setDob("1990-01-01");
-        created.setPhoneCode("+94");
-        created.setPhone("0770000000");
-        created.setEmail("pharmacist@hospital.com");
-        created.setLicenseNumber("PHARM-0001");
-        created.setStatus("Available");
-        ensureDefaults(created);
-        return pharmacistRepository.save(created);
+        throw new RuntimeException("No pharmacist profile exists to initialize.");
     }
 
     private Pharmacist resolveCurrentPharmacist() {
-        Pharmacist pharmacist = pharmacistRepository.findById(DEFAULT_PHARMACIST_ID).orElse(null);
-        if (pharmacist != null) {
-            return pharmacist;
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.isAuthenticated()
+            && authentication.getName() != null
+            && !"anonymousUser".equalsIgnoreCase(authentication.getName())) {
+            String username = authentication.getName().trim();
+
+            return pharmacistRepository.findByPharmacistId(username)
+                .or(() -> pharmacistRepository.findByEmailIgnoreCase(username))
+                .or(() -> pharmacistRepository.findTopByOrderByIdAsc())
+                .orElse(null);
         }
 
-        pharmacist = pharmacistRepository.findByPharmacistId(DEFAULT_PHARMACIST_CODE).orElse(null);
-        if (pharmacist != null) {
-            return pharmacist;
-        }
-
-        return pharmacistRepository.findAll().stream().findFirst().orElse(null);
+        return pharmacistRepository.findTopByOrderByIdAsc().orElse(null);
     }
 
     private void ensureDefaults(Pharmacist pharmacist) {
@@ -143,6 +136,10 @@ public class PharmacistProfileSettingsService {
             pharmacist.setTwoFactor(false);
             changed = true;
         }
+        if (pharmacist.getReadNotificationIds() == null) {
+            pharmacist.setReadNotificationIds("");
+            changed = true;
+        }
 
         if (changed && pharmacist.getId() != null) {
             pharmacistRepository.save(pharmacist);
@@ -163,6 +160,7 @@ public class PharmacistProfileSettingsService {
         dto.setNotifSound(pharmacist.getNotifSound());
         dto.setSessionTimeout(pharmacist.getSessionTimeout());
         dto.setTwoFactor(pharmacist.getTwoFactor());
+        dto.setReadNotificationIds(pharmacist.getReadNotificationIds());
         return dto;
     }
 }

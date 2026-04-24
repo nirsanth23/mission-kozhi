@@ -1,6 +1,4 @@
 export const LOW_STOCK_THRESHOLD = 100;
-const READ_NOTIFICATION_IDS_KEY = "pharmacist_read_notification_ids";
-const PREFS_KEY = "hms_pharmacist_preferences";
 export const PHARMACIST_NOTIFICATIONS_SYNC_EVENT = "pharmacist-notifications-sync";
 export const PHARMACIST_PREFERENCES_SYNC_EVENT = "pharmacist-preferences-sync";
 
@@ -16,71 +14,40 @@ export function notifyPreferencesChanged() {
   }
 }
 
-export function getNotificationPreferences() {
-  if (typeof window === "undefined") {
-    return {
-      notifStockAlerts: true,
-      notifPrescriptionQueue: true,
-      notifSound: false,
-    };
-  }
-
-  try {
-    const raw = localStorage.getItem(PREFS_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    return {
-      notifStockAlerts: parsed?.notifStockAlerts ?? true,
-      notifPrescriptionQueue: parsed?.notifPrescriptionQueue ?? true,
-      notifSound: parsed?.notifSound ?? false,
-    };
-  } catch (error) {
-    console.error("Failed to parse pharmacist notification preferences", error);
-    return {
-      notifStockAlerts: true,
-      notifPrescriptionQueue: true,
-      notifSound: false,
-    };
-  }
-}
-
-export function getReadNotificationIds() {
-  if (typeof window === "undefined") return [];
-
-  try {
-    const raw = localStorage.getItem(READ_NOTIFICATION_IDS_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (error) {
-    console.error("Failed to parse read notification ids", error);
+export function parseReadNotificationIds(readNotificationIdsValue) {
+  if (!readNotificationIdsValue || typeof readNotificationIdsValue !== "string") {
     return [];
   }
+
+  return readNotificationIdsValue
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
 }
 
-function saveReadNotificationIds(ids = []) {
-  if (typeof window === "undefined") return;
-  localStorage.setItem(READ_NOTIFICATION_IDS_KEY, JSON.stringify(ids));
-  notifyNotificationsChanged();
+export function stringifyReadNotificationIds(ids = []) {
+  if (!Array.isArray(ids) || ids.length === 0) return "";
+  return Array.from(new Set(ids.map((id) => String(id).trim()).filter(Boolean))).join(",");
 }
 
-export function markNotificationAsRead(notificationId) {
-  if (!notificationId) return;
-  const current = new Set(getReadNotificationIds());
+export function markNotificationAsRead(notificationId, readNotificationIds = []) {
+  if (!notificationId) return readNotificationIds;
+  const current = new Set(readNotificationIds);
   current.add(notificationId);
-  saveReadNotificationIds(Array.from(current));
+  return Array.from(current);
 }
 
-export function markAllNotificationsAsRead(notifications = []) {
-  if (!Array.isArray(notifications) || notifications.length === 0) return;
-  const current = new Set(getReadNotificationIds());
+export function markAllNotificationsAsRead(notifications = [], readNotificationIds = []) {
+  if (!Array.isArray(notifications) || notifications.length === 0) return readNotificationIds;
+  const current = new Set(readNotificationIds);
   notifications.forEach((notification) => current.add(notification.id));
-  saveReadNotificationIds(Array.from(current));
+  return Array.from(current);
 }
 
-export function keepOnlyValidReadNotifications(notifications = []) {
-  if (!Array.isArray(notifications)) return;
+export function keepOnlyValidReadNotifications(notifications = [], readNotificationIds = []) {
+  if (!Array.isArray(notifications)) return readNotificationIds;
   const validIds = new Set(notifications.map((notification) => notification.id));
-  const cleaned = getReadNotificationIds().filter((id) => validIds.has(id));
-  saveReadNotificationIds(cleaned);
+  return readNotificationIds.filter((id) => validIds.has(id));
 }
 
 export function isNotificationRead(notificationId, readNotificationIds = []) {

@@ -13,6 +13,7 @@ public class PharmacistProfileSettingsDto {
     private Boolean notifSound;
     private Integer sessionTimeout;
     private Boolean twoFactor;
+    private String readNotificationIds;
 
     public Long getId() {
         return id;
@@ -108,5 +109,13 @@ public class PharmacistProfileSettingsDto {
 
     public void setTwoFactor(Boolean twoFactor) {
         this.twoFactor = twoFactor;
+    }
+
+    public String getReadNotificationIds() {
+        return readNotificationIds;
+    }
+
+    public void setReadNotificationIds(String readNotificationIds) {
+        this.readNotificationIds = readNotificationIds;
     }
 }

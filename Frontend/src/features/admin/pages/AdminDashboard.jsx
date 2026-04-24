@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
     Users,
@@ -12,6 +12,18 @@ import {
     UserRound,
     UserPlus,
 } from "lucide-react";
+import { getDoctors } from "../services/doctorService";
+import {
+    getAllNurses,
+    getAllReceptionists,
+    getAllLabTechnicians,
+    getAllPharmacists,
+    getAllBeds,
+    getAllReports,
+    getAllInpatients,
+    getLabDashboardStats,
+} from "../../../services/adminService";
+import { useMedicines } from "../../pharmacist/context/MedicineContext.jsx";
 
 /* ── Inject Poppins once ── */
 if (!document.getElementById("poppins-font")) {
@@ -144,19 +156,142 @@ function PatientChartCard() {
    AdminDashboard
  ═══════════════════════════════════════════ */
 export default function AdminDashboard() {
+    const { medicines } = useMedicines();
+    const [staffCounts, setStaffCounts] = useState({
+        doctors: 0,
+        nurses: 0,
+        receptionists: 0,
+        labTechnicians: 0,
+        pharmacists: 0,
+    });
+    const [operationalCounts, setOperationalCounts] = useState({
+        currentInpatients: 0,
+        pendingLabReports: 0,
+        vacantBeds: 0,
+    });
+
+    const medicineStockOutCount = useMemo(() => {
+        if (!Array.isArray(medicines)) return 0;
+
+        return medicines.filter(
+            (medicine) => Number(medicine?.activeStock ?? medicine?.stock ?? 0) <= 0
+        ).length;
+    }, [medicines]);
+
+    useEffect(() => {
+        let active = true;
+
+        const readSettledData = (result, fallback) =>
+            result?.status === "fulfilled" ? result.value : fallback;
+
+        async function fetchCounts() {
+            const [
+                doctorsResult,
+                nursesResult,
+                receptionistsResult,
+                labTechniciansResult,
+                pharmacistsResult,
+                inpatientsResult,
+                labDashboardResult,
+                bedsResult,
+                reportsResult,
+            ] = await Promise.allSettled([
+                    getDoctors(),
+                    getAllNurses(),
+                    getAllReceptionists(),
+                    getAllLabTechnicians(),
+                    getAllPharmacists(),
+                    getAllInpatients(),
+                    getLabDashboardStats(),
+                    getAllBeds(),
+                    getAllReports(),
+                ]);
+
+            if (!active) return;
+
+            const doctors = readSettledData(doctorsResult, []);
+            const nurses = readSettledData(nursesResult, []);
+            const receptionists = readSettledData(receptionistsResult, []);
+            const labTechnicians = readSettledData(labTechniciansResult, []);
+            const pharmacists = readSettledData(pharmacistsResult, []);
+            const inpatients = readSettledData(inpatientsResult, []);
+            const labDashboard = readSettledData(labDashboardResult, null);
+            const beds = readSettledData(bedsResult, []);
+            const reports = readSettledData(reportsResult, []);
+
+            setStaffCounts({
+                doctors: Array.isArray(doctors) ? doctors.length : 0,
+                nurses: Array.isArray(nurses) ? nurses.length : 0,
+                receptionists: Array.isArray(receptionists) ? receptionists.length : 0,
+                labTechnicians: Array.isArray(labTechnicians) ? labTechnicians.length : 0,
+                pharmacists: Array.isArray(pharmacists) ? pharmacists.length : 0,
+            });
+
+            const pendingLabFromDashboard = Number(labDashboard?.pendingTests);
+            const pendingLabFallback = Array.isArray(reports) ? reports.length : 0;
+
+            const vacantBeds = Array.isArray(beds)
+                ? beds.filter((bed) => String(bed?.status || "").toLowerCase() === "available").length
+                : 0;
+
+            setOperationalCounts({
+                currentInpatients: Array.isArray(inpatients) ? inpatients.length : 0,
+                pendingLabReports: Number.isFinite(pendingLabFromDashboard)
+                    ? pendingLabFromDashboard
+                    : pendingLabFallback,
+                vacantBeds,
+            });
+        }
+
+        fetchCounts();
+
+        return () => {
+            active = false;
+        };
+    }, []);
+
     const cards = [
-        { title: "345", subtitle: "Doctors", icon: Stethoscope, to: "/admin/management/doctors", iconBg: "bg-[#E8F6FD]", iconColor: "text-primary" },
-        { title: "784", subtitle: "Nurses", icon: Users, to: "/admin/management/nurses", iconBg: "bg-[#E8F6FD]", iconColor: "text-primary" },
-        { title: "19", subtitle: "Receptionists", icon: UserRound, to: "/admin/management/receptionists", iconBg: "bg-[#E8F6FD]", iconColor: "text-primary" },
-        { title: "143", subtitle: "Lab Technicians", icon: FlaskConical, to: "/admin/management/lab-technicians", iconBg: "bg-[#E8F6FD]", iconColor: "text-primary" },
-        { title: "67", subtitle: "Pharmacists", icon: Pill, to: "/admin/management/pharmacists", iconBg: "bg-[#E8F6FD]", iconColor: "text-primary" },
+        { title: String(staffCounts.doctors), subtitle: "Doctors", icon: Stethoscope, to: "/admin/management/doctors", iconBg: "bg-[#E8F6FD]", iconColor: "text-primary" },
+        { title: String(staffCounts.nurses), subtitle: "Nurses", icon: Users, to: "/admin/management/nurses", iconBg: "bg-[#E8F6FD]", iconColor: "text-primary" },
+        { title: String(staffCounts.receptionists), subtitle: "Receptionists", icon: UserRound, to: "/admin/management/receptionists", iconBg: "bg-[#E8F6FD]", iconColor: "text-primary" },
+        { title: String(staffCounts.labTechnicians), subtitle: "Lab Technicians", icon: FlaskConical, to: "/admin/management/lab-technicians", iconBg: "bg-[#E8F6FD]", iconColor: "text-primary" },
+        { title: String(staffCounts.pharmacists), subtitle: "Pharmacists", icon: Pill, to: "/admin/management/pharmacists", iconBg: "bg-[#E8F6FD]", iconColor: "text-primary" },
     ];
 
+    const formatMetricCount = (value, { pad = false } = {}) => {
+        const safe = Number.isFinite(Number(value)) ? Number(value) : 0;
+        return pad ? String(safe).padStart(2, "0") : String(safe);
+    };
+
     const metrics = [
-        { label: "Current Inpatients", value: "45", icon: BedDouble, iconBg: "bg-[#E8F6FD]", iconColor: "text-primary" },
-        { label: "Pending Lab Reports", value: "12", icon: ClipboardList, iconBg: "bg-[#E8F6FD]", iconColor: "text-primary" },
-        { label: "Medicine Stock-Outs", value: "04", icon: TriangleAlert, iconBg: "bg-[#FDECEC]", iconColor: "text-[#E74C3C]" },
-        { label: "Vacant Beds", value: "23", icon: BedDouble, iconBg: "bg-[#E8F6FD]", iconColor: "text-primary" },
+        {
+            label: "Current Inpatients",
+            value: formatMetricCount(operationalCounts.currentInpatients),
+            icon: BedDouble,
+            iconBg: "bg-[#E8F6FD]",
+            iconColor: "text-primary",
+        },
+        {
+            label: "Pending Lab Reports",
+            value: formatMetricCount(operationalCounts.pendingLabReports),
+            icon: ClipboardList,
+            iconBg: "bg-[#E8F6FD]",
+            iconColor: "text-primary",
+        },
+        {
+            label: "Medicine Stock-Outs",
+            value: formatMetricCount(medicineStockOutCount, { pad: true }),
+            icon: TriangleAlert,
+            iconBg: "bg-[#FDECEC]",
+            iconColor: "text-[#E74C3C]",
+        },
+        {
+            label: "Vacant Beds",
+            value: formatMetricCount(operationalCounts.vacantBeds),
+            icon: BedDouble,
+            iconBg: "bg-[#E8F6FD]",
+            iconColor: "text-primary",
+        },
     ];
 
     const rows = [

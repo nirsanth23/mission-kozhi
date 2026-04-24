@@ -7,24 +7,33 @@ import { useMedicines } from "../context/MedicineContext.jsx";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
 import {
   buildPharmacistNotifications,
-  getNotificationPreferences,
-  getReadNotificationIds,
+  parseReadNotificationIds,
+  stringifyReadNotificationIds,
   isNotificationRead,
   keepOnlyValidReadNotifications,
   markNotificationAsRead,
   PHARMACIST_PREFERENCES_SYNC_EVENT,
   PHARMACIST_NOTIFICATIONS_SYNC_EVENT,
 } from "../utils/notificationUtils.js";
+import {
+  getPharmacistProfileSettings,
+  getPharmacistReadNotificationIds,
+  updatePharmacistReadNotificationIds,
+} from "../api/pharmacistSettingsApi";
+
+const DEFAULT_PREFERENCES = {
+  notifStockAlerts: true,
+  notifPrescriptionQueue: true,
+  notifSound: false,
+};
 
 export default function Topbar() {
   const navigate = useNavigate();
   const { medicines } = useMedicines();
   const { pendingPrescriptions } = usePrescription();
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
-  const [preferences, setPreferences] = useState(() => getNotificationPreferences());
-  const [readNotificationIds, setReadNotificationIds] = useState(() =>
-    getReadNotificationIds()
-  );
+  const [preferences, setPreferences] = useState(DEFAULT_PREFERENCES);
+  const [readNotificationIds, setReadNotificationIds] = useState([]);
   const previousUnreadCountRef = useRef(0);
   const notificationsRef = useRef(null);
   const notifications = useMemo(
@@ -60,12 +69,33 @@ export default function Topbar() {
   }, []);
 
   useEffect(() => {
-    keepOnlyValidReadNotifications(notifications);
-  }, [notifications]);
+    let mounted = true;
+
+    const loadReadNotificationIds = async () => {
+      try {
+        const rawIds = await getPharmacistReadNotificationIds();
+        if (!mounted) return;
+        setReadNotificationIds(parseReadNotificationIds(rawIds));
+      } catch (error) {
+        console.warn("Failed to fetch pharmacist read notifications", error);
+      }
+    };
+
+    loadReadNotificationIds();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     const syncReadNotifications = () => {
-      setReadNotificationIds(getReadNotificationIds());
+      getPharmacistReadNotificationIds()
+        .then((rawIds) => {
+          setReadNotificationIds(parseReadNotificationIds(rawIds));
+        })
+        .catch((error) => {
+          console.warn("Failed to sync pharmacist read notifications", error);
+        });
     };
 
     window.addEventListener(PHARMACIST_NOTIFICATIONS_SYNC_EVENT, syncReadNotifications);
@@ -77,8 +107,58 @@ export default function Topbar() {
   }, []);
 
   useEffect(() => {
+    const cleaned = keepOnlyValidReadNotifications(notifications, readNotificationIds);
+    if (stringifyReadNotificationIds(cleaned) === stringifyReadNotificationIds(readNotificationIds)) {
+      return;
+    }
+
+    setReadNotificationIds(cleaned);
+    updatePharmacistReadNotificationIds(stringifyReadNotificationIds(cleaned))
+      .then(() => {
+        window.dispatchEvent(new Event(PHARMACIST_NOTIFICATIONS_SYNC_EVENT));
+      })
+      .catch((error) => {
+        console.warn("Failed to persist cleaned read notifications", error);
+      });
+  }, [notifications, readNotificationIds]);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const loadPreferences = async () => {
+      try {
+        const data = await getPharmacistProfileSettings();
+        if (!mounted || !data) return;
+        setPreferences({
+          notifStockAlerts: data.notifStockAlerts ?? true,
+          notifPrescriptionQueue: data.notifPrescriptionQueue ?? true,
+          notifSound: data.notifSound ?? false,
+        });
+      } catch (error) {
+        console.warn("Failed to fetch pharmacist notification preferences", error);
+      }
+    };
+
+    loadPreferences();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
     const syncPreferences = () => {
-      setPreferences(getNotificationPreferences());
+      getPharmacistProfileSettings()
+        .then((data) => {
+          if (!data) return;
+          setPreferences({
+            notifStockAlerts: data.notifStockAlerts ?? true,
+            notifPrescriptionQueue: data.notifPrescriptionQueue ?? true,
+            notifSound: data.notifSound ?? false,
+          });
+        })
+        .catch((error) => {
+          console.warn("Failed to sync pharmacist notification preferences", error);
+        });
     };
 
     window.addEventListener(PHARMACIST_PREFERENCES_SYNC_EVENT, syncPreferences);
@@ -168,7 +248,20 @@ export default function Topbar() {
                       type="button"
                       className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-slate-50"
                       onClick={() => {
-                        markNotificationAsRead(notification.id);
+                        const nextReadNotificationIds = markNotificationAsRead(
+                          notification.id,
+                          readNotificationIds
+                        );
+                        setReadNotificationIds(nextReadNotificationIds);
+                        updatePharmacistReadNotificationIds(
+                          stringifyReadNotificationIds(nextReadNotificationIds)
+                        )
+                          .then(() => {
+                            window.dispatchEvent(new Event(PHARMACIST_NOTIFICATIONS_SYNC_EVENT));
+                          })
+                          .catch((error) => {
+                            console.warn("Failed to persist read notification", error);
+                          });
                         navigate(notification.route);
                         setIsNotificationsOpen(false);
                       }}

@@ -14,6 +14,21 @@ const API_BASE_CANDIDATES = [
 
 const buildUrl = (base, path) => `${base}${path}`;
 
+const getAuthHeaders = () => {
+  try {
+    const rawSession = localStorage.getItem("hms_session") || sessionStorage.getItem("hms_session");
+    if (!rawSession) return {};
+
+    const session = JSON.parse(rawSession);
+    if (!session?.token) return {};
+
+    return { Authorization: `Bearer ${session.token}` };
+  } catch (error) {
+    console.warn("Failed to parse pharmacist session token", error);
+    return {};
+  }
+};
+
 const isRetryableApiError = (error) => {
   const status = error?.response?.status;
   if (!status) return true;
@@ -37,21 +52,39 @@ const requestPharmacistApi = async (requestFn) => {
 
 export const getPharmacistProfileSettings = async () => {
   const response = await requestPharmacistApi((base) =>
-    axios.get(buildUrl(base, PROFILE_PATH), { timeout: 5000 })
+    axios.get(buildUrl(base, PROFILE_PATH), { timeout: 5000, headers: getAuthHeaders() })
   );
   return response.data;
 };
 
 export const updatePharmacistProfile = async (payload) => {
   const response = await requestPharmacistApi((base) =>
-    axios.put(buildUrl(base, PROFILE_PATH), payload, { timeout: 5000 })
+    axios.put(buildUrl(base, PROFILE_PATH), payload, {
+      timeout: 5000,
+      headers: getAuthHeaders(),
+    })
   );
   return response.data;
 };
 
 export const updatePharmacistPreferences = async (payload) => {
   const response = await requestPharmacistApi((base) =>
-    axios.put(buildUrl(base, PREFERENCES_PATH), payload, { timeout: 5000 })
+    axios.put(buildUrl(base, PREFERENCES_PATH), payload, {
+      timeout: 5000,
+      headers: getAuthHeaders(),
+    })
   );
   return response.data;
+};
+
+export const getPharmacistReadNotificationIds = async () => {
+  const data = await getPharmacistProfileSettings();
+  return data?.readNotificationIds || "";
+};
+
+export const updatePharmacistReadNotificationIds = async (readNotificationIds) => {
+  const response = await updatePharmacistPreferences({
+    readNotificationIds: readNotificationIds || "",
+  });
+  return response?.readNotificationIds || "";
 };

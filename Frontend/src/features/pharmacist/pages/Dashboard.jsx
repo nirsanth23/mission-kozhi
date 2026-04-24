@@ -2,8 +2,10 @@ import React, { useMemo } from "react";
 import { Link } from "react-router-dom";
 import CalendarCard from "../components/CalendarCard.jsx";
 import TokenCards from "../components/TokenCards.jsx";
+import StatCardsGrid from "../components/StatCardsGrid.jsx";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
+import { getInventoryMetrics } from "../utils/inventoryMetrics.js";
 import {
   ShieldCheck,
   Pill,
@@ -12,27 +14,15 @@ import {
   ChevronRight,
 } from "lucide-react";
 
-// Threshold below which a medicine is considered "shortage"
-const SHORTAGE_THRESHOLD = 100;
-
 export default function Dashboard() {
   const { medicines } = useMedicines();
   const { pendingPrescriptions } = usePrescription();
 
-  const medicinesAvailable = useMemo(() => medicines.length, [medicines]);
-  const pendingCount = useMemo(() => pendingPrescriptions.length, [pendingPrescriptions]);
-
-  const medicineShortage = useMemo(
-      () => medicines.filter((m) => (m.activeStock ?? 0) < SHORTAGE_THRESHOLD).length,
-      [medicines]
+  const { medicinesAvailable, lowStockCount, expiredStockCount, isInventoryBad } = useMemo(
+    () => getInventoryMetrics(medicines, []),
+    [medicines]
   );
-
-    const expiredStockCount = useMemo(
-      () => medicines.filter((m) => (m.expiredStock ?? 0) > 0).length,
-      [medicines]
-    );
-
-    const isInventoryBad = medicineShortage > 0 || expiredStockCount > 0;
+  const pendingCount = useMemo(() => pendingPrescriptions.length, [pendingPrescriptions]);
 
   const cards = [
     {
@@ -52,7 +42,7 @@ export default function Dashboard() {
       iconColor: "text-primary",
     },
     {
-      title: medicineShortage,
+      title: lowStockCount,
       subtitle: "Medicine Shortage",
       icon: TriangleAlert,
       to: "/expired-medicines",
@@ -106,37 +96,7 @@ export default function Dashboard() {
         <h1 className="text-3xl font-extrabold text-slate-900">Dashboard</h1>
 
         {/* Stat Cards */}
-        <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
-          {cards.map((c) => {
-            const Icon = c.icon;
-            return (
-                <Link
-                    key={c.subtitle}
-                    to={c.to}
-                    className="rounded-2xl bg-white shadow-card p-6 transition hover:-translate-y-[1px]"
-                >
-                  <div className="flex items-start justify-between">
-                    <div
-                        className={[
-                          "flex h-10 w-10 items-center justify-center rounded-xl",
-                          c.iconBg,
-                        ].join(" ")}
-                    >
-                      <Icon size={20} className={c.iconColor} />
-                    </div>
-                    <ChevronRight size={18} className="text-slate-300" />
-                  </div>
-
-                  <div className="mt-5">
-                    <p className="text-xl font-extrabold text-slate-900">{c.title}</p>
-                    <p className="mt-1 text-sm font-semibold text-slate-500">
-                      {c.subtitle}
-                    </p>
-                  </div>
-                </Link>
-            );
-          })}
-        </div>
+        <StatCardsGrid cards={cards} className="mt-6" />
 
         {/* Table + Right column */}
         <div className="mt-6 grid grid-cols-12 gap-6 items-start">

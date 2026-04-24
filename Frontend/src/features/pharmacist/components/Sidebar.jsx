@@ -12,21 +12,14 @@ import {
     AlertTriangle,
 } from "lucide-react";
 import PharmacistButton from "./PharmacistButton.jsx";
+import { getPharmacistProfileSettings } from "../api/pharmacistSettingsApi";
 
 import avatarImg from "../../../assets/doc.jpg";
 
-const PROFILE_KEY = "hms_pharmacist_profile";
+const PROFILE_SYNC_EVENT = "hms_pharmacist_profile_sync";
 
-function resolvePharmacistFullName() {
+function resolveSessionFullName() {
     try {
-        const storedProfileRaw = localStorage.getItem(PROFILE_KEY);
-        if (storedProfileRaw) {
-            const storedProfile = JSON.parse(storedProfileRaw);
-            if (storedProfile?.fullName?.trim()) {
-                return storedProfile.fullName.trim();
-            }
-        }
-
         const sessionRaw = localStorage.getItem("hms_session") || sessionStorage.getItem("hms_session");
         if (sessionRaw) {
             const session = JSON.parse(sessionRaw);
@@ -35,7 +28,7 @@ function resolvePharmacistFullName() {
             }
         }
     } catch (error) {
-        console.warn("Failed to resolve pharmacist full name", error);
+        console.warn("Failed to resolve pharmacist session", error);
     }
 
     return "Pharmacist User";
@@ -44,16 +37,63 @@ function resolvePharmacistFullName() {
 export default function Sidebar() {
     const location = useLocation();
     const [now, setNow] = useState(() => new Date());
-    const [fullName, setFullName] = useState(() => resolvePharmacistFullName());
+    const [profile, setProfile] = useState({
+        fullName: resolveSessionFullName(),
+        avatar: null,
+    });
 
     useEffect(() => {
-        setFullName(resolvePharmacistFullName());
+        let mounted = true;
+
+        const loadProfile = async () => {
+            try {
+                const data = await getPharmacistProfileSettings();
+                if (!mounted || !data) return;
+                setProfile({
+                    fullName: data.fullName?.trim() || resolveSessionFullName(),
+                    avatar: data.profilePicture || null,
+                });
+            } catch (error) {
+                console.warn("Failed to fetch pharmacist profile details", error);
+            }
+        };
+
+        loadProfile();
+        return () => {
+            mounted = false;
+        };
+    }, []);
+
+    useEffect(() => {
+        const sessionName = resolveSessionFullName();
+        setProfile((prev) => ({
+            ...prev,
+            fullName: prev.fullName || sessionName,
+        }));
     }, [location.pathname]);
 
+    useEffect(() => {
+        const syncProfile = async () => {
+            try {
+                const data = await getPharmacistProfileSettings();
+                if (!data) return;
+                setProfile({
+                    fullName: data.fullName?.trim() || resolveSessionFullName(),
+                    avatar: data.profilePicture || null,
+                });
+            } catch (error) {
+                console.warn("Failed to sync pharmacist profile details", error);
+            }
+        };
+
+        window.addEventListener(PROFILE_SYNC_EVENT, syncProfile);
+        return () => window.removeEventListener(PROFILE_SYNC_EVENT, syncProfile);
+    }, []);
+
     const user = {
-        name: fullName,
+        name: profile.fullName || "Pharmacist User",
         role: "Pharmacist",
-        avatar: avatarImg,
+        avatar: profile.avatar || avatarImg,
     };
 
     // Routes that belong to the Inventory dropdown

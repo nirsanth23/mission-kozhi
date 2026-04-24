@@ -1,0 +1,68 @@
+import { calculatePrescriptionBill } from "./prescriptionBilling.js";
+
+function parseDateLabel(value) {
+  if (!value || typeof value !== "string") return null;
+
+  const match = value.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (!match) return null;
+
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const parsed = new Date(year, month - 1, day);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function getRowTimestamp(entry) {
+  const isoCandidate = entry.dispensedAt || entry.queuedAt || null;
+  if (isoCandidate) {
+    const isoParsed = new Date(isoCandidate);
+    if (!Number.isNaN(isoParsed.getTime())) {
+      return isoParsed.getTime();
+    }
+  }
+
+  const labelCandidate = entry.dt || entry.date;
+  const labelParsed = parseDateLabel(labelCandidate);
+  if (labelParsed) {
+    return labelParsed.getTime();
+  }
+
+  return Number(entry.dbId || 0);
+}
+
+export function getPrescriptionRows(activeTab, pendingPrescriptions = [], patientHistory = [], medicines = []) {
+  const list = activeTab === "pending" ? pendingPrescriptions : patientHistory;
+
+  return [...list]
+    .sort((a, b) => getRowTimestamp(b) - getRowTimestamp(a))
+    .map((item) => ({
+      ...item,
+      bill: calculatePrescriptionBill(item.items, medicines),
+    }));
+}
+
+export function resolvePrescriptionDetailsData({
+  pid,
+  source,
+  historyId,
+  getPendingByPid,
+  patientHistory = [],
+}) {
+  const pendingData = getPendingByPid(pid);
+  const historyData = historyId
+    ? patientHistory.find((h) => h.dbId === historyId)
+    : patientHistory.find((h) => h.pid === pid);
+
+  const isFinishedView = source === "finished";
+  const data = isFinishedView ? historyData : (pendingData || historyData);
+  const isDispensed = isFinishedView || (!pendingData && Boolean(historyData));
+
+  return {
+    pendingData,
+    historyData,
+    data,
+    isDispensed,
+    isFinishedView,
+  };
+}

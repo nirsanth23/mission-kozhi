@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Search, Pencil, Trash2, PackagePlus } from "lucide-react";
+import { Search, Pencil, Trash2, PackagePlus, Info } from "lucide-react";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
 import PharmacistButton from "../components/PharmacistButton.jsx";
@@ -11,9 +11,6 @@ export default function MedicineDetails() {
     const { medicines, deleteMedicine, deleteStock } = useMedicines();
     const [q, setQ] = useState("");
     const [deleteTarget, setDeleteTarget] = useState(null);
-    // deleteTarget shape:
-    //   { type: "medicine" }
-    //   { type: "batch", batchId, batchIndex }
 
     const medicine = useMemo(
         () => medicines.find((m) => String(m.id) === String(medicineId)),
@@ -57,7 +54,6 @@ export default function MedicineDetails() {
         { title: "Side Effects", text: medicine.sideEffects || "-" },
     ];
 
-    // Confirm modal props derived from deleteTarget
     const modalTitle = deleteTarget?.type === "medicine"
         ? "Delete Medicine"
         : `Delete Batch ${deleteTarget?.batchIndex}`;
@@ -77,57 +73,55 @@ export default function MedicineDetails() {
     };
 
     return (
-        <div>
-            {/* Header */}
-            <div className="flex items-start justify-between gap-6">
-                <div>
-                    <h1 className="text-3xl font-extrabold text-slate-900">
-                        <Link to="/inventory" className="text-slate-400 hover:opacity-80">Inventory</Link>
-                        <span className="text-slate-400"> &nbsp;›&nbsp; </span>
-                        <Link to="/medicines" className="text-slate-400 hover:opacity-80">Medicines</Link>
-                        <span className="text-slate-400"> &nbsp;›&nbsp; </span>
-                        {medicine.name}
-                    </h1>
-                    <p className="mt-2 text-sm text-slate-700">Last Updated on {medicine.lastUpdated || "-"}</p>
-                    {hasExpired && (
-                        <span className="mt-2 inline-block rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-600">
-                            ⚠ This medicine has expired batches
-                        </span>
-                    )}
-                </div>
+        <div className="space-y-6">
+            {/* NEW HEADER - Styled exactly like MedicineGroupDetails */}
+            <div className="rounded-2xl border border-slate-100 bg-white p-8 shadow-sm">
+                <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="flex-1">
+                        <div className="flex items-center gap-2 text-sm font-semibold text-slate-400 mb-2">
+                            <Link to="/inventory" className="hover:text-slate-600 transition-colors">Inventory</Link>
+                            <span>›</span>
+                            <Link to="/medicines" className="hover:text-slate-600 transition-colors">Medicines</Link>
+                        </div>
+                        
+                        <h1 className="text-3xl font-extrabold text-slate-900 sm:text-4xl">
+                            {medicine.name} <span className="text-slate-900">({medicine.id})</span>
+                        </h1>
 
-                <div className="flex items-center gap-3">
-                    <Link
-                        to={`/medicines/${medicine.id}/add-stock`}
-                        className="flex items-center gap-2 rounded-xl bg-[#10B981] px-6 py-3 text-sm font-semibold text-white shadow-card hover:opacity-90"
-                    >
-                        <PackagePlus size={16} />
-                        Add Stock
-                    </Link>
-                    <Link
-                        to={`/medicines/${medicine.id}/edit`}
-                        className="flex items-center gap-2 rounded-xl bg-[#53B4E4] px-6 py-3 text-sm font-semibold text-white shadow-card hover:opacity-90"
-                    >
-                        <Pencil size={16} />
-                        Edit Details
-                    </Link>
-                </div>
-            </div>
+                        <p className="mt-2 text-sm text-slate-500 font-medium italic">
+                            Last Updated on {medicine.lastUpdated || "-"}
+                        </p>
 
-            {/* Search */}
-            <div className="mt-6">
-                <div className="relative w-[340px]">
-                    <input
-                        value={q}
-                        onChange={(e) => setQ(e.target.value)}
-                        placeholder="Search in Medicine Details"
-                        className="w-full rounded-lg border border-slate-300 bg-[#F1F5F9] px-4 py-3 pr-12 text-sm outline-none focus:border-[#53B4E4]"
-                    />
-                    <Search size={18} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-700" />
+                        {hasExpired && (
+                            <div className="mt-4 border-l-4 border-red-100 pl-4 py-1">
+                                <span className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-red-600">
+                                    <Info size={14} /> This medicine has expired batches
+                                </span>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row items-center gap-3">
+                        <Link
+                            to={`/medicines/${medicine.id}/add-stock`}
+                            className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#10B981] px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
+                        >
+                            <PackagePlus size={16} />
+                            Add Stock
+                        </Link>
+                        <Link
+                            to={`/medicines/${medicine.id}/edit`}
+                            className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#53B4E4] px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
+                        >
+                            <Pencil size={16} />
+                            Edit Details
+                        </Link>
+                    </div>
                 </div>
             </div>
 
-            {/* Top Cards */}
+
+
             <div className="mt-8 grid grid-cols-12 gap-6 items-start">
                 <section className="col-span-12 xl:col-span-7">
                     <div className="rounded-2xl bg-white shadow-card px-10 py-8">
@@ -158,7 +152,6 @@ export default function MedicineDetails() {
                 </section>
             </div>
 
-            {/* Medicine Details */}
             <div className="mt-6 rounded-2xl bg-white shadow-card px-10 py-8">
                 <h2 className="text-lg font-extrabold text-slate-900">Medicine Details</h2>
                 <div className="mt-8 grid grid-cols-3 gap-8">
@@ -171,12 +164,10 @@ export default function MedicineDetails() {
                 </div>
             </div>
 
-            {/* Stock Batches */}
             {medicine.stockBatches && medicine.stockBatches.length > 0 && (
                 <div className="mt-6 rounded-2xl bg-white shadow-card px-10 py-8">
                     <h2 className="text-lg font-extrabold text-slate-900">Stock Batches</h2>
                     <div className="mt-6">
-                        {/* Table header — 5 columns now */}
                         <div className="grid grid-cols-5 text-sm font-bold text-slate-700 border-b border-slate-200 pb-3">
                             <div>Batch</div>
                             <div>Quantity</div>
@@ -204,7 +195,6 @@ export default function MedicineDetails() {
                                     {batch.expiryDate || "-"}
                                 </div>
 
-                                {/* Delete batch button */}
                                 <div className="flex justify-center">
                                     <PharmacistButton
                                         type="button"
@@ -223,7 +213,6 @@ export default function MedicineDetails() {
                 </div>
             )}
 
-            {/* How to use + Side effects */}
             <div className="mt-6 space-y-6">
                 {infoBlocks.map((b) => (
                     <div key={b.title} className="rounded-2xl bg-white shadow-card px-10 py-8">
@@ -233,19 +222,19 @@ export default function MedicineDetails() {
                 ))}
             </div>
 
-            {/* Delete Medicine */}
             <div className="mt-10 flex justify-end">
                 <PharmacistButton
                     type="button"
                     onClick={() => setDeleteTarget({ type: "medicine" })}
                     variant="danger"
+                    size="lg"
+                    className="flex items-center gap-2 rounded-xl font-bold"
                 >
                     <Trash2 size={16} />
                     Delete Medicine
                 </PharmacistButton>
             </div>
 
-            {/* Shared confirm modal for both batch and medicine delete */}
             <ConfirmDeleteModal
                 open={!!deleteTarget}
                 title={modalTitle}

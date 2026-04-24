@@ -97,6 +97,8 @@ function mapPrescription(p) {
 }
 
 function mapHistory(p) {
+  const dispensedAt = p.dispensedAt || p.updatedAt || null;
+
   return {
     dbId: p.id,
     transactionId: p.id ? `T${String(p.id).padStart(4, "0")}` : "-",
@@ -105,12 +107,12 @@ function mapHistory(p) {
     doctorId: p.doctorCode,
     doctorName: p.doctorName,
     billedAmount: Number(p.billedAmount ?? 0),
-    dispensedAt: p.updatedAt || null,
+    dispensedAt,
     prescribedDate: p.sentToPharmacyAt
       ? new Date(p.sentToPharmacyAt).toLocaleDateString("en-GB")
       : "-",
-    date: p.updatedAt
-        ? new Date(p.updatedAt).toLocaleDateString("en-GB")
+    date: dispensedAt
+        ? new Date(dispensedAt).toLocaleDateString("en-GB")
         : "-",
     age: "-",
     items: (p.items || []).map((it) => ({

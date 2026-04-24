@@ -1,22 +1,64 @@
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, AlertOctagon, Bell, ChevronRight } from "lucide-react";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
 import {
+  getPharmacistProfileSettings,
+  getPharmacistReadNotificationIds,
+  updatePharmacistReadNotificationIds,
+} from "../api/pharmacistSettingsApi";
+import {
   buildPharmacistNotifications,
-  getNotificationPreferences,
-  getReadNotificationIds,
   isNotificationRead,
   keepOnlyValidReadNotifications,
   LOW_STOCK_THRESHOLD,
   markAllNotificationsAsRead,
+  parseReadNotificationIds,
+  stringifyReadNotificationIds,
+  PHARMACIST_PREFERENCES_SYNC_EVENT,
+  PHARMACIST_NOTIFICATIONS_SYNC_EVENT,
 } from "../utils/notificationUtils.js";
+
+const DEFAULT_PREFERENCES = {
+  notifStockAlerts: true,
+  notifPrescriptionQueue: true,
+};
 
 export default function Notifications() {
   const { medicines } = useMedicines();
   const { pendingPrescriptions } = usePrescription();
-  const preferences = useMemo(() => getNotificationPreferences(), []);
+  const [preferences, setPreferences] = useState(DEFAULT_PREFERENCES);
+  const [readNotificationIds, setReadNotificationIds] = useState([]);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const loadPreferences = async () => {
+      try {
+        const data = await getPharmacistProfileSettings();
+        if (!mounted || !data) return;
+        setPreferences({
+          notifStockAlerts: data.notifStockAlerts ?? true,
+          notifPrescriptionQueue: data.notifPrescriptionQueue ?? true,
+        });
+      } catch (error) {
+        console.warn("Failed to fetch pharmacist notification preferences", error);
+      }
+    };
+
+    loadPreferences();
+
+    const syncPreferences = () => {
+      loadPreferences();
+    };
+
+    window.addEventListener(PHARMACIST_PREFERENCES_SYNC_EVENT, syncPreferences);
+    return () => {
+      mounted = false;
+      window.removeEventListener(PHARMACIST_PREFERENCES_SYNC_EVENT, syncPreferences);
+    };
+  }, []);
 
   const notifications = useMemo(
     () =>
@@ -29,9 +71,51 @@ export default function Notifications() {
   );
 
   useEffect(() => {
-    keepOnlyValidReadNotifications(notifications);
-    markAllNotificationsAsRead(notifications);
-  }, [notifications]);
+    let mounted = true;
+
+    const loadReadNotificationIds = async () => {
+      try {
+        const rawIds = await getPharmacistReadNotificationIds();
+        if (!mounted) return;
+        setReadNotificationIds(parseReadNotificationIds(rawIds));
+      } catch (error) {
+        console.warn("Failed to fetch pharmacist read notifications", error);
+      }
+    };
+
+    loadReadNotificationIds();
+
+    const syncReadNotifications = () => {
+      loadReadNotificationIds();
+    };
+
+    window.addEventListener(PHARMACIST_NOTIFICATIONS_SYNC_EVENT, syncReadNotifications);
+    return () => {
+      mounted = false;
+      window.removeEventListener(PHARMACIST_NOTIFICATIONS_SYNC_EVENT, syncReadNotifications);
+    };
+  }, []);
+
+  useEffect(() => {
+    const cleaned = keepOnlyValidReadNotifications(notifications, readNotificationIds);
+    const allRead = markAllNotificationsAsRead(notifications, cleaned);
+
+    if (
+      stringifyReadNotificationIds(allRead) ===
+      stringifyReadNotificationIds(readNotificationIds)
+    ) {
+      return;
+    }
+
+    setReadNotificationIds(allRead);
+    updatePharmacistReadNotificationIds(stringifyReadNotificationIds(allRead))
+      .then(() => {
+        window.dispatchEvent(new Event(PHARMACIST_NOTIFICATIONS_SYNC_EVENT));
+      })
+      .catch((error) => {
+        console.warn("Failed to persist read notifications", error);
+      });
+  }, [notifications, readNotificationIds]);
 
   const lowStockCount = useMemo(
     () => notifications.filter((n) => n.type === "low-stock").length,
@@ -91,7 +175,7 @@ export default function Notifications() {
               {notifications.map((notification) => {
                 const isRead = isNotificationRead(
                   notification.id,
-                  getReadNotificationIds()
+                  readNotificationIds
                 );
 
                 const isExpired = notification.type === "expired-stock";

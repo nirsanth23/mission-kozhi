@@ -64,4 +64,7 @@ public class Pharmacist {
 
   @Column(name = "two_factor", nullable = false)
   private Boolean twoFactor = false;
+
+  @Column(name = "read_notification_ids", length = 4000)
+  private String readNotificationIds;
 }
