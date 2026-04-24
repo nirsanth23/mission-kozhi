@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   User,
   Lock,
@@ -10,6 +10,7 @@ import {
   Monitor,
   Smartphone,
   History,
+  Camera,
 } from "lucide-react";
 import {
   getPharmacistProfileSettings,
@@ -18,39 +19,26 @@ import {
 } from "../api/pharmacistSettingsApi";
 import { notifyPreferencesChanged } from "../utils/notificationUtils.js";
 
-const PROFILE_KEY = "hms_pharmacist_profile";
-const PREFS_KEY = "hms_pharmacist_preferences";
+const PROFILE_SYNC_EVENT = "hms_pharmacist_profile_sync";
 
 const getSession = () => {
   const raw = localStorage.getItem("hms_session") || sessionStorage.getItem("hms_session");
   return raw ? JSON.parse(raw) : null;
 };
 
-const getStoredProfile = () => {
-  const raw = localStorage.getItem(PROFILE_KEY);
-  return raw ? JSON.parse(raw) : null;
-};
-
-const getStoredPrefs = () => {
-  const raw = localStorage.getItem(PREFS_KEY);
-  return raw ? JSON.parse(raw) : null;
-};
-
 export default function Settings() {
   const session = useMemo(() => getSession(), []);
-  const storedProfile = useMemo(() => getStoredProfile(), []);
-  const storedPrefs = useMemo(() => getStoredPrefs(), []);
 
   const [activeTab, setActiveTab] = useState("profile");
   const [saveMessage, setSaveMessage] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const profileFileInputRef = useRef(null);
 
-  const [fullName, setFullName] = useState(
-    storedProfile?.fullName || session?.fullName || "Pharmacist User"
-  );
-  const [emailAddress, setEmailAddress] = useState(storedProfile?.emailAddress || "");
-  const [phoneNumber, setPhoneNumber] = useState(storedProfile?.phoneNumber || "");
-  const [licenseNo, setLicenseNo] = useState(storedProfile?.licenseNo || "");
+  const [fullName, setFullName] = useState(session?.fullName || "Pharmacist User");
+  const [emailAddress, setEmailAddress] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [licenseNo, setLicenseNo] = useState("");
+  const [profilePicture, setProfilePicture] = useState("");
 
   const [showCurrentPass, setShowCurrentPass] = useState(false);
   const [showNewPass, setShowNewPass] = useState(false);
@@ -59,14 +47,14 @@ export default function Settings() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
-  const [notifStockAlerts, setNotifStockAlerts] = useState(storedPrefs?.notifStockAlerts ?? true);
+  const [notifStockAlerts, setNotifStockAlerts] = useState(true);
   const [notifPrescriptionQueue, setNotifPrescriptionQueue] = useState(
-    storedPrefs?.notifPrescriptionQueue ?? true
+    true
   );
-  const [notifSound, setNotifSound] = useState(storedPrefs?.notifSound ?? false);
+  const [notifSound, setNotifSound] = useState(false);
 
-  const [sessionTimeout, setSessionTimeout] = useState(storedPrefs?.sessionTimeout || "30");
-  const [twoFactor, setTwoFactor] = useState(storedPrefs?.twoFactor ?? false);
+  const [sessionTimeout, setSessionTimeout] = useState("30");
+  const [twoFactor, setTwoFactor] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -80,34 +68,17 @@ export default function Settings() {
         setEmailAddress(data.emailAddress || "");
         setPhoneNumber(data.phoneNumber || "");
         setLicenseNo(data.licenseNumber || "");
+        setProfilePicture(data.profilePicture || "");
         setNotifStockAlerts(data.notifStockAlerts ?? true);
         setNotifPrescriptionQueue(data.notifPrescriptionQueue ?? true);
         setNotifSound(data.notifSound ?? false);
         setSessionTimeout(String(data.sessionTimeout ?? 30));
         setTwoFactor(data.twoFactor ?? false);
 
-        localStorage.setItem(
-          PROFILE_KEY,
-          JSON.stringify({
-            fullName: data.fullName || "",
-            emailAddress: data.emailAddress || "",
-            phoneNumber: data.phoneNumber || "",
-            licenseNo: data.licenseNumber || "",
-          })
-        );
-        localStorage.setItem(
-          PREFS_KEY,
-          JSON.stringify({
-            notifStockAlerts: data.notifStockAlerts ?? true,
-            notifPrescriptionQueue: data.notifPrescriptionQueue ?? true,
-            notifSound: data.notifSound ?? false,
-            sessionTimeout: String(data.sessionTimeout ?? 30),
-            twoFactor: data.twoFactor ?? false,
-          })
-        );
+        window.dispatchEvent(new Event(PROFILE_SYNC_EVENT));
         notifyPreferencesChanged();
       } catch (error) {
-        console.warn("Falling back to local pharmacist settings", error);
+        console.warn("Failed to load pharmacist settings from backend", error);
       }
     };
 
@@ -131,37 +102,46 @@ export default function Settings() {
 
   const handleSaveProfile = async () => {
     const profilePayload = {
-      fullName: fullName.trim(),
+      phoneNumber: phoneNumber.trim(),
+      profilePicture,
     };
 
     setIsSaving(true);
     try {
-      await updatePharmacistProfile(profilePayload);
+      const updated = await updatePharmacistProfile(profilePayload);
+      if (updated) {
+        setFullName(updated.fullName || session?.fullName || "Pharmacist User");
+        setEmailAddress(updated.emailAddress || "");
+        setPhoneNumber(updated.phoneNumber || "");
+        setLicenseNo(updated.licenseNumber || "");
+        setProfilePicture(updated.profilePicture || "");
+      }
+      window.dispatchEvent(new Event(PROFILE_SYNC_EVENT));
+      showSaved("Profile settings updated successfully.");
     } catch (error) {
-      console.warn("Saving profile to backend failed, using local cache", error);
+      console.warn("Saving profile to backend failed", error);
+      showSaved("Failed to save profile settings.");
     } finally {
       setIsSaving(false);
     }
+  };
 
-    localStorage.setItem(
-      PROFILE_KEY,
-      JSON.stringify({
-        fullName: profilePayload.fullName,
-        emailAddress,
-        phoneNumber,
-        licenseNo,
-      })
-    );
+  const handleProfilePictureChange = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
 
-    const activeStorage = localStorage.getItem("hms_session") ? localStorage : sessionStorage;
-    const rawSession = activeStorage.getItem("hms_session");
-    if (rawSession) {
-      const parsed = JSON.parse(rawSession);
-      parsed.fullName = profilePayload.fullName || parsed.fullName;
-      activeStorage.setItem("hms_session", JSON.stringify(parsed));
+    if (!file.type.startsWith("image/")) {
+      showSaved("Please select a valid image file.");
+      return;
     }
 
-    showSaved("Profile settings updated successfully.");
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setProfilePicture(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSaveSecurity = () => {
@@ -195,20 +175,27 @@ export default function Settings() {
     };
 
     try {
-      await updatePharmacistPreferences({
+      const updated = await updatePharmacistPreferences({
         notifStockAlerts: payload.notifStockAlerts,
         notifPrescriptionQueue: payload.notifPrescriptionQueue,
         notifSound: payload.notifSound,
         sessionTimeout: Number(payload.sessionTimeout),
         twoFactor: payload.twoFactor,
       });
-    } catch (error) {
-      console.warn("Saving preferences to backend failed, using local cache", error);
-    }
 
-    localStorage.setItem(PREFS_KEY, JSON.stringify(payload));
-    notifyPreferencesChanged();
-    showSaved("Preferences saved.");
+      if (updated) {
+        setNotifStockAlerts(updated.notifStockAlerts ?? true);
+        setNotifPrescriptionQueue(updated.notifPrescriptionQueue ?? true);
+        setNotifSound(updated.notifSound ?? false);
+        setSessionTimeout(String(updated.sessionTimeout ?? 30));
+        setTwoFactor(updated.twoFactor ?? false);
+      }
+      notifyPreferencesChanged();
+      showSaved("Preferences saved.");
+    } catch (error) {
+      console.warn("Saving preferences to backend failed", error);
+      showSaved("Failed to save preferences.");
+    }
   };
 
   return (
@@ -246,19 +233,38 @@ export default function Settings() {
           {activeTab === "profile" && (
             <div className="flex-1 overflow-y-auto p-8">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-4xl">
-                <div className="flex flex-col gap-2">
-                  <label className="text-[13px] font-bold text-gray-700">Full Name *</label>
-                  <input
-                    type="text"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    className="bg-[#F0F5F9] rounded-xl px-4 py-3 text-[14px] outline-none"
-                    placeholder="Enter full name"
-                  />
-                </div>
 
                 <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-semibold text-slate-600">
-                  Only name can be edited by user. Other profile fields are managed by admin.
+                  Only phone number and profile picture can be edited here. Other profile fields are managed by admin.
+                </div>
+
+                <div className="md:col-span-2 flex flex-col gap-3">
+                  <label className="text-[13px] font-bold text-gray-700">Profile Picture</label>
+                  <div className="flex items-center gap-4">
+                    <div className="w-20 h-20 rounded-full overflow-hidden bg-[#F0F5F9] border border-slate-200 flex items-center justify-center">
+                      {profilePicture ? (
+                        <img src={profilePicture} alt="Profile" className="w-full h-full object-cover" />
+                      ) : (
+                        <User size={28} className="text-slate-400" />
+                      )}
+                    </div>
+
+                    <input
+                      ref={profileFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleProfilePictureChange}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => profileFileInputRef.current?.click()}
+                      className="flex items-center gap-2 bg-[#F0F5F9] hover:bg-[#e6eef5] text-slate-700 px-4 py-2 rounded-xl font-bold text-[12px]"
+                    >
+                      <Camera size={14} />
+                      Change Photo
+                    </button>
+                  </div>
                 </div>
 
                 <div className="flex flex-col gap-2">
@@ -288,10 +294,21 @@ export default function Settings() {
                   <input
                     type="text"
                     value={phoneNumber}
+                    onChange={(e) => setPhoneNumber(e.target.value)}
+                    className="bg-[#F0F5F9] rounded-xl px-4 py-3 text-[14px] outline-none"
+                    placeholder="+94 77 000 0000"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <label className="text-[13px] font-bold text-gray-700">Full Name</label>
+                  <input
+                    type="text"
+                    value={fullName}
                     readOnly
                     disabled
                     className="bg-gray-100 rounded-xl px-4 py-3 text-[14px] outline-none text-gray-500 cursor-not-allowed"
-                    placeholder="+94 77 000 0000"
+                    placeholder="Enter full name"
                   />
                 </div>
 

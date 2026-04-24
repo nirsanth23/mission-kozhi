@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 @RestController
 @RequestMapping("/pharmacist/prescriptions")
@@ -54,6 +55,7 @@ public class PrescriptionController {
 
         String status = extractStatus(payload);
         prescription.setStatus(status);
+        prescription.setUpdatedAt(LocalDateTime.now());
 
         BigDecimal billedAmount = extractBilledAmount(payload);
         if (billedAmount != null) {

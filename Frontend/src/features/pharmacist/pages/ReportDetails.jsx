@@ -27,6 +27,25 @@ export default function ReportDetails() {
   const [selectedPatientId, setSelectedPatientId] = useState("");
   const [selectedDoctorId, setSelectedDoctorId] = useState("");
 
+  const matchesActiveFilters = (entry) => {
+    if (selectedPatientId && entry.pid !== selectedPatientId) {
+      return false;
+    }
+
+    if (selectedDoctorId && entry.doctorId !== selectedDoctorId) {
+      return false;
+    }
+
+    if (selectedMedicine) {
+      const hasMedicine = (entry.items || []).some((item) => item.medicine === selectedMedicine);
+      if (!hasMedicine) {
+        return false;
+      }
+    }
+
+    return true;
+  };
+
   const parseDispensedDate = (entry) => {
     if (entry.dispensedAt) {
       const parsed = new Date(entry.dispensedAt);
@@ -59,24 +78,7 @@ export default function ReportDetails() {
   }, [patientHistory]);
 
   const filteredHistory = useMemo(() => {
-    return (patientHistory || []).filter((entry) => {
-      if (selectedPatientId && entry.pid !== selectedPatientId) {
-        return false;
-      }
-
-      if (selectedDoctorId && entry.doctorId !== selectedDoctorId) {
-        return false;
-      }
-
-      if (selectedMedicine) {
-        const hasMedicine = (entry.items || []).some((item) => item.medicine === selectedMedicine);
-        if (!hasMedicine) {
-          return false;
-        }
-      }
-
-      return true;
-    });
+    return (patientHistory || []).filter(matchesActiveFilters);
   }, [patientHistory, selectedMedicine, selectedPatientId, selectedDoctorId]);
 
   const { lastDayRevenue, lastDayCustomers, lastUpdated } = useMemo(() => {
@@ -187,6 +189,105 @@ export default function ReportDetails() {
       }));
   }, [filteredHistory]);
 
+  const handleDownloadReport = () => {
+    const downloadHistory = (patientHistory || []).filter(matchesActiveFilters);
+
+    if (!downloadHistory.length) {
+      return;
+    }
+
+    const escapeCsv = (value) => {
+      const text = String(value ?? "");
+      if (/[",\n]/.test(text)) {
+        return `"${text.replace(/"/g, '""')}"`;
+      }
+      return text;
+    };
+
+    const formatDateTime = (entry) => {
+      const parsed = parseDispensedDate(entry);
+      if (!parsed) return entry.date || "-";
+
+      return parsed.toLocaleString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      });
+    };
+
+    const sortedEntries = [...downloadHistory].sort((a, b) => {
+      const aDate = parseDispensedDate(a);
+      const bDate = parseDispensedDate(b);
+
+      if (aDate && bDate) return bDate.getTime() - aDate.getTime();
+      if (aDate && !bDate) return -1;
+      if (!aDate && bDate) return 1;
+      return Number(b.dbId || 0) - Number(a.dbId || 0);
+    });
+
+    const headers = [
+      "Transaction ID",
+      "Dispensed At",
+      "Patient ID",
+      "Patient Name",
+      "Doctor ID",
+      "Doctor Name",
+      "Medicine",
+      "Quantity",
+      "Duration",
+      "Prescription Revenue (Rs)",
+    ];
+
+    const rows = sortedEntries.flatMap((entry, index) => {
+      const transactionId = entry.transactionId || (entry.dbId ? `T${String(entry.dbId).padStart(4, "0")}` : `T${String(index + 1).padStart(4, "0")}`);
+      const dispensedAt = formatDateTime(entry);
+      const revenue = Number(entry.billedAmount ?? 0).toFixed(2);
+
+      const allItems = Array.isArray(entry.items) && entry.items.length > 0
+        ? entry.items
+        : [{ medicine: "-", qty: "-", duration: "-" }];
+
+      const items = selectedMedicine
+        ? allItems.filter((item) => item.medicine === selectedMedicine)
+        : allItems;
+
+      const exportItems = items.length > 0
+        ? items
+        : [{ medicine: "-", qty: "-", duration: "-" }];
+
+      return exportItems.map((item) => [
+        transactionId,
+        dispensedAt,
+        entry.pid || "-",
+        entry.patientName || "-",
+        entry.doctorId || "-",
+        entry.doctorName || "-",
+        item.medicine || "-",
+        item.qty || "-",
+        item.duration || "-",
+        revenue,
+      ]);
+    });
+
+    const csvLines = [headers, ...rows].map((row) => row.map(escapeCsv).join(","));
+    const csvContent = csvLines.join("\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    const today = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `pharmacist-report-${today}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="p-8 bg-[#F8FAFC] min-h-screen">
 
@@ -201,7 +302,12 @@ export default function ReportDetails() {
           </p>
         </div>
 
-        <PharmacistButton variant="primary" className="shadow-md">
+        <PharmacistButton
+          variant="primary"
+          className="shadow-md"
+          onClick={handleDownloadReport}
+          disabled={filteredHistory.length === 0}
+        >
           <Download size={18} />
           Download Report
         </PharmacistButton>

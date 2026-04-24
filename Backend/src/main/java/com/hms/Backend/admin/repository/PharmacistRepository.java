@@ -21,4 +21,8 @@ public interface PharmacistRepository extends JpaRepository<Pharmacist, Long> {
   boolean existsByPhone(String phone);
 
   Optional<Pharmacist> findByPharmacistId(String pharmacistId);
+
+  Optional<Pharmacist> findByEmailIgnoreCase(String email);
+
+  Optional<Pharmacist> findTopByOrderByIdAsc();
 }

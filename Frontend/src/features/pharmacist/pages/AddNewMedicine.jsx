@@ -3,6 +3,8 @@ import { useNavigate, Link } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import PharmacistButton from "../components/PharmacistButton.jsx";
+import { isValidPriceInput, parseValidatedPrice } from "../utils/medicinePriceValidation.js";
+import { isValidStockInput, parseValidatedStock } from "../utils/medicineStockValidation.js";
 
 export default function AddNewMedicine() {
   const navigate = useNavigate();
@@ -25,15 +27,39 @@ export default function AddNewMedicine() {
 
   const update = (key) => (e) => {
     setError("");
-    setForm((p) => ({ ...p, [key]: e.target.value }));
+
+    const nextValue = e.target.value;
+    if (key === "price" && !isValidPriceInput(nextValue)) {
+      setError("Price must be a positive number with up to 2 decimals.");
+      return;
+    }
+
+    if (key === "stock" && !isValidStockInput(nextValue)) {
+      setError("Initial stock quantity must be a whole number.");
+      return;
+    }
+
+    setForm((p) => ({ ...p, [key]: nextValue }));
   };
 
   const onSubmit = async (e) => {
     e.preventDefault();
     setError("");
 
-    if (!form.name || !form.group || !form.stock || !form.price || !form.expiryDate || !form.sideEffects) {
+    if (!form.name || !form.stock || !form.price || !form.expiryDate || !form.sideEffects) {
       setError("Please fill all required (*) fields.");
+      return;
+    }
+
+    const priceResult = parseValidatedPrice(form.price);
+    if (!priceResult.valid) {
+      setError(priceResult.message);
+      return;
+    }
+
+    const stockResult = parseValidatedStock(form.stock, { fieldLabel: "Initial stock quantity" });
+    if (!stockResult.valid) {
+      setError(stockResult.message);
       return;
     }
 
@@ -53,8 +79,8 @@ export default function AddNewMedicine() {
         manufacturer: form.manufacturer.trim(),
         dosageForm: form.dosageForm.trim(),
         strength: form.strength.trim(),
-        stock: Number(form.stock),
-        price: form.price.trim(),
+        stock: stockResult.value,
+        price: priceResult.value,
         manufacturingDate: form.manufacturingDate,
         expiryDate: form.expiryDate,
         howToUse: form.howToUse.trim(),
@@ -120,7 +146,7 @@ export default function AddNewMedicine() {
             </div>
 
             <div className="col-span-12 xl:col-span-6">
-              <label className={labelCls}>Medicine Group{reqStar}</label>
+              <label className={labelCls}>Medicine Group</label>
               <div className="mt-3 relative">
                 <select
                     value={form.group}
@@ -164,13 +190,31 @@ export default function AddNewMedicine() {
             <div className="col-span-12 xl:col-span-6">
               <label className={labelCls}>Initial Stock Quantity{reqStar}</label>
               <div className="mt-3">
-                <input type="number" value={form.stock} onChange={update("stock")} className={inputCls} />
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  inputMode="numeric"
+                  value={form.stock}
+                  onChange={update("stock")}
+                  className={inputCls}
+                  placeholder="e.g. 100"
+                />
               </div>
             </div>
             <div className="col-span-12 xl:col-span-6">
               <label className={labelCls}>Price{reqStar}</label>
               <div className="mt-3">
-                <input value={form.price} onChange={update("price")} className={inputCls} />
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  inputMode="decimal"
+                  value={form.price}
+                  onChange={update("price")}
+                  className={inputCls}
+                  placeholder="e.g. 150.00"
+                />
               </div>
             </div>
           </div>

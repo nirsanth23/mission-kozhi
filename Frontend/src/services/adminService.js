@@ -66,6 +66,22 @@ export const getAllPharmacists = async (search = "") => {
   return response.data;
 };
 
+// ===== DASHBOARD DATA API =====
+export const getAllInpatients = async () => {
+  const response = await axios.get(`/api/inpatient`);
+  return response.data;
+};
+
+export const getLabDashboardStats = async () => {
+  const response = await axios.get(`/api/lab/dashboard`);
+  return response.data;
+};
+
+export const getAllMedicines = async () => {
+  const response = await axios.get(`/medicines`);
+  return response.data;
+};
+
 export const getAllLabTechnicians = async (search = "") => {
   const response = await axios.get(`${API_BASE}/lab-technicians?search=${search}`);
   return response.data;

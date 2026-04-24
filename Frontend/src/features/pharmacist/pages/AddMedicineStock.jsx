@@ -2,6 +2,7 @@ import React, { useState, useMemo } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import PharmacistButton from "../components/PharmacistButton.jsx";
+import { isValidStockInput, parseValidatedStock } from "../utils/medicineStockValidation.js";
 
 export default function AddMedicineStock() {
     const { medicineId } = useParams();
@@ -22,7 +23,14 @@ export default function AddMedicineStock() {
 
     const update = (key) => (e) => {
         setError("");
-        setForm((p) => ({ ...p, [key]: e.target.value }));
+
+        const nextValue = e.target.value;
+        if (key === "quantity" && !isValidStockInput(nextValue)) {
+            setError("Quantity must be a whole number.");
+            return;
+        }
+
+        setForm((p) => ({ ...p, [key]: nextValue }));
     };
 
     const onSubmit = async (e) => {
@@ -34,9 +42,15 @@ export default function AddMedicineStock() {
             return;
         }
 
+        const quantityResult = parseValidatedStock(form.quantity, { fieldLabel: "Quantity" });
+        if (!quantityResult.valid) {
+            setError(quantityResult.message);
+            return;
+        }
+
         try {
             await addStock(Number(medicineId), {
-                quantity: Number(form.quantity),
+                quantity: quantityResult.value,
                 manufacturingDate: form.manufacturingDate,
                 expiryDate: form.expiryDate,
             });
@@ -112,6 +126,9 @@ export default function AddMedicineStock() {
                         <div className="mt-3">
                             <input
                                 type="number"
+                                min="1"
+                                step="1"
+                                inputMode="numeric"
                                 value={form.quantity}
                                 onChange={update("quantity")}
                                 className={inputCls}

@@ -5,6 +5,7 @@ import { usePrescription } from "../context/PrescriptionContext.jsx";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import PharmacistButton from "../components/PharmacistButton.jsx";
 import { calculatePrescriptionBill, formatBillAmount } from "../utils/prescriptionBilling.js";
+import { resolvePrescriptionDetailsData } from "../utils/prescriptionViewModels.js";
 
 export default function PrescriptionDetails() {
   const { pid } = useParams();
@@ -18,14 +19,17 @@ export default function PrescriptionDetails() {
   const historyIdParam = searchParams.get("id");
   const historyId = historyIdParam ? Number(historyIdParam) : null;
 
-  const pendingData = getPendingByPid(pid);
-  const historyData = historyId
-    ? patientHistory.find((h) => h.dbId === historyId)
-    : patientHistory.find((h) => h.pid === pid);
-
-  const isFinishedView = source === "finished";
-  const data = isFinishedView ? historyData : (pendingData || historyData);
-  const isDispensed = !pendingData && Boolean(historyData);
+  const { data, isDispensed } = useMemo(
+    () =>
+      resolvePrescriptionDetailsData({
+        pid,
+        source,
+        historyId,
+        getPendingByPid,
+        patientHistory,
+      }),
+    [pid, source, historyId, getPendingByPid, patientHistory]
+  );
 
   if (!data) {
     return (
@@ -52,7 +56,7 @@ export default function PrescriptionDetails() {
   const handleSubmit = () => {
     if (!canDispense) return;
     submitDispense(data.pid, bill.total);
-    navigate("/patient-history"); 
+    navigate("/prescriptions?tab=finished"); 
   };
 
   return (
@@ -65,7 +69,7 @@ export default function PrescriptionDetails() {
           className="group flex items-center gap-2 text-slate-400 hover:text-slate-900 font-bold transition-colors mb-8"
         >
           <ArrowLeft size={18} className="group-hover:-translate-x-1 transition-transform" />
-          {isDispensed ? "Back to Patient History" : "Back to Prescriptions"}
+          {isDispensed ? "Back to Prescriptions" : "Back to Prescriptions"}
         </button>
 
         <div className="grid grid-cols-12 gap-8 items-start">
@@ -255,17 +259,6 @@ function MetaItem({ icon: Icon, label, value }) {
         <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 leading-none mb-1">{label}</p>
         <p className="text-sm font-bold text-slate-800 leading-none">{value}</p>
       </div>
-    </div>
-  );
-}
-
-function StatusStep({ label, checked = false }) {
-  return (
-    <div className="flex items-center gap-3">
-      <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${checked ? 'bg-emerald-500 border-emerald-500' : 'border-white/20'}`}>
-        {checked && <CheckCircle2 size={12} className="text-white" />}
-      </div>
-      <p className={`text-sm font-bold ${checked ? 'text-white' : 'text-white/40'}`}>{label}</p>
     </div>
   );
 }

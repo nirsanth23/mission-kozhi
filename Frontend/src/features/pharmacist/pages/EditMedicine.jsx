@@ -3,11 +3,14 @@ import { useNavigate, useParams, Link } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import PharmacistButton from "../components/PharmacistButton.jsx";
+import { isValidPriceInput, parseValidatedPrice } from "../utils/medicinePriceValidation.js";
+import { isValidStockInput, parseValidatedStock } from "../utils/medicineStockValidation.js";
 
 export default function EditMedicine() {
   const { medicineId } = useParams();
   const navigate = useNavigate();
   const { medicines, groups, updateMedicine } = useMedicines();
+  const [error, setError] = useState("");
 
   const medicine = useMemo(
       () => medicines.find((m) => String(m.id) === String(medicineId)),
@@ -30,13 +33,46 @@ export default function EditMedicine() {
       }
   );
 
-  const update = (key) => (e) =>
-      setForm((p) => ({ ...p, [key]: e.target.value }));
+  const update = (key) => (e) => {
+    setError("");
+    const nextValue = e.target.value;
 
-  const onSubmit = (e) => {
+    if (key === "price" && !isValidPriceInput(nextValue)) {
+      setError("Price must be a positive number with up to 2 decimals.");
+      return;
+    }
+
+    if (key === "stock" && !isValidStockInput(nextValue)) {
+      setError("Quantity in number must be a whole number.");
+      return;
+    }
+
+    setForm((p) => ({ ...p, [key]: nextValue }));
+  };
+
+  const onSubmit = async (e) => {
     e.preventDefault();
-    updateMedicine({
+    setError("");
+
+    const priceResult = parseValidatedPrice(form.price);
+    if (!priceResult.valid) {
+      setError(priceResult.message);
+      return;
+    }
+
+    const stockResult = parseValidatedStock(form.stock, {
+      fieldLabel: "Quantity in number",
+      allowZero: true,
+    });
+    if (!stockResult.valid) {
+      setError(stockResult.message);
+      return;
+    }
+
+    await updateMedicine(form.id, {
       ...form,
+      stock: stockResult.value,
+      price: priceResult.value,
       lastUpdated: new Date().toLocaleDateString("en-GB", {
         day: "2-digit",
         month: "long",
@@ -63,6 +99,12 @@ export default function EditMedicine() {
           <span className="text-slate-400"> &nbsp;›&nbsp; </span>
           Edit Medicine
         </h1>
+
+        {error && (
+          <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
+            {error}
+          </div>
+        )}
 
         <form onSubmit={onSubmit} className="mt-10">
 
@@ -111,11 +153,29 @@ export default function EditMedicine() {
           <div className="mt-8 grid grid-cols-12 gap-10">
             <div className="col-span-12 xl:col-span-6">
               <label className={labelCls}>Quantity in Number</label>
-              <input type="number" value={form.stock} onChange={update("stock")} className={`${inputCls} mt-3`} />
+              <input
+                type="number"
+                min="0"
+                step="1"
+                inputMode="numeric"
+                value={form.stock}
+                onChange={update("stock")}
+                className={`${inputCls} mt-3`}
+                placeholder="e.g. 100"
+              />
             </div>
             <div className="col-span-12 xl:col-span-6">
               <label className={labelCls}>Price</label>
-              <input value={form.price} onChange={update("price")} className={`${inputCls} mt-3`} />
+              <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                inputMode="decimal"
+                value={form.price}
+                onChange={update("price")}
+                className={`${inputCls} mt-3`}
+                placeholder="e.g. 150.00"
+              />
             </div>
           </div>
 
