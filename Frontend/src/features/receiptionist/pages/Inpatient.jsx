@@ -11,7 +11,9 @@ import {
   ChevronDown,
   DollarSign,
   X,
+  Calendar,
 } from "lucide-react";
+import Swal from "sweetalert2";
 
 const ROWS = [
   {
@@ -349,6 +351,75 @@ export default function Inpatient() {
   );
   const [editingRow, setEditingRow] = useState(null);
   const [editForm, setEditForm] = useState({});
+  const [wards, setWards] = useState([]);
+  const [beds, setBeds] = useState([]);
+  const [loadingWards, setLoadingWards] = useState(false);
+  const [nursingVisits, setNursingVisits] = useState([]);
+  const [extraServices, setExtraServices] = useState([]);
+  const [loadingNursingData, setLoadingNursingData] = useState(false);
+
+  // Fetch nursing data when patient is selected for fees
+  useEffect(() => {
+    const fetchNursingData = async () => {
+      if (!selectedFeePatient) {
+        setNursingVisits([]);
+        setExtraServices([]);
+        return;
+      }
+      
+      setLoadingNursingData(true);
+      try {
+        const patientId = selectedFeePatient.id;
+        
+        const [visitsRes, servicesRes] = await Promise.all([
+          fetch(`/api/nurse/inpatient/visits/patient/${patientId}`),
+          fetch(`/api/nurse/inpatient/services/patient/${patientId}`)
+        ]);
+        
+        if (visitsRes.ok) {
+          const visitsData = await visitsRes.json();
+          setNursingVisits(visitsData);
+        }
+        
+        if (servicesRes.ok) {
+          const servicesData = await servicesRes.json();
+          setExtraServices(servicesData);
+        }
+      } catch (err) {
+        console.error("Error fetching nursing data:", err);
+      } finally {
+        setLoadingNursingData(false);
+      }
+    };
+    
+    fetchNursingData();
+  }, [selectedFeePatient]);
+
+  const groupedVisits = useMemo(() => {
+    const groups = {};
+    nursingVisits.forEach((v) => {
+      const key = `${v.visitType}-${v.nurseName}`;
+      if (!groups[key]) {
+        groups[key] = { ...v, count: 0, totalFee: 0 };
+      }
+      groups[key].count += 1;
+      groups[key].totalFee += (v.fee || 0);
+    });
+    return Object.values(groups);
+  }, [nursingVisits]);
+
+  const groupedServices = useMemo(() => {
+    const groups = {};
+    extraServices.forEach((s) => {
+      const key = `${s.serviceType}-${s.nurseName}`;
+      if (!groups[key]) {
+        groups[key] = { ...s, count: 0, totalGroupPrice: 0 };
+      }
+      groups[key].count += 1;
+      groups[key].totalGroupPrice += (s.totalPrice || 0);
+    });
+    return Object.values(groups);
+  }, [extraServices]);
 
   const doctorFeeItems = useMemo(
     () =>
@@ -384,6 +455,51 @@ export default function Inpatient() {
   useEffect(() => {
     fetchInpatients();
   }, [location.state?.refresh]);
+
+  useEffect(() => {
+    const fetchWards = async () => {
+      setLoadingWards(true);
+      try {
+        const response = await fetch("/api/admin/wards");
+        if (response.ok) {
+          const data = await response.json();
+          setWards(data);
+        }
+      } catch (err) {
+        console.error("Failed to fetch wards:", err);
+      } finally {
+        setLoadingWards(false);
+      }
+    };
+    fetchWards();
+  }, []);
+
+  useEffect(() => {
+    const fetchBeds = async () => {
+      if (!editForm.ward) {
+        setBeds([]);
+        return;
+      }
+      try {
+        const response = await fetch("/api/admin/beds");
+        if (response.ok) {
+          const data = await response.json();
+          // Filter beds by ward unit. 
+          // Show Available ones OR the one the patient is currently in (so they don't HAVE to change)
+          const filteredBeds = data.filter(bed => 
+            bed.wardUnit === editForm.ward && 
+            (bed.status === "Available" || String(bed.bedNumber) === String(editingRow?.room))
+          );
+          setBeds(filteredBeds);
+        }
+      } catch (err) {
+        console.error("Failed to fetch beds:", err);
+      }
+    };
+    if (editingRow) {
+      fetchBeds();
+    }
+  }, [editForm.ward, editingRow]);
 
   const fetchInpatients = async () => {
     try {
@@ -494,7 +610,7 @@ export default function Inpatient() {
         if (!response.ok) throw new Error("Failed to update");
       } catch (err) {
         console.error(err);
-        alert("Failed to update record in DB.");
+        Swal.fire("Error", "Failed to update record in DB.", "error");
         return;
       }
     }
@@ -522,40 +638,73 @@ export default function Inpatient() {
     );
 
     setEditingRow(null);
+    Swal.fire({
+      title: "Updated!",
+      text: "Inpatient details updated successfully.",
+      icon: "success",
+      timer: 1500,
+      showConfirmButton: false,
+    });
   };
 
   // Delete from UI + backend 
   const onDelete = async (row) => {
-    const ok = window.confirm("Do you want to delete this inpatient record?");
-    if (!ok) return;
+    const result = await Swal.fire({
+      title: "Delete Inpatient?",
+      html: `
+        <div style="text-align: left; font-size: 14px; line-height: 1.6;">
+          <p><strong>Patient:</strong> ${row.name}</p>
+          <p><strong>ID:</strong> ${row.id}</p>
+          <p><strong>Ward:</strong> ${row.ward}</p>
+          <p><strong>Room:</strong> ${row.room}</p>
+          <p><strong>Admit Date:</strong> ${row.admissionDate}</p>
+        </div>
+      `,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#C40E0E",
+      cancelButtonColor: "#6c757d",
+      confirmButtonText: "Yes, delete it!",
+      borderRadius: "15px",
+    });
 
-    if (row.uid && typeof row.uid === 'number') {
-      try {
-        const response = await fetch(`/api/inpatient/${row.uid}`, {
-          method: "DELETE",
-        });
-        if (!response.ok) throw new Error("Failed to delete");
-      } catch (err) {
-        console.error(err);
-        alert("Failed to delete record from DB.");
-        return;
+    if (result.isConfirmed) {
+      if (row.uid && typeof row.uid === 'number') {
+        try {
+          const response = await fetch(`/api/inpatient/${row.uid}`, {
+            method: "DELETE",
+          });
+          if (!response.ok) throw new Error("Failed to delete");
+          
+          Swal.fire({
+            title: "Deleted!",
+            text: "Inpatient record has been removed.",
+            icon: "success",
+            timer: 1500,
+            showConfirmButton: false,
+          });
+        } catch (err) {
+          console.error(err);
+          Swal.fire("Error", "Failed to delete record from DB.", "error");
+          return;
+        }
       }
-    }
 
-    setRows((prev) =>
-      prev.filter(
-        (x) =>
-          !(
-            (row.uid && x.uid === row.uid) ||
-            (!row.uid &&
-              x.id === row.id &&
-              x.admissionDate === row.admissionDate &&
-              x.dischargeDate === row.dischargeDate &&
-              x.ward === row.ward &&
-              x.room === row.room)
-          )
-      )
-    );
+      setRows((prev) =>
+        prev.filter(
+          (x) =>
+            !(
+              (row.uid && x.uid === row.uid) ||
+              (!row.uid &&
+                x.id === row.id &&
+                x.admissionDate === row.admissionDate &&
+                x.dischargeDate === row.dischargeDate &&
+                x.ward === row.ward &&
+                x.room === row.room)
+            )
+        )
+      );
+    }
   };
 
   const clearAll = () => {
@@ -839,11 +988,21 @@ export default function Inpatient() {
                 <h3 className="mb-3 font-semibold text-gray-900">Nursing Fee</h3>
                 <div className="rounded-lg bg-gray-50 px-4 py-3 space-y-2">
                   <p className="text-xs text-gray-600">Nurse(s) and fee</p>
-                  {nursingFeeItems.length > 0 ? (
-                    nursingFeeItems.map((nurse, idx) => (
-                      <div key={`${nurse.name}-${idx}`} className="flex items-center justify-between rounded-md bg-white px-3 py-2">
-                        <span className="text-sm text-gray-800">{nurse.name}</span>
-                        <span className="text-sm font-semibold text-red-600">Rs. {nurse.fee.toLocaleString()}</span>
+                  {loadingNursingData ? (
+                    <p className="text-sm text-gray-500 animate-pulse">Loading nursing visits...</p>
+                  ) : groupedVisits.length > 0 ? (
+                    groupedVisits.map((group) => (
+                      <div key={`${group.visitType}-${group.nurseName}`} className="flex items-center justify-between rounded-md bg-white px-3 py-2">
+                        <div className="flex flex-col">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm text-gray-800">{group.visitType}</span>
+                            {group.count > 1 && (
+                              <span className="text-sm font-bold text-gray-400">× {group.count}</span>
+                            )}
+                          </div>
+                          <span className="text-[10px] text-gray-500">{group.nurseName}</span>
+                        </div>
+                        <span className="text-sm font-semibold text-red-600">Rs. {group.totalFee.toLocaleString()}</span>
                       </div>
                     ))
                   ) : (
@@ -874,11 +1033,21 @@ export default function Inpatient() {
                   <div>
                     <p className="text-xs text-gray-600 mt-2">Extra Services</p>
                     <div className="mt-2 space-y-1.5">
-                      {serviceItems.length > 0 ? (
-                        serviceItems.map((service, idx) => (
-                          <div key={`${service.name}-${idx}`} className="flex items-center justify-between rounded-md bg-white px-3 py-2">
-                            <span className="text-sm text-gray-800">{service.name}</span>
-                            <span className="text-sm font-semibold text-red-600">Rs. {service.fee.toLocaleString()}</span>
+                      {loadingNursingData ? (
+                         <p className="text-sm text-gray-500 animate-pulse">Loading extra services...</p>
+                      ) : groupedServices.length > 0 ? (
+                        groupedServices.map((group) => (
+                          <div key={`${group.serviceType}-${group.nurseName}`} className="flex items-center justify-between rounded-md bg-white px-3 py-2">
+                             <div className="flex flex-col">
+                               <div className="flex items-center gap-2">
+                                <span className="text-sm text-gray-800">{group.serviceType}</span>
+                                {group.count > 1 && (
+                                  <span className="text-sm font-bold text-gray-400">× {group.count}</span>
+                                )}
+                              </div>
+                              <span className="text-[10px] text-gray-500">{group.nurseName}</span>
+                            </div>
+                            <span className="text-sm font-semibold text-red-600">Rs. {group.totalGroupPrice.toLocaleString()}</span>
                           </div>
                         ))
                       ) : (
@@ -899,7 +1068,8 @@ export default function Inpatient() {
                       {(
                         (selectedFeePatient.roomFee || 0) +
                         (selectedFeePatient.doctorDetails?.fee || 0) +
-                        (selectedFeePatient.nursingDetails?.fee || 0) +
+                        nursingVisits.reduce((sum, v) => sum + (v.fee || 0), 0) +
+                        extraServices.reduce((sum, s) => sum + (s.totalPrice || 0), 0) +
                         (selectedFeePatient.labServices?.fee || 0)
                       ).toLocaleString()}
                     </span>
@@ -936,97 +1106,143 @@ export default function Inpatient() {
 
       {/* Edit Modal */}
       {editingRow && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="relative w-full max-w-lg rounded-xl bg-white shadow-xl p-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm px-4">
+          <div className="relative w-full max-w-lg rounded-3xl bg-white shadow-2xl p-8 transform transition-all scale-100">
             <button
               onClick={() => setEditingRow(null)}
-              className="absolute right-4 top-4 text-gray-500 hover:text-gray-700 cursor-pointer"
+              className="absolute right-6 top-6 text-gray-400 hover:text-gray-600 transition cursor-pointer"
             >
-              <X size={20} />
+              <X size={24} />
             </button>
 
-            <h2 className="text-xl font-bold text-gray-900 mb-4">Edit Inpatient</h2>
+            <h2 className="text-2xl font-bold text-gray-900 mb-8">Edit Inpatient</h2>
             
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Patient ID</label>
-                <input
-                  value={editingRow.id}
-                  disabled
-                  className="w-full h-10 rounded-md border border-gray-200 bg-gray-100 px-3 text-gray-600"
-                />
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Patient ID</label>
+                  <input
+                    value={editingRow.id}
+                    disabled
+                    className="w-full h-12 rounded-md border border-gray-200 bg-gray-50 px-4 text-gray-500 font-medium cursor-not-allowed"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Patient Name</label>
+                  <input
+                    value={editingRow.name}
+                    disabled
+                    className="w-full h-12 rounded-md border border-gray-200 bg-gray-50 px-4 text-gray-500 font-medium cursor-not-allowed"
+                  />
+                </div>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Patient Name</label>
-                <input
-                  value={editingRow.name}
-                  disabled
-                  className="w-full h-10 rounded-md border border-gray-200 bg-gray-100 px-3 text-gray-600"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Diagnosis *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Diagnosis <span className="text-red-500">*</span></label>
                 <textarea
                   value={editForm.diagnosis}
                   onChange={(e) => handleEditChange("diagnosis", e.target.value)}
-                  rows={3}
-                  className="w-full rounded-md border border-gray-200 bg-white px-3 py-2"
+                  rows={2}
+                  className="w-full rounded-md border border-gray-200 bg-[#E3EBF3] px-4 py-3 outline-none focus:ring-2 focus:ring-blue-200 resize-none"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Ward *</label>
-                  <input
-                    value={editForm.ward}
-                    onChange={(e) => handleEditChange("ward", e.target.value)}
-                    className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
-                  />
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Ward <span className="text-red-500">*</span></label>
+                  <div className="relative">
+                    <select
+                      value={editForm.ward}
+                      onChange={(e) => handleEditChange("ward", e.target.value)}
+                      className="no-native-select w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-4 pr-10 outline-none focus:ring-2 focus:ring-blue-200"
+                    >
+                      <option value="" disabled>
+                        {loadingWards ? "Loading..." : "Select ward"}
+                      </option>
+                      {wards.map((w) => (
+                        <option key={w.id} value={w.name}>
+                          {w.name}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
+                  </div>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Room *</label>
-                  <input
-                    value={editForm.room}
-                    onChange={(e) => handleEditChange("room", e.target.value)}
-                    className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
-                  />
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Room <span className="text-red-500">*</span></label>
+                  <div className="relative">
+                    <select
+                      value={editForm.room}
+                      onChange={(e) => handleEditChange("room", e.target.value)}
+                      className="no-native-select w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-4 pr-10 outline-none focus:ring-2 focus:ring-blue-200"
+                    >
+                      <option value="" disabled>Select room/bed</option>
+                      {beds.map((b) => (
+                        <option key={b.id} value={String(b.bedNumber)}>
+                          Bed {b.bedNumber}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
+                  </div>
                 </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Admission Date *</label>
-                <input
-                  type="date"
-                  value={editForm.admissionDate}
-                  onChange={(e) => handleEditChange("admissionDate", e.target.value)}
-                  className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
-                />
-              </div>
+              <div className="grid grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Admission Date <span className="text-red-500">*</span></label>
+                  <div className="relative">
+                    <input
+                      id="editAdmissionDate"
+                      type="date"
+                      value={editForm.admissionDate}
+                      onChange={(e) => handleEditChange("admissionDate", e.target.value)}
+                      className="no-native-picker w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-4 pr-12 outline-none focus:ring-2 focus:ring-blue-200"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => document.getElementById("editAdmissionDate")?.showPicker?.()}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#53B4E4] hover:opacity-80 cursor-pointer"
+                    >
+                      <Calendar size={20} />
+                    </button>
+                  </div>
+                </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Discharge Date</label>
-                <input
-                  type="date"
-                  value={editForm.dischargeDate}
-                  onChange={(e) => handleEditChange("dischargeDate", e.target.value)}
-                  className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
-                />
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Discharge Date</label>
+                  <div className="relative">
+                    <input
+                      id="editDischargeDate"
+                      type="date"
+                      value={editForm.dischargeDate}
+                      onChange={(e) => handleEditChange("dischargeDate", e.target.value)}
+                      className="no-native-picker w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-4 pr-12 outline-none focus:ring-2 focus:ring-blue-200"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => document.getElementById("editDischargeDate")?.showPicker?.()}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#53B4E4] hover:opacity-80 cursor-pointer"
+                    >
+                      <Calendar size={20} />
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div className="mt-6 flex items-center justify-end gap-3">
+            <div className="mt-10 flex items-center justify-end gap-4">
               <button
                 onClick={() => setEditingRow(null)}
-                className="h-9 px-5 rounded-lg border border-gray-400 text-gray-700 font-semibold hover:bg-gray-50 cursor-pointer"
+                className="h-10 px-6 rounded-lg border border-gray-400 text-gray-700 font-semibold hover:bg-gray-50 transition cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 onClick={saveEdit}
-                className="h-9 px-6 rounded-lg bg-[#53B4E4] text-white font-semibold hover:opacity-90 cursor-pointer"
+                className="h-10 px-8 rounded-lg bg-[#53B4E4] text-white font-semibold hover:opacity-90 shadow-lg shadow-blue-100 transition cursor-pointer"
               >
                 Save Changes
               </button>

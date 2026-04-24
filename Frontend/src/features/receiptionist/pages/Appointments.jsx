@@ -12,6 +12,7 @@ import {
   Check,
   X,
 } from "lucide-react";
+import Swal from "sweetalert2";
 
 const STATUS_STYLES = {
   Completed: "bg-[#2EB67D] text-white",
@@ -203,6 +204,8 @@ export default function Appointments() {
     const selectedDoctor = allDoctors.find(d => d.name === editForm.doctor);
 
     const payload = {
+      id: editingRow.uid,
+      appointmentNo: editingRow.no,
       appointmentDate: editForm.date,
       appointmentTime: editForm.time.replace(":", "."),
       status: editForm.status,
@@ -303,35 +306,53 @@ export default function Appointments() {
 
   // confirm + delete from UI + database
   const onDelete = async (row) => {
-    const ok = window.confirm(
-      `Delete this appointment?\n\nPatient: ${row.name}\nID: ${row.id}\nDoctor: ${row.doctor}\nDate: ${row.date}  Time: ${row.time}`
-    );
-    if (!ok) return;
+    const result = await Swal.fire({
+      title: "Delete Appointment?",
+      html: `
+        <div style="text-align: left; font-size: 14px; line-height: 1.6;">
+          <p><strong>Patient:</strong> ${row.name}</p>
+          <p><strong>ID:</strong> ${row.id}</p>
+          <p><strong>Doctor:</strong> ${row.doctor}</p>
+          <p><strong>Date:</strong> ${row.date}</p>
+          <p><strong>Time:</strong> ${row.time}</p>
+        </div>
+      `,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#C40E0E",
+      cancelButtonColor: "#6c757d",
+      confirmButtonText: "Yes, delete it!",
+      borderRadius: "15px",
+    });
 
-    // Persist to backend
-    if (row.uid) {
-      try {
-        const res = await fetch(`/api/appointments/${row.uid}`, {
-          method: "DELETE",
-        });
-        
-        if (!res.ok) {
-          alert("Failed to delete appointment from database.");
-          return;
+    if (result.isConfirmed) {
+      if (row.uid) {
+        try {
+          const res = await fetch(`/api/appointments/${row.uid}`, {
+            method: "DELETE",
+          });
+          
+          if (res.ok) {
+            Swal.fire({
+              title: "Deleted!",
+              text: "Appointment has been removed.",
+              icon: "success",
+              timer: 1500,
+              showConfirmButton: false,
+            });
+            setRows((prev) => prev.filter((x) => x.uid !== row.uid));
+          } else {
+            Swal.fire("Error", "Failed to delete appointment from database.", "error");
+          }
+        } catch (err) {
+          console.error("Error deleting appointment:", err);
+          Swal.fire("Error", "An unexpected error occurred.", "error");
         }
-      } catch (err) {
-        console.error("Error deleting appointment:", err);
-        alert("An error occurred while deleting the appointment.");
-        return;
+      } else {
+        // Just remove from UI if no UID
+        setRows((prev) => prev.filter((x) => x.no !== row.no || x.id !== row.id));
       }
     }
-
-    // delete from UI
-    setRows((prev) =>
-      prev.filter(
-        (x) => x.uid !== row.uid
-      )
-    );
   };
 
   const clearAll = () => {
@@ -667,137 +688,106 @@ export default function Appointments() {
 
       {/* Edit Modal */}
       {editingRow && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="relative w-full max-w-lg rounded-xl bg-white shadow-xl p-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="relative w-full max-w-lg rounded-3xl bg-white shadow-2xl p-8 transform transition-all scale-100">
             <button
               onClick={() => setEditingRow(null)}
-              className="absolute right-4 top-4 text-gray-500 hover:text-gray-700 cursor-pointer"
+              className="absolute right-6 top-6 text-gray-400 hover:text-gray-600 transition cursor-pointer"
             >
-              <X size={20} />
+              <X size={24} />
             </button>
 
-            <h2 className="text-xl font-bold text-gray-900 mb-4">Edit Appointment</h2>
+            <h2 className="text-2xl font-bold text-gray-900 mb-6">Edit Appointment</h2>
             
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Patient ID</label>
-                <input
-                  value={editingRow.id}
-                  disabled
-                  className="w-full h-10 rounded-md border border-gray-200 bg-gray-100 px-3 text-gray-600"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Patient Name</label>
-                <input
-                  value={editingRow.name}
-                  disabled
-                  className="w-full h-10 rounded-md border border-gray-200 bg-gray-100 px-3 text-gray-600"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Doctor *</label>
-                <div className="relative">
+            <div className="space-y-5">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 ml-1">Patient ID</label>
                   <input
-                    type="text"
-                    placeholder="Search doctor"
-                    value={editDoctorSearch || editForm.doctor}
-                    onFocus={() => {
-                      if (editDoctorSearch) setShowEditDocs(true);
-                    }}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setEditDoctorSearch(val);
-                      setShowEditDocs(val.length > 0);
-                      handleEditChange("doctor", "");
-                    }}
-                    onBlur={() => {
-                      setTimeout(() => setShowEditDocs(false), 200);
-                    }}
-                    className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
+                    value={editingRow.id}
+                    disabled
+                    readOnly
+                    className="w-full h-11 rounded-xl border border-gray-200 bg-gray-50 px-4 text-sm text-gray-500 cursor-not-allowed font-semibold"
                   />
-
-                   {showEditDocs && editDoctorSearch && (
-                    <div className="absolute z-20 mt-1 w-full max-h-48 overflow-y-auto rounded-md border border-gray-100 bg-white shadow-lg text-sm">
-                      {allDoctors
-                        .filter(d => d.name.toLowerCase().includes(editDoctorSearch.toLowerCase()))
-                        .map((d) => (
-                          <div
-                            key={d.id}
-                            onMouseDown={() => {
-                              handleEditChange("doctor", d.name);
-                              setEditDoctorSearch(""); // Clear search after selection
-                              setShowEditDocs(false);
-                            }}
-                            className="cursor-pointer px-3 py-2 text-gray-700 hover:bg-blue-50 border-b border-gray-50 last:border-0"
-                          >
-                            <div className="font-semibold">{d.name}</div>
-                            <div className="text-xs text-gray-500">{d.specialization || "General OPD"}</div>
-                          </div>
-                        ))}
-                    </div>
-                  )}
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 ml-1">Patient Name</label>
+                  <input
+                    value={editingRow.name}
+                    disabled
+                    readOnly
+                    className="w-full h-11 rounded-xl border border-gray-200 bg-gray-50 px-4 text-sm text-gray-500 cursor-not-allowed font-semibold"
+                  />
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Date *</label>
+                <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 ml-1">Doctor</label>
                 <input
-                  type="date"
-                  value={editForm.date}
-                  onChange={(e) => handleEditChange("date", e.target.value)}
-                  className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
+                  value={editingRow.doctor}
+                  disabled
+                  readOnly
+                  className="w-full h-11 rounded-xl border border-gray-200 bg-gray-50 px-4 text-sm text-gray-500 cursor-not-allowed font-semibold"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Time *</label>
+                <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 ml-1">Date</label>
                 <input
-                  type="time"
-                  value={editForm.time}
-                  onChange={(e) => handleEditChange("time", e.target.value)}
-                  className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
+                  value={editingRow.date}
+                  disabled
+                  readOnly
+                  className="w-full h-11 rounded-xl border border-gray-200 bg-gray-50 px-4 text-sm text-gray-500 cursor-not-allowed font-semibold"
                 />
               </div>
 
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-800 uppercase tracking-wider mb-1.5 ml-1">Time *</label>
+                  <input
+                    type="time"
+                    value={editForm.time}
+                    onChange={(e) => handleEditChange("time", e.target.value)}
+                    className="w-full h-11 rounded-xl border border-gray-200 bg-white px-4 text-sm focus:border-[#53B4E4] focus:ring-2 focus:ring-[#53B4E4]/10 transition outline-none font-semibold text-gray-700"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-800 uppercase tracking-wider mb-1.5 ml-1">Booking Via *</label>
+                  <select
+                    value={editForm.bookingVia}
+                    onChange={(e) => handleEditChange("bookingVia", e.target.value)}
+                    className="w-full h-11 rounded-xl border border-gray-200 bg-white px-4 text-sm focus:border-[#53B4E4] transition outline-none font-semibold text-gray-700"
+                  >
+                    <option value="Walk-in">Walk-in</option>
+                    <option value="Phone Call">Phone Call</option>
+                  </select>
+                </div>
+              </div>
+
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Status *</label>
+                <label className="block text-[11px] font-bold text-gray-800 uppercase tracking-wider mb-1.5 ml-1">Status *</label>
                 <select
                   value={editForm.status}
                   onChange={(e) => handleEditChange("status", e.target.value)}
-                  className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
+                  className="w-full h-11 rounded-xl border border-gray-200 bg-white px-4 text-sm focus:border-[#53B4E4] transition outline-none font-semibold text-gray-700"
                 >
                   <option value="Scheduled">Scheduled</option>
                   <option value="Completed">Completed</option>
                   <option value="Cancelled">Cancelled</option>
                 </select>
               </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Booking Via *</label>
-                <select
-                  value={editForm.bookingVia}
-                  onChange={(e) => handleEditChange("bookingVia", e.target.value)}
-                  className="w-full h-10 rounded-md border border-gray-200 bg-white px-3"
-                >
-                  <option value="Walk-in">Walk-in</option>
-                  <option value="Phone Call">Phone Call</option>
-                </select>
-              </div>
             </div>
 
-            <div className="mt-6 flex items-center justify-end gap-3">
+            <div className="mt-8 flex items-center justify-end gap-4">
               <button
                 onClick={() => setEditingRow(null)}
-                className="h-9 px-5 rounded-lg border border-gray-400 text-gray-700 font-semibold hover:bg-gray-50 cursor-pointer"
+                className="h-11 px-8 rounded-xl border border-gray-300 text-sm font-bold text-gray-600 hover:bg-gray-50 transition active:scale-95 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 onClick={saveEdit}
-                className="h-9 px-6 rounded-lg bg-[#53B4E4] text-white font-semibold hover:opacity-90 cursor-pointer"
+                className="h-11 px-10 rounded-xl bg-[#53B4E4] text-sm font-bold text-white shadow-lg shadow-[#53B4E4]/20 hover:opacity-90 transition active:scale-95 cursor-pointer"
               >
                 Save Changes
               </button>

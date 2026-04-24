@@ -135,15 +135,38 @@ public class AppointmentService {
         return (int) (count + 1);
     }
 
+    private String normalizeTime(String time) {
+        if (time == null || time.trim().isEmpty()) return "";
+        try {
+            String t = time.trim().toUpperCase();
+            // Handle cases like "10:00 AM", "03:00 PM", "3:00 PM"
+            if (t.contains("AM") || t.contains("PM")) {
+                String modifier = t.contains("PM") ? "PM" : "AM";
+                String hmPart = t.replace("AM", "").replace("PM", "").trim();
+                String[] parts = hmPart.split(":");
+                int h = Integer.parseInt(parts[0]);
+                String m = parts.length > 1 ? parts[1] : "00";
+                
+                if (modifier.equals("PM") && h < 12) h += 12;
+                if (modifier.equals("AM") && h == 12) h = 0;
+                return String.format("%02d:%s", h, m);
+            }
+            // Handle 24h format "15:00", "9:00" -> "09:00"
+            String[] parts = t.split(":");
+            int h = Integer.parseInt(parts[0]);
+            String m = parts.length > 1 ? parts[1] : "00";
+            return String.format("%02d:%s", h, m);
+        } catch (Exception e) {
+            return time; // Fallback to original if parsing fails
+        }
+    }
+
     public Integer getRemainingSlots(Long doctorId, String doctorName, String date, String time) {
-        // 1. Get doctor's max slots for this time slot
-        // Need to find the slot in AdminDoctorFeeConfig
-        // This is a bit complex as we need to match DayOfWeek and Time
-        // For now, let's assume a simplified version or find the config
-        
         // Find the day of week for the given date
         java.time.LocalDate localDate = java.time.LocalDate.parse(date);
         String dayOfWeek = localDate.getDayOfWeek().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH);
+
+        String normalizedRequestedTime = normalizeTime(time);
 
         Optional<com.hms.Backend.admin.model.AdminDoctorFeeConfig> configOpt = configRepository.findByDoctorNameIgnoreCase(doctorName);
         if (configOpt.isPresent()) {
@@ -151,9 +174,16 @@ public class AppointmentService {
             for (com.hms.Backend.admin.model.AdminDoctorDutyDay day : config.getDutyDays()) {
                 if (day.getDayOfWeek().equalsIgnoreCase(dayOfWeek)) {
                     for (com.hms.Backend.admin.model.AdminDoctorDutySlot slot : day.getSlots()) {
-                        if (slot.getStartTime().equals(time)) {
+                        String normalizedSlotStartTime = normalizeTime(slot.getStartTime());
+                        if (normalizedSlotStartTime.equals(normalizedRequestedTime)) {
                             int max = slot.getMaxSlots() != null ? slot.getMaxSlots() : 10;
-        long current = appointmentRepository.countByDoctor_IdAndAppointmentDateAndAppointmentTime(doctorId, date, time);
+                            
+                            // Re-fetch all appointments for this doctor/date and normalize their times to count correctly
+                            List<Appointment> apps = appointmentRepository.findByDoctor_IdAndAppointmentDate(doctorId, date);
+                            long current = apps.stream()
+                                    .filter(a -> normalizeTime(a.getAppointmentTime()).equals(normalizedRequestedTime))
+                                    .count();
+
                             return (int) Math.max(0, max - current);
                         }
                     }
@@ -162,7 +192,10 @@ public class AppointmentService {
         }
         
         // Default fallback if not found
-        long current = appointmentRepository.countByDoctor_IdAndAppointmentDateAndAppointmentTime(doctorId, date, time);
+        List<Appointment> apps = appointmentRepository.findByDoctor_IdAndAppointmentDate(doctorId, date);
+        long current = apps.stream()
+                .filter(a -> normalizeTime(a.getAppointmentTime()).equals(normalizedRequestedTime))
+                .count();
         return (int) Math.max(0, 10 - current);
     }
 }

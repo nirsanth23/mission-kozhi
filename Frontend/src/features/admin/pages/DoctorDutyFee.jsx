@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, ChevronLeft, Plus, X, Pencil, Trash } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronLeft, Plus, X, Pencil, Trash, Check } from "lucide-react";
 import { Link } from "react-router-dom";
 import Swal from "sweetalert2";
 
@@ -28,6 +28,7 @@ export default function DutySchedule() {
   const [isDoctorGroupsLoading, setIsDoctorGroupsLoading] = useState(true);
   const [isConfigLoading, setIsConfigLoading] = useState(true);
   const [addSlotModal, setAddSlotModal] = useState(null);
+  const [isEditMode, setIsEditMode] = useState(false);
   const [newSlotFrom, setNewSlotFrom] = useState("");
   const [newSlotTo, setNewSlotTo] = useState("");
   const [newSlotMaxSlots, setNewSlotMaxSlots] = useState("");
@@ -661,7 +662,7 @@ export default function DutySchedule() {
             />
           </div>
 
-          <p className="mt-10 mb-4 text-[11px] leading-[1.4] text-[#5f6368]">
+          <p className="mt-4 mb-4 text-[11px] leading-[1.4] text-[#5f6368]">
             Price include local taxes. Changes will apply immediately to new
             bookings
           </p>
@@ -691,23 +692,34 @@ export default function DutySchedule() {
               Manage Duty Schedule
             </h3>
             
-            <div className="flex items-center justify-between w-[210px] rounded-[10px] border border-[#dfe5ec] px-3 py-1.5 bg-white">
-              <button
-                type="button"
-                onClick={goToPreviousWeek}
-                className="text-[#425a75] hover:text-[#53B4E4] transition-colors cursor-pointer"
+            <div className="flex items-center gap-3">
+              <div className="flex items-center justify-between w-[210px] rounded-[10px] border border-[#dfe5ec] px-3 py-1.5 bg-white">
+                <button
+                  type="button"
+                  onClick={goToPreviousWeek}
+                  className="text-[#425a75] hover:text-[#53B4E4] transition-colors cursor-pointer"
+                >
+                  <ChevronLeft size={16} className="stroke-[2px]" />
+                </button>
+                <span className="text-[13px] font-semibold text-[#425a75] tracking-wide">
+                  {getWeekRangeStr(currentWeekStart)}
+                </span>
+                <button
+                  type="button"
+                  onClick={goToNextWeek}
+                  className="text-[#425a75] hover:text-[#53B4E4] transition-colors cursor-pointer"
+                >
+                  <ChevronRight size={16} className="stroke-[2px]" />
+                </button>
+              </div>
+
+              <button 
+                type="button" 
+                onClick={() => setIsEditMode(!isEditMode)}
+                className={`p-2 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer ${isEditMode ? 'text-green-600' : 'text-[#E4A812]'}`}
+                title={isEditMode ? "Save Changes" : "Edit Duty Schedule"}
               >
-                <ChevronLeft size={16} className="stroke-[2px]" />
-              </button>
-              <span className="text-[13px] font-semibold text-[#425a75] tracking-wide">
-                {getWeekRangeStr(currentWeekStart)}
-              </span>
-              <button
-                type="button"
-                onClick={goToNextWeek}
-                className="text-[#425a75] hover:text-[#53B4E4] transition-colors cursor-pointer"
-              >
-                <ChevronRight size={16} className="stroke-[2px]" />
+                {isEditMode ? <Check size={20} strokeWidth={2.5} /> : <Pencil size={18} />}
               </button>
             </div>
           </div>
@@ -719,7 +731,7 @@ export default function DutySchedule() {
           </div>
 
           {/* Rows */}
-          <div className="px-6 pt-2">
+          <div className="px-6 pt-2 max-h-[380px] overflow-y-auto custom-scrollbar">
             {schedule.map((item, dayIndex) => (
               <div
                 key={item.day}
@@ -745,14 +757,16 @@ export default function DutySchedule() {
                       <span className="text-[13px] font-bold tracking-[0.4px] text-[#bcc7d3]">
                         OFF DUTY
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenAddSlotModal(dayIndex)}
-                        className="h-8 px-3 border border-dashed border-[#ccd6e0] bg-white rounded text-[12px] font-semibold text-[#7d8a98] flex items-center gap-1 cursor-pointer"
-                      >
-                        <Plus size={14} />
-                        Add Duty
-                      </button>
+                      {isEditMode && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenAddSlotModal(dayIndex)}
+                          className="h-8 px-3 border border-dashed border-[#ccd6e0] bg-white rounded text-[12px] font-semibold text-[#7d8a98] flex items-center gap-1 cursor-pointer"
+                        >
+                          <Plus size={14} />
+                          Add Duty
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <div className="flex flex-wrap items-center gap-2.5">
@@ -776,61 +790,65 @@ export default function DutySchedule() {
                               </div>
                             </div>
                             
-                            <div className="flex flex-col items-center border-r pr-3 border-[#dfe5ec] min-w-[40px]">
+                            <div className={`flex flex-col items-center ${isEditMode ? 'border-r pr-3' : ''} border-[#dfe5ec] min-w-[40px]`}>
                               <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wide">slots</span>
                               <span className="font-bold text-slate-700">{slot.maxSlots || 10}</span>
                             </div>
                             
-                            <div className="flex items-center gap-2 pl-2">
-                              {/* Slot Toggle */}
-                              <label className="relative inline-block w-[30px] h-[16px] mr-2">
-                                <input
-                                  type="checkbox"
-                                  checked={!isSlotOff}
-                                  onChange={() => handleToggleSlotStatus(dayIndex, slotIndex)}
-                                  className="opacity-0 w-0 h-0"
-                                />
-                                <span
-                                  className="absolute inset-0 rounded-full cursor-pointer transition-colors"
-                                  style={{
-                                    backgroundColor: !isSlotOff ? "#53B4E4" : "#cbd5e1",
-                                  }}
-                                >
-                                  <span
-                                    className="absolute top-[2px] w-3 h-3 rounded-full bg-white transition-all shadow-sm"
-                                    style={{
-                                      left: !isSlotOff ? "15px" : "2px",
-                                    }}
+                            {isEditMode && (
+                              <div className="flex items-center gap-2 pl-2">
+                                {/* Slot Toggle */}
+                                <label className="relative inline-block w-[30px] h-[16px] mr-2">
+                                  <input
+                                    type="checkbox"
+                                    checked={!isSlotOff}
+                                    onChange={() => handleToggleSlotStatus(dayIndex, slotIndex)}
+                                    className="opacity-0 w-0 h-0"
                                   />
-                                </span>
-                              </label>
-                              
-                              <button
-                                type="button"
-                                onClick={() => handleOpenEditSlotModal(dayIndex, slotIndex, slot)}
-                                className="cursor-pointer text-[#f59e0b] hover:text-[#d97706] transition-colors"
-                              >
-                                <Pencil size={15} strokeWidth={2} />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => confirmRemoveSlot(dayIndex, slotIndex)}
-                                className="cursor-pointer text-[#dc2626] hover:text-[#991b1b] transition-colors"
-                              >
-                                <Trash size={15} strokeWidth={2} />
-                              </button>
-                            </div>
+                                  <span
+                                    className="absolute inset-0 rounded-full cursor-pointer transition-colors"
+                                    style={{
+                                      backgroundColor: !isSlotOff ? "#53B4E4" : "#cbd5e1",
+                                    }}
+                                  >
+                                    <span
+                                      className="absolute top-[2px] w-3 h-3 rounded-full bg-white transition-all shadow-sm"
+                                      style={{
+                                        left: !isSlotOff ? "15px" : "2px",
+                                      }}
+                                    />
+                                  </span>
+                                </label>
+                                
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditSlotModal(dayIndex, slotIndex, slot)}
+                                  className="cursor-pointer text-[#f59e0b] hover:text-[#d97706] transition-colors"
+                                >
+                                  <Pencil size={15} strokeWidth={2} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => confirmRemoveSlot(dayIndex, slotIndex)}
+                                  className="cursor-pointer text-[#dc2626] hover:text-[#991b1b] transition-colors"
+                                >
+                                  <Trash size={15} strokeWidth={2} />
+                                </button>
+                              </div>
+                            )}
                           </div>
                         );
                       })}
 
-                      <button
-                        type="button"
-                        onClick={() => handleOpenAddSlotModal(dayIndex)}
-                        className="w-8 h-8 border border-dashed border-[#ccd6e0] bg-white rounded grid place-items-center text-[#91a0af] cursor-pointer"
-                      >
-                        <Plus size={16} />
-                      </button>
+                      {isEditMode && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenAddSlotModal(dayIndex)}
+                          className="w-8 h-8 border border-dashed border-[#ccd6e0] bg-white rounded grid place-items-center text-[#91a0af] cursor-pointer"
+                        >
+                          <Plus size={16} />
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>

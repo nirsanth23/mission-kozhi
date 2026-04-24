@@ -109,6 +109,10 @@ export default function Registration() {
       next.nic = "Must be 12 digits or 9 digits ending in 'V'";
     }
 
+    if (form.emergency && !/^\d{10}$/.test(form.emergency.trim())) {
+      next.emergency = "Must be exactly 10 digits";
+    }
+
     if (form.age && !/^\d+$/.test(String(form.age).trim())) {
       next.age = "Age must be a number";
     }
@@ -203,7 +207,7 @@ export default function Registration() {
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Row 1 */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
-              <Field label="Patient ID">
+              <Field label="Patient ID" required>
                 <input
                   name="patientId"
                   value={form.patientId}
@@ -212,7 +216,7 @@ export default function Registration() {
                 />
               </Field>
 
-              <Field label="Name" error={errors.name}>
+              <Field label="Name" error={errors.name} required>
                 <input
                   name="name"
                   value={form.name}
@@ -224,7 +228,7 @@ export default function Registration() {
 
             {/* Row 2 */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
-              <Field label="NIC" error={errors.nic}>
+              <Field label="NIC" error={errors.nic} required>
                 <input
                   name="nic"
                   value={form.nic}
@@ -233,7 +237,7 @@ export default function Registration() {
                 />
               </Field>
 
-              <Field label="Email" error={errors.email}>
+              <Field label="Email" error={errors.email} required>
                 <input
                   type="email"
                   name="email"
@@ -243,7 +247,7 @@ export default function Registration() {
                 />
               </Field>
 
-              <Field label="Mobile Number" error={errors.mobile}>
+              <Field label="Mobile Number" error={errors.mobile} required>
                 <input
                   name="mobile"
                   value={form.mobile}
@@ -254,7 +258,7 @@ export default function Registration() {
             </div>
 
             {/* Address full width */}
-            <Field label="Address" error={errors.address}>
+            <Field label="Address" error={errors.address} required>
               <input
                 name="address"
                 value={form.address}
@@ -267,7 +271,7 @@ export default function Registration() {
             <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
               {/* Gender */}
               <div className="md:col-span-3">
-                <Field label="Gender" error={errors.gender}>
+                <Field label="Gender" error={errors.gender} required>
                   <div className="relative">
                     <select
                       name="gender"
@@ -293,7 +297,7 @@ export default function Registration() {
 
               {/* Age */}
               <div className="md:col-span-2">
-                <Field label="Age" error={errors.age}>
+                <Field label="Age" error={errors.age} required>
                   <input
                     name="age"
                     value={form.age}
@@ -305,7 +309,7 @@ export default function Registration() {
 
               {/* Emergency Contact */}
               <div className="md:col-span-7">
-                <Field label="Emergency Contact" error={errors.emergency}>
+                <Field label="Emergency Contact" error={errors.emergency} required>
                   <input
                     name="emergency"
                     value={form.emergency}
@@ -446,10 +450,13 @@ export default function Registration() {
   );
 }
 
-function Field({ label, children, error }) {
+function Field({ label, children, error, required }) {
   return (
     <div className="space-y-2">
-      <label className="text-sm font-medium text-gray-700">{label}</label>
+      <label className="text-sm font-medium text-gray-700">
+        {label}
+        {required && <span className="text-red-500 ml-1">*</span>}
+      </label>
       {children}
       {error && <p className="text-xs text-red-500">{error}</p>}
     </div>
