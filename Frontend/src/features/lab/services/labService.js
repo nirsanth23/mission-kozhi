@@ -112,3 +112,8 @@ export const getResultTemplate = async (itemId) => {
     const response = await axios.get(`${API_BASE}/requests/${itemId}/result-template`, { headers: getAuthHeaders() });
     return response.data;
 };
+
+export const getReportByItem = async (itemId) => {
+    const response = await axios.get(`${API_BASE}/reports/item/${itemId}`, { headers: getAuthHeaders() });
+    return response.data;
+};

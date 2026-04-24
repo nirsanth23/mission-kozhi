@@ -136,8 +136,11 @@ public class LabResultTemplateService {
         // ── IMMUNOLOGY ────────────────────────────────────────────────────────
 
         TEMPLATES.put("DEN014", LabResultTemplateDto.builder()
-            .resultType("POSITIVE_NEGATIVE")
-            .positiveNegativeOptions(Arrays.asList("Dengue IgM", "Dengue IgG"))
+            .resultType("MULTIPLE_NUMERIC")
+            .parameters(Arrays.asList(
+                param("Dengue IgG Antibody", "Index", 0.0, 1.80),
+                param("Dengue IgM Antibody", "Index", 0.0, 0.90)
+            ))
             .build());
 
         TEMPLATES.put("HIV015", LabResultTemplateDto.builder()
