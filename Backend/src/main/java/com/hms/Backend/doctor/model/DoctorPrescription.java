@@ -50,6 +50,9 @@ public class DoctorPrescription {
     @Column(nullable = false)
     private LocalDateTime updatedAt;
 
+    @Column(name = "visit_id")
+    private Long visitId;
+
     @OneToMany(mappedBy = "prescription", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<DoctorPrescriptionItem> items = new ArrayList<>();
 
@@ -134,6 +137,14 @@ public class DoctorPrescription {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public Long getVisitId() {
+        return visitId;
+    }
+
+    public void setVisitId(Long visitId) {
+        this.visitId = visitId;
     }
 
     public List<DoctorPrescriptionItem> getItems() {

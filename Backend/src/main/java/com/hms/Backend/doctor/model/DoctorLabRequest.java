@@ -44,6 +44,9 @@ public class DoctorLabRequest {
     @Column(nullable = false)
     private LocalDateTime updatedAt;
 
+    @Column(name = "visit_id")
+    private Long visitId;
+
     @OneToMany(mappedBy = "request", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<DoctorLabRequestItem> items = new ArrayList<>();
 

@@ -47,5 +47,21 @@ public class UserRegistrationController {
       return ResponseEntity.internalServerError().body(response);
     }
   }
+
+  @PutMapping("/{id}")
+  public ResponseEntity<?> updateUserProfile(@PathVariable Long id, @RequestBody com.hms.Backend.admin.dto.UserProfileUpdateRequest request) {
+    try {
+      Map<String, Object> result = registrationService.updateUserProfile(id, request);
+      return ResponseEntity.ok(result);
+    } catch (IllegalArgumentException e) {
+      Map<String, String> response = new HashMap<>();
+      response.put("error", e.getMessage());
+      return ResponseEntity.badRequest().body(response);
+    } catch (Exception e) {
+      Map<String, String> response = new HashMap<>();
+      response.put("error", "Failed to update user profile: " + e.getMessage());
+      return ResponseEntity.internalServerError().body(response);
+    }
+  }
 }
 

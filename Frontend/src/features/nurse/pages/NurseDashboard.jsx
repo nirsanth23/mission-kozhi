@@ -13,9 +13,10 @@ export default function NurseDashboard() {
   const [stats, setStats] = useState([
     { label: "Patient Under Care", value: "—", path: "/nurse/inpatient-services" },
     { label: "Pending Vital Updates", value: "—", path: "/nurse/vitals" },
-    { label: "Bed Occupancy Percentage", value: "—", path: "/nurse/beds" },
+    { label: "Room Occupancy Percentage", value: "—", path: "/nurse/beds" },
     { label: "Urgent Tasks or Alerts", value: "—", path: "/nurse/notifications" },
   ]);
+  const [nurseRole, setNurseRole] = useState("GLOBAL");
 
   // Appointment Data
   const [appointments, setAppointments] = useState([]);
@@ -30,14 +31,16 @@ export default function NurseDashboard() {
       const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
       const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
       const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+      const nurseId = session?.user?.id || session?.user?.staffId || '';
 
-      const response = await axios.get(`${API_BASE_URL}/api/nurse/dashboard/stats`, { headers });
+      const response = await axios.get(`${API_BASE_URL}/api/nurse/dashboard/stats?nurseId=${nurseId}`, { headers });
       const data = response.data;
+      setNurseRole(data.role || "UNASSIGNED");
 
       setStats([
         { label: "Patient Under Care", value: String(data.patientsUnderCare || 0), path: "/nurse/inpatient-services" },
         { label: "Pending Vital Updates", value: String(data.pendingVitalUpdates || 0), path: "/nurse/vitals" },
-        { label: "Bed Occupancy Percentage", value: `${data.bedOccupancyPercent || 0}%`, path: "/nurse/beds" },
+        { label: "Room Occupancy Percentage", value: `${data.bedOccupancyPercent || 0}%`, path: "/nurse/beds" },
         { label: "Urgent Tasks or Alerts", value: String(data.urgentAlerts || 0), path: "/nurse/notifications" },
       ]);
     } catch (error) {
@@ -50,8 +53,9 @@ export default function NurseDashboard() {
       const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
       const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
       const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+      const nurseId = session?.user?.id || session?.user?.staffId || '';
 
-      const response = await axios.get(`${API_BASE_URL}/api/appointments/all`, { headers });
+      const response = await axios.get(`${API_BASE_URL}/api/nurse/dashboard/appointments?nurseId=${nurseId}`, { headers });
       
       const mappedAppointments = response.data.map(apt => ({
         id: apt.id.toString(),
@@ -154,7 +158,8 @@ export default function NurseDashboard() {
           </div>
         </div>
 
-        {/* Appointment Queue Table */}
+        {/* Appointment Queue Table (Only for OPD or GLOBAL) */}
+        {(nurseRole === 'OPD' || nurseRole === 'GLOBAL') && (
         <div className="col-span-12 mt-2">
           <h2 className="mb-4 text-[18px] font-bold text-gray-800 font-[Poppins]">
             Upcoming Appointment Queue - Today
@@ -210,6 +215,7 @@ export default function NurseDashboard() {
             </div>
           </div>
         </div>
+        )}
       </div>
     </NurseLayout>
   );

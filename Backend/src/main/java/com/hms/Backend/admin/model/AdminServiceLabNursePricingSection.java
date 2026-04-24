@@ -18,10 +18,10 @@ import jakarta.persistence.UniqueConstraint;
 
 @Entity
 @Table(
-    name = "admin_service_lab_pricing_section",
-    uniqueConstraints = @UniqueConstraint(name = "uk_admin_service_lab_pricing_section_key", columnNames = "section_key")
+    name = "admin_service_lab_nurse_pricing_section",
+    uniqueConstraints = @UniqueConstraint(name = "uk_admin_service_lab_nurse_pricing_section_key", columnNames = "section_key")
 )
-public class AdminServiceLabPricingSection {
+public class AdminServiceLabNursePricingSection {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -37,7 +37,7 @@ public class AdminServiceLabPricingSection {
     private LocalDateTime updatedAt;
 
     @OneToMany(mappedBy = "section", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<AdminServiceLabPricing> items = new ArrayList<>();
+    private List<AdminServiceNursePricing> items = new ArrayList<>();
 
     @PrePersist
     @PreUpdate
@@ -77,18 +77,18 @@ public class AdminServiceLabPricingSection {
         this.updatedAt = updatedAt;
     }
 
-    public List<AdminServiceLabPricing> getItems() {
+    public List<AdminServiceNursePricing> getItems() {
         return items;
     }
 
-    public void setItems(List<AdminServiceLabPricing> items) {
+    public void setItems(List<AdminServiceNursePricing> items) {
         if (this.items == null) {
             this.items = new ArrayList<>();
         }
         this.items.clear();
         if (items != null) {
             this.items.addAll(items);
-            for (AdminServiceLabPricing item : this.items) {
+            for (AdminServiceNursePricing item : this.items) {
                 item.setSection(this);
             }
         }

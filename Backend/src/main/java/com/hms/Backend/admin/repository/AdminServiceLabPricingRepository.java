@@ -1,6 +1,7 @@
 package com.hms.Backend.admin.repository;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -11,6 +12,8 @@ public interface AdminServiceLabPricingRepository extends JpaRepository<AdminSer
     List<AdminServiceLabPricing> findAllByOrderBySectionSectionTitleAscDisplayOrderAscIdAsc();
 
     List<AdminServiceLabPricing> findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(String sectionKey);
+
+    Optional<AdminServiceLabPricing> findByTestCodeIgnoreCase(String testCode);
 
     void deleteBySectionSectionKeyIgnoreCase(String sectionKey);
 

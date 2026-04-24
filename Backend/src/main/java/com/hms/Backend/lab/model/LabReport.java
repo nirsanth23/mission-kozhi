@@ -23,17 +23,20 @@ public class LabReport {
     @Column(name = "request_id", nullable = false)
     private Long requestId;
 
-    @Column(name = "patient_id", nullable = false)
-    private String patientId;
+    @Column(name = "patient_code", nullable = false)
+    private String patientCode;
 
-    @Column(name = "doctor_id", nullable = false)
-    private Long doctorId;
+    @Column(name = "doctor_code", nullable = false)
+    private String doctorCode;
 
     @Column(name = "generated_at", nullable = false)
     private LocalDateTime generatedAt;
 
     @Column(name = "report_summary", length = 500)
     private String reportSummary;
+
+    @Column(name = "full_report_data", columnDefinition = "TEXT")
+    private String fullReportData;
 
     @Column(nullable = false)
     private String status; // e.g., GENERATED

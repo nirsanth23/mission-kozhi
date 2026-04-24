@@ -41,15 +41,16 @@ const mapDoctorPatient = (patient) => {
     admittedOn: patient?.admittedOn || null,
     dobLabel: formatDisplayDate(patient?.dateOfBirth),
     admittedOnLabel: formatDisplayDate(patient?.admittedOn),
-    email: '-',
-    sex: '-',
-    age: '-',
-    blood: '-',
+    email: patient?.email || '-',
+    sex: patient?.gender || '-',
+    age: patient?.age || '-',
+    blood: patient?.bloodType || '-',
     status: 'Active',
     department: 'General',
     registeredDate: formatDisplayDate(patient?.admittedOn),
     appointments: Number.isFinite(patient?.appointments) ? patient.appointments : 0,
-    bedNumber: '-'
+    bedNumber: '-',
+    isInpatient: patient?.isInpatient || false
   };
 };
 

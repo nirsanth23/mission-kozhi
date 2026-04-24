@@ -8,7 +8,13 @@ import com.hms.Backend.doctor.model.DoctorLabRequestItem;
 import com.hms.Backend.doctor.model.DoctorLabTest;
 import com.hms.Backend.doctor.repository.DoctorLabRequestItemRepository;
 import com.hms.Backend.doctor.repository.DoctorLabTestRepository;
+import com.hms.Backend.admin.model.AdminServiceLabPricing;
+import com.hms.Backend.admin.model.AdminServiceLabNursePricingSection;
+import com.hms.Backend.admin.repository.AdminServiceLabPricingRepository;
+import com.hms.Backend.admin.repository.AdminServiceLabNursePricingSectionRepository;
 import com.hms.Backend.lab.dto.ActiveTestDto;
+import com.hms.Backend.lab.dto.LabAvailabilityDto;
+import com.hms.Backend.lab.dto.LabResultTemplateDto;
 import com.hms.Backend.lab.dto.LabDashboardResponseDto;
 import com.hms.Backend.lab.dto.LabRequestItemDto;
 import com.hms.Backend.lab.model.Sample;
@@ -57,6 +63,9 @@ public class LabPortalService {
     private final LabReportRepository reportRepository;
     private final DoctorLabRequestRepository requestRepository;
     private final DoctorRepository doctorRepository;
+    private final AdminServiceLabPricingRepository pricingRepository;
+    private final AdminServiceLabNursePricingSectionRepository sectionRepository;
+    private final LabResultTemplateService templateService;
 
     @Value("${app.upload.dir:uploads/lab}")
     private String uploadDir;
@@ -232,17 +241,72 @@ public class LabPortalService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not in processing state.");
         }
 
+        // Resolve result_type from item (stored as String) or fallback to NUMERIC
+        String resultType = item.getResultType() != null ? item.getResultType().toUpperCase() : "NUMERIC";
+
         LabResult result = new LabResult();
         result.setRequestItem(item);
         result.setSubmittedBy(username);
         result.setSubmittedAt(LocalDateTime.now());
 
         if (submission != null) {
-            result.setValueNumber(submission.getValueNumber());
-            result.setUnit(submission.getUnit());
-            result.setValueText(submission.getValueText());
+            switch (resultType) {
+                case "NUMERIC" -> {
+                    result.setValueNumber(submission.getValueNumber());
+                    result.setUnit(submission.getUnit());
+                    // Auto-flag
+                    if (submission.getReferenceRangeLow() != null && submission.getReferenceRangeHigh() != null
+                            && submission.getValueNumber() != null) {
+                        String flag;
+                        if (submission.getValueNumber() < submission.getReferenceRangeLow()) flag = "LOW";
+                        else if (submission.getValueNumber() > submission.getReferenceRangeHigh()) flag = "HIGH";
+                        else flag = "NORMAL";
+                        result.setReferenceFlags("{\"flag\":\"" + flag + "\"}");
+                    }
+                }
+                case "MULTIPLE_NUMERIC" -> {
+                    result.setResultData(submission.getPanelResultsJson());
+                    // Count abnormal from JSON (count entries with flag != NORMAL)
+                    String json = submission.getPanelResultsJson() != null ? submission.getPanelResultsJson() : "";
+                    long abnormal = countOccurrences(json, "HIGH") + countOccurrences(json, "LOW");
+                    result.setValueText(item.getTestName() + ": " + abnormal + " abnormal value" + (abnormal == 1 ? "" : "s"));
+                }
+                case "POSITIVE_NEGATIVE" -> {
+                    result.setValueText(submission.getResultValue());
+                    String posJson = String.format("{\"resultValue\":\"%s\",\"ctValue\":%s,\"comments\":\"%s\"}",
+                            nvl(submission.getResultValue()),
+                            submission.getCtValue() != null ? submission.getCtValue() : "null",
+                            nvl(submission.getComments()));
+                    result.setResultData(posJson);
+                }
+                case "SENSITIVITY_TABLE" -> {
+                    result.setValueText(submission.getOrganism() != null ? submission.getOrganism() : "No Growth");
+                    String sensJson = String.format("{\"organism\":\"%s\",\"colonyCount\":%s,\"sensitivity\":%s,\"interpretation\":\"%s\"}",
+                            nvl(submission.getOrganism()),
+                            submission.getColonyCount() != null ? submission.getColonyCount() : "null",
+                            submission.getSensitivityJson() != null ? submission.getSensitivityJson() : "[]",
+                            nvl(submission.getInterpretation()));
+                    result.setResultData(sensJson);
+                }
+                case "TEXT", "TEXT_REPORT" -> {
+                    result.setValueText(submission.getValueText());
+                }
+                case "STRUCTURED_TEXT" -> {
+                    result.setResultData(submission.getStructuredFindingsJson());
+                    result.setValueText(submission.getValueText() != null ? submission.getValueText() : item.getTestName() + ": structured findings recorded");
+                }
+                case "FILE" -> {
+                    result.setValueText(submission.getDiagnosisSummary());
+                    String fileJson = String.format("{\"diagnosisSummary\":\"%s\"}", nvl(submission.getDiagnosisSummary()));
+                    result.setResultData(fileJson);
+                }
+                default -> {
+                    result.setValueText(submission.getValueText());
+                }
+            }
         }
 
+        // Handle file upload (applies to FILE type and optionally others)
         if (file != null && !file.isEmpty()) {
             try {
                 String fileName = UUID.randomUUID().toString() + "_" + file.getOriginalFilename();
@@ -272,17 +336,56 @@ public class LabPortalService {
             request.setStatus(STATUS_COMPLETED);
             requestRepository.save(request);
 
+            // Build full_report_data JSON from all results in this request
+            StringBuilder reportJson = new StringBuilder("[");
+            for (int i = 0; i < request.getItems().size(); i++) {
+                DoctorLabRequestItem ri = request.getItems().get(i);
+                LabResult lr = resultRepository.findByRequestItem(ri).orElse(null);
+                if (i > 0) reportJson.append(",");
+                reportJson.append(String.format(
+                    "{\"testName\":\"%s\",\"testCode\":\"%s\",\"resultType\":\"%s\",\"valueText\":\"%s\",\"resultData\":%s,\"submittedAt\":\"%s\",\"submittedBy\":\"%s\"}",
+                    nvl(ri.getTestName()), nvl(ri.getTestCode()), nvl(ri.getResultType()),
+                    lr != null ? nvl(lr.getValueText()) : "",
+                    lr != null && lr.getResultData() != null ? lr.getResultData() : "null",
+                    lr != null && lr.getSubmittedAt() != null ? lr.getSubmittedAt().toString() : "",
+                    lr != null ? nvl(lr.getSubmittedBy()) : ""
+                ));
+            }
+            reportJson.append("]");
+
             LabReport report = LabReport.builder()
                     .requestId(request.getId())
-                    .patientId(request.getPatientCode())
-                    .doctorId(0L) // Simplified for now since Doctor ID in Dev is Code (String)
+                    .patientCode(request.getPatientCode())
+                    .doctorCode(request.getDoctorCode())
                     .generatedAt(LocalDateTime.now())
                     .reportSummary("Lab results for " + request.getPatientName() + " — " + request.getItems().size() + " tests completed")
+                    .fullReportData(reportJson.toString())
                     .status("GENERATED")
                     .build();
 
             reportRepository.save(report);
         }
+    }
+
+    /** Get the result entry template for a specific test item */
+    public LabResultTemplateDto getResultTemplate(Long itemId) {
+        DoctorLabRequestItem item = itemRepository.findById(itemId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Test not found"));
+        return templateService.getTemplate(itemId, item.getTestCode(), item.getTestName());
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────────
+
+    private String nvl(String s) {
+        return s != null ? s.replace("\"", "'") : "";
+    }
+
+    private long countOccurrences(String text, String word) {
+        if (text == null || text.isEmpty()) return 0;
+        long count = 0;
+        int idx = 0;
+        while ((idx = text.indexOf(word, idx)) != -1) { count++; idx += word.length(); }
+        return count;
     }
 
     public LabReport getReport(Long requestId) {
@@ -367,13 +470,83 @@ public class LabPortalService {
         return String.format("LAB-%s-%d-%d", code, ts, rand);
     }
 
+    @Transactional
+    public LabTechnicianDto updateCurrentlyLoggedInTechnicianProfile(LabTechnicianDto dto) {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        LabTechnician labTech = labTechnicianRepository.findByLabTechId(username)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Technician profile not found"));
+        
+        // Update only the fields specified by the user requirements: phone and profile pic
+        if (dto.getPhone() != null) {
+            labTech.setPhone(dto.getPhone());
+        }
+        if (dto.getProfilePic() != null) {
+            labTech.setProfilePic(dto.getProfilePic());
+        }
+        
+        LabTechnician saved = labTechnicianRepository.save(labTech);
+        return resolveProfileDto(saved);
+    }
+
+    public List<LabAvailabilityDto> getTestsForAvailability() {
+        LabTechnicianDto profile = getCurrentlyLoggedInTechnicianProfile();
+        String assignedLab = profile.getAssignedLab(); // e.g. "Hematology Lab"
+
+        // Find the section that matches the assigned lab title
+        AdminServiceLabNursePricingSection section = sectionRepository.findBySectionTitleIgnoreCase(assignedLab)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No pricing section found for " + assignedLab));
+
+        return pricingRepository.findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(section.getSectionKey())
+                .stream()
+                .map(test -> LabAvailabilityDto.builder()
+                        .id(test.getId())
+                        .testCode(test.getTestCode())
+                        .testName(test.getItemName())
+                        .status(test.getStatus())
+                        .build())
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public LabAvailabilityDto toggleTestStatus(Long id) {
+        AdminServiceLabPricing test = pricingRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Test not found"));
+
+        // Security check: Ensure the technician is assigned to this lab
+        LabTechnicianDto profile = getCurrentlyLoggedInTechnicianProfile();
+        if (!test.getSection().getSectionTitle().equalsIgnoreCase(profile.getAssignedLab())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not authorized to manage tests for " + test.getSection().getSectionTitle());
+        }
+
+        String newStatus = "Active".equalsIgnoreCase(test.getStatus()) ? "Inactive" : "Active";
+        test.setStatus(newStatus);
+        AdminServiceLabPricing saved = pricingRepository.save(test);
+
+        return LabAvailabilityDto.builder()
+                .id(saved.getId())
+                .testCode(saved.getTestCode())
+                .testName(saved.getItemName())
+                .status(saved.getStatus())
+                .build();
+    }
+
     private LabTechnicianDto resolveProfileDto(LabTechnician labTech) {
         LabTechnicianDto dto = new LabTechnicianDto();
         dto.setId(labTech.getId());
         dto.setName(labTech.getName());
         dto.setLabTechId(labTech.getLabTechId());
+        dto.setNic(labTech.getNic());
+        dto.setDob(labTech.getDob());
+        dto.setPhoneCode(labTech.getPhoneCode());
+        dto.setPhone(labTech.getPhone());
+        dto.setEmail(labTech.getEmail());
+        dto.setFullName(labTech.getName());
+        dto.setPhoneNumber(labTech.getPhone());
+        dto.setEmailAddress(labTech.getEmail());
         dto.setAssignedLab(labTech.getAssignedLab());
         dto.setProfilePic(labTech.getProfilePic());
+        dto.setNicImage(labTech.getNicImage());
+        dto.setStatus(labTech.getStatus());
         return dto;
     }
 }

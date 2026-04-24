@@ -12,10 +12,12 @@ import {
   Clock,
   Activity,
   UserCheck,
-  Tag
+  Tag,
+  Printer
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
+import '../styles/LabPrint.css';
 import { getTestDetails, collectSample, sendToMachine } from '../services/labService';
 
 function TestDetails() {
@@ -194,7 +196,22 @@ function TestDetails() {
                     </div>
                     <div className="text-right">
                       <p className="text-[10px] text-gray-400 font-bold uppercase">Barcode</p>
-                      <p className="text-sm font-bold text-[#2aa7ff] font-mono">{test.barcode || 'PENDING'}</p>
+                      <div className="flex items-center justify-end gap-2">
+                        <p className="text-sm font-bold text-[#2aa7ff] font-mono tracking-wider">{test.barcode || 'PENDING'}</p>
+                        {test.barcode && (
+                          <button 
+                            onClick={() => {
+                              document.body.classList.add('lab-print-active');
+                              window.print();
+                              document.body.classList.remove('lab-print-active');
+                            }}
+                            className="p-1.5 bg-blue-50 text-[#2aa7ff] rounded-lg hover:bg-[#2aa7ff] hover:text-white transition-all shadow-sm active:scale-95"
+                            title="Re-print Barcode Label"
+                          >
+                            <Printer size={14} />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -268,6 +285,25 @@ function TestDetails() {
           </div>
         </div>
       </div>
+
+      {/* Hidden Printable Barcode Label */}
+      {test && (
+        <div className="hidden lab-barcode-printable">
+          <div className="bg-white p-6 rounded-2xl border border-gray-100 flex flex-col items-center">
+            <div className="flex justify-between w-full text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-4">
+              <span>Patient: {test.patientName}</span>
+              <span>ID: {test.patientId}</span>
+            </div>
+            
+            <div className="bg-white px-6 py-4 rounded-xl border-2 border-dashed border-gray-200 w-full mb-4">
+              <p className="text-[10px] font-bold text-gray-400 uppercase text-center mb-2">Unique Barcode ID</p>
+              <p className="text-2xl font-black text-[#2aa7ff] font-mono tracking-[0.2em] text-center">{test.barcode}</p>
+            </div>
+            
+            <p className="text-[11px] font-bold text-gray-600 uppercase italic">Test: {test.testName}</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

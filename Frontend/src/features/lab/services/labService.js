@@ -20,6 +20,11 @@ export const getLabProfile = async () => {
     return response.data;
 };
 
+export const updateLabProfile = async (profileData) => {
+    const response = await axios.put(`${API_BASE}/profile`, profileData, { headers: getAuthHeaders() });
+    return response.data;
+};
+
 export const getLabRequests = async (status = null) => {
     const response = await axios.get(`${API_BASE}/requests`, { 
         params: { status },
@@ -90,5 +95,20 @@ export const getTestDetails = async (id) => {
 
 export const getLabReport = async (requestId) => {
     const response = await axios.get(`${API_BASE}/reports/${requestId}`, { headers: getAuthHeaders() });
+    return response.data;
+};
+
+export const getAvailability = async () => {
+    const response = await axios.get(`${API_BASE}/availability`, { headers: getAuthHeaders() });
+    return response.data;
+};
+
+export const toggleAvailability = async (id) => {
+    const response = await axios.patch(`${API_BASE}/availability/${id}/toggle`, null, { headers: getAuthHeaders() });
+    return response.data;
+};
+
+export const getResultTemplate = async (itemId) => {
+    const response = await axios.get(`${API_BASE}/requests/${itemId}/result-template`, { headers: getAuthHeaders() });
     return response.data;
 };

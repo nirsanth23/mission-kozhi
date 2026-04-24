@@ -146,9 +146,16 @@ const Appointments = () => {
         <h1 className="text-[24px] font-bold text-gray-900 tracking-tight">
           Appointments
         </h1>
-        <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-xl shadow-sm border border-gray-100">
-          <CalendarIcon size={18} className="text-[#4DA3D4]" />
-          <span className="text-[13px] font-bold text-gray-700">{todayLabel}</span>
+        <div className="flex items-center gap-4">
+          <button 
+            onClick={() => navigate('/doctor/surgeries')}
+            className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white px-6 py-2 rounded-lg font-bold text-[13px] transition-colors shadow-sm outline-none">
+            View Surgery Schedule
+          </button>
+          <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-xl shadow-sm border border-gray-100">
+            <CalendarIcon size={18} className="text-[#4DA3D4]" />
+            <span className="text-[13px] font-bold text-gray-700">{todayLabel}</span>
+          </div>
         </div>
       </div>
 

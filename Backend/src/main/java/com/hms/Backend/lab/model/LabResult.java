@@ -33,6 +33,12 @@ public class LabResult {
     @Column(name = "file_url", length = 500)
     private String fileUrl;
 
+    @Column(name = "result_data", columnDefinition = "TEXT")
+    private String resultData;
+
+    @Column(name = "reference_flags", columnDefinition = "TEXT")
+    private String referenceFlags;
+
     @Column(name = "submitted_at", nullable = false)
     private LocalDateTime submittedAt;
 

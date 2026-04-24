@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronDown, Calendar } from "lucide-react";
 
@@ -22,6 +22,49 @@ export default function NewInpatient() {
     dischargeDate: "",
     diagnosis: "",
   });
+
+  const [wards, setWards] = useState([]);
+  const [beds, setBeds] = useState([]);
+  const [loadingWards, setLoadingWards] = useState(true);
+
+  useEffect(() => {
+    const fetchWards = async () => {
+      try {
+        const response = await fetch("/api/admin/wards");
+        if (response.ok) {
+          const data = await response.json();
+          setWards(data);
+        }
+      } catch (err) {
+        console.error("Failed to fetch wards:", err);
+      } finally {
+        setLoadingWards(false);
+      }
+    };
+    fetchWards();
+  }, []);
+
+  useEffect(() => {
+    const fetchBeds = async () => {
+      if (!form.ward) {
+        setBeds([]);
+        return;
+      }
+      try {
+        // Fetch all beds and filter by wardUnit (which corresponds to ward name)
+        const response = await fetch("/api/admin/beds");
+        if (response.ok) {
+          const data = await response.json();
+          // Filter beds by ward unit and only show Available ones
+          const filteredBeds = data.filter(bed => bed.wardUnit === form.ward && bed.status === "Available");
+          setBeds(filteredBeds);
+        }
+      } catch (err) {
+        console.error("Failed to fetch beds:", err);
+      }
+    };
+    fetchBeds();
+  }, [form.ward]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -158,11 +201,13 @@ export default function NewInpatient() {
                     className="no-native-select w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 pr-10 outline-none focus:ring-2 focus:ring-blue-200"
                   >
                     <option value="" disabled hidden>
-                      Select ward
+                      {loadingWards ? "Loading wards..." : "Select ward"}
                     </option>
-                    <option value="01">01</option>
-                    <option value="02">02</option>
-                    <option value="03">03</option>
+                    {wards.map((w) => (
+                      <option key={w.id} value={w.name}>
+                        {w.name}
+                      </option>
+                    ))}
                   </select>
 
                   <ChevronDown
@@ -186,11 +231,13 @@ export default function NewInpatient() {
                     className="no-native-select w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 pr-10 outline-none focus:ring-2 focus:ring-blue-200"
                   >
                     <option value="" disabled hidden>
-                      Select room
+                      {!form.ward ? "Select ward first" : "Select room/bed"}
                     </option>
-                    <option value="11">11</option>
-                    <option value="12">12</option>
-                    <option value="23">23</option>
+                    {beds.map((b) => (
+                      <option key={b.id} value={String(b.bedNumber)}>
+                        Bed {b.bedNumber}
+                      </option>
+                    ))}
                   </select>
 
                   <ChevronDown

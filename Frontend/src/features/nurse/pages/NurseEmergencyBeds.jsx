@@ -83,13 +83,13 @@ export default function NurseEmergencyBeds() {
   }
 
   return (
-    <NurseLayout title="Emergency Beds">
+    <NurseLayout title="Emergency Rooms">
 
       {/* Compact Summary Row */}
       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 mb-6">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
-            { label: "Total Beds", value: summary.total, filter: "all", color: "text-labBlue", bg: "bg-blue-50" },
+            { label: "Total Rooms", value: summary.total, filter: "all", color: "text-labBlue", bg: "bg-blue-50" },
             { label: "Available", value: summary.available, filter: "available", color: "text-[#2EB67D]", bg: "bg-green-50" },
             { label: "Occupied", value: summary.occupied, filter: "occupied", color: "text-[#D73F3F]", bg: "bg-red-50" },
             { label: "Reserved", value: summary.reserved, filter: "reserved", color: "text-[#2D6CDF]", bg: "bg-blue-50" },
@@ -118,10 +118,10 @@ export default function NurseEmergencyBeds() {
       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden flex flex-col h-[calc(100vh-300px)]">
         <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
           <div className="font-[Poppins] font-semibold text-[16px] text-gray-800">
-            {activeFilter === "all" ? "All Emergency Beds" : `Filtered: ${activeFilter}`}
+            {activeFilter === "all" ? "All Emergency Rooms" : `Filtered: ${activeFilter}`}
           </div>
           <span className="text-xs text-gray-400 font-medium bg-gray-100 px-3 py-1 rounded-full">
-            {filteredBeds.length} beds
+            {filteredBeds.length} rooms
           </span>
         </div>
 
@@ -148,7 +148,7 @@ export default function NurseEmergencyBeds() {
       {/* Action Modal */}
       <Modal
         open={!!selectedBed}
-        title={`Bed — ${selectedBed?.bedId}`}
+        title={`Room — ${selectedBed?.bedId}`}
         onClose={() => setSelectedBed(null)}
       >
         {selectedBed && (

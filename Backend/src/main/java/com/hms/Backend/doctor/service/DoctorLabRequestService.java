@@ -8,6 +8,7 @@ import com.hms.Backend.doctor.dto.LabRequestResponseDto;
 import com.hms.Backend.doctor.model.DoctorLabRequest;
 import com.hms.Backend.doctor.model.DoctorLabRequestItem;
 import com.hms.Backend.doctor.model.DoctorLabTest;
+import com.hms.Backend.doctor.model.PatientVisit;
 import com.hms.Backend.doctor.repository.DoctorLabRequestItemRepository;
 import com.hms.Backend.doctor.repository.DoctorLabRequestRepository;
 import com.hms.Backend.doctor.repository.DoctorLabTestRepository;
@@ -35,6 +36,7 @@ public class DoctorLabRequestService {
     private final DoctorLabTestRepository testRepository;
     private final UserRepository userRepository;
     private final PatientRegistrationRepository patientRepository;
+    private final PatientVisitService patientVisitService;
 
     @Transactional
     public LabRequestResponseDto createLabRequest(DoctorLabRequestCreateRequestDto dto) {
@@ -60,6 +62,17 @@ public class DoctorLabRequestService {
         items.forEach(item -> item.setRequest(request));
 
         DoctorLabRequest savedRequest = requestRepository.save(request);
+        
+        // Create a patient visit record for this lab request
+        PatientVisit visit = patientVisitService.createVisit(
+            dto.getPatientCode(),
+            dto.getDoctorCode(),
+            "lab_request",
+            null
+        );
+        savedRequest.setVisitId(visit.getVisitId());
+        requestRepository.save(savedRequest);
+        
         return toDto(savedRequest);
     }
 

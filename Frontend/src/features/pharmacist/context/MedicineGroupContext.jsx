@@ -5,7 +5,8 @@ const MedicineGroupContext = createContext(null);
 // Use Vite environment variable if provided; otherwise rely on localhost fallbacks.
 const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_BASE_URL)
   ? import.meta.env.VITE_API_BASE_URL
-  : '';
+  : 'http://localhost:8081';
+const GROUPS_API_URL = `${API_BASE.replace(/\/$/, '')}/medicine-groups`;
 
 const API_BASE_CANDIDATES = [
   API_BASE,

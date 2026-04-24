@@ -84,7 +84,7 @@ export default function NurseBedWard() {
   }
 
   return (
-    <NurseLayout title="Bed & Ward Management">
+    <NurseLayout title="Room & Ward Management">
       {/* Filters */}
       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 mb-6">
         <div className="flex flex-wrap items-end gap-6">
@@ -129,9 +129,9 @@ export default function NurseBedWard() {
           <div className="w-max min-w-full">
             {/* TABLE HEADER */}
             <div className="sticky top-0 z-20 bg-[#F1F1F1] px-6 py-4 grid grid-cols-[120px_100px_80px_120px_180px_180px_150px_100px] gap-4 text-[#000000] font-[Poppins] text-[16px] font-medium items-center border-b border-gray-200 shadow-sm">
-              <div>Bed ID</div>
+              <div>Room ID</div>
               <div>Ward</div>
-              <div>Bed</div>
+              <div>Room</div>
               <div className="text-center">Status</div>
               <div>Patient</div>
               <div>Doctor</div>
@@ -179,7 +179,7 @@ export default function NurseBedWard() {
       {/* Bed Detail Modal */}
       <Modal
         open={open}
-        title={selected ? `Bed Details — ${selected.bedId}` : "Bed Details"}
+        title={selected ? `Room Details — ${selected.bedId}` : "Room Details"}
         onClose={() => setOpen(false)}
       >
         {!selected ? null : (
