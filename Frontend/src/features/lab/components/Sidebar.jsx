@@ -53,7 +53,7 @@ const Sidebar = () => {
   ];
 
   return (
-    <aside className="relative h-screen w-72 bg-[#F9F9F9] shadow-xl flex flex-col overflow-y-auto">
+    <aside className="relative h-screen w-72 bg-[#F9F9F9] shadow-xl flex flex-col overflow-y-auto no-print">
       {/* Profile Section */}
       <div 
         className="p-4 cursor-pointer hover:bg-gray-100/50 transition-colors group"

@@ -9,6 +9,7 @@ import UploadReport from "./pages/UploadReport";
 import TestDetails from "./pages/TestDetails";
 import LabSettings from "./pages/LabSettings";
 import LabAvailability from "./pages/LabAvailability";
+import LabInventory from "./pages/LabInventory";
 
 // Small local auth guard for the lab feature routes (frontend-only)
 function RequireAuth({ children }) {
@@ -78,12 +79,11 @@ export default function LabRoutes() {
 				}
 			/>
 
-			{/* placeholder inventory route (keeps parity with Sidebar) */}
 			<Route
 				path="/lab/inventory"
 				element={
 					<RequireAuth>
-						<div className="p-6">Inventory page coming soon</div>
+						<LabInventory />
 					</RequireAuth>
 				}
 			/>
