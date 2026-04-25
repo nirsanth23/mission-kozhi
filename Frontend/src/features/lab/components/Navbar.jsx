@@ -15,7 +15,7 @@ const Navbar = () => {
   };
 
   return (
-    <nav className="border-b border-gray-200 bg-[#F9F9F9] px-6 py-2">
+    <nav className="border-b border-gray-200 bg-[#F9F9F9] px-6 py-2 no-print">
       <div className="flex items-center justify-between">
         {/* Logo Section */}
         <div className="flex items-center gap-2">

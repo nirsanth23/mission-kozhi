@@ -15,6 +15,7 @@ import com.hms.Backend.receptionist.repository.PatientRegistrationRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.core.type.TypeReference;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -24,6 +25,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -33,6 +35,7 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class LabPortalService {
 
     private final DoctorLabRequestItemRepository itemRepository;
@@ -49,6 +52,8 @@ public class LabPortalService {
     private final DoctorRepository doctorRepository;
     private final AdminServiceLabPricingRepository pricingRepository;
     private final AdminServiceLabNursePricingSectionRepository sectionRepository;
+    private final LabInventoryService labInventoryService;
+    private final LabTestBillingRepository billingRepository;
     private final ObjectMapper objectMapper;
 
     @Value("${app.upload.dir:uploads/lab}")
@@ -253,7 +258,7 @@ public class LabPortalService {
                     result.setResultData(objectMapper.writeValueAsString(complexData));
                 }
             } catch (Exception e) {
-                System.err.println("CRITICAL: Failed to serialize microbiology result data: " + e.getMessage());
+                log.error("CRITICAL: Failed to serialize microbiology result data: {}", e.getMessage());
             }
         }
 
@@ -274,6 +279,45 @@ public class LabPortalService {
         item.setStatus(STATUS_COMPLETED);
         item.setCompletedAt(LocalDateTime.now());
         itemRepository.save(item);
+
+        try {
+            labInventoryService.autoDeductForCompletedTest(
+                item.getTestCode(),
+                item.getId(),
+                username
+            );
+        } catch (Exception e) {
+            log.warn("Inventory auto-deduction failed for item {}: {}", item.getId(), e.getMessage());
+        }
+
+        // --- NEW LAB BILLING LOGIC ---
+        try {
+            BigDecimal testAmount = BigDecimal.ZERO;
+            Optional<AdminServiceLabPricing> pricingOpt = pricingRepository.findByTestCodeIgnoreCase(item.getTestCode());
+            if (pricingOpt.isPresent()) {
+                testAmount = pricingOpt.get().getCharge();
+            }
+
+            LabTestBilling billing = LabTestBilling.builder()
+                    .patientCode(item.getRequest().getPatientCode())
+                    .patientName(item.getRequest().getPatientName())
+                    .doctorName(item.getRequest().getDoctorName())
+                    .testCode(item.getTestCode())
+                    .testName(item.getTestName())
+                    .labCategory(getCurrentlyLoggedInTechnicianProfile().getAssignedLab())
+                    .technicianName(getCurrentlyLoggedInTechnicianProfile().getFullName())
+                    .amount(testAmount)
+                    .status("PENDING")
+                    .billingDate(LocalDateTime.now())
+                    .requestId(item.getId())
+                    .build();
+
+            billingRepository.save(billing);
+            log.info("Lab billing record created for patient {} - test {} ({})", 
+                item.getRequest().getPatientName(), item.getTestName(), item.getTestCode());
+        } catch (Exception e) {
+            log.error("Failed to create lab billing record for item {}: {}", item.getId(), e.getMessage());
+        }
 
         String testCategory = "General";
         Optional<DoctorLabTest> testOpt = testRepository.findByTestCodeIgnoreCase(item.getTestCode());
@@ -520,7 +564,7 @@ public class LabPortalService {
                 dto.setDoctorProfilePic(doc.getProfilePic());
                 dto.setDoctorSpecialization(doc.getSpecialization());
             }, () -> {
-                System.out.println("DEBUG: Doctor not found for code: " + docCode);
+                log.debug("Doctor not found for code: {}", docCode);
             });
         }
 
@@ -586,21 +630,37 @@ public class LabPortalService {
     }
 
     public List<LabAvailabilityDto> getTestsForAvailability() {
-        LabTechnicianDto profile = getCurrentlyLoggedInTechnicianProfile();
-        String assignedLab = profile.getAssignedLab(); // e.g. "Hematology Lab"
+        String assignedLab = getCurrentlyLoggedInTechnicianProfile().getAssignedLab();
+        LabCategory category = normalizeLabCategory(assignedLab);
 
-        // Find the section that matches the assigned lab title
-        AdminServiceLabNursePricingSection section = sectionRepository.findBySectionTitleIgnoreCase(assignedLab)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "No pricing section found for " + assignedLab));
+        try {
+            // Primary source: Pricing Catalog
+            Optional<AdminServiceLabNursePricingSection> sectionOpt = sectionRepository.findBySectionTitleIgnoreCase(assignedLab);
+            if (sectionOpt.isPresent()) {
+                List<AdminServiceLabPricing> pricingTests = pricingRepository.findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(sectionOpt.get().getSectionKey());
+                if (!pricingTests.isEmpty()) {
+                    return pricingTests.stream()
+                            .map(test -> LabAvailabilityDto.builder()
+                                    .id(test.getId())
+                                    .testCode(test.getTestCode())
+                                    .testName(test.getItemName())
+                                    .status(test.getStatus())
+                                    .build())
+                            .collect(Collectors.toList());
+                }
+            }
+        } catch (Exception e) {
+            log.error("Error fetching pricing section for {}: {}", assignedLab, e.getMessage());
+        }
 
-        return pricingRepository.findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(section.getSectionKey())
-                .stream()
-                .map(test -> LabAvailabilityDto.builder()
-                        .id(test.getId())
-                        .testCode(test.getTestCode())
-                        .testName(test.getItemName())
-                        .status(test.getStatus())
+        // Fallback: Master Lab Tests
+        log.info("Using master lab tests fallback for {}", assignedLab);
+        return testRepository.findByActiveTrueAndLabCategoryOrderByTestCodeAsc(category).stream()
+                .map(t -> LabAvailabilityDto.builder()
+                        .id(t.getId())
+                        .testCode(t.getTestCode())
+                        .testName(t.getTestName())
+                        .status("Active")
                         .build())
                 .collect(Collectors.toList());
     }
