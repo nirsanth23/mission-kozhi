@@ -9,6 +9,7 @@ import {
   Settings,
   ChevronDown,
   AlertCircle,
+  Activity,
 } from "lucide-react";
 import { NavLink } from "react-router-dom";
 
@@ -24,6 +25,7 @@ const Sidebar = () => {
     { icon: Calendar, label: "Appointments", path: "/receptionist/appointments" },
     { icon: Stethoscope, label: "Doctors schedule", path: "/receptionist/doctors-schedule" },
     { icon: Users, label: "Inpatient", path: "/receptionist/inpatient" },
+    { icon: Activity, label: "Physiotherapy", path: "/receptionist/physiotherapy" },
     { icon: CreditCard, label: "Payments", path: "/payments", hasDropdown: true },
     { icon: AlertCircle, label: "Accident & Emergency", path: "/receptionist/emergency" },
     { icon: Settings, label: "Settings", path: "/receptionist/settings" },

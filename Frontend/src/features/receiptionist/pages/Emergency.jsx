@@ -332,7 +332,7 @@ const Emergency = () => {
 
             <div className="p-6">
               <div className="flex items-center justify-between mb-4">
-                <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">
+                <h4 className="text-xs font-bold text-gray-600 uppercase tracking-wider">
                   {editingCase ? "Edit Case Details" : "New Registration"}
                 </h4>
                 {editingCase && (
@@ -351,7 +351,7 @@ const Emergency = () => {
               </div>
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">
+                  <label className="block text-[11px] font-bold text-gray-600 uppercase tracking-wider mb-1.5">
                     Patient Name <span className="text-red-500 ml-0.5">*</span>
                   </label>
                   <input
@@ -365,7 +365,7 @@ const Emergency = () => {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">
+                    <label className="block text-[11px] font-bold text-gray-600 uppercase tracking-wider mb-1.5">
                       Age <span className="text-red-500 ml-0.5">*</span>
                     </label>
                     <input
@@ -378,7 +378,7 @@ const Emergency = () => {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">
+                    <label className="block text-[11px] font-bold text-gray-600 uppercase tracking-wider mb-1.5">
                       Gender <span className="text-red-500 ml-0.5">*</span>
                     </label>
                     <select
@@ -399,7 +399,7 @@ const Emergency = () => {
                   <>
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">
+                        <label className="block text-[11px] font-bold text-gray-600 uppercase tracking-wider mb-1.5">
                           Condition <span className="text-red-500 ml-0.5">*</span>
                         </label>
                         <select
@@ -416,7 +416,7 @@ const Emergency = () => {
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">
+                        <label className="block text-[11px] font-bold text-gray-600 uppercase tracking-wider mb-1.5">
                           Type <span className="text-red-500 ml-0.5">*</span>
                         </label>
                         <select
@@ -434,7 +434,7 @@ const Emergency = () => {
                       </div>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">
+                      <label className="block text-[11px] font-bold text-gray-600 uppercase tracking-wider mb-1.5">
                         Contact Number <span className="text-red-500 ml-0.5">*</span>
                       </label>
                       <div className="relative">
@@ -459,7 +459,7 @@ const Emergency = () => {
                 )}
 
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">
+                  <label className="block text-[11px] font-bold text-gray-600 uppercase tracking-wider mb-1.5">
                     Brief Notes <span className="text-red-500 ml-0.5">*</span>
                   </label>
                   <textarea
@@ -539,11 +539,11 @@ const Emergency = () => {
                   <table className="w-full text-left border-collapse">
                     <thead className="sticky top-0 bg-white z-10 border-b border-gray-100">
                       <tr className="bg-gray-50/50">
-                        <th className="px-6 py-4 text-[11px] font-bold text-gray-400 uppercase tracking-wider">Case Info</th>
-                        <th className="px-6 py-4 text-[11px] font-bold text-gray-400 uppercase tracking-wider">Condition</th>
-                        <th className="px-6 py-4 text-[11px] font-bold text-gray-400 uppercase tracking-wider">Date & Time</th>
-                        <th className="px-6 py-4 text-[11px] font-bold text-gray-400 uppercase tracking-wider">Status</th>
-                        <th className="px-6 py-4 text-[11px] font-bold text-gray-400 uppercase tracking-wider text-center">Actions</th>
+                        <th className="px-6 py-4 text-[11px] font-bold text-gray-600 uppercase tracking-wider">Case Info</th>
+                        <th className="px-6 py-4 text-[11px] font-bold text-gray-600 uppercase tracking-wider">Condition</th>
+                        <th className="px-6 py-4 text-[11px] font-bold text-gray-600 uppercase tracking-wider">Date & Time</th>
+                        <th className="px-6 py-4 text-[11px] font-bold text-gray-600 uppercase tracking-wider">Status</th>
+                        <th className="px-6 py-4 text-[11px] font-bold text-gray-600 uppercase tracking-wider text-center">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
@@ -642,7 +642,7 @@ const StatCard = ({ icon, label, value, color }) => {
           {icon}
         </div>
         <div>
-          <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">{label}</p>
+          <p className="text-[11px] font-bold text-gray-600 uppercase tracking-wider">{label}</p>
           <p className="text-2xl font-bold text-gray-900 mt-0.5">{value}</p>
         </div>
       </div>
