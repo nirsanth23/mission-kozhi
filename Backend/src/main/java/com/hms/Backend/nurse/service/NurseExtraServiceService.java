@@ -55,8 +55,10 @@ public class NurseExtraServiceService {
 
         NurseExtraService saved = serviceRepository.save(service);
 
-        // Recalculate billing for the patient
-        billingService.recalculateInpatientBilling(saved.getPatientId());
+        // Recalculate billing ONLY if it's an inpatient
+        if (saved.getPatientType() == null || "INPATIENT".equalsIgnoreCase(saved.getPatientType())) {
+            billingService.recalculateInpatientBilling(saved.getPatientId());
+        }
 
         return saved;
     }
@@ -64,8 +66,11 @@ public class NurseExtraServiceService {
     public void deleteService(Long id) {
         serviceRepository.findById(id).ifPresent(service -> {
             String patientId = service.getPatientId();
+            String type = service.getPatientType();
             serviceRepository.deleteById(id);
-            billingService.recalculateInpatientBilling(patientId);
+            if (type == null || "INPATIENT".equalsIgnoreCase(type)) {
+                billingService.recalculateInpatientBilling(patientId);
+            }
         });
     }
 }

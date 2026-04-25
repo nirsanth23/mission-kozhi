@@ -56,6 +56,16 @@ public class InpatientController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/{id}/discharge")
+    public ResponseEntity<Inpatient> dischargeInpatient(@PathVariable Long id) {
+        try {
+            Inpatient discharged = inpatientService.dischargeInpatient(id);
+            return ResponseEntity.ok(discharged);
+        } catch (RuntimeException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
     // Nursing charges breakdown for a specific inpatient
     @GetMapping("/{id}/nursing-charges")
     public ResponseEntity<Map<String, Object>> getNursingCharges(@PathVariable Long id) {

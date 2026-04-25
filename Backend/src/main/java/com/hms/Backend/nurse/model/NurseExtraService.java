@@ -15,6 +15,9 @@ public class NurseExtraService {
     private String patientId;
 
     @Column(nullable = false)
+    private String patientType = "INPATIENT"; // INPATIENT or OUTPATIENT
+
+    @Column(nullable = false)
     private String nurseId;
 
     private String patientName;
@@ -57,6 +60,9 @@ public class NurseExtraService {
 
     public String getPatientId() { return patientId; }
     public void setPatientId(String patientId) { this.patientId = patientId; }
+
+    public String getPatientType() { return patientType; }
+    public void setPatientType(String patientType) { this.patientType = patientType; }
 
     public String getNurseId() { return nurseId; }
     public void setNurseId(String nurseId) { this.nurseId = nurseId; }

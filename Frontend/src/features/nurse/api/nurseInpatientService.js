@@ -19,6 +19,16 @@ export const nurseInpatientService = {
     }
   },
 
+  getOutpatients: async () => {
+    try {
+      const response = await axios.get(`${API_BASE_URL}/api/patients/all`, { headers: getHeaders() });
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching outpatients:', error);
+      return [];
+    }
+  },
+
   // ─── VISITS ───
   getVisitsByPatient: async (patientId) => {
     try {

@@ -95,6 +95,22 @@ public class InpatientService {
         }
     }
 
+    @Transactional
+    public Inpatient dischargeInpatient(Long id) {
+        Inpatient existing = inpatientRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Inpatient not found with id: " + id));
+
+        System.out.println("INTEGRATION_LOG: Discharging Inpatient ID: " + id + ". Freeing Bed: Ward [" + existing.getWard() + "], Room [" + existing.getRoom() + "]");
+        
+        existing.setStatus("DISCHARGED");
+        existing.setDischargeDate(java.time.LocalDate.now().toString());
+        
+        // Free the bed
+        updateBedStatus(existing.getWard(), existing.getRoom(), "Available", null);
+        
+        return inpatientRepository.save(existing);
+    }
+
     /**
      * Updates the status of a bed in a ward robustly.
      */
