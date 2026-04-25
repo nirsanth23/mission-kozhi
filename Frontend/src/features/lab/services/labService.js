@@ -197,3 +197,9 @@ export const getItemHistory = (itemId) =>
   axios.get(
     `${API_BASE}/inventory/items/${itemId}/history`,
     { headers: getAuthHeaders() });
+export const generateInventoryPdf = async (data) => {
+    const response = await axios.post(`${API_BASE}/inventory/generate-pdf`, data, { 
+        headers: getAuthHeaders() 
+    });
+    return response.data;
+};

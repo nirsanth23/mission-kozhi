@@ -19,10 +19,13 @@ import {
   DollarSign,
   FileText,
   TrendingDown,
-  Beaker
+  TrendingUp,
+  Beaker,
+  Activity
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
+import { getSession } from '../../auth/services/authService';
 import { 
   getInventoryItems, 
   getInventoryAlerts, 
@@ -39,7 +42,8 @@ import {
   getLowStockReport,
   getExpiryReport,
   getItemHistory,
-  getAvailability
+  getAvailability,
+  generateInventoryPdf
 } from '../services/labService';
 
 const TabButton = ({ active, label, onClick }) => (
@@ -94,15 +98,21 @@ export default function LabInventory() {
   const [isAddStockModalOpen, setAddStockModalOpen] = useState(false);
   const [isWastageModalOpen, setWastageModalOpen] = useState(false);
   const [isHistoryModalOpen, setHistoryModalOpen] = useState(false);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [isEditItemModalOpen, setEditItemModalOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
   const [history, setHistory] = useState([]);
+  const [generatedPdfs, setGeneratedPdfs] = useState({
+    CONSUMPTION: null,
+    LOW_STOCK: null,
+    EXPIRY: null
+  });
 
   // Report States
   const [reportDates, setReportDates] = useState({ from: '', to: '' });
   const [consumptionReport, setConsumptionReport] = useState(null);
-  const [lowStockReport, setLowStockReport] = useState([]);
-  const [expiryReport, setExpiryReport] = useState([]);
+  const [lowStockReport, setLowStockReport] = useState(null);
+  const [expiryReport, setExpiryReport] = useState(null);
 
   // Reagent Config States
   const [reagentConfigs, setReagentConfigs] = useState([]);
@@ -128,6 +138,46 @@ export default function LabInventory() {
       console.error(err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGeneratePdf = async (type) => {
+    if (isGeneratingPdf) return;
+    
+    setIsGeneratingPdf(true);
+    try {
+      const sessionString = localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session');
+      const session = sessionString ? JSON.parse(sessionString) : null;
+      const technicianName = session?.fullName || session?.user?.fullName || 'Lab Technician';
+
+      let payload = {
+        reportType: type,
+        technicianName: technicianName,
+        labCategory: items[0]?.labCategory || 'GENERAL'
+      };
+
+      if (type === 'CONSUMPTION') {
+        payload.fromDate = reportDates.from;
+        payload.toDate = reportDates.to;
+        payload.consumptionItems = consumptionReport.items || [];
+      } else if (type === 'LOW_STOCK') {
+        payload.lowStockItems = lowStockReport;
+      } else if (type === 'EXPIRY') {
+        payload.expiryItems = expiryReport;
+      }
+
+      const response = await generateInventoryPdf(payload);
+      if (response.pdfUrl) {
+        const fileUrl = `/api/lab/inventory/reports/file/${response.pdfUrl.replace('/inventory-reports/', '')}`;
+        setGeneratedPdfs(prev => ({ ...prev, [type]: fileUrl }));
+      } else {
+        alert("Failed to generate report: No URL returned.");
+      }
+    } catch (err) {
+      console.error("PDF generation failed:", err);
+      alert("Failed to generate professional PDF report. Check console for details.");
+    } finally {
+      setIsGeneratingPdf(false);
     }
   };
 
@@ -326,22 +376,11 @@ export default function LabInventory() {
     );
   };
 
-  const printReport = () => {
-    window.print();
-  };
+
 
   return (
     <div className="flex flex-col h-screen bg-[#F8F9FB] font-['Poppins',sans-serif]">
       <style>{`
-        @media print {
-          .no-print { display: none !important; }
-          .print-only { display: block !important; }
-          body { background: white !important; }
-          .p-6 { padding: 0 !important; }
-          .max-w-7xl { max-width: 100% !important; width: 100% !important; }
-          table { width: 100% !important; border-collapse: collapse !important; }
-          th, td { border: 1px solid #eee !important; padding: 8px !important; text-align: left !important; }
-        }
         .print-only { display: none; }
         .form-input-custom {
           width: 100%;
@@ -361,14 +400,14 @@ export default function LabInventory() {
         }
       `}</style>
       
-      <Navbar className="no-print" />
+      <Navbar />
       <div className="flex flex-1 overflow-hidden">
-        <Sidebar className="no-print" />
+        <Sidebar />
         <div className="flex-1 overflow-auto">
           <div className="p-6 max-w-7xl mx-auto space-y-6">
             
             {/* Header & Tabs */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 no-print">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <h1 className="text-2xl font-black text-gray-900 tracking-tight">Lab Inventory</h1>
                 <p className="text-sm text-gray-500 font-medium">Manage reagents, supplies, and stock levels</p>
@@ -392,14 +431,14 @@ export default function LabInventory() {
             {activeTab === 'Stock Overview' && (
               <div className="space-y-6 animate-in fade-in duration-300">
                 {/* Stats Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 no-print">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                   <StatCard icon={Package} label="Total Items" value={stats.total} color="bg-blue-50 text-[#2aa7ff]" />
                   <StatCard icon={AlertTriangle} label="Low Stock" value={stats.low} color="bg-orange-50 text-orange-500" />
                   <StatCard icon={XCircle} label="Critical" value={stats.critical} color="bg-red-50 text-red-500" />
                   <StatCard icon={Clock} label="Expiring Soon" value={stats.expiring} color="bg-purple-50 text-purple-500" />
                 </div>
 
-                <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden no-print">
+                <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
                   <div className="p-6 border-b border-gray-50 flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="relative flex-1 max-w-md">
                       <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
@@ -585,7 +624,7 @@ export default function LabInventory() {
             {/* TAB CONTENT: REPORTS */}
             {activeTab === 'Reports' && (
               <div className="space-y-8 animate-in fade-in duration-300">
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 no-print">
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <ReportCard 
                   icon={TrendingDown} 
                   title="Consumption" 
@@ -640,9 +679,9 @@ export default function LabInventory() {
                         setExpiryReport([]);
                       } catch(e) { alert("Failed to fetch report"); }
                     }}
-                    className="w-full py-3 bg-white border border-gray-200 text-gray-700 rounded-xl text-sm font-black hover:bg-gray-50 transition-all mt-10"
+                    className="w-full py-3 bg-[#2aa7ff] border border-gray-200 text-white rounded-xl text-sm font-black hover:bg-blue-600 transition-all mt-10"
                   >
-                    Refresh Report
+                    Generate Report
                   </button>
                 </ReportCard>
 
@@ -658,12 +697,12 @@ export default function LabInventory() {
                         const res = await getExpiryReport();
                         setExpiryReport(res.data);
                         setConsumptionReport(null);
-                        setLowStockReport([]);
+                        setLowStockReport(null);
                       } catch(e) { alert("Failed to fetch report"); }
                     }}
-                    className="w-full py-3 bg-white border border-gray-200 text-gray-700 rounded-xl text-sm font-black hover:bg-gray-50 transition-all mt-10"
+                    className="w-full py-3 bg-[#2aa7ff] text-white rounded-xl text-sm font-black shadow-lg shadow-blue-100 hover:bg-blue-600 transition-all mt-10"
                   >
-                    Refresh & View
+                    Generate Report
                   </button>
                 </ReportCard>
               </div>
@@ -677,10 +716,45 @@ export default function LabInventory() {
                         <h3 className="text-xl font-black text-gray-900">Inventory Consumption Report</h3>
                         <p className="text-xs font-bold text-gray-400">Period: {reportDates.from} to {reportDates.to}</p>
                       </div>
-                      <button onClick={printReport} className="flex items-center gap-2 px-6 py-2.5 bg-black text-white rounded-xl text-sm font-black hover:bg-gray-800 transition-all no-print">
-                        <Printer size={18} /> Print Report
+                      <button 
+                        onClick={() => handleGeneratePdf('CONSUMPTION')}
+                        disabled={isGeneratingPdf}
+                        className="flex items-center gap-2 px-6 py-2 bg-gray-900 text-white rounded-xl text-xs font-black shadow-lg hover:bg-black transition-all active:scale-95 disabled:opacity-50"
+                      >
+                        {isGeneratingPdf ? <RefreshCw className="animate-spin" size={14} /> : <FileText size={14} />}
+                        {isGeneratingPdf ? "Generating..." : "Generate Professional PDF"}
                       </button>
                     </div>
+
+                    {generatedPdfs.CONSUMPTION && (
+                      <div className="mb-8 p-6 bg-blue-50/50 rounded-3xl border-2 border-dashed border-blue-100 animate-in zoom-in duration-300">
+                        <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+                          <div className="flex items-center gap-4">
+                            <div className="p-4 bg-white text-[#2aa7ff] rounded-2xl shadow-sm">
+                              <FileText size={32} />
+                            </div>
+                            <div>
+                              <h4 className="text-base font-black text-gray-900">Professional Consumption Report Ready</h4>
+                              <p className="text-xs font-bold text-gray-500">The high-quality A4 PDF with branding has been generated.</p>
+                            </div>
+                          </div>
+                          <div className="flex gap-3 w-full md:w-auto">
+                            <button
+                              onClick={() => window.open(generatedPdfs.CONSUMPTION, '_blank')}
+                              className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-[#2aa7ff] text-white px-8 py-3 rounded-xl font-black text-xs shadow-lg shadow-blue-100 hover:bg-blue-600 transition-all active:scale-95"
+                            >
+                              <Printer size={14} /> View & Print PDF
+                            </button>
+                            <button
+                              onClick={() => setGeneratedPdfs(prev => ({ ...prev, CONSUMPTION: null }))}
+                              className="p-3 bg-white text-gray-400 hover:text-gray-600 rounded-xl transition-all"
+                            >
+                              <X size={18} />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                     <div className="overflow-x-auto">
                       <table className="w-full">
                         <thead>
@@ -716,7 +790,7 @@ export default function LabInventory() {
                       </table>
                     </div>
                     {consumptionReport.debugInfo && (
-                      <div className="mt-4 p-4 bg-gray-50 rounded-2xl border border-dashed border-gray-200 no-print">
+                      <div className="mt-4 p-4 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
                         <p className="text-[10px] font-mono text-gray-400">
                           <strong>Diagnostic Info:</strong> {consumptionReport.debugInfo}
                         </p>
@@ -725,70 +799,174 @@ export default function LabInventory() {
                   </div>
                 )}
 
-                {lowStockReport && lowStockReport.length > 0 && (
+                {lowStockReport && (
                   <div className="bg-white p-8 rounded-[32px] border border-gray-100 shadow-sm animate-in fade-in slide-in-from-top-4 duration-500">
                     <div className="flex justify-between items-center mb-6">
                       <h3 className="text-xl font-black text-gray-900">Low Stock Summary</h3>
-                      <button onClick={printReport} className="flex items-center gap-2 px-6 py-2.5 bg-black text-white rounded-xl text-sm font-black hover:bg-gray-800 transition-all no-print">
-                        <Printer size={18} /> Print
+                      <button 
+                        onClick={() => handleGeneratePdf('LOW_STOCK')}
+                        disabled={isGeneratingPdf || lowStockReport.length === 0}
+                        className="flex items-center gap-2 px-6 py-2 bg-gray-900 text-white rounded-xl text-xs font-black shadow-lg hover:bg-black transition-all active:scale-95 disabled:opacity-50"
+                      >
+                        {isGeneratingPdf ? <RefreshCw className="animate-spin" size={14} /> : <FileText size={14} />}
+                        {isGeneratingPdf ? "Generating..." : "Generate Professional PDF"}
                       </button>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {lowStockReport.map(item => (
-                        <div key={item.id} className="p-4 rounded-2xl bg-orange-50 border border-orange-100 flex items-center justify-between">
-                          <div>
-                            <p className="text-sm font-black text-gray-900">{item.itemName}</p>
-                            <p className="text-[10px] font-bold text-orange-600 uppercase tracking-wider">Threshold: {item.minimumThreshold} {item.unit}</p>
+
+                    {lowStockReport.length > 0 ? (
+                      <>
+                        {generatedPdfs.LOW_STOCK && (
+                          <div className="mb-8 p-6 bg-blue-50/50 rounded-3xl border-2 border-dashed border-blue-100 animate-in zoom-in duration-300">
+                            <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+                              <div className="flex items-center gap-4">
+                                <div className="p-4 bg-white text-[#2aa7ff] rounded-2xl shadow-sm">
+                                  <AlertTriangle size={32} />
+                                </div>
+                                <div>
+                                  <h4 className="text-base font-black text-gray-900">Low Stock Summary Ready</h4>
+                                  <p className="text-xs font-bold text-gray-500">The professional PDF for stock reordering is ready.</p>
+                                </div>
+                              </div>
+                              <div className="flex gap-3 w-full md:w-auto">
+                                <button
+                                  onClick={() => window.open(generatedPdfs.LOW_STOCK, '_blank')}
+                                  className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-[#2aa7ff] text-white px-8 py-3 rounded-xl font-black text-xs shadow-lg shadow-blue-100 hover:bg-blue-600 transition-all active:scale-95"
+                                >
+                                  <Printer size={14} /> View & Print PDF
+                                </button>
+                                <button
+                                  onClick={() => setGeneratedPdfs(prev => ({ ...prev, LOW_STOCK: null }))}
+                                  className="p-3 bg-white text-gray-400 hover:text-gray-600 rounded-xl transition-all"
+                                >
+                                  <X size={18} />
+                                </button>
+                              </div>
+                            </div>
                           </div>
-                          <div className="text-right">
-                            <p className="text-lg font-black text-red-500">{item.currentQuantity}</p>
-                            <p className="text-[10px] font-black text-gray-400 uppercase">{item.unit}</p>
-                          </div>
+                        )}
+                        <div className="overflow-x-auto">
+                          <table className="w-full">
+                            <thead>
+                              <tr>
+                                <th className="py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Item Name</th>
+                                <th className="py-4 text-center text-[10px] font-black text-gray-400 uppercase tracking-widest">Threshold</th>
+                                <th className="py-4 text-right text-[10px] font-black text-gray-400 uppercase tracking-widest">Current Qty</th>
+                                <th className="py-4 text-right text-[10px] font-black text-gray-400 uppercase tracking-widest">Status</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-50">
+                              {lowStockReport.map((item, idx) => (
+                                <tr key={idx}>
+                                  <td className="py-4 text-sm font-bold text-gray-900">{item.itemName}</td>
+                                  <td className="py-4 text-center text-sm font-bold text-gray-500">{item.minimumThreshold} {item.unit}</td>
+                                  <td className="py-4 text-right text-sm font-black text-red-600">{item.currentQuantity} {item.unit}</td>
+                                  <td className="py-4 text-right">
+                                    <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase bg-red-100 text-red-600">Low Stock</span>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
                         </div>
-                      ))}
-                    </div>
+                      </>
+                    ) : (
+                      <div className="py-12 text-center">
+                        <div className="w-16 h-16 bg-green-50 text-green-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                          <CheckCircle2 size={32} />
+                        </div>
+                        <h4 className="text-lg font-black text-gray-900">Stock Levels Healthy</h4>
+                        <p className="text-sm text-gray-500 font-medium">No items are currently below their minimum threshold.</p>
+                      </div>
+                    )}
                   </div>
                 )}
 
-                {expiryReport && expiryReport.length > 0 && (
+                {expiryReport && (
                   <div className="bg-white p-8 rounded-[32px] border border-gray-100 shadow-sm animate-in fade-in slide-in-from-top-4 duration-500">
                     <div className="flex justify-between items-center mb-6">
                       <h3 className="text-xl font-black text-gray-900">Expiry Analysis Report</h3>
-                      <button onClick={printReport} className="flex items-center gap-2 px-6 py-2.5 bg-black text-white rounded-xl text-sm font-black hover:bg-gray-800 transition-all no-print">
-                        <Printer size={18} /> Print
+                      <button 
+                        onClick={() => handleGeneratePdf('EXPIRY')}
+                        disabled={isGeneratingPdf || expiryReport.length === 0}
+                        className="flex items-center gap-2 px-6 py-2 bg-gray-900 text-white rounded-xl text-xs font-black shadow-lg hover:bg-black transition-all active:scale-95 disabled:opacity-50"
+                      >
+                        {isGeneratingPdf ? <RefreshCw className="animate-spin" size={14} /> : <FileText size={14} />}
+                        {isGeneratingPdf ? "Generating..." : "Generate Professional PDF"}
                       </button>
                     </div>
-                    <div className="overflow-x-auto">
-                      <table className="w-full">
-                        <thead>
-                          <tr className="border-b border-gray-50">
-                            <th className="py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Item Name</th>
-                            <th className="py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Batch Number</th>
-                            <th className="py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Expiry Date</th>
-                            <th className="py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Days Remaining</th>
-                            <th className="py-4 text-right text-[10px] font-black text-gray-400 uppercase tracking-widest">Status</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-50">
-                          {expiryReport.map((item, idx) => {
-                            const days = Math.ceil((new Date(item.expiryDate) - new Date()) / (1000 * 60 * 60 * 24));
-                            return (
-                              <tr key={idx}>
-                                <td className="py-4 text-sm font-bold text-gray-900">{item.itemName}</td>
-                                <td className="py-4 text-sm font-bold text-gray-500">{item.batchNumber || 'N/A'}</td>
-                                <td className="py-4 text-sm font-bold text-gray-900">{new Date(item.expiryDate).toLocaleDateString()}</td>
-                                <td className={`py-4 text-sm font-black ${days <= 30 ? 'text-red-500' : 'text-orange-500'}`}>{days} days</td>
-                                <td className="py-4 text-right">
-                                  <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase ${days <= 0 ? 'bg-red-100 text-red-600' : 'bg-orange-100 text-orange-600'}`}>
-                                    {days <= 0 ? 'Expired' : 'Expiring Soon'}
-                                  </span>
-                                </td>
+
+                    {expiryReport.length > 0 ? (
+                      <>
+                        {generatedPdfs.EXPIRY && (
+                          <div className="mb-8 p-6 bg-blue-50/50 rounded-3xl border-2 border-dashed border-blue-100 animate-in zoom-in duration-300">
+                            <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+                              <div className="flex items-center gap-4">
+                                <div className="p-4 bg-white text-[#2aa7ff] rounded-2xl shadow-sm">
+                                  <Calendar size={32} />
+                                </div>
+                                <div>
+                                  <h4 className="text-base font-black text-gray-900">Expiry Analysis Ready</h4>
+                                  <p className="text-xs font-bold text-gray-500">The professional report for expiring items is ready.</p>
+                                </div>
+                              </div>
+                              <div className="flex gap-3 w-full md:w-auto">
+                                <button
+                                  onClick={() => window.open(generatedPdfs.EXPIRY, '_blank')}
+                                  className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-[#2aa7ff] text-white px-8 py-3 rounded-xl font-black text-xs shadow-lg shadow-blue-100 hover:bg-blue-600 transition-all active:scale-95"
+                                >
+                                  <Printer size={14} /> View & Print PDF
+                                </button>
+                                <button
+                                  onClick={() => setGeneratedPdfs(prev => ({ ...prev, EXPIRY: null }))}
+                                  className="p-3 bg-white text-gray-400 hover:text-gray-600 rounded-xl transition-all"
+                                >
+                                  <X size={18} />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                        <div className="overflow-x-auto">
+                          <table className="w-full">
+                            <thead>
+                              <tr className="border-b border-gray-50">
+                                <th className="py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Item Name</th>
+                                <th className="py-4 text-center text-[10px] font-black text-gray-400 uppercase tracking-widest">Batch Number</th>
+                                <th className="py-4 text-center text-[10px] font-black text-gray-400 uppercase tracking-widest">Expiry Date</th>
+                                <th className="py-4 text-center text-[10px] font-black text-gray-400 uppercase tracking-widest">Days Remaining</th>
+                                <th className="py-4 text-right text-[10px] font-black text-gray-400 uppercase tracking-widest">Status</th>
                               </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
+                            </thead>
+                            <tbody className="divide-y divide-gray-50">
+                              {expiryReport.map((item, idx) => {
+                                const days = Math.ceil((new Date(item.expiryDate) - new Date()) / (1000 * 60 * 60 * 24));
+                                return (
+                                  <tr key={idx}>
+                                    <td className="py-4 text-sm font-bold text-gray-900">{item.itemName}</td>
+                                    <td className="py-4 text-center text-sm font-bold text-gray-500">{item.batchNumber || 'N/A'}</td>
+                                    <td className="py-4 text-center text-sm font-bold text-gray-900">{new Date(item.expiryDate).toLocaleDateString()}</td>
+                                    <td className={`py-4 text-center text-sm font-black ${days <= 30 ? 'text-red-500' : 'text-orange-500'}`}>{days} days</td>
+                                    <td className="py-4 text-right">
+                                      <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase ${days <= 0 ? 'bg-red-100 text-red-600' : 'bg-orange-100 text-orange-600'}`}>
+                                        {days <= 0 ? 'Expired' : 'Expiring Soon'}
+                                      </span>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="py-12 text-center">
+                        <div className="w-16 h-16 bg-blue-50 text-blue-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                          <CheckCircle2 size={32} />
+                        </div>
+                        <h4 className="text-lg font-black text-gray-900">No Expiring Items</h4>
+                        <p className="text-sm text-gray-500 font-medium">All items have a shelf life longer than 60 days.</p>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -938,92 +1116,6 @@ export default function LabInventory() {
            )}
         </div>
       </Modal>
-
-      {/* PRINT-ONLY VIEW: Dynamic based on active report */}
-      <div className="print-only">
-        {consumptionReport && (
-          <div>
-            <h1 className="text-2xl font-black mb-1">Laboratory Consumption Report</h1>
-            <p className="text-sm font-bold text-gray-500 mb-6">Period: {reportDates.from} to {reportDates.to}</p>
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b-2 border-black">
-                  <th className="py-2 text-xs font-black uppercase">Item</th>
-                  <th className="py-2 text-right text-xs font-black uppercase">Opening</th>
-                  <th className="py-2 text-right text-xs font-black uppercase">Added</th>
-                  <th className="py-2 text-right text-xs font-black uppercase">Consumed</th>
-                  <th className="py-2 text-right text-xs font-black uppercase">Wastage</th>
-                  <th className="py-2 text-right text-xs font-black uppercase">Closing</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {consumptionReport.items?.map((item, idx) => (
-                  <tr key={idx}>
-                    <td className="py-2 text-sm font-bold">{item.itemName}</td>
-                    <td className="py-2 text-right text-sm">{item.openingQuantity}</td>
-                    <td className="py-2 text-right text-sm">+{item.addedQuantity}</td>
-                    <td className="py-2 text-right text-sm">-{item.consumedQuantity}</td>
-                    <td className="py-2 text-right text-sm">-{item.wastageQuantity}</td>
-                    <td className="py-2 text-right text-sm font-bold">{item.closingQuantity}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {lowStockReport && lowStockReport.length > 0 && (
-          <div>
-            <h1 className="text-2xl font-black mb-6">Low Stock Inventory Report</h1>
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b-2 border-black">
-                  <th className="py-2 text-xs font-black uppercase">Item Name</th>
-                  <th className="py-2 text-right text-xs font-black uppercase">Current Qty</th>
-                  <th className="py-2 text-right text-xs font-black uppercase">Threshold</th>
-                  <th className="py-2 text-right text-xs font-black uppercase">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {lowStockReport.map(item => (
-                  <tr key={item.id}>
-                    <td className="py-2 text-sm font-bold">{item.itemName}</td>
-                    <td className="py-2 text-right text-sm font-black text-red-600">{item.currentQuantity} {item.unit}</td>
-                    <td className="py-2 text-right text-sm">{item.minimumThreshold} {item.unit}</td>
-                    <td className="py-2 text-right text-sm font-bold uppercase">{item.status}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {expiryReport && expiryReport.length > 0 && (
-          <div>
-            <h1 className="text-2xl font-black mb-6">Inventory Expiry Analysis</h1>
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b-2 border-black">
-                  <th className="py-2 text-xs font-black uppercase">Item Name</th>
-                  <th className="py-2 text-left text-xs font-black uppercase">Expiry Date</th>
-                  <th className="py-2 text-left text-xs font-black uppercase">Batch</th>
-                  <th className="py-2 text-right text-xs font-black uppercase">Days Left</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {expiryReport.map((item, idx) => (
-                  <tr key={idx}>
-                    <td className="py-2 text-sm font-bold">{item.itemName}</td>
-                    <td className="py-2 text-sm">{new Date(item.expiryDate).toLocaleDateString()}</td>
-                    <td className="py-2 text-sm">{item.batchNumber || 'N/A'}</td>
-                    <td className="py-2 text-right text-sm font-black">{Math.ceil((new Date(item.expiryDate) - new Date()) / (1000 * 60 * 60 * 24))} days</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
 
     </div>
   );

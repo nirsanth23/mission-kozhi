@@ -53,7 +53,7 @@ function TestDetails() {
       if (retries > 0) {
         setTimeout(() => fetchReport(retries - 1), 1500);
       } else {
-        console.log("No report record found in DB after retries");
+        // Report record not found in DB
       }
     }
   };

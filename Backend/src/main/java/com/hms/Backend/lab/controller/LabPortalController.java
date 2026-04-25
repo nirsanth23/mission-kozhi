@@ -1,16 +1,11 @@
 package com.hms.Backend.lab.controller;
 
 import com.hms.Backend.admin.dto.LabTechnicianDto;
-import com.hms.Backend.lab.dto.ActiveTestDto;
-import com.hms.Backend.lab.dto.LabAvailabilityDto;
-import com.hms.Backend.lab.dto.LabResultTemplateDto;
-import com.hms.Backend.lab.dto.LabDashboardResponseDto;
-import com.hms.Backend.lab.dto.LabRequestItemDto;
-import com.hms.Backend.lab.dto.LabResultSubmissionDto;
-import com.hms.Backend.lab.dto.LabResultSubmissionResponseDto;
+import com.hms.Backend.lab.dto.*;
 import com.hms.Backend.lab.model.LabReportPdf;
 import com.hms.Backend.lab.repository.LabReportPdfRepository;
 import com.hms.Backend.lab.service.LabPortalService;
+import com.hms.Backend.lab.service.LabInventoryPdfService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
@@ -24,6 +19,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/lab")
@@ -32,6 +28,7 @@ public class LabPortalController {
 
     private final LabPortalService labPortalService;
     private final LabReportPdfRepository pdfRepository;
+    private final LabInventoryPdfService inventoryPdfService;
     
     @Value("${app.upload.dir:uploads}")
     private String baseUploadDir;
@@ -140,4 +137,34 @@ public class LabPortalController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    @PostMapping("/inventory/generate-pdf")
+    public ResponseEntity<Map<String, String>> generateInventoryPdf(@RequestBody LabInventoryPdfRequest request) {
+        try {
+            String pdfUrl = inventoryPdfService.generateInventoryPdf(request);
+            return ResponseEntity.ok(Map.of("pdfUrl", pdfUrl));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/inventory/reports/file/**")
+    public ResponseEntity<Resource> getInventoryReportFile(HttpServletRequest request) {
+        try {
+            String fullPath = (String) request.getAttribute(org.springframework.web.servlet.HandlerMapping.PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE);
+            String bestMatchPattern = (String) request.getAttribute(org.springframework.web.servlet.HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+            String path = new org.springframework.util.AntPathMatcher().extractPathWithinPattern(bestMatchPattern, fullPath);
+            
+            Path filePath = Paths.get(baseUploadDir).resolve("inventory-reports").resolve(path);
+            Resource resource = new UrlResource(filePath.toUri());
+            if (resource.exists()) {
+                return ResponseEntity.ok()
+                        .contentType(MediaType.APPLICATION_PDF)
+                        .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
+                        .body(resource);
+            }
+            return ResponseEntity.notFound().build();
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().build();
+        }
+    }
 }

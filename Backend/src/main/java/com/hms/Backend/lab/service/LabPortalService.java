@@ -25,6 +25,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -52,6 +53,7 @@ public class LabPortalService {
     private final AdminServiceLabPricingRepository pricingRepository;
     private final AdminServiceLabNursePricingSectionRepository sectionRepository;
     private final LabInventoryService labInventoryService;
+    private final LabTestBillingRepository billingRepository;
     private final ObjectMapper objectMapper;
 
     @Value("${app.upload.dir:uploads/lab}")
@@ -256,7 +258,7 @@ public class LabPortalService {
                     result.setResultData(objectMapper.writeValueAsString(complexData));
                 }
             } catch (Exception e) {
-                System.err.println("CRITICAL: Failed to serialize microbiology result data: " + e.getMessage());
+                log.error("CRITICAL: Failed to serialize microbiology result data: {}", e.getMessage());
             }
         }
 
@@ -286,6 +288,35 @@ public class LabPortalService {
             );
         } catch (Exception e) {
             log.warn("Inventory auto-deduction failed for item {}: {}", item.getId(), e.getMessage());
+        }
+
+        // --- NEW LAB BILLING LOGIC ---
+        try {
+            BigDecimal testAmount = BigDecimal.ZERO;
+            Optional<AdminServiceLabPricing> pricingOpt = pricingRepository.findByTestCodeIgnoreCase(item.getTestCode());
+            if (pricingOpt.isPresent()) {
+                testAmount = pricingOpt.get().getCharge();
+            }
+
+            LabTestBilling billing = LabTestBilling.builder()
+                    .patientCode(item.getRequest().getPatientCode())
+                    .patientName(item.getRequest().getPatientName())
+                    .doctorName(item.getRequest().getDoctorName())
+                    .testCode(item.getTestCode())
+                    .testName(item.getTestName())
+                    .labCategory(getCurrentlyLoggedInTechnicianProfile().getAssignedLab())
+                    .technicianName(getCurrentlyLoggedInTechnicianProfile().getFullName())
+                    .amount(testAmount)
+                    .status("PENDING")
+                    .billingDate(LocalDateTime.now())
+                    .requestId(item.getId())
+                    .build();
+
+            billingRepository.save(billing);
+            log.info("Lab billing record created for patient {} - test {} ({})", 
+                item.getRequest().getPatientName(), item.getTestName(), item.getTestCode());
+        } catch (Exception e) {
+            log.error("Failed to create lab billing record for item {}: {}", item.getId(), e.getMessage());
         }
 
         String testCategory = "General";
@@ -533,7 +564,7 @@ public class LabPortalService {
                 dto.setDoctorProfilePic(doc.getProfilePic());
                 dto.setDoctorSpecialization(doc.getSpecialization());
             }, () -> {
-                System.out.println("DEBUG: Doctor not found for code: " + docCode);
+                log.debug("Doctor not found for code: {}", docCode);
             });
         }
 
