@@ -283,16 +283,16 @@ export default function NewAppointment() {
         console.error("Failed to fetch doctor fee config:", err);
       }
 
-      // Try to fetch doctor-specific Hospital Fee from Service & Lab Pricing
+      // Try to fetch Hospital Fee from Service & Lab Pricing (Other Services tab)
       let hospitalFee = 500; // Default fallback
       try {
-        const pricingRes = await fetch("/api/admin/service-lab-pricing");
+        const pricingRes = await fetch("/api/admin/service-other-pricing");
         if (pricingRes.ok) {
           const pricingData = await pricingRes.json();
           
           let foundFee = null;
           
-          // 1. Search for "Hospital Fee" across ALL sections (Prioritized)
+          // Search for "Hospital Fee" across ALL sections in the "Other" category
           for (const section of pricingData) {
             const hospitalFeeItem = section.items.find(it => 
               it.name.toLowerCase().includes("hospital fee")
@@ -304,20 +304,6 @@ export default function NewAppointment() {
             }
           }
 
-          // 2. Fallback: If "Hospital Fee" not found, search for an item named exactly after the doctor
-          if (foundFee === null) {
-            for (const section of pricingData) {
-              const doctorSpecificItem = section.items.find(it => 
-                it.name.toLowerCase() === selectedDoctor.name.toLowerCase()
-              );
-              
-              if (doctorSpecificItem) {
-                foundFee = doctorSpecificItem.charge;
-                break; 
-              }
-            }
-          }
-          
           if (foundFee !== null) {
             hospitalFee = Number(foundFee);
           }

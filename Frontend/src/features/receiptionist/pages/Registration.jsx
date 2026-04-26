@@ -15,6 +15,8 @@ export default function Registration() {
     gender: "",
     age: "",
     emergency: "",
+    emergencyName: "",
+    emergencyRelationship: "",
   });
 
   const fetchNextId = async () => {
@@ -54,6 +56,8 @@ export default function Registration() {
       "gender",
       "age",
       "emergency",
+      "emergencyName",
+      "emergencyRelationship",
     ],
     []
   );
@@ -83,6 +87,8 @@ export default function Registration() {
       gender: "",
       age: "",
       emergency: "",
+      emergencyName: "",
+      emergencyRelationship: "",
     }));
     setErrors({});
     setSuccessOpen(false);
@@ -137,7 +143,9 @@ export default function Registration() {
         address: form.address,
         gender: form.gender,
         age: parseInt(form.age, 10),
-        emergencyContact: form.emergency
+        emergencyContact: form.emergency,
+        emergencyName: form.emergencyName,
+        emergencyRelationship: form.emergencyRelationship
       };
 
       const response = await fetch("/api/patients/register", {
@@ -162,6 +170,8 @@ export default function Registration() {
           gender: "",
           age: "",
           emergency: "",
+          emergencyName: "",
+          emergencyRelationship: "",
         }));
         setErrors({});
         fetchNextId();
@@ -205,38 +215,82 @@ export default function Registration() {
 
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-8 shadow-md relative">
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Row 1 */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
-              <Field label="Patient ID" required>
-                <input
-                  name="patientId"
-                  value={form.patientId}
-                  readOnly
-                  className={`${inputBase} border-gray-200 text-gray-500 cursor-not-allowed`}
-                />
-              </Field>
+            {/* Row 1: Patient ID & Name */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
+              <div className="md:col-span-4">
+                <Field label="Patient ID" required>
+                  <input
+                    name="patientId"
+                    value={form.patientId}
+                    readOnly
+                    className={`${inputBase} border-gray-200 text-gray-500 cursor-not-allowed`}
+                  />
+                </Field>
+              </div>
 
-              <Field label="Name" error={errors.name} required>
-                <input
-                  name="name"
-                  value={form.name}
-                  onChange={handleChange}
-                  className={`${inputBase} ${inputBorder("name")}`}
-                />
-              </Field>
+              <div className="md:col-span-8">
+                <Field label="Name" error={errors.name} required>
+                  <input
+                    name="name"
+                    value={form.name}
+                    onChange={handleChange}
+                    className={`${inputBase} ${inputBorder("name")}`}
+                  />
+                </Field>
+              </div>
             </div>
 
-            {/* Row 2 */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
-              <Field label="NIC" error={errors.nic} required>
-                <input
-                  name="nic"
-                  value={form.nic}
-                  onChange={handleChange}
-                  className={`${inputBase} ${inputBorder("nic")}`}
-                />
-              </Field>
+            {/* Row 2: NIC, Gender, Age */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
+              <div className="md:col-span-4">
+                <Field label="NIC" error={errors.nic} required>
+                  <input
+                    name="nic"
+                    value={form.nic}
+                    onChange={handleChange}
+                    className={`${inputBase} ${inputBorder("nic")}`}
+                  />
+                </Field>
+              </div>
 
+              <div className="md:col-span-4">
+                <Field label="Gender" error={errors.gender} required>
+                  <div className="relative">
+                    <select
+                      name="gender"
+                      value={form.gender}
+                      onChange={handleChange}
+                      className={`${inputBase} pr-10 ${inputBorder("gender")} appearance-none`}
+                    >
+                      <option value="" disabled hidden>
+                        Select gender
+                      </option>
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                      <option value="Other">Other</option>
+                    </select>
+                    <ChevronDown
+                      size={18}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"
+                    />
+                  </div>
+                </Field>
+              </div>
+
+              <div className="md:col-span-4">
+                <Field label="Age" error={errors.age} required>
+                  <input
+                    name="age"
+                    value={form.age}
+                    onChange={handleChange}
+                    className={`${inputBase} ${inputBorder("age")}`}
+                  />
+                </Field>
+              </div>
+            </div>
+
+            {/* Row 3: Email, Mobile Number */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
               <Field label="Email" error={errors.email} required>
                 <input
                   type="email"
@@ -257,7 +311,7 @@ export default function Registration() {
               </Field>
             </div>
 
-            {/* Address full width */}
+            {/* Row 4: Address full width */}
             <Field label="Address" error={errors.address} required>
               <input
                 name="address"
@@ -267,49 +321,29 @@ export default function Registration() {
               />
             </Field>
 
-            {/* Bottom row */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
-              {/* Gender */}
-              <div className="md:col-span-3">
-                <Field label="Gender" error={errors.gender} required>
-                  <div className="relative">
-                    <select
-                      name="gender"
-                      value={form.gender}
-                      onChange={handleChange}
-                      className={`${inputBase} pr-10 ${inputBorder("gender")} appearance-none`}
-                    >
-                      <option value="" disabled hidden>
-                        Select gender
-                      </option>
-                      <option value="Male">Male</option>
-                      <option value="Female">Female</option>
-                      <option value="Other">Other</option>
-                    </select>
-
-                    <ChevronDown
-                      size={18}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"
-                    />
-                  </div>
-                </Field>
-              </div>
-
-              {/* Age */}
-              <div className="md:col-span-2">
-                <Field label="Age" error={errors.age} required>
+            {/* Emergency Contact Section */}
+            <div className="pt-6 border-t border-gray-100">
+              <h2 className="text-lg font-bold text-[#53B4E4] mb-4">Emergency Contact Information</h2>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
+                <Field label="Contact Name" error={errors.emergencyName} required>
                   <input
-                    name="age"
-                    value={form.age}
+                    name="emergencyName"
+                    value={form.emergencyName}
                     onChange={handleChange}
-                    className={`${inputBase} ${inputBorder("age")}`}
+                    className={`${inputBase} ${inputBorder("emergencyName")}`}
                   />
                 </Field>
-              </div>
 
-              {/* Emergency Contact */}
-              <div className="md:col-span-7">
-                <Field label="Emergency Contact" error={errors.emergency} required>
+                <Field label="Relationship" error={errors.emergencyRelationship} required>
+                  <input
+                    name="emergencyRelationship"
+                    value={form.emergencyRelationship}
+                    onChange={handleChange}
+                    className={`${inputBase} ${inputBorder("emergencyRelationship")}`}
+                  />
+                </Field>
+
+                <Field label="Mobile Number" error={errors.emergency} required>
                   <input
                     name="emergency"
                     value={form.emergency}
@@ -431,6 +465,7 @@ export default function Registration() {
                   <DetailRow label="Mobile Number" value={existingPatient.mobileNumber} />
                   <DetailRow label="Gender" value={existingPatient.gender} />
                   <DetailRow label="Age" value={existingPatient.age} />
+                  <DetailRow label="Emergency Contact" value={existingPatient.emergencyName ? `${existingPatient.emergencyName} (${existingPatient.emergencyRelationship}) - ${existingPatient.emergencyContact}` : existingPatient.emergencyContact} />
                 </div>
 
                 <div className="flex justify-end mt-8">

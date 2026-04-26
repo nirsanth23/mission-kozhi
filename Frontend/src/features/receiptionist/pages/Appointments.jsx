@@ -11,6 +11,7 @@ import {
   ChevronDown,
   Check,
   X,
+  Calendar,
 } from "lucide-react";
 import Swal from "sweetalert2";
 
@@ -469,15 +470,27 @@ export default function Appointments() {
             {/* Date */}
             <div className="flex flex-col gap-1">
               <span className="text-[12px] font-medium text-gray-700">Date</span>
-              <input
-                 placeholder="2026-03-26"
-                value={dateFilter}
-                onChange={(e) => {
-                  setDateFilter(e.target.value);
-                  setPage(1);
-                }}
-                className="h-9 w-[190px] rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none placeholder:text-gray-400"
-              />
+              <div className="relative">
+                <input
+                  type="date"
+                  id="dateFilterInput"
+                  placeholder="2026-03-26"
+                  value={dateFilter}
+                  onChange={(e) => {
+                    setDateFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  className="no-native-picker h-9 w-[190px] rounded-lg border border-gray-200 bg-white px-3 pr-10 text-sm text-gray-700 outline-none placeholder:text-gray-400"
+                />
+                <button
+                  type="button"
+                  onClick={() => document.getElementById("dateFilterInput")?.showPicker?.()}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#53B4E4] hover:opacity-80 cursor-pointer"
+                  title="Pick date"
+                >
+                  <Calendar size={18} />
+                </button>
+              </div>
             </div>
 
             {/* Time */}

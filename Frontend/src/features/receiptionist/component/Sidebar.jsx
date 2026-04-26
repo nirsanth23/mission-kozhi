@@ -8,6 +8,8 @@ import {
   CreditCard,
   Settings,
   ChevronDown,
+  AlertCircle,
+  Activity,
 } from "lucide-react";
 import { NavLink } from "react-router-dom";
 
