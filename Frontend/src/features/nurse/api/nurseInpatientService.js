@@ -130,4 +130,14 @@ export const nurseInpatientService = {
       return null;
     }
   },
+
+  reAdmitInpatient: async (id) => {
+    try {
+      const response = await axios.post(`${API_BASE_URL}/api/inpatient/${id}/re-admit`, {}, { headers: getHeaders() });
+      return response.data;
+    } catch (error) {
+      console.error('Error re-admitting patient:', error);
+      throw error;
+    }
+  },
 };

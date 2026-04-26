@@ -340,11 +340,13 @@ export default function Inpatient() {
   const [rows, setRows] = useState([]);
 
   const [query, setQuery] = useState("");
+  const [dateFilter, setDateFilter] = useState("");
+  const [roomFilter, setRoomFilter] = useState("");
   const [page, setPage] = useState(1);
 
   const [wardFilter, setWardFilter] = useState("All");
   const [showFilters, setShowFilters] = useState(false);
-  
+
   const [selectedFeePatient, setSelectedFeePatient] = useState(null);
   const [paymentStatusByPatient, setPaymentStatusByPatient] = useState(() =>
     createInitialPaymentStatuses(ROWS, 6)
@@ -357,6 +359,7 @@ export default function Inpatient() {
   const [nursingVisits, setNursingVisits] = useState([]);
   const [extraServices, setExtraServices] = useState([]);
   const [loadingNursingData, setLoadingNursingData] = useState(false);
+  const [otherPricing, setOtherPricing] = useState([]);
 
   // Fetch nursing data when patient is selected for fees
   useEffect(() => {
@@ -449,6 +452,28 @@ export default function Inpatient() {
     [selectedFeePatient]
   );
 
+  const roomChargeDetails = useMemo(() => {
+    if (!selectedFeePatient) return { days: 0, daily: 0, total: 0 };
+    
+    const admission = new Date(selectedFeePatient.admissionDate);
+    const discharge = selectedFeePatient.dischargeDate ? new Date(selectedFeePatient.dischargeDate) : new Date();
+    const days = Math.ceil(Math.abs(discharge - admission) / (1000 * 60 * 60 * 24)) || 1;
+    
+    const wardPricingSection = otherPricing.find(s => s.title === "Ward Room Charges");
+    const wardName = selectedFeePatient.ward?.toLowerCase() || "";
+    const pricingItem = wardPricingSection?.items?.find(item => 
+      wardName.includes(item.name.toLowerCase().replace(" room", "").replace(" ward", "")) ||
+      item.name.toLowerCase().includes(wardName.replace(" ward", "").replace(" unit", ""))
+    );
+    
+    const dailyCharge = pricingItem ? pricingItem.charge : 5000;
+    return { 
+      days, 
+      daily: dailyCharge, 
+      total: days * dailyCharge 
+    };
+  }, [selectedFeePatient, otherPricing]);
+
   const pageSize = 10;
 
   // Reload when coming back from NewInpatient or mount
@@ -472,6 +497,21 @@ export default function Inpatient() {
       }
     };
     fetchWards();
+  }, []);
+
+  useEffect(() => {
+    const fetchOtherPricing = async () => {
+      try {
+        const response = await fetch("/api/admin/service-other-pricing");
+        if (response.ok) {
+          const data = await response.json();
+          setOtherPricing(data || []);
+        }
+      } catch (err) {
+        console.error("Failed to fetch other pricing:", err);
+      }
+    };
+    fetchOtherPricing();
   }, []);
 
   useEffect(() => {
@@ -555,10 +595,12 @@ export default function Inpatient() {
         ].some((v) => String(v ?? "").toLowerCase().includes(q));
 
       const matchesWard = wardFilter === "All" || r.ward === wardFilter;
+      const matchesRoom = !roomFilter || String(r.room).includes(roomFilter);
+      const matchesDate = !dateFilter || r.admissionDate === dateFilter;
 
-      return matchesSearch && matchesWard;
+      return matchesSearch && matchesWard && matchesRoom && matchesDate;
     });
-  }, [rows, query, wardFilter]);
+  }, [rows, query, wardFilter, roomFilter, dateFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -710,6 +752,8 @@ export default function Inpatient() {
   const clearAll = () => {
     setQuery("");
     setWardFilter("All");
+    setRoomFilter("");
+    setDateFilter("");
     setPage(1);
   };
 
@@ -777,6 +821,8 @@ export default function Inpatient() {
             <span className="text-[12px] font-medium text-gray-700">Room</span>
             <input
               placeholder="Room no"
+              value={roomFilter}
+              onChange={(e) => { setRoomFilter(e.target.value); setPage(1); }}
               className="h-9 w-[140px] rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none"
             />
           </div>
@@ -786,11 +832,15 @@ export default function Inpatient() {
             <span className="text-[12px] font-medium text-gray-700">
               Admit Date
             </span>
-            <input
-              type="text"
-                placeholder="2026-03-26"
-              className="h-9 w-[190px] rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none placeholder:text-gray-400"
-            />
+            <div className="relative">
+              <input
+                type="date"
+                value={dateFilter}
+                onChange={(e) => { setDateFilter(e.target.value); setPage(1); }}
+                className="h-9 w-[190px] rounded-lg border border-gray-200 bg-white px-3 pl-8 text-sm text-gray-700 outline-none appearance-none cursor-pointer"
+              />
+              <Calendar className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
+            </div>
           </div>
 
           {/* Clear */}
@@ -807,11 +857,11 @@ export default function Inpatient() {
         <div className="mt-4 rounded-xl bg-white shadow-[0_8px_20px_rgba(0,0,0,0.08)] pt-4">
           <div className="overflow-x-auto">
             <div className="mx-4 rounded-2xl bg-[#F1F1F1] px-4 py-3">
-              <div className="grid grid-cols-[110px_1.1fr_1.6fr_80px_80px_160px_160px_50px_70px] text-base font-semibold text-gray-800">
+              <div className="grid grid-cols-[80px_1.2fr_1.4fr_130px_70px_150px_150px_40px_70px] text-base font-semibold text-gray-800">
                 <div>ID</div>
                 <div>Name</div>
                 <div>Diagnosis</div>
-                <div className="text-center">Ward</div>
+                <div className="text-left">Ward</div>
                 <div className="text-center">Room</div>
                 <div>Admission Date</div>
                 <div>Discharge Date</div>
@@ -825,12 +875,12 @@ export default function Inpatient() {
                 {pagedRows.map((r, idx) => (
                   <div
                     key={r.uid ?? `${r.id}-${r.admissionDate}-${idx}`}
-                    className="grid grid-cols-[110px_1.1fr_1.6fr_80px_80px_160px_160px_50px_70px] items-center rounded-lg px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                    className="grid grid-cols-[80px_1.2fr_1.4fr_130px_70px_150px_150px_40px_70px] items-center rounded-lg px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
                   >
                     <div>{r.id}</div>
                     <div>{r.name}</div>
                     <div>{r.diagnosis}</div>
-                    <div className="text-center">{r.ward}</div>
+                    <div className="whitespace-nowrap">{r.ward}</div>
                     <div className="text-center">{r.room}</div>
                     <div>{r.admissionDate}</div>
                     <div>{r.dischargeDate}</div>
@@ -951,16 +1001,14 @@ export default function Inpatient() {
                   <div>
                     <span className="text-gray-700">Ward Room Charges</span>
                     <p className="text-xs text-gray-500 mt-1">
-                      {(() => {
-                        const admission = new Date(selectedFeePatient.admissionDate);
-                        const discharge = new Date(selectedFeePatient.dischargeDate);
-                        const days = Math.ceil((discharge - admission) / (1000 * 60 * 60 * 24)) || 1;
-                        return `${days} day${days > 1 ? 's' : ''}`;
-                      })()}
+                      {!selectedFeePatient.dischargeDate 
+                        ? `- day (${roomChargeDetails.days} current)` 
+                        : `${roomChargeDetails.days} day${roomChargeDetails.days > 1 ? 's' : ''}`
+                      }
                     </p>
                   </div>
                   <span className="font-bold text-red-600">
-                    Rs. {selectedFeePatient.roomFee?.toLocaleString() || "0"}
+                    Rs. {roomChargeDetails.total.toLocaleString()}
                   </span>
                 </div>
               </div>
@@ -1066,7 +1114,7 @@ export default function Inpatient() {
                     <span className="text-2xl font-bold text-red-600">
                       Rs. 
                       {(
-                        (selectedFeePatient.roomFee || 0) +
+                        roomChargeDetails.total +
                         (selectedFeePatient.doctorDetails?.fee || 0) +
                         nursingVisits.reduce((sum, v) => sum + (v.fee || 0), 0) +
                         extraServices.reduce((sum, s) => sum + (s.totalPrice || 0), 0) +

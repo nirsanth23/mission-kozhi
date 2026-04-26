@@ -111,6 +111,22 @@ public class InpatientService {
         return inpatientRepository.save(existing);
     }
 
+    @Transactional
+    public Inpatient reAdmitInpatient(Long id) {
+        Inpatient existing = inpatientRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Inpatient not found with id: " + id));
+
+        System.out.println("INTEGRATION_LOG: Re-admitting Inpatient ID: " + id + ". Occupying Bed: Ward [" + existing.getWard() + "], Room [" + existing.getRoom() + "]");
+        
+        existing.setStatus("ADMITTED");
+        existing.setDischargeDate(null);
+        
+        // Re-occupy the bed
+        updateBedStatus(existing.getWard(), existing.getRoom(), "Occupied", existing.getPatientName());
+        
+        return inpatientRepository.save(existing);
+    }
+
     /**
      * Updates the status of a bed in a ward robustly.
      */

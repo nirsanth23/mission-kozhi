@@ -56,7 +56,7 @@ public class NurseExtraServiceService {
         NurseExtraService saved = serviceRepository.save(service);
 
         // Recalculate billing ONLY if it's an inpatient
-        if (saved.getPatientType() == null || "INPATIENT".equalsIgnoreCase(saved.getPatientType())) {
+        if (saved.getPatientId() != null && (saved.getPatientType() == null || "INPATIENT".equalsIgnoreCase(saved.getPatientType()))) {
             billingService.recalculateInpatientBilling(saved.getPatientId());
         }
 
