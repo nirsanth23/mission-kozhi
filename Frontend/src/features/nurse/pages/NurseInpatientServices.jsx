@@ -27,7 +27,11 @@ export default function NurseInpatientServices() {
 
   // Service form
   const [serviceForm, setServiceForm] = useState({
-    patientId: "", serviceType: "", quantity: 1, details: "", patientType: "INPATIENT"
+    patientId: "", 
+    selectedServices: [], // Array for multiple services
+    quantity: 1, 
+    details: "", 
+    patientType: "INPATIENT"
   });
 
   useEffect(() => {
@@ -119,34 +123,45 @@ export default function NurseInpatientServices() {
   // ─── Submit Service ───
   const submitService = async () => {
     if (!serviceForm.patientId) return alert("Please select a patient first!");
-    if (!serviceForm.serviceType) return alert("Please select a service type!");
+    if (!serviceForm.selectedServices || serviceForm.selectedServices.length === 0) {
+      return alert("Please select at least one service type!");
+    }
+    
     try {
       const patient = serviceForm.patientType === "INPATIENT" 
         ? inpatients.find(p => p.patientId === serviceForm.patientId)
         : outpatients.find(p => p.patientId === serviceForm.patientId);
         
-      const svcType = serviceTypes.find(s => s.itemName === serviceForm.serviceType);
+      // Group all selected services into one string with prices in parentheses
+      const allServiceNames = serviceForm.selectedServices.map(svcName => {
+        const charge = serviceTypes.find(s => s.itemName === svcName)?.charge || 0;
+        return `${svcName} (${Number(charge).toFixed(2)})`;
+      }).join(" | ");
+      
       await nurseInpatientService.addService({
         patientId: serviceForm.patientId,
         nurseId: profile?.nurseId || "N-001",
         patientName: patient?.patientName || patient?.name || "",
         nurseName: profile?.name || "Nurse",
-        serviceType: serviceForm.serviceType,
+        serviceType: allServiceNames,
         quantity: serviceForm.quantity,
-        unitPrice: svcType?.charge || 0,
+        unitPrice: totalSelectedPrice, // This is the total price for 1 unit of this group
+        totalPrice: totalSelectedPrice * serviceForm.quantity,
         details: serviceForm.details,
         patientType: serviceForm.patientType,
-        status: "Completed",
+        status: "Pending",
       });
-      setStatusMsg(`✅ Extra service logged successfully for ${serviceForm.patientType}!`);
-      setServiceForm({ ...serviceForm, serviceType: "", quantity: 1, details: "" });
+
+      setStatusMsg(`✅ Services logged successfully for ${serviceForm.patientType}!`);
+      setServiceForm({ ...serviceForm, selectedServices: [], quantity: 1, details: "" });
+      
       if (serviceForm.patientType === "INPATIENT") {
         loadBilling(serviceForm.patientId);
       }
       setTimeout(() => setStatusMsg(""), 3000);
     } catch (error) {
-      console.error("Error logging service:", error);
-      setStatusMsg("❌ Failed to log service.");
+      console.error("Error logging services:", error);
+      setStatusMsg("❌ Failed to log services.");
     }
   };
 
@@ -178,7 +193,11 @@ export default function NurseInpatientServices() {
     }
   };
 
-  const selectedSvcPrice = serviceTypes.find(s => s.itemName === serviceForm.serviceType)?.charge || 0;
+  // Calculate total price for all selected services
+  const totalSelectedPrice = serviceForm.selectedServices.reduce((acc, svcName) => {
+    const charge = serviceTypes.find(s => s.itemName === svcName)?.charge || 0;
+    return acc + charge;
+  }, 0);
 
   const tabs = [
     { key: "inpatients", label: "Patient List", icon: "🏥" },
@@ -245,7 +264,7 @@ export default function NurseInpatientServices() {
                 <>
                   {patientTypeTab === "INPATIENT" ? (
                     <>
-                      <div className="bg-[#F1F1F1] px-6 py-3 grid grid-cols-[70px_180px_130px_60px_1.2fr_100px_100px] gap-4 text-sm font-semibold text-gray-700 font-[Poppins]">
+                      <div className="bg-[#F1F1F1] px-6 py-3 grid grid-cols-[85px_1.5fr_1.2fr_70px_2.5fr_90px_90px] gap-4 text-sm font-semibold text-gray-700 font-[Poppins] [scrollbar-gutter:stable]">
                         <div>Patient ID</div>
                         <div>Name</div>
                         <div>Ward</div>
@@ -254,11 +273,11 @@ export default function NurseInpatientServices() {
                         <div className="text-center">Status</div>
                         <div className="text-center">Action</div>
                       </div>
-                      <div className="max-h-[calc(100vh-340px)] overflow-y-auto">
+                      <div className="max-h-[calc(100vh-340px)] overflow-y-auto [scrollbar-gutter:stable]">
                         {inpatients.map(ip => (
                           <div
                             key={ip.id}
-                            className={`px-6 py-4 grid grid-cols-[70px_180px_130px_60px_1.2fr_100px_100px] gap-4 items-center border-b border-gray-50 text-sm font-[Poppins] cursor-pointer transition-all
+                            className={`px-6 py-4 grid grid-cols-[85px_1.5fr_1.2fr_70px_2.5fr_90px_90px] gap-4 items-center border-b border-gray-50 text-sm font-[Poppins] cursor-pointer transition-all
                               ${selectedPatient?.patientId === ip.patientId
                                 ? "bg-blue-50 border-l-4 border-l-[#53B4E4]"
                                 : "hover:bg-gray-50"}`}
@@ -497,23 +516,34 @@ export default function NurseInpatientServices() {
 
                 <Field label="Service Type">
                   <div className="grid grid-cols-2 gap-2">
-                    {serviceTypes.map(svc => (
-                      <button
-                        key={svc.id}
-                        onClick={() => setServiceForm(prev => ({ ...prev, serviceType: svc.itemName }))}
-                        className={`px-4 py-3 rounded-xl text-sm border transition-all text-left flex justify-between items-center
-                          ${serviceForm.serviceType === svc.itemName
-                            ? "bg-[#53B4E4] text-white border-[#53B4E4] shadow-md"
-                            : "bg-white text-gray-700 border-gray-200 hover:border-[#53B4E4] hover:bg-blue-50"}`}
-                      >
-                        <span className="font-medium">{svc.itemName}</span>
-                        <span className={`text-xs font-bold ${
-                          serviceForm.serviceType === svc.itemName ? "text-white/80" : "text-green-600"
-                        }`}>
-                          Rs. {Number(svc.charge).toFixed(2)}
-                        </span>
-                      </button>
-                    ))}
+                    {serviceTypes.map(svc => {
+                      const isSelected = serviceForm.selectedServices.includes(svc.itemName);
+                      return (
+                        <button
+                          key={svc.id}
+                          onClick={() => {
+                            setServiceForm(prev => {
+                              const alreadySelected = prev.selectedServices.includes(svc.itemName);
+                              const newSelected = alreadySelected
+                                ? prev.selectedServices.filter(s => s !== svc.itemName)
+                                : [...prev.selectedServices, svc.itemName];
+                              return { ...prev, selectedServices: newSelected };
+                            });
+                          }}
+                          className={`px-4 py-3 rounded-xl text-sm border transition-all text-left flex justify-between items-center
+                            ${isSelected
+                              ? "bg-[#53B4E4] text-white border-[#53B4E4] shadow-md"
+                              : "bg-white text-gray-700 border-gray-200 hover:border-[#53B4E4] hover:bg-blue-50"}`}
+                        >
+                          <span className="font-medium">{svc.itemName}</span>
+                          <span className={`text-xs font-bold ${
+                            isSelected ? "text-white/80" : "text-green-600"
+                          }`}>
+                            Rs. {Number(svc.charge).toFixed(2)}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </Field>
 
@@ -529,7 +559,7 @@ export default function NurseInpatientServices() {
                   </Field>
                   <Field label="Total Price">
                     <div className="bg-green-50 border border-green-200 rounded-lg px-4 py-2.5 text-green-800 font-bold text-lg">
-                      Rs. {(selectedSvcPrice * (serviceForm.quantity || 1)).toFixed(2)}
+                      Rs. {(totalSelectedPrice * (serviceForm.quantity || 1)).toFixed(2)}
                     </div>
                   </Field>
                 </div>
@@ -546,7 +576,7 @@ export default function NurseInpatientServices() {
 
                 <div className="flex justify-end gap-3">
                   <button
-                    onClick={() => setServiceForm({ ...serviceForm, serviceType: "", quantity: 1, details: "" })}
+                    onClick={() => setServiceForm({ ...serviceForm, selectedServices: [], quantity: 1, details: "" })}
                     className="px-6 py-2.5 rounded-xl border border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition"
                   >
                     Clear

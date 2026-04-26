@@ -855,9 +855,9 @@ export default function Inpatient() {
 
 
         <div className="mt-4 rounded-xl bg-white shadow-[0_8px_20px_rgba(0,0,0,0.08)] pt-4">
-          <div className="overflow-x-auto">
-            <div className="mx-4 rounded-2xl bg-[#F1F1F1] px-4 py-3">
-              <div className="grid grid-cols-[80px_1.2fr_1.4fr_130px_70px_150px_150px_40px_70px] text-base font-semibold text-gray-800">
+          <div className="overflow-x-auto px-4">
+            <div className="rounded-2xl bg-[#F1F1F1] px-4 py-3">
+              <div className="grid grid-cols-[85px_2fr_1.2fr_1fr_90px_140px_140px_40px_60px] text-base font-semibold text-gray-800">
                 <div>ID</div>
                 <div>Name</div>
                 <div>Diagnosis</div>
@@ -870,12 +870,12 @@ export default function Inpatient() {
               </div>
             </div>
 
-            <div className="px-4 pb-4">
+            <div className="pb-4">
               <div className="mt-2 space-y-3">
                 {pagedRows.map((r, idx) => (
                   <div
                     key={r.uid ?? `${r.id}-${r.admissionDate}-${idx}`}
-                    className="grid grid-cols-[80px_1.2fr_1.4fr_130px_70px_150px_150px_40px_70px] items-center rounded-lg px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                    className="grid grid-cols-[85px_2fr_1.2fr_1fr_90px_140px_140px_40px_60px] items-center rounded-lg px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
                   >
                     <div>{r.id}</div>
                     <div>{r.name}</div>
