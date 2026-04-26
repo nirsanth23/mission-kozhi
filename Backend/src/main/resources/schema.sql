@@ -160,6 +160,7 @@ FOREIGN KEY (section_id) REFERENCES public.admin_service_lab_pricing_section(id)
 CREATE TABLE IF NOT EXISTS public.nurse_extra_services (
     id BIGSERIAL PRIMARY KEY,
     patient_id VARCHAR(255) NOT NULL,
+    patient_type VARCHAR(20) NOT NULL DEFAULT 'INPATIENT',
     nurse_id VARCHAR(255) NOT NULL,
     patient_name VARCHAR(255),
     nurse_name VARCHAR(255),

@@ -28,9 +28,10 @@ public class NurseInpatientBillingService {
      * Get the total nursing visit fee for a patient
      */
     public BigDecimal getNursingVisitFee(String patientId) {
+        if (patientId == null) return BigDecimal.ZERO;
         List<NurseInpatientVisit> visits = visitRepository.findByPatientIdOrderByVisitDateTimeDesc(patientId);
         return visits.stream()
-                .map(NurseInpatientVisit::getFee)
+                .map(v -> v.getFee() != null ? v.getFee() : BigDecimal.ZERO)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
@@ -38,9 +39,10 @@ public class NurseInpatientBillingService {
      * Get the total extra services fee for a patient
      */
     public BigDecimal getExtraServicesFee(String patientId) {
+        if (patientId == null) return BigDecimal.ZERO;
         List<NurseExtraService> services = serviceRepository.findByPatientIdAndStatus(patientId, "Completed");
         return services.stream()
-                .map(NurseExtraService::getTotalPrice)
+                .map(s -> s.getTotalPrice() != null ? s.getTotalPrice() : BigDecimal.ZERO)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
@@ -59,11 +61,11 @@ public class NurseInpatientBillingService {
         List<NurseExtraService> services = serviceRepository.findByPatientIdAndStatus(patientId, "Completed");
 
         BigDecimal visitFee = visits.stream()
-                .map(NurseInpatientVisit::getFee)
+                .map(v -> v.getFee() != null ? v.getFee() : BigDecimal.ZERO)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal serviceFee = services.stream()
-                .map(NurseExtraService::getTotalPrice)
+                .map(s -> s.getTotalPrice() != null ? s.getTotalPrice() : BigDecimal.ZERO)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         Map<String, Object> breakdown = new LinkedHashMap<>();
@@ -83,16 +85,14 @@ public class NurseInpatientBillingService {
      * Recalculate and update the Inpatient's totalAmount
      */
     public void recalculateInpatientBilling(String patientId) {
+        if (patientId == null) return;
         BigDecimal nursingTotal = getTotalNursingCharges(patientId);
 
-        // Find the inpatient record and update totalAmount
-        List<Inpatient> inpatients = inpatientRepository.findAll();
-        for (Inpatient ip : inpatients) {
-            if (ip.getPatientId() != null && ip.getPatientId().equals(patientId)) {
-                ip.setTotalAmount(nursingTotal);
-                inpatientRepository.save(ip);
-                break;
-            }
-        }
+        // Find the most recent ADMITTED record for this patient and update totalAmount
+        inpatientRepository.findFirstByPatientIdAndStatusOrderByCreatedAtDesc(patientId, "ADMITTED")
+                .ifPresent(ip -> {
+                    ip.setTotalAmount(nursingTotal);
+                    inpatientRepository.save(ip);
+                });
     }
 }

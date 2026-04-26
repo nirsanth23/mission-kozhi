@@ -16,7 +16,9 @@ export default function NurseInpatientServices() {
   const [selectedPatient, setSelectedPatient] = useState(null);
   const [billing, setBilling] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isBillingLoading, setIsBillingLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
+  const [openStatusMenu, setOpenStatusMenu] = useState(null); // patient id
 
   // Visit form
   const [visitForm, setVisitForm] = useState({
@@ -52,8 +54,31 @@ export default function NurseInpatientServices() {
 
   const loadBilling = async (patientId) => {
     if (!patientId) { setBilling(null); return; }
-    const data = await nurseInpatientService.getBillingBreakdown(patientId);
-    setBilling(data);
+    setIsBillingLoading(true);
+    try {
+      const [visits, services] = await Promise.all([
+        nurseInpatientService.getVisitsByPatient(patientId),
+        nurseInpatientService.getServicesByPatient(patientId)
+      ]);
+      
+      const visitFeeTotal = visits.reduce((acc, v) => acc + (v.fee || 0), 0);
+      const serviceFeeTotal = services.reduce((acc, s) => acc + (s.totalPrice || 0), 0);
+      
+      setBilling({
+        visitCount: visits.length,
+        visitFeeTotal,
+        visits,
+        serviceCount: services.length,
+        serviceFeeTotal,
+        services,
+        grandTotal: visitFeeTotal + serviceFeeTotal
+      });
+    } catch (e) {
+      console.error("Error loading billing:", e);
+      setBilling(null);
+    } finally {
+      setIsBillingLoading(false);
+    }
   };
 
   const selectPatient = (patient, type) => {
@@ -140,6 +165,19 @@ export default function NurseInpatientServices() {
     }
   };
 
+  const onReAdmit = async (ip) => {
+    if (!window.confirm(`Are you sure you want to re-admit ${ip.patientName}?`)) return;
+    try {
+      await nurseInpatientService.reAdmitInpatient(ip.id);
+      setStatusMsg("✅ Patient re-admitted successfully!");
+      loadData();
+      setTimeout(() => setStatusMsg(""), 3000);
+    } catch (error) {
+      console.error("Error re-admitting:", error);
+      alert("Failed to re-admit patient.");
+    }
+  };
+
   const selectedSvcPrice = serviceTypes.find(s => s.itemName === serviceForm.serviceType)?.charge || 0;
 
   const tabs = [
@@ -207,11 +245,11 @@ export default function NurseInpatientServices() {
                 <>
                   {patientTypeTab === "INPATIENT" ? (
                     <>
-                      <div className="bg-[#F1F1F1] px-6 py-3 grid grid-cols-[100px_160px_80px_60px_120px_100px_100px] gap-4 text-sm font-semibold text-gray-700 font-[Poppins]">
+                      <div className="bg-[#F1F1F1] px-6 py-3 grid grid-cols-[70px_180px_130px_60px_1.2fr_100px_100px] gap-4 text-sm font-semibold text-gray-700 font-[Poppins]">
                         <div>Patient ID</div>
                         <div>Name</div>
                         <div>Ward</div>
-                        <div>Room</div>
+                        <div className="text-center">Room</div>
                         <div>Diagnosis</div>
                         <div className="text-center">Status</div>
                         <div className="text-center">Action</div>
@@ -220,7 +258,7 @@ export default function NurseInpatientServices() {
                         {inpatients.map(ip => (
                           <div
                             key={ip.id}
-                            className={`px-6 py-4 grid grid-cols-[100px_160px_80px_60px_120px_100px_100px] gap-4 items-center border-b border-gray-50 text-sm font-[Poppins] cursor-pointer transition-all
+                            className={`px-6 py-4 grid grid-cols-[70px_180px_130px_60px_1.2fr_100px_100px] gap-4 items-center border-b border-gray-50 text-sm font-[Poppins] cursor-pointer transition-all
                               ${selectedPatient?.patientId === ip.patientId
                                 ? "bg-blue-50 border-l-4 border-l-[#53B4E4]"
                                 : "hover:bg-gray-50"}`}
@@ -228,32 +266,56 @@ export default function NurseInpatientServices() {
                           >
                             <div className="font-bold text-gray-800">{ip.patientId || "-"}</div>
                             <div className="text-gray-700">{ip.patientName || "-"}</div>
-                            <div>
-                              <span className="bg-purple-100 text-purple-700 px-2 py-0.5 rounded-md text-xs font-medium">
+                            <div className="flex justify-start">
+                              <span className="bg-purple-100 text-purple-700 px-2 py-0.5 rounded-md text-xs font-medium whitespace-nowrap">
                                 {ip.ward || "-"}
                               </span>
                             </div>
-                            <div className="text-gray-600">{ip.room || "-"}</div>
+                            <div className="text-center text-gray-600">{ip.room || "-"}</div>
                             <div className="text-gray-600 truncate" title={ip.diagnosis}>{ip.diagnosis || "-"}</div>
-                            <div className="text-center">
-                              <span className={`px-2 py-1 rounded-full text-[10px] font-bold ${
-                                ip.status === "DISCHARGED" 
-                                ? "bg-green-100 text-green-700" 
-                                : "bg-blue-100 text-blue-700"
-                              }`}>
-                                {ip.status || "ADMITTED"}
-                              </span>
-                            </div>
-                            <div className="text-center flex gap-2 justify-center">
-                              {ip.status !== "DISCHARGED" && (
-                                <button
-                                  onClick={(e) => { e.stopPropagation(); onDischarge(ip); }}
-                                  className="bg-red-500 text-white px-3 py-1 rounded-lg text-[10px] font-bold shadow-sm hover:bg-red-700 transition-all"
-                                >
-                                  Discharge
-                                </button>
-                              )}
-                            </div>
+                             <div className="text-center relative">
+                               <div 
+                                 className={`px-3 py-1.5 rounded-full text-[11px] font-bold cursor-pointer transition-all shadow-sm ${
+                                   ip.status === "DISCHARGED" 
+                                   ? "bg-green-100 text-green-700 hover:bg-green-200" 
+                                   : "bg-blue-100 text-blue-700 hover:bg-blue-200"
+                                 }`}
+                                 onClick={(e) => { 
+                                   e.stopPropagation(); 
+                                   setOpenStatusMenu(openStatusMenu === ip.id ? null : ip.id); 
+                                 }}
+                               >
+                                 {ip.status || "ADMITTED"}
+                               </div>
+                               
+                               {openStatusMenu === ip.id && (
+                                 <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-100 shadow-2xl rounded-xl overflow-hidden z-[1000] animate-in fade-in zoom-in duration-150">
+                                   {ip.status === "DISCHARGED" ? (
+                                     <button
+                                       onClick={(e) => { e.stopPropagation(); setOpenStatusMenu(null); onReAdmit(ip); }}
+                                       className="w-full px-2 py-2 text-[10px] font-bold text-blue-700 hover:bg-blue-50 text-center transition-all"
+                                     >
+                                       ADMITTED
+                                     </button>
+                                   ) : (
+                                     <button
+                                       onClick={(e) => { e.stopPropagation(); setOpenStatusMenu(null); onDischarge(ip); }}
+                                       className="w-full px-2 py-2 text-[10px] font-bold text-red-600 hover:bg-red-50 text-center transition-all"
+                                     >
+                                       DISCHARGED
+                                     </button>
+                                   )}
+                                 </div>
+                               )}
+                             </div>
+                             <div className="text-center flex gap-2 justify-center">
+                               <button
+                                 onClick={(e) => { e.stopPropagation(); selectPatient(ip, "INPATIENT"); }}
+                                 className="bg-[#53B4E4] text-white px-2 py-1 rounded-lg text-[10px] font-bold shadow-sm hover:bg-blue-600 transition-all"
+                               >
+                                 View Bill
+                               </button>
+                             </div>
                           </div>
                         ))}
                         {inpatients.length === 0 && (
@@ -603,11 +665,16 @@ export default function NurseInpatientServices() {
                     </div>
                   </div>
                 )}
-                {!billing && (
-                  <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 text-center text-gray-400 text-sm">
-                    Loading billing...
+                 {isBillingLoading ? (
+                  <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-10 text-center">
+                    <div className="animate-spin h-6 w-6 border-4 border-[#53B4E4] border-t-transparent rounded-full mx-auto mb-2"></div>
+                    <div className="text-gray-400 text-sm">Loading billing...</div>
                   </div>
-                )}
+                ) : !billing ? (
+                  <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-10 text-center text-gray-400 text-sm">
+                    No billing data found for this patient.
+                  </div>
+                ) : null}
               </>
             )}
 

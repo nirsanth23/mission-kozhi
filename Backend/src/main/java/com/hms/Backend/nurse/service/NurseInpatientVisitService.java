@@ -28,7 +28,9 @@ public class NurseInpatientVisitService {
         NurseInpatientVisit saved = visitRepository.save(visit);
 
         // Recalculate billing for the patient
-        billingService.recalculateInpatientBilling(saved.getPatientId());
+        if (saved.getPatientId() != null) {
+            billingService.recalculateInpatientBilling(saved.getPatientId());
+        }
 
         return saved;
     }
