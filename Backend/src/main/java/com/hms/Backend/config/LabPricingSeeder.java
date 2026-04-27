@@ -27,27 +27,7 @@ public class LabPricingSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        System.out.println("Checking Lab Test pricing... count: " + pricingRepository.count());
-
-        // --- Migration Phase: Update existing records with metadata from DoctorLabTest table ---
-        if (pricingRepository.count() > 0) {
-            System.out.println("Updating existing Lab pricing records with metadata...");
-            List<AdminServiceLabPricing> allPricing = pricingRepository.findAll();
-            for (AdminServiceLabPricing pricing : allPricing) {
-                if (pricing.getLabCategory() == null && pricing.getTestCode() != null) {
-                    doctorLabTestRepository.findByTestCodeIgnoreCase(pricing.getTestCode()).ifPresent(dt -> {
-                        pricing.setLabCategory(dt.getLabCategory());
-                        pricing.setSampleType(dt.getSampleType());
-                        pricing.setResultType(dt.getResultType());
-                        pricingRepository.save(pricing);
-                    });
-                }
-            }
-            System.out.println("Metadata migration complete.");
-            return;
-        }
-
-        System.out.println("Seeding Lab Test pricing starting...");
+        System.out.println("Checking and Seeding Lab Test pricing... current count: " + pricingRepository.count());
 
         // Hematology Lab
         seedSection("hematology-lab", "Hematology Lab", Arrays.asList(
@@ -89,7 +69,7 @@ public class LabPricingSeeder implements CommandLineRunner {
             new TestSeed("PAP020", "Pap Smear", "3500.00")
         ));
 
-        System.out.println("Lab Test pricing seeded successfully!");
+        System.out.println("Lab Test pricing seeding/update complete!");
     }
                 
     private void seedSection(String key, String title, List<TestSeed> tests) {
@@ -104,7 +84,10 @@ public class LabPricingSeeder implements CommandLineRunner {
 
         int order = 1;
         for (TestSeed ts : tests) {
-            AdminServiceLabPricing pricing = new AdminServiceLabPricing();
+            // Find existing by test code or create new
+            AdminServiceLabPricing pricing = pricingRepository.findByTestCodeIgnoreCase(ts.code())
+                    .orElse(new AdminServiceLabPricing());
+
             pricing.setSection(section);
             pricing.setTestCode(ts.code());
             pricing.setItemName(ts.name());
@@ -112,7 +95,7 @@ public class LabPricingSeeder implements CommandLineRunner {
             pricing.setStatus("Active");
             pricing.setDisplayOrder(order++);
 
-            // Fetch metadata from DoctorLabTest table
+            // Fetch metadata from DoctorLabTest table to ensure sync
             doctorLabTestRepository.findByTestCodeIgnoreCase(ts.code()).ifPresent(dt -> {
                 pricing.setLabCategory(dt.getLabCategory());
                 pricing.setSampleType(dt.getSampleType());
