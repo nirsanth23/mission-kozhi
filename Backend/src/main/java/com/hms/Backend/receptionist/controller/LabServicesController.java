@@ -1,12 +1,10 @@
 package com.hms.Backend.receptionist.controller;
 
-import com.hms.Backend.nurse.model.NurseExtraService;
+import com.hms.Backend.receptionist.dto.LabServicesResponseDTO;
+import com.hms.Backend.receptionist.dto.UpdatePaymentRequest;
 import com.hms.Backend.receptionist.service.LabServicesService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.CrossOrigin;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -19,7 +17,12 @@ public class LabServicesController {
     private LabServicesService labServicesService;
 
     @GetMapping("/outpatients")
-    public List<NurseExtraService> getOutpatientServices() {
+    public List<LabServicesResponseDTO> getOutpatientServices() {
         return labServicesService.getOutpatientExtraServices();
+    }
+
+    @PostMapping("/update")
+    public void updatePayment(@RequestBody UpdatePaymentRequest request) {
+        labServicesService.updatePayment(request);
     }
 }
