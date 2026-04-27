@@ -218,7 +218,8 @@ public class LabPortalService {
     }
 
     @Transactional
-    public LabResultSubmissionResponseDto submitResult(Long itemId, LabResultSubmissionDto submission, MultipartFile file) {
+    public LabResultSubmissionResponseDto submitResult(Long itemId, LabResultSubmissionDto submission,
+            MultipartFile file) {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         DoctorLabRequestItem item = itemRepository.findById(itemId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Test not found"));
@@ -244,15 +245,24 @@ public class LabPortalService {
             // --- SAVE SPECIALIZED DATA AS JSON (Modern approach) ---
             try {
                 Map<String, Object> complexData = new HashMap<>();
-                if (submission.getPanelResultsJson() != null) complexData.put("panelResults", submission.getPanelResultsJson());
-                if (submission.getSensitivityJson() != null) complexData.put("sensitivity", submission.getSensitivityJson());
-                if (submission.getStructuredFindingsJson() != null) complexData.put("structuredFindings", submission.getStructuredFindingsJson());
-                if (submission.getOrganism() != null) complexData.put("organism", submission.getOrganism());
-                if (submission.getColonyCount() != null) complexData.put("colonyCount", submission.getColonyCount());
-                if (submission.getInterpretation() != null) complexData.put("interpretation", submission.getInterpretation());
-                if (submission.getDiagnosisSummary() != null) complexData.put("diagnosisSummary", submission.getDiagnosisSummary());
-                if (submission.getResultValue() != null) complexData.put("resultValue", submission.getResultValue());
-                if (submission.getCtValue() != null) complexData.put("ctValue", submission.getCtValue());
+                if (submission.getPanelResultsJson() != null)
+                    complexData.put("panelResults", submission.getPanelResultsJson());
+                if (submission.getSensitivityJson() != null)
+                    complexData.put("sensitivity", submission.getSensitivityJson());
+                if (submission.getStructuredFindingsJson() != null)
+                    complexData.put("structuredFindings", submission.getStructuredFindingsJson());
+                if (submission.getOrganism() != null)
+                    complexData.put("organism", submission.getOrganism());
+                if (submission.getColonyCount() != null)
+                    complexData.put("colonyCount", submission.getColonyCount());
+                if (submission.getInterpretation() != null)
+                    complexData.put("interpretation", submission.getInterpretation());
+                if (submission.getDiagnosisSummary() != null)
+                    complexData.put("diagnosisSummary", submission.getDiagnosisSummary());
+                if (submission.getResultValue() != null)
+                    complexData.put("resultValue", submission.getResultValue());
+                if (submission.getCtValue() != null)
+                    complexData.put("ctValue", submission.getCtValue());
 
                 if (!complexData.isEmpty()) {
                     result.setResultData(objectMapper.writeValueAsString(complexData));
@@ -282,10 +292,9 @@ public class LabPortalService {
 
         try {
             labInventoryService.autoDeductForCompletedTest(
-                item.getTestCode(),
-                item.getId(),
-                username
-            );
+                    item.getTestCode(),
+                    item.getId(),
+                    username);
         } catch (Exception e) {
             log.warn("Inventory auto-deduction failed for item {}: {}", item.getId(), e.getMessage());
         }
@@ -293,7 +302,8 @@ public class LabPortalService {
         // --- NEW LAB BILLING LOGIC ---
         try {
             BigDecimal testAmount = BigDecimal.ZERO;
-            Optional<AdminServiceLabPricing> pricingOpt = pricingRepository.findByTestCodeIgnoreCase(item.getTestCode());
+            Optional<AdminServiceLabPricing> pricingOpt = pricingRepository
+                    .findByTestCodeIgnoreCase(item.getTestCode());
             if (pricingOpt.isPresent()) {
                 testAmount = pricingOpt.get().getCharge();
             }
@@ -313,8 +323,8 @@ public class LabPortalService {
                     .build();
 
             billingRepository.save(billing);
-            log.info("Lab billing record created for patient {} - test {} ({})", 
-                item.getRequest().getPatientName(), item.getTestName(), item.getTestCode());
+            log.info("Lab billing record created for patient {} - test {} ({})",
+                    item.getRequest().getPatientName(), item.getTestName(), item.getTestCode());
         } catch (Exception e) {
             log.error("Failed to create lab billing record for item {}: {}", item.getId(), e.getMessage());
         }
@@ -362,12 +372,13 @@ public class LabPortalService {
                 .build();
     }
 
-    private LabPdfReportData buildPdfData(DoctorLabRequestItem item, LabResult result, LabResultSubmissionDto submission, String technician) {
+    private LabPdfReportData buildPdfData(DoctorLabRequestItem item, LabResult result,
+            LabResultSubmissionDto submission, String technician) {
         String testCategory = "General";
         String sampleType = "Unknown";
-        
+
         String resultType = item.getResultType();
-        
+
         Optional<DoctorLabTest> testOpt = testRepository.findByTestCodeIgnoreCase(item.getTestCode());
         if (testOpt.isPresent()) {
             testCategory = testOpt.get().getLabCategory().name();
@@ -376,14 +387,16 @@ public class LabPortalService {
                 resultType = testOpt.get().getResultType().name();
             }
         }
-        
-        // --- SELF-HEALING: Detect type from payload if database metadata is outdated ---
+
+        // --- SELF-HEALING: Detect type from payload if database metadata is outdated
+        // ---
         if (submission != null) {
             if (submission.getPanelResultsJson() != null && !submission.getPanelResultsJson().isBlank()) {
                 resultType = "MULTIPLE_NUMERIC";
             } else if (submission.getSensitivityJson() != null && !submission.getSensitivityJson().isBlank()) {
                 resultType = "SENSITIVITY_TABLE";
-            } else if (submission.getStructuredFindingsJson() != null && !submission.getStructuredFindingsJson().isBlank()) {
+            } else if (submission.getStructuredFindingsJson() != null
+                    && !submission.getStructuredFindingsJson().isBlank()) {
                 resultType = "STRUCTURED_TEXT";
             }
         }
@@ -413,19 +426,22 @@ public class LabPortalService {
 
         if (submission != null) {
             builder.valueText(submission.getValueText())
-                   .positiveNegativeResult(submission.getResultValue())
-                   .ctValue(submission.getCtValue())
-                   .interpretation(submission.getInterpretation())
-                   .organism(submission.getOrganism())
-                   .colonyCount(submission.getColonyCount() != null ? submission.getColonyCount().toString() : null)
-                   .diagnosisSummary(submission.getDiagnosisSummary());
+                    .positiveNegativeResult(submission.getResultValue())
+                    .ctValue(submission.getCtValue())
+                    .interpretation(submission.getInterpretation())
+                    .organism(submission.getOrganism())
+                    .colonyCount(submission.getColonyCount() != null ? submission.getColonyCount().toString() : null)
+                    .diagnosisSummary(submission.getDiagnosisSummary());
 
             // Handle Numeric / Multiple Numeric
             if ("NUMERIC".equalsIgnoreCase(resultType)) {
                 String flag = "NORMAL";
-                if (submission.getValueNumber() != null && submission.getReferenceRangeLow() != null && submission.getReferenceRangeHigh() != null) {
-                    if (submission.getValueNumber() < submission.getReferenceRangeLow()) flag = "LOW";
-                    else if (submission.getValueNumber() > submission.getReferenceRangeHigh()) flag = "HIGH";
+                if (submission.getValueNumber() != null && submission.getReferenceRangeLow() != null
+                        && submission.getReferenceRangeHigh() != null) {
+                    if (submission.getValueNumber() < submission.getReferenceRangeLow())
+                        flag = "LOW";
+                    else if (submission.getValueNumber() > submission.getReferenceRangeHigh())
+                        flag = "HIGH";
                 }
                 builder.resultRows(List.of(LabPdfReportData.ResultRowData.builder()
                         .parameterName(item.getTestName())
@@ -444,34 +460,50 @@ public class LabPortalService {
                 if (submission.getStructuredFindingsJson() != null) {
                     try {
                         ObjectMapper mapper = new ObjectMapper();
-                        Map<String, Object> map = mapper.readValue(submission.getStructuredFindingsJson(), new TypeReference<>() {});
-                        if (map.containsKey("bethesdaClass")) builder.valueText(String.valueOf(map.get("bethesdaClass")));
-                        if (map.containsKey("adequacy")) builder.diagnosisSummary(String.valueOf(map.get("adequacy")));
-                        if (map.containsKey("comments")) builder.interpretation(String.valueOf(map.get("comments")));
-                    } catch (Exception ignored) {}
+                        Map<String, Object> map = mapper.readValue(submission.getStructuredFindingsJson(),
+                                new TypeReference<>() {
+                                });
+                        if (map.containsKey("bethesdaClass"))
+                            builder.valueText(String.valueOf(map.get("bethesdaClass")));
+                        if (map.containsKey("adequacy"))
+                            builder.diagnosisSummary(String.valueOf(map.get("adequacy")));
+                        if (map.containsKey("comments"))
+                            builder.interpretation(String.valueOf(map.get("comments")));
+                    } catch (Exception ignored) {
+                    }
                 }
             }
         }
-        
-        // Always try to parse structured findings for Pap Smears even if type is TEXT or NULL
-        if ("PAP020".equalsIgnoreCase(item.getTestCode()) && submission != null && submission.getStructuredFindingsJson() != null) {
+
+        // Always try to parse structured findings for Pap Smears even if type is TEXT
+        // or NULL
+        if ("PAP020".equalsIgnoreCase(item.getTestCode()) && submission != null
+                && submission.getStructuredFindingsJson() != null) {
             try {
                 ObjectMapper mapper = new ObjectMapper();
-                Map<String, Object> map = mapper.readValue(submission.getStructuredFindingsJson(), new TypeReference<>() {});
-                if (map.containsKey("bethesdaClass")) builder.valueText(String.valueOf(map.get("bethesdaClass")));
-                if (map.containsKey("adequacy")) builder.diagnosisSummary(String.valueOf(map.get("adequacy")));
-                if (map.containsKey("comments")) builder.interpretation(String.valueOf(map.get("comments")));
-            } catch (Exception ignored) {}
+                Map<String, Object> map = mapper.readValue(submission.getStructuredFindingsJson(),
+                        new TypeReference<>() {
+                        });
+                if (map.containsKey("bethesdaClass"))
+                    builder.valueText(String.valueOf(map.get("bethesdaClass")));
+                if (map.containsKey("adequacy"))
+                    builder.diagnosisSummary(String.valueOf(map.get("adequacy")));
+                if (map.containsKey("comments"))
+                    builder.interpretation(String.valueOf(map.get("comments")));
+            } catch (Exception ignored) {
+            }
         }
 
         return builder.build();
     }
 
     private List<LabPdfReportData.ResultRowData> parsePanelResults(String json) {
-        if (json == null || json.isBlank()) return List.of();
+        if (json == null || json.isBlank())
+            return List.of();
         try {
             ObjectMapper mapper = new ObjectMapper();
-            List<Map<String, Object>> list = mapper.readValue(json, new TypeReference<>() {});
+            List<Map<String, Object>> list = mapper.readValue(json, new TypeReference<>() {
+            });
             return list.stream().map(m -> LabPdfReportData.ResultRowData.builder()
                     .parameterName(String.valueOf(m.getOrDefault("parameter", m.getOrDefault("testName", ""))))
                     .value(String.valueOf(m.getOrDefault("value", "")))
@@ -479,49 +511,65 @@ public class LabPortalService {
                     .refRange(m.get("refLow") + " - " + m.get("refHigh"))
                     .flag(String.valueOf(m.getOrDefault("flag", "NORMAL")))
                     .build()).toList();
-        } catch (Exception e) { return List.of(); }
+        } catch (Exception e) {
+            return List.of();
+        }
     }
 
     private List<LabPdfReportData.ResultRowData> parseSensitivity(String json) {
-        if (json == null || json.isBlank()) return List.of();
+        if (json == null || json.isBlank())
+            return List.of();
         try {
             ObjectMapper mapper = new ObjectMapper();
-            List<Map<String, Object>> list = mapper.readValue(json, new TypeReference<>() {});
+            List<Map<String, Object>> list = mapper.readValue(json, new TypeReference<>() {
+            });
             return list.stream().map(m -> {
                 String rawResult = String.valueOf(m.getOrDefault("result", ""));
                 String normalized = "";
-                if (rawResult.toUpperCase().startsWith("S")) normalized = "S";
-                else if (rawResult.toUpperCase().startsWith("I")) normalized = "I";
-                else if (rawResult.toUpperCase().startsWith("R")) normalized = "R";
-                
+                if (rawResult.toUpperCase().startsWith("S"))
+                    normalized = "S";
+                else if (rawResult.toUpperCase().startsWith("I"))
+                    normalized = "I";
+                else if (rawResult.toUpperCase().startsWith("R"))
+                    normalized = "R";
+
                 return LabPdfReportData.ResultRowData.builder()
                         .parameterName(String.valueOf(m.getOrDefault("antibiotic", "")))
                         .value(normalized)
                         .build();
             }).toList();
-        } catch (Exception e) { return List.of(); }
+        } catch (Exception e) {
+            return List.of();
+        }
     }
 
     private List<LabPdfReportData.ResultRowData> parseStructured(String json) {
-        if (json == null || json.isBlank()) return List.of();
+        if (json == null || json.isBlank())
+            return List.of();
         try {
             ObjectMapper mapper = new ObjectMapper();
-            Map<String, Object> map = mapper.readValue(json, new TypeReference<>() {});
+            Map<String, Object> map = mapper.readValue(json, new TypeReference<>() {
+            });
             return map.entrySet().stream().map(e -> LabPdfReportData.ResultRowData.builder()
                     .parameterName(camelCaseToTitle(e.getKey()))
                     .value(String.valueOf(e.getValue()))
                     .build()).toList();
-        } catch (Exception e) { return List.of(); }
+        } catch (Exception e) {
+            return List.of();
+        }
     }
 
     private String camelCaseToTitle(String camel) {
-        if (camel == null || camel.isEmpty()) return "";
+        if (camel == null || camel.isEmpty())
+            return "";
         StringBuilder res = new StringBuilder();
         res.append(Character.toUpperCase(camel.charAt(0)));
         for (int i = 1; i < camel.length(); i++) {
             char c = camel.charAt(i);
-            if (Character.isUpperCase(c)) res.append(" ").append(c);
-            else res.append(c);
+            if (Character.isUpperCase(c))
+                res.append(" ").append(c);
+            else
+                res.append(c);
         }
         return res.toString();
     }
@@ -635,9 +683,11 @@ public class LabPortalService {
 
         try {
             // Primary source: Pricing Catalog
-            Optional<AdminServiceLabNursePricingSection> sectionOpt = sectionRepository.findBySectionTitleIgnoreCase(assignedLab);
+            Optional<AdminServiceLabNursePricingSection> sectionOpt = sectionRepository
+                    .findBySectionTitleIgnoreCase(assignedLab);
             if (sectionOpt.isPresent()) {
-                List<AdminServiceLabPricing> pricingTests = pricingRepository.findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(sectionOpt.get().getSectionKey());
+                List<AdminServiceLabPricing> pricingTests = pricingRepository
+                        .findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(sectionOpt.get().getSectionKey());
                 if (!pricingTests.isEmpty()) {
                     return pricingTests.stream()
                             .map(test -> LabAvailabilityDto.builder()

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { NavLink } from "react-router-dom";
-import { Home, ClipboardList, Droplet, TestTube, FileText, Package, Settings2 } from "lucide-react";
+import { Home, ClipboardList, Droplet, TestTube, FileText, Package, Settings, Microscope } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { getLabProfile } from "../services/labService";
 
@@ -44,18 +44,18 @@ const Sidebar = () => {
     { icon: Droplet, label: "Sample Collection", path: "/lab/sample-collection" },
     { icon: TestTube, label: "Test Processing", path: "/lab/test-processing" },
     { icon: FileText, label: "Report Entry", path: "/lab/upload" },
-    { icon: Settings2, label: "Lab Services", path: "/lab/availability" },
+    { icon: Microscope, label: "Lab Services", path: "/lab/availability" },
 
     // Option 1: keep it but you MUST add a route in App.jsx
     { icon: Package, label: "Inventory", path: "/lab/inventory" },
-    { icon: Settings2, label: "Settings", path: "/lab/settings" },
+    { icon: Settings, label: "Settings", path: "/lab/settings" },
 
   ];
 
   return (
     <aside className="relative h-screen w-72 bg-[#F9F9F9] shadow-xl flex flex-col overflow-y-auto no-print">
       {/* Profile Section */}
-      <div 
+      <div
         className="p-4 cursor-pointer hover:bg-gray-100/50 transition-colors group"
         onClick={() => navigate('/lab/settings')}
       >
@@ -73,11 +73,11 @@ const Sidebar = () => {
         </div>
 
         <div className="mt-2 border-y border-gray-200 pb-3 pt-3 text-left">
-          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest leading-none mb-1">{dayName}</p>
+          <p className="text-xs font-bold text-gray-400 uppercase tracking-widest leading-none mb-1">{dayName}</p>
           <p className="text-xl font-black text-gray-900 tracking-tighter">
             {day} {month}
           </p>
-          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-0.5">{year}</p>
+          <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mt-0.5">{year}</p>
         </div>
       </div>
 
