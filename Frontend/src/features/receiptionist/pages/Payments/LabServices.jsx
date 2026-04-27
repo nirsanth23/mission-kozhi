@@ -28,39 +28,42 @@ export default function LabExtraServices() {
   const [rows, setRows] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
+  const fetchData = async () => {
+    setIsLoading(true);
+    try {
+      const response = await axios.get(`${import.meta.env.VITE_API_BASE_URL || ''}/api/receptionist/payments/lab-services/outpatients`, {
+        headers: {
+          'Authorization': `Bearer ${JSON.parse(localStorage.getItem('hms_session') || '{}').token}`
+        }
+      });
+      const data = response.data;
+      
+      const mappedData = data.map((item, index) => ({
+        invoiceId: `INS${data.length - index}`,
+        patientId: item.patientId || "-",
+        patientName: item.patientName || "-",
+        staffName: item.staffName || "-",
+        serviceType: item.serviceType || "-",
+        type: item.type, // NURSE or LAB
+        date: item.serviceDate ? item.serviceDate.split('T')[0] : "-",
+        totalAmount: item.totalPrice || 0,
+        status: item.status === "Completed" || item.status === "PENDING" ? "Pending" : (item.status || "Pending"),
+        doctorName: item.doctorName,
+        labCategory: item.labCategory,
+        details: item.details,
+        quantity: item.quantity,
+        id: item.id // Backend database ID
+      }));
+      
+      setRows(mappedData);
+    } catch (error) {
+      console.error("Error fetching lab services:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchData = async () => {
-      setIsLoading(true);
-      try {
-        const response = await axios.get(`${import.meta.env.VITE_API_BASE_URL || ''}/api/receptionist/payments/lab-services/outpatients`, {
-          headers: {
-            'Authorization': `Bearer ${JSON.parse(localStorage.getItem('hms_session') || '{}').token}`
-          }
-        });
-        const data = response.data;
-        
-        // Map backend data to UI structure and generate INS IDs
-        // We reverse it to make the most recent INS IDs or keep it to match generate from INS1
-        const mappedData = data.map((item, index) => ({
-          invoiceId: `INS${data.length - index}`,
-          patientId: item.patientId || "-",
-          patientName: item.patientName || "-",
-          nurseName: item.nurseName || "-",
-          serviceType: item.serviceType || "-",
-
-          date: item.serviceDate ? item.serviceDate.split('T')[0] : "-",
-          totalAmount: item.totalPrice || 0,
-          status: item.status === "Completed" ? "Pending" : (item.status || "Pending")
-        }));
-        
-        setRows(mappedData);
-      } catch (error) {
-        console.error("Error fetching lab services:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
     fetchData();
   }, []);
 
@@ -129,23 +132,31 @@ export default function LabExtraServices() {
     setEditForm((prev) => ({ ...prev, [field]: value }));
   };
 
-  const saveEdit = () => {
+  const saveEdit = async () => {
     if (!editForm.status) {
       alert("Please select a status.");
       return;
     }
 
-    const updatedRow = {
-      ...editingRow,
-      status: editForm.status,
-      totalAmount: Number(editForm.totalAmount) || 0,
-    };
+    try {
+      await axios.post(`${import.meta.env.VITE_API_BASE_URL || ''}/api/receptionist/payments/lab-services/update`, {
+        id: editingRow.id,
+        type: editingRow.type,
+        amount: Number(editForm.totalAmount) || 0,
+        status: editForm.status
+      }, {
+        headers: {
+          'Authorization': `Bearer ${JSON.parse(localStorage.getItem('hms_session') || '{}').token}`
+        }
+      });
 
-    setRows((prev) =>
-      prev.map((r) => (r.invoiceId === editingRow.invoiceId ? updatedRow : r))
-    );
-
-    setEditingRow(null);
+      await fetchData();
+      setEditingRow(null);
+      alert("Changes saved successfully!");
+    } catch (error) {
+      console.error("Error saving changes:", error);
+      alert("Failed to save changes. Please try again.");
+    }
   };
 
   const onDelete = (row) => {
@@ -200,7 +211,7 @@ export default function LabExtraServices() {
             {/* Service Type */}
             <div className="flex flex-col gap-1">
               <span className="text-[12px] font-medium text-gray-700">
-                Service Type
+                Service/Test Type
               </span>
               <select
                 value={serviceFilter}
@@ -263,7 +274,7 @@ export default function LabExtraServices() {
                 <div>Invoice ID</div>
                 <div>Patient ID</div>
                 <div>Patient Name</div>
-                <div>Service Type</div>
+                <div className="pr-8">Service/Test Type</div>
                 <div>Date</div>
                 <div className="text-right">Total Amount</div>
                 <div className="text-center">Status</div>
@@ -281,7 +292,7 @@ export default function LabExtraServices() {
                     <div>{r.invoiceId}</div>
                     <div>{r.patientId || "-"}</div>
                     <div>{r.patientName}</div>
-                    <div className="truncate" title={r.serviceType.replace(/\s?\(\d+(\.\d+)?\)/g, '')}>
+                    <div className="truncate pr-8" title={r.serviceType.replace(/\s?\(\d+(\.\d+)?\)/g, '')}>
                       {r.serviceType.replace(/\s?\(\d+(\.\d+)?\)/g, '')}
                     </div>
                     <div>{r.date}</div>
@@ -441,18 +452,36 @@ export default function LabExtraServices() {
                       return (
                         <div key={idx} className="rounded-lg bg-gray-50 px-4 py-3 space-y-2.5">
                           <div>
-                            <p className="text-xs font-semibold text-gray-500 uppercase mb-1">Service {idx + 1}</p>
+                            <p className="text-xs font-semibold text-gray-500 uppercase mb-1">
+                              {selectedDetail.type === "LAB" ? "Test Details" : `Service ${idx + 1}`}
+                            </p>
                             <p className="text-sm font-bold text-gray-900">{serviceName}</p>
                           </div>
                           <div className="grid grid-cols-2 gap-3 text-xs">
                             <div>
                               <p className="text-gray-500">Department</p>
-                              <p className="font-semibold text-gray-800">Nursing Service</p>
+                              <p className="font-semibold text-gray-800">
+                                {selectedDetail.type === "LAB" ? "Laboratory" : "Nursing Service"}
+                              </p>
                             </div>
                             <div>
-                              <p className="text-gray-500">Nurse</p>
-                              <p className="font-semibold text-gray-800">{selectedDetail.nurseName}</p>
+                              <p className="text-gray-500">
+                                {selectedDetail.type === "LAB" ? "Technician" : "Nurse"}
+                              </p>
+                              <p className="font-semibold text-gray-800">{selectedDetail.staffName}</p>
                             </div>
+                            {selectedDetail.type === "LAB" && (
+                              <>
+                                <div>
+                                  <p className="text-gray-500">Lab Category</p>
+                                  <p className="font-semibold text-gray-800">{selectedDetail.labCategory || "-"}</p>
+                                </div>
+                                <div>
+                                  <p className="text-gray-500">Requesting Doctor</p>
+                                  <p className="font-semibold text-gray-800">{selectedDetail.doctorName || "-"}</p>
+                                </div>
+                              </>
+                            )}
                           </div>
                           <div className="pt-2 mt-2 border-t border-gray-200">
                             <div className="flex items-center justify-between">
@@ -519,7 +548,7 @@ export default function LabExtraServices() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Service Type</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Service/Test Type</label>
                 <input
                   value={editingRow.serviceType}
                   disabled
