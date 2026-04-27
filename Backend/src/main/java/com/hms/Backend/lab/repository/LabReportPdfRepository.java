@@ -10,6 +10,6 @@ import java.util.Optional;
 @Repository
 public interface LabReportPdfRepository extends JpaRepository<LabReportPdf, Long> {
     List<LabReportPdf> findByPatientCodeOrderByGeneratedAtDesc(String patientCode);
+
     Optional<LabReportPdf> findByRequestItemId(Long requestItemId);
-    List<LabReportPdf> findByGeneratedByOrderByGeneratedAtDesc(String generatedBy);
 }

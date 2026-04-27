@@ -26,9 +26,9 @@ export const updateLabProfile = async (profileData) => {
 };
 
 export const getLabRequests = async (status = null) => {
-    const response = await axios.get(`${API_BASE}/requests`, { 
+    const response = await axios.get(`${API_BASE}/requests`, {
         params: { status },
-        headers: getAuthHeaders() 
+        headers: getAuthHeaders()
     });
     return response.data;
 };
@@ -49,15 +49,15 @@ export const takeTest = async (id) => {
 };
 
 export const collectSample = async (id) => {
-    const response = await axios.post(`${API_BASE}/requests/${id}/collect-sample`, null, { 
-        headers: getAuthHeaders() 
+    const response = await axios.post(`${API_BASE}/requests/${id}/collect-sample`, null, {
+        headers: getAuthHeaders()
     });
     return response.data;
 };
 
 export const sendToMachine = async (id) => {
-    const response = await axios.post(`${API_BASE}/requests/${id}/send-to-machine`, null, { 
-        headers: getAuthHeaders() 
+    const response = await axios.post(`${API_BASE}/requests/${id}/send-to-machine`, null, {
+        headers: getAuthHeaders()
     });
     return response.data;
 };
@@ -70,16 +70,16 @@ export const sendToMachine = async (id) => {
  */
 export const submitLabResult = async (id, resultData, file = null) => {
     const formData = new FormData();
-    
+
     if (resultData) {
         formData.append('result', new Blob([JSON.stringify(resultData)], { type: 'application/json' }));
     }
-    
+
     if (file) {
         formData.append('file', file);
     }
 
-    const response = await axios.post(`${API_BASE}/requests/${id}/submit-result`, formData, { 
+    const response = await axios.post(`${API_BASE}/requests/${id}/submit-result`, formData, {
         headers: {
             ...getAuthHeaders(),
             'Content-Type': 'multipart/form-data'
@@ -120,86 +120,96 @@ export const getReportByItem = async (itemId) => {
 
 // Inventory Items
 export const getInventoryItems = () =>
-  axios.get(`${API_BASE}/inventory/items`, 
-    { headers: getAuthHeaders() });
+    axios.get(`${API_BASE}/inventory/items`,
+        { headers: getAuthHeaders() });
 
 export const getInventoryItem = (itemId) =>
-  axios.get(`${API_BASE}/inventory/items/${itemId}`,
-    { headers: getAuthHeaders() });
+    axios.get(`${API_BASE}/inventory/items/${itemId}`,
+        { headers: getAuthHeaders() });
 
 export const addInventoryItem = (data) =>
-  axios.post(`${API_BASE}/inventory/items`, data,
-    { headers: getAuthHeaders() });
+    axios.post(`${API_BASE}/inventory/items`, data,
+        { headers: getAuthHeaders() });
 
 export const addStock = (itemId, data) =>
-  axios.post(
-    `${API_BASE}/inventory/items/${itemId}/add-stock`,
-    data, { headers: getAuthHeaders() });
+    axios.post(
+        `${API_BASE}/inventory/items/${itemId}/add-stock`,
+        data, { headers: getAuthHeaders() });
 
 export const logWastage = (itemId, data) =>
-  axios.post(
-    `${API_BASE}/inventory/items/${itemId}/wastage`,
-    data, { headers: getAuthHeaders() });
+    axios.post(
+        `${API_BASE}/inventory/items/${itemId}/wastage`,
+        data, { headers: getAuthHeaders() });
 
 export const adjustStock = (itemId, data) =>
-  axios.post(
-    `${API_BASE}/inventory/items/${itemId}/adjust`,
-    data, { headers: getAuthHeaders() });
+    axios.post(
+        `${API_BASE}/inventory/items/${itemId}/adjust`,
+        data, { headers: getAuthHeaders() });
 
 export const updateInventoryItem = (itemId, data) =>
-  axios.patch(
-    `${API_BASE}/inventory/items/${itemId}`, data,
-    { headers: getAuthHeaders() });
+    axios.patch(
+        `${API_BASE}/inventory/items/${itemId}`, data,
+        { headers: getAuthHeaders() });
 
 // Alerts
 export const getInventoryAlerts = () =>
-  axios.get(`${API_BASE}/inventory/alerts`,
-    { headers: getAuthHeaders() });
+    axios.get(`${API_BASE}/inventory/alerts`,
+        { headers: getAuthHeaders() });
 
 export const acknowledgeAlert = (alertId) =>
-  axios.post(
-    `${API_BASE}/inventory/alerts/${alertId}/acknowledge`,
-    {}, { headers: getAuthHeaders() });
+    axios.post(
+        `${API_BASE}/inventory/alerts/${alertId}/acknowledge`,
+        {}, { headers: getAuthHeaders() });
 
 // Reagent Configs
 export const getReagentConfigs = () =>
-  axios.get(`${API_BASE}/inventory/reagent-configs`,
-    { headers: getAuthHeaders() });
+    axios.get(`${API_BASE}/inventory/reagent-configs`,
+        { headers: getAuthHeaders() });
 
 export const addReagentConfig = (data) =>
-  axios.post(`${API_BASE}/inventory/reagent-configs`,
-    data, { headers: getAuthHeaders() });
+    axios.post(`${API_BASE}/inventory/reagent-configs`,
+        data, { headers: getAuthHeaders() });
 
 export const updateReagentConfig = (configId, data) =>
-  axios.put(
-    `${API_BASE}/inventory/reagent-configs/${configId}`,
-    data, { headers: getAuthHeaders() });
+    axios.put(
+        `${API_BASE}/inventory/reagent-configs/${configId}`,
+        data, { headers: getAuthHeaders() });
 
 export const deleteReagentConfig = (configId) =>
-  axios.delete(`${API_BASE}/inventory/reagent-configs/${configId}`,
-    { headers: getAuthHeaders() });
+    axios.delete(`${API_BASE}/inventory/reagent-configs/${configId}`,
+        { headers: getAuthHeaders() });
 
 // Reports
 export const getConsumptionReport = (from, to) =>
-  axios.get(`${API_BASE}/inventory/reports/consumption`,
-    { params: { fromDate: from, toDate: to },
-      headers: getAuthHeaders() });
+    axios.get(`${API_BASE}/inventory/reports/consumption`,
+        {
+            params: { fromDate: from, toDate: to },
+            headers: getAuthHeaders()
+        });
 
 export const getLowStockReport = () =>
-  axios.get(`${API_BASE}/inventory/reports/low-stock`,
-    { headers: getAuthHeaders() });
+    axios.get(`${API_BASE}/inventory/reports/low-stock`,
+        { headers: getAuthHeaders() });
 
 export const getExpiryReport = () =>
-  axios.get(`${API_BASE}/inventory/reports/expiry`,
-    { headers: getAuthHeaders() });
+    axios.get(`${API_BASE}/inventory/reports/expiry`,
+        { headers: getAuthHeaders() });
 
 export const getItemHistory = (itemId) =>
-  axios.get(
-    `${API_BASE}/inventory/items/${itemId}/history`,
-    { headers: getAuthHeaders() });
+    axios.get(
+        `${API_BASE}/inventory/items/${itemId}/history`,
+        { headers: getAuthHeaders() });
 export const generateInventoryPdf = async (data) => {
-    const response = await axios.post(`${API_BASE}/inventory/generate-pdf`, data, { 
-        headers: getAuthHeaders() 
+    const response = await axios.post(`${API_BASE}/inventory/generate-pdf`, data, {
+        headers: getAuthHeaders()
+    });
+    return response.data;
+};
+
+export const downloadFile = async (url) => {
+    const response = await axios.get(url, {
+        headers: getAuthHeaders(),
+        responseType: 'blob'
     });
     return response.data;
 };

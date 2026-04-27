@@ -29,7 +29,7 @@ public class LabPortalController {
     private final LabPortalService labPortalService;
     private final LabReportPdfRepository pdfRepository;
     private final LabInventoryPdfService inventoryPdfService;
-    
+
     @Value("${app.upload.dir:uploads}")
     private String baseUploadDir;
 
@@ -53,7 +53,6 @@ public class LabPortalController {
         return ResponseEntity.ok(labPortalService.getRequestItemDetails(id));
     }
 
-
     @PostMapping("/requests/{id}/take")
     public ResponseEntity<LabRequestItemDto> takeTest(@PathVariable Long id) {
         return ResponseEntity.ok(labPortalService.takeTest(id));
@@ -76,7 +75,6 @@ public class LabPortalController {
             @RequestPart(value = "file", required = false) MultipartFile file) {
         return ResponseEntity.ok(labPortalService.submitResult(id, submission, file));
     }
-
 
     @GetMapping("/my-active-tests")
     public ResponseEntity<List<ActiveTestDto>> getMyActiveTests() {
@@ -109,7 +107,7 @@ public class LabPortalController {
         try {
             Path filePath = Paths.get(baseUploadDir).resolve("lab-reports").resolve(path);
             Resource resource = new UrlResource(filePath.toUri());
-            
+
             if (resource.exists() && resource.isReadable()) {
                 return ResponseEntity.ok()
                         .contentType(MediaType.APPLICATION_PDF)
@@ -124,11 +122,7 @@ public class LabPortalController {
         }
     }
 
-    @GetMapping("/my-reports")
-    public ResponseEntity<List<LabReportPdf>> getMyReports() {
-        String username = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getName();
-        return ResponseEntity.ok(pdfRepository.findByGeneratedByOrderByGeneratedAtDesc(username));
-    }
+
 
     @GetMapping("/reports/item/{requestItemId}")
     public ResponseEntity<LabReportPdf> getReportByItem(@PathVariable Long requestItemId) {
@@ -150,10 +144,13 @@ public class LabPortalController {
     @GetMapping("/inventory/reports/file/**")
     public ResponseEntity<Resource> getInventoryReportFile(HttpServletRequest request) {
         try {
-            String fullPath = (String) request.getAttribute(org.springframework.web.servlet.HandlerMapping.PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE);
-            String bestMatchPattern = (String) request.getAttribute(org.springframework.web.servlet.HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
-            String path = new org.springframework.util.AntPathMatcher().extractPathWithinPattern(bestMatchPattern, fullPath);
-            
+            String fullPath = (String) request
+                    .getAttribute(org.springframework.web.servlet.HandlerMapping.PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE);
+            String bestMatchPattern = (String) request
+                    .getAttribute(org.springframework.web.servlet.HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+            String path = new org.springframework.util.AntPathMatcher().extractPathWithinPattern(bestMatchPattern,
+                    fullPath);
+
             Path filePath = Paths.get(baseUploadDir).resolve("inventory-reports").resolve(path);
             Resource resource = new UrlResource(filePath.toUri());
             if (resource.exists()) {

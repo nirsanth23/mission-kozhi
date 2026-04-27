@@ -62,7 +62,7 @@ public class LabInventoryService {
         }
 
         String itemCode = generateItemCode(request.getLabCategory());
-        
+
         LabInventoryItem item = LabInventoryItem.builder()
                 .itemName(request.getItemName())
                 .itemCode(itemCode)
@@ -83,7 +83,8 @@ public class LabInventoryService {
         LabInventoryItem savedItem = labInventoryItemRepository.save(item);
 
         if (request.getInitialQuantity() != null && request.getInitialQuantity().compareTo(BigDecimal.ZERO) > 0) {
-            recordTransaction(savedItem, "INITIAL_STOCK", request.getInitialQuantity(), BigDecimal.ZERO, request.getInitialQuantity(), null, null, "Initial stock entry", request.getBatchNumber());
+            recordTransaction(savedItem, "INITIAL_STOCK", request.getInitialQuantity(), BigDecimal.ZERO,
+                    request.getInitialQuantity(), null, null, "Initial stock entry", request.getBatchNumber());
         }
 
         checkAndCreateAlerts(savedItem);
@@ -98,13 +99,15 @@ public class LabInventoryService {
         BigDecimal before = item.getCurrentQuantity();
         BigDecimal change = request.getQuantity();
         item.setCurrentQuantity(before.add(change));
-        
-        if (request.getBatchNumber() != null) item.setBatchNumber(request.getBatchNumber());
-        
+
+        if (request.getBatchNumber() != null)
+            item.setBatchNumber(request.getBatchNumber());
+
         updateItemStatus(item);
         LabInventoryItem savedItem = labInventoryItemRepository.save(item);
 
-        recordTransaction(savedItem, "STOCK_IN", change, before, savedItem.getCurrentQuantity(), null, null, request.getNotes(), request.getBatchNumber());
+        recordTransaction(savedItem, "STOCK_IN", change, before, savedItem.getCurrentQuantity(), null, null,
+                request.getNotes(), request.getBatchNumber());
 
         // Auto-acknowledge related LOW_STOCK alerts if now above threshold
         if (savedItem.getCurrentQuantity().compareTo(savedItem.getMinimumThreshold()) > 0) {
@@ -129,11 +132,12 @@ public class LabInventoryService {
         BigDecimal before = item.getCurrentQuantity();
         BigDecimal change = request.getQuantity().negate();
         item.setCurrentQuantity(before.add(change));
-        
+
         updateItemStatus(item);
         LabInventoryItem savedItem = labInventoryItemRepository.save(item);
 
-        recordTransaction(savedItem, "WASTAGE", change, before, savedItem.getCurrentQuantity(), null, null, request.getReason(), request.getBatchNumber());
+        recordTransaction(savedItem, "WASTAGE", change, before, savedItem.getCurrentQuantity(), null, null,
+                request.getReason(), request.getBatchNumber());
         checkAndCreateAlerts(savedItem);
 
         return mapToItemDto(savedItem);
@@ -147,12 +151,13 @@ public class LabInventoryService {
         BigDecimal before = item.getCurrentQuantity();
         BigDecimal newValue = request.getNewQuantity();
         BigDecimal change = newValue.subtract(before);
-        
+
         item.setCurrentQuantity(newValue);
         updateItemStatus(item);
         LabInventoryItem savedItem = labInventoryItemRepository.save(item);
 
-        recordTransaction(savedItem, "MANUAL_ADJUSTMENT", change, before, newValue, null, null, request.getReason(), item.getBatchNumber());
+        recordTransaction(savedItem, "MANUAL_ADJUSTMENT", change, before, newValue, null, null, request.getReason(),
+                item.getBatchNumber());
         checkAndCreateAlerts(savedItem);
 
         return mapToItemDto(savedItem);
@@ -180,7 +185,9 @@ public class LabInventoryService {
                 BigDecimal toDeduct = needed;
 
                 if (before.compareTo(needed) < 0) {
-                    log.warn("Auto-deduction: Insufficient stock for item {}. Needed {}, available {}. Deducting all available.", item.getId(), needed, before);
+                    log.warn(
+                            "Auto-deduction: Insufficient stock for item {}. Needed {}, available {}. Deducting all available.",
+                            item.getId(), needed, before);
                     toDeduct = before;
                 }
 
@@ -189,12 +196,14 @@ public class LabInventoryService {
                     updateItemStatus(item);
                     labInventoryItemRepository.save(item);
 
-                    recordTransaction(item, "AUTO_DEDUCTION", toDeduct.negate(), before, item.getCurrentQuantity(), testCode, requestItemId, "Auto-deduction for test " + testCode, item.getBatchNumber());
+                    recordTransaction(item, "AUTO_DEDUCTION", toDeduct.negate(), before, item.getCurrentQuantity(),
+                            testCode, requestItemId, "Auto-deduction for test " + testCode, item.getBatchNumber());
                     checkAndCreateAlerts(item);
                 }
             }
         } catch (Exception e) {
-            log.error("CRITICAL: Inventory auto-deduction failed for request item {}: {}", requestItemId, e.getMessage());
+            log.error("CRITICAL: Inventory auto-deduction failed for request item {}: {}", requestItemId,
+                    e.getMessage());
         }
     }
 
@@ -208,10 +217,11 @@ public class LabInventoryService {
         // 1. Critical Stock (qty = 0)
         if (qty.compareTo(BigDecimal.ZERO) <= 0) {
             createAlertIfNotExists(item, "CRITICAL_STOCK", "Stock is depleted (0 quantity remaining).");
-        } 
+        }
         // 2. Low Stock (qty <= min)
         else if (qty.compareTo(min) <= 0) {
-            createAlertIfNotExists(item, "LOW_STOCK", "Stock level is low (" + qty + " remaining, threshold is " + min + ").");
+            createAlertIfNotExists(item, "LOW_STOCK",
+                    "Stock level is low (" + qty + " remaining, threshold is " + min + ").");
         }
 
         if (expiry != null) {
@@ -221,13 +231,15 @@ public class LabInventoryService {
             }
             // 4. Expiring Soon (within 30 days)
             else if (ChronoUnit.DAYS.between(today, expiry) <= 30) {
-                createAlertIfNotExists(item, "EXPIRING_SOON", "Item is expiring soon on " + expiry + " (" + ChronoUnit.DAYS.between(today, expiry) + " days remaining).");
+                createAlertIfNotExists(item, "EXPIRING_SOON", "Item is expiring soon on " + expiry + " ("
+                        + ChronoUnit.DAYS.between(today, expiry) + " days remaining).");
             }
         }
     }
 
     private void createAlertIfNotExists(LabInventoryItem item, String type, String message) {
-        Optional<LabInventoryAlert> existing = labInventoryAlertRepository.findByItemIdAndAlertTypeAndIsAcknowledgedFalse(item.getId(), type);
+        Optional<LabInventoryAlert> existing = labInventoryAlertRepository
+                .findByItemIdAndAlertTypeAndIsAcknowledgedFalse(item.getId(), type);
         if (existing.isEmpty()) {
             LabInventoryAlert alert = LabInventoryAlert.builder()
                     .itemId(item.getId())
@@ -244,15 +256,15 @@ public class LabInventoryService {
 
     @Transactional(readOnly = true)
     public List<LabInventoryAlertDto> getActiveAlerts(String labCategory) {
-        List<LabInventoryAlert> alerts = labInventoryAlertRepository.findByLabCategoryAndIsAcknowledgedFalse(labCategory);
-        
+        List<LabInventoryAlert> alerts = labInventoryAlertRepository
+                .findByLabCategoryAndIsAcknowledgedFalse(labCategory);
+
         // Custom sort order: CRITICAL_STOCK > EXPIRED > LOW_STOCK > EXPIRING_SOON
         Map<String, Integer> priority = Map.of(
-            "CRITICAL_STOCK", 1,
-            "EXPIRED", 2,
-            "LOW_STOCK", 3,
-            "EXPIRING_SOON", 4
-        );
+                "CRITICAL_STOCK", 1,
+                "EXPIRED", 2,
+                "LOW_STOCK", 3,
+                "EXPIRING_SOON", 4);
 
         return alerts.stream()
                 .sorted(Comparator.comparingInt(a -> priority.getOrDefault(a.getAlertType(), 99)))
@@ -301,16 +313,6 @@ public class LabInventoryService {
         return labTestReagentConfigRepository.save(config);
     }
 
-    @Transactional
-    public LabTestReagentConfig updateReagentConfig(Long configId, UpdateReagentConfigRequest request) {
-        LabTestReagentConfig config = labTestReagentConfigRepository.findById(configId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Config not found"));
-
-        if (request.getQuantityPerTest() != null) config.setQuantityPerTest(request.getQuantityPerTest());
-        if (request.getIsActive() != null) config.setActive(request.getIsActive());
-
-        return labTestReagentConfigRepository.save(config);
-    }
 
     @Transactional(readOnly = true)
     public ConsumptionReportDto getConsumptionReport(String labCategory, LocalDate fromDate, LocalDate toDate) {
@@ -321,7 +323,7 @@ public class LabInventoryService {
         // Normalize lab category
         String normalizedCat = getLabAbbreviation(labCategory);
         log.info("Normalized search category: {}", normalizedCat);
-        
+
         List<LabInventoryItem> allDbItems = labInventoryItemRepository.findAll();
         log.info("Total items in database: {}", allDbItems.size());
 
@@ -330,37 +332,40 @@ public class LabInventoryService {
                     String itemCatAbbr = getLabAbbreviation(i.getLabCategory());
                     boolean match = itemCatAbbr.equals(normalizedCat);
                     if (!match) {
-                        log.debug("Skipping item '{}' with category '{}' (abbr: {})", i.getItemName(), i.getLabCategory(), itemCatAbbr);
+                        log.debug("Skipping item '{}' with category '{}' (abbr: {})", i.getItemName(),
+                                i.getLabCategory(), itemCatAbbr);
                     }
                     return match;
                 })
                 .collect(Collectors.toList());
-        
+
         log.info("Items matching category '{}': {}", labCategory, filteredItems.size());
-        
+
         StringBuilder debug = new StringBuilder();
-        debug.append(String.format("Search: %s (Abbr: %s). Found %d items out of %d total DB records.", 
+        debug.append(String.format("Search: %s (Abbr: %s). Found %d items out of %d total DB records.",
                 labCategory, normalizedCat, filteredItems.size(), allDbItems.size()));
 
         List<ConsumptionReportDto.ItemConsumptionDto> itemDtos = new ArrayList<>();
 
         for (LabInventoryItem item : filteredItems) {
             // Get all transactions for this item
-            List<LabInventoryTransaction> allItemTxs = labInventoryTransactionRepository.findByItemIdOrderByPerformedAtDesc(item.getId());
-            
+            List<LabInventoryTransaction> allItemTxs = labInventoryTransactionRepository
+                    .findByItemIdOrderByPerformedAtDesc(item.getId());
+
             // Transactions after the report period (to roll back current stock to closing)
             BigDecimal changesAfterPeriod = allItemTxs.stream()
                     .filter(tx -> tx.getPerformedAt().isAfter(to))
                     .map(LabInventoryTransaction::getQuantityChanged)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
-            
+
             // Transactions during the report period
             List<LabInventoryTransaction> periodTxs = allItemTxs.stream()
                     .filter(tx -> !tx.getPerformedAt().isBefore(from) && !tx.getPerformedAt().isAfter(to))
                     .collect(Collectors.toList());
 
             BigDecimal added = periodTxs.stream()
-                    .filter(tx -> List.of("STOCK_IN", "INITIAL_STOCK", "MANUAL_ADJUSTMENT").contains(tx.getTransactionType()) && tx.getQuantityChanged().compareTo(BigDecimal.ZERO) > 0)
+                    .filter(tx -> List.of("STOCK_IN", "INITIAL_STOCK", "MANUAL_ADJUSTMENT").contains(
+                            tx.getTransactionType()) && tx.getQuantityChanged().compareTo(BigDecimal.ZERO) > 0)
                     .map(LabInventoryTransaction::getQuantityChanged)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
@@ -376,10 +381,11 @@ public class LabInventoryService {
 
             // Manual subtractions (adjustments that decreased stock)
             BigDecimal manualAdjOut = periodTxs.stream()
-                    .filter(tx -> "MANUAL_ADJUSTMENT".equals(tx.getTransactionType()) && tx.getQuantityChanged().compareTo(BigDecimal.ZERO) < 0)
+                    .filter(tx -> "MANUAL_ADJUSTMENT".equals(tx.getTransactionType())
+                            && tx.getQuantityChanged().compareTo(BigDecimal.ZERO) < 0)
                     .map(tx -> tx.getQuantityChanged().abs())
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
-            
+
             consumed = consumed.add(manualAdjOut);
 
             BigDecimal closing = item.getCurrentQuantity().subtract(changesAfterPeriod);
@@ -425,7 +431,7 @@ public class LabInventoryService {
     public List<Map<String, Object>> getExpiryReport(String labCategory) {
         LocalDate sixtyDaysFromNow = LocalDate.now().plusDays(60);
         List<LabInventoryItem> items = labInventoryItemRepository.findByLabCategory(labCategory);
-        
+
         return items.stream()
                 .filter(i -> i.getExpiryDate() != null && i.getExpiryDate().isBefore(sixtyDaysFromNow))
                 .sorted(Comparator.comparing(LabInventoryItem::getExpiryDate))
@@ -469,7 +475,8 @@ public class LabInventoryService {
         }
     }
 
-    private void recordTransaction(LabInventoryItem item, String type, BigDecimal changed, BigDecimal before, BigDecimal after, String testCode, Long requestId, String reason, String batch) {
+    private void recordTransaction(LabInventoryItem item, String type, BigDecimal changed, BigDecimal before,
+            BigDecimal after, String testCode, Long requestId, String reason, String batch) {
         LabInventoryTransaction tx = LabInventoryTransaction.builder()
                 .itemId(item.getId())
                 .itemName(item.getItemName())
@@ -494,15 +501,22 @@ public class LabInventoryService {
     }
 
     private String getLabAbbreviation(String labCategory) {
-        if (labCategory == null) return "GEN";
+        if (labCategory == null)
+            return "GEN";
         String normalized = labCategory.toUpperCase().replace(" LAB", "").trim();
         switch (normalized) {
-            case "HEMATOLOGY": return "HEM";
-            case "BIOCHEMISTRY": return "BIO";
-            case "MICROBIOLOGY": return "MIC";
-            case "IMMUNOLOGY": return "IMM";
-            case "PATHOLOGY": return "PAT";
-            default: return normalized.length() >= 3 ? normalized.substring(0, 3) : normalized;
+            case "HEMATOLOGY":
+                return "HEM";
+            case "BIOCHEMISTRY":
+                return "BIO";
+            case "MICROBIOLOGY":
+                return "MIC";
+            case "IMMUNOLOGY":
+                return "IMM";
+            case "PATHOLOGY":
+                return "PAT";
+            default:
+                return normalized.length() >= 3 ? normalized.substring(0, 3) : normalized;
         }
     }
 
@@ -550,12 +564,18 @@ public class LabInventoryService {
         LabInventoryItem item = labInventoryItemRepository.findById(itemId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Item not found"));
 
-        if (request.getItemName() != null) item.setItemName(request.getItemName());
-        if (request.getMinimumThreshold() != null) item.setMinimumThreshold(request.getMinimumThreshold());
-        if (request.getReorderQuantity() != null) item.setReorderQuantity(request.getReorderQuantity());
-        if (request.getExpiryDate() != null) item.setExpiryDate(request.getExpiryDate());
-        if (request.getSupplierName() != null) item.setSupplierName(request.getSupplierName());
-        if (request.getNotes() != null) item.setNotes(request.getNotes());
+        if (request.getItemName() != null)
+            item.setItemName(request.getItemName());
+        if (request.getMinimumThreshold() != null)
+            item.setMinimumThreshold(request.getMinimumThreshold());
+        if (request.getReorderQuantity() != null)
+            item.setReorderQuantity(request.getReorderQuantity());
+        if (request.getExpiryDate() != null)
+            item.setExpiryDate(request.getExpiryDate());
+        if (request.getSupplierName() != null)
+            item.setSupplierName(request.getSupplierName());
+        if (request.getNotes() != null)
+            item.setNotes(request.getNotes());
 
         updateItemStatus(item);
         return mapToItemDto(labInventoryItemRepository.save(item));
