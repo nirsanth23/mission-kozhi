@@ -14,6 +14,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.multipart.MultipartFile;
 import jakarta.servlet.http.HttpServletRequest;
 import java.nio.file.Path;
@@ -163,5 +164,14 @@ public class LabPortalController {
         } catch (Exception e) {
             return ResponseEntity.internalServerError().build();
         }
+    }
+    @GetMapping("/my-reports")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
+    public ResponseEntity<List<LabReportPdf>> getMyReports(
+            @RequestParam(required = false) String patientCode,
+            @RequestParam(required = false) String fromDate,
+            @RequestParam(required = false) String toDate,
+            @RequestParam(required = false) String testName) {
+        return ResponseEntity.ok(labPortalService.getMyReports(patientCode, fromDate, toDate, testName));
     }
 }

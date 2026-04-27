@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { NavLink } from "react-router-dom";
-import { Home, ClipboardList, Droplet, TestTube, FileText, Package, Settings, Microscope } from "lucide-react";
+import { Home, ClipboardList, Droplet, TestTube, FileText, Package,FileStack,Settings, Microscope,ClipboardPlus} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { getLabProfile } from "../services/labService";
 
@@ -40,10 +40,11 @@ const Sidebar = () => {
   // ✅ UPDATED: all lab routes are under /lab/...
   const menuItems = [
     { icon: Home, label: "Dashboard", path: "/lab/dashboard" },
-    { icon: ClipboardList, label: "Test Orders", path: "/lab/tests" },
+    { icon: ClipboardPlus, label: "Test Orders", path: "/lab/tests" },
     { icon: Droplet, label: "Sample Collection", path: "/lab/sample-collection" },
     { icon: TestTube, label: "Test Processing", path: "/lab/test-processing" },
     { icon: FileText, label: "Report Entry", path: "/lab/upload" },
+    { icon: FileStack, label: "Reports Archive", path: "/lab/reports-archive" },
     { icon: Microscope, label: "Lab Services", path: "/lab/availability" },
 
     // Option 1: keep it but you MUST add a route in App.jsx

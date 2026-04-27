@@ -30,6 +30,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -737,6 +739,35 @@ public class LabPortalService {
                 .testName(saved.getItemName())
                 .status(saved.getStatus())
                 .build();
+    }
+
+    public List<LabReportPdf> getMyReports(String patientCode, String fromDate, String toDate, String testName) {
+        LabTechnicianDto profile = getCurrentlyLoggedInTechnicianProfile();
+        String labCategory = normalizeLabCategory(profile.getAssignedLab()).name();
+
+        LocalDateTime start = (fromDate == null || fromDate.isBlank()) 
+            ? LocalDateTime.of(1970, 1, 1, 0, 0) 
+            : LocalDate.parse(fromDate).atStartOfDay();
+
+        LocalDateTime end = (toDate == null || toDate.isBlank()) 
+            ? LocalDateTime.now().plusYears(100) 
+            : LocalDate.parse(toDate).atTime(LocalTime.MAX);
+
+        try {
+            log.info("Fetching reports for lab: {}, patient: {}, testName: {}, from: {}, to: {}", 
+                labCategory, patientCode, testName, start, end);
+            
+            return pdfRepository.findFilteredReports(
+                    labCategory,
+                    (patientCode == null || patientCode.isBlank()) ? null : patientCode,
+                    (testName == null || testName.isBlank() || "All Tests".equalsIgnoreCase(testName)) ? null : testName,
+                    start,
+                    end
+            );
+        } catch (Exception e) {
+            log.error("Error in getMyReports: ", e);
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Database query failed: " + e.getMessage());
+        }
     }
 
     private LabTechnicianDto resolveProfileDto(LabTechnician labTech) {

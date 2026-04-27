@@ -206,6 +206,12 @@ export const generateInventoryPdf = async (data) => {
     return response.data;
 };
 
+export const getMyReports = (params) =>
+    axios.get(`${API_BASE}/my-reports`, {
+        params,
+        headers: getAuthHeaders()
+    });
+
 export const downloadFile = async (url) => {
     const response = await axios.get(url, {
         headers: getAuthHeaders(),
