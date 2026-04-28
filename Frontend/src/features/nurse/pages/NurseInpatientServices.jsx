@@ -253,7 +253,7 @@ export default function NurseInpatientServices() {
                     onClick={() => setPatientTypeTab("OUTPATIENT")}
                     className={`pb-2 text-sm font-bold transition-all ${patientTypeTab === "OUTPATIENT" ? "text-[#53B4E4] border-b-2 border-[#53B4E4]" : "text-gray-400 hover:text-gray-600"}`}
                    >
-                     Outpatients ({outpatients.length})
+                     Outpatients ({outpatients.filter(op => !inpatients.some(ip => ip.patientId === op.patientId && ip.status !== "DISCHARGED")).length})
                    </button>
                 </div>
               </div>
@@ -351,7 +351,9 @@ export default function NurseInpatientServices() {
                         <div>NIC</div>
                       </div>
                       <div className="max-h-[calc(100vh-340px)] overflow-y-auto">
-                        {outpatients.map(op => (
+                        {outpatients
+                          .filter(op => !inpatients.some(ip => ip.patientId === op.patientId && ip.status !== "DISCHARGED"))
+                          .map(op => (
                           <div
                             key={op.patientId}
                             className={`px-6 py-4 grid grid-cols-[120px_200px_150px_200px] gap-4 items-center border-b border-gray-50 text-sm font-[Poppins] cursor-pointer transition-all
@@ -366,7 +368,7 @@ export default function NurseInpatientServices() {
                             <div className="text-gray-600">{op.nic || "-"}</div>
                           </div>
                         ))}
-                        {outpatients.length === 0 && (
+                        {outpatients.filter(op => !inpatients.some(ip => ip.patientId === op.patientId && ip.status !== "DISCHARGED")).length === 0 && (
                           <div className="text-center py-10 text-gray-400">No outpatients found.</div>
                         )}
                       </div>
