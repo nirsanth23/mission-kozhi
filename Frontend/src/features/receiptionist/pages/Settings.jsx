@@ -35,7 +35,7 @@ const Settings = () => {
 
   // Notification States
   const [notifAppt, setNotifAppt] = useState(true);
-  const [notifCheckin, setNotifCheckin] = useState(true);
+
   const [notifSound, setNotifSound] = useState(false);
 
   // Privacy States
@@ -142,7 +142,7 @@ const Settings = () => {
   };
 
   return (
-    <div className="flex flex-col gap-6 h-full animate-in fade-in duration-500">
+    <div className="flex flex-col gap-6 h-full px-8 py-6 bg-[#F9F9F9] animate-in fade-in duration-500">
       <h1 className="text-[24px] font-bold text-gray-900 tracking-tight shrink-0">Settings</h1>
 
       <div className="flex flex-1 gap-8 min-h-0">
@@ -348,16 +348,7 @@ const Settings = () => {
                     <input type="checkbox" checked={notifAppt} onChange={() => setNotifAppt(!notifAppt)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#53B4E4] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
                   </div>
 
-                  <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
-                    <div className="flex gap-4 items-center">
-                      <Smartphone className="text-[#53B4E4]" size={22} />
-                      <div>
-                        <p className="text-[14px] font-bold text-gray-800">Check-in Notifications</p>
-                        <p className="text-[12px] text-gray-500">Alerts for when patients arrive at the hospital.</p>
-                      </div>
-                    </div>
-                    <input type="checkbox" checked={notifCheckin} onChange={() => setNotifCheckin(!notifCheckin)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#53B4E4] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
-                  </div>
+
 
                   <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
                     <div className="flex gap-4 items-center">

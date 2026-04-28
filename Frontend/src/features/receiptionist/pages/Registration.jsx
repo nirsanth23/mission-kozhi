@@ -1,9 +1,11 @@
 import React, { useMemo, useState, useEffect } from "react";
 import { ChevronDown, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import RegisteredPatientsList from "./RegisteredPatientsList";
 
 export default function Registration() {
   const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState("register");
 
   const [form, setForm] = useState({
     patientId: "Loading...",
@@ -209,10 +211,37 @@ export default function Registration() {
   return (
     <div className="h-full bg-[#F9F9F9]">
       <div className="px-8 py-6">
-        <h1 className="text-2xl font-bold text-[#000000] mb-5">
-          Patient Registration
-        </h1>
+        <div className="flex items-center justify-between mb-6">
+          <h1 className="text-2xl font-bold text-[#000000]">
+            {activeTab === "register" ? "Patient Registration" : "Registered Patients"}
+          </h1>
+          <div className="flex bg-white rounded-xl p-1 shadow-sm border border-gray-100">
+            <button
+              onClick={() => setActiveTab("register")}
+              className={`px-5 py-2 text-sm font-bold rounded-lg transition-all ${
+                activeTab === "register"
+                  ? "bg-[#53B4E4] text-white shadow-md cursor-default"
+                  : "text-gray-500 hover:bg-gray-50 cursor-pointer"
+              }`}
+            >
+              New Registration
+            </button>
+            <button
+              onClick={() => setActiveTab("list")}
+              className={`px-5 py-2 text-sm font-bold rounded-lg transition-all ${
+                activeTab === "list"
+                  ? "bg-[#53B4E4] text-white shadow-md cursor-default"
+                  : "text-gray-500 hover:bg-gray-50 cursor-pointer"
+              }`}
+            >
+              Patient List
+            </button>
+          </div>
+        </div>
 
+        {activeTab === "list" ? (
+          <RegisteredPatientsList />
+        ) : (
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-8 shadow-md relative">
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Row 1: Patient ID & Name */}
@@ -480,6 +509,7 @@ export default function Registration() {
             </div>
           )}
         </div>
+        )}
       </div>
     </div>
   );
