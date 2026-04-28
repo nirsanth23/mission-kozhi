@@ -424,11 +424,11 @@ export default function LabInventory() {
 
   const StatusBadge = ({ status }) => {
     const colors = {
-      SUFFICIENT: 'bg-green-100 text-green-700',
-      LOW: 'bg-orange-100 text-orange-700',
-      CRITICAL: 'bg-red-100 text-red-700',
-      EXPIRED: 'bg-gray-200 text-gray-600',
-      INACTIVE: 'bg-gray-100 text-gray-400'
+      SUFFICIENT: 'bg-green-100 text-green-700 font-bold',
+      LOW: 'bg-orange-100 text-orange-700 font-bold',
+      CRITICAL: 'bg-red-100 text-red-700 font-bold',
+      EXPIRED: 'bg-gray-200 text-gray-600 font-bold',
+      INACTIVE: 'bg-gray-100 text-gray-400 font-bold'
     };
     return (
       <span className={`px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-tight ${colors[status] || 'bg-gray-100 text-gray-600'}`}>
@@ -519,7 +519,7 @@ export default function LabInventory() {
                             <tr key={item.id} className="hover:bg-gray-50/50 transition-colors group">
                               <td className="px-6 py-4 font-mono text-xs font-bold text-[#2aa7ff]">{item.itemCode}</td>
                               <td className="px-6 py-4 font-bold text-gray-900 text-sm">{item.itemName}</td>
-                              <td className="px-6 py-4 font-black text-gray-900">{item.currentQuantity}</td>
+                              <td className="px-6 py-4 font-bold text-gray-900">{item.currentQuantity}</td>
                               <td className="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">{item.unit}</td>
                               <td className="px-6 py-4 text-center text-xs font-medium text-gray-500">
                                 {item.expiryDate || 'N/A'}

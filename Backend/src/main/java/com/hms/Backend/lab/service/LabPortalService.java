@@ -745,28 +745,29 @@ public class LabPortalService {
         LabTechnicianDto profile = getCurrentlyLoggedInTechnicianProfile();
         String labCategory = normalizeLabCategory(profile.getAssignedLab()).name();
 
-        LocalDateTime start = (fromDate == null || fromDate.isBlank()) 
-            ? LocalDateTime.of(1970, 1, 1, 0, 0) 
-            : LocalDate.parse(fromDate).atStartOfDay();
+        LocalDateTime start = (fromDate == null || fromDate.isBlank())
+                ? LocalDateTime.of(1970, 1, 1, 0, 0)
+                : LocalDate.parse(fromDate).atStartOfDay();
 
-        LocalDateTime end = (toDate == null || toDate.isBlank()) 
-            ? LocalDateTime.now().plusYears(100) 
-            : LocalDate.parse(toDate).atTime(LocalTime.MAX);
+        LocalDateTime end = (toDate == null || toDate.isBlank())
+                ? LocalDateTime.now().plusYears(100)
+                : LocalDate.parse(toDate).atTime(LocalTime.MAX);
 
         try {
-            log.info("Fetching reports for lab: {}, patient: {}, testName: {}, from: {}, to: {}", 
-                labCategory, patientCode, testName, start, end);
-            
+            log.info("Fetching reports for lab: {}, patient: {}, testName: {}, from: {}, to: {}",
+                    labCategory, patientCode, testName, start, end);
+
             return pdfRepository.findFilteredReports(
                     labCategory,
                     (patientCode == null || patientCode.isBlank()) ? null : patientCode,
-                    (testName == null || testName.isBlank() || "All Tests".equalsIgnoreCase(testName)) ? null : testName,
+                    (testName == null || testName.isBlank() || "All Tests".equalsIgnoreCase(testName)) ? null
+                            : testName,
                     start,
-                    end
-            );
+                    end);
         } catch (Exception e) {
             log.error("Error in getMyReports: ", e);
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Database query failed: " + e.getMessage());
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Database query failed: " + e.getMessage());
         }
     }
 
