@@ -51,4 +51,26 @@ public class PatientRegistrationService {
     public Optional<PatientRegistration> getPatientById(String patientId) {
         return patientRegistrationRepository.findByPatientId(patientId);
     }
+
+    public PatientRegistration updatePatient(String nic, PatientRegistration updatedDetails) {
+        Optional<PatientRegistration> existingOpt = patientRegistrationRepository.findById(nic);
+        if (existingOpt.isPresent()) {
+            PatientRegistration existing = existingOpt.get();
+            existing.setName(updatedDetails.getName());
+            existing.setEmail(updatedDetails.getEmail());
+            existing.setMobileNumber(updatedDetails.getMobileNumber());
+            existing.setAddress(updatedDetails.getAddress());
+            existing.setGender(updatedDetails.getGender());
+            existing.setAge(updatedDetails.getAge());
+            existing.setEmergencyContact(updatedDetails.getEmergencyContact());
+            existing.setEmergencyName(updatedDetails.getEmergencyName());
+            existing.setEmergencyRelationship(updatedDetails.getEmergencyRelationship());
+            return patientRegistrationRepository.save(existing);
+        }
+        throw new RuntimeException("Patient not found");
+    }
+
+    public void deletePatient(String nic) {
+        patientRegistrationRepository.deleteById(nic);
+    }
 }

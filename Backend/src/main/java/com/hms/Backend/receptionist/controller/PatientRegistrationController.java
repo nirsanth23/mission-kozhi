@@ -50,4 +50,24 @@ public class PatientRegistrationController {
     public ResponseEntity<java.util.List<PatientRegistration>> getAllPatients() {
         return ResponseEntity.ok(patientRegistrationService.getAllPatients());
     }
+
+    @PutMapping("/{nic}")
+    public ResponseEntity<?> updatePatient(@PathVariable String nic, @Valid @RequestBody PatientRegistration patient) {
+        try {
+            PatientRegistration updatedPatient = patientRegistrationService.updatePatient(nic, patient);
+            return ResponseEntity.ok(updatedPatient);
+        } catch (Exception e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    @DeleteMapping("/{nic}")
+    public ResponseEntity<?> deletePatient(@PathVariable String nic) {
+        try {
+            patientRegistrationService.deletePatient(nic);
+            return ResponseEntity.ok(Map.of("message", "Patient deleted successfully"));
+        } catch (Exception e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
+        }
+    }
 }

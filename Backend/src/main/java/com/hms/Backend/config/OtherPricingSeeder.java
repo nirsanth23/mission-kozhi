@@ -24,16 +24,21 @@ public class OtherPricingSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        if (pricingRepository.count() > 0) {
-            return;
-        }
-
         System.out.println("Seeding Other Services pricing...");
 
-        seedSection("others", "Others", Arrays.asList(
-            new ItemSeed("Hospital Fee", "500.00"),
-            new ItemSeed("Registration Fee", "200.00"),
-            new ItemSeed("Ambulance Service", "2500.00")
+        seedSection("hospital-related-fee", "Hospital related Fee", Arrays.asList(
+                new ItemSeed("Hospital Fee", "500.00")
+        ));
+
+        seedSection("ward-room-charges", "Ward Room Charges", Arrays.asList(
+                new ItemSeed("General Ward Room", "5000.00"),
+                new ItemSeed("ICU Room", "10000.00"),
+                new ItemSeed("Pediatric Ward Room", "6500.00"),
+                new ItemSeed("Private AC Room", "15000.00"),
+                new ItemSeed("Private Non-AC Room", "8000.00"),
+                new ItemSeed("Maternity Ward", "7500.00"),
+                new ItemSeed("Isolation Ward", "12000.00"),
+                new ItemSeed("Emergency Observation", "3000.00")
         ));
 
         System.out.println("Other Services pricing seeded successfully!");
@@ -52,15 +57,24 @@ public class OtherPricingSeeder implements CommandLineRunner {
 
         int order = 1;
         for (ItemSeed ts : items) {
-            AdminServiceOtherPricing pricing = new AdminServiceOtherPricing();
-            pricing.setSection(section);
-            pricing.setItemName(ts.name());
-            pricing.setCharge(new BigDecimal(ts.charge()));
-            pricing.setStatus("Active");
-            pricing.setDisplayOrder(order++);
-            pricingRepository.save(pricing);
+            // Check if item already exists in this section to prevent duplicates
+            boolean exists = pricingRepository.findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(key)
+                    .stream()
+                    .anyMatch(p -> p.getItemName().equalsIgnoreCase(ts.name()));
+            
+            if (!exists) {
+                AdminServiceOtherPricing pricing = new AdminServiceOtherPricing();
+                pricing.setSection(section);
+                pricing.setItemName(ts.name());
+                pricing.setCharge(new BigDecimal(ts.charge()));
+                pricing.setStatus("Active");
+                pricing.setDisplayOrder(order);
+                pricingRepository.save(pricing);
+            }
+            order++;
         }
     }
 
-    private record ItemSeed(String name, String charge) {}
+    private record ItemSeed(String name, String charge) {
+    }
 }

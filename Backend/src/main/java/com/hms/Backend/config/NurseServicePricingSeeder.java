@@ -26,18 +26,21 @@ public class NurseServicePricingSeeder implements CommandLineRunner {
     public void run(String... args) {
         String sectionKey = "nursing_services";
 
+        AdminServiceLabNursePricingSection section;
         if (sectionRepository.existsBySectionKeyIgnoreCase(sectionKey)) {
-            return; // Already seeded
+            section = sectionRepository.findBySectionKeyIgnoreCase(sectionKey).get();
+            // If items already exist, we can skip seeding to avoid duplicates
+            if (!pricingRepository.findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(sectionKey).isEmpty()) {
+                return;
+            }
+        } else {
+            System.out.println("Seeding Nursing Services pricing...");
+            section = new AdminServiceLabNursePricingSection();
+            section.setSectionKey(sectionKey);
+            section.setSectionTitle("Nursing Services");
+            section.setUpdatedAt(LocalDateTime.now());
+            section = sectionRepository.save(section);
         }
-
-        System.out.println("Seeding Nursing Services pricing...");
-
-        // Create the section
-        AdminServiceLabNursePricingSection section = new AdminServiceLabNursePricingSection();
-        section.setSectionKey(sectionKey);
-        section.setSectionTitle("Nursing Services");
-        section.setUpdatedAt(LocalDateTime.now());
-        section = sectionRepository.save(section);
 
         // Seed nursing service prices
         String[][] services = {
