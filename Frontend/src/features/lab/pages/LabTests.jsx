@@ -265,46 +265,37 @@ const LabTests = () => {
             </div>
 
             {/* Filters Section */}
-            <div className="bg-white rounded-2xl shadow-[0_8px_25px_rgba(0,0,0,0.05)] p-6 mb-8 border border-gray-100">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">Department Status</label>
-                  <div className="flex items-center gap-3">
-                    <Filter className="text-gray-400" size={18} />
-                    <select
-                      className="flex-1 bg-gray-50 border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#2aa7ff] cursor-pointer"
-                      value={statusFilter}
-                      onChange={(e) => {
-                        setStatusFilter(e.target.value);
-                        setCurrentPage(1);
-                      }}
-                    >
-                      <option value="ALL">All Requests</option>
-                      <option value="SENT_TO_LAB">Available (Pending)</option>
-                      <option value="IN_PROGRESS">In Progress</option>
-                      <option value="SAMPLE_COLLECTED">Sample Collected</option>
-                      <option value="PROCESSING">Processing</option>
-                      <option value="COMPLETED">Completed</option>
-                    </select>
-                  </div>
-                </div>
+            <div className="flex flex-nowrap items-center gap-3 mb-6 bg-white p-3 rounded-2xl border border-gray-100 shadow-sm overflow-x-auto whitespace-nowrap scrollbar-hide">
+              <select
+                className="bg-gray-50/50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#2aa7ff] transition w-48 cursor-pointer"
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+              >
+                <option value="ALL">All Requests</option>
+                <option value="SENT_TO_LAB">Available (Pending)</option>
+                <option value="IN_PROGRESS">In Progress</option>
+                <option value="SAMPLE_COLLECTED">Sample Collected</option>
+                <option value="PROCESSING">Processing</option>
+                <option value="COMPLETED">Completed</option>
+              </select>
 
-                <div>
-                  <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">Search Registry</label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      placeholder="Search by ID, Patient name or Test..."
-                      className="w-full pl-12 pr-4 py-3 bg-gray-50 border-none rounded-xl focus:ring-2 focus:ring-[#2aa7ff] text-sm transition-all"
-                      value={searchQuery}
-                      onChange={(e) => {
-                        setSearchQuery(e.target.value);
-                        setCurrentPage(1);
-                      }}
-                    />
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                  </div>
-                </div>
+              <div className="h-6 w-[1px] bg-gray-200 mx-1 flex-shrink-0" />
+
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+                <input
+                  type="text"
+                  placeholder="Search by ID, Patient name or Test..."
+                  className="w-full pl-10 pr-4 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#2aa7ff] transition"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                />
               </div>
             </div>
 
@@ -347,7 +338,7 @@ const LabTests = () => {
 
                         <div>
                           {test.available ? (
-                            <span className="text-emerald-600 font-black text-xs px-2 py-1 bg-emerald-50 rounded uppercase italic tracking-widest">AVAILABLE</span>
+                            <span className="text-emerald-600 font-bold text-xs px-2 py-1 bg-emerald-50 rounded uppercase tracking-widest">Available</span>
                           ) : (
                             <span className="text-blue-500 text-[11px] font-bold">
                               Locked: {test.assignedToName?.split(' ')[0] || "Self"}
@@ -356,7 +347,7 @@ const LabTests = () => {
                         </div>
 
                         <div className="flex justify-center">
-                          <span className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-tight ${getStatusStyle(test.status)}`}>
+                          <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-tight ${getStatusStyle(test.status)}`}>
                             {test.status.replace(/_/g, ' ')}
                           </span>
                         </div>

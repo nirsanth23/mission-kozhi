@@ -2,13 +2,15 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { 
   FileText, 
   Calendar, 
-  Clock, 
+  Clock,
+  History, 
   Search, 
   RefreshCcw, 
   Eye, 
   Printer, 
   ChevronLeft, 
-  ChevronRight 
+  ChevronRight, 
+  TruckElectric
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
@@ -111,6 +113,18 @@ const LabReports = () => {
     window.open(fullUrl, '_blank');
   };
 
+  //Pagination helper funtion
+  const getPaginationGroup =() =>{
+    let start = Math.max(currentPage-2,1);
+    let end = Math.min(start + 4, totalPages);
+
+    if(end==totalPages){
+      start = Math.max(end-4,1);
+    }
+    return Array.from({ length: end - start + 1 }, (_, i) => start + i);
+    
+  };
+
   return (
     <div className="flex flex-col h-screen font-['Poppins',sans-serif]">
       <Navbar />
@@ -139,7 +153,7 @@ const LabReports = () => {
 
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 flex items-center gap-4">
               <div className="p-3 bg-green-50 rounded-xl text-[#16a34a]">
-                <Calendar size={24} />
+                <History size={24} />
               </div>
               <div>
                 <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">This Week</p>
@@ -149,7 +163,7 @@ const LabReports = () => {
 
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 flex items-center gap-4">
               <div className="p-3 bg-orange-50 rounded-xl text-[#f59e0b]">
-                <Clock size={24} />
+                <Calendar size={24} />
               </div>
               <div>
                 <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Today</p>
@@ -159,22 +173,22 @@ const LabReports = () => {
           </div>
 
           {/* Filter Row - Optimized for One Line */}
-          <div className="flex flex-nowrap items-center gap-2 mb-6 bg-white p-3 rounded-2xl border border-gray-100 shadow-sm overflow-x-auto whitespace-nowrap scrollbar-hide">
+          <div className="flex flex-nowrap items-center gap-3 mb-6 bg-white p-3 rounded-2xl border border-gray-100 shadow-sm overflow-x-auto whitespace-nowrap scrollbar-hide">
             <div className="relative flex-shrink-0">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
               <input
                 type="text"
                 placeholder="Patient code..."
                 value={filters.patientCode}
                 onChange={(e) => setFilters({ ...filters, patientCode: e.target.value })}
-                className="pl-9 pr-3 py-2 bg-gray-50/50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-100 transition w-40"
+                className="pl-10 pr-4 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#2aa7ff] transition w-60"
               />
             </div>
 
             <select
               value={filters.testName}
               onChange={(e) => setFilters({ ...filters, testName: e.target.value })}
-              className="px-3 py-2 bg-gray-50/50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-100 transition w-44 flex-shrink-0"
+              className="px-4 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl text-sm font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#2aa7ff] transition w-55 flex-shrink-0 cursor-pointer"
             >
               <option value="">All Tests</option>
               {allTests.map(name => (
@@ -185,45 +199,45 @@ const LabReports = () => {
             <div className="h-6 w-[1px] bg-gray-200 mx-1 flex-shrink-0" />
 
             <div className="flex items-center gap-2 flex-shrink-0">
-              <span className="text-[10px] font-black text-gray-400 uppercase">From</span>
+              <span className="text-[11px] font-black text-gray-400 uppercase">From</span>
               <input
                 type="date"
                 value={filters.fromDate}
                 onChange={(e) => setFilters({ ...filters, fromDate: e.target.value })}
-                className="px-3 py-2 bg-gray-50/50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-100 transition"
+                className="px-4 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#2aa7ff] transition"
               />
             </div>
 
             <div className="flex items-center gap-2 flex-shrink-0">
-              <span className="text-[10px] font-black text-gray-400 uppercase">To</span>
+              <span className="text-[11px] font-black text-gray-400 uppercase">To</span>
               <input
                 type="date"
                 value={filters.toDate}
                 onChange={(e) => setFilters({ ...filters, toDate: e.target.value })}
-                className="px-3 py-2 bg-gray-50/50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-100 transition"
+                className="px-4 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#2aa7ff] transition"
               />
             </div>
 
             <div className="flex items-center gap-2 ml-auto flex-shrink-0">
               <button
                 onClick={handleSearch}
-                className="bg-[#2aa7ff] text-white px-4 py-2 rounded-xl text-xs font-bold hover:bg-blue-600 transition flex items-center gap-2 shadow-md shadow-blue-100 active:scale-95"
+                className="bg-[#2aa7ff] text-white px-6 py-2.5 rounded-xl text-sm font-bold hover:bg-blue-600 transition flex items-center gap-2 shadow-md shadow-blue-100 active:scale-95"
               >
-                <Search size={14} /> Search
+                <Search size={16} /> Search
               </button>
 
               <button
                 onClick={handleReset}
-                className="bg-gray-100 text-gray-600 px-4 py-2 rounded-xl text-xs font-bold hover:bg-gray-200 transition flex items-center gap-2 active:scale-95"
+                className="bg-gray-100 text-gray-600 px-6 py-2.5 rounded-xl text-sm font-bold hover:bg-gray-200 transition flex items-center gap-2 active:scale-95"
               >
-                <RefreshCcw size={14} /> Reset
+                <RefreshCcw size={16} /> Reset
               </button>
             </div>
           </div>
 
           {/* Reports Table */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-center border-collapse">
               <thead className="bg-gray-100 text-gray-600 text-xs font-semibold uppercase tracking-wide">
                 <tr>
                   <th className="px-6 py-4">Report No</th>
@@ -265,7 +279,7 @@ const LabReports = () => {
                       <td className="px-6 py-4 text-sm text-gray-600 font-medium">{report.patientCode}</td>
                       <td className="px-6 py-4 font-medium text-gray-800">{report.testName}</td>
                       <td className="px-6 py-4">
-                        <span className="px-2 py-1 bg-gray-100 text-gray-500 text-[10px] font-black rounded uppercase tracking-tighter">
+                        <span className="px-3 py-1 bg-gray-100 text-gray-500 font-bold text-[10px] font-black rounded uppercase tracking-tighter">
                           {report.labCategory}
                         </span>
                       </td>
@@ -296,45 +310,79 @@ const LabReports = () => {
           </div>
 
           {/* Pagination */}
-          {reports.length > itemsPerPage && (
-            <div className="mt-6 flex items-center justify-between">
-              <p className="text-sm text-gray-500">
-                Showing <span className="font-bold">{(currentPage - 1) * itemsPerPage + 1}</span> to <span className="font-bold">{Math.min(currentPage * itemsPerPage, reports.length)}</span> of <span className="font-bold">{reports.length}</span> reports
-              </p>
-              <div className="flex items-center gap-2">
+          {totalPages > 1 && (
+            <div className="mt-8 py-6 border-t border-gray-100 flex flex-col items-center">
+              <div className="flex items-center gap-2 mb-4">
                 <button
-                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                  onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                   disabled={currentPage === 1}
-                  className="p-2 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50 transition"
+                  className={`px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2 ${
+                    currentPage === 1 
+                      ? 'text-gray-300 cursor-not-allowed opacity-40' 
+                      : 'text-gray-600 hover:bg-gray-50 border border-gray-200'
+                  }`}
                 >
-                  <ChevronLeft size={18} />
+                  ← Prev
                 </button>
-                <div className="flex items-center gap-1">
-                  {[...Array(totalPages)].map((_, i) => (
+
+                <div className="flex items-center gap-2">
+                  {getPaginationGroup()[0] > 1 && (
+                    <>
+                      <button
+                        onClick={() => setCurrentPage(1)}
+                        className="w-10 h-10 flex items-center justify-center rounded-xl text-sm font-bold border border-gray-200 text-gray-600 hover:bg-gray-50"
+                      >
+                        1
+                      </button>
+                      {getPaginationGroup()[0] > 2 && <span className="text-gray-400">...</span>}
+                    </>
+                  )}
+
+                  {getPaginationGroup().map(page => (
                     <button
-                      key={i}
-                      onClick={() => setCurrentPage(i + 1)}
-                      className={`w-10 h-10 rounded-lg text-sm font-bold transition ${
-                        currentPage === i + 1 
-                          ? 'bg-[#2aa7ff] text-white shadow-lg shadow-blue-100' 
-                          : 'bg-white border border-gray-100 text-gray-600 hover:border-gray-300'
+                      key={page}
+                      onClick={() => setCurrentPage(page)}
+                      className={`w-10 h-10 flex items-center justify-center rounded-xl text-sm font-bold transition-all ${
+                        currentPage === page
+                          ? 'bg-[#2aa7ff] text-white shadow-lg shadow-blue-100'
+                          : 'border border-gray-200 text-gray-600 hover:bg-gray-50'
                       }`}
                     >
-                      {i + 1}
+                      {page}
                     </button>
                   ))}
+
+                  {getPaginationGroup()[getPaginationGroup().length - 1] < totalPages && (
+                    <>
+                      {getPaginationGroup()[getPaginationGroup().length - 1] < totalPages - 1 && <span className="text-gray-400">...</span>}
+                      <button
+                        onClick={() => setCurrentPage(totalPages)}
+                        className="w-10 h-10 flex items-center justify-center rounded-xl text-sm font-bold border border-gray-200 text-gray-600 hover:bg-gray-50"
+                      >
+                        {totalPages}
+                      </button>
+                    </>
+                  )}
                 </div>
+
                 <button
-                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                  onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
                   disabled={currentPage === totalPages}
-                  className="p-2 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50 transition"
+                  className={`px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2 ${
+                    currentPage === totalPages 
+                      ? 'text-gray-300 cursor-not-allowed opacity-40' 
+                      : 'text-gray-600 hover:bg-gray-50 border border-gray-200'
+                  }`}
                 >
-                  <ChevronRight size={18} />
+                  Next →
                 </button>
               </div>
+
+              <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest">
+                Showing {(currentPage - 1) * itemsPerPage + 1} – {Math.min(currentPage * itemsPerPage, reports.length)} of {reports.length} reports
+              </p>
             </div>
           )}
-
         </div>
       </div>
     </div>

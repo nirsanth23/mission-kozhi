@@ -616,7 +616,7 @@ function UploadReport() {
             {/* Page Header */}
             <div className="flex items-center justify-between">
               <div className="space-y-1">
-                <h1 className="text-3xl font-black text-gray-900 tracking-tighter flex items-center gap-3">
+                <h1 className="text-2xl font-semibold text-gray-900 tracking-tighter flex items-center gap-3">
                   <Activity className="text-[#2aa7ff]" size={32} /> Result Entry Dashboard
                 </h1>
                 <p className="text-sm font-bold text-gray-400 uppercase tracking-widest">Workflow Step 3/4 • Submission</p>
