@@ -31,6 +31,13 @@ const convertTo24Hour = (timeStr) => {
   return `${String(h).padStart(2, '0')}:${minutes}`;
 };
 
+const isTimeInRange = (time24, from12, to12) => {
+  const t = time24;
+  const f = convertTo24Hour(from12);
+  const to = convertTo24Hour(to12);
+  return t >= f && t <= to;
+};
+
 export default function NewAppointment() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -55,8 +62,9 @@ export default function NewAppointment() {
   const [searchTerm, setSearchTerm] = useState("");
   const [showDocs, setShowDocs] = useState(false);
   const [availableSlots, setAvailableSlots] = useState([]);
-  const [showSlots, setShowSlots] = useState(false);
   const [patientError, setPatientError] = useState("");
+  const [timeError, setTimeError] = useState("");
+  const [dateError, setDateError] = useState("");
 
   // Handle pre-filled patient from navigation
   React.useEffect(() => {
@@ -123,7 +131,6 @@ export default function NewAppointment() {
              const data = await configRes.json();
              const overridesData = await overrideRes.json();
              
-             // Map overrides by slot time
              const overridesMap = {};
              overridesData.forEach(o => {
                 overridesMap[`${o.startTime}_${o.endTime}`] = o.isOff;
@@ -136,25 +143,36 @@ export default function NewAppointment() {
                    const isSlotOff = overridesMap[key] !== undefined ? overridesMap[key] : (s.active === false);
                    return !isSlotOff;
                 });
-                setAvailableSlots(activeSlots.map(s => `${s.from} - ${s.to}`));
+                setAvailableSlots(activeSlots);
+                if (activeSlots.length === 0) {
+                   setDateError(`No schedule found for ${form.doctorName} on this date.`);
+                } else {
+                   setDateError("");
+                }
              } else {
                 setAvailableSlots([]);
+                setDateError(`No schedule found for ${form.doctorName} on this date.`);
              }
           } else {
             setAvailableSlots([]);
+            setDateError("");
           }
         } catch (err) {
           console.error("Failed to fetch duty config:", err);
+          setDateError("");
         }
       } else {
         setAvailableSlots([]);
+        setDateError("");
       }
     };
     fetchSlotsForDay();
   }, [form.doctorName, form.appointmentDate, selectedDoctorObj]);
 
   React.useEffect(() => {
-    if (selectedDoctorObj && form.appointmentDate && form.appointmentTime) {
+    const isValid = availableSlots.length > 0 && availableSlots.some(slot => isTimeInRange(form.appointmentTime, slot.from, slot.to));
+
+    if (selectedDoctorObj && form.appointmentDate && form.appointmentTime && isValid) {
       const fetchSlotInfo = async () => {
         try {
           // Fetch next appointment number
@@ -185,7 +203,22 @@ export default function NewAppointment() {
       setRemainingSlots(null);
       setIsSlotsFull(false);
     }
-  }, [form.doctorName, form.appointmentDate, form.appointmentTime, doctors]);
+  }, [form.doctorName, form.appointmentDate, form.appointmentTime, doctors, availableSlots]);
+
+  // Proactive Time Validation
+  React.useEffect(() => {
+    if (form.appointmentTime && availableSlots.length > 0) {
+      const isValid = availableSlots.some(slot => isTimeInRange(form.appointmentTime, slot.from, slot.to));
+      if (!isValid) {
+        const ranges = availableSlots.map(s => `${s.from} - ${s.to}`).join(", ");
+        setTimeError(`Doctor is scheduled for: ${ranges}`);
+      } else {
+        setTimeError("");
+      }
+    } else {
+      setTimeError("");
+    }
+  }, [form.appointmentTime, availableSlots]);
 
   const [patientNic, setPatientNic] = useState("");
 
@@ -241,6 +274,17 @@ export default function NewAppointment() {
     }
     if (!selectedDoctor) {
       alert("Please select a valid doctor.");
+      return;
+    }
+
+    // Validate if the selected time falls within the doctor's available slots
+    if (availableSlots.length === 0) {
+      alert("This doctor has no available slots on the selected date.");
+      return;
+    }
+    const isValidTime = availableSlots.some(slot => isTimeInRange(form.appointmentTime, slot.from, slot.to));
+    if (!isValidTime) {
+      alert("Doctor is not scheduled for the selected time on this date.");
       return;
     }
 
@@ -370,7 +414,10 @@ export default function NewAppointment() {
         {/* Breadcrumb / Title */}
         <div className="mb-5">
           <p className="text-lg font-semibold text-gray-900">
-            <span className="text-gray-500 text-2xl font-bold">
+            <span 
+              className="text-gray-500 text-2xl font-bold hover:text-[#53B4E4] cursor-pointer transition-colors"
+              onClick={() => navigate("/receptionist/appointments")}
+            >
               List Appointments
             </span>{" "}
             <span className="text-gray-400 text-3xl">›</span>{" "}
@@ -498,6 +545,9 @@ export default function NewAppointment() {
                     <Calendar size={20} />
                   </button>
                 </div>
+                {dateError && (
+                  <p className="text-xs text-red-500 mt-1 font-medium">{dateError}</p>
+                )}
               </div>
 
               {/* Appointment Time */}
@@ -508,56 +558,15 @@ export default function NewAppointment() {
 
                 <div className="relative">
                   <input
-                    type="text"
-                    placeholder="Select time"
+                    type="time"
+                    name="appointmentTime"
                     value={form.appointmentTime}
-                    onFocus={() => {
-                      if (availableSlots.length > 0) setShowSlots(true);
-                    }}
-                    readOnly
+                    onChange={handleChange}
                     required
-                    className="w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 pr-12 outline-none focus:ring-2 focus:ring-blue-200 cursor-pointer"
+                    className="w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 outline-none focus:ring-2 focus:ring-blue-200 cursor-pointer"
                   />
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                       if (!form.doctorName || !form.appointmentDate) {
-                          alert("Please select a doctor and date first.");
-                          return;
-                       }
-                       setShowSlots(!showSlots);
-                    }}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#53B4E4] hover:opacity-80 cursor-pointer"
-                    title="List available slots"
-                  >
-                    <Clock size={20} />
-                  </button>
-
-                  {showSlots && (
-                    <div className="absolute z-20 mt-1 w-full max-h-48 overflow-y-auto rounded-md border border-gray-100 bg-white shadow-xl">
-                      {availableSlots.length > 0 ? (
-                        availableSlots.map((range) => (
-                          <div
-                            key={range}
-                            onClick={() => {
-                              const rangeParts = range.split(' - ');
-                              const startTime12h = rangeParts[0];
-                              const startTime24h = convertTo24Hour(startTime12h);
-                              setForm(p => ({ ...p, appointmentTime: startTime24h }));
-                              setShowSlots(false);
-                            }}
-                            className="cursor-pointer px-4 py-3 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 transition-colors border-b border-gray-50 last:border-0"
-                          >
-                            <div className="font-medium">{range}</div>
-                          </div>
-                        ))
-                      ) : (
-                        <div className="px-4 py-3 text-sm text-gray-500 italic">
-                          No slots on this day
-                        </div>
-                      )}
-                    </div>
+                  {timeError && (
+                    <p className="text-xs text-red-500 mt-1 font-medium">{timeError}</p>
                   )}
                 </div>
 

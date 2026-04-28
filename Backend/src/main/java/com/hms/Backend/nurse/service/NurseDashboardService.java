@@ -4,6 +4,8 @@ import com.hms.Backend.admin.model.Bed;
 import com.hms.Backend.admin.repository.BedRepository;
 import com.hms.Backend.nurse.repository.NurseVitalsRepository;
 import com.hms.Backend.receptionist.repository.InpatientRepository;
+import com.hms.Backend.receptionist.model.PatientAppointment;
+import com.hms.Backend.receptionist.repository.PatientAppointmentRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -30,7 +32,7 @@ public class NurseDashboardService {
     private com.hms.Backend.admin.repository.OutpatientRoomAssignmentRepository outpatientRoomAssignmentRepository;
 
     @Autowired
-    private com.hms.Backend.appointments.repository.AppointmentRepository appointmentRepository;
+    private PatientAppointmentRepository appointmentRepository;
 
     public Map<String, Object> getDashboardStats(String nurseId) {
         Map<String, Object> stats = new HashMap<>();
@@ -131,7 +133,7 @@ public class NurseDashboardService {
         return stats;
     }
 
-    public List<com.hms.Backend.appointments.model.Appointment> getAppointments(String nurseId) {
+    public List<PatientAppointment> getAppointments(String nurseId) {
         if (nurseId == null || nurseId.isEmpty()) {
             return appointmentRepository.findAll();
         }

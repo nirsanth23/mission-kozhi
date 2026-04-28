@@ -131,7 +131,7 @@ public class NursePatientController {
     }
 
     @GetMapping("/dashboard/appointments")
-    public ResponseEntity<List<com.hms.Backend.appointments.model.Appointment>> getDashboardAppointments(@RequestParam(required = false) String nurseId) {
+    public ResponseEntity<List<com.hms.Backend.receptionist.model.PatientAppointment>> getDashboardAppointments(@RequestParam(required = false) String nurseId) {
         return ResponseEntity.ok(nurseDashboardService.getAppointments(nurseId));
     }
 
