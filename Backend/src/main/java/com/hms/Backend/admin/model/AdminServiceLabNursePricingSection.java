@@ -4,9 +4,13 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.hms.Backend.admin.model.enums.PricingCategory;
+
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -36,6 +40,10 @@ public class AdminServiceLabNursePricingSection {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "section_category", nullable = false, columnDefinition = "varchar(255) default 'LAB'")
+    private PricingCategory category;
+
     @OneToMany(mappedBy = "section", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<AdminServiceNursePricing> items = new ArrayList<>();
 
@@ -43,6 +51,14 @@ public class AdminServiceLabNursePricingSection {
     @PreUpdate
     private void touchTimestamp() {
         this.updatedAt = LocalDateTime.now();
+        if (this.category == null) {
+            // Default logic based on sectionKey if possible, or just default to LAB
+            if ("nursing_services".equalsIgnoreCase(sectionKey) || "nursing-services".equalsIgnoreCase(sectionKey)) {
+                this.category = PricingCategory.NURSE;
+            } else {
+                this.category = PricingCategory.LAB;
+            }
+        }
     }
 
     public Long getId() {
@@ -75,6 +91,14 @@ public class AdminServiceLabNursePricingSection {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public PricingCategory getCategory() {
+        return category;
+    }
+
+    public void setCategory(PricingCategory category) {
+        this.category = category;
     }
 
     public List<AdminServiceNursePricing> getItems() {

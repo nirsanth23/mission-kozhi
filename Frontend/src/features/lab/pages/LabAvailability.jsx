@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Loader2, Activity, CheckCircle2, XCircle, AlertCircle } from 'lucide-react';
+import Swal from 'sweetalert2';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
 import { getAvailability, toggleAvailability, getLabProfile } from '../services/labService';
@@ -37,7 +38,12 @@ function LabAvailability() {
       const updated = await toggleAvailability(id);
       setTests(prev => prev.map(t => t.id === id ? updated : t));
     } catch (error) {
-      alert("Failed to update status. Please try again.");
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'Failed to update status. Please try again.',
+        confirmButtonColor: '#2aa7ff'
+      });
     } finally {
       setTogglingId(null);
     }
@@ -51,7 +57,7 @@ function LabAvailability() {
   });
 
   return (
-    <div className="flex flex-col h-screen bg-[#F9F9F9] font-['Poppins',sans-serif]">
+    <div className="flex flex-col h-screen bg-[#F8F9FB] font-['Poppins',sans-serif]">
       <Navbar />
       <div className="flex flex-1 overflow-hidden">
         <Sidebar />
@@ -106,10 +112,10 @@ function LabAvailability() {
                       ${test.status === 'Active' ? 'border-gray-50' : 'border-red-50 bg-red-50/10'}`}
                   >
                     <div className="flex justify-between items-start mb-4">
-                      <div className="px-3 py-1 bg-gray-100 rounded-lg text-[10px] font-black text-gray-500 tracking-widest uppercase">
+                      <div className="px-3 py-1 bg-gray-100 rounded-lg text-xs font-black text-gray-500 tracking-widest uppercase">
                         {test.testCode || 'NO-CODE'}
                       </div>
-                      <div className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-tight
+                      <div className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-tight
                         ${test.status === 'Active' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
                         {test.status === 'Active' ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
                         {test.status}

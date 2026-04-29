@@ -35,75 +35,48 @@ public class InpatientService {
         Inpatient saved = inpatientRepository.save(inpatient);
         
         // Update Bed status to Occupied
-        try {
-            String wardName = inpatient.getWard() != null ? inpatient.getWard().trim() : "";
-            int bedNo = Integer.parseInt(inpatient.getRoom().trim());
-            
-            System.out.println("INTEGRATION_LOG: Searching for Bed in DB with Ward: " + wardName + " and Number: " + bedNo);
-            
-            Optional<Bed> bedOpt = bedRepository.findByWardUnitAndBedNumber(wardName, bedNo);
-            
-            if (bedOpt.isPresent()) {
-                Bed bed = bedOpt.get();
-                System.out.println("INTEGRATION_LOG: Found Bed ID " + bed.getId() + ". Updating status to Occupied.");
-                bed.setStatus("Occupied");
-                bed.setPatientName(inpatient.getPatientName());
-                bedRepository.save(bed);
-                System.out.println("INTEGRATION_LOG: Bed status updated successfully!");
-            } else {
-                System.out.println("INTEGRATION_LOG: WARNING! No matching Bed found in database for Ward: " + wardName + " and Number: " + bedNo);
-                // Fallback search: try to find by number only in case of ward name mismatch
-                List<Bed> allBeds = bedRepository.findAll();
-                System.out.println("INTEGRATION_LOG: Total beds in DB: " + allBeds.size());
-                for (Bed b : allBeds) {
-                    if (b.getBedNumber() == bedNo && b.getWardUnit().equalsIgnoreCase(wardName)) {
-                        System.out.println("INTEGRATION_LOG: Found bed via case-insensitive fallback. Updating...");
-                        b.setStatus("Occupied");
-                        b.setPatientName(inpatient.getPatientName());
-                        bedRepository.save(b);
-                        break;
-                    }
-                }
-            }
-        } catch (Exception e) {
-            System.out.println("INTEGRATION_LOG: ERROR updating bed status: " + e.getMessage());
-        }
+        updateBedStatus(saved.getWard(), saved.getRoom(), "Occupied", saved.getPatientName());
         
         return saved;
     }
 
     @Transactional
     public Inpatient updateInpatient(Long id, Inpatient inpatientDetails) {
-        Inpatient inpatient = inpatientRepository.findById(id)
+        Inpatient existing = inpatientRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Inpatient not found with id: " + id));
 
-        inpatient.setPatientId(inpatientDetails.getPatientId());
-        inpatient.setPatientName(inpatientDetails.getPatientName());
-        inpatient.setDiagnosis(inpatientDetails.getDiagnosis());
-        inpatient.setWard(inpatientDetails.getWard());
-        inpatient.setRoom(inpatientDetails.getRoom());
-        inpatient.setAdmissionDate(inpatientDetails.getAdmissionDate());
-        inpatient.setDischargeDate(inpatientDetails.getDischargeDate());
+        String oldWard = existing.getWard();
+        String oldRoom = existing.getRoom();
+        String newWard = inpatientDetails.getWard();
+        String newRoom = inpatientDetails.getRoom();
+
+        boolean bedChanged = oldWard != null && oldRoom != null && 
+                            (!oldWard.equals(newWard) || !oldRoom.equals(newRoom));
+
+        if (bedChanged) {
+            System.out.println("INTEGRATION_LOG: Patient transfer detected. Freeing Ward: " + oldWard + ", Room: " + oldRoom);
+            updateBedStatus(oldWard, oldRoom, "Available", null);
+        }
+
+        existing.setPatientId(inpatientDetails.getPatientId());
+        existing.setPatientName(inpatientDetails.getPatientName());
+        existing.setDiagnosis(inpatientDetails.getDiagnosis());
+        existing.setWard(newWard);
+        existing.setRoom(newRoom);
+        existing.setAdmissionDate(inpatientDetails.getAdmissionDate());
+        existing.setDischargeDate(inpatientDetails.getDischargeDate());
         
         if (inpatientDetails.getTotalAmount() != null) {
-            inpatient.setTotalAmount(inpatientDetails.getTotalAmount());
+            existing.setTotalAmount(inpatientDetails.getTotalAmount());
         }
         if (inpatientDetails.getPaymentStatus() != null) {
-            inpatient.setPaymentStatus(inpatientDetails.getPaymentStatus());
+            existing.setPaymentStatus(inpatientDetails.getPaymentStatus());
         }
 
-        Inpatient saved = inpatientRepository.save(inpatient);
+        Inpatient saved = inpatientRepository.save(existing);
 
-        // Sync bed name
-        try {
-            String wardName = saved.getWard().trim();
-            int bedNo = Integer.parseInt(saved.getRoom().trim());
-            bedRepository.findByWardUnitAndBedNumber(wardName, bedNo)
-                .ifPresent(bed -> {
-                    bed.setPatientName(saved.getPatientName());
-                    bedRepository.save(bed);
-                });
-        } catch (Exception ignored) {}
+        // Occupy new bed
+        updateBedStatus(newWard, newRoom, "Occupied", saved.getPatientName());
 
         return saved;
     }
@@ -113,18 +86,81 @@ public class InpatientService {
         Optional<Inpatient> inpatientOpt = inpatientRepository.findById(id);
         if (inpatientOpt.isPresent()) {
             Inpatient inp = inpatientOpt.get();
-            try {
-                String wardName = inp.getWard().trim();
-                int bedNo = Integer.parseInt(inp.getRoom().trim());
-                bedRepository.findByWardUnitAndBedNumber(wardName, bedNo)
-                    .ifPresent(bed -> {
-                        bed.setStatus("Available");
-                        bed.setPatientName(null);
-                        bedRepository.save(bed);
-                    });
-            } catch (Exception ignored) {}
+            System.out.println("INTEGRATION_LOG: Deleting Inpatient ID: " + id + ". Freeing Bed: Ward [" + inp.getWard() + "], Room [" + inp.getRoom() + "]");
+            
+            updateBedStatus(inp.getWard(), inp.getRoom(), "Available", null);
             
             inpatientRepository.deleteById(id);
+            System.out.println("INTEGRATION_LOG: Inpatient record deleted successfully.");
+        }
+    }
+
+    @Transactional
+    public Inpatient dischargeInpatient(Long id) {
+        Inpatient existing = inpatientRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Inpatient not found with id: " + id));
+
+        System.out.println("INTEGRATION_LOG: Discharging Inpatient ID: " + id + ". Freeing Bed: Ward [" + existing.getWard() + "], Room [" + existing.getRoom() + "]");
+        
+        existing.setStatus("DISCHARGED");
+        existing.setDischargeDate(java.time.LocalDate.now().toString());
+        
+        // Free the bed
+        updateBedStatus(existing.getWard(), existing.getRoom(), "Available", null);
+        
+        return inpatientRepository.save(existing);
+    }
+
+    @Transactional
+    public Inpatient reAdmitInpatient(Long id) {
+        Inpatient existing = inpatientRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Inpatient not found with id: " + id));
+
+        System.out.println("INTEGRATION_LOG: Re-admitting Inpatient ID: " + id + ". Occupying Bed: Ward [" + existing.getWard() + "], Room [" + existing.getRoom() + "]");
+        
+        existing.setStatus("ADMITTED");
+        existing.setDischargeDate(null);
+        
+        // Re-occupy the bed
+        updateBedStatus(existing.getWard(), existing.getRoom(), "Occupied", existing.getPatientName());
+        
+        return inpatientRepository.save(existing);
+    }
+
+    /**
+     * Updates the status of a bed in a ward robustly.
+     */
+    private void updateBedStatus(String ward, String room, String status, String patientName) {
+        if (ward == null || room == null) return;
+        
+        try {
+            String wardName = ward.trim();
+            int bedNo = Integer.parseInt(room.trim());
+            
+            Optional<Bed> bedOpt = bedRepository.findByWardUnitAndBedNumber(wardName, bedNo);
+            
+            if (!bedOpt.isPresent()) {
+                // Case-insensitive fallback
+                List<Bed> allBeds = bedRepository.findAll();
+                for (Bed b : allBeds) {
+                    if (b.getBedNumber() == bedNo && b.getWardUnit().equalsIgnoreCase(wardName)) {
+                        bedOpt = Optional.of(b);
+                        break;
+                    }
+                }
+            }
+
+            if (bedOpt.isPresent()) {
+                Bed bed = bedOpt.get();
+                System.out.println("INTEGRATION_LOG: Updating Bed " + bed.getWardUnit() + " #" + bed.getBedNumber() + " -> Status: " + status + ", Patient: " + patientName);
+                bed.setStatus(status);
+                bed.setPatientName(patientName);
+                bedRepository.save(bed);
+            } else {
+                System.out.println("INTEGRATION_LOG: WARNING! No matching Bed found for Ward: [" + wardName + "] and Room: [" + room + "]");
+            }
+        } catch (Exception e) {
+            System.out.println("INTEGRATION_LOG: ERROR in updateBedStatus: " + e.getMessage());
         }
     }
 }

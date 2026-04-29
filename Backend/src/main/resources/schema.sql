@@ -124,42 +124,12 @@ ON CONFLICT (patient_code) DO UPDATE SET
     admitted_on = EXCLUDED.admitted_on,
     updated_at = EXCLUDED.updated_at;
 
--- Migration for admin_service_lab_pricing table to add section_id column
--- First, ensure the admin_service_lab_pricing_section table exists and has the required columns
-ALTER TABLE IF EXISTS public.admin_service_lab_pricing_section
-    ADD COLUMN IF NOT EXISTS section_key VARCHAR(80),
-    ADD COLUMN IF NOT EXISTS section_title VARCHAR(120),
-    ADD COLUMN IF NOT EXISTS status VARCHAR(40),
-    ADD COLUMN IF NOT EXISTS display_order INT,
-    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP;
 
-INSERT INTO public.admin_service_lab_pricing_section (section_key, section_title, status, display_order, updated_at)
-SELECT 'general_lab_services', 'General Lab Services', 'Active', 1, CURRENT_TIMESTAMP
-WHERE NOT EXISTS (SELECT 1 FROM public.admin_service_lab_pricing_section WHERE section_key = 'general_lab_services');
-
--- Add section_id column as nullable first
-ALTER TABLE IF EXISTS public.admin_service_lab_pricing
-ADD COLUMN IF NOT EXISTS section_id BIGINT;
-
--- Update existing rows to use the default section
-UPDATE public.admin_service_lab_pricing
-SET section_id = (SELECT id FROM public.admin_service_lab_pricing_section WHERE section_key = 'general_lab_services' LIMIT 1)
-WHERE section_id IS NULL;
-
--- Now make the column NOT NULL and add the foreign key constraint
-ALTER TABLE IF EXISTS public.admin_service_lab_pricing
-ALTER COLUMN section_id SET NOT NULL;
-
-ALTER TABLE IF EXISTS public.admin_service_lab_pricing
-DROP CONSTRAINT IF EXISTS FK_admin_service_lab_pricing_section;
-
-ALTER TABLE IF EXISTS public.admin_service_lab_pricing
-ADD CONSTRAINT FK_admin_service_lab_pricing_section
-FOREIGN KEY (section_id) REFERENCES public.admin_service_lab_pricing_section(id);
 -- Nurse Inpatient Services Tables
 CREATE TABLE IF NOT EXISTS public.nurse_extra_services (
     id BIGSERIAL PRIMARY KEY,
     patient_id VARCHAR(255) NOT NULL,
+    patient_type VARCHAR(20) NOT NULL DEFAULT 'INPATIENT',
     nurse_id VARCHAR(255) NOT NULL,
     patient_name VARCHAR(255),
     nurse_name VARCHAR(255),
@@ -186,6 +156,34 @@ CREATE TABLE IF NOT EXISTS public.nurse_inpatient_visits (
     fee DECIMAL(12, 2) NOT NULL DEFAULT 500.00,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS public.doctor_referrals (
+    id BIGSERIAL PRIMARY KEY,
+    patient_code VARCHAR(60) NOT NULL,
+    patient_name VARCHAR(180) NOT NULL,
+    referred_by_doctor_code VARCHAR(60) NOT NULL,
+    referred_by_doctor_name VARCHAR(180) NOT NULL,
+    referred_to_doctor_code VARCHAR(60) NOT NULL,
+    referred_to_doctor_name VARCHAR(180) NOT NULL,
+    notes VARCHAR(2000),
+    status VARCHAR(40) NOT NULL DEFAULT 'PENDING',
+    seen_by_receiver BOOLEAN NOT NULL DEFAULT FALSE,
+    seen_at TIMESTAMP,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_doctor_referrals_to_doctor
+    ON public.doctor_referrals (referred_to_doctor_code, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_doctor_referrals_from_doctor
+    ON public.doctor_referrals (referred_by_doctor_code, created_at DESC);
+
+ALTER TABLE IF EXISTS public.doctor_referrals
+    ADD COLUMN IF NOT EXISTS visit_id BIGINT;
+
+CREATE INDEX IF NOT EXISTS idx_doctor_referrals_visit
+    ON public.doctor_referrals (visit_id);
 
 -- Patient Visits Tracking Table
 CREATE TABLE IF NOT EXISTS public.patients_visits (
@@ -230,3 +228,37 @@ CREATE TABLE IF NOT EXISTS public.observations (
     CONSTRAINT fk_observations_visit FOREIGN KEY (visit_id) REFERENCES public.patients_visits(visit_id) ON DELETE CASCADE,
     INDEX idx_observation_visit ON visit_id
 );
+
+CREATE TABLE IF NOT EXISTS public.doctor_consultations (
+    id BIGSERIAL PRIMARY KEY,
+    visit_id BIGINT NOT NULL UNIQUE,
+    patient_code VARCHAR(60) NOT NULL,
+    doctor_code VARCHAR(60) NOT NULL,
+    diagnosis VARCHAR(4000),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS public.doctor_visit_notes (
+    id BIGSERIAL PRIMARY KEY,
+    visit_id BIGINT NOT NULL,
+    patient_code VARCHAR(60) NOT NULL,
+    doctor_code VARCHAR(60) NOT NULL,
+    note_text VARCHAR(4000) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_doctor_visit_notes_visit
+    ON public.doctor_visit_notes (visit_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.doctor_visit_note_attachments (
+    id BIGSERIAL PRIMARY KEY,
+    note_id BIGINT NOT NULL,
+    file_name VARCHAR(255) NOT NULL,
+    file_type VARCHAR(120),
+    file_data_url TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_doctor_visit_note_attachments_note
+    ON public.doctor_visit_note_attachments (note_id, created_at ASC);

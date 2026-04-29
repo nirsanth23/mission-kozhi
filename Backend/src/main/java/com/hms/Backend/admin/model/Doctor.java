@@ -61,4 +61,7 @@ public class Doctor {
 
   @Column
   private String wardNumber;
+
+  @Column(columnDefinition = "TEXT")
+  private String scheduleGuidelines;
 }

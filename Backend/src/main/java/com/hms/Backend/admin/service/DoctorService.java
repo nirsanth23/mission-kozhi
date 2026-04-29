@@ -51,6 +51,12 @@ public class DoctorService {
         .collect(Collectors.toList());
   }
 
+  public DoctorDto getDoctorById(Long id) {
+    Doctor doctor = doctorRepository.findById(id)
+        .orElseThrow(() -> new RuntimeException("Doctor not found with id: " + id));
+    return toDto(doctor);
+  }
+
   // ───── ADD DOCTOR ────────────────────────────────────────────────────
   public DoctorDto addDoctor(DoctorDto dto) {
     Doctor doctor = new Doctor();
@@ -59,6 +65,11 @@ public class DoctorService {
     doctor.setSpecialization(dto.getSpecialization());
     doctor.setPhone(dto.getPhone());
     doctor.setNic(dto.getNic());
+    doctor.setEmail(dto.getEmail());
+    doctor.setQualifications(dto.getQualifications());
+    doctor.setBio(dto.getBio());
+    doctor.setProfilePic(dto.getProfilePic());
+    doctor.setScheduleGuidelines(dto.getScheduleGuidelines());
     doctor.setStatus(dto.getStatus() != null ? dto.getStatus() : "Available");
 
     Doctor saved = doctorRepository.save(doctor); // INSERT into doctors table
@@ -77,6 +88,11 @@ public class DoctorService {
     doctor.setSpecialization(dto.getSpecialization());
     doctor.setPhone(dto.getPhone());
     doctor.setNic(dto.getNic());
+    doctor.setEmail(dto.getEmail());
+    doctor.setQualifications(dto.getQualifications());
+    doctor.setBio(dto.getBio());
+    doctor.setProfilePic(dto.getProfilePic());
+    doctor.setScheduleGuidelines(dto.getScheduleGuidelines());
     doctor.setStatus(dto.getStatus());
 
     Doctor updated = doctorRepository.save(doctor); // UPDATE in doctors table
@@ -100,6 +116,11 @@ public class DoctorService {
     dto.setSpecialization(doctor.getSpecialization());
     dto.setPhone(doctor.getPhone());
     dto.setNic(doctor.getNic());
+    dto.setEmail(doctor.getEmail());
+    dto.setQualifications(doctor.getQualifications());
+    dto.setBio(doctor.getBio());
+    dto.setProfilePic(doctor.getProfilePic());
+    dto.setScheduleGuidelines(doctor.getScheduleGuidelines());
     dto.setStatus(doctor.getStatus());
     return dto;
   }

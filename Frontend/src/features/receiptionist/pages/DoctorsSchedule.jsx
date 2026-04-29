@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { X, Phone, Mail, User, GraduationCap, FileText, ClipboardList } from "lucide-react";
 
 const API_HOST = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 const ALL_CONFIGS_API_URL = `${API_HOST}/api/admin/doctor-duty-fee/all-configs`;
@@ -206,6 +207,28 @@ export default function DoctorsSchedule() {
   const [allAppointments, setAllAppointments] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [departments, setDepartments] = useState(["ALL DEPARTMENTS"]);
+  const [allDoctorDetails, setAllDoctorDetails] = useState({});
+  const [selectedDoctor, setSelectedDoctor] = useState(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  useEffect(() => {
+    const fetchAllDoctors = async () => {
+      try {
+        const response = await fetch(`${API_HOST}/api/doctors`);
+        if (response.ok) {
+          const data = await response.json();
+          const detailMap = {};
+          data.forEach(d => {
+            detailMap[d.id] = d;
+          });
+          setAllDoctorDetails(detailMap);
+        }
+      } catch (err) {
+        console.error("Error fetching doctor details", err);
+      }
+    };
+    fetchAllDoctors();
+  }, []);
 
   useEffect(() => {
     const fetchDepartments = async () => {
@@ -650,9 +673,30 @@ export default function DoctorsSchedule() {
                       }`}
                     >
                       <div className="border-r border-gray-200 px-6 py-8">
-                        <p className="text-[18px] font-semibold leading-none text-gray-900">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const entityId = doctor.doctorEntityId;
+                            if (entityId) {
+                              setIsLoading(true); // Reusing isLoading or use a new local state if needed
+                              try {
+                                const response = await fetch(`${API_HOST}/api/doctors/${entityId}`);
+                                if (response.ok) {
+                                  const details = await response.json();
+                                  setSelectedDoctor(details);
+                                  setIsModalOpen(true);
+                                }
+                              } catch (err) {
+                                console.error("Error fetching doctor info:", err);
+                              } finally {
+                                setIsLoading(false);
+                              }
+                            }
+                          }}
+                          className="text-[18px] font-semibold leading-none text-gray-900 hover:text-[#53B4E4] hover:underline cursor-pointer text-left"
+                        >
                           {doctor.name}
-                        </p>
+                        </button>
                         <p className="mt-2 text-[12px] font-bold tracking-[0.2em] text-[#53B4E4]">
                           {doctor.department}
                         </p>
@@ -706,6 +750,120 @@ export default function DoctorsSchedule() {
           )}
         </div>
       </div>
+
+      {/* Doctor Profile Modal */}
+      {isModalOpen && selectedDoctor && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <div 
+            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+            onClick={() => setIsModalOpen(false)}
+          />
+          <div className="relative z-10 w-full max-w-2xl bg-white rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
+            {/* Header */}
+            <div className="relative h-32 bg-[#53B4E4]/10 border-b border-gray-100">
+              <button 
+                onClick={() => setIsModalOpen(false)}
+                className="absolute right-4 top-4 p-2 bg-white/80 hover:bg-white rounded-full text-gray-500 hover:text-red-500 transition-all shadow-sm z-20"
+              >
+                <X size={20} />
+              </button>
+              
+              <div className="absolute -bottom-12 left-8 flex items-end gap-6">
+                <div className="h-32 w-32 rounded-2xl bg-white p-1.5 shadow-lg overflow-hidden border border-gray-100">
+                  {selectedDoctor.profilePic ? (
+                    <img 
+                      src={selectedDoctor.profilePic} 
+                      alt={selectedDoctor.name}
+                      className="h-full w-full object-cover rounded-xl"
+                    />
+                  ) : (
+                    <div className="h-full w-full bg-[#53B4E4]/10 rounded-xl flex items-center justify-center text-[#53B4E4]">
+                      <User size={48} />
+                    </div>
+                  )}
+                </div>
+                <div className="pb-2">
+                  <h2 className="text-2xl font-bold text-gray-900 leading-tight">
+                    Dr. {selectedDoctor.name}
+                  </h2>
+                  <p className="text-[#53B4E4] font-bold tracking-wider text-sm mt-1 uppercase">
+                    {selectedDoctor.specialization}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-16 px-8 pb-8">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                {/* Left Column: Contact & About */}
+                <div className="space-y-6">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">
+                      <Mail size={14} className="text-[#53B4E4]" />
+                      Contact Details
+                    </h3>
+                    <div className="space-y-2">
+                      <p className="flex items-center gap-3 text-sm text-gray-600">
+                        <span className="font-semibold text-gray-900 w-16">Phone:</span>
+                        {selectedDoctor.phone}
+                      </p>
+                      <p className="flex items-center gap-3 text-sm text-gray-600">
+                        <span className="font-semibold text-gray-900 w-16">Email:</span>
+                        {selectedDoctor.email || 'N/A'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h3 className="flex items-center gap-2 text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">
+                      <GraduationCap size={14} className="text-[#53B4E4]" />
+                      Qualifications
+                    </h3>
+                    <p className="text-sm text-gray-600 leading-relaxed font-medium">
+                      {selectedDoctor.qualifications || "No qualifications listed."}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Right Column: Bio & Guidelines */}
+                <div className="space-y-6">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">
+                      <FileText size={14} className="text-[#53B4E4]" />
+                      Full Profile View
+                    </h3>
+                    <p className="text-sm text-gray-600 leading-relaxed max-h-32 overflow-y-auto scrollbar-thin">
+                      {selectedDoctor.bio || "No biography available at this time."}
+                    </p>
+                  </div>
+
+                  <div>
+                    <h3 className="flex items-center gap-2 text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">
+                      <ClipboardList size={14} className="text-[#53B4E4]" />
+                      Schedule Guidelines
+                    </h3>
+                    <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                      <p className="text-xs text-gray-600 leading-relaxed">
+                        {selectedDoctor.scheduleGuidelines || "Please ensure all appointments are booked at least 30 minutes in advance. Follow departmental guidelines for follow-ups."}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-10 pt-6 border-t border-gray-100 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-6 py-2 bg-gray-900 text-white rounded-xl font-bold text-sm hover:opacity-90 transition-all active:scale-95 shadow-lg shadow-gray-200"
+                >
+                  Close Profile
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

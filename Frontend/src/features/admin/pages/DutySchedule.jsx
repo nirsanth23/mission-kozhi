@@ -77,6 +77,7 @@ const getWeekDays = (offset = 0) => {
 };
 
 const toDateKey = (date) => {
+  if (!date || !(date instanceof Date)) return "";
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
@@ -180,6 +181,7 @@ export default function DutySchedule() {
   const [assignMultipleModal, setAssignMultipleModal] = useState(null); // { sectionIndex, dayIndex }
   const [selectedShiftForAssign, setSelectedShiftForAssign] = useState("ALL");
   const [multipleStaffInput, setMultipleStaffInput] = useState("");
+  const [overrides, setOverrides] = useState({});
   
   const filteredStaffForAssign = useMemo(() => {
     if (!assignMultipleModal) return [];
@@ -294,7 +296,19 @@ export default function DutySchedule() {
             const dayIndex = day.logicalIndex;
             const activeShifts = (section.shifts || [])
               .map((s, i) => ({ ...s, originalIndex: i }))
-              .filter(s => s.activeDays && s.activeDays.split(',').includes(String(dayIndex)));
+              .filter(s => {
+                const isDayActive = s.activeDays && s.activeDays.split(',').includes(String(dayIndex));
+                if (!isDayActive) return false;
+
+                // Check override toggle
+                const dateStr = toDateKey(day.fullDate);
+                const times = (s.time || "").split(" - ");
+                if (dateStr && times.length === 2) {
+                  const key = `${dateStr}_${times[0]}_${times[1]}`;
+                  if (overrides[key] === true) return false;
+                }
+                return true;
+              });
             return (
               <div key={day.date} className="px-2 py-4 text-center min-h-[140px] flex flex-col gap-5 bg-white">
                 {activeShifts.length === 0 ? (
@@ -380,7 +394,17 @@ export default function DutySchedule() {
 
               {visibleDays.map((day, i) => {
                 const dayIndex = day.logicalIndex;
-                const isActive = !shift.activeDays || shift.activeDays.split(',').includes(String(dayIndex));
+                const isDayActive = !shift.activeDays || shift.activeDays.split(',').includes(String(dayIndex));
+                let isOffByOverride = false;
+                if (isDayActive && isNurseDoctorOPD) {
+                   const dateStr = toDateKey(day.fullDate);
+                   const times = (shift.time || "").split(" - ");
+                   if (times.length === 2) {
+                     const key = `${dateStr}_${times[0]}_${times[1]}`;
+                     isOffByOverride = overrides[key] === true;
+                   }
+                }
+                const isActive = isDayActive && !isOffByOverride;
                 const staffList = (shift.staffByDay || [])[dayIndex] || [];
                 return (
                   <div
@@ -636,6 +660,45 @@ export default function DutySchedule() {
     };
   }, [selectedStaff, weekStartKey, mainCategory, opdType]);
 
+  const days = useMemo(() => getWeekDays(weekOffset), [weekOffset]);
+  const visibleDays = useMemo(() => days, [days]);
+
+  useEffect(() => {
+    if (!isNurseDoctorOPD || !selectedDoctor.name || !selectedDoctor.specialization) {
+      setOverrides({});
+      return;
+    }
+
+    let isActive = true;
+    const loadOverrides = async () => {
+      if (!visibleDays || visibleDays.length < 7) return;
+      const sDate = toDateKey(visibleDays[0].fullDate);
+      const eDate = toDateKey(visibleDays[6].fullDate);
+      if (!sDate || !eDate) return;
+      
+      const encodedDoctor = encodeURIComponent(selectedDoctor.name);
+      const encodedSpecialization = encodeURIComponent(selectedDoctor.specialization);
+      
+      try {
+        const res = await fetch(`${API_HOST}/api/admin/doctor-duty-fee/overrides?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}&startDate=${sDate}&endDate=${eDate}`);
+        if (!isActive || !res.ok) return;
+        
+        const data = await res.json();
+        const nextOverrides = {};
+        data.forEach(o => {
+           const key = `${o.date}_${o.startTime}_${o.endTime}`;
+           nextOverrides[key] = o.isOff;
+        });
+        setOverrides(nextOverrides);
+      } catch (err) {
+        console.error("Failed to load overrides", err);
+      }
+    };
+    
+    loadOverrides();
+    return () => { isActive = false; };
+  }, [isNurseDoctorOPD, selectedDoctor, visibleDays, API_HOST]);
+
   useEffect(() => {
     if (!selectedStaff || isScheduleLoading) {
       return;
@@ -661,8 +724,7 @@ export default function DutySchedule() {
     return () => clearTimeout(autoSaveTimer);
   }, [sections, selectedStaff, weekStartKey, isScheduleLoading]);
 
-  const days = useMemo(() => getWeekDays(weekOffset), [weekOffset]);
-  const visibleDays = useMemo(() => days, [days]);
+
   const weekRangeLabel = useMemo(() => {
     const start = visibleDays[0]?.fullDate;
     const end = visibleDays[visibleDays.length - 1]?.fullDate;

@@ -5,9 +5,8 @@ const API_PATH = '/api/doctor/patient-visits';
 
 const API_BASE_CANDIDATES = [
   API_BASE_URL,
+  'http://localhost:8081',
   'http://localhost:8082',
-  'http://localhost:8081',
-  'http://localhost:8081',
   ''
 ].filter((value, index, array) => value !== undefined && value !== null && array.indexOf(value) === index);
 
@@ -39,6 +38,30 @@ const requestPatientVisitApi = async (path) => {
       return await axios.get(buildUrl(baseUrl, path), { 
         headers: { ...headers },
         timeout: 5000 
+      });
+    } catch (error) {
+      lastError = error;
+      if (!isRetryableApiError(error)) {
+        throw error;
+      }
+    }
+  }
+
+  throw lastError || new Error('Unable to connect to patient visits API');
+};
+
+const mutatePatientVisitApi = async (method, path, payload) => {
+  let lastError;
+  const headers = getAuthHeader();
+
+  for (const baseUrl of API_BASE_CANDIDATES) {
+    try {
+      return await axios({
+        method,
+        url: buildUrl(baseUrl, path),
+        data: payload,
+        headers: { ...headers },
+        timeout: 8000
       });
     } catch (error) {
       lastError = error;
@@ -127,4 +150,24 @@ export const getPatientDoctorVisits = async (patientCode, doctorCode) => {
     console.error('Error fetching patient-doctor visits:', error);
     return [];
   }
+};
+
+export const createConsultationVisit = async (payload) => {
+  const response = await mutatePatientVisitApi('post', `${API_PATH}/consultation`, payload);
+  return mapPatientVisit(response.data || {});
+};
+
+export const saveVisitConsultation = async (visitId, payload) => {
+  const response = await mutatePatientVisitApi('put', `${API_PATH}/${visitId}/consultation`, payload);
+  return mapPatientVisit(response.data || {});
+};
+
+export const addVisitNote = async (visitId, payload) => {
+  const response = await mutatePatientVisitApi('post', `${API_PATH}/${visitId}/notes`, payload);
+  return response.data;
+};
+
+export const getVisitDetails = async (visitId) => {
+  const response = await requestPatientVisitApi(`${API_PATH}/${visitId}/details`);
+  return response.data || null;
 };

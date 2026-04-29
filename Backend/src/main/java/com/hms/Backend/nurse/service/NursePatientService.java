@@ -24,7 +24,8 @@ public class NursePatientService {
     private NurseVitalsRepository nurseVitalsRepository;
 
     public List<NursePatientResponseDto> getAllAdmittedPatients() {
-        List<Inpatient> inpatients = inpatientRepository.findAll();
+        // Only show active (not discharged) patients
+        List<Inpatient> inpatients = inpatientRepository.findByStatusNot("DISCHARGED");
         
         return inpatients.stream().map(inpatient -> {
             NursePatientResponseDto dto = new NursePatientResponseDto();
@@ -48,16 +49,14 @@ public class NursePatientService {
                     dto.setAge("N/A");
                     dto.setGender("N/A");
                 }
-            } else {
-                dto.setAge("N/A");
-                dto.setGender("N/A");
             }
 
             NursePatientResponseDto.VitalsDto vitalsDto = new NursePatientResponseDto.VitalsDto();
             if (inpatient.getPatientId() != null) {
-                Optional<NurseVitals> vitalsOpt = nurseVitalsRepository.findFirstByPatientIdOrderByRecordedAtDesc(inpatient.getPatientId());
-                if (vitalsOpt.isPresent()) {
-                    NurseVitals vitals = vitalsOpt.get();
+                // Use the correct repository method for latest vitals
+                List<NurseVitals> vitalsList = nurseVitalsRepository.findByPatientIdOrderByRecordedAtDesc(inpatient.getPatientId());
+                if (!vitalsList.isEmpty()) {
+                    NurseVitals vitals = vitalsList.get(0);
                     if (vitals.getStatus() != null && !vitals.getStatus().isEmpty()) {
                         dto.setStatus(vitals.getStatus());
                     }
@@ -69,10 +68,6 @@ public class NursePatientService {
                     vitalsDto.setBp("-");
                     vitalsDto.setSpo2("-");
                 }
-            } else {
-                vitalsDto.setHr("-");
-                vitalsDto.setBp("-");
-                vitalsDto.setSpo2("-");
             }
             
             dto.setVitals(vitalsDto);

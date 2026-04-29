@@ -13,39 +13,31 @@ import java.util.List;
 public class GeneralFeeController {
 
     @Autowired
-    private GeneralFeeRepository repository;
+    private com.hms.Backend.receptionist.service.GeneralFeeService service;
 
     @GetMapping
     public List<GeneralFee> getAllGeneralFees() {
-        return repository.findAll();
+        return service.getAllGeneralFees();
     }
 
     @PostMapping
     public GeneralFee createGeneralFee(@RequestBody GeneralFee fee) {
-        return repository.save(fee);
+        return service.saveGeneralFee(fee);
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<GeneralFee> updateGeneralFee(@PathVariable Long id, @RequestBody GeneralFee feeDetails) {
-        return repository.findById(id).map(fee -> {
-            fee.setInvoiceId(feeDetails.getInvoiceId());
-            fee.setPatientId(feeDetails.getPatientId());
-            fee.setPatientName(feeDetails.getPatientName());
-            fee.setDoctorName(feeDetails.getDoctorName());
-            fee.setDepartment(feeDetails.getDepartment());
-            fee.setDate(feeDetails.getDate());
-            fee.setTotalAmount(feeDetails.getTotalAmount());
-            fee.setStatus(feeDetails.getStatus());
-            return ResponseEntity.ok(repository.save(fee));
-        }).orElse(ResponseEntity.notFound().build());
+        try {
+            return ResponseEntity.ok(service.updateGeneralFee(id, feeDetails));
+        } catch (RuntimeException e) {
+            return ResponseEntity.notFound().build();
+        }
     }
 
     @DeleteMapping("/{invoiceId}")
     public ResponseEntity<?> deleteGeneralFee(@PathVariable String invoiceId) {
-        return repository.findByInvoiceId(invoiceId).map(fee -> {
-            repository.delete(fee);
-            return ResponseEntity.ok().build();
-        }).orElse(ResponseEntity.notFound().build());
+        service.deleteGeneralFeeByInvoiceId(invoiceId);
+        return ResponseEntity.ok().build();
     }
 
     @PatchMapping("/status/{patientId}/{date}")
@@ -53,15 +45,7 @@ public class GeneralFeeController {
             @PathVariable String patientId,
             @PathVariable String date,
             @RequestBody String status) {
-        String cleanStatus = status.replace("\"", "");
-        List<GeneralFee> fees = repository.findAll();
-        for (GeneralFee fee : fees) {
-            if (fee.getPatientId() != null && fee.getPatientId().equals(patientId) && 
-                fee.getDate() != null && fee.getDate().equals(date)) {
-                fee.setStatus(cleanStatus);
-                repository.save(fee);
-            }
-        }
+        service.updateStatusByPatientAndDate(patientId, date, status);
         return ResponseEntity.ok().build();
     }
 }

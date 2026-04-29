@@ -14,3 +14,8 @@ Thumbs.db
 target/
 node_modules/
 dist/
+
+# Local Uploads & Reports
+uploads/
+Backend/uploads/
+Backend/src/main/resources/static/lab-reports/

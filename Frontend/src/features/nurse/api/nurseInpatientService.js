@@ -19,6 +19,16 @@ export const nurseInpatientService = {
     }
   },
 
+  getOutpatients: async () => {
+    try {
+      const response = await axios.get(`${API_BASE_URL}/api/patients/all`, { headers: getHeaders() });
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching outpatients:', error);
+      return [];
+    }
+  },
+
   // ─── VISITS ───
   getVisitsByPatient: async (patientId) => {
     try {
@@ -118,6 +128,16 @@ export const nurseInpatientService = {
     } catch (error) {
       console.error('Error fetching billing:', error);
       return null;
+    }
+  },
+
+  reAdmitInpatient: async (id) => {
+    try {
+      const response = await axios.post(`${API_BASE_URL}/api/inpatient/${id}/re-admit`, {}, { headers: getHeaders() });
+      return response.data;
+    } catch (error) {
+      console.error('Error re-admitting patient:', error);
+      throw error;
     }
   },
 };

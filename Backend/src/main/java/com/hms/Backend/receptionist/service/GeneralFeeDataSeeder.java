@@ -5,12 +5,10 @@ import java.math.BigDecimal;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.dao.DataAccessException;
-import org.springframework.stereotype.Component;
 
 import com.hms.Backend.receptionist.model.GeneralFee;
 import com.hms.Backend.receptionist.repository.GeneralFeeRepository;
 
-// @Component
 public class GeneralFeeDataSeeder implements CommandLineRunner {
 
     @Autowired

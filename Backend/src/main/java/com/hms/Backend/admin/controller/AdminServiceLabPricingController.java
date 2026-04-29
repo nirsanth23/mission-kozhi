@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.hms.Backend.admin.model.AdminServiceLabPricing;
 import com.hms.Backend.admin.model.AdminServiceLabNursePricingSection;
+import com.hms.Backend.admin.model.enums.PricingCategory;
 import com.hms.Backend.admin.repository.AdminServiceLabPricingRepository;
 import com.hms.Backend.admin.repository.AdminServiceLabNursePricingSectionRepository;
 
@@ -45,15 +46,18 @@ public class AdminServiceLabPricingController {
         List<AdminServiceLabPricing> rows = pricingRepository.findAllByOrderBySectionSectionTitleAscDisplayOrderAscIdAsc();
         Map<String, Map<String, Object>> grouped = new LinkedHashMap<>();
 
-        // We only want sections that are NOT nursing_services for this controller, 
-        // or we can filter by some naming convention. 
-        // For now, let's just show all and frontend can filter if needed, 
-        // but better to filter here if possible.
-        
         for (AdminServiceLabNursePricingSection section : sections) {
-            if (section.getSectionKey().equalsIgnoreCase("nursing_services")) continue;
+            // Only include LAB category for this controller
+            PricingCategory cat = section.getCategory();
+            if (cat == null) {
+                // Fallback for legacy data: everything except nursing_services is LAB
+                if (!"nursing_services".equalsIgnoreCase(section.getSectionKey()) && !"nursing-services".equalsIgnoreCase(section.getSectionKey())) {
+                    cat = PricingCategory.LAB;
+                }
+            }
+            if (cat != PricingCategory.LAB) continue;
             String key = normalizeSectionKey(section.getSectionKey());
-            grouped.putIfAbsent(key, createSectionResponse(key, section.getSectionTitle()));
+            grouped.putIfAbsent(key, createSectionResponse(key, section.getSectionTitle(), PricingCategory.LAB));
         }
 
         for (AdminServiceLabPricing row : rows) {
@@ -89,7 +93,7 @@ public class AdminServiceLabPricingController {
             .map(AdminServiceLabNursePricingSection::getSectionTitle)
             .orElseGet(() -> rows.isEmpty() ? "Unknown Section" : rows.get(0).getSection().getSectionTitle());
 
-        Map<String, Object> section = createSectionResponse(normalizedSectionKey, sectionTitle);
+        Map<String, Object> section = createSectionResponse(normalizedSectionKey, sectionTitle, PricingCategory.LAB);
         List<Map<String, Object>> items = castItems(section.get("items"));
         for (AdminServiceLabPricing row : rows) {
             items.add(toItemMap(row));
@@ -174,7 +178,7 @@ public class AdminServiceLabPricingController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("message", "Error saving new items: " + e.getMessage()));
         }
 
-        Map<String, Object> section = createSectionResponse(normalizedSectionKey, sectionTitle);
+        Map<String, Object> section = createSectionResponse(normalizedSectionKey, sectionTitle, PricingCategory.LAB);
         List<Map<String, Object>> items = castItems(section.get("items"));
         saved.stream()
             .sorted((a, b) -> Integer.compare(a.getDisplayOrder(), b.getDisplayOrder()))
@@ -203,7 +207,8 @@ public class AdminServiceLabPricingController {
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
             "id", saved.getId(),
             "sectionKey", saved.getSectionKey(),
-            "title", saved.getSectionTitle()
+            "title", saved.getSectionTitle(),
+            "category", PricingCategory.LAB.name()
         ));
     }
 
@@ -315,10 +320,11 @@ public class AdminServiceLabPricingController {
         return (List<Map<String, Object>>) items;
     }
 
-    private Map<String, Object> createSectionResponse(String sectionKey, String sectionTitle) {
+    private Map<String, Object> createSectionResponse(String sectionKey, String sectionTitle, PricingCategory category) {
         Map<String, Object> section = new LinkedHashMap<>();
         section.put("sectionKey", sectionKey);
         section.put("title", sectionTitle);
+        section.put("category", category != null ? category.name() : null);
         section.put("items", new ArrayList<Map<String, Object>>());
         return section;
     }
@@ -386,6 +392,7 @@ public class AdminServiceLabPricingController {
 
         section.setSectionKey(sectionKey);
         section.setSectionTitle(sectionTitle);
+        section.setCategory(PricingCategory.LAB); // Force LAB category for this controller
         return sectionRepository.save(section);
     }
 

@@ -25,6 +25,7 @@ public class Inpatient {
     
     private BigDecimal totalAmount = BigDecimal.ZERO;
     private String paymentStatus = "Pending";
+    private String status = "ADMITTED"; // ADMITTED or DISCHARGED
 
     @CreationTimestamp
     private LocalDateTime createdAt;
@@ -63,6 +64,9 @@ public class Inpatient {
 
     public String getPaymentStatus() { return paymentStatus; }
     public void setPaymentStatus(String paymentStatus) { this.paymentStatus = paymentStatus; }
+
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

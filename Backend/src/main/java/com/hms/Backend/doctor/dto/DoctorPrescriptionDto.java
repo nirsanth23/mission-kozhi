@@ -19,6 +19,7 @@ public class DoctorPrescriptionDto {
     private LocalDateTime updatedAt;
     private String clientRequestId;
     private String notes;
+    private Long visitId;
     private List<DoctorPrescriptionItemDto> items = new ArrayList<>();
 
     public DoctorPrescriptionDto() {
@@ -102,6 +103,14 @@ public class DoctorPrescriptionDto {
 
     public void setClientRequestId(String clientRequestId) {
         this.clientRequestId = clientRequestId;
+    }
+
+    public Long getVisitId() {
+        return visitId;
+    }
+
+    public void setVisitId(Long visitId) {
+        this.visitId = visitId;
     }
 
     public List<DoctorPrescriptionItemDto> getItems() {

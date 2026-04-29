@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import Swal from 'sweetalert2';
 import {
   ArrowLeft,
   User,
@@ -13,23 +14,50 @@ import {
   Activity,
   UserCheck,
   Tag,
-  Printer
+  Printer,
+  FileText,
+  ExternalLink
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
 import '../styles/LabPrint.css';
-import { getTestDetails, collectSample, sendToMachine } from '../services/labService';
+import { getTestDetails, collectSample, sendToMachine, getReportByItem } from '../services/labService';
 
 function TestDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [test, setTest] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [report, setReport] = useState(location.state?.pdfUrl ? { pdfUrl: location.state.pdfUrl } : null);
 
   useEffect(() => {
     fetchDetails();
   }, [id]);
+
+  useEffect(() => {
+    if (test?.status === 'COMPLETED') {
+      fetchReport();
+    }
+  }, [test?.status, id]);
+
+  const fetchReport = async (retries = 3) => {
+    try {
+      const data = await getReportByItem(id);
+      if (data) {
+        setReport(data);
+      } else if (retries > 0) {
+        setTimeout(() => fetchReport(retries - 1), 1000);
+      }
+    } catch (err) {
+      if (retries > 0) {
+        setTimeout(() => fetchReport(retries - 1), 1500);
+      } else {
+        // Report record not found in DB
+      }
+    }
+  };
 
   const fetchDetails = async () => {
     try {
@@ -49,7 +77,12 @@ function TestDetails() {
       await actionFn(id);
       fetchDetails();
     } catch (err) {
-      alert("Error: " + (err.response?.data?.message || err.message));
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'Error: ' + (err.response?.data?.message || err.message),
+        confirmButtonColor: '#2aa7ff'
+      });
     }
   };
 
@@ -58,8 +91,26 @@ function TestDetails() {
     return new Date(dateStr).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
+  const getStatusStyle = (status) => {
+    switch (status) {
+      case 'SENT_TO_LAB':
+      case 'PENDING':
+        return 'bg-blue-100 text-blue-700';
+      case 'IN_PROGRESS':
+        return 'bg-yellow-100 text-yellow-700';
+      case 'SAMPLE_COLLECTED':
+        return 'bg-purple-100 text-purple-700';
+      case 'PROCESSING':
+        return 'bg-orange-100 text-orange-700';
+      case 'COMPLETED':
+        return 'bg-green-100 text-green-700';
+      default:
+        return 'bg-gray-100 text-gray-600';
+    }
+  };
+
   if (loading) return (
-    <div className="flex h-screen items-center justify-center bg-[#f8f9fa] font-['Poppins',sans-serif]">
+    <div className="flex h-screen items-center justify-center bg-[#F8F9FB] font-['Poppins',sans-serif]">
       <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#2aa7ff]"></div>
     </div>
   );
@@ -91,9 +142,8 @@ function TestDetails() {
                 <ArrowLeft size={16} /> Dashboard
               </button>
               <div className="flex items-center gap-3">
-                <span className="text-[10px] bg-gray-100 text-gray-400 px-2 py-0.5 rounded font-bold uppercase tracking-wider">Order #{test.requestId}</span>
-                <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-tight ${test.status === 'COMPLETED' ? 'bg-green-100 text-green-600' : 'bg-blue-100 text-[#2aa7ff]'
-                  }`}>
+                <span className="text-xs bg-gray-100 text-gray-400 px-2 py-0.5 rounded font-bold uppercase tracking-wider">Order #{test.requestId}</span>
+                <span className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-tight ${getStatusStyle(test.status)}`}>
                   {test.status.replace(/_/g, ' ')}
                 </span>
               </div>
@@ -123,7 +173,7 @@ function TestDetails() {
                               }`}></div>
                             <div>
                               <p className={`text-[11px] font-bold ${done ? 'text-gray-900' : 'text-gray-300'}`}>{step.label}</p>
-                              {step.time && <p className="text-[9px] text-gray-400 font-medium mt-0.5">{step.time}</p>}
+                              {step.time && <p className="text-[11px] text-gray-400 font-medium mt-0.5">{step.time}</p>}
                             </div>
                           </div>
                         )
@@ -144,12 +194,12 @@ function TestDetails() {
                       <User size={28} />
                     </div>
                     <div className="flex-1 overflow-hidden">
-                      <p className="text-[9px] font-bold text-gray-400 uppercase leading-none mb-1">Patient Details</p>
+                      <p className="text-[11px] font-bold text-gray-400 uppercase leading-none mb-1">Patient Details</p>
                       <h4 className="text-base font-bold text-gray-900 truncate">{test.patientName}</h4>
                       <p className="text-[11px] text-[#2aa7ff] font-bold">{test.patientId}</p>
-                      <div className="flex gap-3 mt-2 text-[10px] text-gray-500 font-medium border-t border-gray-50 pt-2">
-                        <span className="flex items-center gap-1"><UserCheck size={10} /> {test.patientGender || 'Male'}</span>
-                        <span className="flex items-center gap-1"><Phone size={10} /> {test.patientPhone || 'N/A'}</span>
+                      <div className="flex gap-3 mt-2 text-xs text-gray-500 font-medium border-t border-gray-50 pt-2">
+                        <span className="flex items-center gap-1"><UserCheck size={10} /> {test.patientGender ?? 'N/A'}</span>
+                        <span className="flex items-center gap-1"><Phone size={10} /> {test.patientPhone ?? 'N/A'}</span>
                       </div>
                     </div>
                   </div>
@@ -172,11 +222,11 @@ function TestDetails() {
                       )}
                     </div>
                     <div className="flex-1 overflow-hidden">
-                      <p className="text-[9px] font-bold text-gray-400 uppercase leading-none mb-1">Doctor in charge</p>
+                      <p className="text-[11px] font-bold text-gray-400 uppercase leading-none mb-1">Doctor in charge</p>
                       <h4 className="text-base font-bold text-gray-900 truncate">{test.doctorName}</h4>
-                      <div className="flex flex-col gap-0.5 mt-2 text-[10px] text-gray-500 font-medium border-t border-gray-50 pt-2">
-                        <span className="flex items-center gap-1"><Mail size={10} /> {test.doctorEmail || 'No Email'}</span>
-                        <span className="flex items-center gap-1"><Phone size={10} /> {test.doctorPhone || 'No Phone'}</span>
+                      <div className="flex flex-col gap-0.5 mt-2 text-xs text-gray-500 font-medium border-t border-gray-50 pt-2">
+                        <span className="flex items-center gap-1"><Mail size={10} /> {test.doctorEmail ?? 'N/A'}</span>
+                        <span className="flex items-center gap-1"><Phone size={10} /> {test.doctorPhone ?? 'N/A'}</span>
                       </div>
                     </div>
                   </div>
@@ -191,15 +241,15 @@ function TestDetails() {
                       </div>
                       <div>
                         <h3 className="text-lg font-bold text-gray-900">{test.testName}</h3>
-                        <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">{test.testCode}</p>
+                        <p className="text-xs text-gray-400 font-bold uppercase tracking-widest">{test.testCode}</p>
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="text-[10px] text-gray-400 font-bold uppercase">Barcode</p>
+                      <p className="text-xs text-gray-400 font-bold uppercase">Barcode</p>
                       <div className="flex items-center justify-end gap-2">
                         <p className="text-sm font-bold text-[#2aa7ff] font-mono tracking-wider">{test.barcode || 'PENDING'}</p>
                         {test.barcode && (
-                          <button 
+                          <button
                             onClick={() => {
                               document.body.classList.add('lab-print-active');
                               window.print();
@@ -219,7 +269,7 @@ function TestDetails() {
                   <div className="bg-[#FAFBFD] p-5 rounded-2xl mb-6 flex gap-4">
                     <div className="text-[#2aa7ff] mt-1"><Tag size={16} /></div>
                     <div>
-                      <p className="text-[9px] font-bold text-gray-400 uppercase mb-1">Clinical Instruction</p>
+                      <p className="text-[11px] font-bold text-gray-400 uppercase mb-1">Clinical Instruction</p>
                       <p className="text-sm text-gray-700 font-medium italic">
                         "{test.notes || "Follow standard laboratory safety and processing protocols."}"
                       </p>
@@ -229,20 +279,20 @@ function TestDetails() {
                   {/* Sub-details (Small boxes) */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
                     <div className="p-3 bg-gray-50 rounded-xl text-center">
-                      <p className="text-[8px] font-bold text-gray-400 uppercase mb-1">Sample</p>
-                      <p className="text-xs font-bold text-gray-800">{test.sampleType || 'Blood'}</p>
+                      <p className="text-[11px] font-bold text-gray-400 uppercase mb-1">Sample</p>
+                      <p className="text-xs font-bold text-gray-800">{test.sampleType ?? 'N/A'}</p>
                     </div>
                     <div className="p-3 bg-gray-50 rounded-xl text-center">
-                      <p className="text-[8px] font-bold text-gray-400 uppercase mb-1">Format</p>
-                      <p className="text-xs font-bold text-gray-800">{test.resultType}</p>
+                      <p className="text-[11px] font-bold text-gray-400 uppercase mb-1">Format</p>
+                      <p className="text-xs font-bold text-gray-800">{test.resultType ?? 'N/A'}</p>
                     </div>
                     <div className="p-3 bg-gray-50 rounded-xl text-center">
-                      <p className="text-[8px] font-bold text-gray-400 uppercase mb-1">Assigned</p>
-                      <p className="text-xs font-bold text-gray-800">{test.assignedToName || 'None'}</p>
+                      <p className="text-[11px] font-bold text-gray-400 uppercase mb-1">Assigned</p>
+                      <p className="text-xs font-bold text-gray-800">{test.assignedToName ?? 'N/A'}</p>
                     </div>
                     <div className="p-3 bg-gray-50 rounded-xl text-center">
-                      <p className="text-[8px] font-bold text-gray-400 uppercase mb-1">Admitted</p>
-                      <p className="text-xs font-bold text-gray-800">{test.patientAge || '28'}y / M</p>
+                      <p className="text-[11px] font-bold text-gray-400 uppercase mb-1">Admitted</p>
+                      <p className="text-xs font-bold text-gray-800">{test.patientAge ?? 'N/A'}y / {test.patientGender ?? 'N/A'}</p>
                     </div>
                   </div>
 
@@ -272,9 +322,40 @@ function TestDetails() {
                         Enter Final Results
                       </button>
                     )}
-                    {test.status === 'COMPLETED' && (
-                      <div className="w-full py-4 bg-green-50 text-green-600 rounded-xl font-bold text-sm text-center border border-green-100">
-                        Verification Complete — Report Generated
+                    {(test.status === 'COMPLETED' || report) && (
+                      <div className="space-y-4">
+                        <div className="w-full py-4 bg-green-50 text-green-600 rounded-xl font-bold text-sm text-center border border-green-100 flex items-center justify-center gap-2">
+                          <CheckCircle2 size={18} /> Verification Complete — Report Generated
+                        </div>
+
+                        {report && (
+                          <div className="bg-white p-5 rounded-2xl border-2 border-dashed border-blue-100 flex flex-col items-center gap-4">
+                            <div className="flex items-center gap-3 w-full">
+                              <div className="p-3 bg-blue-50 text-[#2aa7ff] rounded-xl">
+                                <FileText size={24} />
+                              </div>
+                              <div className="flex-1">
+                                <h4 className="text-sm font-bold text-gray-900">Laboratory PDF Report</h4>
+                                <p className="text-xs text-gray-500">Ready for viewing and clinical distribution</p>
+                              </div>
+                            </div>
+
+                            <div className="flex gap-3 w-full">
+                              <button
+                                onClick={() => window.open(`/api/lab/reports/file/${report.pdfUrl.replace('/lab-reports/', '')}`, '_blank')}
+                                className="flex-1 flex items-center justify-center gap-2 bg-[#2aa7ff] text-white py-3 rounded-xl font-bold text-xs transition hover:bg-blue-600"
+                              >
+                                <ExternalLink size={14} /> View PDF Report
+                              </button>
+                              <button
+                                onClick={() => window.open(`/api/lab/reports/file/${report.pdfUrl.replace('/lab-reports/', '')}`, '_blank')}
+                                className="flex-1 flex items-center justify-center gap-2 bg-gray-100 text-gray-600 py-3 rounded-xl font-bold text-xs transition hover:bg-gray-200"
+                              >
+                                <Printer size={14} /> Print
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -290,16 +371,16 @@ function TestDetails() {
       {test && (
         <div className="hidden lab-barcode-printable">
           <div className="bg-white p-6 rounded-2xl border border-gray-100 flex flex-col items-center">
-            <div className="flex justify-between w-full text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-4">
+            <div className="flex justify-between w-full text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">
               <span>Patient: {test.patientName}</span>
               <span>ID: {test.patientId}</span>
             </div>
-            
+
             <div className="bg-white px-6 py-4 rounded-xl border-2 border-dashed border-gray-200 w-full mb-4">
-              <p className="text-[10px] font-bold text-gray-400 uppercase text-center mb-2">Unique Barcode ID</p>
+              <p className="text-xs font-bold text-gray-400 uppercase text-center mb-2">Unique Barcode ID</p>
               <p className="text-2xl font-black text-[#2aa7ff] font-mono tracking-[0.2em] text-center">{test.barcode}</p>
             </div>
-            
+
             <p className="text-[11px] font-bold text-gray-600 uppercase italic">Test: {test.testName}</p>
           </div>
         </div>
@@ -309,4 +390,3 @@ function TestDetails() {
 }
 
 export default TestDetails;
-

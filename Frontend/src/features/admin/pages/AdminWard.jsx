@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Search, Plus, BedDouble, Lock, Bookmark, X, Trash2 } from "lucide-react";
-import { getAllBeds, getAllWards, createWard, createBed, updateBed, deleteBed, assignBed, getAllDoctors, getAllInpatients } from "../../../services/adminService";
+import { getAllBeds, getAllWards, createWard, createBed, updateBed, deleteBed } from "../../../services/adminService";
 
 const wardCategories = [
   "General Ward",
@@ -28,10 +27,6 @@ const AdminWard = () => {
   const [newBedForm, setNewBedForm] = useState({ bedNumber: "" });
   const [currentPage, setCurrentPage] = useState(1);
   const bedsPerPage = 12;
-  const [doctors, setDoctors] = useState([]);
-  const [inpatients, setInpatients] = useState([]);
-  const [assignForm, setAssignForm] = useState({ patientId: "", doctorId: "" });
-  const [isAssigning, setIsAssigning] = useState(false);
 
   const fetchWards = async () => {
     try {
@@ -60,20 +55,10 @@ const AdminWard = () => {
     }
   };
 
-  const loadMetadata = async () => {
-    try {
-      const [docRes, inpatRes] = await Promise.all([getAllDoctors(), getAllInpatients()]);
-      setDoctors(docRes.data || []);
-      setInpatients(inpatRes.data || []);
-    } catch (e) {
-      console.log("Failed to load doctors/inpatients");
-    }
-  };
-
   useEffect(() => {
     const loadData = async () => {
       setLoading(true);
-      await Promise.all([fetchWards(), fetchBeds(), loadMetadata()]);
+      await Promise.all([fetchWards(), fetchBeds()]);
       setLoading(false);
     };
     loadData();
@@ -200,30 +185,6 @@ const AdminWard = () => {
       setBeds(beds.filter((b) => b.id !== bed.id));
     }
     setShowBedDetailModal(null);
-  };
-
-  const handleAssignSubmit = async (e) => {
-    e.preventDefault();
-    if (!assignForm.patientId || !assignForm.doctorId) return alert("Select both patient and doctor");
-    
-    const patient = inpatients.find(p => String(p.id) === String(assignForm.patientId) || p.patientId === assignForm.patientId);
-    const doctor = doctors.find(d => String(d.id) === String(assignForm.doctorId));
-    
-    const payload = {
-      patientName: patient?.patientName || "Unknown Patient",
-      doctorId: doctor?.doctorId || String(doctor?.id),
-      doctorName: doctor?.name || "Unknown Doctor"
-    };
-
-    try {
-      await assignBed(showBedDetailModal.id, payload);
-      await fetchBeds();
-      setIsAssigning(false);
-      setShowBedDetailModal(null);
-      setAssignForm({ patientId: "", doctorId: "" });
-    } catch (err) {
-      alert("Failed to assign room");
-    }
   };
 
   if (loading) {

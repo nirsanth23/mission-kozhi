@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Home,
   UserPlus,
@@ -8,14 +8,51 @@ import {
   CreditCard,
   Settings,
   ChevronDown,
+  AlertCircle,
+  Activity,
+  User
 } from "lucide-react";
 import { NavLink } from "react-router-dom";
+import { getReceptionistProfile } from "../services/receptionistService";
 
 const Sidebar = () => {
-  const dayName = "Monday";
-  const day = "03";
-  const month = "Dec";
-  const year = "2025";
+  const currentDate = new Date();
+  const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  
+  const dayName = dayNames[currentDate.getDay()];
+  const day = currentDate.getDate().toString().padStart(2, "0");
+  const month = monthNames[currentDate.getMonth()];
+  const year = currentDate.getFullYear();
+
+  // Profile State
+  const [profile, setProfile] = useState({
+    name: "Loading...",
+    profilePic: null
+  });
+
+  const fetchProfile = async () => {
+    try {
+      const data = await getReceptionistProfile();
+      setProfile({
+        name: data.name || "Receptionist",
+        profilePic: data.profilePic
+      });
+    } catch (error) {
+      console.error("Error fetching receptionist profile in sidebar:", error);
+      // Fallback or handle error
+    }
+  };
+
+  useEffect(() => {
+    fetchProfile();
+
+    // Listen for profile update event from Settings page
+    window.addEventListener('receptionistProfileUpdated', fetchProfile);
+    return () => {
+      window.removeEventListener('receptionistProfileUpdated', fetchProfile);
+    };
+  }, []);
 
   const menuItems = [
     { icon: Home, label: "Dashboard", path: "/receptionist" },
@@ -38,15 +75,19 @@ const Sidebar = () => {
       {/* Profile Section */}
       <div className="p-4">
         <div className="flex flex-col items-center">
-          <div className="w-28 h-28 rounded-full overflow-hidden mb-2">
-            <img
-              src="https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop"
-              alt="Harikeshan"
-              className="w-full h-full object-cover"
-            />
+          <div className="w-28 h-28 rounded-full overflow-hidden mb-2 bg-gray-100 flex items-center justify-center">
+            {profile.profilePic ? (
+              <img
+                src={profile.profilePic}
+                alt={profile.name}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <User size={48} className="text-gray-400" />
+            )}
           </div>
 
-          <h3 className="text-base font-semibold text-gray-900">Harikeshan</h3>
+          <h3 className="text-base font-semibold text-gray-900">{profile.name}</h3>
           <p className="text-sm text-gray-600">Receptionist</p>
         </div>
 
@@ -60,7 +101,7 @@ const Sidebar = () => {
       </div>
 
       {/* Menu */}
-      <nav className="-mt-2">
+      <nav className="-mt-2 text-left">
         <ul className="space-y-0">
           {menuItems.map((item) => {
             const Icon = item.icon;
@@ -83,9 +124,8 @@ const Sidebar = () => {
 
                     <span className="ml-auto">
                       <ChevronDown
-                        className={`text-gray-400 transition-transform ${
-                          paymentsOpen ? "rotate-180" : ""
-                        }`}
+                        className={`text-gray-400 transition-transform ${paymentsOpen ? "rotate-180" : ""
+                          }`}
                         size={18}
                       />
                     </span>
@@ -93,31 +133,30 @@ const Sidebar = () => {
 
                   {paymentsOpen && (
                     <div className="ml-12 mt-1 space-y-3 pb-1">
-                   {paymentSubItems.map((sub) => (
-                  <NavLink
-                    key={sub.label}
-                    to={sub.path}
-                    className={({ isActive }) =>
-                      `flex items-center gap-2 text-sm cursor-pointer transition ${
-                        isActive ? "text-[#53B4E4] font-medium" : "text-gray-900"
-                      }`
-                    }
-                  >
-                    {({ isActive }) => (
-                      <>
-                        {isActive && (
-                          <span className="absolute left-0 h-10 w-1.5 rounded-r bg-[#53B4E4]" />
-                        )}
+                      {paymentSubItems.map((sub) => (
+                        <NavLink
+                          key={sub.label}
+                          to={sub.path}
+                          className={({ isActive }) =>
+                            `flex items-center gap-2 text-sm cursor-pointer transition ${isActive ? "text-[#53B4E4] font-medium" : "text-gray-900"
+                            }`
+                          }
+                        >
+                          {({ isActive }) => (
+                            <>
+                              {isActive && (
+                                <span className="absolute left-0 h-10 w-1.5 rounded-r bg-[#53B4E4]" />
+                              )}
 
-                        {/* Arrow */}
-                        <span className={isActive ? "text-[#53B4E4]" : "text-gray-700"}>▶</span>
+                              {/* Arrow */}
+                              <span className={isActive ? "text-[#53B4E4]" : "text-gray-700"}>▶</span>
 
-                        {/* Label */}
-                        <span>{sub.label}</span>
-                      </>
-                    )}
-                  </NavLink>
-                ))}
+                              {/* Label */}
+                              <span>{sub.label}</span>
+                            </>
+                          )}
+                        </NavLink>
+                      ))}
 
                     </div>
                   )}

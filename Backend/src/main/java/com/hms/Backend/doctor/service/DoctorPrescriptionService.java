@@ -78,6 +78,9 @@ public class DoctorPrescriptionService {
         prescription.setNotes(trimToNull(payload.getNotes()));
         prescription.setStatus("SENT_TO_PHARMACY");
 
+        Long visitId = resolveVisitId(payload);
+        prescription.setVisitId(visitId);
+
         List<DoctorPrescriptionItem> items = new ArrayList<>();
         for (DoctorPrescriptionItemRequestDto itemRequest : payload.getItems()) {
             DoctorPrescriptionItem item = new DoctorPrescriptionItem();
@@ -93,16 +96,6 @@ public class DoctorPrescriptionService {
         prescription.setItems(items);
 
         DoctorPrescription savedPrescription = doctorPrescriptionRepository.save(prescription);
-        
-        // Create a patient visit record for this prescription
-        PatientVisit visit = patientVisitService.createVisit(
-            payload.getPatientCode().trim(),
-            payload.getDoctorCode().trim(),
-            "prescription",
-            payload.getNotes() != null ? payload.getNotes().trim() : null
-        );
-        savedPrescription.setVisitId(visit.getVisitId());
-        doctorPrescriptionRepository.save(savedPrescription);
 
         return toPrescriptionDto(savedPrescription);
     }
@@ -216,6 +209,7 @@ public class DoctorPrescriptionService {
         dto.setUpdatedAt(prescription.getUpdatedAt());
         dto.setClientRequestId(prescription.getClientRequestId());
         dto.setNotes(prescription.getNotes());
+        dto.setVisitId(prescription.getVisitId());
         dto.setItems(
             prescription.getItems().stream().map(item -> {
                 DoctorPrescriptionItemDto itemDto = new DoctorPrescriptionItemDto();

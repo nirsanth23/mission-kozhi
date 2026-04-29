@@ -14,6 +14,7 @@ import Appointments from './pages/Appointments';
 import Surgeries from './pages/Surgeries';
 import Settings from './pages/Settings';
 import NotificationsPage from './pages/Notifications';
+import Consultation from './pages/Consultation';
 
 function DoctorRoutes() {
   return (
@@ -28,8 +29,10 @@ function DoctorRoutes() {
         <Route path="settings" element={<Settings />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="patients/:id" element={<PatientDetails />} />
+        <Route path="patients/:id/consultation" element={<Consultation />} />
         <Route path="patients/:id/add-notes" element={<AddNotes />} />
         <Route path="patients/:id/notes" element={<PatientNotesView />} />
+        <Route path="patients/:id/visits/:visitId" element={<PatientNotesView />} />
         <Route path="patients/:id/prescribe" element={<Prescribe />} />
         <Route path="patients/:id/request-test" element={<RequestTest />} />
         <Route path="*" element={<Navigate to="/doctor" replace />} />

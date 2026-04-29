@@ -16,4 +16,6 @@ public interface ReceptionistRepository extends JpaRepository<Receptionist, Long
   boolean existsByNic(String nic);
 
   boolean existsByPhone(String phone);
+
+  java.util.Optional<Receptionist> findByReceptionistId(String receptionistId);
 }

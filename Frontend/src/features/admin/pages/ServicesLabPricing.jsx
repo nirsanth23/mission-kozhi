@@ -8,6 +8,7 @@ const STATUS_INACTIVE = "#E89929";
 const API_HOST = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 const API_BASE_URL_NURSE = `${API_HOST}/api/admin/service-nurse-pricing`;
 const API_BASE_URL_LAB = `${API_HOST}/api/admin/service-lab-pricing`;
+const API_BASE_URL_OTHER = `${API_HOST}/api/admin/service-other-pricing`;
 
 function toSectionKey(title) {
   return String(title || "")
@@ -23,6 +24,9 @@ function getSectionIcon(title) {
     return <ScanLine size={18} className="text-[#53B4E4]" />;
   }
   if (t.includes("procedure")) return <Stethoscope size={18} className="text-[#53B4E4]" />;
+  if (t.includes("ambulance") || t.includes("service") || t.includes("other")) {
+    return <ArrowRight size={18} className="text-[#53B4E4]" />;
+  }
   return <FlaskConical size={18} className="text-[#53B4E4]" />;
 }
 
@@ -36,6 +40,7 @@ function mapApiSectionToUi(section) {
   return {
     sectionKey: section.sectionKey || toSectionKey(section.title),
     title: section.title,
+    category: section.category,
     icon: getSectionIcon(section.title),
     items: (section.items || []).map((item) => ({
       id: item.id,
@@ -499,17 +504,22 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
 
 /* ══════════════════════════════════════════ */
 export default function ServiceLabPricing() {
-  const [activeTab, setActiveTab] = useState("nurse"); // "nurse" or "lab"
   const [pricingData, setPricingData] = useState([]);
   const [isLoadingPricing, setIsLoadingPricing] = useState(true);
-  const [detailIndex, setDetailIndex]   = useState(null); // which card's detail is open
+  const [detailIndex, setDetailIndex] = useState(null);
+  const [deleteSectionIndex, setDeleteSectionIndex] = useState(null);
   const [addChargeModal, setAddChargeModal] = useState(false);
-  const [newChargeType, setNewChargeType]   = useState("");
+  const [newChargeType, setNewChargeType] = useState("");
+  const [activeTab, setActiveTab] = useState("nurse"); // "nurse", "lab", or "other"
+  
   const [editSectionIndex, setEditSectionIndex] = useState(null);
   const [editSectionTitle, setEditSectionTitle] = useState("");
-  const [deleteSectionIndex, setDeleteSectionIndex] = useState(null);
 
-  const currentApiUrl = activeTab === "nurse" ? API_BASE_URL_NURSE : API_BASE_URL_LAB;
+  const currentApiUrl = activeTab === "nurse" 
+    ? API_BASE_URL_NURSE 
+    : activeTab === "lab" 
+      ? API_BASE_URL_LAB 
+      : API_BASE_URL_OTHER;
 
   useEffect(() => {
     const loadPricing = async () => {
@@ -536,12 +546,14 @@ export default function ServiceLabPricing() {
         }
 
         let filteredSections = sections;
+        // The backend now filters sections by category, so we don't strictly need to filter here,
+        // but we'll keep the logic if we want to be extra sure or handle legacy data.
         if (activeTab === "nurse") {
-          // Strictly show ONLY the nursing_services section
-          filteredSections = sections.filter(s => s.sectionKey === "nursing-services" || s.sectionKey === "nursing_services");
+          filteredSections = sections.filter(s => s.sectionKey === "nursing-services" || s.sectionKey === "nursing_services" || s.category === "NURSE");
+        } else if (activeTab === "lab") {
+          filteredSections = sections.filter(s => s.category === "LAB" || (s.sectionKey !== "nursing-services" && s.sectionKey !== "nursing_services" && s.category !== "OTHER"));
         } else {
-          // Strictly EXCLUDE the nursing_services section from the lab view
-          filteredSections = sections.filter(s => s.sectionKey !== "nursing-services" && s.sectionKey !== "nursing_services");
+          filteredSections = sections.filter(s => s.category === "OTHER");
         }
 
         setPricingData(filteredSections.map(mapApiSectionToUi));
@@ -607,26 +619,29 @@ export default function ServiceLabPricing() {
         alert("Failed to save section.");
         return;
       }
+
+      const data = await res.json();
+
+      setPricingData((prev) => {
+        const exists = prev.some(
+          (s) => s.title.toLowerCase() === normalizedTitle.toLowerCase()
+        );
+        if (exists) return prev;
+        return [
+          ...prev,
+          {
+            sectionKey: data.sectionKey,
+            title: data.title,
+            category: data.category,
+            icon: getSectionIcon(data.title),
+            items: [],
+          },
+        ];
+      });
     } catch {
       alert("Cannot connect to backend. Please check server.");
       return;
     }
-
-    setPricingData((prev) => {
-      const exists = prev.some(
-        (s) => s.title.toLowerCase() === normalizedTitle.toLowerCase()
-      );
-      if (exists) return prev;
-      return [
-        ...prev,
-        {
-          sectionKey,
-          title: normalizedTitle,
-          icon: getSectionIcon(normalizedTitle),
-          items: [],
-        },
-      ];
-    });
 
     setAddChargeModal(false);
     setNewChargeType("");
@@ -760,6 +775,16 @@ export default function ServiceLabPricing() {
             >
               Lab Test Pricing
             </button>
+            <button
+              onClick={() => setActiveTab("other")}
+              className={`px-4 py-1.5 text-sm font-medium rounded-lg transition-all ${
+                activeTab === "other"
+                  ? "bg-[#57b6e6] text-white shadow-sm"
+                  : "text-gray-500 hover:text-gray-700"
+              }`}
+            >
+              Other Services
+            </button>
           </div>
 
           <button
@@ -769,7 +794,7 @@ export default function ServiceLabPricing() {
             style={{ backgroundColor: "#57b6e6" }}
           >
             <Plus size={18} />
-            {activeTab === "nurse" ? "Add Section" : "Add Laboratory"}
+            {activeTab === "nurse" ? "Add Section" : activeTab === "lab" ? "Add Laboratory" : "Add Section"}
           </button>
         </div>
       </div>

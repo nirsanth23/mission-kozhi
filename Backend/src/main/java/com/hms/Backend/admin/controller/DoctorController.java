@@ -36,6 +36,17 @@ public class DoctorController {
     return ResponseEntity.ok(doctorService.getAllDoctors(search));
   }
 
+  // GET /api/doctors/{id} -> returns a single doctor
+  @GetMapping("/{id}")
+  public ResponseEntity<?> getDoctorById(@PathVariable Long id) {
+    log.info("Received request to fetch doctor with id: {}", id);
+    try {
+      return ResponseEntity.ok(doctorService.getDoctorById(id));
+    } catch (RuntimeException e) {
+      return ResponseEntity.status(404).body(Map.of("message", e.getMessage()));
+    }
+  }
+
   // POST /api/doctors -> creates a new doctor, returns the saved doctor
   @PostMapping
   public ResponseEntity<DoctorDto> addDoctor(@Valid @RequestBody DoctorDto dto) {

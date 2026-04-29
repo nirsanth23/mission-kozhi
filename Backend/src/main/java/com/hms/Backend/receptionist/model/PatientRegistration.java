@@ -31,6 +31,8 @@ public class PatientRegistration {
     private String gender;
     private Integer age;
     private String emergencyContact;
+    private String emergencyName;
+    private String emergencyRelationship;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
@@ -118,5 +120,21 @@ public class PatientRegistration {
 
     public void setEmergencyContact(String emergencyContact) {
         this.emergencyContact = emergencyContact;
+    }
+
+    public String getEmergencyName() {
+        return emergencyName;
+    }
+
+    public void setEmergencyName(String emergencyName) {
+        this.emergencyName = emergencyName;
+    }
+
+    public String getEmergencyRelationship() {
+        return emergencyRelationship;
+    }
+
+    public void setEmergencyRelationship(String emergencyRelationship) {
+        this.emergencyRelationship = emergencyRelationship;
     }
 }
