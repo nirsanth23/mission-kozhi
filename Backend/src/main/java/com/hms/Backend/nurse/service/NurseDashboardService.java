@@ -26,13 +26,6 @@ public class NurseDashboardService {
     private NurseVitalsRepository nurseVitalsRepository;
 
     @Autowired
-    @Autowired
-    private com.hms.Backend.appointments.repository.AppointmentRepository appointmentRepository;
-
-    @Autowired
-    private com.hms.Backend.admin.repository.NurseRoomAssignmentRepository nurseRoomAssignmentRepository;
-
-    @Autowired
     private com.hms.Backend.admin.repository.OutpatientRoomAssignmentRepository outpatientRoomAssignmentRepository;
 
     @Autowired
