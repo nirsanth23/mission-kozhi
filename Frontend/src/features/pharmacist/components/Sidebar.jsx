@@ -96,11 +96,12 @@ export default function Sidebar() {
         avatar: profile.avatar || avatarImg,
     };
 
-    // Routes that belong to the Inventory dropdown
+
     const inventoryChildren = useMemo(
         () => [
             { label: "Medicines",         icon: Pill,          path: "/medicines"         },
             { label: "Medicine Groups",   icon: Layers,        path: "/medicine-groups"   },
+            { label: "Low Stocks",        icon: AlertTriangle, path: "/low-stocks"       },
             { label: "Expired Medicines", icon: AlertTriangle, path: "/expired-medicines" },
         ],
         []
@@ -113,7 +114,7 @@ export default function Sidebar() {
         []
     );
 
-    // Auto-open dropdown when you are inside inventory pages
+    // Automatically open the Inventory menu if the user refreshes the page while on an inventory route.
     const isInventoryRoute = useMemo(() => {
         const p = location.pathname;
         return (
@@ -138,7 +139,7 @@ export default function Sidebar() {
     const [reportOpen, setReportOpen] = useState(isReportRoute);
 
     useEffect(() => {
-        // Keep it open if user navigates to a child route
+
         if (isInventoryRoute) setInventoryOpen(true);
     }, [isInventoryRoute]);
 

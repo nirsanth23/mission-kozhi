@@ -38,7 +38,7 @@ export default function AddNewMedicine() {
       setError("Initial stock quantity must be a whole number.");
       return;
     }
-
+    // p - previous state 
     setForm((p) => ({ ...p, [key]: nextValue }));
   };
 
@@ -63,9 +63,9 @@ export default function AddNewMedicine() {
       return;
     }
 
-    // Check locally if medicine name already exists before hitting API
+    // Check if the medicine already exists locally so we can show an error right away, without waiting for the backend API.
     const duplicate = medicines.find(
-        (m) => m.name.toLowerCase() === form.name.trim().toLowerCase()
+      (m) => m.name.toLowerCase() === form.name.trim().toLowerCase()
     );
     if (duplicate) {
       setError(`"${duplicate.name}" already exists. To add more stock, use Add Stock instead.`);
@@ -104,159 +104,159 @@ export default function AddNewMedicine() {
   const inputCls = "w-full rounded-md border border-slate-300 bg-[#E8F0F7] px-4 py-3 text-sm outline-none focus:border-[#53B4E4]";
   const textareaCls = "w-full rounded-md border border-slate-300 bg-[#E8F0F7] px-4 py-3 text-sm outline-none focus:border-[#53B4E4] resize-none";
 
-  // Find duplicate medicine id for the link (if exists)
+  // Find the duplicate medicine so we can give the user a direct link to add stock to it.
   const duplicateMedicine = medicines.find(
-      (m) => m.name.toLowerCase() === form.name.trim().toLowerCase()
+    (m) => m.name.toLowerCase() === form.name.trim().toLowerCase()
   );
 
   return (
-      <div>
-        <h1 className="text-3xl font-extrabold text-slate-900">
-          <Link to="/inventory" className="text-slate-400 hover:opacity-80">Inventory</Link>
-          <span className="text-slate-400"> &nbsp;›&nbsp; </span>
-          <Link to="/medicines" className="text-slate-400 hover:opacity-80">Medicines</Link>
-          <span className="text-slate-400"> &nbsp;›&nbsp; </span>
-          Add New Medicine
-        </h1>
+    <div>
+      <h1 className="text-3xl font-extrabold text-slate-900">
+        <Link to="/inventory" className="text-slate-400 hover:opacity-80">Inventory</Link>
+        <span className="text-slate-400"> &nbsp;›&nbsp; </span>
+        <Link to="/medicines" className="text-slate-400 hover:opacity-80">Medicines</Link>
+        <span className="text-slate-400"> &nbsp;›&nbsp; </span>
+        Add New Medicine
+      </h1>
 
-        {/* Error banner */}
-        {error && (
-            <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
-              {error}
-              {duplicateMedicine && (
-                  <Link
-                      to={`/medicines/${duplicateMedicine.id}/add-stock`}
-                      className="ml-2 font-semibold underline hover:opacity-80"
-                  >
-                    Go to Add Stock →
-                  </Link>
-              )}
-            </div>
-        )}
 
-        <form onSubmit={onSubmit} className="mt-8">
+      {error && (
+        <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
+          {error}
+          {duplicateMedicine && (
+            <Link
+              to={`/medicines/${duplicateMedicine.id}/add-stock`}
+              className="ml-2 font-semibold underline hover:opacity-80"
+            >
+              Go to Add Stock →
+            </Link>
+          )}
+        </div>
+      )}
 
-          {/* Row 1 - Name & Group */}
-          <div className="grid grid-cols-12 gap-10">
-            <div className="col-span-12 xl:col-span-6">
-              <label className={labelCls}>Medicine Name{reqStar}</label>
-              <div className="mt-3">
-                <input value={form.name} onChange={update("name")} className={inputCls} />
-              </div>
-            </div>
+      <form onSubmit={onSubmit} className="mt-8">
 
-            <div className="col-span-12 xl:col-span-6">
-              <label className={labelCls}>Medicine Group</label>
-              <div className="mt-3 relative">
-                <select
-                    value={form.group}
-                    onChange={update("group")}
-                    className={[inputCls, "appearance-none pr-10"].join(" ")}
-                >
-                  <option value="">- Select Group -</option>
-                  {groups.map((g) => (
-                      <option key={g.id} value={g.groupName}>{g.groupName}</option>
-                  ))}
-                </select>
-                <ChevronDown size={18} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-700" />
-              </div>
-            </div>
-          </div>
 
-          {/* Row 2 - Manufacturer, Dosage Form, Strength */}
-          <div className="mt-8 grid grid-cols-12 gap-10">
-            <div className="col-span-12 xl:col-span-4">
-              <label className={labelCls}>Manufacturer</label>
-              <div className="mt-3">
-                <input value={form.manufacturer} onChange={update("manufacturer")} className={inputCls} />
-              </div>
-            </div>
-            <div className="col-span-12 xl:col-span-4">
-              <label className={labelCls}>Dosage Form</label>
-              <div className="mt-3">
-                <input value={form.dosageForm} onChange={update("dosageForm")} className={inputCls} placeholder="e.g. Tablet, Syrup" />
-              </div>
-            </div>
-            <div className="col-span-12 xl:col-span-4">
-              <label className={labelCls}>Strength</label>
-              <div className="mt-3">
-                <input value={form.strength} onChange={update("strength")} className={inputCls} placeholder="e.g. 500mg" />
-              </div>
-            </div>
-          </div>
-
-          {/* Row 3 - Stock & Price */}
-          <div className="mt-8 grid grid-cols-12 gap-10">
-            <div className="col-span-12 xl:col-span-6">
-              <label className={labelCls}>Initial Stock Quantity{reqStar}</label>
-              <div className="mt-3">
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  inputMode="numeric"
-                  value={form.stock}
-                  onChange={update("stock")}
-                  className={inputCls}
-                  placeholder="e.g. 100"
-                />
-              </div>
-            </div>
-            <div className="col-span-12 xl:col-span-6">
-              <label className={labelCls}>Price{reqStar}</label>
-              <div className="mt-3">
-                <input
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  inputMode="decimal"
-                  value={form.price}
-                  onChange={update("price")}
-                  className={inputCls}
-                  placeholder="e.g. 150.00"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Row 4 - Manufacturing Date & Expiry Date */}
-          <div className="mt-8 grid grid-cols-12 gap-10">
-            <div className="col-span-12 xl:col-span-6">
-              <label className={labelCls}>Manufacturing Date</label>
-              <div className="mt-3">
-                <input type="date" value={form.manufacturingDate} onChange={update("manufacturingDate")} className={inputCls} />
-              </div>
-            </div>
-            <div className="col-span-12 xl:col-span-6">
-              <label className={labelCls}>Expiry Date{reqStar}</label>
-              <div className="mt-3">
-                <input type="date" value={form.expiryDate} onChange={update("expiryDate")} className={inputCls} />
-              </div>
-            </div>
-          </div>
-
-          {/* How to Use */}
-          <div className="mt-8">
-            <label className={labelCls}>How to Use</label>
+        <div className="grid grid-cols-12 gap-10">
+          <div className="col-span-12 xl:col-span-6">
+            <label className={labelCls}>Medicine Name{reqStar}</label>
             <div className="mt-3">
-              <textarea rows={6} value={form.howToUse} onChange={update("howToUse")} className={textareaCls} />
+              <input value={form.name} onChange={update("name")} className={inputCls} />
             </div>
           </div>
 
-          {/* Side Effects */}
-          <div className="mt-8">
-            <label className={labelCls}>Side Effects{reqStar}</label>
+          <div className="col-span-12 xl:col-span-6">
+            <label className={labelCls}>Medicine Group</label>
+            <div className="mt-3 relative">
+              <select
+                value={form.group}
+                onChange={update("group")}
+                className={[inputCls, "appearance-none pr-10"].join(" ")}
+              >
+                <option value="">- Select Group -</option>
+                {groups.map((g) => (
+                  <option key={g.id} value={g.groupName}>{g.groupName}</option>
+                ))}
+              </select>
+              <ChevronDown size={18} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-700" />
+            </div>
+          </div>
+        </div>
+
+
+        <div className="mt-8 grid grid-cols-12 gap-10">
+          <div className="col-span-12 xl:col-span-4">
+            <label className={labelCls}>Manufacturer</label>
             <div className="mt-3">
-              <textarea rows={6} value={form.sideEffects} onChange={update("sideEffects")} className={textareaCls} />
+              <input value={form.manufacturer} onChange={update("manufacturer")} className={inputCls} />
             </div>
           </div>
-
-          <div className="mt-10 flex justify-end">
-            <PharmacistButton type="submit" variant="primary" size="lg">
-              Save Details
-            </PharmacistButton>
+          <div className="col-span-12 xl:col-span-4">
+            <label className={labelCls}>Dosage Form</label>
+            <div className="mt-3">
+              <input value={form.dosageForm} onChange={update("dosageForm")} className={inputCls} placeholder="e.g. Tablet, Syrup" />
+            </div>
           </div>
-        </form>
-      </div>
+          <div className="col-span-12 xl:col-span-4">
+            <label className={labelCls}>Strength</label>
+            <div className="mt-3">
+              <input value={form.strength} onChange={update("strength")} className={inputCls} placeholder="e.g. 500mg" />
+            </div>
+          </div>
+        </div>
+
+
+        <div className="mt-8 grid grid-cols-12 gap-10">
+          <div className="col-span-12 xl:col-span-6">
+            <label className={labelCls}>Initial Stock Quantity{reqStar}</label>
+            <div className="mt-3">
+              <input
+                type="number"
+                min="1"
+                step="1"
+                inputMode="numeric"
+                value={form.stock}
+                onChange={update("stock")}
+                className={inputCls}
+                placeholder="e.g. 100"
+              />
+            </div>
+          </div>
+          <div className="col-span-12 xl:col-span-6">
+            <label className={labelCls}>Price{reqStar}</label>
+            <div className="mt-3">
+              <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                inputMode="decimal"
+                value={form.price}
+                onChange={update("price")}
+                className={inputCls}
+                placeholder="e.g. 150.00"
+              />
+            </div>
+          </div>
+        </div>
+
+
+        <div className="mt-8 grid grid-cols-12 gap-10">
+          <div className="col-span-12 xl:col-span-6">
+            <label className={labelCls}>Manufacturing Date</label>
+            <div className="mt-3">
+              <input type="date" value={form.manufacturingDate} onChange={update("manufacturingDate")} className={inputCls} />
+            </div>
+          </div>
+          <div className="col-span-12 xl:col-span-6">
+            <label className={labelCls}>Expiry Date{reqStar}</label>
+            <div className="mt-3">
+              <input type="date" value={form.expiryDate} onChange={update("expiryDate")} className={inputCls} />
+            </div>
+          </div>
+        </div>
+
+
+        <div className="mt-8">
+          <label className={labelCls}>How to Use</label>
+          <div className="mt-3">
+            <textarea rows={6} value={form.howToUse} onChange={update("howToUse")} className={textareaCls} />
+          </div>
+        </div>
+
+
+        <div className="mt-8">
+          <label className={labelCls}>Side Effects{reqStar}</label>
+          <div className="mt-3">
+            <textarea rows={6} value={form.sideEffects} onChange={update("sideEffects")} className={textareaCls} />
+          </div>
+        </div>
+
+        <div className="mt-10 flex justify-end">
+          <PharmacistButton type="submit" variant="primary" size="lg">
+            Save Details
+          </PharmacistButton>
+        </div>
+      </form>
+    </div>
   );
 }

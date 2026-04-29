@@ -42,8 +42,8 @@ export default function Dashboard() {
       iconColor: "text-primary",
     },
     {
-      title: lowStockCount,
-      subtitle: "Medicine Shortage",
+      title: expiredStockCount,
+      subtitle: "Expired Medicines",
       icon: TriangleAlert,
       to: "/expired-medicines",
       iconBg: "bg-[#FDECEC]",

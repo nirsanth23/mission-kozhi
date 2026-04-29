@@ -19,6 +19,7 @@ import ProfileSettings from "./pages/ProfileSettings.jsx";
 import EditGroup from "./pages/EditGroup.jsx";
 import AddMedicineStock from "./pages/AddMedicineStock.jsx";
 import ExpiredMedicines from "./pages/ExpiredMedicines.jsx";
+import LowStockMedicines from "./pages/LowStockMedicines.jsx";
 import Notifications from "./pages/Notifications.jsx";
 
 // Providers
@@ -62,6 +63,7 @@ export default function PharmacistRoutes() {
             <Route path="/pharmacist/notifications" element={<Notifications />} />
             <Route path="/medicine-groups/:groupId/edit" element={<EditGroup />} />
             <Route path="/medicines/:medicineId/add-stock" element={<AddMedicineStock />} />
+            <Route path="/low-stocks" element={<LowStockMedicines />} />
             <Route path="/expired-medicines" element={<ExpiredMedicines />} />
         </Route>
     );

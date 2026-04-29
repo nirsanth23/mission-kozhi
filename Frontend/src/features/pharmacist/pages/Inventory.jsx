@@ -12,21 +12,12 @@ import {
 export default function Inventory() {
   const { medicines, groups } = useMedicines();
 
-  const { medicinesAvailable, groupsCount, lowStockCount, isInventoryBad } = useMemo(
+  const { medicinesAvailable, groupsCount, lowStockCount, expiredStockCount, isInventoryBad } = useMemo(
     () => getInventoryMetrics(medicines, groups),
     [medicines, groups]
   );
 
   const cards = [
-    {
-      title: isInventoryBad ? "Bad" : "Good",
-      subtitle: "Inventory Status",
-      icon: ShieldCheck,
-      iconBg: isInventoryBad ? "bg-[#FDECEC]" : "bg-[#E8F6FD]",
-      iconColor: isInventoryBad ? "text-[#E74C3C]" : "text-[#53B4E4]",
-      to: "/inventory",
-      showChevron: false,
-    },
     {
       title: medicinesAvailable,
       subtitle: "Medicines Available",
@@ -45,7 +36,15 @@ export default function Inventory() {
     },
     {
       title: lowStockCount,
-      subtitle: "Medicine Shortage",
+      subtitle: "Low Stocks",
+      icon: TriangleAlert,
+      iconBg: "bg-[#FDECEC]",
+      iconColor: "text-[#E74C3C]",
+      to: "/low-stocks",
+    },
+    {
+      title: expiredStockCount,
+      subtitle: "Expired Medicines",
       icon: TriangleAlert,
       iconBg: "bg-[#FDECEC]",
       iconColor: "text-[#E74C3C]",

@@ -135,7 +135,7 @@ export default function Notifications() {
             Notifications <span className="text-slate-900">({notifications.length})</span>
           </h1>
           <p className="mt-2 text-sm text-slate-500">
-            Alerts are generated automatically from inventory health checks.
+            Alerts are generated automatically from inventory health checks and prescription updates.
           </p>
         </div>
       </div>
@@ -159,7 +159,7 @@ export default function Notifications() {
 
       <div className="mt-6 rounded-2xl bg-white shadow-card">
         <div className="border-b border-slate-100 px-6 py-4">
-          <h2 className="text-lg font-extrabold text-slate-900">Inventory Alerts</h2>
+          <h2 className="text-lg font-extrabold text-slate-900">System Alerts</h2>
         </div>
 
         <div className="px-6 py-4">
@@ -167,7 +167,7 @@ export default function Notifications() {
             <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-5">
               <Bell size={18} className="text-slate-500" />
               <p className="text-sm font-semibold text-slate-600">
-                No inventory alerts right now. All monitored medicines look healthy.
+                No alerts right now. All monitored systems look healthy.
               </p>
             </div>
           ) : (

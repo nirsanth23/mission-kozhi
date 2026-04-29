@@ -1,8 +1,11 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
+import PharmacistButton from "../components/PharmacistButton.jsx";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import { formatBillAmount } from "../utils/prescriptionBilling.js";
+import { formatDispensedDateTime, parseDispensedDate } from "../utils/dateUtils.js";
 
 export default function Transactions() {
   const { patientHistory } = usePrescription();
@@ -13,21 +16,12 @@ export default function Transactions() {
   const [selectedPatientId, setSelectedPatientId] = useState("");
   const [selectedDoctorId, setSelectedDoctorId] = useState("");
 
-  const parseDispensedDate = (entry) => {
-    if (entry.dispensedAt) {
-      const parsed = new Date(entry.dispensedAt);
-      if (!Number.isNaN(parsed.getTime())) {
-        return parsed;
-      }
-    }
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 15;
 
-    if (entry.date && /^\d{2}\/\d{2}\/\d{4}$/.test(entry.date)) {
-      const [day, month, year] = entry.date.split("/").map(Number);
-      return new Date(year, month - 1, day);
-    }
-
-    return null;
-  };
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedDate, selectedMedicine, selectedPatientId, selectedDoctorId]);
 
   const toInputDate = (date) => {
     const year = date.getFullYear();
@@ -94,28 +88,22 @@ export default function Transactions() {
         return Number(b.dbId || 0) - Number(a.dbId || 0);
       })
       .map((entry, index) => {
-        const date = parseDispensedDate(entry);
-        const displayDate = date
-          ? date.toLocaleString("en-GB", {
-              day: "2-digit",
-              month: "short",
-              year: "numeric",
-              hour: "2-digit",
-              minute: "2-digit",
-              hour12: false,
-            })
-          : entry.date || "-";
-
         return {
           key: entry.dbId ? `tx-${entry.dbId}` : `tx-${entry.pid}-${index}`,
           id: entry.transactionId || (entry.dbId ? `T${String(entry.dbId).padStart(4, "0")}` : `T${String(index + 1).padStart(4, "0")}`),
           patientId: entry.pid,
           doctorId: entry.doctorId || "-",
-          date: displayDate,
+          date: formatDispensedDateTime(entry),
           revenue: Number(entry.billedAmount ?? 0),
         };
       });
   }, [patientHistory, selectedDate, selectedMedicine, selectedPatientId, selectedDoctorId]);
+
+  const totalPages = Math.ceil(transactions.length / itemsPerPage) || 1;
+  const paginatedTransactions = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    return transactions.slice(startIndex, startIndex + itemsPerPage);
+  }, [transactions, currentPage]);
 
   return (
     <div className="p-8 bg-[#F8FAFC] min-h-screen">
@@ -193,7 +181,7 @@ export default function Transactions() {
             <p className="text-sm text-slate-500">No transactions found for selected filters.</p>
           )}
 
-          {transactions.map((transaction) => (
+          {paginatedTransactions.map((transaction) => (
             <div key={transaction.key} className="grid grid-cols-5 text-sm text-slate-700 items-center">
               <Link to={`/pharmacist/transactions/${transaction.id}`} className="font-semibold text-[#53B4E4] hover:opacity-80">
                 {transaction.id}
@@ -205,6 +193,40 @@ export default function Transactions() {
             </div>
           ))}
         </div>
+
+        {/* Pagination Controls */}
+        {transactions.length > 0 && (
+          <div className="mt-8 flex items-center justify-between">
+            <p className="text-sm text-slate-700 font-medium">
+              Showing {transactions.length > 0 ? ((currentPage - 1) * itemsPerPage) + 1 : 0} to {Math.min(currentPage * itemsPerPage, transactions.length)} of {transactions.length} results
+            </p>
+            <div className="flex items-center gap-3">
+              <PharmacistButton
+                  variant="iconSolid"
+                  size="squareMd"
+                  onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                  disabled={currentPage === 1}
+                  className={currentPage === 1 ? "opacity-50 cursor-not-allowed" : ""}
+              >
+                <ChevronLeft size={18} />
+              </PharmacistButton>
+              <div className="flex items-center gap-2 rounded-xl bg-white shadow-sm border border-slate-100 px-5 py-2.5">
+                <span className="text-sm font-bold text-slate-700">
+                  Page {String(currentPage).padStart(2, '0')} of {String(totalPages).padStart(2, '0')}
+                </span>
+              </div>
+              <PharmacistButton
+                  variant="iconSolid"
+                  size="squareMd"
+                  onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                  disabled={currentPage === totalPages}
+                  className={currentPage === totalPages ? "opacity-50 cursor-not-allowed" : ""}
+              >
+                <ChevronRight size={18} />
+              </PharmacistButton>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

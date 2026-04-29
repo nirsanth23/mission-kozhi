@@ -64,7 +64,7 @@ export function MedicineProvider({ children }) {
   const [medicines, setMedicines] = useState([]);
   const [groups, setGroups]       = useState([]);
 
-  // Fetch all medicines and groups on mount
+
   useEffect(() => {
     const fetchAll = async () => {
       try {
@@ -81,7 +81,7 @@ export function MedicineProvider({ children }) {
     fetchAll();
   }, []);
 
-  // POST /medicines — create new medicine with initial stock batch
+
   const createMedicine = useCallback(async (payload) => {
     const res = await requestPharmacistApi(
       MEDICINES_PATH_CANDIDATES,
@@ -91,7 +91,7 @@ export function MedicineProvider({ children }) {
     return res.data;
   }, []);
 
-  // PUT /medicines/:id — update medicine details
+
   const updateMedicine = useCallback(async (id, payload) => {
     const res = await requestPharmacistApi(
       MEDICINES_PATH_CANDIDATES.map((path) => `${path}/${id}`),
@@ -101,7 +101,7 @@ export function MedicineProvider({ children }) {
     return res.data;
   }, []);
 
-  // DELETE /medicines/:id — delete medicine
+
   const deleteMedicine = useCallback(async (id) => {
     await requestPharmacistApi(
       MEDICINES_PATH_CANDIDATES.map((path) => `${path}/${id}`),
@@ -110,7 +110,7 @@ export function MedicineProvider({ children }) {
     setMedicines((prev) => prev.filter((m) => m.id !== id));
   }, []);
 
-  // POST /medicines/:id/stock — add a new stock batch to existing medicine
+
   const addStock = useCallback(async (id, payload) => {
     const res = await requestPharmacistApi(
       MEDICINES_PATH_CANDIDATES.map((path) => `${path}/${id}/stock`),
@@ -120,7 +120,7 @@ export function MedicineProvider({ children }) {
     return res.data;
   }, []);
 
-  // DELETE /medicines/:id/stock/:stockId — delete a single stock batch
+
   const deleteStock = useCallback(async (medicineId, stockId) => {
     const res = await requestPharmacistApi(
       MEDICINES_PATH_CANDIDATES.map((path) => `${path}/${medicineId}/stock/${stockId}`),
@@ -130,7 +130,7 @@ export function MedicineProvider({ children }) {
     return res.data;
   }, []);
 
-  // GET /medicines/:id — fetch a single medicine (for detail page)
+
   const getMedicine = useCallback(async (id) => {
     const res = await requestPharmacistApi(
       MEDICINES_PATH_CANDIDATES.map((path) => `${path}/${id}`),

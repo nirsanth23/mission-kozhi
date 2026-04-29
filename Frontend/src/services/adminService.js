@@ -41,9 +41,6 @@ export const assignBed = (id, data) => axios.post(`${API_BASE}/beds/${id}/assign
 export const getSpecializations = () => axios.get(`/api/doctors/specializations`);
 export const getAllDoctors = () => axios.get(`/api/doctors`);
 
-// ===== INPATIENT API =====
-export const getAllInpatients = () => axios.get(`/api/inpatient`);
-
 // ===== OTP & REGISTRATION API =====
 export const sendOtp = async (email) => {
   const response = await axios.post(`${API_BASE}/otp/send`, { email });
