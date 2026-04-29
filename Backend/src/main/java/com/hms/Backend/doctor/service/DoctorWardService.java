@@ -1,0 +1,50 @@
+package com.hms.Backend.doctor.service;
+
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.hms.Backend.doctor.dto.DoctorProfileDto;
+import com.hms.Backend.doctor.dto.DoctorWardPatientDto;
+import com.hms.Backend.receptionist.model.Inpatient;
+import com.hms.Backend.receptionist.repository.InpatientRepository;
+
+@Service
+public class DoctorWardService {
+
+    @Autowired
+    private DoctorProfileService doctorProfileService;
+
+    @Autowired
+    private InpatientRepository inpatientRepository;
+
+    @Transactional(readOnly = true)
+    public List<DoctorWardPatientDto> getCurrentWardPatients() {
+        DoctorProfileDto profile = doctorProfileService.getCurrentDoctorProfile();
+        if (profile == null || profile.getWardNumber() == null || profile.getWardNumber().trim().isEmpty()) {
+            return List.of();
+        }
+
+        String assignedWard = profile.getWardNumber().trim();
+        return inpatientRepository
+            .findByWardIgnoreCaseAndStatusIgnoreCaseOrderByCreatedAtDesc(assignedWard, "ADMITTED")
+            .stream()
+            .map(this::toDto)
+            .toList();
+    }
+
+    private DoctorWardPatientDto toDto(Inpatient inpatient) {
+        DoctorWardPatientDto dto = new DoctorWardPatientDto();
+        dto.setId(inpatient.getId());
+        dto.setPatientId(inpatient.getPatientId());
+        dto.setPatientName(inpatient.getPatientName());
+        dto.setWard(inpatient.getWard());
+        dto.setRoom(inpatient.getRoom());
+        dto.setDiagnosis(inpatient.getDiagnosis());
+        dto.setAdmissionDate(inpatient.getAdmissionDate());
+        dto.setStatus(inpatient.getStatus());
+        return dto;
+    }
+}

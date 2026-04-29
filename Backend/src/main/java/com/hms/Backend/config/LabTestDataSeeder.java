@@ -1,15 +1,19 @@
 package com.hms.Backend.config;
 
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+
 import com.hms.Backend.doctor.model.DoctorLabTest;
 import com.hms.Backend.doctor.repository.DoctorLabTestRepository;
 import com.hms.Backend.lab.model.enums.LabCategory;
 import com.hms.Backend.lab.model.enums.ResultType;
 import com.hms.Backend.lab.model.enums.SampleType;
+
 import lombok.RequiredArgsConstructor;
-import org.springframework.boot.CommandLineRunner;
-import org.springframework.stereotype.Component;
 
 @Component
+@ConditionalOnProperty(prefix = "app.data.seed", name = "enabled", havingValue = "true", matchIfMissing = false)
 @RequiredArgsConstructor
 public class LabTestDataSeeder implements CommandLineRunner {
 

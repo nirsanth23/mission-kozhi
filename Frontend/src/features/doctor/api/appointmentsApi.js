@@ -51,6 +51,30 @@ const requestDoctorApi = async (path) => {
   throw lastError || new Error('Unable to connect to doctor appointments API');
 };
 
+const mutateDoctorApi = async (method, path, payload) => {
+  let lastError;
+  const headers = getAuthHeader();
+
+  for (const baseUrl of API_BASE_CANDIDATES) {
+    try {
+      return await axios({
+        method,
+        url: buildUrl(baseUrl, path),
+        data: payload,
+        headers: { ...headers },
+        timeout: 8000
+      });
+    } catch (error) {
+      lastError = error;
+      if (!isRetryableApiError(error)) {
+        throw error;
+      }
+    }
+  }
+
+  throw lastError || new Error('Unable to connect to doctor appointments API');
+};
+
 const formatAppointmentTime = (value) => {
   if (!value) {
     return '--:--';
@@ -67,23 +91,83 @@ const formatAppointmentTime = (value) => {
   });
 };
 
+const formatDisplayDate = (value) => {
+  if (!value) {
+    return '-';
+  }
+
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return value;
+  }
+
+  return parsed.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  });
+};
+
 const mapDoctorAppointment = (appointment) => ({
   id: appointment?.id,
   patientId: appointment?.patientId,
   patientCode: appointment?.patientCode || '',
   name: appointment?.patientName || '-',
+  patientName: appointment?.patientName || '-',
+  patientNic: appointment?.patientNic || '-',
+  patientMobileNumber: appointment?.patientMobileNumber || '-',
+  patientDateOfBirth: appointment?.patientDateOfBirth || null,
+  patientDateOfBirthLabel: formatDisplayDate(appointment?.patientDateOfBirth),
+  patientAdmittedOn: appointment?.patientAdmittedOn || null,
+  patientAdmittedOnLabel: formatDisplayDate(appointment?.patientAdmittedOn),
   doctorCode: appointment?.doctorCode || '',
   doctorName: appointment?.doctorName || '',
   appointmentDateTime: appointment?.appointmentDateTime || null,
   status: appointment?.status || 'Scheduled',
+  statusLabel: appointment?.status || 'Scheduled',
   time: formatAppointmentTime(appointment?.appointmentDateTime),
   type: appointment?.status || 'Scheduled',
   notes: appointment?.notes || '',
   diagnosis: appointment?.diagnosis || ''
 });
 
+const normalizeAppointmentStatus = (value) => String(value || '').trim().toLowerCase();
+
+const isCompletedOrCancelled = (appointment) => {
+  const normalizedStatus = normalizeAppointmentStatus(appointment?.status || appointment?.type);
+  return normalizedStatus === 'completed' || normalizedStatus === 'cancelled' || normalizedStatus === 'canceled';
+};
+
+export const getTodaysAppointments = (appointments, referenceDate = new Date()) => {
+  return (Array.isArray(appointments) ? appointments : []).filter((appointment) => {
+    const dateTime = new Date(appointment?.appointmentDateTime);
+    if (Number.isNaN(dateTime.getTime())) {
+      return false;
+    }
+
+    return (
+      dateTime.getFullYear() === referenceDate.getFullYear() &&
+      dateTime.getMonth() === referenceDate.getMonth() &&
+      dateTime.getDate() === referenceDate.getDate()
+    );
+  });
+};
+
+export const getAppointmentsForDate = (appointments, referenceDate = new Date()) => {
+  return getTodaysAppointments(appointments, referenceDate);
+};
+
+export const getTodaysRemainingAppointments = (appointments, referenceDate = new Date()) => {
+  return getAppointmentsForDate(appointments, referenceDate).filter((appointment) => !isCompletedOrCancelled(appointment));
+};
+
 export const getDoctorAppointments = async (doctorCode) => {
   const path = doctorCode ? `${APPOINTMENTS_PATH}?doctorCode=${encodeURIComponent(doctorCode)}` : APPOINTMENTS_PATH;
   const response = await requestDoctorApi(path);
   return Array.isArray(response.data) ? response.data.map(mapDoctorAppointment) : [];
+};
+
+export const updateDoctorAppointment = async (appointmentId, payload) => {
+  const response = await mutateDoctorApi('put', `${APPOINTMENTS_PATH}/${appointmentId}`, payload);
+  return mapDoctorAppointment(response.data || {});
 };

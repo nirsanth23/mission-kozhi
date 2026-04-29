@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronRight, ChevronLeft, Eye } from 'lucide-react';
-import { getDoctorPatients } from '../api/patientsApi';
+import { getDoctorPatients, getDoctorEmergencyPatients } from '../api/patientsApi';
 import { getDoctorProfile } from '../api/doctorProfileApi';
-import { getDoctorAppointments } from '../api/appointmentsApi';
+import { getDoctorAppointments, getTodaysRemainingAppointments } from '../api/appointmentsApi';
 
 // ==========================================
 // CALENDAR COMPONENT
@@ -116,6 +116,9 @@ const Dashboard = () => {
   const [patients, setPatients] = useState([]);
   const [loadingPatients, setLoadingPatients] = useState(true);
   const [patientsError, setPatientsError] = useState('');
+  const [emergencyPatients, setEmergencyPatients] = useState([]);
+  const [loadingEmergencyPatients, setLoadingEmergencyPatients] = useState(true);
+  const [emergencyPatientsError, setEmergencyPatientsError] = useState('');
   const [doctor, setDoctor] = useState(null);
   const [loadingDoctor, setLoadingDoctor] = useState(true);
   const [appointmentCount, setAppointmentCount] = useState(0);
@@ -135,6 +138,23 @@ const Dashboard = () => {
     };
 
     loadPatients();
+  }, []);
+
+  useEffect(() => {
+    const loadEmergency = async () => {
+      try {
+        setLoadingEmergencyPatients(true);
+        setEmergencyPatientsError('');
+        const data = await getDoctorEmergencyPatients();
+        setEmergencyPatients(data);
+      } catch (err) {
+        setEmergencyPatientsError('Failed to load emergency patients.');
+      } finally {
+        setLoadingEmergencyPatients(false);
+      }
+    };
+
+    loadEmergency();
   }, []);
 
   useEffect(() => {
@@ -162,29 +182,7 @@ const Dashboard = () => {
         }
 
         const data = await getDoctorAppointments(doctor.doctorCode);
-        const today = new Date();
-
-        const remainingToday = data.filter((appointment) => {
-          const dateTime = new Date(appointment.appointmentDateTime);
-          if (Number.isNaN(dateTime.getTime())) {
-            return false;
-          }
-
-          const isToday =
-            dateTime.getFullYear() === today.getFullYear() &&
-            dateTime.getMonth() === today.getMonth() &&
-            dateTime.getDate() === today.getDate();
-
-          const normalizedStatus = String(appointment.status || '').toLowerCase();
-          const isCompletedOrCancelled =
-            normalizedStatus === 'completed' ||
-            normalizedStatus === 'cancelled' ||
-            normalizedStatus === 'canceled';
-
-          return isToday && !isCompletedOrCancelled;
-        }).length;
-
-        setAppointmentCount(remainingToday);
+        setAppointmentCount(getTodaysRemainingAppointments(data).length);
       } catch (loadError) {
         setAppointmentCount(0);
       }
@@ -266,20 +264,20 @@ const Dashboard = () => {
                 </tr>
               </thead>
               <tbody>
-                {loadingPatients ? (
+                {loadingEmergencyPatients ? (
                   <tr>
                     <td colSpan="7" className="text-center py-12 text-gray-400 italic">Loading emergency patients...</td>
                   </tr>
-                ) : patientsError ? (
+                ) : emergencyPatientsError ? (
                   <tr>
-                    <td colSpan="7" className="text-center py-12 text-[#D84B4B] italic">{patientsError}</td>
+                    <td colSpan="7" className="text-center py-12 text-[#D84B4B] italic">{emergencyPatientsError}</td>
                   </tr>
-                ) : wardPatients.length === 0 ? (
+                ) : emergencyPatients.length === 0 ? (
                   <tr>
                     <td colSpan="7" className="text-center py-12 text-gray-400 italic">No emergency patients yet.</td>
                   </tr>
                 ) : (
-                  wardPatients.map((patient) => (
+                  emergencyPatients.map((patient) => (
                     <tr
                       key={patient.id}
                       className="text-[13px] text-gray-600 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors"

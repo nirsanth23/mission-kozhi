@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Eye } from 'lucide-react';
-import { getDoctorPatients } from '../api/patientsApi';
+import { getDoctorWardPatients } from '../api/wardApi';
 
 const Ward = () => {
   const navigate = useNavigate();
@@ -14,7 +14,7 @@ const Ward = () => {
       try {
         setLoading(true);
         setError('');
-        const data = await getDoctorPatients();
+        const data = await getDoctorWardPatients();
         setWardPatients(data);
       } catch (loadError) {
         setError('Failed to load ward patients from database.');
@@ -75,15 +75,15 @@ const Ward = () => {
                     key={patient.id} 
                     className="text-[13px] text-gray-600 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors"
                   >
-                    <td className="py-4 px-6 font-medium text-gray-800">{patient.patientCode}</td>
-                    <td className="py-4 px-6">{patient.name}</td>
-                    <td className="py-4 px-6">ICU</td> {/* Static Ward Label */}
-                    <td className="py-4 px-6">{patient.bedNumber}</td>
-                    <td className="py-4 px-6">{patient.department}</td>
+                    <td className="py-4 px-6 font-medium text-gray-800">{patient.patientId}</td>
+                    <td className="py-4 px-6">{patient.patientName}</td>
+                    <td className="py-4 px-6">{patient.ward}</td>
+                    <td className="py-4 px-6">{patient.room}</td>
+                    <td className="py-4 px-6">{patient.diagnosis}</td>
                     <td className="py-4 px-6">{patient.admittedOnLabel}</td>
                     <td className="py-4 px-6 flex justify-center items-center">
                       <button 
-                        onClick={() => navigate(`/doctor/patients/${patient.id}`, {
+                        onClick={() => navigate(`/doctor/patients/${patient.patientId}`, {
                           state: {
                             fromLabel: 'Ward',
                             fromPath: '/doctor/ward'
