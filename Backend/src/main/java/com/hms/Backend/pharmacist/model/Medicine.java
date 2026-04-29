@@ -1,7 +1,16 @@
 package com.hms.Backend.pharmacist.model;
 
-import jakarta.persistence.*;
 import java.util.List;
+
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "medicine", schema = "public")
@@ -32,11 +41,9 @@ public class Medicine {
     @Column(columnDefinition = "TEXT")
     private String sideEffects;
 
-    // One medicine has many stock batches
+    // Cascade keeps batch records in sync with medicine lifecycle to avoid orphan stock rows.
     @OneToMany(mappedBy = "medicine", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<MedicineStock> stockBatches;
-
-    // --- Getters & Setters ---
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
