@@ -221,7 +221,7 @@ function LabDashboard() {
                           </div>
                           <div className="flex justify-center">
                             <span
-                              className={`inline-flex items-center justify-center min-w-[120px] h-8 rounded-full text-xs font-bold uppercase ${getStatusStyle(
+                              className={`inline-flex items-center justify-center min-w-[130px] h-8 rounded-full text-xs font-bold uppercase ${getStatusStyle(
                                 test.status
                               )}`}
                             >

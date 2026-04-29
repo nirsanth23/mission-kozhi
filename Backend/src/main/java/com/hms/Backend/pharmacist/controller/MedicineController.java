@@ -32,7 +32,7 @@ public class MedicineController {
     @Autowired
     private MedicineStockRepository stockRepository;
 
-    // Build response DTO with computed stock totals
+    // Compute inventory totals server-side so every client sees identical stock and expiry calculations.
     private Map<String, Object> toResponse(Medicine m) {
         LocalDate today = LocalDate.now();
         int totalStock = 0;
@@ -99,7 +99,7 @@ public class MedicineController {
         return toResponse(m);
     }
 
-    // POST /medicines — create a NEW medicine (block if name already exists)
+    // Prevent duplicate medicine records so stock history stays consolidated under a single medicine.
     @PostMapping
     public Map<String, Object> createMedicine(@RequestBody Map<String, Object> payload) {
         String name = (String) payload.get("name");
@@ -133,7 +133,7 @@ public class MedicineController {
         return toResponse(repository.findById(saved.getId()).get());
     }
 
-    // POST /medicines/{id}/stock — add a new batch to existing medicine
+    // Add stock as independent batches to preserve expiry/manufacturing traceability per lot.
     @PostMapping("/{id}/stock")
     public Map<String, Object> addStock(@PathVariable Long id,
                                         @RequestBody Map<String, Object> payload) {
@@ -153,16 +153,15 @@ public class MedicineController {
         return toResponse(repository.findById(id).get());
     }
 
-    // DELETE /medicines/{id}/stock/{stockId} — delete a single stock batch
     @DeleteMapping("/{id}/stock/{stockId}")
     public Map<String, Object> deleteStock(@PathVariable Long id,
                                            @PathVariable Long stockId) {
-        // Verify medicine exists
+        // Check parent first to return a clear 404 when the medicine itself was removed.
         if (!repository.existsById(id)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Medicine not found");
         }
 
-        // Verify batch belongs to this medicine
+        // Enforce parent-child ownership to prevent deleting a batch from another medicine by id.
         MedicineStock batch = stockRepository.findById(stockId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Stock batch not found"));
 
@@ -172,7 +171,6 @@ public class MedicineController {
 
         stockRepository.deleteById(stockId);
 
-        // Return updated medicine with recalculated totals
         return toResponse(repository.findById(id).get());
     }
 

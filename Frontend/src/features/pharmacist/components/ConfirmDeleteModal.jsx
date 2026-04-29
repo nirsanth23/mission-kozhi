@@ -2,21 +2,11 @@ import React from "react";
 import { Trash2, X } from "lucide-react";
 import PharmacistButton from "./PharmacistButton.jsx";
 
-/**
- * Reusable delete confirmation modal.
- *
- * Props:
- *   open        — boolean, whether to show the modal
- *   title       — string, e.g. "Delete Medicine"
- *   message     — string, e.g. "Are you sure you want to delete Paracetamol?"
- *   onConfirm   — function called when user clicks Delete
- *   onCancel    — function called when user clicks Cancel or X
- */
 export default function ConfirmDeleteModal({ open, title, message, onConfirm, onCancel }) {
     if (!open) return null;
 
     return (
-        // Backdrop
+
         <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
             onClick={onCancel}

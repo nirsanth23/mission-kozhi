@@ -19,7 +19,7 @@ public class PrescriptionController {
     @Autowired
     private PrescriptionRepository repository;
 
-    // Fetch pending — what PrescriptionContext.jsx calls
+    // Keep pending and finished endpoints separate so each client view can be fetched independently.
     @GetMapping("/pending")
     public List<PrescriptionDto> getPending() {
         return repository
@@ -29,7 +29,6 @@ public class PrescriptionController {
                 .toList();
     }
 
-    // Fetch finished — for patient history section
     @GetMapping("/finished")
     public List<PrescriptionDto> getFinished() {
         return repository
@@ -39,7 +38,6 @@ public class PrescriptionController {
                 .toList();
     }
 
-    // Get single prescription by id
     @GetMapping("/{id}")
     public PrescriptionDto getById(@PathVariable Long id) {
         return repository.findById(id)
@@ -47,7 +45,7 @@ public class PrescriptionController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Prescription not found"));
     }
 
-    // Pharmacist marks as dispensed
+    // Accept both raw-string and object payloads to stay compatible with existing client calls.
     @PutMapping("/{id}/status")
     public PrescriptionDto updateStatus(@PathVariable Long id, @RequestBody JsonNode payload) {
         Prescription prescription = repository.findById(id)
@@ -102,7 +100,7 @@ public class PrescriptionController {
         }
     }
 
-    // Map entity → DTO
+    // Return a flat DTO graph to avoid exposing JPA entities and lazy-loading behavior to API clients.
     private PrescriptionDto toDto(Prescription p) {
         PrescriptionDto dto = new PrescriptionDto();
         dto.setId(p.getId());

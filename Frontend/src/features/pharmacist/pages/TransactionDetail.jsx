@@ -2,7 +2,8 @@ import { Link, useParams } from "react-router-dom";
 import { useMemo } from "react";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
 import { formatBillAmount } from "../utils/prescriptionBilling.js";
-// Added a simple Arrow icon for better UX
+import { formatDispensedDateTime } from "../utils/dateUtils.js";
+
 const ArrowLeft = () => (
   <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
 );
@@ -37,20 +38,7 @@ export default function TransactionDetail() {
     [patientHistory, id]
   );
 
-  const formattedDateTime = useMemo(() => {
-    if (!transaction?.dispensedAt) return transaction?.date || "-";
-    const parsed = new Date(transaction.dispensedAt);
-    if (Number.isNaN(parsed.getTime())) return transaction?.date || "-";
-
-    return parsed.toLocaleString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    });
-  }, [transaction]);
+  const formattedDateTime = useMemo(() => formatDispensedDateTime(transaction), [transaction]);
 
   if (!transaction) {
     return (
@@ -68,8 +56,8 @@ export default function TransactionDetail() {
     <div className="max-w-5xl mx-auto p-6 lg:p-10" style={{ fontFamily: "Poppins" }}>
       {/* Navigation & Header */}
       <div className="mb-8">
-        <Link to="/report-details" className="flex items-center gap-2 text-slate-500 hover:text-[#53B4E4] transition-colors mb-4 text-sm font-medium">
-          <ArrowLeft /> Back to Report Details
+        <Link to="/transactions" className="flex items-center gap-2 text-slate-500 hover:text-[#53B4E4] transition-colors mb-4 text-sm font-medium">
+          <ArrowLeft /> Back to Transactions 
         </Link>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
@@ -145,7 +133,7 @@ export default function TransactionDetail() {
   );
 }
 
-// Helper component for the sidebar
+
 function InfoBlock({ label, value }) {
   return (
     <div>

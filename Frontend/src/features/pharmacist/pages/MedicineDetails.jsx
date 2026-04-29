@@ -22,35 +22,34 @@ export default function MedicineDetails() {
             <div className="rounded-2xl bg-white shadow-card p-8">
                 <h2 className="text-xl font-extrabold text-slate-900">Medicine not found</h2>
                 <p className="mt-2 text-sm text-slate-600">The medicine you are trying to view does not exist.</p>
-                <Link to="/medicines" className="mt-6 inline-flex rounded-xl bg-[#53B4E4] px-6 py-3 text-sm font-semibold text-white shadow-card hover:opacity-90">
-                    Back to Medicines
-                </Link>
             </div>
         );
     }
 
+    // Check if there's any expired stock so we can show warning alerts on the page.
     const hasExpired = (medicine.expiredStock ?? 0) > 0;
 
+
     const leftStats = [
-        { value: medicine.id,           label: "Medicine ID"    },
+        { value: medicine.id, label: "Medicine ID" },
         { value: medicine.group || "-", label: "Medicine Group" },
-        { value: medicine.price || "-", label: "Price"          },
+        { value: medicine.price || "-", label: "Price" },
     ];
 
     const inventoryStats = [
-        { value: medicine.stock        ?? 0, label: "Total Stock",   color: "text-slate-900"                               },
-        { value: medicine.activeStock  ?? 0, label: "Active Stock",  color: "text-green-600"                               },
+        { value: medicine.stock ?? 0, label: "Total Stock", color: "text-slate-900" },
+        { value: medicine.activeStock ?? 0, label: "Active Stock", color: "text-green-600" },
         { value: medicine.expiredStock ?? 0, label: "Expired Stock", color: hasExpired ? "text-red-500" : "text-slate-900" },
     ];
 
     const detailStats = [
         { value: medicine.manufacturer || "-", label: "Manufacturer" },
-        { value: medicine.dosageForm   || "-", label: "Dosage Form"  },
-        { value: medicine.strength     || "-", label: "Strength"     },
+        { value: medicine.dosageForm || "-", label: "Dosage Form" },
+        { value: medicine.strength || "-", label: "Strength" },
     ];
 
     const infoBlocks = [
-        { title: "How to Use",   text: medicine.howToUse    || "-" },
+        { title: "How to Use", text: medicine.howToUse || "-" },
         { title: "Side Effects", text: medicine.sideEffects || "-" },
     ];
 
@@ -61,6 +60,7 @@ export default function MedicineDetails() {
     const modalMessage = deleteTarget?.type === "medicine"
         ? `Are you sure you want to delete "${medicine.name}"? This action cannot be undone.`
         : `Are you sure you want to delete Batch ${deleteTarget?.batchIndex}? This will reduce the total stock accordingly.`;
+
 
     const handleConfirm = async () => {
         if (deleteTarget?.type === "medicine") {
@@ -74,7 +74,7 @@ export default function MedicineDetails() {
 
     return (
         <div className="space-y-6">
-            {/* NEW HEADER - Styled exactly like MedicineGroupDetails */}
+            {/* Page header with breadcrumb, status hint, and primary actions. */}
             <div className="rounded-2xl border border-slate-100 bg-white p-8 shadow-sm">
                 <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
                     <div className="flex-1">
@@ -83,9 +83,9 @@ export default function MedicineDetails() {
                             <span>›</span>
                             <Link to="/medicines" className="hover:text-slate-600 transition-colors">Medicines</Link>
                         </div>
-                        
+
                         <h1 className="text-3xl font-extrabold text-slate-900 sm:text-4xl">
-                            {medicine.name} <span className="text-slate-900">({medicine.id})</span>
+                            {medicine.name}
                         </h1>
 
                         <p className="mt-2 text-sm text-slate-500 font-medium italic">
@@ -96,6 +96,14 @@ export default function MedicineDetails() {
                             <div className="mt-4 border-l-4 border-red-100 pl-4 py-1">
                                 <span className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-red-600">
                                     <Info size={14} /> This medicine has expired batches
+                                </span>
+                            </div>
+                        )}
+
+                        {(medicine.activeStock < 100) && (
+                            <div className="mt-4 border-l-4 border-yellow-100 pl-4 py-1">
+                                <span className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-yellow-800">
+                                    <Info size={14} /> This medicine has low stock
                                 </span>
                             </div>
                         )}
@@ -176,6 +184,7 @@ export default function MedicineDetails() {
                             <div className="text-center">Action</div>
                         </div>
 
+                        {/* Per-batch rows expose expiry status and allow targeted removal. */}
                         {medicine.stockBatches.map((batch, idx) => (
                             <div
                                 key={batch.id}
@@ -239,6 +248,7 @@ export default function MedicineDetails() {
                 open={!!deleteTarget}
                 title={modalTitle}
                 message={modalMessage}
+                // We use one shared confirmation popup for deleting both the whole medicine and individual stock batches.
                 onConfirm={handleConfirm}
                 onCancel={() => setDeleteTarget(null)}
             />

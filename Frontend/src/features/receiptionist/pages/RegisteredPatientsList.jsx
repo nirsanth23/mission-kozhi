@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { Search, Pencil, Trash2, Eye, X, ChevronDown, Save } from "lucide-react";
+import { Search, Pencil, Trash2, Eye, X, ChevronDown, Save, ChevronLeft, ChevronRight } from "lucide-react";
 import Swal from "sweetalert2";
 
 export default function RegisteredPatientsList() {
@@ -12,6 +12,7 @@ export default function RegisteredPatientsList() {
   const [viewingPatient, setViewingPatient] = useState(null);
   const [editingPatient, setEditingPatient] = useState(null);
   const [editForm, setEditForm] = useState({});
+  const [showPageDropdown, setShowPageDropdown] = useState(false);
 
   useEffect(() => {
     fetchPatients();
@@ -129,7 +130,7 @@ export default function RegisteredPatientsList() {
   };
 
   return (
-    <div className="bg-white rounded-xl border border-gray-100 p-6 shadow-md mt-6">
+    <div className="mt-2 text-gray-900 font-medium">
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
           <div className="relative w-[280px]">
@@ -150,8 +151,8 @@ export default function RegisteredPatientsList() {
         </div>
       </div>
 
-      <div className="w-full rounded-xl overflow-hidden shadow-[0_4px_16px_rgba(0,0,0,0.04)] border border-gray-100">
-        <div className="bg-[#F1F1F1] px-6 py-4 grid grid-cols-[100px_1fr_120px_1fr_120px_80px_120px] gap-4 text-sm font-semibold text-gray-800">
+      <div className="mt-4 rounded-xl bg-white shadow-[0_8px_20px_rgba(0,0,0,0.08)] pt-4">
+        <div className="mx-4 rounded-2xl bg-[#F1F1F1] px-6 py-4 grid grid-cols-[100px_1fr_120px_1fr_120px_80px_120px] gap-4 text-sm font-semibold text-gray-800">
           <div>Patient ID</div>
           <div>Name</div>
           <div>NIC</div>
@@ -161,11 +162,12 @@ export default function RegisteredPatientsList() {
           <div className="text-right">Actions</div>
         </div>
 
-        <div className="px-6 py-2 bg-white max-h-[500px] overflow-y-auto">
+        <div className="px-4 pb-4">
+          <div className="mt-2 space-y-2 max-h-[500px] overflow-y-auto pr-2">
           {pagedRows.map((r, idx) => (
             <div
               key={r.nic}
-              className="grid grid-cols-[100px_1fr_120px_1fr_120px_80px_120px] gap-4 items-center py-4 text-sm text-gray-700 border-b border-gray-50 last:border-0"
+              className="grid grid-cols-[100px_1fr_120px_1fr_120px_80px_120px] gap-4 items-center px-4 py-3 text-sm text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
             >
               <div className="font-semibold text-gray-900">{r.patientId}</div>
               <div className="truncate pr-2">{r.name}</div>
@@ -203,30 +205,57 @@ export default function RegisteredPatientsList() {
               No registered patients found.
             </div>
           )}
+          </div>
         </div>
       </div>
 
-      {totalPages > 1 && (
-        <div className="mt-6 flex items-center justify-end gap-2">
+        <div className="mt-6 flex items-center justify-end gap-3">
           <button
-            disabled={page === 1}
-            onClick={() => setPage(page - 1)}
-            className="h-8 px-3 rounded-lg border border-gray-200 text-sm font-semibold disabled:opacity-50 hover:bg-gray-50 transition-colors"
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            className="grid h-8 w-8 place-items-center rounded-md border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50 cursor-pointer"
+            title="Previous"
+            disabled={safePage === 1}
           >
-            Prev
+            <ChevronLeft className="h-4 w-4 text-gray-600" />
           </button>
-          <span className="text-sm font-semibold text-gray-600">
-            Page {safePage} of {totalPages}
-          </span>
+
+          <div className="relative">
+            <button
+              className="inline-flex items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer"
+              onClick={() => setShowPageDropdown((prev) => !prev)}
+            >
+              Page {String(safePage).padStart(2, "0")}
+              <ChevronDown className="h-4 w-4 text-gray-600" />
+            </button>
+            {showPageDropdown && (
+              <div className="absolute right-0 bottom-full mb-1 w-28 rounded-md border border-gray-200 bg-white py-1 shadow-lg z-10 max-h-48 overflow-y-auto">
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                  <button
+                    key={p}
+                    onClick={() => {
+                      setPage(p);
+                      setShowPageDropdown(false);
+                    }}
+                    className={`block w-full text-left px-4 py-2 text-sm hover:bg-gray-100 cursor-pointer ${
+                      safePage === p ? "bg-gray-50 font-semibold text-[#53B4E4]" : "text-gray-700"
+                    }`}
+                  >
+                    Page {String(p).padStart(2, "0")}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
           <button
-            disabled={page === totalPages}
-            onClick={() => setPage(page + 1)}
-            className="h-8 px-3 rounded-lg border border-gray-200 text-sm font-semibold disabled:opacity-50 hover:bg-gray-50 transition-colors"
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            className="grid h-8 w-8 place-items-center rounded-md border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50 cursor-pointer"
+            title="Next"
+            disabled={safePage === totalPages}
           >
-            Next
+            <ChevronRight className="h-4 w-4 text-gray-600" />
           </button>
         </div>
-      )}
 
       {/* VIEW MODAL (Matches 2nd photo style) */}
       {viewingPatient && (

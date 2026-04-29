@@ -1,10 +1,18 @@
 package com.hms.Backend.pharmacist.model;
 
-import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "doctor_prescriptions")
@@ -29,7 +37,7 @@ public class Prescription {
     private Long visitId;
 
     @OneToMany(mappedBy = "prescription", fetch = FetchType.EAGER)
-    // No CascadeType, no orphanRemoval — read only side
+    // Leave write ownership with the doctor workflow to prevent pharmacy reads from mutating line items.
     private List<PrescriptionItem> items = new ArrayList<>();
 
     public Long getId() {

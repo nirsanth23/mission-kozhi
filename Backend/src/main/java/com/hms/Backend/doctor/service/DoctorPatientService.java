@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.hms.Backend.appointments.repository.AppointmentRepository;
+import com.hms.Backend.receptionist.repository.PatientAppointmentRepository;
 import com.hms.Backend.doctor.dto.DoctorPatientDto;
 import com.hms.Backend.doctor.model.DoctorPatient;
 import com.hms.Backend.doctor.repository.DoctorPatientRepository;
@@ -17,9 +17,9 @@ import com.hms.Backend.doctor.repository.DoctorPatientRepository;
 public class DoctorPatientService {
 
     private final DoctorPatientRepository doctorPatientRepository;
-    private final AppointmentRepository appointmentRepository;
+    private final PatientAppointmentRepository appointmentRepository;
 
-    public DoctorPatientService(DoctorPatientRepository doctorPatientRepository, AppointmentRepository appointmentRepository) {
+    public DoctorPatientService(DoctorPatientRepository doctorPatientRepository, PatientAppointmentRepository appointmentRepository) {
         this.doctorPatientRepository = doctorPatientRepository;
         this.appointmentRepository = appointmentRepository;
     }

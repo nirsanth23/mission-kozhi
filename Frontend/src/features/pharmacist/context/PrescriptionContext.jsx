@@ -1,4 +1,4 @@
-// src/context/PrescriptionContext.jsx
+
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 
 const API_BASE = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.VITE_API_BASE_URL)

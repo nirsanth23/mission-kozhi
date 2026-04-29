@@ -9,8 +9,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.hms.Backend.appointments.model.Appointment;
-import com.hms.Backend.appointments.repository.AppointmentRepository;
+import com.hms.Backend.receptionist.model.PatientAppointment;
+import com.hms.Backend.receptionist.repository.PatientAppointmentRepository;
 import com.hms.Backend.doctor.dto.DoctorAppointmentDto;
 import com.hms.Backend.doctor.dto.DoctorProfileDto;
 import com.hms.Backend.receptionist.repository.PatientRegistrationRepository;
@@ -19,13 +19,15 @@ import com.hms.Backend.receptionist.repository.PatientRegistrationRepository;
 @ConditionalOnProperty(name = "doctor.api.enabled", havingValue = "true", matchIfMissing = true)
 public class DoctorAppointmentService {
 
-    private final AppointmentRepository appointmentRepository;
+    private final PatientAppointmentRepository appointmentRepository;
     private final DoctorProfileService doctorProfileService;
     private final PatientRegistrationRepository patientRegistrationRepository;
+
 
     public DoctorAppointmentService(AppointmentRepository appointmentRepository,
                                     DoctorProfileService doctorProfileService,
                                     PatientRegistrationRepository patientRegistrationRepository) {
+
         this.appointmentRepository = appointmentRepository;
         this.doctorProfileService = doctorProfileService;
         this.patientRegistrationRepository = patientRegistrationRepository;
@@ -50,7 +52,7 @@ public class DoctorAppointmentService {
 
     @Transactional
     public DoctorAppointmentDto updateAppointment(Long id, DoctorAppointmentDto payload) {
-        Appointment appointment = appointmentRepository.findById(id)
+        PatientAppointment appointment = appointmentRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Appointment not found"));
         
         appointment.setDiagnosis(payload.getDiagnosis());
@@ -62,12 +64,12 @@ public class DoctorAppointmentService {
 
     @Transactional
     public void deleteAppointment(Long id) {
-        Appointment appointment = appointmentRepository.findById(id)
+        PatientAppointment appointment = appointmentRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Appointment not found"));
         appointmentRepository.delete(appointment);
     }
 
-    private DoctorAppointmentDto toDto(Appointment appointment) {
+    private DoctorAppointmentDto toDto(PatientAppointment appointment) {
         DoctorAppointmentDto dto = new DoctorAppointmentDto();
         dto.setId(appointment.getId());
         String patientCode = appointment.getPatient() != null ? appointment.getPatient().getPatientId() : null;

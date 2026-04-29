@@ -1,14 +1,27 @@
-import { useMemo, useState, useRef } from "react";
+import { useMemo, useState, useRef, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
+import { 
+  Thermometer, 
+  Activity, 
+  Droplet, 
+  Stethoscope, 
+  ClipboardCheck, 
+  AlertTriangle, 
+  ShieldAlert, 
+  Pill,
+  Save,
+  XCircle,
+  FileText,
+  Paperclip
+} from "lucide-react";
 import NurseLayout from "../component/layout/NurseLayout";
 
 const defaultVitals = [
-  { key: "temperature", label: "Temperature", icon: "🌡️" },
-  { key: "pulse", label: "Pulse Rate", icon: "💓" },
-  { key: "pressure", label: "Pressure", icon: "🩺" },
-  { key: "glucose", label: "Glucose", icon: "🧪" },
-  { key: "cholesterol", label: "Cholesterol", icon: "🧬" },
+  { key: "temperature", label: "Temperature", icon: <Thermometer className="text-orange-500" />, unit: "°F" },
+  { key: "pulse", label: "Pulse Rate", icon: <Activity className="text-red-500" />, unit: "bpm" },
+  { key: "pressure", label: "Blood Pressure", icon: <Stethoscope className="text-blue-500" />, unit: "mmHg" },
+  { key: "glucose", label: "Blood Glucose", icon: <Droplet className="text-pink-500" />, unit: "mg/dL" },
 ];
 
 export default function NurseAddVitals() {
@@ -18,11 +31,11 @@ export default function NurseAddVitals() {
 
   // States
   const [attachment, setAttachment] = useState(null);
-  const [meta, setMeta] = useState({
-    patientId: id || "HMS-200",
-    name: "Jane Doe",
-    ward: "G-24",
-    bed: "102",
+  const [patientData, setPatientData] = useState({
+    patientId: id || "",
+    name: "Loading...",
+    ward: "General A",
+    bed: "101",
   });
 
   const [values, setValues] = useState({
@@ -30,176 +43,212 @@ export default function NurseAddVitals() {
     pulse: "",
     pressure: "",
     glucose: "",
-    cholesterol: "",
+    spo2: "",
   });
 
-  const [notes, setNotes] = useState(
-    "# In these notes, the nurse can add extra details which need to be provided (different from the traditional list above)."
-  );
+  const [clinicalChecks, setClinicalChecks] = useState({
+    allergyVerified: false,
+    medicationReconciled: false,
+    infectionScreened: false,
+    criticalProtocol: false
+  });
 
-  const vitals = useMemo(() => defaultVitals, []);
+  const [medications, setMedications] = useState("");
+  const [notes, setNotes] = useState("");
 
-  // --- Logic Handlers ---
+  useEffect(() => {
+    if (id) fetchPatientInfo();
+  }, [id]);
 
-  function setVal(k, v) {
-    setValues((p) => ({ ...p, [k]: v }));
-  }
-
-  const clearVital = (key) => {
-    setValues((prev) => ({ ...prev, [key]: "" }));
-  };
-
-  const focusInput = (key) => {
-    const element = document.getElementById(`input-${key}`);
-    if (element) element.focus();
-  };
-
-  const handleFileChange = (e) => {
-    if (e.target.files[0]) {
-      setAttachment(e.target.files[0]);
+  const fetchPatientInfo = async () => {
+    try {
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+      
+      const response = await axios.get(`${API_BASE_URL}/api/nurse/inpatient/${id}`, { headers });
+      const p = response.data;
+      setPatientData({
+        patientId: p.patientId,
+        name: p.name,
+        ward: p.ward || "Unassigned",
+        bed: p.bed || "Unassigned",
+      });
+    } catch (error) {
+      console.error("Error fetching patient info:", error);
+      setPatientData(prev => ({ ...prev, name: "Walk-in Patient" }));
     }
   };
 
+  const handleCheckChange = (key) => {
+    setClinicalChecks(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
   async function onSubmit() {
+    if (!clinicalChecks.allergyVerified) {
+      alert("⚠️ Please verify patient allergies before submitting.");
+      return;
+    }
+
     try {
       const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
       const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
       const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
 
       const payload = {
-        patientId: meta.patientId,
-        status: "Stable",
+        patientId: patientData.patientId,
+        status: clinicalChecks.criticalProtocol ? "Critical" : "Stable",
         heartRate: values.pulse,
         bloodPressure: values.pressure,
-        spo2: "",
+        spo2: values.spo2,
         temperature: values.temperature,
         glucose: values.glucose,
-        cholesterol: values.cholesterol,
-        notes: notes,
+        notes: `[ALLERGY VERIFIED: ${clinicalChecks.allergyVerified}] [MED RECONCILED: ${clinicalChecks.medicationReconciled}] \nNotes: ${notes} \nActive Meds: ${medications}`,
         attachmentUrl: attachment?.name || ""
       };
 
       await axios.post(`${API_BASE_URL}/api/nurse/vitals`, payload, { headers });
-      
-      alert(`✅ Submitted vitals for ${meta.patientId} successfully!`);
+      alert("✅ Patient intake and vitals recorded successfully!");
       navigate("/nurse/vitals");
     } catch (error) {
       console.error("Error submitting vitals:", error);
-      alert("Failed to submit vitals!");
+      alert("Failed to save data.");
     }
   }
 
   return (
-    <NurseLayout title="Vitals & Monitoring  >  Add Vitals">
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-8 max-w-5xl mx-auto">
-
-        {/* Top Meta Data Section */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 pb-8 border-b border-gray-200">
-          <Field label="Patient ID">
-            <Input value={meta.patientId} onChange={(e) => setMeta({ ...meta, patientId: e.target.value })} />
-          </Field>
-          <Field label="Name">
-            <Input value={meta.name} onChange={(e) => setMeta({ ...meta, name: e.target.value })} />
-          </Field>
-          <Field label="Ward">
-            <Input value={meta.ward} onChange={(e) => setMeta({ ...meta, ward: e.target.value })} />
-          </Field>
-          <Field label="Room">
-            <Input value={meta.bed} onChange={(e) => setMeta({ ...meta, bed: e.target.value })} />
-          </Field>
+    <NurseLayout title="Clinical Intake & Vitals">
+      <div className="max-w-6xl mx-auto space-y-8">
+        
+        {/* Patient Header Card */}
+        <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 flex flex-wrap items-center justify-between gap-6">
+          <div className="flex items-center gap-5">
+            <div className="w-16 h-16 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-600 font-bold text-xl border border-blue-100">
+              {patientData.name.charAt(0)}
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-gray-900">{patientData.name}</h2>
+              <p className="text-sm text-gray-500 font-medium">{patientData.patientId} • Ward {patientData.ward} • Bed {patientData.bed}</p>
+            </div>
+          </div>
+          <div className="flex gap-3">
+             <div className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 border ${
+               clinicalChecks.criticalProtocol ? 'bg-red-50 border-red-100 text-red-600' : 'bg-green-50 border-green-100 text-green-600'
+             }`}>
+               <ShieldAlert size={16} />
+               {clinicalChecks.criticalProtocol ? 'Critical Status' : 'Stable Status'}
+             </div>
+          </div>
         </div>
 
-        {/* Vitals Entry List */}
-        <div className="space-y-6">
-          {vitals.map((v) => (
-            <div key={v.key} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center group">
-              {/* Icon & Label */}
-              <div className="lg:col-span-4 bg-gray-50 border border-gray-200 rounded-xl px-5 py-4 flex items-center gap-4 font-semibold text-gray-700 transition group-hover:bg-blue-50/50 group-hover:border-blue-100">
-                <span className="text-2xl">{v.icon}</span>
-                <span className="text-base">{v.label}</span>
+        <div className="grid grid-cols-12 gap-8">
+          {/* LEFT COLUMN: Vitals & Meds */}
+          <div className="col-span-12 lg:col-span-7 space-y-8">
+            <Section title="Vitals Recording" icon={<Activity size={20} className="text-blue-600" />}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                {defaultVitals.map(v => (
+                  <div key={v.key} className="space-y-2">
+                    <label className="text-xs font-bold text-gray-500 uppercase flex items-center gap-2">
+                      {v.icon} {v.label}
+                    </label>
+                    <div className="relative">
+                      <input 
+                        type="text"
+                        value={values[v.key]}
+                        onChange={(e) => setValues(p => ({ ...p, [v.key]: e.target.value }))}
+                        className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 outline-none transition font-bold"
+                        placeholder="--"
+                      />
+                      <span className="absolute right-5 top-1/2 -translate-y-1/2 text-gray-400 font-bold text-xs">{v.unit}</span>
+                    </div>
+                  </div>
+                ))}
+                <div className="space-y-2">
+                  <label className="text-xs font-bold text-gray-500 uppercase flex items-center gap-2">
+                    <Droplet className="text-blue-400" /> SPO2
+                  </label>
+                  <div className="relative">
+                    <input 
+                      type="text"
+                      value={values.spo2}
+                      onChange={(e) => setValues(p => ({ ...p, spo2: e.target.value }))}
+                      className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 outline-none transition font-bold"
+                      placeholder="--"
+                    />
+                    <span className="absolute right-5 top-1/2 -translate-y-1/2 text-gray-400 font-bold text-xs">%</span>
+                  </div>
+                </div>
               </div>
+            </Section>
 
-              {/* Input Field */}
-              <div className="lg:col-span-6">
-                <Input
-                  id={`input-${v.key}`}
-                  value={values[v.key]}
-                  onChange={(e) => setVal(v.key, e.target.value)}
-                  placeholder={`Enter ${v.label}`}
-                  className="bg-white"
+            <Section title="Medication Reconciliation" icon={<Pill size={20} className="text-purple-600" />}>
+              <textarea 
+                value={medications}
+                onChange={(e) => setMedications(e.target.value)}
+                placeholder="List current medications and dosages patient is taking..."
+                className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 outline-none transition min-h-[120px] text-sm"
+              />
+            </Section>
+          </div>
+
+          {/* RIGHT COLUMN: Checks & Notes */}
+          <div className="col-span-12 lg:col-span-5 space-y-8">
+            <Section title="Initial Clinical Checks" icon={<ClipboardCheck size={20} className="text-green-600" />}>
+              <div className="space-y-4">
+                <CheckItem 
+                  label="Allergy Verification" 
+                  checked={clinicalChecks.allergyVerified} 
+                  onChange={() => handleCheckChange('allergyVerified')} 
+                  icon={<AlertTriangle size={18} className="text-orange-500" />}
+                />
+                <CheckItem 
+                  label="Infection Control Screening" 
+                  checked={clinicalChecks.infectionScreened} 
+                  onChange={() => handleCheckChange('infectionScreened')} 
+                  icon={<ShieldAlert size={18} className="text-blue-500" />}
+                />
+                <CheckItem 
+                  label="Critical Protocol Applied" 
+                  checked={clinicalChecks.criticalProtocol} 
+                  onChange={() => handleCheckChange('criticalProtocol')} 
+                  icon={<AlertCircle className="text-red-500" size={18} />}
                 />
               </div>
+            </Section>
 
-              {/* Interactive Action Buttons */}
-              <div className="lg:col-span-2 flex items-center justify-end gap-3 text-lg opacity-60 group-hover:opacity-100 transition">
-                <button
-                  title="View Current"
-                  className="p-2 text-[#53B4E4] hover:bg-blue-50 rounded-lg transition"
-                  onClick={() => alert(`${v.label}: ${values[v.key] || 'No value entered'}`)}
+            <Section title="Nurse Assessment Notes" icon={<FileText size={20} className="text-gray-600" />}>
+              <textarea 
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Any specific observations or nursing notes..."
+                className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 outline-none transition min-h-[120px] text-sm"
+              />
+              <div className="mt-4">
+                <input type="file" ref={fileInputRef} className="hidden" onChange={(e) => setAttachment(e.target.files[0])} />
+                <button 
+                  onClick={() => fileInputRef.current.click()}
+                  className="flex items-center gap-2 text-sm font-bold text-blue-600 hover:text-blue-800 transition"
                 >
-                  👁️
-                </button>
-                <button
-                  title="Edit Field"
-                  className="p-2 text-orange-500 hover:bg-orange-50 rounded-lg transition"
-                  onClick={() => focusInput(v.key)}
-                >
-                  ✎
-                </button>
-                <button
-                  title="Clear Field"
-                  className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition"
-                  onClick={() => clearVital(v.key)}
-                >
-                  🗑
+                  <Paperclip size={18} />
+                  {attachment ? attachment.name : 'Attach Clinical Report / Image'}
                 </button>
               </div>
+            </Section>
+
+            <div className="flex gap-4">
+              <button 
+                onClick={() => navigate('/nurse/vitals')}
+                className="flex-1 px-6 py-4 rounded-2xl border border-gray-200 font-bold text-gray-600 hover:bg-gray-50 transition flex items-center justify-center gap-2"
+              >
+                <XCircle size={20} /> Cancel
+              </button>
+              <button 
+                onClick={onSubmit}
+                className="flex-[2] px-6 py-4 rounded-2xl bg-blue-600 text-white font-bold hover:bg-blue-700 shadow-lg shadow-blue-100 transition flex items-center justify-center gap-2"
+              >
+                <Save size={20} /> Save Intake & Vitals
+              </button>
             </div>
-          ))}
-        </div>
-
-        {/* Vital Notes Section */}
-        <div className="mt-10">
-          <div className="text-sm font-bold text-gray-700 uppercase mb-3">Vital Notes</div>
-          <textarea
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            rows={6}
-            className="w-full rounded-xl border border-gray-300 bg-white px-5 py-4 outline-none focus:ring-2 focus:ring-[#53B4E4] focus:border-transparent resize-none text-gray-700 transition shadow-sm"
-          />
-        </div>
-
-        {/* Attachment & Action Footer */}
-        <div className="mt-8 flex flex-col md:flex-row items-center justify-between gap-4 pt-6 border-t border-gray-100">
-          {/* Hidden File Input */}
-          <input
-            type="file"
-            ref={fileInputRef}
-            className="hidden"
-            onChange={handleFileChange}
-          />
-
-          <button
-            onClick={() => fileInputRef.current.click()}
-            className={`w-full md:w-auto px-6 py-3 rounded-xl border transition flex items-center justify-center gap-2 font-medium
-              ${attachment ? "bg-green-50 border-green-200 text-green-700" : "bg-gray-50 border-gray-200 hover:bg-gray-100 text-gray-600"}`}
-          >
-            {attachment ? `✅ ${attachment.name}` : "📎 Attachment"}
-          </button>
-
-          <div className="flex w-full md:w-auto gap-4">
-            <button
-              onClick={() => navigate("/nurse/vitals")}
-              className="flex-1 md:flex-none px-8 py-3 rounded-xl border border-gray-300 hover:bg-gray-50 font-semibold text-gray-600 transition"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={onSubmit}
-              className="flex-1 md:flex-none px-8 py-3 rounded-xl bg-[#53B4E4] text-white font-bold shadow-md hover:bg-[#3D56A9] active:scale-95 transition"
-            >
-              Submit Vitals
-            </button>
           </div>
         </div>
       </div>
@@ -207,22 +256,40 @@ export default function NurseAddVitals() {
   );
 }
 
-// --- Small Reusable Helpers ---
-
-function Field({ label, children, className = "" }) {
+function Section({ title, icon, children }) {
   return (
-    <div className={className}>
-      <div className="text-xs font-bold mb-2 text-gray-500 uppercase tracking-wide">{label}</div>
-      {children}
+    <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
+      <div className="px-6 py-4 bg-gray-50 border-b border-gray-50 flex items-center gap-3">
+        {icon}
+        <h3 className="font-bold text-gray-800">{title}</h3>
+      </div>
+      <div className="p-6">
+        {children}
+      </div>
     </div>
   );
 }
 
-function Input(props) {
+function CheckItem({ label, checked, onChange, icon }) {
   return (
-    <input
-      {...props}
-      className={`w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none focus:ring-2 focus:ring-[#53B4E4] focus:border-transparent text-gray-800 transition shadow-sm ${props.className || ''}`}
-    />
+    <div 
+      onClick={onChange}
+      className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all ${
+        checked ? 'bg-blue-50 border-blue-200' : 'bg-white border-gray-100 hover:border-blue-100'
+      }`}
+    >
+      <div className="flex items-center gap-3">
+        <div className={`p-2 rounded-lg ${checked ? 'bg-blue-100' : 'bg-gray-50'}`}>
+          {icon}
+        </div>
+        <span className={`text-sm font-bold ${checked ? 'text-blue-700' : 'text-gray-700'}`}>{label}</span>
+      </div>
+      <div className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all ${
+        checked ? 'bg-blue-600 border-blue-600 text-white' : 'border-gray-200'
+      }`}>
+        {checked && <ClipboardCheck size={16} />}
+      </div>
+    </div>
   );
 }
+

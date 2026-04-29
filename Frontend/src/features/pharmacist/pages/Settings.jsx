@@ -19,8 +19,11 @@ import {
 } from "../api/pharmacistSettingsApi";
 import { notifyPreferencesChanged } from "../utils/notificationUtils.js";
 
+// Event name used to notify other parts of the app when profile settings are refreshed.
 const PROFILE_SYNC_EVENT = "hms_pharmacist_profile_sync";
 
+// Read the current session (if any) from localStorage or sessionStorage.
+// Returns the parsed session object or null when not present.
 const getSession = () => {
   const raw = localStorage.getItem("hms_session") || sessionStorage.getItem("hms_session");
   return raw ? JSON.parse(raw) : null;
@@ -59,6 +62,8 @@ export default function Settings() {
   useEffect(() => {
     let mounted = true;
 
+    // Load profile/settings from the backend on mount. If the fetch fails we keep
+    // reasonable defaults or session values so the UI remains usable.
     const loadFromBackend = async () => {
       try {
         const data = await getPharmacistProfileSettings();
@@ -75,6 +80,7 @@ export default function Settings() {
         setSessionTimeout(String(data.sessionTimeout ?? 30));
         setTwoFactor(data.twoFactor ?? false);
 
+        // Notify other components that profile values have been refreshed.
         window.dispatchEvent(new Event(PROFILE_SYNC_EVENT));
         notifyPreferencesChanged();
       } catch (error) {
@@ -95,11 +101,14 @@ export default function Settings() {
     { id: "privacy", name: "Privacy", icon: Shield },
   ];
 
+  // Show a temporary saved/notification message to the user (auto-clears).
   const showSaved = (message) => {
     setSaveMessage(message);
     window.setTimeout(() => setSaveMessage(""), 2500);
   };
 
+  // Save editable profile fields (phone number and profile picture) to backend.
+  // Updates local state with the returned values and notifies other components.
   const handleSaveProfile = async () => {
     const profilePayload = {
       phoneNumber: phoneNumber.trim(),
@@ -126,6 +135,7 @@ export default function Settings() {
     }
   };
 
+  // Handle profile picture file input: validate image type and store as data URL.
   const handleProfilePictureChange = (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -144,6 +154,9 @@ export default function Settings() {
     reader.readAsDataURL(file);
   };
 
+  
+  // Validate password inputs locally and provide feedback. This example does
+  // not contact the backend — replace with real API calls when available.
   const handleSaveSecurity = () => {
     if (!currentPassword || !newPassword || !confirmPassword) {
       showSaved("Fill all password fields before saving.");
@@ -164,6 +177,8 @@ export default function Settings() {
     showSaved("Password updated successfully.");
   };
 
+  // Save notification and privacy preferences to the backend. Updates local
+  // state with values returned by the server and notifies other parts of the app.
   const savePreferences = async (next = {}) => {
     const payload = {
       notifStockAlerts,

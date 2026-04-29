@@ -23,7 +23,6 @@ const Sidebar = () => {
 
   const menuItems = [
     { icon: Home, label: "Dashboard", path: "/nurse" },
-    { icon: UserPlus, label: "Admissions", path: "/nurse/admissions" },
     { icon: Stethoscope, label: "Patient Services", path: "/nurse/inpatient-services" },
     { icon: Bed, label: "Room & Ward Management", path: "/nurse/beds" },
     { icon: Activity, label: "Vitals & Monitoring", path: "/nurse/vitals" },
