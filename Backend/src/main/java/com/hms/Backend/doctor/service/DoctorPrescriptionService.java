@@ -172,6 +172,24 @@ public class DoctorPrescriptionService {
         return value.trim();
     }
 
+    private Long resolveVisitId(DoctorPrescriptionCreateRequestDto dto) {
+        if (dto.getVisitId() != null) {
+            PatientVisit visit = patientVisitService.getVisitOrThrow(dto.getVisitId());
+            if (!dto.getPatientCode().equalsIgnoreCase(visit.getPatientCode()) || !dto.getDoctorCode().equalsIgnoreCase(visit.getDoctorCode())) {
+                throw new ResponseStatusException(BAD_REQUEST, "visitId does not match doctor/patient for this prescription");
+            }
+            return visit.getVisitId();
+        }
+
+        PatientVisit visit = patientVisitService.createVisit(
+            dto.getPatientCode(),
+            dto.getDoctorCode(),
+            "prescription",
+            null
+        );
+        return visit.getVisitId();
+    }
+
     private DoctorMedicineDto toMedicineDto(Medicine medicine) {
         DoctorMedicineDto dto = new DoctorMedicineDto();
         dto.setId(medicine.getId());
