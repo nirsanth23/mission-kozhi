@@ -12,11 +12,9 @@ import java.util.List;
 public class BedController {
 
     private final BedRepository bedRepository;
-    private final com.hms.Backend.admin.service.BedAssignmentService bedAssignmentService;
 
-    public BedController(BedRepository bedRepository, com.hms.Backend.admin.service.BedAssignmentService bedAssignmentService) {
+    public BedController(BedRepository bedRepository) {
         this.bedRepository = bedRepository;
-        this.bedAssignmentService = bedAssignmentService;
     }
 
     // GET all beds
@@ -68,21 +66,6 @@ public class BedController {
                     return ResponseEntity.ok().<Void>build();
                 })
                 .orElse(ResponseEntity.notFound().build());
-    }
-
-    // POST - Assign patient and doctor to bed
-    @PostMapping("/{id}/assign")
-    public ResponseEntity<Bed> assignPatientAndDoctor(@PathVariable Long id, @RequestBody java.util.Map<String, String> payload) {
-        try {
-            String patientName = payload.get("patientName");
-            String doctorId = payload.get("doctorId");
-            String doctorName = payload.get("doctorName");
-            
-            Bed assignedBed = bedAssignmentService.assignPatientAndDoctor(id, patientName, doctorId, doctorName);
-            return ResponseEntity.ok(assignedBed);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().build();
-        }
     }
 }
 
