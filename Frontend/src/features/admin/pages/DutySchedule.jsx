@@ -192,8 +192,11 @@ export default function DutySchedule() {
       if (typeof staff !== "object" || staff === null) return true;
       if (selectedStaff === "Lab Technicians") return staff.assignment === currentSectionTitle;
       if (selectedStaff === "Nurses") {
-        const wardFound = currentSectionTitle?.match(/Ward\s*\d+/i);
-        if (wardFound) return staff.assignment === wardFound[0];
+        if (!currentSectionTitle || mainCategory !== "Inpatient (IPD)") return true;
+        
+        // Detailed filtering for IPD Wards
+        return staff.assignment === currentSectionTitle || 
+               (staff.assignment && staff.assignment.startsWith(currentSectionTitle));
       }
       return true;
     });
@@ -244,8 +247,8 @@ export default function DutySchedule() {
   const renderScheduleContent = (section, sectionIndex) => (
     <div className="animate-in fade-in slide-in-from-top-1 duration-300">
       {/* Table Header */}
-      <div className={`grid ${isNurseDoctorOPD ? 'grid-cols-7' : (isDirectShiftView ? 'grid-cols-[240px_repeat(7,minmax(0,1fr))]' : 'grid-cols-[240px_repeat(7,minmax(0,1fr))]')} border-b border-slate-200 bg-slate-50/50`}>
-        {!isNurseDoctorOPD && (
+      <div className={`grid ${(isNurseDoctorOPD || isNurseIPD) ? 'grid-cols-7' : (isDirectShiftView ? 'grid-cols-[240px_repeat(7,minmax(0,1fr))]' : 'grid-cols-[240px_repeat(7,minmax(0,1fr))]')} border-b border-slate-200 bg-slate-50/50`}>
+        {!(isNurseDoctorOPD || isNurseIPD) && (
           <div className="px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center">
             Time Slot
           </div>
@@ -361,36 +364,38 @@ export default function DutySchedule() {
           .map((shift) => (
             <div
               key={`${section.title}-${shift.originalIndex}`}
-              className={`grid ${isDirectShiftView ? 'grid-cols-[240px_repeat(7,minmax(0,1fr))]' : 'grid-cols-[240px_repeat(7,minmax(0,1fr))]'} border-b border-slate-200 last:border-b-0`}
+              className={`grid ${(isNurseDoctorOPD || isNurseIPD) ? 'grid-cols-7' : 'grid-cols-[240px_repeat(7,minmax(0,1fr))]'} border-b border-slate-200 last:border-b-0`}
             >
-              <div className="px-4 py-4 flex items-start justify-between gap-2 bg-slate-50/30">
-                <div>
-                  <p className="text-[15px] font-semibold text-slate-700">{shift.label}</p>
-                  <p className="text-[12px] font-medium text-slate-400 mt-0.5">{shift.time}</p>
-                </div>
-                {editingSectionIndex === sectionIndex && (
-                  <div className="mt-1 flex shrink-0 items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleOpenEditShiftModal(sectionIndex, shift.originalIndex)}
-                      className="cursor-pointer"
-                      style={{ color: "#E4A812" }}
-                      aria-label={`Edit ${shift.label}`}
-                    >
-                      <Pencil size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteShift(sectionIndex, shift.originalIndex)}
-                      style={{ color: "#C40E0E" }}
-                      className="cursor-pointer"
-                      aria-label={`Delete ${shift.label}`}
-                    >
-                      <Trash2 size={14} />
-                    </button>
+              {!(isNurseDoctorOPD || isNurseIPD) && (
+                <div className="px-4 py-4 flex items-start justify-between gap-2 bg-slate-50/30">
+                  <div>
+                    <p className="text-[15px] font-semibold text-slate-700">{shift.label}</p>
+                    <p className="text-[12px] font-medium text-slate-400 mt-0.5">{shift.time}</p>
                   </div>
-                )}
-              </div>
+                  {editingSectionIndex === sectionIndex && (
+                    <div className="mt-1 flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditShiftModal(sectionIndex, shift.originalIndex)}
+                        className="cursor-pointer"
+                        style={{ color: "#E4A812" }}
+                        aria-label={`Edit ${shift.label}`}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteShift(sectionIndex, shift.originalIndex)}
+                        style={{ color: "#C40E0E" }}
+                        className="cursor-pointer"
+                        aria-label={`Delete ${shift.label}`}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {visibleDays.map((day, i) => {
                 const dayIndex = day.logicalIndex;
@@ -464,7 +469,7 @@ export default function DutySchedule() {
           ))
       )}
 
-      {!isNurseDoctorOPD && (
+      {!isNurseDoctorOPD && !isNurseIPD && (
         <button
           type="button"
           onClick={() => {
@@ -746,7 +751,9 @@ export default function DutySchedule() {
   };
 
   const isNurseServiceOPD = selectedStaff === "Nurses" && mainCategory === "Outpatient (OPD)" && opdType === "Nurse Service";
-  const isDirectShiftView = isNurseServiceOPD || selectedStaff === "Lab Technicians" || mainCategory === "Inpatient (IPD)" || isNurseDoctorOPD;
+  const isNurseIPD = selectedStaff === "Nurses" && mainCategory === "Inpatient (IPD)";
+  const isLabTech = selectedStaff === "Lab Technicians";
+  const isDirectShiftView = isNurseServiceOPD || isLabTech || isNurseIPD || isNurseDoctorOPD;
 
   const dynamicSectionEntityLabel = isNurseDoctorOPD ? "Doctor" : (isNurseServiceOPD ? "Section" : (sectionEntityLabelByStaff[selectedStaff] || "Ward"));
   const dynamicSectionNameLabel = isNurseDoctorOPD ? "Doctor Name" : (isNurseServiceOPD ? "Section Name" : (sectionNameLabelByStaff[selectedStaff] || "Ward Name"));
@@ -1122,7 +1129,7 @@ export default function DutySchedule() {
 
             {/* Actions Group: Add Ward, Category, Support Staff */}
             <div className="flex items-end gap-3 -mt-8">
-              {!isNurseDoctorOPD && (
+              {!isNurseDoctorOPD && !isNurseIPD && !isLabTech && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1407,7 +1414,7 @@ export default function DutySchedule() {
                             <Pencil size={18} />
                           )}
                         </button>
-                        {!isNurseDoctorOPD && (
+                        {(!isNurseDoctorOPD && !isNurseIPD) && (
                           <button 
                             type="button" 
                             onClick={() => handleDeleteSection(sectionIndex)}
@@ -1726,8 +1733,11 @@ export default function DutySchedule() {
                     const currentSectionTitle = sections[addStaffModal.sectionIndex]?.title;
                     if (selectedStaff === "Lab Technicians") return staff.assignment === currentSectionTitle;
                     if (selectedStaff === "Nurses") {
-                      const wardFound = currentSectionTitle?.match(/Ward\s*\d+/i);
-                      if (wardFound) return staff.assignment === wardFound[0];
+                      const currentSectionTitle = sections[addStaffModal.sectionIndex]?.title;
+                      if (!currentSectionTitle || mainCategory !== "Inpatient (IPD)") return true;
+                      
+                      return staff.assignment === currentSectionTitle || 
+                             (staff.assignment && staff.assignment.startsWith(currentSectionTitle));
                     }
                     return true;
                   })
@@ -1839,24 +1849,26 @@ export default function DutySchedule() {
               Assign Staff for Day ({visibleDays.find(d => d.logicalIndex === assignMultipleModal.dayIndex)?.day} {visibleDays.find(d => d.logicalIndex === assignMultipleModal.dayIndex)?.date})
             </h3>
             
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-2">Target Shift</label>
-              <select
-                value={selectedShiftForAssign}
-                onChange={(e) => setSelectedShiftForAssign(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-              >
-                <option value="ALL">All Shifts for the Day</option>
-                {sections[assignMultipleModal.sectionIndex]?.shifts.map(shift => (
-                  <option key={shift.label} value={shift.label}>
-                    {shift.label} ({shift.time})
-                  </option>
-                ))}
-              </select>
-            </div>
+            {!isNurseIPD && (
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-2">Target Shift</label>
+                <select
+                  value={selectedShiftForAssign}
+                  onChange={(e) => setSelectedShiftForAssign(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                >
+                  <option value="ALL">All Shifts for the Day</option>
+                  {sections[assignMultipleModal.sectionIndex]?.shifts.map(shift => (
+                    <option key={shift.label} value={shift.label}>
+                      {shift.label} ({shift.time})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <p className="text-xs text-slate-500 mb-4 italic">
-              {selectedShiftForAssign === "ALL" 
+              {isNurseIPD || selectedShiftForAssign === "ALL" 
                 ? `Select a ${selectedStaff.replace(/s$/, '')} to assign to ALL shifts for this day.`
                 : `Select a ${selectedStaff.replace(/s$/, '')} to assign to the "${selectedShiftForAssign}" shift.`}
             </p>

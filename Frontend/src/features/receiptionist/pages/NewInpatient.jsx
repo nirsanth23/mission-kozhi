@@ -163,7 +163,10 @@ export default function NewInpatient() {
         {/* Breadcrumb / Title */}
         <div className="mb-5">
           <p className="text-lg font-semibold text-gray-900">
-            <span className="text-gray-500 text-2xl font-bold">
+            <span 
+              className="text-gray-500 text-2xl font-bold hover:text-[#53B4E4] cursor-pointer transition-colors"
+              onClick={() => navigate("/receptionist/inpatient")}
+            >
               List Inpatients
             </span>{" "}
             <span className="text-gray-400 text-3xl">›</span>{" "}

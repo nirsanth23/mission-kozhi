@@ -80,6 +80,11 @@ public class NursePatientController {
         return ResponseEntity.ok(nurseDashboardService.getDashboardStats(null));
     }
 
+    @GetMapping("/dashboard/appointments")
+    public ResponseEntity<List<com.hms.Backend.receptionist.model.PatientAppointment>> getDashboardAppointments(@RequestParam(required = false) String nurseId) {
+        return ResponseEntity.ok(nurseDashboardService.getAppointments(nurseId));
+    }
+
     @GetMapping("/vitals/patient/{patientId}")
     public ResponseEntity<List<NurseVitals>> getVitalsByPatient(@PathVariable String patientId) {
         return ResponseEntity.ok(nurseVitalsRepository.findByPatientIdOrderByRecordedAtDesc(patientId));

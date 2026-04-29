@@ -18,6 +18,7 @@ public interface GeneralFeeRepository extends JpaRepository<GeneralFee, Long> {
     List<GeneralFee> findByPatientIdAndDate(String patientId, String date);
     List<GeneralFee> findByPatientIdAndDateAndDoctorNameAndDepartment(String patientId, String date, String doctorName, String department);
     List<GeneralFee> findByPatientIdAndDateAndDoctorNameAndAppointmentNoAndTime(String patientId, String date, String doctorName, Integer appointmentNo, String time);
+    List<GeneralFee> findByDoctorNameAndDate(String doctorName, String date);
 
     @Modifying
     @Transactional

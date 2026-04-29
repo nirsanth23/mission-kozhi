@@ -4,6 +4,8 @@ import com.hms.Backend.admin.model.Bed;
 import com.hms.Backend.admin.repository.BedRepository;
 import com.hms.Backend.nurse.repository.NurseVitalsRepository;
 import com.hms.Backend.receptionist.repository.InpatientRepository;
+import com.hms.Backend.receptionist.model.PatientAppointment;
+import com.hms.Backend.receptionist.repository.PatientAppointmentRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -24,7 +26,17 @@ public class NurseDashboardService {
     private NurseVitalsRepository nurseVitalsRepository;
 
     @Autowired
+    @Autowired
     private com.hms.Backend.appointments.repository.AppointmentRepository appointmentRepository;
+
+    @Autowired
+    private com.hms.Backend.admin.repository.NurseRoomAssignmentRepository nurseRoomAssignmentRepository;
+
+    @Autowired
+    private com.hms.Backend.admin.repository.OutpatientRoomAssignmentRepository outpatientRoomAssignmentRepository;
+
+    @Autowired
+    private PatientAppointmentRepository patientAppointmentRepository;
 
     public Map<String, Object> getDashboardStats(String nurseId) {
         return getGlobalStats();
@@ -59,8 +71,21 @@ public class NurseDashboardService {
         return stats;
     }
 
-    public List<com.hms.Backend.appointments.model.Appointment> getAppointments(String nurseId) {
-        return appointmentRepository.findAll();
+    public List<PatientAppointment> getAppointments(String nurseId) {
+        if (nurseId == null || nurseId.isEmpty()) {
+            return patientAppointmentRepository.findAll();
+        }
+        
+        java.time.LocalDate today = java.time.LocalDate.now();
+        List<com.hms.Backend.admin.model.OutpatientRoomAssignment> opdAssignments = 
+                outpatientRoomAssignmentRepository.findByNurseIdAndAssignmentDate(nurseId, today);
+                
+        if (!opdAssignments.isEmpty()) {
+            String doctorId = opdAssignments.get(0).getDoctorId();
+            return patientAppointmentRepository.findByDoctorDoctorIdOrderByAppointmentDateAscAppointmentTimeAsc(doctorId);
+        }
+        
+        return new java.util.ArrayList<>();
     }
 }
 
