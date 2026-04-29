@@ -1,4 +1,4 @@
-package com.hms.Backend.appointments.model;
+package com.hms.Backend.receptionist.model;
 
 import com.hms.Backend.admin.model.Doctor;
 import com.hms.Backend.receptionist.model.PatientRegistration;
@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "appointments")
 @Data
-public class Appointment {
+public class PatientAppointment {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

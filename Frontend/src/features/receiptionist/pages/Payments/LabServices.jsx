@@ -76,6 +76,7 @@ export default function LabExtraServices() {
   const [editingRow, setEditingRow] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [selectedDetail, setSelectedDetail] = useState(null);
+  const [showPageDropdown, setShowPageDropdown] = useState(false);
 
   const pageSize = 10;
 
@@ -355,13 +356,33 @@ export default function LabExtraServices() {
                   <ChevronLeft className="h-4 w-4 text-gray-600" />
                 </button>
 
-                <button
-                  className="inline-flex items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer"
-                  onClick={() => console.log("Page dropdown")}
-                >
-                  Page {String(safePage).padStart(2, "0")}
-                  <ChevronDown className="h-4 w-4 text-gray-600" />
-                </button>
+                <div className="relative">
+                  <button
+                    className="inline-flex items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer"
+                    onClick={() => setShowPageDropdown((prev) => !prev)}
+                  >
+                    Page {String(safePage).padStart(2, "0")}
+                    <ChevronDown className="h-4 w-4 text-gray-600" />
+                  </button>
+                  {showPageDropdown && (
+                    <div className="absolute right-0 bottom-full mb-1 w-28 rounded-md border border-gray-200 bg-white py-1 shadow-lg z-10 max-h-48 overflow-y-auto">
+                      {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                        <button
+                          key={p}
+                          onClick={() => {
+                            setPage(p);
+                            setShowPageDropdown(false);
+                          }}
+                          className={`block w-full text-left px-4 py-2 text-sm hover:bg-gray-100 cursor-pointer ${
+                            safePage === p ? "bg-gray-50 font-semibold text-[#53B4E4]" : "text-gray-700"
+                          }`}
+                        >
+                          Page {String(p).padStart(2, "0")}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
                 <button
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
