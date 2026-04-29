@@ -63,7 +63,8 @@ public class DutyScheduleController {
 
         LocalDate startDate = parseWeekStart(weekStart);
         Optional<AdminDutyScheduleWeek> weekOpt = weekRepository.findByStaffTypeIgnoreCaseAndWeekStartDateAndMainCategoryAndOpdType(normalizedStaffType, startDate, mainCategory, opdType);
-        if (weekOpt.isEmpty()) {
+        
+        if (weekOpt.isEmpty() || (isStructureInvalid(weekOpt.get(), normalizedStaffType, mainCategory) && needsDefaultSeeding(normalizedStaffType, mainCategory))) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "No schedule found for this week"));
         }
 
@@ -125,7 +126,7 @@ public class DutyScheduleController {
         Optional<AdminDutyScheduleWeek> weekOpt = weekRepository.findByStaffTypeIgnoreCaseAndWeekStartDateAndMainCategoryAndOpdType(normalizedStaffType, startDate, mainCategory, opdType);
         boolean isDocConsultation = "Nurses".equalsIgnoreCase(normalizedStaffType) && "Outpatient (OPD)".equalsIgnoreCase(mainCategory) && "Doctor Consultation".equalsIgnoreCase(opdType);
 
-        if (weekOpt.isPresent() && !weekOpt.get().getUnits().isEmpty() && !isDocConsultation) {
+        if (weekOpt.isPresent() && !weekOpt.get().getUnits().isEmpty() && !isDocConsultation && !isStructureInvalid(weekOpt.get(), normalizedStaffType, mainCategory)) {
             return buildScheduleResponse(weekOpt.get(), weekStart);
         }
 
@@ -633,7 +634,21 @@ public class DutyScheduleController {
 
     private List<Map<String, Object>> defaultSectionsForStaff(String staffType, String mainCategory, String opdType) {
         if ("Nurses".equalsIgnoreCase(staffType)) {
-            // For Nurses, we start with an empty list to allow specific sections per category
+            if ("Inpatient (IPD)".equalsIgnoreCase(mainCategory)) {
+                List<Map<String, Object>> shifts = Arrays.asList(
+                    shift("Duty", "", emptyStaffByDay())
+                );
+                return Arrays.asList(
+                    section("General Ward", shifts),
+                    section("Intensive Care Unit (ICU)", shifts),
+                    section("Pediatric Ward", shifts),
+                    section("Maternity Ward", shifts),
+                    section("Surgical Ward", shifts),
+                    section("Emergency Observation", shifts),
+                    section("Cardiac Care Unit (CCU)", shifts),
+                    section("Neonatal ICU", shifts)
+                );
+            }
             return new ArrayList<>();
         }
         if ("Receptionists".equalsIgnoreCase(staffType)) {
@@ -654,22 +669,15 @@ public class DutyScheduleController {
         }
 
         if ("Lab Technicians".equalsIgnoreCase(staffType)) {
+            List<Map<String, Object>> shifts = Arrays.asList(
+                shift("General Shift", "09:00 AM - 05:00 PM", emptyStaffByDay())
+            );
             return Arrays.asList(
-                section(
-                    "Sample Collection & Registration",
-                    Arrays.asList(shift("Morning Shift", "07:00 AM - 03:00 PM", emptyStaffByDay()))
-                ),
-                section(
-                    "Laboratory Testing & Analysis",
-                    Arrays.asList(
-                        shift("Morning Shift", "07:00 AM - 03:00 PM", emptyStaffByDay()),
-                        shift("Evening Shift", "03:00 PM - 11:00 PM", emptyStaffByDay())
-                    )
-                ),
-                section(
-                    "Report Processing & Verification",
-                    Arrays.asList(shift("General Shift", "09:00 AM - 05:00 PM", emptyStaffByDay()))
-                )
+                section("Hematology Lab", shifts),
+                section("Biochemistry Lab", shifts),
+                section("Microbiology Lab", shifts),
+                section("Pathology Lab", shifts),
+                section("Immunology Lab", shifts)
             );
         }
 
@@ -737,6 +745,29 @@ public class DutyScheduleController {
             days.add(new ArrayList<>());
         }
         return days;
+    }
+
+    private boolean needsDefaultSeeding(String staffType, String mainCategory) {
+        if ("Nurses".equalsIgnoreCase(staffType) && "Inpatient (IPD)".equalsIgnoreCase(mainCategory)) return true;
+        if ("Lab Technicians".equalsIgnoreCase(staffType)) return true;
+        return false;
+    }
+
+    private boolean isStructureInvalid(AdminDutyScheduleWeek week, String staffType, String mainCategory) {
+        if (week.getUnits().isEmpty()) return true;
+        
+        // For IPD Nurses and Lab Techs, we now enforce exactly 1 shift (the simplified view)
+        if (("Nurses".equalsIgnoreCase(staffType) && "Inpatient (IPD)".equalsIgnoreCase(mainCategory)) || 
+            "Lab Technicians".equalsIgnoreCase(staffType)) {
+            for (AdminDutyScheduleUnit unit : week.getUnits()) {
+                if (unit.getShifts().size() != 1) return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isIPDNurse(String staffType, String mainCategory) {
+        return "Nurses".equalsIgnoreCase(staffType) && "Inpatient (IPD)".equalsIgnoreCase(mainCategory);
     }
 
     private int getDayIndex(String dayName) {
