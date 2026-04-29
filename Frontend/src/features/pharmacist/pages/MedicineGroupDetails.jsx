@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { 
-  MinusCircle, // Better icon for "Remove from collection"
+  MinusCircle, 
   Eye, 
   PackagePlus, 
   Info,
@@ -22,7 +22,9 @@ export default function MedicineGroupDetails() {
     const { groups, deleteGroup } = useMedicineGroups();
     const { medicines, deleteMedicine, updateMedicine } = useMedicines();
 
+    // The group name from the URL might have special characters (like %20 for spaces), so we decode it before matching.
     const decodedGroup = useMemo(() => decodeURIComponent(groupName || ""), [groupName]);
+
 
     const selectedGroup = useMemo(
         () => groups.find((g) => (g.groupName || g.name) === decodedGroup),
@@ -40,6 +42,7 @@ export default function MedicineGroupDetails() {
 
     const totalLabel = String(rows.length).padStart(2, "0");
 
+    // Check if the medicine the user typed actually exists before we try to add it to the group.
     const handleAddExistingMedicine = async (query, groupNameValue) => {
         const normalizedQuery = String(query || "").trim();
         if (!normalizedQuery) {
@@ -73,7 +76,7 @@ export default function MedicineGroupDetails() {
 
     return (
         <div className="space-y-6">
-            {/* Header Section */}
+            {/* Header with breadcrumb, group summary, and add-medicine actions. */}
             <div className="rounded-2xl border border-slate-100 bg-white p-8 shadow-sm">
                 <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
                     <div className="flex-1">
@@ -87,7 +90,7 @@ export default function MedicineGroupDetails() {
                             {decodedGroup} <span className="text-slate-900">({totalLabel})</span>
                         </h1>
 
-                        {/* Description Section */}
+                        {/* Optional description appears only when group metadata includes it. */}
                         {selectedGroup.description && (
                             <div className="mt-4 border-l-4 border-slate-100 pl-4 py-1">
                                 <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1 flex items-center gap-1">
@@ -118,7 +121,7 @@ export default function MedicineGroupDetails() {
                 </div>
             </div>
 
-            {/* Table Section */}
+            {/* Medicines currently assigned to this group. */}
             <div className="rounded-2xl bg-white shadow-sm ring-1 ring-slate-100">
                 <div className="px-10 py-6">
                     <div
@@ -177,7 +180,7 @@ export default function MedicineGroupDetails() {
                 </div>
             </div>
 
-            {/* Delete Group Action */}
+            {/* Group-level destructive action is separated from row actions for clarity. */}
             <div className="flex justify-end pt-4">
                 <PharmacistButton
                     type="button"
@@ -199,6 +202,7 @@ export default function MedicineGroupDetails() {
                     : `Remove "${deleteTarget?.name}" from this group? The medicine will remain in the system.`
                 }
                 onConfirm={async () => {
+                    // We only want to remove the medicine from the group here, not delete the medicine entirely from the system.
                     if (deleteTarget?.type === "group") {
                         await deleteGroup(deleteTarget.id);
                         navigate("/medicine-groups");

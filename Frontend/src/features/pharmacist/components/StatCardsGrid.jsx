@@ -11,7 +11,7 @@ export default function StatCardsGrid({ cards, className = "", gapClassName = "g
 
         return (
           <Link
-            key={card.subtitle}
+            key={card.to || card.subtitle}
             to={card.to}
             className="rounded-2xl bg-white shadow-card p-6 transition hover:-translate-y-[1px]"
           >

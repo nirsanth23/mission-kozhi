@@ -6,9 +6,12 @@ import {
   Download,
 } from "lucide-react";
 import PharmacistButton from "../components/PharmacistButton.jsx";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import { formatBillAmount } from "../utils/prescriptionBilling.js";
+import { formatDispensedDateTime, parseDispensedDate } from "../utils/dateUtils.js";
 import {
   LineChart,
   Line,
@@ -17,7 +20,7 @@ import {
   Tooltip,
   ResponsiveContainer,
   CartesianGrid,
-  Area,
+  
 } from "recharts";
 
 export default function ReportDetails() {
@@ -44,22 +47,6 @@ export default function ReportDetails() {
     }
 
     return true;
-  };
-
-  const parseDispensedDate = (entry) => {
-    if (entry.dispensedAt) {
-      const parsed = new Date(entry.dispensedAt);
-      if (!Number.isNaN(parsed.getTime())) {
-        return parsed;
-      }
-    }
-
-    if (entry.date && /^\d{2}\/\d{2}\/\d{4}$/.test(entry.date)) {
-      const [day, month, year] = entry.date.split("/").map(Number);
-      return new Date(year, month - 1, day);
-    }
-
-    return null;
   };
 
   const medicineOptions = useMemo(() => {
@@ -118,9 +105,11 @@ export default function ReportDetails() {
     };
   }, [filteredHistory]);
 
+
   const chartData = useMemo(() => {
     const byDate = new Map();
 
+    // Combine sales by day so the chart shows the latest 7 days clearly.
     filteredHistory.forEach((entry) => {
       const dispensedDate = parseDispensedDate(entry);
       if (!dispensedDate) {
@@ -150,24 +139,6 @@ export default function ReportDetails() {
   }, [filteredHistory]);
 
   const transactions = useMemo(() => {
-    const formatDateTime = (entry) => {
-      if (entry.dispensedAt) {
-        const parsed = new Date(entry.dispensedAt);
-        if (!Number.isNaN(parsed.getTime())) {
-          return parsed.toLocaleString("en-GB", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: false,
-          });
-        }
-      }
-
-      return entry.date || "-";
-    };
-
     return [...filteredHistory]
       .sort((a, b) => {
         const aDate = parseDispensedDate(a);
@@ -185,65 +156,34 @@ export default function ReportDetails() {
       .map((entry, index) => ({
         key: entry.dbId ? `rx-${entry.dbId}` : `rx-${entry.pid}-${index}`,
         id: entry.transactionId || (entry.dbId ? `T${String(entry.dbId).padStart(4, "0")}` : `T${String(index + 1).padStart(4, "0")}`),
-        date: formatDateTime(entry),
+        date: formatDispensedDateTime(entry),
       }));
   }, [filteredHistory]);
 
   const handleDownloadReport = () => {
     const downloadHistory = (patientHistory || []).filter(matchesActiveFilters);
-
-    if (!downloadHistory.length) {
-      return;
-    }
-
-    const escapeCsv = (value) => {
-      const text = String(value ?? "");
-      if (/[",\n]/.test(text)) {
-        return `"${text.replace(/"/g, '""')}"`;
-      }
-      return text;
-    };
-
-    const formatDateTime = (entry) => {
-      const parsed = parseDispensedDate(entry);
-      if (!parsed) return entry.date || "-";
-
-      return parsed.toLocaleString("en-GB", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      });
-    };
+    if (!downloadHistory.length) return;
 
     const sortedEntries = [...downloadHistory].sort((a, b) => {
       const aDate = parseDispensedDate(a);
       const bDate = parseDispensedDate(b);
-
       if (aDate && bDate) return bDate.getTime() - aDate.getTime();
       if (aDate && !bDate) return -1;
       if (!aDate && bDate) return 1;
       return Number(b.dbId || 0) - Number(a.dbId || 0);
     });
 
-    const headers = [
-      "Transaction ID",
-      "Dispensed At",
-      "Patient ID",
-      "Patient Name",
-      "Doctor ID",
-      "Doctor Name",
-      "Medicine",
-      "Quantity",
-      "Duration",
-      "Prescription Revenue (Rs)",
-    ];
+    const doc = new jsPDF({ unit: "pt", format: "a4" });
+    doc.setFontSize(14);
+    doc.text("Pharmacist Report", 40, 40);
+    doc.setFontSize(10);
+    doc.text(`Last updated: ${lastUpdated}`, 40, 60);
+
+    const headers = ["Txn ID", "Dispensed At", "Patient ID", "Medicine", "Revenue (Rs)"];
 
     const rows = sortedEntries.flatMap((entry, index) => {
       const transactionId = entry.transactionId || (entry.dbId ? `T${String(entry.dbId).padStart(4, "0")}` : `T${String(index + 1).padStart(4, "0")}`);
-      const dispensedAt = formatDateTime(entry);
+      const dispensedAt = formatDispensedDateTime(entry);
       const revenue = Number(entry.billedAmount ?? 0).toFixed(2);
 
       const allItems = Array.isArray(entry.items) && entry.items.length > 0
@@ -254,38 +194,29 @@ export default function ReportDetails() {
         ? allItems.filter((item) => item.medicine === selectedMedicine)
         : allItems;
 
-      const exportItems = items.length > 0
-        ? items
-        : [{ medicine: "-", qty: "-", duration: "-" }];
+      const exportItems = items.length > 0 ? items : [{ medicine: "-", qty: "-", duration: "-" }];
 
       return exportItems.map((item) => [
         transactionId,
         dispensedAt,
         entry.pid || "-",
-        entry.patientName || "-",
-        entry.doctorId || "-",
-        entry.doctorName || "-",
         item.medicine || "-",
-        item.qty || "-",
-        item.duration || "-",
         revenue,
       ]);
     });
 
-    const csvLines = [headers, ...rows].map((row) => row.map(escapeCsv).join(","));
-    const csvContent = csvLines.join("\n");
-
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
+    autoTable(doc, {
+      head: [headers],
+      body: rows,
+      startY: 80,
+      styles: { fontSize: 9 },
+      headStyles: { fillColor: [83, 180, 228] },
+      theme: 'striped',
+      margin: { left: 40, right: 40 },
+    });
 
     const today = new Date().toISOString().slice(0, 10);
-    link.href = url;
-    link.download = `pharmacist-report-${today}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    doc.save(`pharmacist-report-${today}.pdf`);
   };
 
   return (
@@ -302,15 +233,17 @@ export default function ReportDetails() {
           </p>
         </div>
 
-        <PharmacistButton
-          variant="primary"
-          className="shadow-md"
-          onClick={handleDownloadReport}
-          disabled={filteredHistory.length === 0}
-        >
-          <Download size={18} />
-          Download Report
-        </PharmacistButton>
+        <div>
+          <PharmacistButton
+            variant="primary"
+            className="shadow-md"
+            onClick={handleDownloadReport}
+            disabled={filteredHistory.length === 0}
+          >
+            <Download size={18} />
+            Download Report
+          </PharmacistButton>
+        </div>
       </div>
 
       {/* Summary Cards */}
@@ -401,12 +334,6 @@ export default function ReportDetails() {
               <XAxis dataKey="name" />
               <YAxis />
               <Tooltip />
-              <Area
-                type="monotone"
-                dataKey="value"
-                stroke="#53B4E4"
-                fill="#E0F2FE"
-              />
               <Line
                 type="monotone"
                 dataKey="value"
