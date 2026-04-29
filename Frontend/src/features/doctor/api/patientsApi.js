@@ -12,7 +12,7 @@ if (API_BASE_CANDIDATES.length === 0) API_BASE_CANDIDATES.push('');
 
 const formatDisplayDate = (value) => {
   if (!value) {
-    return '-';
+    return 'N/A';
   }
 
   const parsed = new Date(value);
@@ -22,7 +22,7 @@ const formatDisplayDate = (value) => {
 
   return parsed.toLocaleDateString('en-GB', {
     day: '2-digit',
-    month: 'short',
+    month: 'long',
     year: 'numeric'
   });
 };
@@ -33,23 +33,23 @@ const mapDoctorPatient = (patient) => {
   return {
     id: numericId,
     patientCode: patient?.patientCode || `P${String(numericId).padStart(3, '0')}`,
-    name: patient?.name || '-',
-    fullName: patient?.name || '-',
-    nic: patient?.nic || '-',
-    mobileNumber: patient?.mobileNumber || '-',
+    name: patient?.name || 'N/A',
+    fullName: patient?.name || 'N/A',
+    nic: patient?.nic || 'N/A',
+    mobileNumber: patient?.mobileNumber || 'N/A',
     dateOfBirth: patient?.dateOfBirth || null,
     admittedOn: patient?.admittedOn || null,
     dobLabel: formatDisplayDate(patient?.dateOfBirth),
     admittedOnLabel: formatDisplayDate(patient?.admittedOn),
-    email: patient?.email || '-',
-    sex: patient?.gender || '-',
-    age: patient?.age || '-',
-    blood: patient?.bloodType || '-',
+    email: patient?.email || 'N/A',
+    sex: patient?.gender || 'N/A',
+    age: patient?.age || 'N/A',
+    blood: patient?.bloodType || 'N/A',
     status: 'Active',
     department: 'General',
-    registeredDate: formatDisplayDate(patient?.admittedOn),
+    registeredDate: formatDisplayDate(patient?.registeredDate),
     appointments: Number.isFinite(patient?.appointments) ? patient.appointments : 0,
-    bedNumber: '-',
+    bedNumber: 'N/A',
     isInpatient: patient?.isInpatient || false
   };
 };
@@ -105,4 +105,10 @@ export const getDoctorPatients = async (filterByMyWard = false) => {
 export const getDoctorPatient = async (id) => {
   const response = await requestDoctorApi(`${API_PATH}/${id}`);
   return mapDoctorPatient(response.data);
+};
+
+export const getDoctorEmergencyPatients = async () => {
+  const path = `${API_PATH}/emergency`;
+  const response = await requestDoctorApi(path);
+  return Array.isArray(response.data) ? response.data.map(mapDoctorPatient) : [];
 };
