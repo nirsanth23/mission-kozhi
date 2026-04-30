@@ -31,6 +31,9 @@ public class DoctorPatientsController {
     private InpatientRepository inpatientRepository;
 
     @Autowired
+    private com.hms.Backend.admin.repository.WardRepository wardRepository;
+
+    @Autowired
     private ObservationService observationService;
 
     @GetMapping
@@ -84,9 +87,24 @@ public class DoctorPatientsController {
 
     @GetMapping("/emergency")
     public ResponseEntity<List<Map<String, Object>>> getEmergencyInpatients() {
-        List<Inpatient> inpatients = inpatientRepository.findByWardIgnoreCaseAndDischargeDateIsNullOrderByCreatedAtDesc("ICU");
+        // Find wards whose category indicates Intensive Care / ICU
+        List<com.hms.Backend.admin.model.Ward> icuWards = wardRepository.findByCategoryContainingIgnoreCase("intensive");
+        if (icuWards == null || icuWards.isEmpty()) {
+            icuWards = wardRepository.findByCategoryContainingIgnoreCase("icu");
+        }
 
-        List<Map<String, Object>> response = inpatients.stream().map(ip -> {
+        List<Map<String, Object>> response;
+
+        List<Inpatient> inpatients;
+        if (icuWards != null && !icuWards.isEmpty()) {
+            java.util.List<String> wardNames = icuWards.stream().map(w -> w.getName()).collect(Collectors.toList());
+            inpatients = inpatientRepository.findByWardInAndDischargeDateIsNullOrderByCreatedAtDesc(wardNames);
+            // map ward name -> category for quick lookup
+            java.util.Map<String, String> wardCategoryMap = icuWards.stream()
+                .filter(w -> w.getName() != null)
+                .collect(Collectors.toMap(w -> w.getName().toLowerCase(), w -> w.getCategory(), (a, b) -> a));
+
+            response = inpatients.stream().map(ip -> {
             Map<String, Object> map = new HashMap<>();
             map.put("id", ip.getPatientId());
             map.put("patientCode", ip.getPatientId());
@@ -97,6 +115,11 @@ public class DoctorPatientsController {
             map.put("admittedOn", ip.getAdmissionDate());
             map.put("isInpatient", true);
 
+            String category = null;
+            if (ip.getWard() != null) {
+                category = wardCategoryMap.get(ip.getWard().toLowerCase());
+            }
+            if (category != null) map.put("wardCategory", category);
             Optional<PatientRegistration> reg = patientRegistrationRepository.findByPatientId(ip.getPatientId());
             reg.ifPresent(p -> {
                 map.put("age", p.getAge());
@@ -106,6 +129,32 @@ public class DoctorPatientsController {
 
             return map;
         }).collect(Collectors.toList());
+
+        } else {
+            // fallback to previous behavior (ward named ICU)
+            inpatients = inpatientRepository.findByWardIgnoreCaseAndDischargeDateIsNullOrderByCreatedAtDesc("ICU");
+
+            response = inpatients.stream().map(ip -> {
+                Map<String, Object> map = new HashMap<>();
+                map.put("id", ip.getPatientId());
+                map.put("patientCode", ip.getPatientId());
+                map.put("name", ip.getPatientName());
+                map.put("ward", ip.getWard());
+                map.put("bedNumber", ip.getRoom());
+                map.put("department", ip.getDiagnosis());
+                map.put("admittedOn", ip.getAdmissionDate());
+                map.put("isInpatient", true);
+
+                Optional<PatientRegistration> reg = patientRegistrationRepository.findByPatientId(ip.getPatientId());
+                reg.ifPresent(p -> {
+                    map.put("age", p.getAge());
+                    map.put("mobileNumber", p.getMobileNumber());
+                    map.put("registeredDate", p.getCreatedAt());
+                });
+
+                return map;
+            }).collect(Collectors.toList());
+        }
 
         return ResponseEntity.ok(response);
     }

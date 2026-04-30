@@ -53,7 +53,7 @@ public class PatientVisitService {
     }
 
     @Transactional
-    public PatientVisit createConsultationVisit(String patientCode, String doctorCode) {
+    public PatientVisit createConsultationVisit(String patientCode, String doctorCode, String visitType) {
         String normalizedPatientCode = normalizeRequired(patientCode, "patientCode is required");
         String normalizedDoctorCode = normalizeRequired(doctorCode, "doctorCode is required");
 
@@ -69,7 +69,7 @@ public class PatientVisitService {
         PatientVisit visit = new PatientVisit();
         visit.setPatientCode(normalizedPatientCode);
         visit.setDoctorCode(normalizedDoctorCode);
-        visit.setVisitType("consultation");
+        visit.setVisitType(visitType != null && !visitType.trim().isEmpty() ? visitType : "consultation");
         visit.setStatus("pending");
         visit.setNotes(null);
 

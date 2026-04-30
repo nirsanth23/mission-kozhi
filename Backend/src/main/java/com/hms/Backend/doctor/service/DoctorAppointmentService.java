@@ -24,7 +24,7 @@ public class DoctorAppointmentService {
     private final PatientRegistrationRepository patientRegistrationRepository;
 
 
-    public DoctorAppointmentService(AppointmentRepository appointmentRepository,
+    public DoctorAppointmentService(PatientAppointmentRepository appointmentRepository,
                                     DoctorProfileService doctorProfileService,
                                     PatientRegistrationRepository patientRegistrationRepository) {
 
@@ -55,9 +55,15 @@ public class DoctorAppointmentService {
         PatientAppointment appointment = appointmentRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Appointment not found"));
         
-        appointment.setDiagnosis(payload.getDiagnosis());
-        appointment.setStatus(payload.getStatus());
-        appointment.setNotes(payload.getNotes());
+        if (payload.getDiagnosis() != null) {
+            appointment.setDiagnosis(payload.getDiagnosis());
+        }
+        if (payload.getStatus() != null) {
+            appointment.setStatus(payload.getStatus());
+        }
+        if (payload.getNotes() != null) {
+            appointment.setNotes(payload.getNotes());
+        }
         
         return toDto(appointmentRepository.save(appointment));
     }
@@ -96,8 +102,8 @@ public class DoctorAppointmentService {
         return dto;
     }
 
-    private String resolvePatientMobileNumber(String patientCode, Appointment appointment) {
-        if (appointment.getPatient() != null && appointment.getPatient().getMobileNumber() != null && !appointment.getPatient().getMobileNumber().trim().isEmpty()) {
+    private String resolvePatientMobileNumber(String patientCode, PatientAppointment appointment) {
+        if (appointment != null && appointment.getPatient() != null && appointment.getPatient().getMobileNumber() != null && !appointment.getPatient().getMobileNumber().trim().isEmpty()) {
             return appointment.getPatient().getMobileNumber();
         }
 

@@ -41,7 +41,7 @@ public class PatientVisitController {
     @PostMapping("/consultation")
     @ResponseStatus(HttpStatus.CREATED)
     public PatientVisit createConsultationVisit(@RequestBody DoctorConsultationVisitCreateRequestDto requestDto) {
-        return patientVisitService.createConsultationVisit(requestDto.getPatientCode(), requestDto.getDoctorCode());
+        return patientVisitService.createConsultationVisit(requestDto.getPatientCode(), requestDto.getDoctorCode(), requestDto.getVisitType());
     }
 
     @PutMapping("/{visitId}/consultation")
