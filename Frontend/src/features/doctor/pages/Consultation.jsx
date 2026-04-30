@@ -5,6 +5,7 @@ import { getDoctorPatient } from '../api/patientsApi';
 import { createDoctorReferral, getReferableDoctors } from '../api/doctorReferralsApi';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { addVisitNote, createConsultationVisit, saveVisitConsultation } from '../api/patientVisitsApi';
+import { updateDoctorAppointment } from '../api/appointmentsApi';
 import { formatDoctorDisplayName } from '../utils/doctorName';
 
 const Consultation = () => {
@@ -13,10 +14,19 @@ const Consultation = () => {
   const location = useLocation();
   const consultationActivityState = location.state?.consultationActivity || {};
   
+  const draft = React.useMemo(() => {
+    try {
+      const stored = localStorage.getItem(`consultationDraft_${id}`);
+      return stored ? JSON.parse(stored) : {};
+    } catch {
+      return {};
+    }
+  }, [id]);
+
   const [patient, setPatient] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [consultationNotes, setConsultationNotes] = useState('');
-  const [diagnosis, setDiagnosis] = useState('');
+  const [consultationNotes, setConsultationNotes] = useState(draft.consultationNotes || '');
+  const [diagnosis, setDiagnosis] = useState(draft.diagnosis || '');
   const [submitted, setSubmitted] = useState(false);
 
   const [attachments, setAttachments] = useState([]);
@@ -26,14 +36,14 @@ const Consultation = () => {
   const [isSubmittingNote, setIsSubmittingNote] = useState(false);
   const [lastSavedNoteFingerprint, setLastSavedNoteFingerprint] = useState('');
 
-  const [specialistName, setSpecialistName] = useState('');
+  const [specialistName, setSpecialistName] = useState(draft.specialistName || '');
   const [showDropdown, setShowDropdown] = useState(false);
-  const [isSpecialistSelected, setIsSpecialistSelected] = useState(false);
+  const [isSpecialistSelected, setIsSpecialistSelected] = useState(draft.isSpecialistSelected || false);
   const [showReferSuccessPopup, setShowReferSuccessPopup] = useState(false);
   const [showReferErrorPopup, setShowReferErrorPopup] = useState(false);
   const [referErrorMessage, setReferErrorMessage] = useState('');
   const [referableDoctors, setReferableDoctors] = useState([]);
-  const [selectedSpecialist, setSelectedSpecialist] = useState(null);
+  const [selectedSpecialist, setSelectedSpecialist] = useState(draft.selectedSpecialist || null);
   const [isSubmittingReferral, setIsSubmittingReferral] = useState(false);
   const [showEmptyConsultationModal, setShowEmptyConsultationModal] = useState(false);
   const [doctor, setDoctor] = useState(null);
@@ -49,6 +59,17 @@ const Consultation = () => {
     notesHaveContent ||
     referralHasBeenSent
   );
+
+  useEffect(() => {
+    const newDraft = {
+      consultationNotes,
+      diagnosis,
+      specialistName,
+      isSpecialistSelected,
+      selectedSpecialist
+    };
+    localStorage.setItem(`consultationDraft_${id}`, JSON.stringify(newDraft));
+  }, [consultationNotes, diagnosis, specialistName, isSpecialistSelected, selectedSpecialist, id]);
 
   const imageInputRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -103,9 +124,11 @@ const Consultation = () => {
       }
 
       try {
+        const isFromAppointments = location.state?.fromPath === '/doctor/appointments';
         const visit = await createConsultationVisit({
           patientCode: patient.patientCode,
           doctorCode: doctor.doctorCode,
+          visitType: isFromAppointments ? 'appointment' : 'consultation'
         });
         if (visit?.visitId) {
           setVisitId(visit.visitId);
@@ -294,6 +317,20 @@ const Consultation = () => {
         diagnosis,
         status: 'completed',
       });
+
+      const ongoingData = JSON.parse(localStorage.getItem('ongoingConsultation') || '{}');
+      const appointmentId = location.state?.appointmentId || ongoingData.appointmentId;
+      
+      if (appointmentId) {
+        await updateDoctorAppointment(appointmentId, { status: 'completed' }).catch((err) => {
+          console.error('Failed to mark appointment as completed:', err);
+        });
+      }
+
+      localStorage.removeItem('ongoingConsultation');
+      localStorage.removeItem(`consultationDraft_${id}`);
+      window.dispatchEvent(new Event('consultationStatusChanged'));
+
       setSubmitted(true);
       setTimeout(() => {
         navigate(patientDetailsPath, { state: breadcrumbState });

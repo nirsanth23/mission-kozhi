@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Play, Calendar as CalendarIcon, MoreVertical, XCircle, RotateCcw, Eye } from 'lucide-react';
+import { Play, Calendar as CalendarIcon, MoreVertical, XCircle, RotateCcw, Eye, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getAppointmentsForDate, getDoctorAppointments, getTodaysRemainingAppointments, updateDoctorAppointment } from '../api/appointmentsApi';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 
@@ -203,14 +203,20 @@ const Appointments = () => {
 
     setAppointments((prev) => prev.map((item) => (
       item.id === appointment.id
-        ? { ...item, status: 'completed', type: 'completed', statusLabel: 'completed' }
+        ? { ...item, status: 'ongoing', type: 'ongoing', statusLabel: 'ongoing' }
         : item
     )));
-    setActiveView('completed');
 
-    updateDoctorAppointment(appointment.id, { status: 'completed' }).catch((error) => {
-      console.error('Failed to update appointment status:', error);
+    updateDoctorAppointment(appointment.id, { status: 'ongoing' }).catch((error) => {
+      console.error('Failed to update appointment status to ongoing:', error);
     });
+
+    localStorage.setItem('ongoingConsultation', JSON.stringify({
+      appointmentId: appointment.id,
+      patientId: patientRouteId,
+      patientName: appointment.patientName || appointment.name || 'Patient'
+    }));
+    window.dispatchEvent(new Event('consultationStatusChanged'));
 
     navigate(`/doctor/patients/${patientRouteId}/consultation`, {
       state: {
@@ -232,12 +238,28 @@ const Appointments = () => {
     setActiveMenu(null);
   };
 
+  // change the selected date by N days (used by prev/next buttons)
+  const changeSelectedDateBy = (days) => {
+    try {
+      const next = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate() + days);
+      setSelectedDate(next);
+      setActiveMenu(null);
+      setActiveView('remaining');
+    } catch (e) {
+      // ignore invalid date changes
+    }
+  };
+
+  const handlePrevDate = () => changeSelectedDateBy(-1);
+  const handleNextDate = () => changeSelectedDateBy(1);
+
   const renderStatusBadge = (status) => {
     const normalizedStatus = normalizeStatus(status);
     const isCompleted = normalizedStatus === 'completed';
+    const isOngoing = normalizedStatus === 'ongoing';
 
     return (
-      <span className={`px-3 py-1 rounded-md text-[11px] font-bold uppercase ${isCompleted ? 'bg-[#E6F7EA] text-[#3BB54A]' : 'bg-gray-100 text-gray-600'}`}>
+      <span className={`px-3 py-1 rounded-md text-[11px] font-bold uppercase ${isCompleted ? 'bg-[#E6F7EA] text-[#3BB54A]' : isOngoing ? 'bg-[#FFF4E5] text-[#FF9800]' : 'bg-gray-100 text-gray-600'}`}>
         {status || 'Scheduled'}
       </span>
     );
@@ -277,13 +299,19 @@ const Appointments = () => {
               <td className="py-5 px-6 relative">
                 <div className="flex justify-center items-center gap-4">
                   {isSelectedDateToday ? (
-                    <button 
-                      onClick={() => handleStartSession(app)}
-                      className="flex items-center gap-2 bg-[#53B4E4] hover:bg-[#53B4E4] text-white px-4 py-1.5 rounded-lg font-bold text-[11px] transition-all"
-                    >
-                      <Play size={12} fill="currentColor" />
-                      Start
-                    </button>
+                    normalizeStatus(app.type) === 'ongoing' || normalizeStatus(app.status) === 'ongoing' ? (
+                      <span className="px-3 py-1.5 rounded-lg bg-[#FFF4E5] text-[#FF9800] font-bold text-[11px] uppercase tracking-wide">
+                        Ongoing
+                      </span>
+                    ) : (
+                      <button 
+                        onClick={() => handleStartSession(app)}
+                        className="flex items-center gap-2 bg-[#53B4E4] hover:bg-[#53B4E4] text-white px-4 py-1.5 rounded-lg font-bold text-[11px] transition-all"
+                      >
+                        <Play size={12} fill="currentColor" />
+                        Start
+                      </button>
+                    )
                   ) : (
                     <span className="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-500 font-bold text-[11px] uppercase tracking-wide">
                       View only
@@ -454,13 +482,19 @@ const Appointments = () => {
           Appointments
         </h1>
         <div className="flex items-center gap-4">
-          <button 
-            onClick={() => navigate('/doctor/surgeries')}
-            className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white px-6 py-2 rounded-lg font-bold text-[13px] transition-colors shadow-sm outline-none">
-            View Surgery Schedule
-          </button>
-          <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-xl shadow-sm border border-gray-100">
+
+          <div className="flex items-center gap-2 bg-white px-3 py-2 rounded-xl shadow-sm border border-gray-100">
+            <button
+              type="button"
+              onClick={handlePrevDate}
+              aria-label="Previous day"
+              className="text-gray-500 hover:text-gray-700 p-2 rounded-md"
+            >
+              <ChevronLeft size={18} />
+            </button>
+
             <CalendarIcon size={18} className="text-[#4DA3D4]" />
+
             <button
               type="button"
               onClick={() => {
@@ -475,6 +509,16 @@ const Appointments = () => {
             >
               {selectedDateLabel}
             </button>
+
+            <button
+              type="button"
+              onClick={handleNextDate}
+              aria-label="Next day"
+              className="text-gray-500 hover:text-gray-700 p-2 rounded-md"
+            >
+              <ChevronRight size={18} />
+            </button>
+
             <input
               ref={dateInputRef}
               type="date"

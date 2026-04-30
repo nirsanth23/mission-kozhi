@@ -233,7 +233,9 @@ const Dashboard = () => {
             </div>
           </button>
 
-          <button className="bg-white rounded-[2rem] p-5 flex flex-col items-center shadow-[4px_0_20px_rgba(0,0,0,0.05)] h-36 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 outline-none w-full">
+          <button 
+            onClick={() => navigate('/doctor/surgeries')}
+            className="bg-white rounded-[2rem] p-5 flex flex-col items-center shadow-[4px_0_20px_rgba(0,0,0,0.05)] h-36 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 outline-none w-full">
             <h3 className="text-gray-900 font-semibold text-[20px] mb-2 w-full text-center">Surgeries</h3>
             <div className="flex flex-col items-center justify-center flex-1 w-full">
               <p className="text-[64px] font-semibold text-gray-900 leading-none">{surgeryCount}</p>
@@ -257,7 +259,7 @@ const Dashboard = () => {
                   <th className="py-4 px-6 rounded-l-xl whitespace-nowrap">Patient ID</th>
                   <th className="py-4 px-6 whitespace-nowrap">Patient Name</th>
                   <th className="py-4 px-6 whitespace-nowrap">Ward</th>
-                  <th className="py-4 px-6 whitespace-nowrap">Room Number</th>
+                  <th className="py-4 px-6 whitespace-nowrap">Room</th>
                   <th className="py-4 px-6 whitespace-nowrap">Diagnosis</th>
                   <th className="py-4 px-6 whitespace-nowrap">Admitted on</th>
                   <th className="py-4 px-6 text-center rounded-r-xl whitespace-nowrap">Activity</th>
@@ -284,7 +286,7 @@ const Dashboard = () => {
                     >
                       <td className="py-4 px-6 font-medium text-gray-800">{patient.patientCode}</td>
                       <td className="py-4 px-6">{patient.name}</td>
-                      <td className="py-4 px-6">ICU</td>
+                      <td className="py-4 px-6">{patient.ward}</td>
                       <td className="py-4 px-6">{patient.bedNumber}</td>
                       <td className="py-4 px-6">{patient.department}</td>
                       <td className="py-4 px-6">{patient.admittedOnLabel}</td>

@@ -6,6 +6,7 @@ public class DoctorWardPatientDto {
     private String patientId;
     private String patientName;
     private String ward;
+    private String wardCategory;
     private String room;
     private String diagnosis;
     private String admissionDate;
@@ -41,6 +42,14 @@ public class DoctorWardPatientDto {
 
     public void setWard(String ward) {
         this.ward = ward;
+    }
+
+    public String getWardCategory() {
+        return wardCategory;
+    }
+
+    public void setWardCategory(String wardCategory) {
+        this.wardCategory = wardCategory;
     }
 
     public String getRoom() {

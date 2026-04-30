@@ -46,10 +46,11 @@ const mapDoctorPatient = (patient) => {
     age: patient?.age || 'N/A',
     blood: patient?.bloodType || 'N/A',
     status: 'Active',
-    department: 'General',
+    department: patient?.department || 'General',
+    ward: patient?.ward || 'ICU',
     registeredDate: formatDisplayDate(patient?.registeredDate),
     appointments: Number.isFinite(patient?.appointments) ? patient.appointments : 0,
-    bedNumber: 'N/A',
+    bedNumber: patient?.bedNumber || 'N/A',
     isInpatient: patient?.isInpatient || false
   };
 };

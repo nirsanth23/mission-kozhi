@@ -4,6 +4,15 @@ public class DoctorConsultationVisitCreateRequestDto {
 
     private String patientCode;
     private String doctorCode;
+    private String visitType;
+
+    public String getVisitType() {
+        return visitType;
+    }
+
+    public void setVisitType(String visitType) {
+        this.visitType = visitType;
+    }
 
     public String getPatientCode() {
         return patientCode;

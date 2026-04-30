@@ -64,20 +64,17 @@ const PatientsIcon = ({ className }) => (
   </svg>
 );
 
-const ReportDetailsIcon = ({ className }) => (
+const SurgeryIcon = ({ className }) => (
   <svg
-    width="25"
-    height="20"
-    viewBox="0 0 25 20"
+    width="30"
+    height="30"
+    viewBox="0 0 30 30"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
     className={className}
     aria-hidden="true"
   >
-    <path
-      d="M2.5 20C1.8125 20 1.22396 19.7552 0.734375 19.2656C0.244792 18.776 0 18.1875 0 17.5V2.5C0 1.8125 0.244792 1.22396 0.734375 0.734375C1.22396 0.244792 1.8125 0 2.5 0H10L12.5 2.5H22.5C23.1875 2.5 23.776 2.74479 24.2656 3.23438C24.7552 3.72396 25 4.3125 25 5V17.5C25 18.1875 24.7552 18.776 24.2656 19.2656C23.776 19.7552 23.1875 20 22.5 20H2.5ZM2.5 17.5H22.5V5H11.4688L8.96875 2.5H2.5V17.5Z"
-      fill="#53B4E4"
-    />
+    <path d="M11 14C9.67392 14 8.40215 13.4732 7.46447 12.5355C6.52678 11.5979 6 10.3261 6 9V5C6 4.73478 6.10536 4.48043 6.29289 4.29289C6.48043 4.10536 6.73478 4 7 4H8C8.26522 4 8.51957 3.89464 8.70711 3.70711C8.89464 3.51957 9 3.26522 9 3C9 2.73478 8.89464 2.48043 8.70711 2.29289C8.51957 2.10536 8.26522 2 8 2H7C6.20435 2 5.44129 2.31607 4.87868 2.87868C4.31607 3.44129 4 4.20435 4 5V9C4.00129 10.1297 4.27677 11.2423 4.8028 12.2421C5.32883 13.2419 6.08968 14.0991 7.02 14.74C7.91473 15.5273 8.64022 16.4881 9.15247 17.5642C9.66472 18.6402 9.95306 19.8091 10 21C10 22.8565 10.7375 24.637 12.0503 25.9497C13.363 27.2625 15.1435 28 17 28C18.8565 28 20.637 27.2625 21.9497 25.9497C23.2625 24.637 24 22.8565 24 21V19.86C24.9427 19.6166 25.7642 19.0378 26.3106 18.232C26.857 17.4262 27.0908 16.4488 26.9681 15.483C26.8454 14.5172 26.3747 13.6293 25.6442 12.9857C24.9137 12.3421 23.9736 11.987 23 11.987C22.0264 11.987 21.0863 12.3421 20.3558 12.9857C19.6253 13.6293 19.1546 14.5172 19.0319 15.483C18.9092 16.4488 19.143 17.4262 19.6894 18.232C20.2358 19.0378 21.0573 19.6166 22 19.86V21C22 22.3261 21.4732 23.5979 20.5355 24.5355C19.5979 25.4732 18.3261 26 17 26C15.6739 26 14.4021 25.4732 13.4645 24.5355C12.5268 23.5979 12 22.3261 12 21C12.0495 19.8077 12.3409 18.6379 12.8567 17.5617C13.3724 16.4855 14.1016 15.5255 15 14.74C15.9266 14.0968 16.6836 13.2387 17.2061 12.239C17.7285 11.2394 18.001 10.128 18 9V5C18 4.20435 17.6839 3.44129 17.1213 2.87868C16.5587 2.31607 15.7956 2 15 2H14C13.7348 2 13.4804 2.10536 13.2929 2.29289C13.1054 2.48043 13 2.73478 13 3C13 3.26522 13.1054 3.51957 13.2929 3.70711C13.4804 3.89464 13.7348 4 14 4H15C15.2652 4 15.5196 4.10536 15.7071 4.29289C15.8946 4.48043 16 4.73478 16 5V9C16 9.65661 15.8707 10.3068 15.6194 10.9134C15.3681 11.52 14.9998 12.0712 14.5355 12.5355C14.0712 12.9998 13.52 13.3681 12.9134 13.6194C12.3068 13.8707 11.6566 14 11 14ZM23 18C22.4696 18 21.9609 17.7893 21.5858 17.4142C21.2107 17.0391 21 16.5304 21 16C21 15.4696 21.2107 14.9609 21.5858 14.5858C21.9609 14.2107 22.4696 14 23 14C23.5304 14 24.0391 14.2107 24.4142 14.5858C24.7893 14.9609 25 15.4696 25 16C25 16.5304 24.7893 17.0391 24.4142 17.4142C24.0391 17.7893 23.5304 18 23 18Z" fill="#53B4E4"/>
   </svg>
 );
 
@@ -137,6 +134,22 @@ const Layout = () => {
   
   const [showNotifications, setShowNotifications] = useState(false);
   const notificationRef = useRef(null);
+  const [ongoingConsultation, setOngoingConsultation] = useState(null);
+
+  useEffect(() => {
+    const checkOngoing = () => {
+      try {
+        const data = localStorage.getItem('ongoingConsultation');
+        setOngoingConsultation(data ? JSON.parse(data) : null);
+      } catch (e) {
+        setOngoingConsultation(null);
+      }
+    };
+
+    checkOngoing();
+    window.addEventListener('consultationStatusChanged', checkOngoing);
+    return () => window.removeEventListener('consultationStatusChanged', checkOngoing);
+  }, []);
 
   const notifications = [];
 
@@ -208,7 +221,7 @@ const Layout = () => {
     { name: 'Dashboard', icon: DashboardIcon, path: '/doctor' },
     { name: 'Appointments', icon: AppointmentsIcon, path: '/doctor/appointments' },
     { name: 'Patients', icon: PatientsIcon, path: '/doctor/patients' },
-    { name: 'Report Details', icon: ReportDetailsIcon, path: '/doctor/reports' },
+    { name: 'Surgery', icon: SurgeryIcon, path: '/doctor/surgeries' },
     { name: 'Ward', icon: WardIcon, path: '/doctor/ward' },
     { name: 'Settings', icon: SettingsIcon, path: '/doctor/settings' },
   ];
@@ -227,6 +240,26 @@ const Layout = () => {
         </div>
 
         <div className="flex items-center gap-4 relative" ref={notificationRef}>
+          {ongoingConsultation && location.pathname !== `/doctor/patients/${ongoingConsultation.patientId}/consultation` && (
+            <button 
+              onClick={() => navigate(`/doctor/patients/${ongoingConsultation.patientId}/consultation`, {
+                state: { 
+                  fromLabel: 'Appointments', 
+                  fromPath: '/doctor/appointments',
+                  appointmentId: ongoingConsultation.appointmentId 
+                }
+              })}
+              className="hidden md:flex bg-[#FFF4E5] hover:bg-[#FFE0B2] text-[#FF9800] border border-[#FFB74D] px-4 py-1.5 rounded-full font-bold text-[12px] items-center gap-2 transition-colors mr-2 shadow-sm"
+              title={`Return to consultation for ${ongoingConsultation.patientName}`}
+            >
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF9800] opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#F57C00]"></span>
+              </span>
+              Ongoing Consultation
+            </button>
+          )}
+
           <button 
             onClick={() => setShowNotifications(!showNotifications)}
             className={`transition-colors outline-none relative p-2 rounded-full ${showNotifications ? 'bg-gray-100 text-[#4DA3D4]' : 'text-gray-600 hover:text-[#4DA3D4]'}`}

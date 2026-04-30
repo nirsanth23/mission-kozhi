@@ -5,8 +5,6 @@ const API_PATH = '/api/doctor/patient-visits';
 
 const API_BASE_CANDIDATES = [
   API_BASE_URL,
-  'http://localhost:8081',
-  'http://localhost:8082',
   ''
 ].filter((value, index, array) => value !== undefined && value !== null && array.indexOf(value) === index);
 
