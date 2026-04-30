@@ -42,6 +42,12 @@ public class NurseRoomAssignment {
     @Column(name = "work_type")
     private String workType; // e.g., "General Care", "ICU Monitoring", "Post-Surgery"
 
+    @Column(name = "assignment_category")
+    private String assignmentCategory = "Inpatient"; // Inpatient, OPD, Dressing, Injection, Consultant
+
+    @Column(name = "doctor_id")
+    private String doctorId; // Required if category is 'Consultant'
+
     @Column(name = "status", length = 50)
     private String status = "Active"; // Active, Completed, Cancelled
 

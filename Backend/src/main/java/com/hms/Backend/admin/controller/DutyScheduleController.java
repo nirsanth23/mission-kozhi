@@ -41,13 +41,57 @@ public class DutyScheduleController {
     private final com.hms.Backend.admin.repository.AdminDoctorFeeConfigRepository doctorFeeRepository;
     private final ObjectMapper objectMapper;
 
+    @Autowired
+    private com.hms.Backend.admin.repository.NurseRepository nurseRepository;
+
     public DutyScheduleController(
             AdminDutyScheduleWeekRepository weekRepository, 
             com.hms.Backend.admin.repository.AdminDoctorFeeConfigRepository doctorFeeRepository,
+            com.hms.Backend.admin.repository.NurseRepository nurseRepository,
             ObjectMapper objectMapper) {
         this.weekRepository = weekRepository;
         this.doctorFeeRepository = doctorFeeRepository;
+        this.nurseRepository = nurseRepository;
         this.objectMapper = objectMapper;
+    }
+
+    @GetMapping("/nurses")
+    public ResponseEntity<?> getAvailableNursesByDate(@RequestParam String date) {
+        try {
+            LocalDate dutyDate = LocalDate.parse(date);
+            List<AdminDutyScheduleWeek> weeks = weekRepository.findAll(); // Simple approach for now
+            
+            java.util.Set<String> scheduledNurseIds = new java.util.HashSet<>();
+            
+            for (AdminDutyScheduleWeek week : weeks) {
+                if (!dutyDate.isBefore(week.getWeekStartDate()) && !dutyDate.isAfter(week.getWeekEndDate())) {
+                    for (AdminDutyScheduleUnit unit : week.getUnits()) {
+                        for (com.hms.Backend.admin.model.AdminDutyScheduleShift shift : unit.getShifts()) {
+                            for (AdminDutyShiftAssignment assignment : shift.getAssignments()) {
+                                if (assignment.getDutyDate().equals(dutyDate)) {
+                                    scheduledNurseIds.add(assignment.getStaffId());
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            
+            List<Map<String, String>> nurseDetails = new ArrayList<>();
+            for (String nurseId : scheduledNurseIds) {
+                Optional<com.hms.Backend.admin.model.Nurse> nurseOpt = nurseRepository.findByNurseId(nurseId);
+                if (nurseOpt.isPresent()) {
+                    Map<String, String> map = new HashMap<>();
+                    map.put("nurseId", nurseId);
+                    map.put("name", nurseOpt.get().getName());
+                    nurseDetails.add(map);
+                }
+            }
+            
+            return ResponseEntity.ok(nurseDetails);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Invalid date or data error"));
+        }
     }
 
     @GetMapping("/{staffType}")
