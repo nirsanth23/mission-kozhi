@@ -11,8 +11,22 @@ export const nurseInpatientService = {
   // ─── INPATIENTS (from Receptionist) ───
   getInpatients: async () => {
     try {
-      const response = await axios.get(`${API_BASE_URL}/api/inpatient`, { headers: getHeaders() });
-      return response.data;
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const nurseId = session?.username || '';
+      // Use the filtered endpoint for nurses
+      const response = await axios.get(`${API_BASE_URL}/api/nurse/patients?nurseId=${nurseId}`, { headers: getHeaders() });
+      
+      // Map the DTO fields back to what the component expects if necessary
+      // NursePatientResponseDto uses room/bed, Inpatient uses ward/room
+      return response.data.map(p => ({
+        id: p.id,
+        patientId: p.patientId,
+        patientName: p.patientName,
+        ward: p.room, // Map DTO room to ward
+        room: p.bed,  // Map DTO bed to room
+        status: p.status,
+        diagnosis: p.diagnosis
+      }));
     } catch (error) {
       console.error('Error fetching inpatients:', error);
       return [];
@@ -21,8 +35,17 @@ export const nurseInpatientService = {
 
   getOutpatients: async () => {
     try {
-      const response = await axios.get(`${API_BASE_URL}/api/patients/all`, { headers: getHeaders() });
-      return response.data;
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const nurseId = session?.username || '';
+      const response = await axios.get(`${API_BASE_URL}/api/nurse/outpatients-list?nurseId=${nurseId}`, { headers: getHeaders() });
+      
+      // Map to consistent format
+      return response.data.map(p => ({
+        patientId: p.patientId,
+        name: p.patientName,
+        gender: p.gender,
+        age: p.age
+      }));
     } catch (error) {
       console.error('Error fetching outpatients:', error);
       return [];

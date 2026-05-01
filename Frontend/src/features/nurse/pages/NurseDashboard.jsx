@@ -17,8 +17,10 @@ import {
 } from "lucide-react";
 import axios from "axios";
 import NurseLayout from "../component/layout/NurseLayout";
+import { useNurseProfile } from "../context/NurseProfileContext";
 
 export default function NurseDashboard() {
+  const { profile } = useNurseProfile();
   const navigate = useNavigate();
   const [calendarMonth, setCalendarMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -53,7 +55,7 @@ export default function NurseDashboard() {
     try {
       const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
       const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-      const nurseId = session?.user?.id || session?.user?.staffId || '';
+      const nurseId = profile?.nurseId || session?.username || '';
 
       const statsRes = await axios.get(`${API_BASE_URL}/api/nurse/dashboard/stats?nurseId=${nurseId}`, { headers });
       setStats(statsRes.data);

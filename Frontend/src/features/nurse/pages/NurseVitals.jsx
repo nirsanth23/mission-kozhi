@@ -17,8 +17,9 @@ export default function NurseVitals() {
       const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
       const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
       const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+      const nurseId = session?.username || '';
 
-      const response = await axios.get(`${API_BASE_URL}/api/nurse/patients`, { headers });
+      const response = await axios.get(`${API_BASE_URL}/api/nurse/patients?nurseId=${nurseId}`, { headers });
       
       const mappedData = response.data.map(p => {
         let mappedStatus = "normal";

@@ -31,6 +31,7 @@ const AdminWard = () => {
   const [wards, setWards] = useState([]);
   const [beds, setBeds] = useState([]);
   const [nurses, setNurses] = useState([]);
+  const [assignments, setAssignments] = useState([]);
   const [selectedWard, setSelectedWard] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
@@ -56,15 +57,30 @@ const AdminWard = () => {
   const fetchInitialData = async () => {
     setLoading(true);
     try {
-      const [wardsRes, bedsRes] = await Promise.all([getAllWards(), getAllBeds()]);
-      setWards(wardsRes.data);
-      setBeds(bedsRes.data);
-      if (wardsRes.data.length > 0) setSelectedWard(wardsRes.data[0]);
-      
-      // Fetch available nurses for today from Duty Schedule
       const today = new Date().toISOString().split('T')[0];
-      const nursesRes = await axios.get(`${API_BASE_URL}/api/admin/duty-schedule/nurses?date=${today}`, { headers });
+      const [wardsRes, bedsRes, assignmentsRes, nursesRes] = await Promise.all([
+        getAllWards(), 
+        getAllBeds(),
+        axios.get(`${API_BASE_URL}/api/admin/nurse-room-assignments?date=${today}`, { headers }),
+        axios.get(`${API_BASE_URL}/api/admin/duty-schedule/nurses?date=${today}`, { headers })
+      ]);
+
+      setWards(wardsRes.data);
+      setAssignments(assignmentsRes.data);
       setNurses(nursesRes.data);
+
+      // Merge assignments into beds for display
+      const mergedBeds = bedsRes.data.map(bed => {
+        const assignment = assignmentsRes.data.find(a => a.roomId === bed.id && a.assignmentDate === today);
+        return {
+          ...bed,
+          assignedNurseId: assignment?.nurseId,
+          assignedNurseName: assignment?.nurseId // We might need to fetch names if not in assignment
+        };
+      });
+      setBeds(mergedBeds);
+
+      if (wardsRes.data.length > 0 && !selectedWard) setSelectedWard(wardsRes.data[0]);
     } catch (error) {
       console.error("Error fetching data:", error);
     } finally {
@@ -116,6 +132,7 @@ const AdminWard = () => {
       await axios.post(`${API_BASE_URL}/api/admin/nurse-room-assignments`, payload, { headers });
       alert("Nurse assigned successfully!");
       setShowAssignModal(null);
+      fetchInitialData();
     } catch (error) {
       alert("Failed to assign nurse");
     }
@@ -211,7 +228,7 @@ const AdminWard = () => {
                       onClick={() => setShowAssignModal(room)}
                       className="text-[11px] font-bold text-blue-600 hover:underline"
                     >
-                      {room.nurseId ? 'Change' : 'Assign Now'}
+                      {room.assignedNurseId ? 'Change' : 'Assign Now'}
                     </button>
                   </div>
                   <div className="flex items-center gap-3">
@@ -219,7 +236,7 @@ const AdminWard = () => {
                       <User size={14} className="text-gray-400" />
                     </div>
                     <div>
-                      <p className="text-xs font-bold text-gray-700">{room.nurseName || 'Unassigned'}</p>
+                      <p className="text-xs font-bold text-gray-700">{room.assignedNurseName || 'Unassigned'}</p>
                     </div>
                   </div>
                 </div>

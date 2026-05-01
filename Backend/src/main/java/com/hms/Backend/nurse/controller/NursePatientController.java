@@ -90,8 +90,13 @@ public class NursePatientController {
     // ======= PATIENT LIST ENDPOINT (for Nurse portal) =======
 
     @GetMapping("/patients")
-    public ResponseEntity<List<com.hms.Backend.nurse.dto.NursePatientResponseDto>> getAllPatients() {
-        return ResponseEntity.ok(nursePatientService.getAllAdmittedPatients());
+    public ResponseEntity<List<com.hms.Backend.nurse.dto.NursePatientResponseDto>> getAllPatients(@RequestParam(required = false) String nurseId) {
+        return ResponseEntity.ok(nursePatientService.getPatientsForNurse(nurseId));
+    }
+
+    @GetMapping("/outpatients-list")
+    public ResponseEntity<List<com.hms.Backend.nurse.dto.NursePatientResponseDto>> getOutpatients(@RequestParam(required = false) String nurseId) {
+        return ResponseEntity.ok(nursePatientService.getOutpatientsForNurse(nurseId));
     }
 
     // ======= DAILY NOTES ENDPOINTS (for Nurse portal) =======
@@ -121,8 +126,8 @@ public class NursePatientController {
     }
 
     @GetMapping("/dashboard/stats")
-    public ResponseEntity<Map<String, Object>> getGlobalDashboardStats() {
-        return ResponseEntity.ok(nurseDashboardService.getDashboardStats(null));
+    public ResponseEntity<Map<String, Object>> getGlobalDashboardStats(@RequestParam(required = false) String nurseId) {
+        return ResponseEntity.ok(nurseDashboardService.getDashboardStats(nurseId));
     }
 
     @GetMapping("/dashboard/appointments")

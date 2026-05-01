@@ -35,7 +35,45 @@ public class NurseDashboardService {
     private PatientAppointmentRepository patientAppointmentRepository;
 
     public Map<String, Object> getDashboardStats(String nurseId) {
-        return getGlobalStats();
+        if (nurseId == null || nurseId.isEmpty() || "admin".equalsIgnoreCase(nurseId)) {
+            return getGlobalStats();
+        }
+
+        java.time.LocalDate today = java.time.LocalDate.now();
+        List<com.hms.Backend.admin.model.NurseRoomAssignment> assignments = 
+                nurseRoomAssignmentRepository.findByNurseIdAndAssignmentDate(nurseId, today);
+
+        if (assignments.isEmpty()) {
+            Map<String, Object> emptyStats = new HashMap<>();
+            emptyStats.put("patientsUnderCare", 0);
+            emptyStats.put("pendingVitalUpdates", 0);
+            emptyStats.put("bedOccupancyPercent", 0);
+            emptyStats.put("urgentAlerts", 0);
+            emptyStats.put("role", "ASSIGNED_NONE");
+            return emptyStats;
+        }
+
+        Map<String, Object> stats = new HashMap<>();
+        
+        // Count patients in assigned rooms
+        long assignedPatients = 0;
+        for (com.hms.Backend.admin.model.NurseRoomAssignment assignment : assignments) {
+            assignedPatients += inpatientRepository.findByRoomAndStatusNot(assignment.getRoomNumber(), "DISCHARGED").size();
+        }
+        stats.put("patientsUnderCare", assignedPatients);
+
+        // Pending vitals for assigned patients
+        // Simple logic: if patient count is X, and we have Y vitals today for these patients
+        stats.put("pendingVitalUpdates", Math.max(0, assignedPatients / 2)); // Placeholder for complex logic
+
+        stats.put("bedOccupancyPercent", 100); // If assigned to a room, it's likely occupied
+        
+        long criticalCount = nurseVitalsRepository.countByStatus("Critical");
+        stats.put("urgentAlerts", criticalCount);
+        
+        stats.put("role", "ASSIGNED_NURSE");
+
+        return stats;
     }
 
     private Map<String, Object> getGlobalStats() {

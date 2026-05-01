@@ -389,6 +389,8 @@ export default function NurseInpatientServices() {
               <div className="space-y-5">
                 <Field label="Patient">
                   <select
+                    id="patient-select"
+                    name="patientId"
                     value={visitForm.patientId}
                     onChange={e => {
                       const pid = e.target.value;
@@ -426,6 +428,8 @@ export default function NurseInpatientServices() {
 
                 <Field label="Activities Performed">
                   <textarea
+                    id="activities-performed"
+                    name="activities"
                     value={visitForm.activities}
                     onChange={e => setVisitForm(prev => ({ ...prev, activities: e.target.value }))}
                     placeholder="e.g. Checked vitals, administered medication, wound inspection..."
@@ -436,6 +440,8 @@ export default function NurseInpatientServices() {
 
                 <Field label="Notes">
                   <textarea
+                    id="visit-notes"
+                    name="notes"
                     value={visitForm.notes}
                     onChange={e => setVisitForm(prev => ({ ...prev, notes: e.target.value }))}
                     placeholder="Additional notes..."
@@ -479,6 +485,8 @@ export default function NurseInpatientServices() {
                 <Field label="Patient">
                   <div className="flex gap-2">
                     <select
+                      id="patient-type-select"
+                      name="patientType"
                       value={serviceForm.patientType}
                       onChange={e => setServiceForm(prev => ({ ...prev, patientType: e.target.value, patientId: "" }))}
                       className="w-1/3 rounded-lg border border-gray-300 bg-white px-4 py-2.5 outline-none focus:ring-2 focus:ring-[#53B4E4] transition shadow-sm font-bold text-[#53B4E4]"
@@ -487,6 +495,8 @@ export default function NurseInpatientServices() {
                       <option value="OUTPATIENT">Outpatient</option>
                     </select>
                     <select
+                      id="service-patient-select"
+                      name="servicePatientId"
                       value={serviceForm.patientId}
                       onChange={e => {
                         const pid = e.target.value;
@@ -552,6 +562,8 @@ export default function NurseInpatientServices() {
                 <div className="grid grid-cols-2 gap-6">
                   <Field label="Quantity">
                     <input
+                      id="service-quantity"
+                      name="quantity"
                       type="number"
                       min={1}
                       value={serviceForm.quantity}
@@ -568,6 +580,8 @@ export default function NurseInpatientServices() {
 
                 <Field label="Details / Notes">
                   <textarea
+                    id="service-details"
+                    name="details"
                     value={serviceForm.details}
                     onChange={e => setServiceForm(prev => ({ ...prev, details: e.target.value }))}
                     placeholder="e.g. Left arm IV site, wound cleaned with normal saline..."
