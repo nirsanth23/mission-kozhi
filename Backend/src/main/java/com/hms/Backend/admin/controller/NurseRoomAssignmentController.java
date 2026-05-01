@@ -17,7 +17,10 @@ public class NurseRoomAssignmentController {
     private NurseRoomAssignmentRepository nurseRoomAssignmentRepository;
 
     @GetMapping
-    public List<NurseRoomAssignment> getAllAssignments() {
+    public List<NurseRoomAssignment> getAllAssignments(@RequestParam(required = false) String date) {
+        if (date != null && !date.isEmpty()) {
+            return nurseRoomAssignmentRepository.findActiveAssignmentsOnDate(LocalDate.parse(date));
+        }
         return nurseRoomAssignmentRepository.findAll();
     }
 
@@ -32,9 +35,9 @@ public class NurseRoomAssignmentController {
             return new java.util.ArrayList<>();
         }
         if (date != null && !date.isEmpty()) {
-            return nurseRoomAssignmentRepository.findByNurseIdAndAssignmentDate(nurseId, LocalDate.parse(date));
+            return nurseRoomAssignmentRepository.findByNurseIdOnDate(nurseId, LocalDate.parse(date));
         }
-        return nurseRoomAssignmentRepository.findByNurseIdAndStatusOrderByAssignmentDateDesc(nurseId, "Active");
+        return nurseRoomAssignmentRepository.findByNurseIdAndStatusOrderByStartDateDesc(nurseId, "Active");
     }
 
     @GetMapping("/nurse/")

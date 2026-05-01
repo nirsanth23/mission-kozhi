@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -20,6 +21,9 @@ public class NursePatientService {
     private InpatientRepository inpatientRepository;
     @Autowired
     private PatientRegistrationRepository patientRegistrationRepository;
+    @Autowired
+    private com.hms.Backend.admin.repository.BedRepository bedRepository;
+
     @Autowired
     private NurseVitalsRepository nurseVitalsRepository;
 
@@ -34,7 +38,7 @@ public class NursePatientService {
         } else {
             java.time.LocalDate today = java.time.LocalDate.now();
             List<com.hms.Backend.admin.model.NurseRoomAssignment> assignments = 
-                    nurseRoomAssignmentRepository.findByNurseIdAndAssignmentDate(nurseId, today);
+                    nurseRoomAssignmentRepository.findByNurseIdOnDate(nurseId, today);
             
             if (assignments.isEmpty()) {
                 return java.util.Collections.emptyList();
@@ -49,7 +53,26 @@ public class NursePatientService {
                     .collect(Collectors.toList());
         }
         
-        return mapToDtoList(inpatients);
+        List<NursePatientResponseDto> dtoList = mapToDtoList(inpatients);
+
+        if (nurseId != null && !"admin".equalsIgnoreCase(nurseId)) {
+            java.time.LocalDate today = java.time.LocalDate.now();
+            List<com.hms.Backend.admin.model.NurseRoomAssignment> assignments = 
+                    nurseRoomAssignmentRepository.findByNurseIdOnDate(nurseId, today);
+                    
+            Map<String, String> roomShiftMap = assignments.stream()
+                    .collect(Collectors.toMap(com.hms.Backend.admin.model.NurseRoomAssignment::getRoomNumber, 
+                                            a -> a.getShiftLabel() != null ? a.getShiftLabel() : "General Duty",
+                                            (s1, s2) -> s1));
+
+            dtoList.forEach(dto -> {
+                if (roomShiftMap.containsKey(dto.getBed())) {
+                    dto.setShiftLabel(roomShiftMap.get(dto.getBed()));
+                }
+            });
+        }
+
+        return dtoList;
     }
 
     @Autowired
@@ -140,6 +163,7 @@ public class NursePatientService {
             dto.setDiagnosis(inpatient.getDiagnosis());
             dto.setRoom(inpatient.getWard());
             dto.setBed(inpatient.getRoom());
+            dto.setShiftLabel("General Duty");
             
             // Default Status
             dto.setStatus("Stable"); 
@@ -189,7 +213,7 @@ public class NursePatientService {
         
         // Check Inpatient Assignments
         List<com.hms.Backend.admin.model.NurseRoomAssignment> assignments = 
-                nurseRoomAssignmentRepository.findByNurseIdAndAssignmentDate(nurseId, today);
+                nurseRoomAssignmentRepository.findByNurseIdOnDate(nurseId, today);
         
         for (com.hms.Backend.admin.model.NurseRoomAssignment assignment : assignments) {
             boolean isAssignedToRoom = inpatientRepository.findByRoomAndStatusNot(assignment.getRoomNumber(), "DISCHARGED").stream()
@@ -213,6 +237,28 @@ public class NursePatientService {
         }
 
         return false;
+    }
+
+    public List<com.hms.Backend.admin.model.Bed> getBedsForNurse(String nurseId) {
+        if (nurseId == null || nurseId.isEmpty() || "admin".equalsIgnoreCase(nurseId)) {
+            return bedRepository.findAll();
+        }
+
+        java.time.LocalDate today = java.time.LocalDate.now();
+        List<com.hms.Backend.admin.model.NurseRoomAssignment> assignments = 
+                nurseRoomAssignmentRepository.findByNurseIdOnDate(nurseId, today);
+
+        if (assignments.isEmpty()) {
+            return new java.util.ArrayList<>();
+        }
+
+        List<String> assignedRooms = assignments.stream()
+                .map(com.hms.Backend.admin.model.NurseRoomAssignment::getRoomNumber)
+                .collect(Collectors.toList());
+
+        return bedRepository.findAll().stream()
+                .filter(bed -> assignedRooms.contains(String.valueOf(bed.getBedNumber())))
+                .collect(Collectors.toList());
     }
 
     public NurseVitals saveVitals(NurseVitals vitals) {

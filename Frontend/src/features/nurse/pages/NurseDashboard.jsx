@@ -59,6 +59,15 @@ export default function NurseDashboard() {
 
       const statsRes = await axios.get(`${API_BASE_URL}/api/nurse/dashboard/stats?nurseId=${nurseId}`, { headers });
       setStats(statsRes.data);
+      if (statsRes.data.recentAlerts) {
+        setAlerts(statsRes.data.recentAlerts.map(a => ({
+          id: a.id,
+          type: a.type || "Info",
+          patient: a.patientName || "System",
+          message: a.message,
+          time: new Date(a.createdAt).toLocaleTimeString()
+        })));
+      }
 
       const today = new Date().toISOString().split('T')[0];
       const deploymentRes = await axios.get(`${API_BASE_URL}/api/admin/nurse-room-assignments/nurse/${nurseId}?date=${today}`, { headers });
@@ -98,14 +107,14 @@ export default function NurseDashboard() {
         <StatCard 
           icon={<Users className="text-blue-600" />} 
           label="Patients in Ward" 
-          value={stats.patientsUnderCare} 
+          value={stats.patientsUnderCare || 0} 
           color="bg-blue-50"
           link="/nurse/inpatient-services"
         />
         <StatCard 
           icon={<CheckCircle2 className="text-green-600" />} 
           label="My Assigned Patients" 
-          value={Math.ceil(stats.patientsUnderCare / 2)} 
+          value={stats.myAssignedPatients || 0} 
           color="bg-green-50"
           link="/nurse/inpatient-services"
         />

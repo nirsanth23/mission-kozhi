@@ -30,8 +30,11 @@ public class NurseRoomAssignment {
     @Column(name = "ward_unit", nullable = false)
     private String wardUnit; // Ward name
 
-    @Column(name = "assignment_date", nullable = false)
-    private LocalDate assignmentDate;
+    @Column(name = "start_date", nullable = true)
+    private LocalDate startDate;
+
+    @Column(name = "end_date")
+    private LocalDate endDate; // Nullable if discharge date is unknown
 
     @Column(name = "shift_id")
     private Long shiftId; // FK to AdminDutyScheduleShift
@@ -60,10 +63,16 @@ public class NurseRoomAssignment {
     @Column(name = "created_by", length = 80)
     private String createdBy; // Admin who created this assignment
 
+    @Column(name = "assignment_date", nullable = false)
+    private LocalDate assignmentDate;
+
     @PrePersist
     public void prePersist() {
         this.createdAt = LocalDateTime.now();
         this.updatedAt = LocalDateTime.now();
+        if (this.assignmentDate == null) {
+            this.assignmentDate = this.startDate;
+        }
     }
 
     @PreUpdate

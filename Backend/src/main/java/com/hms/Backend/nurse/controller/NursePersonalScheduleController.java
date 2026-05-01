@@ -27,7 +27,7 @@ public class NursePersonalScheduleController {
         LocalDate today = LocalDate.now();
         Map<String, Object> schedule = new HashMap<>();
         
-        List<NurseRoomAssignment> inpatient = nurseRoomAssignmentRepository.findByNurseIdAndAssignmentDate(nurseId, today);
+        List<NurseRoomAssignment> inpatient = nurseRoomAssignmentRepository.findByNurseIdOnDate(nurseId, today);
         List<OutpatientRoomAssignment> outpatient = outpatientRoomAssignmentRepository.findByNurseIdAndAssignmentDate(nurseId, today);
         
         schedule.put("inpatient", inpatient);
@@ -43,7 +43,7 @@ public class NursePersonalScheduleController {
         LocalDate today = LocalDate.now();
         Map<String, Object> schedule = new HashMap<>();
         
-        schedule.put("inpatient", nurseRoomAssignmentRepository.findByNurseIdAndAssignmentDateBefore(nurseId, today));
+        schedule.put("inpatient", nurseRoomAssignmentRepository.findByNurseIdAndEndDateBefore(nurseId, today));
         schedule.put("outpatient", outpatientRoomAssignmentRepository.findByNurseIdAndAssignmentDateBefore(nurseId, today));
         
         return schedule;
@@ -54,7 +54,7 @@ public class NursePersonalScheduleController {
         LocalDate today = LocalDate.now();
         Map<String, Object> schedule = new HashMap<>();
         
-        schedule.put("inpatient", nurseRoomAssignmentRepository.findByNurseIdAndAssignmentDateAfter(nurseId, today));
+        schedule.put("inpatient", nurseRoomAssignmentRepository.findByNurseIdAndStartDateAfter(nurseId, today));
         schedule.put("outpatient", outpatientRoomAssignmentRepository.findByNurseIdAndAssignmentDateAfter(nurseId, today));
         
         return schedule;

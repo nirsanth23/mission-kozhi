@@ -73,8 +73,8 @@ public class NursePatientController {
     // ======= BED ENDPOINTS (for Nurse portal) =======
 
     @GetMapping("/beds")
-    public ResponseEntity<List<Bed>> getAllBeds() {
-        return ResponseEntity.ok(bedRepository.findAll());
+    public ResponseEntity<List<Bed>> getAllBeds(@RequestParam(required = false) String nurseId) {
+        return ResponseEntity.ok(nursePatientService.getBedsForNurse(nurseId));
     }
 
     @PutMapping("/beds/{id}/status")

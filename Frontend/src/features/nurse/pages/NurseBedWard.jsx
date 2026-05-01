@@ -32,7 +32,8 @@ export default function NurseBedWard() {
       const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
       const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
 
-      const response = await axios.get(`${API_BASE_URL}/api/nurse/beds`, { headers });
+      const nurseId = session?.username || '';
+      const response = await axios.get(`${API_BASE_URL}/api/nurse/beds?nurseId=${nurseId}`, { headers });
       const mappedBeds = response.data.map(b => ({
         id: b.id,
         bedId: `${b.wardUnit}-${b.bedNumber}`,

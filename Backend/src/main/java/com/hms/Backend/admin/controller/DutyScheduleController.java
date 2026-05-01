@@ -57,20 +57,29 @@ public class DutyScheduleController {
     }
 
     @GetMapping("/nurses")
-    public ResponseEntity<?> getAvailableNursesByDate(@RequestParam String date) {
+    public ResponseEntity<?> getAvailableNursesByDate(
+            @RequestParam(required = false) String date,
+            @RequestParam(required = false) String mainCategory) {
         try {
-            LocalDate dutyDate = LocalDate.parse(date);
-            List<AdminDutyScheduleWeek> weeks = weekRepository.findAll(); // Simple approach for now
-            
+            // Build a set of nurse IDs that are scheduled for the given date (if provided)
             java.util.Set<String> scheduledNurseIds = new java.util.HashSet<>();
             
-            for (AdminDutyScheduleWeek week : weeks) {
-                if (!dutyDate.isBefore(week.getWeekStartDate()) && !dutyDate.isAfter(week.getWeekEndDate())) {
-                    for (AdminDutyScheduleUnit unit : week.getUnits()) {
-                        for (com.hms.Backend.admin.model.AdminDutyScheduleShift shift : unit.getShifts()) {
-                            for (AdminDutyShiftAssignment assignment : shift.getAssignments()) {
-                                if (assignment.getDutyDate().equals(dutyDate)) {
-                                    scheduledNurseIds.add(assignment.getStaffId());
+            if (date != null && !date.isEmpty()) {
+                LocalDate dutyDate = LocalDate.parse(date);
+                List<AdminDutyScheduleWeek> weeks = weekRepository.findAll();
+                
+                for (AdminDutyScheduleWeek week : weeks) {
+                    if (!"Nurses".equalsIgnoreCase(week.getStaffType())) continue;
+                    if (mainCategory != null && !mainCategory.isEmpty()) {
+                        if (!mainCategory.equalsIgnoreCase(week.getMainCategory())) continue;
+                    }
+                    if (!dutyDate.isBefore(week.getWeekStartDate()) && !dutyDate.isAfter(week.getWeekEndDate())) {
+                        for (AdminDutyScheduleUnit unit : week.getUnits()) {
+                            for (com.hms.Backend.admin.model.AdminDutyScheduleShift shift : unit.getShifts()) {
+                                for (AdminDutyShiftAssignment assignment : shift.getAssignments()) {
+                                    if (assignment.getDutyDate().equals(dutyDate)) {
+                                        scheduledNurseIds.add(assignment.getStaffId());
+                                    }
                                 }
                             }
                         }
@@ -78,20 +87,24 @@ public class DutyScheduleController {
                 }
             }
             
-            List<Map<String, String>> nurseDetails = new ArrayList<>();
-            for (String nurseId : scheduledNurseIds) {
-                Optional<com.hms.Backend.admin.model.Nurse> nurseOpt = nurseRepository.findByNurseId(nurseId);
-                if (nurseOpt.isPresent()) {
-                    Map<String, String> map = new HashMap<>();
-                    map.put("nurseId", nurseId);
-                    map.put("name", nurseOpt.get().getName());
-                    nurseDetails.add(map);
-                }
+            // Return ALL registered nurses, with a 'scheduled' flag
+            List<com.hms.Backend.admin.model.Nurse> allNurses = nurseRepository.findAll();
+            List<Map<String, Object>> nurseDetails = new ArrayList<>();
+            
+            for (com.hms.Backend.admin.model.Nurse nurse : allNurses) {
+                Map<String, Object> map = new HashMap<>();
+                map.put("nurseId", nurse.getNurseId());
+                map.put("name", nurse.getName());
+                map.put("status", nurse.getStatus());
+                map.put("scheduled", scheduledNurseIds.contains(nurse.getNurseId()));
+                nurseDetails.add(map);
             }
             
+            System.out.println("Returning " + nurseDetails.size() + " nurses (" + scheduledNurseIds.size() + " scheduled for date).");
             return ResponseEntity.ok(nurseDetails);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Invalid date or data error"));
+            e.printStackTrace();
+            return ResponseEntity.badRequest().body(Map.of("message", "Invalid date or data error: " + e.getMessage()));
         }
     }
 

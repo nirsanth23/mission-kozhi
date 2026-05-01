@@ -26,6 +26,8 @@ public interface DoctorLabRequestItemRepository extends JpaRepository<DoctorLabR
 
     long countByAssignedToAndStatus(String assignedTo, String status);
 
+    long countByStatus(String status);
+
     @Query("SELECT i FROM DoctorLabRequestItem i WHERE i.assignedTo = :username AND i.status <> 'COMPLETED'")
     List<DoctorLabRequestItem> findActiveTestsForTechnician(@Param("username") String username);
 
