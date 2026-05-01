@@ -180,6 +180,41 @@ public class NursePatientService {
         }).collect(Collectors.toList());
     }
 
+    public boolean hasAccessToPatient(String nurseId, String patientId) {
+        if (nurseId == null || nurseId.isEmpty() || "admin".equalsIgnoreCase(nurseId)) {
+            return true; // Admin or Global access
+        }
+
+        java.time.LocalDate today = java.time.LocalDate.now();
+        
+        // Check Inpatient Assignments
+        List<com.hms.Backend.admin.model.NurseRoomAssignment> assignments = 
+                nurseRoomAssignmentRepository.findByNurseIdAndAssignmentDate(nurseId, today);
+        
+        for (com.hms.Backend.admin.model.NurseRoomAssignment assignment : assignments) {
+            boolean isAssignedToRoom = inpatientRepository.findByRoomAndStatusNot(assignment.getRoomNumber(), "DISCHARGED").stream()
+                    .anyMatch(i -> patientId.equals(i.getPatientId()));
+            if (isAssignedToRoom) return true;
+        }
+
+        // Check Outpatient Assignments
+        List<com.hms.Backend.admin.model.OutpatientRoomAssignment> opdAssignments = 
+                outpatientRoomAssignmentRepository.findByNurseIdAndAssignmentDate(nurseId, today);
+        
+        if (!opdAssignments.isEmpty()) {
+            List<String> assignedDoctorIds = opdAssignments.stream()
+                    .map(com.hms.Backend.admin.model.OutpatientRoomAssignment::getDoctorId)
+                    .collect(Collectors.toList());
+            
+            boolean hasAppointment = patientAppointmentRepository.findByDoctorDoctorIdInAndAppointmentDate(assignedDoctorIds, today.toString()).stream()
+                    .anyMatch(a -> a.getPatient() != null && patientId.equals(a.getPatient().getPatientId()));
+            
+            if (hasAppointment) return true;
+        }
+
+        return false;
+    }
+
     public NurseVitals saveVitals(NurseVitals vitals) {
         return nurseVitalsRepository.save(vitals);
     }

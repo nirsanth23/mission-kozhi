@@ -21,10 +21,6 @@ import { getAllBeds, getAllWards, createWard, createBed, updateBed, deleteBed } 
 
 const roomCategories = [
   { id: "Inpatient", name: "Inpatient Room", icon: <BedIcon size={16} /> },
-  { id: "OPD", name: "OPD Unit", icon: <Layout size={16} /> },
-  { id: "Dressing", name: "Dressing Room", icon: <Thermometer size={16} /> },
-  { id: "Injection", name: "Injection Room", icon: <Droplet size={16} /> },
-  { id: "Consultant", name: "Consultant Room", icon: <Stethoscope size={16} /> },
 ];
 
 const AdminWard = () => {
@@ -118,6 +114,10 @@ const AdminWard = () => {
 
   const handleAssignNurse = async (e) => {
     e.preventDefault();
+    if (!assignForm.nurseId) {
+      alert("Please select a nurse first!");
+      return;
+    }
     try {
       const payload = {
         nurseId: assignForm.nurseId,
@@ -132,9 +132,11 @@ const AdminWard = () => {
       await axios.post(`${API_BASE_URL}/api/admin/nurse-room-assignments`, payload, { headers });
       alert("Nurse assigned successfully!");
       setShowAssignModal(null);
+      setAssignForm({ nurseId: "", doctorId: "", workType: "General Care" }); // Reset form
       fetchInitialData();
     } catch (error) {
-      alert("Failed to assign nurse");
+      console.error("Assignment error:", error);
+      alert("Failed to assign nurse. Please try again.");
     }
   };
 
@@ -226,17 +228,29 @@ const AdminWard = () => {
                     <span className="text-[11px] font-bold text-gray-400 uppercase">Assigned Nurse</span>
                     <button 
                       onClick={() => setShowAssignModal(room)}
-                      className="text-[11px] font-bold text-blue-600 hover:underline"
+                      className={`text-[11px] font-bold hover:underline ${
+                        room.status === 'Occupied' && !room.assignedNurseId ? 'text-red-600 animate-pulse' : 'text-blue-600'
+                      }`}
                     >
-                      {room.assignedNurseId ? 'Change' : 'Assign Now'}
+                      {room.status === 'Occupied' && !room.assignedNurseId ? 'ASSIGN REQUIRED' : (room.assignedNurseId ? 'Change' : 'Assign Now')}
                     </button>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 bg-gray-50 rounded-full flex items-center justify-center border border-gray-100">
-                      <User size={14} className="text-gray-400" />
+                  <div className={`flex items-center gap-3 p-3 rounded-2xl border transition-all ${
+                    room.status === 'Occupied' && !room.assignedNurseId 
+                      ? 'bg-red-50 border-red-100 shadow-sm shadow-red-50' 
+                      : 'bg-gray-50 border-gray-100'
+                  }`}>
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center border ${
+                      room.status === 'Occupied' && !room.assignedNurseId ? 'bg-red-100 border-red-200' : 'bg-white border-gray-100'
+                    }`}>
+                      <User size={14} className={room.status === 'Occupied' && !room.assignedNurseId ? 'text-red-600' : 'text-gray-400'} />
                     </div>
                     <div>
-                      <p className="text-xs font-bold text-gray-700">{room.assignedNurseName || 'Unassigned'}</p>
+                      <p className={`text-xs font-bold ${
+                        room.status === 'Occupied' && !room.assignedNurseId ? 'text-red-700' : 'text-gray-700'
+                      }`}>
+                        {room.assignedNurseName || (room.status === 'Occupied' ? 'ADMITTED - NO NURSE!' : 'Unassigned')}
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -339,19 +353,12 @@ const AdminWard = () => {
               </div>
               <div>
                 <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Room Category</label>
-                <div className="grid grid-cols-2 gap-3">
-                  {roomCategories.map(cat => (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setNewBedForm({...newBedForm, roomCategory: cat.id})}
-                      className={`flex items-center gap-3 p-4 rounded-2xl border-2 transition-all text-sm font-bold ${
-                        newBedForm.roomCategory === cat.id ? 'border-blue-500 bg-blue-50 text-blue-600' : 'border-gray-100 hover:border-gray-200'
-                      }`}
-                    >
-                      {cat.icon} {cat.name}
-                    </button>
-                  ))}
+                <div className="p-4 bg-blue-50 border-2 border-blue-100 rounded-2xl flex items-center gap-3">
+                  <BedIcon className="text-blue-600" size={20} />
+                  <div>
+                    <p className="text-sm font-bold text-blue-700">Inpatient Room</p>
+                    <p className="text-[10px] text-blue-500 font-bold uppercase">Dedicated for Hospitalized Patients</p>
+                  </div>
                 </div>
               </div>
               <div className="flex gap-4 pt-4">
@@ -419,7 +426,17 @@ const AdminWard = () => {
 
               <div className="flex gap-4 pt-4">
                 <button type="button" onClick={() => setShowAssignModal(null)} className="flex-1 py-4 font-bold text-gray-400">Close</button>
-                <button type="submit" className="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-bold shadow-lg shadow-blue-100">Deploy Staff</button>
+                <button 
+                  type="submit" 
+                  disabled={!assignForm.nurseId}
+                  className={`flex-1 py-4 rounded-2xl font-bold shadow-lg transition-all ${
+                    !assignForm.nurseId 
+                      ? 'bg-gray-100 text-gray-400 cursor-not-allowed' 
+                      : 'bg-blue-600 text-white shadow-blue-100 hover:bg-blue-700'
+                  }`}
+                >
+                  Deploy Staff
+                </button>
               </div>
             </form>
           </div>

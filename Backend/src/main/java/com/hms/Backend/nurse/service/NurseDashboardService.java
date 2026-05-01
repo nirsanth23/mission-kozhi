@@ -43,35 +43,47 @@ public class NurseDashboardService {
         List<com.hms.Backend.admin.model.NurseRoomAssignment> assignments = 
                 nurseRoomAssignmentRepository.findByNurseIdAndAssignmentDate(nurseId, today);
 
-        if (assignments.isEmpty()) {
+        List<com.hms.Backend.admin.model.OutpatientRoomAssignment> opdAssignments = 
+                outpatientRoomAssignmentRepository.findByNurseIdAndAssignmentDate(nurseId, today);
+
+        if (assignments.isEmpty() && opdAssignments.isEmpty()) {
             Map<String, Object> emptyStats = new HashMap<>();
             emptyStats.put("patientsUnderCare", 0);
             emptyStats.put("pendingVitalUpdates", 0);
             emptyStats.put("bedOccupancyPercent", 0);
             emptyStats.put("urgentAlerts", 0);
-            emptyStats.put("role", "ASSIGNED_NONE");
+            emptyStats.put("role", "IDLE_NURSE");
+            emptyStats.put("dutyStatus", "No duty assigned for today");
             return emptyStats;
         }
 
         Map<String, Object> stats = new HashMap<>();
         
-        // Count patients in assigned rooms
+        // Inpatient Logic
         long assignedPatients = 0;
-        for (com.hms.Backend.admin.model.NurseRoomAssignment assignment : assignments) {
-            assignedPatients += inpatientRepository.findByRoomAndStatusNot(assignment.getRoomNumber(), "DISCHARGED").size();
+        StringBuilder dutyDetails = new StringBuilder();
+        
+        if (!assignments.isEmpty()) {
+            for (com.hms.Backend.admin.model.NurseRoomAssignment assignment : assignments) {
+                assignedPatients += inpatientRepository.findByRoomAndStatusNot(assignment.getRoomNumber(), "DISCHARGED").size();
+                dutyDetails.append(assignment.getWardUnit()).append(" (").append(assignment.getShiftLabel()).append("), ");
+            }
         }
+        
+        // Outpatient Logic
+        if (!opdAssignments.isEmpty()) {
+            dutyDetails.append("OPD Units, ");
+            // We could add appointment counts here if needed
+        }
+
         stats.put("patientsUnderCare", assignedPatients);
-
-        // Pending vitals for assigned patients
-        // Simple logic: if patient count is X, and we have Y vitals today for these patients
-        stats.put("pendingVitalUpdates", Math.max(0, assignedPatients / 2)); // Placeholder for complex logic
-
-        stats.put("bedOccupancyPercent", 100); // If assigned to a room, it's likely occupied
-        
-        long criticalCount = nurseVitalsRepository.countByStatus("Critical");
-        stats.put("urgentAlerts", criticalCount);
-        
+        stats.put("pendingVitalUpdates", Math.max(0, assignedPatients / 2)); 
+        stats.put("bedOccupancyPercent", assignments.isEmpty() ? 0 : 100);
+        stats.put("urgentAlerts", nurseVitalsRepository.countByStatus("Critical"));
         stats.put("role", "ASSIGNED_NURSE");
+        stats.put("dutyStatus", dutyDetails.length() > 2 ? dutyDetails.substring(0, dutyDetails.length() - 2) : "Assigned");
+        stats.put("assignments", assignments);
+        stats.put("opdAssignments", opdAssignments);
 
         return stats;
     }

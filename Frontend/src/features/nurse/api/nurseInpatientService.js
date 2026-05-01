@@ -55,7 +55,9 @@ export const nurseInpatientService = {
   // ─── VISITS ───
   getVisitsByPatient: async (patientId) => {
     try {
-      const response = await axios.get(`${API_BASE_URL}/api/nurse/inpatient/visits/patient/${patientId}`, { headers: getHeaders() });
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const nurseId = session?.username || '';
+      const response = await axios.get(`${API_BASE_URL}/api/nurse/inpatient/visits/patient/${patientId}?nurseId=${nurseId}`, { headers: getHeaders() });
       return response.data;
     } catch (error) {
       console.error('Error fetching visits:', error);

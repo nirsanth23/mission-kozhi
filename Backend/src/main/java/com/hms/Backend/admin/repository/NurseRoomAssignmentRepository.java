@@ -14,6 +14,8 @@ import java.util.Optional;
 public interface NurseRoomAssignmentRepository extends JpaRepository<NurseRoomAssignment, Long> {
 
     List<NurseRoomAssignment> findByNurseIdAndAssignmentDate(String nurseId, LocalDate assignmentDate);
+    List<NurseRoomAssignment> findByNurseIdAndAssignmentDateBefore(String nurseId, LocalDate date);
+    List<NurseRoomAssignment> findByNurseIdAndAssignmentDateAfter(String nurseId, LocalDate date);
 
     List<NurseRoomAssignment> findByAssignmentDateAndStatus(LocalDate assignmentDate, String status);
 

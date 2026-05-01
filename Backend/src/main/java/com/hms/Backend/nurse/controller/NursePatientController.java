@@ -136,7 +136,12 @@ public class NursePatientController {
     }
 
     @GetMapping("/vitals/patient/{patientId}")
-    public ResponseEntity<List<NurseVitals>> getVitalsByPatient(@PathVariable String patientId) {
+    public ResponseEntity<List<NurseVitals>> getVitalsByPatient(
+            @PathVariable String patientId,
+            @RequestParam(required = false) String nurseId) {
+        if (!nursePatientService.hasAccessToPatient(nurseId, patientId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         return ResponseEntity.ok(nurseVitalsRepository.findByPatientIdOrderByRecordedAtDesc(patientId));
     }
 
@@ -146,7 +151,12 @@ public class NursePatientController {
     }
 
     @GetMapping("/notes/patient/{patientId}")
-    public ResponseEntity<List<NurseDailyNote>> getNotesByPatient(@PathVariable String patientId) {
+    public ResponseEntity<List<NurseDailyNote>> getNotesByPatient(
+            @PathVariable String patientId,
+            @RequestParam(required = false) String nurseId) {
+        if (!nursePatientService.hasAccessToPatient(nurseId, patientId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         return ResponseEntity.ok(nurseDailyNoteRepository.findByPatientIdOrderByCreatedAtDesc(patientId));
     }
 
