@@ -48,4 +48,12 @@ public class GeneralFeeController {
         service.updateStatusByPatientAndDate(patientId, date, status);
         return ResponseEntity.ok().build();
     }
+
+    @DeleteMapping("/by-patient/{patientId}/{date}")
+    public ResponseEntity<?> deleteByPatientAndDate(
+            @PathVariable String patientId,
+            @PathVariable String date) {
+        service.deleteByPatientIdAndDate(patientId, date);
+        return ResponseEntity.ok().build();
+    }
 }

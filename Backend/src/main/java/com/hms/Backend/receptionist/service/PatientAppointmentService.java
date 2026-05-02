@@ -77,6 +77,9 @@ public class PatientAppointmentService {
     public PatientAppointment updateArrivedStatus(Long id, Boolean arrived) {
         return appointmentRepository.findById(id).map(appointment -> {
             appointment.setArrived(arrived);
+            if (Boolean.TRUE.equals(arrived)) {
+                appointment.setBookingType("Walk-in");
+            }
             return appointmentRepository.save(appointment);
         }).orElseThrow(() -> new RuntimeException("Appointment not found with id " + id));
     }

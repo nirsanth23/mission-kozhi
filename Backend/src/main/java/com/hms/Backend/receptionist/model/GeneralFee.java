@@ -19,6 +19,7 @@ public class GeneralFee {
     private String date;
     private BigDecimal totalAmount;
     private String status;
+    private String paidDate; // YYYY-MM-DD — set when status changes to Paid
     private Integer appointmentNo;
     private String time;
 
@@ -108,5 +109,13 @@ public class GeneralFee {
 
     public void setTime(String time) {
         this.time = time;
+    }
+
+    public String getPaidDate() {
+        return paidDate;
+    }
+
+    public void setPaidDate(String paidDate) {
+        this.paidDate = paidDate;
     }
 }

@@ -37,6 +37,12 @@ public class GeneralFeeService {
             fee.setDate(feeDetails.getDate());
             fee.setTotalAmount(feeDetails.getTotalAmount());
             fee.setStatus(feeDetails.getStatus());
+            // Track when payment was collected
+            if ("Paid".equalsIgnoreCase(feeDetails.getStatus())) {
+                fee.setPaidDate(java.time.LocalDate.now().toString());
+            } else {
+                fee.setPaidDate(null);
+            }
             return repository.save(fee);
         }).orElseThrow(() -> new RuntimeException("GeneralFee not found with id: " + id));
     }
@@ -51,7 +57,18 @@ public class GeneralFeeService {
         List<GeneralFee> fees = repository.findByPatientIdAndDate(patientId, date);
         for (GeneralFee fee : fees) {
             fee.setStatus(cleanStatus);
+            if ("Paid".equalsIgnoreCase(cleanStatus)) {
+                fee.setPaidDate(java.time.LocalDate.now().toString());
+            } else {
+                fee.setPaidDate(null);
+            }
             repository.save(fee);
         }
+    }
+
+    @Transactional
+    public void deleteByPatientIdAndDate(String patientId, String date) {
+        List<GeneralFee> fees = repository.findByPatientIdAndDate(patientId, date);
+        repository.deleteAll(fees);
     }
 }

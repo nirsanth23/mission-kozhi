@@ -83,4 +83,19 @@ public class InpatientController {
                 .map(ip -> ResponseEntity.ok(nurseInpatientBillingService.getBillingBreakdown(ip.getPatientId())))
                 .orElse(ResponseEntity.notFound().build());
     }
+
+    @PatchMapping("/{id}/payment")
+    public ResponseEntity<Inpatient> updatePaymentStatus(
+            @PathVariable Long id, @RequestBody Map<String, Object> body) {
+        try {
+            String paymentStatus = (String) body.get("paymentStatus");
+            java.math.BigDecimal totalAmount = body.get("totalAmount") != null
+                    ? new java.math.BigDecimal(body.get("totalAmount").toString())
+                    : null;
+            Inpatient updated = inpatientService.updatePaymentStatus(id, paymentStatus, totalAmount);
+            return ResponseEntity.ok(updated);
+        } catch (RuntimeException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
 }

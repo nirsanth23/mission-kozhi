@@ -44,6 +44,7 @@ public class LabServicesService {
                 .type("NURSE")
                 .details(ns.getDetails())
                 .quantity(ns.getQuantity())
+                .paidDate(ns.getPaidDate())
                 .build()).collect(Collectors.toList()));
 
         // Map Lab Services
@@ -59,6 +60,7 @@ public class LabServicesService {
                 .type("LAB")
                 .doctorName(ls.getDoctorName())
                 .labCategory(ls.getLabCategory())
+                .paidDate(ls.getPaidDate())
                 .build()).collect(Collectors.toList()));
 
         // Sort by date descending
@@ -68,17 +70,28 @@ public class LabServicesService {
     }
 
     public void updatePayment(UpdatePaymentRequest request) {
+        String todayStr = java.time.LocalDate.now().toString();
         if ("NURSE".equals(request.getType())) {
             NurseExtraService nurseService = labServicesRepository.findById(request.getId())
                     .orElseThrow(() -> new RuntimeException("Nurse Service not found"));
             nurseService.setStatus(request.getStatus());
             nurseService.setTotalPrice(request.getAmount());
+            if ("Paid".equalsIgnoreCase(request.getStatus())) {
+                nurseService.setPaidDate(todayStr);
+            } else {
+                nurseService.setPaidDate(null);
+            }
             labServicesRepository.save(nurseService);
         } else if ("LAB".equals(request.getType())) {
             LabTestBilling labService = labTestBillingRepository.findById(request.getId())
                     .orElseThrow(() -> new RuntimeException("Lab Test Billing not found"));
             labService.setStatus(request.getStatus());
             labService.setAmount(request.getAmount());
+            if ("Paid".equalsIgnoreCase(request.getStatus())) {
+                labService.setPaidDate(todayStr);
+            } else {
+                labService.setPaidDate(null);
+            }
             labTestBillingRepository.save(labService);
         }
     }

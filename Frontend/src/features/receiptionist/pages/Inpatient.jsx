@@ -15,270 +15,8 @@ import {
 } from "lucide-react";
 import Swal from "sweetalert2";
 
-const ROWS = [
-  {
-    id: "HMS18",
-    name: "Nirsanth",
-    diagnosis: "Symptoms for Dengue",
-    ward: "02",
-    room: "11",
-    admissionDate: "2026-03-26",
-    dischargeDate: "2026-03-26",
-    roomFee: 5000,
-    doctorDetails: {
-      names: "Dr. Ravi Kumar, Dr. Priya Sharma",
-      fee: 2000
-    },
-    nursingDetails: {
-      names: "Nurse Anjali, Nurse Ramesh",
-      fee: 1200
-    },
-    labServices: {
-      tests: "Blood test, Urine test",
-      services: "Injection, Dressing",
-      fee: 2000
-    }
-  },
-  {
-    id: "HMS12",
-    name: "Harikeshan",
-    diagnosis: "Observation after surgery",
-    ward: "02",
-    room: "23",
-    admissionDate: "2026-03-26",
-    dischargeDate: "2026-03-26",
-    roomFee: 5500,
-    doctorDetails: {
-      names: "Dr. Arun Verma, Dr. Sonia Desai",
-      fee: 2500
-    },
-    nursingDetails: {
-      names: "Nurse Meena, Nurse Vikram",
-      fee: 1500
-    },
-    labServices: {
-      tests: "Blood test, X-Ray Scan",
-      services: "Injection/X-Ray Scan, Dressing",
-      fee: 2200
-    }
-  },
-  {
-    id: "HMS09",
-    name: "Krishnamoorthy",
-    diagnosis: "Wound care and dressing",
-    ward: "01",
-    room: "24",
-    admissionDate: "2026-03-26",
-    dischargeDate: "2026-03-26",
-    roomFee: 4500,
-    doctorDetails: {
-      names: "Dr. Suresh Reddy",
-      fee: 1500
-    },
-    nursingDetails: {
-      names: "Nurse Kavya",
-      fee: 1000
-    },
-    labServices: {
-      tests: "Urine test, Blood test",
-      services: "Dressing, Injection",
-      fee: 1800
-    }
-  },
-  {
-    id: "HMS08",
-    name: "Raveedramoorthy",
-    diagnosis: "Wound care and dressing",
-    ward: "04",
-    room: "16",
-    admissionDate: "2026-03-26",
-    dischargeDate: "2026-03-26",
-    roomFee: 6000,
-    doctorDetails: {
-      names: "Dr. Mohan Krishnan, Dr. Deepa Nair",
-      fee: 2000
-    },
-    nursingDetails: {
-      names: "Nurse Radha, Nurse Imran",
-      fee: 1500
-    },
-    labServices: {
-      tests: "Blood test, X-Ray Scan",
-      services: "Injection/X-Ray Scan, Dressing",
-      fee: 2100
-    }
-  },
-  {
-    id: "HMS02",
-    name: "Arulanantharasa",
-    diagnosis: "Symptoms for Dengue",
-    ward: "03",
-    room: "18",
-    admissionDate: "2026-03-26",
-    dischargeDate: "2026-03-26",
-    roomFee: 5000,
-    doctorDetails: {
-      names: "Dr. Ravi Kumar",
-      fee: 2000
-    },
-    nursingDetails: {
-      names: "Nurse Anjali, Nurse Deepika",
-      fee: 1300
-    },
-    labServices: {
-      tests: "Urine test, Blood test",
-      services: "Injection, Dressing",
-      fee: 1900
-    }
-  },
-  {
-    id: "HMS238",
-    name: "Nirukshith",
-    diagnosis: "Observation after surgery",
-    ward: "03",
-    room: "13",
-    admissionDate: "2026-03-26",
-    dischargeDate: "2026-03-26",
-    roomFee: 5500,
-    doctorDetails: {
-      names: "Dr. Sonia Desai, Dr. Arun Verma",
-      fee: 2500
-    },
-    nursingDetails: {
-      names: "Nurse Meena, Nurse Ramesh, Nurse Priya",
-      fee: 1800
-    },
-    labServices: {
-      tests: "Blood test, X-Ray Scan",
-      services: "Injection/X-Ray Scan, Injection",
-      fee: 2400
-    }
-  },
-  {
-    id: "HMS223",
-    name: "Janakan",
-    diagnosis: "Wound care and dressing",
-    ward: "02",
-    room: "09",
-    admissionDate: "2026-03-26",
-    dischargeDate: "2026-03-26",
-    roomFee: 4500,
-    doctorDetails: {
-      names: "Dr. Suresh Reddy",
-      fee: 1500
-    },
-    nursingDetails: {
-      names: "Nurse Kavya, Nurse Mohan",
-      fee: 1000
-    },
-    labServices: {
-      tests: "Urine test, Blood test",
-      services: "Dressing, Injection",
-      fee: 1700
-    }
-  },
-  {
-    id: "HMS167",
-    name: "Vibhushan",
-    diagnosis: "Wound care and dressing",
-    ward: "01",
-    room: "05",
-    admissionDate: "2026-03-26",
-    dischargeDate: "2026-03-26",
-    roomFee: 4500,
-    doctorDetails: {
-      names: "Dr. Mohan Krishnan",
-      fee: 1300
-    },
-    nursingDetails: {
-      names: "Nurse Radha",
-      fee: 900
-    },
-    labServices: {
-      tests: "Blood test, Urine test",
-      services: "Dressing, Injection",
-      fee: 1500
-    }
-  },
-  {
-    id: "HMS129",
-    name: "Sharanen",
-    diagnosis: "Symptoms for Dengue",
-    ward: "02",
-    room: "15",
-    admissionDate: "2026-03-26",
-    dischargeDate: "2026-03-26",
-    roomFee: 5000,
-    doctorDetails: {
-      names: "Dr. Ravi Kumar, Dr. Deepa Nair",
-      fee: 1800
-    },
-    nursingDetails: {
-      names: "Nurse Anjali",
-      fee: 1100
-    },
-    labServices: {
-      tests: "Blood test, X-Ray Scan",
-      services: "Injection, Injection/X-Ray Scan",
-      fee: 1800
-    }
-  },
-  {
-    id: "HMS48",
-    name: "Ganeshan",
-    diagnosis: "Observation after surgery",
-    ward: "02",
-    room: "02",
-    admissionDate: "2026-03-26",
-    dischargeDate: "2026-03-26",
-    roomFee: 5500,
-    doctorDetails: {
-      names: "Dr. Arun Verma",
-      fee: 2200
-    },
-    nursingDetails: {
-      names: "Nurse Vikram, Nurse Priya",
-      fee: 1400
-    },
-    labServices: {
-      tests: "Urine test, Blood test",
-      services: "Injection, Dressing",
-      fee: 2000
-    }
-  },
-];
-
-// Merge helper (allows multiple rows even with same patientId)
-function mergeRows(saved, defaults) {
-  const seen = new Set();
-  const merged = [];
-
-  const makeKey = (r) =>
-    r.uid ?? `${r.id}|${r.admissionDate}|${r.dischargeDate}|${r.ward}|${r.room}`;
-
-  // saved first (so newly added appear on top)
-  for (const r of [...saved, ...defaults]) {
-    const key = makeKey(r);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    merged.push(r);
-  }
-  return merged;
-}
-
 function getRowKey(row) {
   return row?.uid ?? `${row?.id}|${row?.admissionDate}|${row?.dischargeDate}|${row?.ward}|${row?.room}`;
-}
-
-function createInitialPaymentStatuses(rows, paidCount = 6) {
-  const shuffledRows = [...rows].sort(() => Math.random() - 0.5);
-  const nextStatuses = {};
-
-  shuffledRows.slice(0, Math.min(paidCount, shuffledRows.length)).forEach((row) => {
-    nextStatuses[getRowKey(row)] = "Paid";
-  });
-
-  return nextStatuses;
 }
 
 function splitCsvItemsWithFee(csvText, totalFee) {
@@ -348,9 +86,7 @@ export default function Inpatient() {
   const [showFilters, setShowFilters] = useState(false);
 
   const [selectedFeePatient, setSelectedFeePatient] = useState(null);
-  const [paymentStatusByPatient, setPaymentStatusByPatient] = useState(() =>
-    createInitialPaymentStatuses(ROWS, 6)
-  );
+  const [paymentStatusByPatient, setPaymentStatusByPatient] = useState({});
   const [editingRow, setEditingRow] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [wards, setWards] = useState([]);
@@ -548,27 +284,16 @@ export default function Inpatient() {
       if (!response.ok) throw new Error("Failed to fetch");
       const data = await response.json();
       
-      const mappedDBRows = data.map(dbRow => {
-        // Find match in static ROWS to preserve the fee properties
-        const match = ROWS.find(r => 
-          r.id === dbRow.patientId && 
-          r.ward === dbRow.ward && 
-          r.room === dbRow.room
-        );
-
-        return {
-          ...match, // Includes roomFee, doctorDetails, nursingDetails, labServices
-          ...dbRow,
-          uid: dbRow.id,
-          id: dbRow.patientId,
-          name: dbRow.patientName,
-        };
-      });
+      const mappedDBRows = data.map(dbRow => ({
+        ...dbRow,
+        uid: dbRow.id,
+        id: dbRow.patientId,
+        name: dbRow.patientName,
+      }));
       
       setRows(mappedDBRows);
     } catch (err) {
       console.error("Error fetching inpatients:", err);
-      // Fallback
       setRows([]);
     }
   };
@@ -890,7 +615,7 @@ export default function Inpatient() {
                       <button
                         onClick={() => setSelectedFeePatient(r)}
                         className={`${
-                          (paymentStatusByPatient[getRowKey(r)] || "Pending") === "Paid"
+                          (paymentStatusByPatient[getRowKey(r)] || r.paymentStatus || "Pending") === "Paid"
                             ? "text-[#53B4E4]"
                             : "text-gray-700"
                         } hover:opacity-80 cursor-pointer`}
@@ -1152,13 +877,34 @@ export default function Inpatient() {
                     Cancel
                   </button>
                   <select
-                    value={paymentStatusByPatient[getRowKey(selectedFeePatient)] || "Pending"}
-                    onChange={(e) => {
+                    value={paymentStatusByPatient[getRowKey(selectedFeePatient)] || selectedFeePatient.paymentStatus || "Pending"}
+                    onChange={async (e) => {
                       const patientKey = getRowKey(selectedFeePatient);
+                      const newStatus = e.target.value;
                       setPaymentStatusByPatient((prev) => ({
                         ...prev,
-                        [patientKey]: e.target.value,
+                        [patientKey]: newStatus,
                       }));
+
+                      // Compute total and persist to backend
+                      const total =
+                        roomChargeDetails.total +
+                        (selectedFeePatient.doctorDetails?.fee || 0) +
+                        nursingVisits.reduce((sum, v) => sum + (v.fee || 0), 0) +
+                        extraServices.reduce((sum, s) => sum + (s.totalPrice || 0), 0) +
+                        (selectedFeePatient.labServices?.fee || 0);
+
+                      if (selectedFeePatient.uid) {
+                        try {
+                          await fetch(`/api/inpatient/${selectedFeePatient.uid}/payment`, {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ paymentStatus: newStatus, totalAmount: total }),
+                          });
+                        } catch (err) {
+                          console.error("Failed to update inpatient payment status:", err);
+                        }
+                      }
                     }}
                     className="h-9 flex-1 rounded-lg border border-[#53B4E4] bg-[#53B4E4] px-4 text-center text-sm font-semibold text-white outline-none cursor-pointer"
                     style={{ textAlignLast: "center" }}

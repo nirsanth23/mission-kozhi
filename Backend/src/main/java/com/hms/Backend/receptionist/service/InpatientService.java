@@ -127,6 +127,19 @@ public class InpatientService {
         return inpatientRepository.save(existing);
     }
 
+    @Transactional
+    public Inpatient updatePaymentStatus(Long id, String paymentStatus, java.math.BigDecimal totalAmount) {
+        Inpatient existing = inpatientRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Inpatient not found with id: " + id));
+        if (paymentStatus != null) {
+            existing.setPaymentStatus(paymentStatus);
+        }
+        if (totalAmount != null) {
+            existing.setTotalAmount(totalAmount);
+        }
+        return inpatientRepository.save(existing);
+    }
+
     /**
      * Updates the status of a bed in a ward robustly.
      */
