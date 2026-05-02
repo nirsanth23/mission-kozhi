@@ -270,6 +270,15 @@ public class DutyScheduleController {
     }
 
     private void copyStructure(AdminDutyScheduleWeek source, AdminDutyScheduleWeek target) {
+        // Build a map of existing assignments from the target so we can preserve them
+        Map<String, List<AdminDutyShiftAssignment>> existingAssignments = new HashMap<>();
+        for (AdminDutyScheduleUnit existingUnit : target.getUnits()) {
+            for (AdminDutyScheduleShift existingShift : existingUnit.getShifts()) {
+                String key = existingUnit.getUnitName() + "::" + existingShift.getShiftLabel();
+                existingAssignments.put(key, new ArrayList<>(existingShift.getAssignments()));
+            }
+        }
+
         target.getUnits().clear();
         for (AdminDutyScheduleUnit sourceUnit : source.getUnits()) {
             AdminDutyScheduleUnit targetUnit = new AdminDutyScheduleUnit();
@@ -288,7 +297,19 @@ public class DutyScheduleController {
                 targetShift.setEndTime(sourceShift.getEndTime());
                 targetShift.setDisplayOrder(sourceShift.getDisplayOrder());
                 targetShift.setActiveDays(sourceShift.getActiveDays());
-                // We DON'T copy assignments
+                
+                // Restore any existing assignments for this unit+shift combination
+                String key = sourceUnit.getUnitName() + "::" + sourceShift.getShiftLabel();
+                List<AdminDutyShiftAssignment> restored = existingAssignments.get(key);
+                if (restored != null) {
+                    for (AdminDutyShiftAssignment a : restored) {
+                        AdminDutyShiftAssignment copy = new AdminDutyShiftAssignment();
+                        copy.setShift(targetShift);
+                        copy.setDutyDate(a.getDutyDate());
+                        copy.setStaffId(a.getStaffId());
+                        targetShift.getAssignments().add(copy);
+                    }
+                }
                 targetUnit.getShifts().add(targetShift);
             }
             target.getUnits().add(targetUnit);
@@ -754,16 +775,8 @@ public class DutyScheduleController {
     }
 
     private boolean isStructureInvalid(AdminDutyScheduleWeek week, String staffType, String mainCategory) {
-        if (week.getUnits().isEmpty()) return true;
-        
-        // For IPD Nurses and Lab Techs, we now enforce exactly 1 shift (the simplified view)
-        if (("Nurses".equalsIgnoreCase(staffType) && "Inpatient (IPD)".equalsIgnoreCase(mainCategory)) || 
-            "Lab Technicians".equalsIgnoreCase(staffType)) {
-            for (AdminDutyScheduleUnit unit : week.getUnits()) {
-                if (unit.getShifts().size() != 1) return true;
-            }
-        }
-        return false;
+        // Only flag as invalid if there are no units at all
+        return week.getUnits().isEmpty();
     }
 
     private boolean isIPDNurse(String staffType, String mainCategory) {

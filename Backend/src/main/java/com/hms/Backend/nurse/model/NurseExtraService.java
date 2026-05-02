@@ -47,6 +47,8 @@ public class NurseExtraService {
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    private String paidDate; // YYYY-MM-DD — set when status changes to Paid
+
     @PrePersist
     protected void onCreate() {
         if (createdAt == null) createdAt = LocalDateTime.now();
@@ -96,4 +98,7 @@ public class NurseExtraService {
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public String getPaidDate() { return paidDate; }
+    public void setPaidDate(String paidDate) { this.paidDate = paidDate; }
 }

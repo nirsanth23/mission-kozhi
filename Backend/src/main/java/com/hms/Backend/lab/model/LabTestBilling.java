@@ -51,4 +51,6 @@ public class LabTestBilling {
     private LocalDateTime billingDate;
 
     private Long requestId; // Reference to the original lab request item ID
+
+    private String paidDate; // YYYY-MM-DD — set when status changes to Paid
 }

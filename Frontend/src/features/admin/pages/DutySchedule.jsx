@@ -87,9 +87,11 @@ const toDateKey = (date) => {
 const getWeekStartKey = (offset = 0) => {
   const days = getWeekDays(offset);
   // For backwards compatibility and system consistency, 
-  // we still use the SUNDAY of that week as the key.
-  // In our new Monday-start list, Sunday is at index 6.
-  const sunday = days[6].fullDate;
+  // we use the Sunday that STARTS the week (the day before Monday).
+  // In our Monday-start list, Monday is at index 0.
+  const monday = days[0].fullDate;
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() - 1);
   return toDateKey(sunday);
 };
 
@@ -192,11 +194,8 @@ export default function DutySchedule() {
       if (typeof staff !== "object" || staff === null) return true;
       if (selectedStaff === "Lab Technicians") return staff.assignment === currentSectionTitle;
       if (selectedStaff === "Nurses") {
-        if (!currentSectionTitle || mainCategory !== "Inpatient (IPD)") return true;
-        
-        // Detailed filtering for IPD Wards
-        return staff.assignment === currentSectionTitle || 
-               (staff.assignment && staff.assignment.startsWith(currentSectionTitle));
+        // Show all nurses regardless of their current assignment as requested
+        return true;
       }
       return true;
     });
@@ -1733,11 +1732,8 @@ export default function DutySchedule() {
                     const currentSectionTitle = sections[addStaffModal.sectionIndex]?.title;
                     if (selectedStaff === "Lab Technicians") return staff.assignment === currentSectionTitle;
                     if (selectedStaff === "Nurses") {
-                      const currentSectionTitle = sections[addStaffModal.sectionIndex]?.title;
-                      if (!currentSectionTitle || mainCategory !== "Inpatient (IPD)") return true;
-                      
-                      return staff.assignment === currentSectionTitle || 
-                             (staff.assignment && staff.assignment.startsWith(currentSectionTitle));
+                      // Show all nurses regardless of their current assignment as requested
+                      return true;
                     }
                     return true;
                   })

@@ -238,10 +238,25 @@ export default function Appointments() {
                   time: updatedApp.appointmentTime ? updatedApp.appointmentTime.replace(":", ".") : "",
                   status: updatedApp.status,
                   bookingVia: updatedApp.bookingType,
+                  arrived: editForm.bookingVia === "Walk-in" ? true : r.arrived,
                 }
               : r
           )
         );
+
+        // Sync General Fee status based on bookingVia
+        const newStatus = editForm.bookingVia === "Walk-in" ? "Paid" : "Pending";
+        try {
+          const normalizedId = normalizePatientId(editingRow.id);
+          await fetch(`/api/generalfee/status/${normalizedId}/${editForm.date}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(newStatus),
+          });
+        } catch (e) {
+          console.error("Failed to sync general fee status:", e);
+        }
+
         setEditingRow(null);
       } else {
         alert("Failed to update appointment in database.");
@@ -285,7 +300,11 @@ export default function Appointments() {
           r.date === row.date &&
           r.time === row.time
         ) {
-          return { ...r, arrived: newArrivedStatus };
+          return { 
+            ...r, 
+            arrived: newArrivedStatus,
+            bookingVia: newArrivedStatus ? "Walk-in" : r.bookingVia 
+          };
         }
         return r;
       })
@@ -334,6 +353,16 @@ export default function Appointments() {
           });
           
           if (res.ok) {
+            // Also delete the corresponding General Fee entry
+            try {
+              const normalizedId = normalizePatientId(row.id);
+              await fetch(`/api/generalfee/by-patient/${normalizedId}/${row.date}`, {
+                method: "DELETE",
+              });
+            } catch (e) {
+              console.error("Failed to delete general fee:", e);
+            }
+
             Swal.fire({
               title: "Deleted!",
               text: "Appointment has been removed.",
@@ -745,12 +774,12 @@ export default function Appointments() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 ml-1">Date</label>
+                <label className="block text-[11px] font-bold text-gray-800 uppercase tracking-wider mb-1.5 ml-1">Date *</label>
                 <input
-                  value={editingRow.date}
-                  disabled
-                  readOnly
-                  className="w-full h-11 rounded-xl border border-gray-200 bg-gray-50 px-4 text-sm text-gray-500 cursor-not-allowed font-semibold"
+                  type="date"
+                  value={editForm.date}
+                  onChange={(e) => handleEditChange("date", e.target.value)}
+                  className="w-full h-11 rounded-xl border border-gray-200 bg-white px-4 text-sm focus:border-[#53B4E4] focus:ring-2 focus:ring-[#53B4E4]/10 transition outline-none font-semibold text-gray-700"
                 />
               </div>
 
