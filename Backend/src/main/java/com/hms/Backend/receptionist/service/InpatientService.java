@@ -60,6 +60,7 @@ public class InpatientService {
 
         existing.setPatientId(inpatientDetails.getPatientId());
         existing.setPatientName(inpatientDetails.getPatientName());
+        existing.setDoctorName(inpatientDetails.getDoctorName());
         existing.setDiagnosis(inpatientDetails.getDiagnosis());
         existing.setWard(newWard);
         existing.setRoom(newRoom);

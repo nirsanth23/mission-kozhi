@@ -97,6 +97,10 @@ export default function Inpatient() {
   const [loadingNursingData, setLoadingNursingData] = useState(false);
   const [otherPricing, setOtherPricing] = useState([]);
   const [showPageDropdown, setShowPageDropdown] = useState(false);
+  
+  const [doctors, setDoctors] = useState([]);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [showDocs, setShowDocs] = useState(false);
 
   // Fetch nursing data when patient is selected for fees
   useEffect(() => {
@@ -252,6 +256,31 @@ export default function Inpatient() {
   }, []);
 
   useEffect(() => {
+    const fetchDoctors = async () => {
+      try {
+        const response = await fetch("/api/doctors");
+        if (response.ok) {
+          const data = await response.json();
+          setDoctors(data);
+        }
+      } catch (err) {
+        console.error("Failed to fetch doctors:", err);
+      }
+    };
+    fetchDoctors();
+  }, []);
+
+  const filteredDoctors = doctors.filter((d) =>
+    d.name.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  const selectDoctor = (doc) => {
+    handleEditChange("doctorName", doc.name);
+    setSearchTerm("");
+    setShowDocs(false);
+  };
+
+  useEffect(() => {
     const fetchBeds = async () => {
       if (!editForm.ward) {
         setBeds([]);
@@ -344,6 +373,7 @@ export default function Inpatient() {
       diagnosis: row.diagnosis,
       ward: row.ward,
       room: row.room,
+      doctorName: row.doctorName || "",
       admissionDate: row.admissionDate,
       dischargeDate: row.dischargeDate || "",
     });
@@ -367,6 +397,7 @@ export default function Inpatient() {
           diagnosis: editForm.diagnosis,
           ward: editForm.ward,
           room: editForm.room,
+          doctorName: editForm.doctorName,
           admissionDate: editForm.admissionDate,
           dischargeDate: editForm.dischargeDate || null,
         };
@@ -388,6 +419,7 @@ export default function Inpatient() {
       diagnosis: editForm.diagnosis,
       ward: editForm.ward,
       room: editForm.room,
+      doctorName: editForm.doctorName,
       admissionDate: editForm.admissionDate,
       dischargeDate: editForm.dischargeDate,
     };
@@ -583,9 +615,10 @@ export default function Inpatient() {
         <div className="mt-4 rounded-xl bg-white shadow-[0_8px_20px_rgba(0,0,0,0.08)] pt-4">
           <div className="overflow-x-auto px-4">
             <div className="rounded-2xl bg-[#F1F1F1] px-4 py-3">
-              <div className="grid grid-cols-[85px_2fr_1.2fr_1fr_90px_140px_140px_40px_60px] text-base font-semibold text-gray-800">
+              <div className="grid grid-cols-[85px_1.2fr_1.2fr_1.5fr_1fr_70px_150px_150px_40px_60px] text-base font-semibold text-gray-800">
                 <div>ID</div>
                 <div>Name</div>
+                <div>Doctor</div>
                 <div>Diagnosis</div>
                 <div className="text-left">Ward</div>
                 <div className="text-center">Room</div>
@@ -601,10 +634,11 @@ export default function Inpatient() {
                 {pagedRows.map((r, idx) => (
                   <div
                     key={r.uid ?? `${r.id}-${r.admissionDate}-${idx}`}
-                    className="grid grid-cols-[85px_2fr_1.2fr_1fr_90px_140px_140px_40px_60px] items-center rounded-lg px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                    className="grid grid-cols-[85px_1.2fr_1.2fr_1.5fr_1fr_70px_150px_150px_40px_60px] items-center rounded-lg px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
                   >
                     <div>{r.id}</div>
                     <div>{r.name}</div>
+                    <div className="font-medium text-gray-700">{r.doctorName}</div>
                     <div>{r.diagnosis}</div>
                     <div className="whitespace-nowrap">{r.ward}</div>
                     <div className="text-center">{r.room}</div>
@@ -950,6 +984,51 @@ export default function Inpatient() {
                     disabled
                     className="w-full h-12 rounded-md border border-gray-200 bg-gray-50 px-4 text-gray-500 font-medium cursor-not-allowed"
                   />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Assigned Doctor <span className="text-red-500">*</span></label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    placeholder="Search doctor"
+                    value={searchTerm || editForm.doctorName}
+                    onFocus={() => {
+                      if (searchTerm) setShowDocs(true);
+                    }}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSearchTerm(val);
+                      setShowDocs(val.length > 0);
+                      if (editForm.doctorName) handleEditChange("doctorName", "");
+                    }}
+                    onBlur={() => {
+                      setTimeout(() => setShowDocs(false), 200);
+                    }}
+                    className="w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-4 outline-none focus:ring-2 focus:ring-blue-200"
+                  />
+
+                  {showDocs && searchTerm && (
+                    <div className="absolute z-[60] mt-1 w-full max-h-40 overflow-y-auto rounded-md border border-gray-100 bg-white shadow-xl">
+                      {filteredDoctors.length > 0 ? (
+                        filteredDoctors.map((doc) => (
+                          <div
+                            key={doc.id}
+                            onMouseDown={() => selectDoctor(doc)}
+                            className="cursor-pointer px-4 py-3 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 transition-colors border-b border-gray-50 last:border-0"
+                          >
+                            <div className="font-semibold">{doc.name}</div>
+                            <div className="text-xs text-gray-500">{doc.specialization || "General OPD"}</div>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="px-4 py-3 text-sm text-gray-500 italic">
+                          No doctors found
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
 

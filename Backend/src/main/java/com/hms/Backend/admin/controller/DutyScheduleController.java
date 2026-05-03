@@ -702,6 +702,23 @@ public class DutyScheduleController {
             );
         }
 
+        if ("Doctors".equalsIgnoreCase(staffType)) {
+            List<Map<String, Object>> shifts = Arrays.asList(
+                shift("Duty", "", emptyStaffByDay())
+            );
+            return Arrays.asList(
+                section("General Ward", shifts),
+                section("Intensive Care Unit (ICU)", shifts),
+                section("Pediatric Ward", shifts),
+                section("Maternity Ward", shifts),
+                section("Surgical Ward", shifts),
+                section("Emergency Observation", shifts),
+                section("Cardiac Care Unit (CCU)", shifts),
+                section("Neonatal ICU", shifts),
+                section("Operation Theater", shifts)
+            );
+        }
+
         if ("Pharmacists".equalsIgnoreCase(staffType)) {
             return Arrays.asList(
                 section(
@@ -771,11 +788,18 @@ public class DutyScheduleController {
     private boolean needsDefaultSeeding(String staffType, String mainCategory) {
         if ("Nurses".equalsIgnoreCase(staffType) && "Inpatient (IPD)".equalsIgnoreCase(mainCategory)) return true;
         if ("Lab Technicians".equalsIgnoreCase(staffType)) return true;
+        if ("Doctors".equalsIgnoreCase(staffType)) return true;
         return false;
     }
 
     private boolean isStructureInvalid(AdminDutyScheduleWeek week, String staffType, String mainCategory) {
-        // Only flag as invalid if there are no units at all
+        if ("Doctors".equalsIgnoreCase(staffType) && !week.getUnits().isEmpty()) {
+            // Force reset if the first unit is "General Medicine" (old default)
+            // or if "Operation Theater" is missing from the list
+            boolean isOldDefault = "General Medicine".equals(week.getUnits().get(0).getUnitName());
+            boolean hasOT = week.getUnits().stream().anyMatch(u -> "Operation Theater".equals(u.getUnitName()));
+            return isOldDefault || !hasOT;
+        }
         return week.getUnits().isEmpty();
     }
 
