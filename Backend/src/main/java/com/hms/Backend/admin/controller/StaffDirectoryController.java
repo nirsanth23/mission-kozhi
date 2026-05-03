@@ -22,14 +22,17 @@ public class StaffDirectoryController {
     private final AdminStaffDirectoryRepository staffDirectoryRepository;
     private final com.hms.Backend.admin.repository.NurseRepository nurseRepository;
     private final com.hms.Backend.admin.repository.LabTechnicianRepository labTechnicianRepository;
+    private final com.hms.Backend.admin.repository.DoctorRepository doctorRepository;
 
     public StaffDirectoryController(
             AdminStaffDirectoryRepository staffDirectoryRepository,
             com.hms.Backend.admin.repository.NurseRepository nurseRepository,
-            com.hms.Backend.admin.repository.LabTechnicianRepository labTechnicianRepository) {
+            com.hms.Backend.admin.repository.LabTechnicianRepository labTechnicianRepository,
+            com.hms.Backend.admin.repository.DoctorRepository doctorRepository) {
         this.staffDirectoryRepository = staffDirectoryRepository;
         this.nurseRepository = nurseRepository;
         this.labTechnicianRepository = labTechnicianRepository;
+        this.doctorRepository = doctorRepository;
     }
 
     @GetMapping
@@ -62,8 +65,21 @@ public class StaffDirectoryController {
                 .toList();
         grouped.put("Lab Technicians", labTechs);
 
+        // Fetch Real Doctors
+        List<Map<String, String>> doctors = doctorRepository.findAll().stream()
+                .filter(d -> d.getDoctorId() != null)
+                .map(d -> {
+                    Map<String, String> m = new LinkedHashMap<>();
+                    m.put("id", d.getDoctorId());
+                    m.put("assignment", d.getSpecialization());
+                    return m;
+                })
+                .sorted((a, b) -> a.get("id").compareTo(b.get("id")))
+                .toList();
+        grouped.put("Doctors", doctors);
+
         Map<String, Object> response = new LinkedHashMap<>();
-        response.put("staffTypes", Arrays.asList("Nurses", "Lab Technicians"));
+        response.put("staffTypes", Arrays.asList("Nurses", "Lab Technicians", "Doctors"));
         response.put("staffByType", grouped);
         return ResponseEntity.ok(response);
     }

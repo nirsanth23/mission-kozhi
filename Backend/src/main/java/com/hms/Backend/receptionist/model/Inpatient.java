@@ -20,6 +20,7 @@ public class Inpatient {
     private String diagnosis;
     private String ward;
     private String room;
+    private String doctorName;
     private String admissionDate;
     private String dischargeDate;
     
@@ -58,6 +59,9 @@ public class Inpatient {
 
     public String getDischargeDate() { return dischargeDate; }
     public void setDischargeDate(String dischargeDate) { this.dischargeDate = dischargeDate; }
+
+    public String getDoctorName() { return doctorName; }
+    public void setDoctorName(String doctorName) { this.doctorName = doctorName; }
 
     public BigDecimal getTotalAmount() { return totalAmount; }
     public void setTotalAmount(BigDecimal totalAmount) { this.totalAmount = totalAmount; }
