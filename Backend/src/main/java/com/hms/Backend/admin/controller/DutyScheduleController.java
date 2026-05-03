@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,13 +42,70 @@ public class DutyScheduleController {
     private final com.hms.Backend.admin.repository.AdminDoctorFeeConfigRepository doctorFeeRepository;
     private final ObjectMapper objectMapper;
 
+    @Autowired
+    private com.hms.Backend.admin.repository.NurseRepository nurseRepository;
+
     public DutyScheduleController(
             AdminDutyScheduleWeekRepository weekRepository, 
             com.hms.Backend.admin.repository.AdminDoctorFeeConfigRepository doctorFeeRepository,
+            com.hms.Backend.admin.repository.NurseRepository nurseRepository,
             ObjectMapper objectMapper) {
         this.weekRepository = weekRepository;
         this.doctorFeeRepository = doctorFeeRepository;
+        this.nurseRepository = nurseRepository;
         this.objectMapper = objectMapper;
+    }
+
+    @GetMapping("/nurses")
+    public ResponseEntity<?> getAvailableNursesByDate(
+            @RequestParam(required = false) String date,
+            @RequestParam(required = false) String mainCategory) {
+        try {
+            // Build a set of nurse IDs that are scheduled for the given date (if provided)
+            java.util.Set<String> scheduledNurseIds = new java.util.HashSet<>();
+            
+            if (date != null && !date.isEmpty()) {
+                LocalDate dutyDate = LocalDate.parse(date);
+                List<AdminDutyScheduleWeek> weeks = weekRepository.findAll();
+                
+                for (AdminDutyScheduleWeek week : weeks) {
+                    if (!"Nurses".equalsIgnoreCase(week.getStaffType())) continue;
+                    if (mainCategory != null && !mainCategory.isEmpty()) {
+                        if (!mainCategory.equalsIgnoreCase(week.getMainCategory())) continue;
+                    }
+                    if (!dutyDate.isBefore(week.getWeekStartDate()) && !dutyDate.isAfter(week.getWeekEndDate())) {
+                        for (AdminDutyScheduleUnit unit : week.getUnits()) {
+                            for (com.hms.Backend.admin.model.AdminDutyScheduleShift shift : unit.getShifts()) {
+                                for (AdminDutyShiftAssignment assignment : shift.getAssignments()) {
+                                    if (assignment.getDutyDate().equals(dutyDate)) {
+                                        scheduledNurseIds.add(assignment.getStaffId());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            
+            // Return ALL registered nurses, with a 'scheduled' flag
+            List<com.hms.Backend.admin.model.Nurse> allNurses = nurseRepository.findAll();
+            List<Map<String, Object>> nurseDetails = new ArrayList<>();
+            
+            for (com.hms.Backend.admin.model.Nurse nurse : allNurses) {
+                Map<String, Object> map = new HashMap<>();
+                map.put("nurseId", nurse.getNurseId());
+                map.put("name", nurse.getName());
+                map.put("status", nurse.getStatus());
+                map.put("scheduled", scheduledNurseIds.contains(nurse.getNurseId()));
+                nurseDetails.add(map);
+            }
+            
+            System.out.println("Returning " + nurseDetails.size() + " nurses (" + scheduledNurseIds.size() + " scheduled for date).");
+            return ResponseEntity.ok(nurseDetails);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.badRequest().body(Map.of("message", "Invalid date or data error: " + e.getMessage()));
+        }
     }
 
     @GetMapping("/{staffType}")

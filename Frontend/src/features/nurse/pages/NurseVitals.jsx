@@ -17,8 +17,9 @@ export default function NurseVitals() {
       const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
       const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
       const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+      const nurseId = session?.username || '';
 
-      const response = await axios.get(`${API_BASE_URL}/api/nurse/patients`, { headers });
+      const response = await axios.get(`${API_BASE_URL}/api/nurse/patients?nurseId=${nurseId}`, { headers });
       
       const mappedData = response.data.map(p => {
         let mappedStatus = "normal";
@@ -28,7 +29,7 @@ export default function NurseVitals() {
         return {
           id: p.patientId || p.id?.toString(),
           name: p.patientName || "Unknown",
-          doctor: "Unassigned",
+          shift: p.shiftLabel || "General",
           wardBed: `${p.room || '-'} / ${p.bed || '-'}`,
           last: "Today",
           status: mappedStatus
@@ -56,7 +57,7 @@ export default function NurseVitals() {
             <div className="sticky top-0 z-20 bg-[#F1F1F1] px-6 py-4 grid grid-cols-[130px_220px_200px_150px_200px_120px_100px] gap-4 text-[#000000] font-[Poppins] text-[16px] font-medium items-center border-b border-gray-200 shadow-sm">
               <div>Patient ID</div>
               <div>Patient Name</div>
-              <div>Doctor Name</div>
+              <div>Assigned Shift</div>
               <div>Ward / Bed</div>
               <div>Last Vitals</div>
               <div className="text-center">Status</div>
@@ -72,7 +73,7 @@ export default function NurseVitals() {
                 >
                   <div>{r.id}</div>
                   <div>{r.name}</div>
-                  <div>{r.doctor}</div>
+                  <div className="text-blue-600 font-bold">{r.shift}</div>
                   <div className="text-sm">
                     <span className="bg-gray-100 px-2 py-0.5 rounded border border-gray-200">{r.wardBed}</span>
                   </div>

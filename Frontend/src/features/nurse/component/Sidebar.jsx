@@ -10,6 +10,7 @@ import {
   Bell,
   Settings,
   Stethoscope,
+  Calendar
 } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import { useNurseProfile } from "../context/NurseProfileContext";
@@ -24,6 +25,7 @@ const Sidebar = () => {
   const menuItems = [
     { icon: Home, label: "Dashboard", path: "/nurse" },
     { icon: Stethoscope, label: "Patient Services", path: "/nurse/inpatient-services" },
+    { icon: Calendar, label: "My Duty Schedule", path: "/nurse/schedule" },
     { icon: Bed, label: "Room & Ward Management", path: "/nurse/beds" },
     { icon: Activity, label: "Vitals & Monitoring", path: "/nurse/vitals" },
     { icon: FileText, label: "Daily Nursing Notes", path: "/nurse/daily-notes" },

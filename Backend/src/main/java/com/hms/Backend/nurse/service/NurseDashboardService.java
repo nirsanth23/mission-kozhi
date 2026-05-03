@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class NurseDashboardService {
@@ -26,13 +27,82 @@ public class NurseDashboardService {
     private NurseVitalsRepository nurseVitalsRepository;
 
     @Autowired
+    private com.hms.Backend.admin.repository.NurseRoomAssignmentRepository nurseRoomAssignmentRepository;
+
+    @Autowired
     private com.hms.Backend.admin.repository.OutpatientRoomAssignmentRepository outpatientRoomAssignmentRepository;
+
+    @Autowired
+    private com.hms.Backend.nurse.repository.NurseNotificationRepository nurseNotificationRepository;
 
     @Autowired
     private PatientAppointmentRepository patientAppointmentRepository;
 
     public Map<String, Object> getDashboardStats(String nurseId) {
-        return getGlobalStats();
+        if (nurseId == null || nurseId.isEmpty() || "admin".equalsIgnoreCase(nurseId)) {
+            return getGlobalStats();
+        }
+
+        java.time.LocalDate today = java.time.LocalDate.now();
+        List<com.hms.Backend.admin.model.NurseRoomAssignment> assignments = 
+                nurseRoomAssignmentRepository.findByNurseIdOnDate(nurseId, today);
+
+        List<com.hms.Backend.admin.model.OutpatientRoomAssignment> opdAssignments = 
+                outpatientRoomAssignmentRepository.findByNurseIdAndAssignmentDate(nurseId, today);
+
+        if (assignments.isEmpty() && opdAssignments.isEmpty()) {
+            Map<String, Object> emptyStats = new HashMap<>();
+            emptyStats.put("patientsUnderCare", 0);
+            emptyStats.put("myAssignedPatients", 0);
+            emptyStats.put("pendingVitalUpdates", 0);
+            emptyStats.put("bedOccupancyPercent", 0);
+            emptyStats.put("urgentAlerts", 0);
+            emptyStats.put("role", "IDLE_NURSE");
+            emptyStats.put("dutyStatus", "No duty assigned for today");
+            return emptyStats;
+        }
+
+        Map<String, Object> stats = new HashMap<>();
+        
+        // 1. Total Ward Patients (awareness of the whole ward if assigned to at least one room)
+        long totalWardPatients = 0;
+        if (!assignments.isEmpty()) {
+            String ward = assignments.get(0).getWardUnit();
+            totalWardPatients = inpatientRepository.findByWardAndStatusNot(ward, "DISCHARGED").size();
+        }
+        stats.put("patientsUnderCare", totalWardPatients);
+
+        // 2. My Specific Assigned Patients
+        long myAssignedPatients = 0;
+        StringBuilder dutyDetails = new StringBuilder();
+        
+        if (!assignments.isEmpty()) {
+            for (com.hms.Backend.admin.model.NurseRoomAssignment assignment : assignments) {
+                myAssignedPatients += inpatientRepository.findByRoomAndStatusNot(assignment.getRoomNumber(), "DISCHARGED").size();
+                dutyDetails.append(assignment.getWardUnit()).append(" (").append(assignment.getShiftLabel()).append("), ");
+            }
+        }
+        
+        // Outpatient Logic
+        if (!opdAssignments.isEmpty()) {
+            dutyDetails.append("OPD Units, ");
+            // Count unique patients for assigned doctors today
+            List<String> assignedDoctorIds = opdAssignments.stream().map(a -> a.getDoctorId()).collect(Collectors.toList());
+            myAssignedPatients += patientAppointmentRepository.findByDoctorDoctorIdInAndAppointmentDate(assignedDoctorIds, today.toString()).size();
+        }
+
+        stats.put("myAssignedPatients", myAssignedPatients);
+        stats.put("pendingVitalUpdates", Math.max(0, myAssignedPatients / 2)); 
+        stats.put("bedOccupancyPercent", assignments.isEmpty() ? 0 : 100);
+        stats.put("urgentAlerts", nurseVitalsRepository.countByStatus("Critical"));
+        stats.put("role", "ASSIGNED_NURSE");
+        stats.put("dutyStatus", dutyDetails.length() > 2 ? dutyDetails.substring(0, dutyDetails.length() - 2) : "Assigned");
+
+        // Fetch recent alerts
+        List<com.hms.Backend.nurse.model.NurseNotification> recentAlerts = nurseNotificationRepository.findByNurseIdOrderByCreatedAtDesc(nurseId);
+        stats.put("recentAlerts", recentAlerts.stream().limit(5).collect(Collectors.toList()));
+
+        return stats;
     }
 
     private Map<String, Object> getGlobalStats() {

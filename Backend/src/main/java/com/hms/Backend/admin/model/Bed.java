@@ -28,6 +28,12 @@ public class Bed {
     @Column(name = "ward_unit", nullable = false)
     private String wardUnit;
 
+    @Column(name = "room_type")
+    private String roomType = "General"; // General, Semi-Private, Private
+
+    @Column(name = "room_category")
+    private String roomCategory = "Inpatient"; // Inpatient, OPD, Dressing, Injection, Consultant
+
     // Constructors
     public Bed() {}
 
@@ -59,4 +65,10 @@ public class Bed {
 
     public String getWardUnit() { return wardUnit; }
     public void setWardUnit(String wardUnit) { this.wardUnit = wardUnit; }
+
+    public String getRoomType() { return roomType; }
+    public void setRoomType(String roomType) { this.roomType = roomType; }
+
+    public String getRoomCategory() { return roomCategory; }
+    public void setRoomCategory(String roomCategory) { this.roomCategory = roomCategory; }
 }

@@ -15,6 +15,8 @@ public interface OutpatientRoomAssignmentRepository extends JpaRepository<Outpat
     List<OutpatientRoomAssignment> findByAssignmentDate(LocalDate assignmentDate);
 
     List<OutpatientRoomAssignment> findByNurseIdAndAssignmentDate(String nurseId, LocalDate assignmentDate);
+    List<OutpatientRoomAssignment> findByNurseIdAndAssignmentDateBefore(String nurseId, LocalDate date);
+    List<OutpatientRoomAssignment> findByNurseIdAndAssignmentDateAfter(String nurseId, LocalDate date);
 
     List<OutpatientRoomAssignment> findByDoctorIdAndAssignmentDate(String doctorId, LocalDate assignmentDate);
 

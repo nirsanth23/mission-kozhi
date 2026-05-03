@@ -13,7 +13,9 @@ import {
   Save,
   XCircle,
   FileText,
-  Paperclip
+  Paperclip,
+  History,
+  AlertCircle
 } from "lucide-react";
 import NurseLayout from "../component/layout/NurseLayout";
 
@@ -55,10 +57,28 @@ export default function NurseAddVitals() {
 
   const [medications, setMedications] = useState("");
   const [notes, setNotes] = useState("");
+  const [vitalsHistory, setVitalsHistory] = useState([]);
 
   useEffect(() => {
-    if (id) fetchPatientInfo();
+    if (id) {
+      fetchPatientInfo();
+      fetchVitalsHistory();
+    }
   }, [id]);
+
+  const fetchVitalsHistory = async () => {
+    try {
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+      const nurseId = session?.username || '';
+      
+      const response = await axios.get(`${API_BASE_URL}/api/nurse/vitals/patient/${id}?nurseId=${nurseId}`, { headers });
+      setVitalsHistory(response.data || []);
+    } catch (error) {
+      console.error("Error fetching vitals history:", error);
+    }
+  };
 
   const fetchPatientInfo = async () => {
     try {
@@ -249,6 +269,61 @@ export default function NurseAddVitals() {
                 <Save size={20} /> Save Intake & Vitals
               </button>
             </div>
+          </div>
+        </div>
+
+        {/* VITALS HISTORY SECTION */}
+        <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden mt-8">
+          <div className="px-8 py-5 border-b border-gray-50 bg-gray-50 flex items-center justify-between">
+             <div className="flex items-center gap-3">
+               <History size={20} className="text-blue-600" />
+               <h3 className="font-bold text-gray-800 uppercase tracking-wider text-sm">Previous Vitals History</h3>
+             </div>
+             <span className="text-xs font-bold text-gray-400 bg-white px-3 py-1 rounded-full border border-gray-100">
+               {vitalsHistory.length} Records Found
+             </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead>
+                <tr className="bg-white border-b border-gray-50">
+                  <th className="px-8 py-4 text-xs font-bold text-gray-400 uppercase">Date & Time</th>
+                  <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase">Temp (°F)</th>
+                  <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase">Pulse</th>
+                  <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase">BP</th>
+                  <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase">SPO2</th>
+                  <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {vitalsHistory.map((v, i) => (
+                  <tr key={i} className="hover:bg-gray-50 transition-colors">
+                    <td className="px-8 py-5">
+                      <p className="text-sm font-bold text-gray-800">{new Date(v.recordedAt).toLocaleDateString()}</p>
+                      <p className="text-[10px] text-gray-400 font-bold uppercase">{new Date(v.recordedAt).toLocaleTimeString()}</p>
+                    </td>
+                    <td className="px-6 py-5 text-sm font-medium text-gray-700">{v.temperature || '--'}</td>
+                    <td className="px-6 py-5 text-sm font-medium text-gray-700">{v.heartRate || '--'}</td>
+                    <td className="px-6 py-5 text-sm font-medium text-gray-700">{v.bloodPressure || '--'}</td>
+                    <td className="px-6 py-5 text-sm font-medium text-gray-700">{v.spo2 ? `${v.spo2}%` : '--'}</td>
+                    <td className="px-6 py-5">
+                      <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-tighter ${
+                        v.status === 'Critical' ? 'bg-red-50 text-red-600 border border-red-100' : 'bg-green-50 text-green-600 border border-green-100'
+                      }`}>
+                        {v.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+                {vitalsHistory.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-8 py-12 text-center text-gray-400 font-medium italic">
+                      No previous records found for this patient.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       </div>

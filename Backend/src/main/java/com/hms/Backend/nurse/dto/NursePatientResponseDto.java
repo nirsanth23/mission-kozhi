@@ -13,6 +13,7 @@ public class NursePatientResponseDto {
     private String room;
     private String bed;
     private String status;
+    private String shiftLabel;
     private VitalsDto vitals;
 
     @Data

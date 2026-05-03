@@ -70,14 +70,64 @@ public class NursePatientController {
     @Autowired
     private AdminServiceNursePricingRepository adminServiceNursePricingRepository;
 
+    // ======= BED ENDPOINTS (for Nurse portal) =======
+
+    @GetMapping("/beds")
+    public ResponseEntity<List<Bed>> getAllBeds(@RequestParam(required = false) String nurseId) {
+        return ResponseEntity.ok(nursePatientService.getBedsForNurse(nurseId));
+    }
+
+    @PutMapping("/beds/{id}/status")
+    public ResponseEntity<?> updateBedStatus(@PathVariable Long id, @RequestBody Map<String, String> body) {
+        return bedRepository.findById(id)
+                .map(bed -> {
+                    bed.setStatus(body.get("status"));
+                    return ResponseEntity.ok(bedRepository.save(bed));
+                })
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    // ======= PATIENT LIST ENDPOINT (for Nurse portal) =======
+
+    @GetMapping("/patients")
+    public ResponseEntity<List<com.hms.Backend.nurse.dto.NursePatientResponseDto>> getAllPatients(@RequestParam(required = false) String nurseId) {
+        return ResponseEntity.ok(nursePatientService.getPatientsForNurse(nurseId));
+    }
+
+    @GetMapping("/outpatients-list")
+    public ResponseEntity<List<com.hms.Backend.nurse.dto.NursePatientResponseDto>> getOutpatients(@RequestParam(required = false) String nurseId) {
+        return ResponseEntity.ok(nursePatientService.getOutpatientsForNurse(nurseId));
+    }
+
+    // ======= DAILY NOTES ENDPOINTS (for Nurse portal) =======
+
+    @GetMapping("/daily-notes")
+    public ResponseEntity<List<NurseDailyNote>> getAllDailyNotes() {
+        return ResponseEntity.ok(nurseDailyNoteRepository.findAll(org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "createdAt")));
+    }
+
+    @PostMapping("/daily-notes")
+    public ResponseEntity<NurseDailyNote> createDailyNote(@RequestBody NurseDailyNote note) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(nurseDailyNoteRepository.save(note));
+    }
+
+    // ======= NOTIFICATIONS ENDPOINT (all notifications, no nurseId filter) =======
+
+    @GetMapping("/notifications")
+    public ResponseEntity<List<NurseNotification>> getAllNotifications() {
+        return ResponseEntity.ok(nurseNotificationRepository.findAll(org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "createdAt")));
+    }
+
+    // ======= EXISTING ENDPOINTS =======
+
     @GetMapping("/dashboard/stats/{nurseId}")
     public ResponseEntity<Map<String, Object>> getDashboardStats(@PathVariable String nurseId) {
         return ResponseEntity.ok(nurseDashboardService.getDashboardStats(nurseId));
     }
 
     @GetMapping("/dashboard/stats")
-    public ResponseEntity<Map<String, Object>> getGlobalDashboardStats() {
-        return ResponseEntity.ok(nurseDashboardService.getDashboardStats(null));
+    public ResponseEntity<Map<String, Object>> getGlobalDashboardStats(@RequestParam(required = false) String nurseId) {
+        return ResponseEntity.ok(nurseDashboardService.getDashboardStats(nurseId));
     }
 
     @GetMapping("/dashboard/appointments")
@@ -86,7 +136,12 @@ public class NursePatientController {
     }
 
     @GetMapping("/vitals/patient/{patientId}")
-    public ResponseEntity<List<NurseVitals>> getVitalsByPatient(@PathVariable String patientId) {
+    public ResponseEntity<List<NurseVitals>> getVitalsByPatient(
+            @PathVariable String patientId,
+            @RequestParam(required = false) String nurseId) {
+        if (!nursePatientService.hasAccessToPatient(nurseId, patientId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         return ResponseEntity.ok(nurseVitalsRepository.findByPatientIdOrderByRecordedAtDesc(patientId));
     }
 
@@ -96,7 +151,12 @@ public class NursePatientController {
     }
 
     @GetMapping("/notes/patient/{patientId}")
-    public ResponseEntity<List<NurseDailyNote>> getNotesByPatient(@PathVariable String patientId) {
+    public ResponseEntity<List<NurseDailyNote>> getNotesByPatient(
+            @PathVariable String patientId,
+            @RequestParam(required = false) String nurseId) {
+        if (!nursePatientService.hasAccessToPatient(nurseId, patientId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         return ResponseEntity.ok(nurseDailyNoteRepository.findByPatientIdOrderByCreatedAtDesc(patientId));
     }
 
