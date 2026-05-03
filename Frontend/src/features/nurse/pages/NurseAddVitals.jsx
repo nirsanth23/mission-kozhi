@@ -90,8 +90,8 @@ export default function NurseAddVitals() {
       const p = response.data;
       setPatientData({
         patientId: p.patientId,
-        name: p.name,
-        ward: p.ward || "Unassigned",
+        name: p.patientName,
+        ward: p.room || "Unassigned",
         bed: p.bed || "Unassigned",
       });
     } catch (error) {

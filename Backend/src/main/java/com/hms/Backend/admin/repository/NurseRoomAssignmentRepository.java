@@ -31,6 +31,12 @@ public interface NurseRoomAssignmentRepository extends JpaRepository<NurseRoomAs
     List<NurseRoomAssignment> findByNurseIdAndStatusOrderByStartDateDesc(String nurseId, String status);
 
     List<NurseRoomAssignment> findByNurseIdAndEndDateBefore(String nurseId, LocalDate date);
-
     List<NurseRoomAssignment> findByNurseIdAndStartDateAfter(String nurseId, LocalDate date);
+
+    // Strict Date Filtering
+    List<NurseRoomAssignment> findByNurseIdAndAssignmentDate(String nurseId, LocalDate date);
+    List<NurseRoomAssignment> findByNurseIdAndAssignmentDateAndShiftLabel(String nurseId, LocalDate date, String shiftLabel);
+    List<NurseRoomAssignment> findByAssignmentDateAndShiftLabel(LocalDate date, String shiftLabel);
+    List<NurseRoomAssignment> findByNurseIdAndAssignmentDateBefore(String nurseId, LocalDate date);
+    List<NurseRoomAssignment> findByNurseIdAndAssignmentDateAfter(String nurseId, LocalDate date);
 }

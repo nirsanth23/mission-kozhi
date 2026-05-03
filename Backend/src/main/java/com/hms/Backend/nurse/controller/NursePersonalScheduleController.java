@@ -27,7 +27,19 @@ public class NursePersonalScheduleController {
         LocalDate today = LocalDate.now();
         Map<String, Object> schedule = new HashMap<>();
         
-        List<NurseRoomAssignment> inpatient = nurseRoomAssignmentRepository.findByNurseIdOnDate(nurseId, today);
+        List<NurseRoomAssignment> inpatientRaw = nurseRoomAssignmentRepository.findByNurseIdAndAssignmentDate(nurseId, today);
+        
+        // DEDUPLICATE: Only show unique Room + Shift combinations
+        java.util.Map<String, NurseRoomAssignment> uniqueInpatient = new java.util.LinkedHashMap<>();
+        for (NurseRoomAssignment nra : inpatientRaw) {
+            String key = (nra.getRoomNumber() != null ? nra.getRoomNumber() : "N/A") + "|" + 
+                         (nra.getShiftLabel() != null ? nra.getShiftLabel() : "N/A");
+            if (!uniqueInpatient.containsKey(key) || nra.getId() > uniqueInpatient.get(key).getId()) {
+                uniqueInpatient.put(key, nra);
+            }
+        }
+        List<NurseRoomAssignment> inpatient = new java.util.ArrayList<>(uniqueInpatient.values());
+        
         List<OutpatientRoomAssignment> outpatient = outpatientRoomAssignmentRepository.findByNurseIdAndAssignmentDate(nurseId, today);
         
         schedule.put("inpatient", inpatient);
@@ -43,7 +55,7 @@ public class NursePersonalScheduleController {
         LocalDate today = LocalDate.now();
         Map<String, Object> schedule = new HashMap<>();
         
-        schedule.put("inpatient", nurseRoomAssignmentRepository.findByNurseIdAndEndDateBefore(nurseId, today));
+        schedule.put("inpatient", nurseRoomAssignmentRepository.findByNurseIdAndAssignmentDateBefore(nurseId, today));
         schedule.put("outpatient", outpatientRoomAssignmentRepository.findByNurseIdAndAssignmentDateBefore(nurseId, today));
         
         return schedule;
@@ -54,7 +66,7 @@ public class NursePersonalScheduleController {
         LocalDate today = LocalDate.now();
         Map<String, Object> schedule = new HashMap<>();
         
-        schedule.put("inpatient", nurseRoomAssignmentRepository.findByNurseIdAndStartDateAfter(nurseId, today));
+        schedule.put("inpatient", nurseRoomAssignmentRepository.findByNurseIdAndAssignmentDateAfter(nurseId, today));
         schedule.put("outpatient", outpatientRoomAssignmentRepository.findByNurseIdAndAssignmentDateAfter(nurseId, today));
         
         return schedule;

@@ -69,7 +69,7 @@ const getWeekDays = (offset = 0) => {
       // Index 0 (Mon) -> 1
       // Index 5 (Sat) -> 6
       // Index 6 (Sun) -> 0
-      logicalIndex: (i + 1) % 7,
+      logicalIndex: i,
     });
   }
   
@@ -86,13 +86,9 @@ const toDateKey = (date) => {
 
 const getWeekStartKey = (offset = 0) => {
   const days = getWeekDays(offset);
-  // For backwards compatibility and system consistency, 
-  // we use the Sunday that STARTS the week (the day before Monday).
-  // In our Monday-start list, Monday is at index 0.
-  const monday = days[0].fullDate;
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() - 1);
-  return toDateKey(sunday);
+  // The UI range starts on Monday. 
+  // For consistency with the Monday-start UI, we use Monday as the week start key.
+  return toDateKey(days[0].fullDate);
 };
 
 const formatTimeTo12Hour = (value) => {
@@ -203,7 +199,7 @@ export default function DutySchedule() {
 
   const weekStartKey = useMemo(() => getWeekStartKey(weekOffset), [weekOffset]);
   const availableStaffTypes = useMemo(() => 
-    Object.keys(staffByType).filter(type => type === "Nurses" || type === "Lab Technicians" || type === "Doctors"), 
+    Object.keys(staffByType).filter(type => type === "Nurses" || type === "Lab Technicians" || type === "Doctors" || type === "Receptionists"), 
     [staffByType]
   );
   const skipNextAutoSaveRef = useRef(true);
@@ -564,7 +560,6 @@ export default function DutySchedule() {
   }, []);
   
   const getCategoryParams = () => {
-    if (selectedStaff !== "Nurses") return "";
     return `&mainCategory=${encodeURIComponent(mainCategory)}&opdType=${encodeURIComponent(opdType)}`;
   };
 

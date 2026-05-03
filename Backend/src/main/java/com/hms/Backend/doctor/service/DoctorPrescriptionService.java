@@ -165,10 +165,6 @@ public class DoctorPrescriptionService {
         return dose.trim();
     }
 
-    private Long resolveVisitId(DoctorPrescriptionCreateRequestDto payload) {
-        return payload.getVisitId();
-    }
-
     private String trimToNull(String value) {
         if (value == null || value.isBlank()) {
             return null;

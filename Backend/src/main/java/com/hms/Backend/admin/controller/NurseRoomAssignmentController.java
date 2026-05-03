@@ -34,10 +34,25 @@ public class NurseRoomAssignmentController {
         if (nurseId == null || nurseId.trim().isEmpty() || "undefined".equals(nurseId)) {
             return new java.util.ArrayList<>();
         }
+        
+        List<NurseRoomAssignment> all;
         if (date != null && !date.isEmpty()) {
-            return nurseRoomAssignmentRepository.findByNurseIdOnDate(nurseId, LocalDate.parse(date));
+            all = nurseRoomAssignmentRepository.findByNurseIdOnDate(nurseId, LocalDate.parse(date));
+        } else {
+            all = nurseRoomAssignmentRepository.findByNurseIdAndStatusOrderByStartDateDesc(nurseId, "Active");
         }
-        return nurseRoomAssignmentRepository.findByNurseIdAndStatusOrderByStartDateDesc(nurseId, "Active");
+
+        // FILTER TO SHOW ONLY UNIQUE ROOM + SHIFT COMBINATIONS (Remove duplicates from DB)
+        java.util.Map<String, NurseRoomAssignment> uniqueMap = new java.util.LinkedHashMap<>();
+        for (NurseRoomAssignment nra : all) {
+            String key = nra.getRoomNumber() + "|" + nra.getShiftLabel();
+            // Keep the one with the highest ID (latest)
+            if (!uniqueMap.containsKey(key) || nra.getId() > uniqueMap.get(key).getId()) {
+                uniqueMap.put(key, nra);
+            }
+        }
+        
+        return new java.util.ArrayList<>(uniqueMap.values());
     }
 
     @GetMapping("/nurse/")

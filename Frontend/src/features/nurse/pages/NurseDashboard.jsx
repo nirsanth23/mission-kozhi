@@ -13,7 +13,9 @@ import {
   BedDouble,
   Bell,
   CheckSquare,
-  Plus
+  Plus,
+  Calendar,
+  Thermometer
 } from "lucide-react";
 import axios from "axios";
 import NurseLayout from "../component/layout/NurseLayout";
@@ -69,10 +71,27 @@ export default function NurseDashboard() {
         })));
       }
 
-      const today = new Date().toISOString().split('T')[0];
-      const deploymentRes = await axios.get(`${API_BASE_URL}/api/admin/nurse-room-assignments/nurse/${nurseId}?date=${today}`, { headers });
-      if (deploymentRes.data && deploymentRes.data.length > 0) {
-        setCurrentDeployment(deploymentRes.data[0]);
+      // Fetch today's schedule for current deployment display
+      const scheduleRes = await axios.get(`${API_BASE_URL}/api/nurse/schedule/today?nurseId=${nurseId}`, { headers });
+      if (scheduleRes.data) {
+        const inp = scheduleRes.data.inpatient || [];
+        const outp = scheduleRes.data.outpatient || [];
+        
+        if (inp.length > 0) {
+          setCurrentDeployment({
+            ...inp[0],
+            displayTitle: inp[0].wardUnit,
+            displaySubtitle: `Room ${inp[0].roomNumber}`,
+            category: inp[0].assignmentCategory
+          });
+        } else if (outp.length > 0) {
+          setCurrentDeployment({
+            ...outp[0],
+            displayTitle: outp[0].roomName,
+            displaySubtitle: `Assisting Dr. ${outp[0].doctorName}`,
+            category: 'OPD'
+          });
+        }
       }
     } catch (error) {
       console.error("Error fetching dashboard data:", error);
@@ -263,15 +282,16 @@ export default function NurseDashboard() {
             <div className="p-6">
               {currentDeployment ? (
                 <div className="flex items-center gap-6">
-                  <div className={`w-16 h-16 rounded-2xl flex items-center justify-center ${
-                    currentDeployment.assignmentCategory === 'Inpatient' ? 'bg-blue-50 text-blue-600' :
-                    currentDeployment.assignmentCategory === 'Dressing' ? 'bg-orange-50 text-orange-600' : 'bg-purple-50 text-purple-600'
+                  <div className={`w-16 h-16 rounded-2xl flex items-center justify-center transition-all ${
+                    currentDeployment.category === 'OPD' ? 'bg-purple-50 text-purple-600' :
+                    currentDeployment.category === 'Dressing' ? 'bg-orange-50 text-orange-600' : 'bg-blue-50 text-blue-600'
                   }`}>
-                    {currentDeployment.assignmentCategory === 'Dressing' ? <Thermometer size={32} /> : <BedDouble size={32} />}
+                    {currentDeployment.category === 'OPD' ? <Calendar size={32} /> : 
+                     currentDeployment.category === 'Dressing' ? <Thermometer size={32} /> : <BedDouble size={32} />}
                   </div>
                   <div>
-                    <h3 className="text-xl font-black text-gray-900">{currentDeployment.wardUnit}</h3>
-                    <p className="text-sm font-bold text-blue-600 uppercase tracking-widest mt-1">Room {currentDeployment.roomNumber} • {currentDeployment.assignmentCategory}</p>
+                    <h3 className="text-xl font-black text-gray-900">{currentDeployment.displayTitle}</h3>
+                    <p className="text-sm font-bold text-blue-600 uppercase tracking-widest mt-1">{currentDeployment.displaySubtitle} • {currentDeployment.category || 'Duty'}</p>
                     <div className="flex items-center gap-2 mt-3 text-xs text-gray-400 font-bold uppercase">
                       <Clock size={12} /> Shift: {currentDeployment.shiftLabel || 'Full Day'}
                     </div>

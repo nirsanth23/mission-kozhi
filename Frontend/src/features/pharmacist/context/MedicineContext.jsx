@@ -7,18 +7,12 @@ const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env && impor
     ? import.meta.env.VITE_API_BASE_URL
     : '';
 
-const API_BASE_CANDIDATES = [
-  API_BASE,
-  'http://localhost:8080',
-  'http://localhost:8082',
-  'http://localhost:8081',
-  ''
-].filter((value, index, array) => value !== undefined && value !== null && array.indexOf(value) === index);
+const API_BASE_CANDIDATES = [''];
 
-const MEDICINES_PATH_CANDIDATES = ['/medicines', '/api/medicines'];
-const GROUPS_PATH_CANDIDATES = ['/medicine-groups', '/api/medicine-groups'];
+const MEDICINES_PATH_CANDIDATES = ['/api/medicines'];
+const GROUPS_PATH_CANDIDATES = ['/api/medicine-groups'];
 
-const buildUrl = (base, path) => `${(base || '').replace(/\/$/, '')}${path}`;
+const buildUrl = (base, path) => path;
 
 const isRetryableApiError = (error) => {
   const status = error?.response?.status;

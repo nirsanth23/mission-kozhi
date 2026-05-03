@@ -73,7 +73,7 @@ public class NursePatientController {
     // ======= BED ENDPOINTS (for Nurse portal) =======
 
     @GetMapping("/beds")
-    public ResponseEntity<List<Bed>> getAllBeds(@RequestParam(required = false) String nurseId) {
+    public ResponseEntity<?> getAllBeds(@RequestParam(required = false) String nurseId) {
         return ResponseEntity.ok(nursePatientService.getBedsForNurse(nurseId));
     }
 
@@ -185,8 +185,13 @@ public class NursePatientController {
     }
 
     @PostMapping("/transfers")
-    public ResponseEntity<NurseTransfer> addTransfer(@RequestBody NurseTransfer transfer) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(nurseTransferRepository.save(transfer));
+    public ResponseEntity<?> addTransfer(@RequestBody NurseTransfer transfer) {
+        try {
+            nursePatientService.transferPatient(transfer);
+            return ResponseEntity.status(HttpStatus.CREATED).body(nurseTransferRepository.save(transfer));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(e.getMessage());
+        }
     }
 
     @PutMapping("/profile")
@@ -252,5 +257,14 @@ public class NursePatientController {
     @GetMapping("/inpatient/billing/{patientId}")
     public ResponseEntity<Map<String, Object>> getBillingBreakdown(@PathVariable String patientId) {
         return ResponseEntity.ok(nurseInpatientBillingService.getBillingBreakdown(patientId));
+    }
+
+    @GetMapping("/inpatient/{patientId}")
+    public ResponseEntity<com.hms.Backend.nurse.dto.NursePatientResponseDto> getInpatientById(@PathVariable String patientId) {
+        com.hms.Backend.nurse.dto.NursePatientResponseDto patient = nursePatientService.getPatientById(patientId);
+        if (patient == null) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(patient);
     }
 }

@@ -147,7 +147,7 @@ export default function NurseEmergencyBeds() {
 
       {/* Action Modal */}
       <Modal
-        open={!!selectedBed}
+        isOpen={!!selectedBed}
         title={`Room — ${selectedBed?.bedId}`}
         onClose={() => setSelectedBed(null)}
       >

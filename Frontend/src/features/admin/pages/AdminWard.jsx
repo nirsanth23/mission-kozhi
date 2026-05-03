@@ -17,7 +17,7 @@ import {
   Calendar,
   Clock
 } from "lucide-react";
-import { getAllBeds, getAllWards, createWard, createBed, updateBed, deleteBed } from "../../../services/adminService";
+import { getAllBeds, getAllWards, createWard, createBed, updateBed, deleteBed, deleteWard, getNextRoomNumber } from "../../../services/adminService";
 
 const roomCategories = [
   { id: "Inpatient", name: "Inpatient Room", icon: <BedIcon size={16} /> },
@@ -27,10 +27,41 @@ const AdminWard = () => {
   const [wards, setWards] = useState([]);
   const [beds, setBeds] = useState([]);
   const [nurses, setNurses] = useState([]);
+  const [doctors, setDoctors] = useState([]);
   const [assignments, setAssignments] = useState([]);
   const [selectedWard, setSelectedWard] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
+
+  const handleOpenAddRoomModal = async () => {
+    if (!selectedWard) return alert("Please select a ward first");
+    try {
+      const res = await getNextRoomNumber(selectedWard.name);
+      setNewBedForm({
+        ...newBedForm,
+        bedNumber: res.data,
+        roomCategory: "Inpatient",
+        roomType: "General"
+      });
+      setShowAddBedModal(true);
+    } catch (error) {
+      console.error("Error fetching next room number:", error);
+      setShowAddBedModal(true); // Still open but empty
+    }
+  };
+
+  const handleDeleteWard = async (id, name) => {
+    if (window.confirm(`Are you sure you want to delete "${name}" and all its rooms? This action cannot be undone.`)) {
+      try {
+        await deleteWard(id);
+        if (selectedWard?.id === id) setSelectedWard(null);
+        fetchInitialData();
+      } catch (error) {
+        console.error("Error deleting ward:", error);
+        alert("Failed to delete ward. It might be in use.");
+      }
+    }
+  };
   
   // Modals
   const [showAddWardModal, setShowAddWardModal] = useState(false);
@@ -38,7 +69,13 @@ const AdminWard = () => {
   const [showAssignModal, setShowAssignModal] = useState(null);
 
   // Forms
-  const [newWardForm, setNewWardForm] = useState({ name: "", category: "General Ward", floor: "", capacity: 10 });
+  const [newWardForm, setNewWardForm] = useState({
+    name: "",
+    category: "General Ward",
+    floor: "",
+    capacity: 5,
+    description: ""
+  });
   const [newBedForm, setNewBedForm] = useState({ bedNumber: "", roomCategory: "Inpatient", roomType: "General" });
   const [assignForm, setAssignForm] = useState({ 
     nurseId: "", 
@@ -54,6 +91,9 @@ const AdminWard = () => {
   const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
 
   const [inpatients, setInpatients] = useState([]);
+  const [allDoctors, setAllDoctors] = useState([]);
+  const getNurseName = (id) => nurses.find(n => n.nurseId === id)?.name || id;
+  const getDoctorName = (id) => allDoctors.find(d => d.doctorId === id)?.name || id;
 
   useEffect(() => {
     fetchInitialData();
@@ -61,16 +101,43 @@ const AdminWard = () => {
 
   useEffect(() => {
     if (showAssignModal && assignForm.startDate) {
-      fetchAvailableNurses(assignForm.startDate);
+      fetchAvailableNurses(assignForm.startDate, assignForm.shiftLabel);
+      fetchAvailableDoctors(assignForm.startDate, assignForm.shiftLabel, showAssignModal.wardCategory);
     }
-  }, [assignForm.startDate, showAssignModal]);
+  }, [assignForm.startDate, assignForm.shiftLabel, showAssignModal]);
 
-  const fetchAvailableNurses = async (date) => {
+  const fetchAvailableNurses = async (date, shift) => {
+    setLoading(true);
     try {
-      const nursesRes = await axios.get(`${API_BASE_URL}/api/admin/duty-schedule/nurses?date=${date}&mainCategory=Inpatient (IPD)`, { headers });
-      setNurses(nursesRes.data);
+      const response = await axios.get(`${API_BASE_URL}/api/admin/duty-schedule/nurses`, {
+        params: { date, shift, mainCategory: "Inpatient (IPD)" },
+        headers
+      });
+      setNurses(response.data);
     } catch (error) {
-      console.error("Error fetching nurses for date:", error);
+      console.error("Error fetching nurses:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchAvailableDoctors = async (date, shift, wardCategory) => {
+    setLoading(true);
+    try {
+      const response = await axios.get(`${API_BASE_URL}/api/admin/duty-schedule/doctors`, {
+        params: { 
+          date, 
+          shift, 
+          mainCategory: "Inpatient (IPD)",
+          unitName: wardCategory // Use the specific ward category (e.g. ICU, Surgical Ward)
+        },
+        headers
+      });
+      setDoctors(response.data);
+    } catch (error) {
+      console.error("Error fetching doctors:", error);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -78,18 +145,21 @@ const AdminWard = () => {
     setLoading(true);
     try {
       const today = new Date().toISOString().split('T')[0];
-      const [wardsRes, bedsRes, assignmentsRes, nursesRes, inpatientsRes] = await Promise.all([
+      const [wardsRes, bedsRes, assignmentsRes, doctorAssignmentsRes, nursesRes, inpatientsRes, allDocsRes] = await Promise.all([
         getAllWards(), 
         getAllBeds(),
         axios.get(`${API_BASE_URL}/api/admin/nurse-room-assignments?date=${today}`, { headers }),
+        axios.get(`${API_BASE_URL}/api/admin/doctor-room-assignments?date=${today}`, { headers }),
         axios.get(`${API_BASE_URL}/api/admin/duty-schedule/nurses?date=${today}&mainCategory=Inpatient (IPD)`, { headers }),
-        axios.get(`${API_BASE_URL}/api/nurse/patients`, { headers }) // Fetch all inpatients
+        axios.get(`${API_BASE_URL}/api/nurse/patients`, { headers }),
+        axios.get(`${API_BASE_URL}/api/doctors`, { headers })
       ]);
 
       setWards(wardsRes.data);
       setAssignments(assignmentsRes.data);
       setNurses(nursesRes.data);
       setInpatients(inpatientsRes.data);
+      setAllDoctors(allDocsRes.data);
 
       // Merge assignments and patients into beds for display
       const mergedBeds = bedsRes.data.map(bed => {
@@ -97,19 +167,23 @@ const AdminWard = () => {
         const roomAssignments = assignmentsRes.data.filter(a => 
           a.roomNumber === String(bed.bedNumber) && 
           a.wardUnit === bed.wardUnit && 
-          a.status === "Active" &&
-          a.nurseId && a.nurseId !== ""
+          a.status === "Active"
         );
         
-        // Sort by ID descending to get the latest one
-        const assignment = roomAssignments.sort((a, b) => b.id - a.id)[0];
+        const roomDocAssignments = doctorAssignmentsRes.data.filter(a => 
+          a.roomNumber === String(bed.bedNumber) && 
+          a.wardUnit === bed.wardUnit && 
+          a.status === "Active"
+        );
+        
+        const ward = wardsRes.data.find(w => w.name === bed.wardUnit);
         const patient = inpatientsRes.data.find(p => p.bed === String(bed.bedNumber) && p.room === bed.wardUnit);
         
         return {
           ...bed,
-          assignedNurseId: assignment?.nurseId,
-          assignedNurseName: assignment?.nurseId, 
-          shiftLabel: assignment?.shiftLabel,
+          wardCategory: ward?.category,
+          activeAssignments: roomAssignments,
+          activeDoctorAssignments: roomDocAssignments,
           patientName: patient?.patientName,
           patientId: patient?.patientId,
           admissionDate: patient?.admissionDate
@@ -159,28 +233,56 @@ const AdminWard = () => {
     }
   };
 
-  const handleAssignNurse = async (e) => {
+  const handleAssignStaff = async (e) => {
     e.preventDefault();
-    if (!assignForm.nurseId) {
-      alert("Please select a nurse first!");
+    if (!assignForm.nurseId && !assignForm.doctorId) {
+      alert("Please select at least one staff member!");
       return;
     }
     try {
-      const payload = {
-        nurseId: assignForm.nurseId,
-        roomId: showAssignModal.id,
-        roomNumber: String(showAssignModal.bedNumber),
-        wardUnit: showAssignModal.wardUnit,
-        startDate: assignForm.startDate,
-        endDate: assignForm.endDate || null,
-        shiftLabel: assignForm.shiftLabel,
-        assignmentCategory: showAssignModal.roomCategory,
-        workType: assignForm.workType,
-        doctorId: assignForm.doctorId,
-        status: "Active"
-      };
-      await axios.post(`${API_BASE_URL}/api/admin/nurse-room-assignments`, payload, { headers });
-      alert("Nurse assigned successfully!");
+      // If changing nurse, delete existing nurse assignment
+      if (assignForm.nurseId) {
+        const existingNurse = showAssignModal.activeAssignments?.find(a => a.shiftLabel === assignForm.shiftLabel);
+        if (existingNurse && existingNurse.id) {
+          await axios.delete(`${API_BASE_URL}/api/admin/nurse-room-assignments/${existingNurse.id}`, { headers });
+        }
+        
+        const nursePayload = {
+          nurseId: assignForm.nurseId,
+          roomId: showAssignModal.id,
+          roomNumber: String(showAssignModal.bedNumber),
+          wardUnit: showAssignModal.wardUnit,
+          startDate: assignForm.startDate,
+          assignmentDate: assignForm.startDate,
+          shiftLabel: assignForm.shiftLabel,
+          assignmentCategory: showAssignModal.roomCategory,
+          workType: "General Care",
+          status: "Active"
+        };
+        await axios.post(`${API_BASE_URL}/api/admin/nurse-room-assignments`, nursePayload, { headers });
+      }
+
+      // If changing doctor, delete existing doctor assignment
+      if (assignForm.doctorId) {
+        const existingDoc = showAssignModal.activeDoctorAssignments?.find(a => a.shiftLabel === assignForm.shiftLabel);
+        if (existingDoc && existingDoc.id) {
+          await axios.delete(`${API_BASE_URL}/api/admin/doctor-room-assignments/${existingDoc.id}`, { headers });
+        }
+        
+        const docPayload = {
+          doctorId: assignForm.doctorId,
+          roomId: showAssignModal.id,
+          roomNumber: String(showAssignModal.bedNumber),
+          wardUnit: showAssignModal.wardUnit,
+          assignmentDate: assignForm.startDate,
+          shiftLabel: assignForm.shiftLabel,
+          workType: "In-charge",
+          status: "Active"
+        };
+        await axios.post(`${API_BASE_URL}/api/admin/doctor-room-assignments`, docPayload, { headers });
+      }
+
+      alert("Assignments updated successfully!");
       setShowAssignModal(null);
       setAssignForm({ 
         nurseId: "", 
@@ -193,17 +295,25 @@ const AdminWard = () => {
       fetchInitialData();
     } catch (error) {
       console.error("Assignment error:", error);
-      alert("Failed to assign nurse. Please try again.");
+      alert("Failed to update assignments. Please try again.");
     }
   };
 
-  const handleOpenAssignModal = (room) => {
+  const handleOpenAssignModal = (room, shift) => {
+    if (room.status !== 'Occupied') {
+      alert("Cannot assign a nurse to a room without an admitted patient.");
+      return;
+    }
     setAssignForm({ 
       ...assignForm,
       nurseId: "",
+      doctorId: "",
+      shiftLabel: shift || "Morning Shift",
       startDate: new Date().toISOString().split('T')[0]
     });
     setShowAssignModal(room);
+    fetchAvailableNurses(assignForm.startDate, shift || assignForm.shiftLabel);
+    fetchAvailableDoctors(assignForm.startDate, shift || assignForm.shiftLabel, room.wardCategory);
   };
 
   const filteredBeds = selectedWard ? beds.filter(b => b.wardUnit === selectedWard.name) : [];
@@ -231,12 +341,25 @@ const AdminWard = () => {
             <div 
               key={ward.id}
               onClick={() => setSelectedWard(ward)}
-              className={`p-5 rounded-3xl border-2 cursor-pointer transition-all ${
+              className={`p-5 rounded-3xl border-2 cursor-pointer transition-all relative group ${
                 selectedWard?.id === ward.id ? 'border-blue-500 bg-blue-50/50 shadow-md' : 'border-gray-100 bg-white hover:border-blue-200'
               }`}
             >
-              <h3 className="font-bold text-gray-800">{ward.name}</h3>
-              <p className="text-xs text-gray-500 font-medium mt-1">{ward.category} • Floor {ward.floor}</p>
+              <div className="flex justify-between items-start">
+                <div>
+                  <h3 className="font-bold text-gray-800">{ward.name}</h3>
+                  <p className="text-xs text-gray-500 font-medium mt-1">{ward.category} • Floor {ward.floor}</p>
+                </div>
+                <button 
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDeleteWard(ward.id, ward.name);
+                  }}
+                  className="p-2 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
               <div className="mt-4 flex items-center gap-2">
                 <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
                   <div className="h-full bg-blue-500" style={{ width: '60%' }}></div>
@@ -259,7 +382,7 @@ const AdminWard = () => {
           </div>
           <div className="flex gap-4">
             <button 
-              onClick={() => setShowAddBedModal(true)}
+              onClick={handleOpenAddRoomModal}
               className="px-6 py-3 bg-gray-900 text-white rounded-2xl font-bold text-sm hover:bg-gray-800 transition shadow-lg shadow-gray-200"
             >
               Add Room
@@ -297,35 +420,47 @@ const AdminWard = () => {
                 </div>
 
                 <div className="space-y-4 border-t border-gray-50 pt-6">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-gray-400 uppercase">Assigned Nurse {room.shiftLabel ? `(${room.shiftLabel})` : ''}</span>
-                    <button 
-                      onClick={() => handleOpenAssignModal(room)}
-                      className={`text-[11px] font-bold hover:underline ${
-                        room.status === 'Occupied' && !room.assignedNurseId ? 'text-red-600 animate-pulse' : 'text-blue-600'
-                      }`}
-                    >
-                      {room.status === 'Occupied' && !room.assignedNurseId ? 'ASSIGN REQUIRED' : (room.assignedNurseId ? 'Change' : 'Assign Now')}
-                    </button>
-                  </div>
-                  <div className={`flex items-center gap-3 p-3 rounded-2xl border transition-all ${
-                    room.status === 'Occupied' && !room.assignedNurseId 
-                      ? 'bg-red-50 border-red-100 shadow-sm shadow-red-50' 
-                      : 'bg-gray-50 border-gray-100'
-                  }`}>
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center border ${
-                      room.status === 'Occupied' && !room.assignedNurseId ? 'bg-red-100 border-red-200' : 'bg-white border-gray-100'
-                    }`}>
-                      <User size={14} className={room.status === 'Occupied' && !room.assignedNurseId ? 'text-red-600' : 'text-gray-400'} />
-                    </div>
-                    <div>
-                      <p className={`text-xs font-bold ${
-                        room.status === 'Occupied' && !room.assignedNurseId ? 'text-red-700' : 'text-gray-700'
-                      }`}>
-                        {room.assignedNurseName || (room.status === 'Occupied' ? 'ADMITTED - NO NURSE!' : 'Unassigned')}
-                      </p>
-                    </div>
-                  </div>
+                  {['Morning Shift', 'Night Shift'].map(shift => {
+                    const nurseAssignment = room.activeAssignments?.find(a => a.shiftLabel === shift);
+                    const docAssignment = room.activeDoctorAssignments?.find(a => a.shiftLabel === shift);
+                    const isRequired = room.status === 'Occupied' && (!nurseAssignment || !docAssignment);
+                    
+                    return (
+                      <div key={shift} className="space-y-2 pb-2 border-b border-gray-50 last:border-0">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold text-gray-400 uppercase">{shift}</span>
+                          <button 
+                            onClick={() => handleOpenAssignModal(room, shift)}
+                            className={`text-[10px] font-bold hover:underline ${
+                              isRequired ? 'text-red-600' : 'text-blue-600'
+                            }`}
+                          >
+                            {nurseAssignment || docAssignment ? 'Change' : 'Assign'}
+                          </button>
+                        </div>
+                        
+                        {/* Nurse Slot */}
+                        <div className={`flex items-center gap-3 p-2 rounded-xl border transition-all ${
+                          room.status === 'Occupied' && !nurseAssignment ? 'bg-red-50/30 border-red-100' : 'bg-gray-50/30 border-gray-100'
+                        }`}>
+                          <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center text-[10px] font-bold text-blue-600">N</div>
+                          <p className="text-[10px] font-bold text-gray-700 truncate">
+                            {nurseAssignment ? getNurseName(nurseAssignment.nurseId) : (room.status === 'Occupied' ? 'No Nurse' : 'Empty')}
+                          </p>
+                        </div>
+
+                        {/* Doctor Slot */}
+                        <div className={`flex items-center gap-3 p-2 rounded-xl border transition-all ${
+                          room.status === 'Occupied' && !docAssignment ? 'bg-orange-50/30 border-orange-100' : 'bg-gray-50/30 border-gray-100'
+                        }`}>
+                          <div className="w-6 h-6 rounded-full bg-orange-100 flex items-center justify-center text-[10px] font-bold text-orange-600">D</div>
+                          <p className="text-[10px] font-bold text-gray-700 truncate">
+                            {docAssignment ? getDoctorName(docAssignment.doctorId) : (room.status === 'Occupied' ? 'No Doctor' : 'Empty')}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
 
                 {room.roomCategory === 'Consultant' && (
@@ -369,25 +504,46 @@ const AdminWard = () => {
                     onChange={e => setNewWardForm({...newWardForm, category: e.target.value})}
                   >
                     <option value="General Ward">General Ward</option>
-                    <option value="ICU">ICU</option>
-                    <option value="Emergency">Emergency</option>
-                    <option value="Maternity">Maternity</option>
+                    <option value="Intensive Care Unit (ICU)">Intensive Care Unit (ICU)</option>
+                    <option value="Pediatric Ward">Pediatric Ward</option>
+                    <option value="Maternity Ward">Maternity Ward</option>
+                    <option value="Surgical Ward">Surgical Ward</option>
+                    <option value="Emergency Observation">Emergency Observation</option>
+                    <option value="Cardiac Care Unit (CCU)">Cardiac Care Unit (CCU)</option>
+                    <option value="Neonatal ICU">Neonatal ICU</option>
+                    <option value="Operation Theater">Operation Theater</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Floor</label>
+                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Floor Number</label>
                   <input 
-                    type="text" 
+                    type="number" 
+                    required
+                    min="1"
                     className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold"
                     value={newWardForm.floor}
                     onChange={e => setNewWardForm({...newWardForm, floor: e.target.value})}
-                    placeholder="Floor 4"
+                    placeholder="e.g. 1"
                   />
                 </div>
               </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Number of Rooms to Create</label>
+                <input 
+                  type="number" 
+                  required
+                  min="1"
+                  max="50"
+                  className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold"
+                  value={newWardForm.capacity}
+                  onChange={e => setNewWardForm({...newWardForm, capacity: parseInt(e.target.value) || 0})}
+                  placeholder="e.g. 10"
+                />
+                <p className="text-[10px] text-gray-400 font-bold mt-2 uppercase tracking-tight">Rooms will be auto-numbered based on floor (e.g. Floor 1: 101, 102...)</p>
+              </div>
               <div className="flex gap-4 pt-4">
                 <button type="button" onClick={() => setShowAddWardModal(false)} className="flex-1 py-4 font-bold text-gray-400">Cancel</button>
-                <button type="submit" className="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-bold shadow-lg shadow-blue-100">Create Ward</button>
+                <button type="submit" className="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-bold shadow-lg shadow-blue-100">Create Ward & Rooms</button>
               </div>
             </form>
           </div>
@@ -454,27 +610,15 @@ const AdminWard = () => {
             <h2 className="text-2xl font-black text-gray-900 mb-2">Staff Assignment</h2>
             <p className="text-sm text-gray-500 mb-8">Room {showAssignModal.bedNumber} • {showAssignModal.roomCategory}</p>
 
-            <form onSubmit={handleAssignNurse} className="space-y-6">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Start Date</label>
-                  <input 
-                    type="date"
-                    className="w-full bg-gray-50 border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 font-bold text-sm"
-                    value={assignForm.startDate}
-                    onChange={e => setAssignForm({...assignForm, startDate: e.target.value})}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">End Date (Optional)</label>
-                  <input 
-                    type="date"
-                    className="w-full bg-gray-50 border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 font-bold text-sm"
-                    value={assignForm.endDate}
-                    onChange={e => setAssignForm({...assignForm, endDate: e.target.value})}
-                    placeholder="Till Discharge"
-                  />
-                </div>
+            <form onSubmit={handleAssignStaff} className="space-y-6">
+              <div>
+                <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Assignment Date</label>
+                <input 
+                  type="date"
+                  className="w-full bg-gray-50 border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 font-bold text-sm"
+                  value={assignForm.startDate}
+                  onChange={e => setAssignForm({...assignForm, startDate: e.target.value})}
+                />
               </div>
 
               <div>
@@ -498,57 +642,120 @@ const AdminWard = () => {
               <div>
                 <label className="block text-xs font-bold text-gray-400 uppercase mb-3">Select Nurse</label>
                 <div className="space-y-3 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
-                  {nurses.map(nurse => (
+                  {nurses.map((nurse) => (
                     <div 
                       key={nurse.nurseId}
-                      onClick={() => setAssignForm({...assignForm, nurseId: nurse.nurseId})}
-                      className={`flex items-center justify-between p-4 rounded-2xl border-2 cursor-pointer transition ${
-                        assignForm.nurseId === nurse.nurseId ? 'border-blue-500 bg-blue-50' : 'border-gray-50 hover:border-gray-100'
+                      onClick={() => !nurse.disabled && setAssignForm({ ...assignForm, nurseId: nurse.nurseId })}
+                      className={`p-3 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
+                        assignForm.nurseId === nurse.nurseId 
+                          ? 'bg-blue-50 border-blue-200 ring-2 ring-blue-100' 
+                          : nurse.disabled 
+                            ? 'bg-gray-50 border-gray-100 opacity-60 cursor-not-allowed'
+                            : 'bg-white border-gray-100 hover:border-blue-100 hover:bg-blue-50/30'
                       }`}
                     >
                       <div className="flex items-center gap-3">
-                        <div className={`w-10 h-10 rounded-full border flex items-center justify-center font-bold ${
-                          nurse.scheduled ? 'bg-green-50 border-green-200 text-green-600' : 'bg-white border-gray-100 text-blue-600'
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm ${
+                          assignForm.nurseId === nurse.nurseId ? 'bg-blue-600 text-white' : 'bg-orange-50 text-orange-600'
                         }`}>
-                          {nurse.name.charAt(0)}
+                          {nurse.name?.charAt(0)}
                         </div>
                         <div>
-                          <p className="text-sm font-bold text-gray-800">{nurse.name}</p>
-                          <div className="flex items-center gap-2">
-                            <p className="text-[10px] text-gray-400 font-bold uppercase">{nurse.nurseId}</p>
-                            {nurse.scheduled && <span className="text-[9px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded font-bold">ON DUTY</span>}
+                          <div className="text-xs font-bold text-gray-900">{nurse.name}</div>
+                          <div className="flex flex-col gap-1">
+                            <div className="flex items-center gap-2">
+                              <p className="text-[10px] text-gray-400 font-bold uppercase">{nurse.nurseId}</p>
+                              {nurse.disabled && nurse.reason && (
+                                <span className="text-[9px] text-red-500 font-bold uppercase animate-pulse">({nurse.reason})</span>
+                              )}
+                            </div>
+                            {!nurse.disabled && (
+                              <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase w-fit ${
+                                nurse.assignmentCount > 0 ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'
+                              }`}>
+                                {nurse.assignmentCount > 0 ? 'Assigned' : 'Available'}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
                       {assignForm.nurseId === nurse.nurseId && <CheckCircle size={20} className="text-blue-500" />}
                     </div>
                   ))}
-                  {nurses.length === 0 && <div className="p-4 bg-orange-50 text-orange-600 rounded-2xl text-xs font-bold border border-orange-100 flex items-center gap-2"><AlertCircle size={16} /> No nurses registered in the system. Add nurses via Management → Nurse.</div>}
+                  {nurses.length === 0 && !loading && (
+                    <div className="p-4 bg-orange-50 text-orange-600 rounded-2xl text-xs font-bold border border-orange-100 flex flex-col gap-2">
+                      <div className="flex items-center gap-2">
+                        <AlertCircle size={16} /> 
+                        No nurses available for {assignForm.shiftLabel} on {assignForm.startDate}.
+                      </div>
+                      <p className="font-normal text-[10px] leading-relaxed opacity-80">
+                        Nurses might be hidden because they are already assigned to another shift today, 
+                        or they haven't been added to the Global Duty Schedule for 'Inpatient' care for this date.
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
 
-              {showAssignModal.roomCategory === 'Consultant' && (
-                <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Assign Consultant Doctor</label>
-                  <select 
-                    className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold text-sm"
-                    value={assignForm.doctorId}
-                    onChange={e => setAssignForm({...assignForm, doctorId: e.target.value})}
-                  >
-                    <option value="">Select a Doctor</option>
-                    <option value="DOC-001">Dr. Senthil Kumar (Cardiology)</option>
-                    <option value="DOC-002">Dr. Priya (General)</option>
-                  </select>
+              <div>
+                <label className="block text-xs font-bold text-gray-400 uppercase mb-3">Select Doctor</label>
+                <div className="space-y-3 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
+                  {doctors.map((doc) => (
+                    <div 
+                      key={doc.doctorId}
+                      onClick={() => !doc.disabled && setAssignForm({ ...assignForm, doctorId: doc.doctorId })}
+                      className={`p-3 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
+                        assignForm.doctorId === doc.doctorId 
+                          ? 'bg-orange-50 border-orange-200 ring-2 ring-orange-100' 
+                          : doc.disabled 
+                            ? 'bg-gray-50 border-gray-100 opacity-60 cursor-not-allowed'
+                            : 'bg-white border-gray-100 hover:border-orange-100 hover:bg-orange-50/30'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm ${
+                          assignForm.doctorId === doc.doctorId ? 'bg-orange-600 text-white' : 'bg-blue-50 text-blue-600'
+                        }`}>
+                          {doc.name?.charAt(0)}
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold text-gray-900">{doc.name}</div>
+                          <div className="flex flex-col gap-1">
+                            <div className="flex items-center gap-2">
+                              <p className="text-[10px] text-gray-400 font-bold uppercase">{doc.doctorId}</p>
+                              {doc.disabled && doc.reason && (
+                                <span className="text-[9px] text-red-500 font-bold uppercase animate-pulse">({doc.reason})</span>
+                              )}
+                            </div>
+                            <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase w-fit ${
+                              doc.assignmentCount > 0 ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'
+                            }`}>
+                              Assigned to {doc.assignmentCount || 0} Rooms
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      {assignForm.doctorId === doc.doctorId && <CheckCircle size={20} className="text-orange-500" />}
+                    </div>
+                  ))}
+                  {doctors.length === 0 && !loading && (
+                    <div className="p-4 bg-orange-50 text-orange-600 rounded-2xl text-xs font-bold border border-orange-100 flex flex-col gap-2">
+                      <div className="flex items-center gap-2">
+                        <AlertCircle size={16} /> 
+                        No doctors available for {assignForm.shiftLabel} on {assignForm.startDate}.
+                      </div>
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
 
               <div className="flex gap-4 pt-4">
                 <button type="button" onClick={() => setShowAssignModal(null)} className="flex-1 py-4 font-bold text-gray-400">Close</button>
                 <button 
                   type="submit" 
-                  disabled={!assignForm.nurseId}
+                  disabled={!assignForm.nurseId && !assignForm.doctorId}
                   className={`flex-1 py-4 rounded-2xl font-bold shadow-lg transition-all ${
-                    !assignForm.nurseId 
+                    !assignForm.nurseId && !assignForm.doctorId
                       ? 'bg-gray-100 text-gray-400 cursor-not-allowed' 
                       : 'bg-blue-600 text-white shadow-blue-100 hover:bg-blue-700'
                   }`}

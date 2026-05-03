@@ -20,4 +20,5 @@ public interface InpatientRepository extends JpaRepository<Inpatient, Long> {
     List<Inpatient> findByRoomAndStatusNot(String room, String status);
     List<Inpatient> findByWardAndStatusNot(String ward, String status);
     java.util.Optional<Inpatient> findFirstByPatientIdAndStatusOrderByCreatedAtDesc(String patientId, String status);
+    java.util.Optional<Inpatient> findFirstByPatientIdAndStatusNotOrderByCreatedAtDesc(String patientId, String status);
 }

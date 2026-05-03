@@ -218,7 +218,7 @@ export default function NurseDailyNotes() {
 
       {/* Modal to view the full note */}
       <Modal
-        open={viewModal.open}
+        isOpen={viewModal.open}
         title="Nursing Note Content"
         onClose={() => setViewModal({ open: false, content: "" })}
       >

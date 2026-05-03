@@ -23,7 +23,7 @@ import com.hms.Backend.pharmacist.model.MedicineStock;
 import com.hms.Backend.pharmacist.repository.MedicineRepository;
 import com.hms.Backend.pharmacist.repository.MedicineStockRepository;
 @RestController
-@RequestMapping("/medicines")
+@RequestMapping("/api/medicines")
 public class MedicineController {
 
     @Autowired

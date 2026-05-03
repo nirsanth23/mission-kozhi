@@ -1,5 +1,22 @@
 import { useState, useEffect } from "react";
 import axios from "axios";
+import { 
+  Search, 
+  User, 
+  Filter, 
+  Plus, 
+  Trash2, 
+  Calendar, 
+  Activity, 
+  Clock, 
+  ChevronRight,
+  ClipboardList,
+  Stethoscope,
+  ChevronDown,
+  Edit,
+  Check,
+  X
+} from "lucide-react";
 import NurseLayout from "../component/layout/NurseLayout";
 import { nurseInpatientService } from "../api/nurseInpatientService";
 import { useNurseProfile } from "../context/NurseProfileContext";
@@ -19,6 +36,9 @@ export default function NurseInpatientServices() {
   const [isBillingLoading, setIsBillingLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
   const [openStatusMenu, setOpenStatusMenu] = useState(null); // patient id
+  const [confirmDischarge, setConfirmDischarge] = useState(null); // patient object to discharge
+  const [editingDischargeDate, setEditingDischargeDate] = useState(null); // patient id
+  const [tempDischargeDate, setTempDischargeDate] = useState("");
 
   // Visit form
   const [visitForm, setVisitForm] = useState({
@@ -166,17 +186,39 @@ export default function NurseInpatientServices() {
   };
 
   const onDischarge = async (ip) => {
-    if (!window.confirm(`Are you sure you want to discharge ${ip.patientName}?`)) return;
+    // If not already in confirmation state, show the modal
+    if (!confirmDischarge || confirmDischarge.id !== ip.id) {
+      setConfirmDischarge(ip);
+      return;
+    }
+
     try {
       await axios.post(`${import.meta.env.VITE_API_BASE_URL || ''}/api/inpatient/${ip.id}/discharge`, {}, {
         headers: { Authorization: `Bearer ${JSON.parse(localStorage.getItem('hms_session') || '{}').token}` }
       });
       setStatusMsg("✅ Patient discharged successfully!");
+      setConfirmDischarge(null);
       loadData();
       setTimeout(() => setStatusMsg(""), 3000);
     } catch (error) {
       console.error("Error discharging:", error);
       alert("Failed to discharge patient.");
+      setConfirmDischarge(null);
+    }
+  };
+
+  const onUpdateDischargeDate = async (id, newDate) => {
+    try {
+      await axios.patch(`${import.meta.env.VITE_API_BASE_URL || ''}/api/inpatient/${id}/discharge-date`, { dischargeDate: newDate }, {
+        headers: { Authorization: `Bearer ${JSON.parse(localStorage.getItem('hms_session') || '{}').token}` }
+      });
+      setStatusMsg("✅ Discharge date updated!");
+      setEditingDischargeDate(null);
+      loadData();
+      setTimeout(() => setStatusMsg(""), 3000);
+    } catch (error) {
+      console.error("Error updating discharge date:", error);
+      alert("Failed to update date.");
     }
   };
 
@@ -264,20 +306,23 @@ export default function NurseInpatientServices() {
                 <>
                   {patientTypeTab === "INPATIENT" ? (
                     <>
-                      <div className="bg-[#F1F1F1] px-6 py-3 grid grid-cols-[85px_1.5fr_1.2fr_70px_2.5fr_90px_90px] gap-4 text-sm font-semibold text-gray-700 font-[Poppins] [scrollbar-gutter:stable]">
+                      <div className="bg-[#F1F1F1] px-6 py-3 grid grid-cols-[85px_1.5fr_1fr_60px_1.5fr_110px_90px_90px] gap-4 text-sm font-semibold text-gray-700 font-[Poppins] [scrollbar-gutter:stable]">
                         <div>Patient ID</div>
                         <div>Name</div>
                         <div>Ward</div>
                         <div className="text-center">Room</div>
                         <div>Diagnosis</div>
+                        <div className="text-center">Discharge</div>
                         <div className="text-center">Status</div>
                         <div className="text-center">Action</div>
                       </div>
                       <div className="max-h-[calc(100vh-340px)] overflow-y-auto [scrollbar-gutter:stable]">
-                        {inpatients.map(ip => (
+                        {inpatients
+                          .filter(p => p.status !== "DISCHARGED")
+                          .map(ip => (
                           <div
                             key={ip.id}
-                            className={`px-6 py-4 grid grid-cols-[85px_1.5fr_1.2fr_70px_2.5fr_90px_90px] gap-4 items-center border-b border-gray-50 text-sm font-[Poppins] cursor-pointer transition-all
+                            className={`px-6 py-4 grid grid-cols-[85px_1.5fr_1fr_60px_1.5fr_110px_90px_90px] gap-4 items-center border-b border-gray-50 text-sm font-[Poppins] cursor-pointer transition-all
                               ${selectedPatient?.patientId === ip.patientId
                                 ? "bg-blue-50 border-l-4 border-l-[#53B4E4]"
                                 : "hover:bg-gray-50"}`}
@@ -292,6 +337,43 @@ export default function NurseInpatientServices() {
                             </div>
                             <div className="text-center text-gray-600">{ip.room || "-"}</div>
                             <div className="text-gray-600 truncate" title={ip.diagnosis}>{ip.diagnosis || "-"}</div>
+                            
+                            <div className="text-center">
+                              {editingDischargeDate === ip.id ? (
+                                <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+                                  <input 
+                                    type="date" 
+                                    className="border rounded px-1 py-0.5 text-xs w-full"
+                                    value={tempDischargeDate}
+                                    onChange={e => setTempDischargeDate(e.target.value)}
+                                  />
+                                  <button 
+                                    onClick={() => onUpdateDischargeDate(ip.id, tempDischargeDate)}
+                                    className="text-green-600 hover:text-green-800"
+                                  >
+                                    <Check size={14} />
+                                  </button>
+                                  <button 
+                                    onClick={() => setEditingDischargeDate(null)}
+                                    className="text-red-500 hover:text-red-700"
+                                  >
+                                    <X size={14} />
+                                  </button>
+                                </div>
+                              ) : (
+                                <div 
+                                  className="flex items-center justify-center gap-1 text-xs text-gray-600 hover:text-blue-600 transition-colors"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setEditingDischargeDate(ip.id);
+                                    setTempDischargeDate(ip.dischargeDate || "");
+                                  }}
+                                >
+                                  <span>{ip.dischargeDate || "N/A"}</span>
+                                  <Edit size={12} className="opacity-50" />
+                                </div>
+                              )}
+                            </div>
                              <div className="text-center relative">
                                <div 
                                  className={`px-3 py-1.5 rounded-full text-[11px] font-bold cursor-pointer transition-all shadow-sm ${
@@ -733,6 +815,37 @@ export default function NurseInpatientServices() {
           </div>
         )}
       </div>
+      {/* Discharge Confirmation Modal */}
+      {confirmDischarge && (
+        <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8 animate-in zoom-in-95 duration-200 border border-gray-100">
+            <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <span className="text-3xl">⚠️</span>
+            </div>
+            <h3 className="text-xl font-bold text-center text-gray-800 mb-2 font-[Poppins]">
+              Confirm Discharge
+            </h3>
+            <p className="text-gray-500 text-center mb-8 text-sm">
+              Are you sure you want to discharge <span className="font-bold text-gray-800">{confirmDischarge.patientName}</span>? 
+              This will free up the ward space and finalise nursing records for this session.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setConfirmDischarge(null)}
+                className="flex-1 px-6 py-3 rounded-xl border border-gray-200 text-gray-600 font-semibold hover:bg-gray-50 transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => onDischarge(confirmDischarge)}
+                className="flex-1 px-6 py-3 rounded-xl bg-red-500 text-white font-semibold hover:bg-red-600 shadow-lg shadow-red-200 transition-all active:scale-95"
+              >
+                Confirm Discharge
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </NurseLayout>
   );
 }

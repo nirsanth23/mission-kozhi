@@ -36,6 +36,7 @@ export const createBed = (data) => axios.post(`${API_BASE}/beds`, data);
 export const updateBed = (id, data) => axios.put(`${API_BASE}/beds/${id}`, data);
 export const deleteBed = (id) => axios.delete(`${API_BASE}/beds/${id}`);
 export const assignBed = (id, data) => axios.post(`${API_BASE}/beds/${id}/assign`, data);
+export const getNextRoomNumber = (wardName) => axios.get(`${API_BASE}/beds/next-number/${encodeURIComponent(wardName)}`);
 
 // ===== DOCTOR METADATA API =====
 export const getSpecializations = () => axios.get(`/api/doctors/specializations`);
@@ -80,7 +81,7 @@ export const getLabDashboardStats = async () => {
 };
 
 export const getAllMedicines = async () => {
-  const response = await axios.get(`/medicines`);
+  const response = await axios.get(`/api/medicines`);
   return response.data;
 };
 
