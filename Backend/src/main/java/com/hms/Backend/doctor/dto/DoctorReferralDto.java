@@ -4,6 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
+// Represents an official patient referral between two doctors.
 @Data
 public class DoctorReferralDto {
 

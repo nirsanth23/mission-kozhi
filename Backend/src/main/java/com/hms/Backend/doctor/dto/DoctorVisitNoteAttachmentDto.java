@@ -2,6 +2,7 @@ package com.hms.Backend.doctor.dto;
 
 import lombok.Data;
 
+// Represents an image or document attached to a clinical note.
 @Data
 public class DoctorVisitNoteAttachmentDto {
 

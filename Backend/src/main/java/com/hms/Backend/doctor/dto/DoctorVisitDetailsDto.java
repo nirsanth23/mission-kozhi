@@ -7,6 +7,7 @@ import com.hms.Backend.doctor.model.PatientVisit;
 import java.util.ArrayList;
 import java.util.List;
 
+// A comprehensive bundle of notes, prescriptions, and lab tests for one visit.
 @Data
 public class DoctorVisitDetailsDto {
 

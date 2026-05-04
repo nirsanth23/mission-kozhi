@@ -4,6 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
+// Holds the details of a single scheduled appointment for a doctor.
 @Data
 public class DoctorAppointmentDto {
 

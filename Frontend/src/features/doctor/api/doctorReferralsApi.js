@@ -1,5 +1,7 @@
 import axios from 'axios';
 
+// Communicates with the backend server to handle incoming and outgoing patient referrals.
+
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
 const REFERRALS_PATH = '/api/doctor/referrals';
 const REFERRAL_DOCTORS_PATH = '/api/doctor/referrals/doctors';

@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Eye, Search } from 'lucide-react';
 import { getDoctorPatients } from '../api/patientsApi';
 
+// Displays a searchable list of all patients that have interacted with the doctor.
+
 const Patients = () => {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');

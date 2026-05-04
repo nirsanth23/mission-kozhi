@@ -5,6 +5,7 @@ import lombok.Data;
 import java.util.ArrayList;
 import java.util.List;
 
+// Holds the overarching details for a new batch of lab test requests.
 @Data
 public class DoctorLabRequestCreateRequestDto {
 

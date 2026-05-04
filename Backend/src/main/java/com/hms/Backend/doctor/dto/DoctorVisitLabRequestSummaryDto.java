@@ -4,6 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
+// Summary of all lab tests ordered during a specific visit.
 @Data
 public class DoctorVisitLabRequestSummaryDto {
 

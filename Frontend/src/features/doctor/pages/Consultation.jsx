@@ -8,6 +8,8 @@ import { addVisitNote, createConsultationVisit, saveVisitConsultation } from '..
 import { updateDoctorAppointment } from '../api/appointmentsApi';
 import { formatDoctorDisplayName } from '../utils/doctorName';
 
+// The main workspace where the doctor examines the patient, takes clinical notes, and saves diagnoses.
+
 const Consultation = () => {
   const { id } = useParams();
   const navigate = useNavigate();

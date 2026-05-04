@@ -4,6 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDate;
 
+// Holds the personal and medical details of a patient.
 @Data
 public class DoctorPatientDto {
 

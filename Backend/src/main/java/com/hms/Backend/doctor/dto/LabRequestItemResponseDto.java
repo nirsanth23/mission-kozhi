@@ -3,6 +3,7 @@ package com.hms.Backend.doctor.dto;
 import lombok.Data;
 import java.time.LocalDateTime;
 
+// Holds the result and status of an individual lab test that was completed.
 @Data
 public class LabRequestItemResponseDto {
     private Long id;

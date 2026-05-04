@@ -2,6 +2,7 @@ package com.hms.Backend.doctor.dto;
 
 import lombok.Data;
 
+// Represents a single test requested within a larger lab order.
 @Data
 public class DoctorLabRequestItemDto {
 

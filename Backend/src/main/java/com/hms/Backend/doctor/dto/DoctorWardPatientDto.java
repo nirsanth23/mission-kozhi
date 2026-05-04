@@ -2,6 +2,7 @@ package com.hms.Backend.doctor.dto;
 
 import lombok.Data;
 
+// Holds information about a patient currently admitted to an inpatient ward.
 @Data
 public class DoctorWardPatientDto {
 

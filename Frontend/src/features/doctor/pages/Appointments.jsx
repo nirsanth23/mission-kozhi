@@ -4,6 +4,8 @@ import { Play, Calendar as CalendarIcon, MoreVertical, XCircle, RotateCcw, Eye, 
 import { getAppointmentsForDate, getDoctorAppointments, getTodaysRemainingAppointments, updateDoctorAppointment } from '../api/appointmentsApi';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 
+// Displays the daily schedule and allows the doctor to start, complete, or cancel patient sessions.
+
 const Appointments = () => {
   const navigate = useNavigate();
   const location = useLocation();

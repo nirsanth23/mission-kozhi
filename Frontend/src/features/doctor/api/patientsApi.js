@@ -1,5 +1,7 @@
 import axios from 'axios';
 
+// Communicates with the backend server to retrieve patient records and search for individuals.
+
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
 const API_PATH = '/api/doctor/patients';
 

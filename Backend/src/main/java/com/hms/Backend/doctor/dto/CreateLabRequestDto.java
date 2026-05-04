@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import java.util.List;
 
+// Data structure sent by the frontend to request new lab tests.
 @Data
 public class CreateLabRequestDto {
     

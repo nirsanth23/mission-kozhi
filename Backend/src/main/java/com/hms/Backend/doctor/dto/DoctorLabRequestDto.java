@@ -8,6 +8,7 @@ import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 
+// Represents an entire order of lab tests for a specific patient.
 @JsonPropertyOrder({"id", "doctorCode", "doctorName", "patientCode", "patientName", "status", "sentToLabAt", "updatedAt", "clientRequestId", "notes", "items"})
 @Data
 public class DoctorLabRequestDto {

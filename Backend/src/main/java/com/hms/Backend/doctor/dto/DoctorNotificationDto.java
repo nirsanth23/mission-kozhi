@@ -4,6 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
+// Represents an alert or message sent to the doctor.
 @Data
 public class DoctorNotificationDto {
 

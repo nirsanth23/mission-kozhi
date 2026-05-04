@@ -2,6 +2,7 @@ package com.hms.Backend.doctor.dto;
 
 import lombok.Data;
 
+// Holds the personal profile and settings for the logged-in doctor.
 @Data
 public class DoctorProfileDto {
     private Long id;

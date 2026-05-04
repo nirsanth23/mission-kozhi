@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.hms.Backend.doctor.dto.DoctorNotificationDto;
 import com.hms.Backend.doctor.service.DoctorNotificationService;
 
+// Provides external API access to fetch notifications and mark them as read.
 @RestController
 @RequestMapping("/api/doctor/notifications")
 @ConditionalOnProperty(name = "doctor.api.enabled", havingValue = "true", matchIfMissing = true)
@@ -27,21 +28,25 @@ public class DoctorNotificationController {
     }
 
     @GetMapping
+    // Retrieves a complete list of notifications from the system
     public List<DoctorNotificationDto> getNotifications() {
         return doctorNotificationService.getNotifications();
     }
 
     @PostMapping
+    // Sets up and registers a brand new notification into the database
     public DoctorNotificationDto createNotification(@RequestBody DoctorNotificationDto payload) {
         return doctorNotificationService.createNotification(payload);
     }
 
     @PatchMapping("/{id}/read")
+    // Handles the business logic to mark the as read
     public DoctorNotificationDto markAsRead(@PathVariable Long id) {
         return doctorNotificationService.markAsRead(id);
     }
 
     @DeleteMapping("/{id}")
+    // Safely removes the notification to keep the system clean
     public void deleteNotification(@PathVariable Long id) {
         doctorNotificationService.deleteNotification(id);
     }

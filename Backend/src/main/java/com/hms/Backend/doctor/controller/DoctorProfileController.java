@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.hms.Backend.doctor.dto.DoctorProfileDto;
 import com.hms.Backend.doctor.service.DoctorProfileService;
 
+// Provides external API access for fetching the doctor's profile and preferences.
 @RestController
 @RequestMapping("/api/doctor/profile")
 public class DoctorProfileController {

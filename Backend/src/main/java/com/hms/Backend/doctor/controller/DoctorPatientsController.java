@@ -50,6 +50,7 @@ public class DoctorPatientsController {
     }
 
     @GetMapping("/{patientId}")
+    // Pulls up the specific details for the requested patient by patient id
     public ResponseEntity<Map<String, Object>> getPatientByPatientId(@PathVariable String patientId) {
         Optional<PatientRegistration> patient = patientRegistrationRepository.findByPatientId(patientId);
         if (patient.isPresent()) {
@@ -86,6 +87,7 @@ public class DoctorPatientsController {
     }
 
     @GetMapping("/emergency")
+    // Retrieves a complete list of emergency inpatients from the system
     public ResponseEntity<List<Map<String, Object>>> getEmergencyInpatients() {
         // Find wards whose category indicates Intensive Care / ICU
         List<com.hms.Backend.admin.model.Ward> icuWards = wardRepository.findByCategoryContainingIgnoreCase("intensive");

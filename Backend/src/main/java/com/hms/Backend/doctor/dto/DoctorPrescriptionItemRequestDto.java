@@ -2,6 +2,7 @@ package com.hms.Backend.doctor.dto;
 
 import lombok.Data;
 
+// Details sent by the doctor for prescribing a specific medicine.
 @Data
 public class DoctorPrescriptionItemRequestDto {
 

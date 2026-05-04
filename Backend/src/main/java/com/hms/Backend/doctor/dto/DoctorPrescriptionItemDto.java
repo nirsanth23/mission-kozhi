@@ -2,6 +2,7 @@ package com.hms.Backend.doctor.dto;
 
 import lombok.Data;
 
+// Represents a single medication listed on a prescription.
 @Data
 public class DoctorPrescriptionItemDto {
 

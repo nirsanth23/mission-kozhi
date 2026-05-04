@@ -2,6 +2,7 @@ package com.hms.Backend.doctor.dto;
 
 import lombok.Data;
 
+// Summary of a medicine prescribed during a specific visit.
 @Data
 public class DoctorVisitPrescriptionItemDto {
 
