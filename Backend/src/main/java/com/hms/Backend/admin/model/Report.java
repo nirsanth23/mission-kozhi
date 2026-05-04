@@ -1,10 +1,15 @@
 package com.hms.Backend.admin.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import jakarta.persistence.*;
 import java.time.LocalDate;
 
 @Entity
 @Table(name = "reports")
+@Getter
+@Setter
 public class Report {
 
     @Id
@@ -38,21 +43,15 @@ public class Report {
     }
 
     // Getters and Setters
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
 
-    public String getReportName() { return reportName; }
-    public void setReportName(String reportName) { this.reportName = reportName; }
 
-    public String getReportType() { return reportType; }
-    public void setReportType(String reportType) { this.reportType = reportType; }
 
-    public LocalDate getGeneratedDate() { return generatedDate; }
-    public void setGeneratedDate(LocalDate generatedDate) { this.generatedDate = generatedDate; }
 
-    public String getGeneratedBy() { return generatedBy; }
-    public void setGeneratedBy(String generatedBy) { this.generatedBy = generatedBy; }
 
-    public String getReportSummary() { return reportSummary; }
-    public void setReportSummary(String reportSummary) { this.reportSummary = reportSummary; }
+
+
+
+
+
+
 }

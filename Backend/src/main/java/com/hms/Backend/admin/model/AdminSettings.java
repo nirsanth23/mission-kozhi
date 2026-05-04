@@ -1,11 +1,16 @@
 package com.hms.Backend.admin.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "admin_settings")
+@Getter
+@Setter
 public class AdminSettings {
 
     @Id
@@ -26,43 +31,16 @@ public class AdminSettings {
         this.timezone = timezone;
     }
 
-    public Long getId() {
-        return id;
-    }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
 
-    public String getHospitalName() {
-        return hospitalName;
-    }
 
-    public void setHospitalName(String hospitalName) {
-        this.hospitalName = hospitalName;
-    }
 
-    public String getSupportEmail() {
-        return supportEmail;
-    }
 
-    public void setSupportEmail(String supportEmail) {
-        this.supportEmail = supportEmail;
-    }
 
-    public String getSupportPhone() {
-        return supportPhone;
-    }
 
-    public void setSupportPhone(String supportPhone) {
-        this.supportPhone = supportPhone;
-    }
 
-    public String getTimezone() {
-        return timezone;
-    }
 
-    public void setTimezone(String timezone) {
-        this.timezone = timezone;
-    }
+
+
+
 }

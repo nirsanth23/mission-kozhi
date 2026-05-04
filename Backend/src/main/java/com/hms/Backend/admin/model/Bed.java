@@ -1,9 +1,14 @@
 package com.hms.Backend.admin.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import jakarta.persistence.*;
 
 @Entity
 @Table(name = "beds")
+@Getter
+@Setter
 public class Bed {
 
     @Id
@@ -45,30 +50,21 @@ public class Bed {
     }
 
     // Getters and Setters
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
 
-    public int getBedNumber() { return bedNumber; }
-    public void setBedNumber(int bedNumber) { this.bedNumber = bedNumber; }
 
-    public String getPatientName() { return patientName; }
-    public void setPatientName(String patientName) { this.patientName = patientName; }
 
-    public String getDoctorId() { return doctorId; }
-    public void setDoctorId(String doctorId) { this.doctorId = doctorId; }
 
-    public String getDoctorName() { return doctorName; }
-    public void setDoctorName(String doctorName) { this.doctorName = doctorName; }
 
-    public String getStatus() { return status; }
-    public void setStatus(String status) { this.status = status; }
 
-    public String getWardUnit() { return wardUnit; }
-    public void setWardUnit(String wardUnit) { this.wardUnit = wardUnit; }
 
-    public String getRoomType() { return roomType; }
-    public void setRoomType(String roomType) { this.roomType = roomType; }
 
-    public String getRoomCategory() { return roomCategory; }
-    public void setRoomCategory(String roomCategory) { this.roomCategory = roomCategory; }
+
+
+
+
+
+
+
+
+
 }

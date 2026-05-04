@@ -1,10 +1,15 @@
 package com.hms.Backend.admin.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import jakarta.persistence.*;
 import java.time.LocalDate;
 
 @Entity
 @Table(name = "admin_doctor_slot_override")
+@Getter
+@Setter
 public class AdminDoctorSlotOverride {
 
     @Id
@@ -29,59 +34,22 @@ public class AdminDoctorSlotOverride {
     @Column(name = "is_off", nullable = false)
     private Boolean isOff = true;
 
-    public Long getId() {
-        return id;
-    }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
 
-    public String getDoctorName() {
-        return doctorName;
-    }
 
-    public void setDoctorName(String doctorName) {
-        this.doctorName = doctorName;
-    }
 
-    public String getSpecialization() {
-        return specialization;
-    }
 
-    public void setSpecialization(String specialization) {
-        this.specialization = specialization;
-    }
 
-    public LocalDate getOverrideDate() {
-        return overrideDate;
-    }
 
-    public void setOverrideDate(LocalDate overrideDate) {
-        this.overrideDate = overrideDate;
-    }
 
-    public String getStartTime() {
-        return startTime;
-    }
 
-    public void setStartTime(String startTime) {
-        this.startTime = startTime;
-    }
 
-    public String getEndTime() {
-        return endTime;
-    }
 
-    public void setEndTime(String endTime) {
-        this.endTime = endTime;
-    }
 
-    public Boolean getIsOff() {
-        return isOff;
-    }
 
-    public void setIsOff(Boolean isOff) {
-        this.isOff = isOff;
-    }
+
+
+
+
+
 }

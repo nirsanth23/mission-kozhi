@@ -1,5 +1,8 @@
 package com.hms.Backend.admin.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
@@ -13,6 +16,8 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "admin_roles")
+@Getter
+@Setter
 public class AdminRole {
 
     @Id
@@ -40,61 +45,23 @@ public class AdminRole {
     public AdminRole() {
     }
 
-    public Long getId() {
-        return id;
-    }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
 
-    public String getName() {
-        return name;
-    }
 
-    public void setName(String name) {
-        this.name = name;
-    }
 
-    public String getDescription() {
-        return description;
-    }
 
-    public void setDescription(String description) {
-        this.description = description;
-    }
 
-    public Integer getUsersAssigned() {
-        return usersAssigned;
-    }
 
-    public void setUsersAssigned(Integer usersAssigned) {
-        this.usersAssigned = usersAssigned;
-    }
 
-    public String getStatus() {
-        return status;
-    }
 
-    public void setStatus(String status) {
-        this.status = status;
-    }
 
-    public String getPermissionsJson() {
-        return permissionsJson;
-    }
 
-    public void setPermissionsJson(String permissionsJson) {
-        this.permissionsJson = permissionsJson;
-    }
 
-    public LocalDateTime getUpdatedAt() {
-        return updatedAt;
-    }
 
-    public void setUpdatedAt(LocalDateTime updatedAt) {
-        this.updatedAt = updatedAt;
-    }
+
+
+
+
 
     @PrePersist
     @PreUpdate
