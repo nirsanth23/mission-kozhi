@@ -1,15 +1,21 @@
 package com.hms.Backend.admin.controller;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,12 +28,18 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.hms.Backend.admin.model.AdminDutyScheduleUnit;
 import com.hms.Backend.admin.model.AdminDutyScheduleWeek;
-import com.hms.Backend.admin.repository.AdminStaffDirectoryRepository;
-import com.hms.Backend.admin.repository.NurseRepository;
-import com.hms.Backend.admin.repository.LabTechnicianRepository;
+import com.hms.Backend.admin.model.AdminDutyShiftAssignment;
+import com.hms.Backend.admin.repository.AdminDutyScheduleWeekRepository;
+import com.hms.Backend.admin.repository.BedRepository;
 import com.hms.Backend.admin.repository.DoctorRepository;
+import com.hms.Backend.admin.repository.DoctorRoomAssignmentRepository;
+import com.hms.Backend.admin.repository.LabTechnicianRepository;
+import com.hms.Backend.admin.repository.NurseRepository;
+import com.hms.Backend.admin.repository.NurseRoomAssignmentRepository;
 import com.hms.Backend.admin.service.AdminDutyScheduleService;
+import com.hms.Backend.util.AppConstants;
 
 /**
  * This controller handles API requests for the Duty Schedule of all staff 
@@ -37,26 +49,31 @@ import com.hms.Backend.admin.service.AdminDutyScheduleService;
 @RequestMapping("/api/admin/duty-schedule")
 public class DutyScheduleController {
 
-    private final AdminDutyScheduleService dutyScheduleService;
-    private final NurseRepository nurseRepository;
-    private final LabTechnicianRepository labTechnicianRepository;
-    private final DoctorRepository doctorRepository;
+    @Autowired
+    private AdminDutyScheduleService dutyScheduleService;
     
-    private static final Logger log = LoggerFactory.getLogger(DutyScheduleController.class);
+    @Autowired
+    private NurseRepository nurseRepository;
+    
+    @Autowired
+    private LabTechnicianRepository labTechnicianRepository;
+    
+    @Autowired
+    private DoctorRepository doctorRepository;
+    
+    @Autowired
+    private AdminDutyScheduleWeekRepository weekRepository;
+    
+    @Autowired
+    private NurseRoomAssignmentRepository nurseRoomAssignmentRepository;
 
     @Autowired
-    private com.hms.Backend.admin.repository.NurseRepository nurseRepository;
+    private DoctorRoomAssignmentRepository doctorRoomAssignmentRepository;
 
-    public DutyScheduleController(
-            AdminDutyScheduleService dutyScheduleService,
-            NurseRepository nurseRepository,
-            LabTechnicianRepository labTechnicianRepository,
-            DoctorRepository doctorRepository) {
-        this.dutyScheduleService = dutyScheduleService;
-        this.nurseRepository = nurseRepository;
-        this.labTechnicianRepository = labTechnicianRepository;
-        this.doctorRepository = doctorRepository;
-    }
+    @Autowired
+    private BedRepository bedRepository;
+    
+    private static final Logger log = LoggerFactory.getLogger(DutyScheduleController.class);
 
     /**
      * Fetches lists of all staff IDs (Nurses, Lab Techs, Doctors) 
@@ -67,9 +84,9 @@ public class DutyScheduleController {
         log.info("Fetching staff groups for duty settings...");
         Map<String, List<String>> grouped = new LinkedHashMap<>();
         
-        grouped.put("Nurses", nurseRepository.findAll().stream().map(n -> n.getNurseId()).filter(id -> id != null).sorted().toList());
-        grouped.put("Lab Technicians", labTechnicianRepository.findAll().stream().map(lt -> lt.getLabTechId()).filter(id -> id != null).sorted().toList());
-        grouped.put("Doctors", doctorRepository.findAll().stream().map(d -> d.getDoctorId()).filter(id -> id != null).sorted().toList());
+        grouped.put("Nurses", nurseRepository.findAll().stream().map(n -> n.getNurseId()).filter(id -> id != null).sorted().collect(Collectors.toList()));
+        grouped.put("Lab Technicians", labTechnicianRepository.findAll().stream().map(lt -> lt.getLabTechId()).filter(id -> id != null).sorted().collect(Collectors.toList()));
+        grouped.put("Doctors", doctorRepository.findAll().stream().map(d -> d.getDoctorId()).filter(id -> id != null).sorted().collect(Collectors.toList()));
 
         List<Map<String, Object>> staffGroups = new ArrayList<>();
         for (Map.Entry<String, List<String>> entry : grouped.entrySet()) {
@@ -81,18 +98,6 @@ public class DutyScheduleController {
         return ResponseEntity.ok(Map.of("staffGroups", staffGroups));
     }
 
-    @Autowired
-    private com.hms.Backend.admin.repository.NurseRoomAssignmentRepository nurseRoomAssignmentRepository;
-
-    @Autowired
-    private com.hms.Backend.admin.repository.DoctorRoomAssignmentRepository doctorRoomAssignmentRepository;
-
-    @Autowired
-    private com.hms.Backend.admin.repository.DoctorRepository doctorRepository;
-
-    @Autowired
-    private com.hms.Backend.admin.repository.BedRepository bedRepository;
-
     @GetMapping("/nurses")
     public ResponseEntity<?> getAvailableNursesByDate(
             @RequestParam(required = false) String date,
@@ -101,8 +106,8 @@ public class DutyScheduleController {
             @RequestParam(required = false) String unitName) {
         try {
             // Build a map of nurse IDs to a SET of room numbers for distinct count
-            Map<String, java.util.Set<String>> nurseRoomSets = new HashMap<>();
-            java.util.Set<String> ineligibleNurseIds = new java.util.HashSet<>();
+            Map<String, Set<String>> nurseRoomSets = new HashMap<>();
+            Set<String> ineligibleNurseIds = new HashSet<>();
 
             if (date != null && !date.isEmpty()) {
                 LocalDate dutyDate = LocalDate.parse(date);
@@ -122,7 +127,7 @@ public class DutyScheduleController {
                         String nraShift = (nra.getShiftLabel() != null) ? nra.getShiftLabel().trim() : "NULL";
                         
                         // If they have ANY assignment today, they are ineligible for other assignments
-                        nurseRoomSets.computeIfAbsent(nraNurseId, k -> new java.util.HashSet<>()).add(nra.getRoomNumber() + " (" + nraShift + ")");
+                        nurseRoomSets.computeIfAbsent(nraNurseId, k -> new HashSet<>()).add(nra.getRoomNumber() + " (" + nraShift + ")");
                         
                         if (!targetShift.isEmpty() && !nraShift.equalsIgnoreCase(targetShift)) {
                             ineligibleNurseIds.add(nraNurseId);
@@ -132,7 +137,7 @@ public class DutyScheduleController {
             }
 
             // Identify nurses WHO ARE scheduled in the Global Duty Schedule for this date and shift
-            java.util.Set<String> onDutyNurseIds = new java.util.HashSet<>();
+            Set<String> onDutyNurseIds = new HashSet<>();
             boolean scheduleExistsForDate = false;
 
             if (date != null && !date.isEmpty()) {
@@ -214,7 +219,7 @@ public class DutyScheduleController {
             
             return ResponseEntity.ok(nurseDetails);
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Error in getAvailableNursesByDate", e);
             return ResponseEntity.badRequest().body(Map.of("message", "Invalid date or data error: " + e.getMessage()));
         }
     }
@@ -226,8 +231,8 @@ public class DutyScheduleController {
             @RequestParam(required = false) String mainCategory,
             @RequestParam(required = false) String unitName) {
         try {
-            Map<String, java.util.Set<String>> doctorRoomSets = new HashMap<>();
-            java.util.Set<String> ineligibleDoctorIds = new java.util.HashSet<>();
+            Map<String, Set<String>> doctorRoomSets = new HashMap<>();
+            Set<String> ineligibleDoctorIds = new HashSet<>();
 
             if (date != null && !date.isEmpty()) {
                 String targetShift = (shift != null) ? shift.trim() : "";
@@ -243,13 +248,13 @@ public class DutyScheduleController {
                             ineligibleDoctorIds.add(draDoctorId);
                         }
 
-                        doctorRoomSets.computeIfAbsent(draDoctorId, k -> new java.util.HashSet<>()).add(dra.getRoomNumber());
+                        doctorRoomSets.computeIfAbsent(draDoctorId, k -> new HashSet<>()).add(dra.getRoomNumber());
                     }
                 }
             }
 
             // Identify doctors WHO ARE scheduled in the Global Duty Schedule
-            java.util.Set<String> onDutyDoctorIds = new java.util.HashSet<>();
+            Set<String> onDutyDoctorIds = new HashSet<>();
             if (date != null && !date.isEmpty()) {
                 LocalDate dutyDate = LocalDate.parse(date);
                 List<AdminDutyScheduleWeek> weeks = weekRepository.findAll();
@@ -319,7 +324,7 @@ public class DutyScheduleController {
             }
             return ResponseEntity.ok(doctorDetails);
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Error in getAvailableDoctorsByDate", e);
             return ResponseEntity.badRequest().body(Map.of("message", "Error: " + e.getMessage()));
         }
     }
@@ -372,7 +377,7 @@ public class DutyScheduleController {
     public ResponseEntity<?> getAll() {
         return ResponseEntity.ok(dutyScheduleService.getAllWeeks().stream()
                 .map(week -> dutyScheduleService.mapWeekToSectionsResponse(week, week.getWeekStartDate().toString()))
-                .toList());
+                .collect(Collectors.toList()));
     }
 
     @DeleteMapping("/{staffType}")
