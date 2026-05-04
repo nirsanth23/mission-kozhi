@@ -44,6 +44,9 @@ public class DutyScheduleController {
     
     private static final Logger log = LoggerFactory.getLogger(DutyScheduleController.class);
 
+    @Autowired
+    private com.hms.Backend.admin.repository.NurseRepository nurseRepository;
+
     public DutyScheduleController(
             AdminDutyScheduleService dutyScheduleService,
             NurseRepository nurseRepository,
@@ -78,6 +81,249 @@ public class DutyScheduleController {
         return ResponseEntity.ok(Map.of("staffGroups", staffGroups));
     }
 
+    @Autowired
+    private com.hms.Backend.admin.repository.NurseRoomAssignmentRepository nurseRoomAssignmentRepository;
+
+    @Autowired
+    private com.hms.Backend.admin.repository.DoctorRoomAssignmentRepository doctorRoomAssignmentRepository;
+
+    @Autowired
+    private com.hms.Backend.admin.repository.DoctorRepository doctorRepository;
+
+    @Autowired
+    private com.hms.Backend.admin.repository.BedRepository bedRepository;
+
+    @GetMapping("/nurses")
+    public ResponseEntity<?> getAvailableNursesByDate(
+            @RequestParam(required = false) String date,
+            @RequestParam(required = false) String shift,
+            @RequestParam(required = false) String mainCategory,
+            @RequestParam(required = false) String unitName) {
+        try {
+            // Build a map of nurse IDs to a SET of room numbers for distinct count
+            Map<String, java.util.Set<String>> nurseRoomSets = new HashMap<>();
+            java.util.Set<String> ineligibleNurseIds = new java.util.HashSet<>();
+
+            if (date != null && !date.isEmpty()) {
+                LocalDate dutyDate = LocalDate.parse(date);
+                List<com.hms.Backend.admin.model.NurseRoomAssignment> roomAssignments = nurseRoomAssignmentRepository.findAll();
+                
+                String targetShift = (shift != null) ? shift.trim() : "";
+                for (com.hms.Backend.admin.model.NurseRoomAssignment nra : roomAssignments) {
+                    boolean dateMatch = false;
+                    if (nra.getAssignmentDate() != null) {
+                        dateMatch = nra.getAssignmentDate().equals(dutyDate);
+                    } else if (nra.getStartDate() != null) {
+                        dateMatch = nra.getStartDate().equals(dutyDate);
+                    }
+                    
+                    if (dateMatch && AppConstants.STATUS_ACTIVE.equalsIgnoreCase(nra.getStatus())) {
+                        String nraNurseId = (nra.getNurseId() != null) ? nra.getNurseId().trim() : "NULL";
+                        String nraShift = (nra.getShiftLabel() != null) ? nra.getShiftLabel().trim() : "NULL";
+                        
+                        // If they have ANY assignment today, they are ineligible for other assignments
+                        nurseRoomSets.computeIfAbsent(nraNurseId, k -> new java.util.HashSet<>()).add(nra.getRoomNumber() + " (" + nraShift + ")");
+                        
+                        if (!targetShift.isEmpty() && !nraShift.equalsIgnoreCase(targetShift)) {
+                            ineligibleNurseIds.add(nraNurseId);
+                        }
+                    }
+                }
+            }
+
+            // Identify nurses WHO ARE scheduled in the Global Duty Schedule for this date and shift
+            java.util.Set<String> onDutyNurseIds = new java.util.HashSet<>();
+            boolean scheduleExistsForDate = false;
+
+            if (date != null && !date.isEmpty()) {
+                LocalDate dutyDate = LocalDate.parse(date);
+                List<AdminDutyScheduleWeek> weeks = weekRepository.findAll();
+                for (AdminDutyScheduleWeek week : weeks) {
+                    if (!AppConstants.STAFF_TYPE_NURSE.equalsIgnoreCase(week.getStaffType())) continue;
+                    if (mainCategory != null && !mainCategory.isEmpty() && !mainCategory.equalsIgnoreCase(week.getMainCategory())) continue;
+                    
+                    if (!dutyDate.isBefore(week.getWeekStartDate()) && !dutyDate.isAfter(week.getWeekEndDate())) {
+                        for (AdminDutyScheduleUnit unit : week.getUnits()) {
+                            // Filter by Unit Name if provided (e.g., "General Ward")
+                            if (unitName != null && !unitName.isEmpty() && !unitName.equalsIgnoreCase(unit.getUnitName())) continue;
+
+                            for (com.hms.Backend.admin.model.AdminDutyScheduleShift s : unit.getShifts()) {
+                                String scheduleShiftLabel = s.getShiftLabel() != null ? s.getShiftLabel().trim() : "";
+                                
+                                // WHY: Flexible shift matching is implemented to handle variations in shift labeling 
+                                // (e.g., 'Duty' vs 'General') while ensuring staff availability across overlapping time slots.
+                                boolean shiftMatch = false;
+                                if (shift == null || shift.isEmpty()) {
+                                    shiftMatch = true;
+                                } else if (shift.equalsIgnoreCase(scheduleShiftLabel)) {
+                                    shiftMatch = true;
+                                } else if (AppConstants.SHIFT_DUTY.equalsIgnoreCase(scheduleShiftLabel) || "General".equalsIgnoreCase(scheduleShiftLabel) || "All Shifts".equalsIgnoreCase(scheduleShiftLabel)) {
+                                    shiftMatch = true;
+                                } else if (scheduleShiftLabel.toLowerCase().contains(shift.toLowerCase())) {
+                                    shiftMatch = true;
+                                }
+
+                                if (!shiftMatch) continue;
+
+                                for (AdminDutyShiftAssignment assignment : s.getAssignments()) {
+                                    if (assignment.getDutyDate().equals(dutyDate)) {
+                                        onDutyNurseIds.add(assignment.getStaffId());
+                                        scheduleExistsForDate = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            
+            // Return nurses who are ON DUTY, with their assignment count
+            List<com.hms.Backend.admin.model.Nurse> allNurses = nurseRepository.findAll();
+            List<Map<String, Object>> nurseDetails = new ArrayList<>();
+            
+            for (com.hms.Backend.admin.model.Nurse nurse : allNurses) {
+                String cleanId = nurse.getNurseId() != null ? nurse.getNurseId().trim() : "";
+
+                // Rule: If a schedule exists for this date/unit, ONLY show scheduled nurses
+                if (scheduleExistsForDate && !onDutyNurseIds.contains(cleanId)) {
+                    continue;
+                }
+
+                Map<String, Object> map = new HashMap<>();
+                map.put("nurseId", nurse.getNurseId());
+                map.put("name", nurse.getName());
+                map.put("status", nurse.getStatus());
+                
+                int distinctCount = nurseRoomSets.containsKey(cleanId) ? nurseRoomSets.get(cleanId).size() : 0;
+                map.put("assignmentCount", distinctCount);
+                
+                // Set availability status
+                if (ineligibleNurseIds.contains(cleanId)) {
+                    map.put("disabled", true);
+                    map.put("reason", "Already assigned to another shift today");
+                } else if (distinctCount > 0) {
+                    map.put("disabled", true);
+                    map.put("reason", "Already assigned to room " + nurseRoomSets.get(cleanId).iterator().next() + " today");
+                } else {
+                    map.put("disabled", false);
+                }
+                
+                map.put("scheduled", false); 
+                nurseDetails.add(map);
+            }
+            
+            return ResponseEntity.ok(nurseDetails);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.badRequest().body(Map.of("message", "Invalid date or data error: " + e.getMessage()));
+        }
+    }
+
+    @GetMapping("/doctors")
+    public ResponseEntity<?> getAvailableDoctorsByDate(
+            @RequestParam(required = false) String date,
+            @RequestParam(required = false) String shift,
+            @RequestParam(required = false) String mainCategory,
+            @RequestParam(required = false) String unitName) {
+        try {
+            Map<String, java.util.Set<String>> doctorRoomSets = new HashMap<>();
+            java.util.Set<String> ineligibleDoctorIds = new java.util.HashSet<>();
+
+            if (date != null && !date.isEmpty()) {
+                String targetShift = (shift != null) ? shift.trim() : "";
+                LocalDate dutyDate = LocalDate.parse(date);
+                List<com.hms.Backend.admin.model.DoctorRoomAssignment> roomAssignments = doctorRoomAssignmentRepository.findAll();
+                
+                for (com.hms.Backend.admin.model.DoctorRoomAssignment dra : roomAssignments) {
+                    if (dra.getAssignmentDate() != null && dra.getAssignmentDate().equals(dutyDate) && AppConstants.STATUS_ACTIVE.equalsIgnoreCase(dra.getStatus())) {
+                        String draDoctorId = (dra.getDoctorId() != null) ? dra.getDoctorId().trim() : "NULL";
+                        String draShift = (dra.getShiftLabel() != null) ? dra.getShiftLabel().trim() : "NULL";
+                        
+                        if (!targetShift.isEmpty() && !draShift.equalsIgnoreCase(targetShift)) {
+                            ineligibleDoctorIds.add(draDoctorId);
+                        }
+
+                        doctorRoomSets.computeIfAbsent(draDoctorId, k -> new java.util.HashSet<>()).add(dra.getRoomNumber());
+                    }
+                }
+            }
+
+            // Identify doctors WHO ARE scheduled in the Global Duty Schedule
+            java.util.Set<String> onDutyDoctorIds = new java.util.HashSet<>();
+            if (date != null && !date.isEmpty()) {
+                LocalDate dutyDate = LocalDate.parse(date);
+                List<AdminDutyScheduleWeek> weeks = weekRepository.findAll();
+                for (AdminDutyScheduleWeek week : weeks) {
+                    if (!AppConstants.STAFF_TYPE_DOCTOR.equalsIgnoreCase(week.getStaffType())) continue;
+                    if (mainCategory != null && !mainCategory.isEmpty() && !mainCategory.equalsIgnoreCase(week.getMainCategory())) continue;
+                    
+                    if (!dutyDate.isBefore(week.getWeekStartDate()) && !dutyDate.isAfter(week.getWeekEndDate())) {
+                        for (AdminDutyScheduleUnit unit : week.getUnits()) {
+                            // Filter by Unit Name if provided (e.g., "General Ward")
+                            if (unitName != null && !unitName.isEmpty() && !unitName.equalsIgnoreCase(unit.getUnitName())) continue;
+                            
+                            for (com.hms.Backend.admin.model.AdminDutyScheduleShift s : unit.getShifts()) {
+                                String scheduleShiftLabel = s.getShiftLabel() != null ? s.getShiftLabel().trim() : "";
+                                boolean shiftMatch = false;
+                                if (shift == null || shift.isEmpty()) {
+                                    shiftMatch = true;
+                                } else if (shift.equalsIgnoreCase(scheduleShiftLabel)) {
+                                    shiftMatch = true;
+                                } else if (AppConstants.SHIFT_DUTY.equalsIgnoreCase(scheduleShiftLabel) || "General".equalsIgnoreCase(scheduleShiftLabel)) {
+                                    shiftMatch = true;
+                                } else if (scheduleShiftLabel.toLowerCase().contains(shift.toLowerCase())) {
+                                    shiftMatch = true;
+                                }
+                                
+                                if (!shiftMatch) continue;
+
+                                for (AdminDutyShiftAssignment assignment : s.getAssignments()) {
+                                    if (assignment.getDutyDate().equals(dutyDate)) {
+                                        onDutyDoctorIds.add(assignment.getStaffId());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            
+            List<com.hms.Backend.admin.model.Doctor> allDoctors = doctorRepository.findAll();
+            List<Map<String, Object>> doctorDetails = new ArrayList<>();
+            
+            for (com.hms.Backend.admin.model.Doctor doctor : allDoctors) {
+                String cleanId = doctor.getDoctorId() != null ? doctor.getDoctorId().trim() : "";
+                
+                // If a date is provided, they MUST be in onDutyDoctorIds
+                if (date != null && !date.isEmpty()) {
+                    if (!onDutyDoctorIds.contains(cleanId)) {
+                        continue;
+                    }
+                }
+
+                Map<String, Object> map = new HashMap<>();
+                map.put("doctorId", doctor.getDoctorId());
+                map.put("name", doctor.getName());
+                map.put("status", doctor.getStatus());
+                
+                int distinctCount = doctorRoomSets.containsKey(cleanId) ? doctorRoomSets.get(cleanId).size() : 0;
+                map.put("assignmentCount", distinctCount);
+                
+                if (ineligibleDoctorIds.contains(cleanId)) {
+                    map.put("disabled", true);
+                    map.put("reason", "Already assigned to another shift today");
+                } else {
+                    map.put("disabled", false);
+                }
+                doctorDetails.add(map);
+            }
+            return ResponseEntity.ok(doctorDetails);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.badRequest().body(Map.of("message", "Error: " + e.getMessage()));
+        }
+    }
+
     @GetMapping("/{staffType}")
     public ResponseEntity<?> getByStaffType(
             @PathVariable String staffType, 
@@ -91,6 +337,7 @@ public class DutyScheduleController {
     }
 
     @PutMapping("/{staffType}")
+    @Transactional
     public ResponseEntity<?> upsertByStaffType(
             @PathVariable String staffType,
             @RequestParam(required = false) String weekStart,

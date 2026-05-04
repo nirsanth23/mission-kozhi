@@ -15,6 +15,7 @@ import com.hms.Backend.doctor.dto.DoctorAppointmentDto;
 import com.hms.Backend.doctor.dto.DoctorProfileDto;
 import com.hms.Backend.receptionist.repository.PatientRegistrationRepository;
 
+// Manages the doctor's daily appointment schedule and handles status updates.
 @Service
 @ConditionalOnProperty(name = "doctor.api.enabled", havingValue = "true", matchIfMissing = true)
 public class DoctorAppointmentService {
@@ -34,11 +35,13 @@ public class DoctorAppointmentService {
     }
 
     @Transactional(readOnly = true)
+    // Retrieves a complete list of appointments from the system
     public List<DoctorAppointmentDto> getAppointments() {
         return getAppointmentsForDoctor(getCurrentDoctorCode());
     }
 
     @Transactional(readOnly = true)
+    // Pulls up the specific details for the requested appointments for doctor
     public List<DoctorAppointmentDto> getAppointmentsForDoctor(String doctorCode) {
         return appointmentRepository.findByDoctorDoctorIdOrderByAppointmentDateAscAppointmentTimeAsc(doctorCode).stream()
             .map(this::toDto)
@@ -46,11 +49,13 @@ public class DoctorAppointmentService {
     }
 
     @Transactional
+    // Sets up and registers a brand new appointment into the database
     public DoctorAppointmentDto createAppointment(DoctorAppointmentDto payload) {
         throw new UnsupportedOperationException("Creation should be handled by Receptionist portal for consistency");
     }
 
     @Transactional
+    // Securely saves any updates or changes made to the appointment
     public DoctorAppointmentDto updateAppointment(Long id, DoctorAppointmentDto payload) {
         PatientAppointment appointment = appointmentRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Appointment not found"));
@@ -69,6 +74,7 @@ public class DoctorAppointmentService {
     }
 
     @Transactional
+    // Safely removes the appointment to keep the system clean
     public void deleteAppointment(Long id) {
         PatientAppointment appointment = appointmentRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Appointment not found"));

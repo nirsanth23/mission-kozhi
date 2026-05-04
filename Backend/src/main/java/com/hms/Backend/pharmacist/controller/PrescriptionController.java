@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 @RestController
-@RequestMapping("/pharmacist/prescriptions")
+@RequestMapping("/api/pharmacist/prescriptions")
 public class PrescriptionController {
 
     @Autowired

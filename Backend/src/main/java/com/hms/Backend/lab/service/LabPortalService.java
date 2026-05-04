@@ -130,8 +130,21 @@ public class LabPortalService {
     }
 
     public LabDashboardResponseDto getDashboardStats() {
-        LabTechnicianDto profile = getCurrentlyLoggedInTechnicianProfile();
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        
+        // Handle Admin role (global stats)
+        if ("admin".equalsIgnoreCase(username)) {
+            return LabDashboardResponseDto.builder()
+                    .pendingTests(itemRepository.countByStatus(STATUS_SENT))
+                    .myInProgress(itemRepository.countByStatus(STATUS_IN_PROGRESS))
+                    .mySampleCollected(itemRepository.countByStatus(STATUS_SAMPLE_COLLECTED))
+                    .myProcessing(itemRepository.countByStatus(STATUS_PROCESSING))
+                    .myCompleted(itemRepository.countByStatus(STATUS_COMPLETED))
+                    .build();
+        }
+
+        // Handle Technician role (assigned lab stats)
+        LabTechnicianDto profile = getCurrentlyLoggedInTechnicianProfile();
         LabCategory category = normalizeLabCategory(profile.getAssignedLab());
 
         return LabDashboardResponseDto.builder()

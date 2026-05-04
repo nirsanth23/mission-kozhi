@@ -101,4 +101,16 @@ public class InpatientController {
             return ResponseEntity.notFound().build();
         }
     }
+
+    @PatchMapping("/{id}/discharge-date")
+    public ResponseEntity<Inpatient> updateDischargeDate(
+            @PathVariable Long id, @RequestBody Map<String, String> body) {
+        try {
+            String newDate = body.get("dischargeDate");
+            Inpatient updated = inpatientService.updateDischargeDate(id, newDate);
+            return ResponseEntity.ok(updated);
+        } catch (RuntimeException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
 }

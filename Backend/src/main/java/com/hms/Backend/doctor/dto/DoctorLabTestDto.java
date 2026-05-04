@@ -5,6 +5,7 @@ import com.hms.Backend.lab.model.enums.ResultType;
 import com.hms.Backend.lab.model.enums.SampleType;
 import lombok.Data;
 
+// General information about an available laboratory test.
 @Data
 public class DoctorLabTestDto {
     private Long id;

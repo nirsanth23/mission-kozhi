@@ -12,6 +12,7 @@ import com.hms.Backend.admin.model.Doctor;
 import com.hms.Backend.admin.repository.DoctorRepository;
 import com.hms.Backend.doctor.dto.DoctorProfileDto;
 
+// Handles the doctor's personal profile information and application settings.
 @Service
 public class DoctorProfileService {
 
@@ -91,6 +92,7 @@ public class DoctorProfileService {
     }
 
     @Transactional
+    // Securely saves any updates or changes made to the current doctor profile
     public DoctorProfileDto updateCurrentDoctorProfile(DoctorProfileDto updatePayload) {
         Doctor doctor = resolveCurrentDoctor();
         if (doctor == null) {

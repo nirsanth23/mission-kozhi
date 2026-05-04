@@ -6,6 +6,8 @@ import { getDoctorPatients, getDoctorEmergencyPatients } from '../api/patientsAp
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { getDoctorAppointments, getTodaysRemainingAppointments } from '../api/appointmentsApi';
 
+// The main landing page showing a quick summary of today's workload and important system alerts.
+
 // ==========================================
 // CALENDAR COMPONENT
 // ==========================================

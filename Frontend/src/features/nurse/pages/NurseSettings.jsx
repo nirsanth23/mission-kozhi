@@ -31,6 +31,7 @@ export default function NurseSettings() {
     reader.readAsDataURL(file);
   };
 
+  // WHY: Validates critical fields before submission to prevent data corruption in the nurse directory.
   const validate = () => {
     const newErrors = {};
     if (!formData.name.trim()) newErrors.name = "Name is required";
@@ -42,6 +43,7 @@ export default function NurseSettings() {
     return Object.keys(newErrors).length === 0;
   };
 
+  // WHY: Updates both the global Context state (for immediate UI updates) and the Backend database.
   const handleSave = async () => {
     if (!validate()) return;
 

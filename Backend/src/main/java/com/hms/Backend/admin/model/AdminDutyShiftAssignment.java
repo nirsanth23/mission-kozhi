@@ -1,5 +1,8 @@
 package com.hms.Backend.admin.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -18,6 +21,8 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "admin_duty_shift_assignment")
+@Getter
+@Setter
 public class AdminDutyShiftAssignment {
 
     @Id
@@ -52,51 +57,19 @@ public class AdminDutyShiftAssignment {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public Long getId() {
-        return id;
-    }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
 
-    public AdminDutyScheduleShift getShift() {
-        return shift;
-    }
 
-    public void setShift(AdminDutyScheduleShift shift) {
-        this.shift = shift;
-    }
 
-    public LocalDate getDutyDate() {
-        return dutyDate;
-    }
 
-    public void setDutyDate(LocalDate dutyDate) {
-        this.dutyDate = dutyDate;
-    }
 
-    public String getStaffId() {
-        return staffId;
-    }
 
-    public void setStaffId(String staffId) {
-        this.staffId = staffId;
-    }
 
-    public LocalDateTime getCreatedAt() {
-        return createdAt;
-    }
 
-    public void setCreatedAt(LocalDateTime createdAt) {
-        this.createdAt = createdAt;
-    }
 
-    public LocalDateTime getUpdatedAt() {
-        return updatedAt;
-    }
 
-    public void setUpdatedAt(LocalDateTime updatedAt) {
-        this.updatedAt = updatedAt;
-    }
+
+
+
+
 }

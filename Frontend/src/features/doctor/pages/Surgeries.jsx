@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Play, Calendar as CalendarIcon, MoreVertical, XCircle, RotateCcw, Eye, ChevronLeft, ChevronRight } from 'lucide-react';
 
+// Displays the doctor's schedule for upcoming surgical procedures.
+
 const Surgeries = () => {
   const navigate = useNavigate();
   const location = useLocation();

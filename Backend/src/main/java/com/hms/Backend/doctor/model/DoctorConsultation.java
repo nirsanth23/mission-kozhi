@@ -1,5 +1,8 @@
 package com.hms.Backend.doctor.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -13,6 +16,8 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "doctor_consultations")
+@Getter
+@Setter
 public class DoctorConsultation {
 
     @Id
@@ -37,61 +42,23 @@ public class DoctorConsultation {
     @Column(nullable = false)
     private LocalDateTime updatedAt;
 
-    public Long getId() {
-        return id;
-    }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
 
-    public Long getVisitId() {
-        return visitId;
-    }
 
-    public void setVisitId(Long visitId) {
-        this.visitId = visitId;
-    }
 
-    public String getPatientCode() {
-        return patientCode;
-    }
 
-    public void setPatientCode(String patientCode) {
-        this.patientCode = patientCode;
-    }
 
-    public String getDoctorCode() {
-        return doctorCode;
-    }
 
-    public void setDoctorCode(String doctorCode) {
-        this.doctorCode = doctorCode;
-    }
 
-    public String getDiagnosis() {
-        return diagnosis;
-    }
 
-    public void setDiagnosis(String diagnosis) {
-        this.diagnosis = diagnosis;
-    }
 
-    public LocalDateTime getCreatedAt() {
-        return createdAt;
-    }
 
-    public void setCreatedAt(LocalDateTime createdAt) {
-        this.createdAt = createdAt;
-    }
 
-    public LocalDateTime getUpdatedAt() {
-        return updatedAt;
-    }
 
-    public void setUpdatedAt(LocalDateTime updatedAt) {
-        this.updatedAt = updatedAt;
-    }
+
+
+
+
 
     @PrePersist
     public void onCreate() {

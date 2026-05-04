@@ -1,5 +1,8 @@
 package com.hms.Backend.admin.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import jakarta.persistence.Column;
@@ -17,6 +20,8 @@ import jakarta.persistence.Table;
  */
 @Entity
 @Table(name = "admin_doctor_duty_slot")
+@Getter
+@Setter
 public class AdminDoctorDutySlot {
 
     @Id
@@ -40,51 +45,21 @@ public class AdminDoctorDutySlot {
     @Column(name = "active")
     private Boolean active = true;
 
-    public Long getId() {
-        return id;
-    }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
 
-    public AdminDoctorDutyDay getDutyDay() {
-        return dutyDay;
-    }
 
-    public void setDutyDay(AdminDoctorDutyDay dutyDay) {
-        this.dutyDay = dutyDay;
-    }
 
-    public String getStartTime() {
-        return startTime;
-    }
 
-    public void setStartTime(String startTime) {
-        this.startTime = startTime;
-    }
 
-    public String getEndTime() {
-        return endTime;
-    }
 
-    public void setEndTime(String endTime) {
-        this.endTime = endTime;
-    }
 
-    public Integer getMaxSlots() {
-        return maxSlots;
-    }
 
-    public void setMaxSlots(Integer maxSlots) {
-        this.maxSlots = maxSlots;
-    }
+
+
+
 
     public Boolean getActive() {
         return active != null ? active : true;
     }
 
-    public void setActive(Boolean active) {
-        this.active = active;
-    }
 }

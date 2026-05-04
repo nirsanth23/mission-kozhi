@@ -21,8 +21,15 @@ public class InpatientService {
     @Autowired
     private BedRepository bedRepository;
 
+    @Autowired
+    private PatientCleanupService patientCleanupService;
+
     public List<Inpatient> getAllInpatients() {
-        return inpatientRepository.findAllByOrderByIdDesc();
+        // Perform cleanup before fetching to ensure data integrity
+        patientCleanupService.autoDischargeExpiredAdmissions();
+        
+        // Return only admitted patients for the active list
+        return inpatientRepository.findByStatusNot("DISCHARGED");
     }
 
     public Optional<Inpatient> getInpatientById(Long id) {
@@ -182,5 +189,13 @@ public class InpatientService {
         } catch (Exception e) {
             System.out.println("INTEGRATION_LOG: ERROR in updateBedStatus: " + e.getMessage());
         }
+    }
+
+    @Transactional
+    public Inpatient updateDischargeDate(Long id, String dischargeDate) {
+        Inpatient existing = inpatientRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Inpatient not found with id: " + id));
+        existing.setDischargeDate(dischargeDate);
+        return inpatientRepository.save(existing);
     }
 }

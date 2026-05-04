@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.hms.Backend.doctor.dto.DoctorAppointmentDto;
 import com.hms.Backend.doctor.service.DoctorAppointmentService;
 
+// Provides external API access for the frontend to manage doctor appointments.
 @RestController
 @RequestMapping("/api/doctor/appointments")
 @ConditionalOnProperty(name = "doctor.api.enabled", havingValue = "true", matchIfMissing = true)
@@ -35,16 +36,19 @@ public class DoctorAppointmentController {
     }
 
     @PostMapping
+    // Sets up and registers a brand new appointment into the database
     public DoctorAppointmentDto createAppointment(@RequestBody DoctorAppointmentDto payload) {
         return doctorAppointmentService.createAppointment(payload);
     }
 
     @PutMapping("/{id}")
+    // Securely saves any updates or changes made to the appointment
     public DoctorAppointmentDto updateAppointment(@PathVariable Long id, @RequestBody DoctorAppointmentDto payload) {
         return doctorAppointmentService.updateAppointment(id, payload);
     }
 
     @DeleteMapping("/{id}")
+    // Safely removes the appointment to keep the system clean
     public void deleteAppointment(@PathVariable Long id) {
         doctorAppointmentService.deleteAppointment(id);
     }

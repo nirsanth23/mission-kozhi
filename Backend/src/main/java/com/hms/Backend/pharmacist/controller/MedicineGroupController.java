@@ -17,7 +17,7 @@ import org.springframework.http.HttpStatus;
 import com.hms.Backend.pharmacist.model.MedicineGroup;
 import com.hms.Backend.pharmacist.repository.MedicineGroupRepository;
 @RestController
-@RequestMapping("/medicine-groups")
+@RequestMapping("/api/medicine-groups")
 
 public class MedicineGroupController {
 
