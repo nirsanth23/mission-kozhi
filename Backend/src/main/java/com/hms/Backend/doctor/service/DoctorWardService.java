@@ -11,6 +11,7 @@ import com.hms.Backend.doctor.dto.DoctorWardPatientDto;
 import com.hms.Backend.receptionist.model.Inpatient;
 import com.hms.Backend.receptionist.repository.InpatientRepository;
 
+// Keeps track of patients currently admitted to the inpatient wards under this doctor.
 @Service
 public class DoctorWardService {
 
@@ -24,6 +25,7 @@ public class DoctorWardService {
     private com.hms.Backend.admin.repository.WardRepository wardRepository;
 
     @Transactional(readOnly = true)
+    // Retrieves a complete list of current ward patients from the system
     public List<DoctorWardPatientDto> getCurrentWardPatients() {
         DoctorProfileDto profile = doctorProfileService.getCurrentDoctorProfile();
         if (profile == null || profile.getWardNumber() == null || profile.getWardNumber().trim().isEmpty()) {

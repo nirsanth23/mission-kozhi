@@ -23,6 +23,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
+// Handles the ordering of lab tests and fetching test results for patients.
 @Service
 @RequiredArgsConstructor
 public class DoctorLabRequestService {
@@ -33,6 +34,7 @@ public class DoctorLabRequestService {
     private final PatientVisitService patientVisitService;
 
     @Transactional
+    // Sets up and registers a brand new lab request into the database
     public LabRequestResponseDto createLabRequest(DoctorLabRequestCreateRequestDto dto) {
         patientRepository.findByPatientId(dto.getPatientCode())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, 
@@ -90,6 +92,7 @@ public class DoctorLabRequestService {
         return item;
     }
 
+    // Retrieves a complete list of doctor requests from the system
     public List<LabRequestResponseDto> getDoctorRequests() {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         
@@ -99,6 +102,7 @@ public class DoctorLabRequestService {
                 .collect(Collectors.toList());
     }
 
+    // Pulls up the specific details for the requested request by id
     public LabRequestResponseDto getRequestById(Long id) {
         if (id == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Lab request id is required");
@@ -111,6 +115,7 @@ public class DoctorLabRequestService {
     }
 
     @Transactional(readOnly = true)
+    // Retrieves a complete list of available tests from the system
     public List<DoctorLabTestDto> getAvailableTests() {
         return testRepository.findByActiveTrueOrderByTestCodeAsc()
                 .stream()

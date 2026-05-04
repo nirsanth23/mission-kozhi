@@ -30,11 +30,6 @@ public class DoctorDto {
   private String scheduleGuidelines;
   private String status = "Available";
 
-  public String getNic() {
-    return nic;
-  }
 
-  public void setNic(String nic) {
-    this.nic = nic;
-  }
+
 }

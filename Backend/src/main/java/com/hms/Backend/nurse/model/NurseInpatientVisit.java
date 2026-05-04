@@ -1,11 +1,16 @@
 package com.hms.Backend.nurse.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "nurse_inpatient_visits")
+@Getter
+@Setter
 public class NurseInpatientVisit {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -45,36 +50,25 @@ public class NurseInpatientVisit {
     }
 
     // Getters and Setters
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
 
-    public String getPatientId() { return patientId; }
-    public void setPatientId(String patientId) { this.patientId = patientId; }
 
-    public String getNurseId() { return nurseId; }
-    public void setNurseId(String nurseId) { this.nurseId = nurseId; }
 
-    public String getPatientName() { return patientName; }
-    public void setPatientName(String patientName) { this.patientName = patientName; }
 
-    public String getNurseName() { return nurseName; }
-    public void setNurseName(String nurseName) { this.nurseName = nurseName; }
 
-    public LocalDateTime getVisitDateTime() { return visitDateTime; }
-    public void setVisitDateTime(LocalDateTime visitDateTime) { this.visitDateTime = visitDateTime; }
 
-    public String getVisitType() { return visitType; }
-    public void setVisitType(String visitType) { this.visitType = visitType; }
 
-    public String getActivities() { return activities; }
-    public void setActivities(String activities) { this.activities = activities; }
 
-    public String getNotes() { return notes; }
-    public void setNotes(String notes) { this.notes = notes; }
 
-    public BigDecimal getFee() { return fee; }
-    public void setFee(BigDecimal fee) { this.fee = fee; }
 
-    public LocalDateTime getCreatedAt() { return createdAt; }
-    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+
+
+
+
+
+
+
+
+
+
 }

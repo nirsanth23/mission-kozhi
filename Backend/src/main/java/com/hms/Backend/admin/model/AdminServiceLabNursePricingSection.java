@@ -1,5 +1,8 @@
 package com.hms.Backend.admin.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,6 +28,8 @@ import jakarta.persistence.UniqueConstraint;
     name = "admin_service_lab_nurse_pricing_section",
     uniqueConstraints = @UniqueConstraint(name = "uk_admin_service_lab_nurse_pricing_section_key", columnNames = "section_key")
 )
+@Getter
+@Setter
 public class AdminServiceLabNursePricingSection {
 
     @Id
@@ -61,49 +66,19 @@ public class AdminServiceLabNursePricingSection {
         }
     }
 
-    public Long getId() {
-        return id;
-    }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
 
-    public String getSectionKey() {
-        return sectionKey;
-    }
 
-    public void setSectionKey(String sectionKey) {
-        this.sectionKey = sectionKey;
-    }
 
-    public String getSectionTitle() {
-        return sectionTitle;
-    }
 
-    public void setSectionTitle(String sectionTitle) {
-        this.sectionTitle = sectionTitle;
-    }
 
-    public LocalDateTime getUpdatedAt() {
-        return updatedAt;
-    }
 
-    public void setUpdatedAt(LocalDateTime updatedAt) {
-        this.updatedAt = updatedAt;
-    }
 
-    public PricingCategory getCategory() {
-        return category;
-    }
 
-    public void setCategory(PricingCategory category) {
-        this.category = category;
-    }
 
-    public List<AdminServiceNursePricing> getItems() {
-        return items;
-    }
+
+
+
 
     public void setItems(List<AdminServiceNursePricing> items) {
         if (this.items == null) {

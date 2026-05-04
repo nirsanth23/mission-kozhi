@@ -13,6 +13,7 @@ import com.hms.Backend.doctor.dto.DoctorPatientDto;
 import com.hms.Backend.doctor.model.DoctorPatient;
 import com.hms.Backend.doctor.repository.DoctorPatientRepository;
 
+// Retrieves the medical history, vitals, and personal details of patients.
 @Service
 public class DoctorPatientService {
 
@@ -25,6 +26,7 @@ public class DoctorPatientService {
     }
 
     @Transactional(readOnly = true)
+    // Retrieves a complete list of patients from the system
     public List<DoctorPatientDto> getPatients() {
         return doctorPatientRepository.findAll(Sort.by(Sort.Direction.ASC, "id"))
             .stream()
@@ -33,6 +35,7 @@ public class DoctorPatientService {
     }
 
     @Transactional(readOnly = true)
+    // Pulls up the specific details for the requested patient
     public DoctorPatientDto getPatient(Long id) {
         return toDto(findOrThrow(id));
     }

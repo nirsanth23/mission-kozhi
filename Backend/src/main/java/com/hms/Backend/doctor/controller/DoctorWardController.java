@@ -19,6 +19,7 @@ public class DoctorWardController {
     private DoctorWardService doctorWardService;
 
     @GetMapping("/patients")
+    // Retrieves a complete list of current ward patients from the system
     public ResponseEntity<List<DoctorWardPatientDto>> getCurrentWardPatients() {
         return ResponseEntity.ok(doctorWardService.getCurrentWardPatients());
     }

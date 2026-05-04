@@ -1,5 +1,7 @@
 import axios from 'axios';
 
+// Communicates with the backend server to fetch, create, and update appointments.
+
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
 const APPOINTMENTS_PATH = '/api/doctor/appointments';
 

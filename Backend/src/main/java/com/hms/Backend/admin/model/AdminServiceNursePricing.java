@@ -1,5 +1,8 @@
 package com.hms.Backend.admin.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -18,6 +21,8 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "admin_service_nurse_pricing")
+@Getter
+@Setter
 public class AdminServiceNursePricing {
 
     @Id
@@ -53,59 +58,22 @@ public class AdminServiceNursePricing {
         }
     }
 
-    public Long getId() {
-        return id;
-    }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
 
-    public AdminServiceLabNursePricingSection getSection() {
-        return section;
-    }
 
-    public void setSection(AdminServiceLabNursePricingSection section) {
-        this.section = section;
-    }
 
-    public String getItemName() {
-        return itemName;
-    }
 
-    public void setItemName(String itemName) {
-        this.itemName = itemName;
-    }
 
-    public BigDecimal getCharge() {
-        return charge;
-    }
 
-    public void setCharge(BigDecimal charge) {
-        this.charge = charge;
-    }
 
-    public String getStatus() {
-        return status;
-    }
 
-    public void setStatus(String status) {
-        this.status = status;
-    }
 
-    public Integer getDisplayOrder() {
-        return displayOrder;
-    }
 
-    public void setDisplayOrder(Integer displayOrder) {
-        this.displayOrder = displayOrder;
-    }
 
-    public LocalDateTime getUpdatedAt() {
-        return updatedAt;
-    }
 
-    public void setUpdatedAt(LocalDateTime updatedAt) {
-        this.updatedAt = updatedAt;
-    }
+
+
+
+
+
 }

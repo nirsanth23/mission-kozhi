@@ -21,6 +21,7 @@ import com.hms.Backend.doctor.repository.DoctorPrescriptionRepository;
 import com.hms.Backend.pharmacist.model.Medicine;
 import com.hms.Backend.pharmacist.repository.MedicineRepository;
 
+// Manages the creation, updating, and history of patient medication prescriptions.
 @Service
 @ConditionalOnProperty(name = "doctor.api.enabled", havingValue = "true", matchIfMissing = true)
 public class DoctorPrescriptionService {
@@ -40,6 +41,7 @@ public class DoctorPrescriptionService {
     }
 
     @Transactional
+    // Retrieves a complete list of medicines from the system
     public List<DoctorMedicineDto> getMedicines(String query) {
         List<Medicine> medicines;
         if (query == null || query.isBlank()) {
@@ -57,6 +59,7 @@ public class DoctorPrescriptionService {
     }
 
     @Transactional
+    // Sets up and registers a brand new prescription into the database
     public DoctorPrescriptionDto createPrescription(DoctorPrescriptionCreateRequestDto payload) {
         validateCreatePayload(payload);
 
@@ -101,6 +104,7 @@ public class DoctorPrescriptionService {
     }
 
     @Transactional(readOnly = true)
+    // Pulls up the specific details for the requested prescriptions for pharmacist
     public List<DoctorPrescriptionDto> getPrescriptionsForPharmacist(String status) {
         if (status == null || status.isBlank()) {
             return doctorPrescriptionRepository.findAllByOrderBySentToPharmacyAtDesc()

@@ -4,6 +4,8 @@ import { Bell, LogOut, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { formatDoctorDisplayName } from '../utils/doctorName';
 
+// The overarching layout template that provides the navigation sidebar, top menu, and ongoing session trackers.
+
 const DashboardIcon = ({ className }) => (
   <svg
     width="25"

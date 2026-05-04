@@ -27,6 +27,7 @@ import com.hms.Backend.receptionist.repository.PatientRegistrationRepository;
 
 import lombok.RequiredArgsConstructor;
 
+// Manages the process of referring a patient to another specialist or doctor.
 @Service
 @RequiredArgsConstructor
 public class DoctorReferralService {
@@ -39,6 +40,7 @@ public class DoctorReferralService {
     private final PatientVisitService patientVisitService;
 
     @Transactional
+    // Sets up and registers a brand new referral into the database
     public DoctorReferralDto createReferral(DoctorReferralCreateRequestDto payload) {
         if (payload == null) {
             throw new ResponseStatusException(BAD_REQUEST, "Referral payload is required");
@@ -87,6 +89,7 @@ public class DoctorReferralService {
     }
 
     @Transactional(readOnly = true)
+    // Retrieves a complete list of incoming referrals from the system
     public List<DoctorReferralDto> getIncomingReferrals() {
         Doctor currentDoctor = resolveCurrentDoctor();
         if (currentDoctor == null) {
@@ -100,6 +103,7 @@ public class DoctorReferralService {
     }
 
     @Transactional(readOnly = true)
+    // Retrieves a complete list of sent referrals from the system
     public List<DoctorReferralDto> getSentReferrals() {
         Doctor currentDoctor = resolveCurrentDoctor();
         if (currentDoctor == null) {
@@ -113,6 +117,7 @@ public class DoctorReferralService {
     }
 
     @Transactional
+    // Handles the business logic to mark the referral seen
     public DoctorReferralDto markReferralSeen(Long referralId) {
         if (referralId == null) {
             throw new ResponseStatusException(BAD_REQUEST, "Referral id is required");
@@ -138,6 +143,7 @@ public class DoctorReferralService {
     }
 
     @Transactional(readOnly = true)
+    // Retrieves a complete list of referable doctors from the system
     public List<DoctorReferralDoctorOptionDto> getReferableDoctors(String query) {
         String normalizedQuery = normalize(query);
         Doctor currentDoctor = resolveCurrentDoctor();

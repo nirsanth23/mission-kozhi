@@ -1,5 +1,7 @@
 import axios from 'axios';
 
+// Communicates with the backend server to save new prescriptions and fetch pharmacy histories.
+
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
 const PRESCRIPTIONS_PATH = '/api/doctor/prescriptions';
 const MEDICINES_PATH = '/api/doctor/prescriptions/medicines';

@@ -1,5 +1,8 @@
 package com.hms.Backend.admin.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -18,6 +21,8 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "admin_doctor_duty_day")
+@Getter
+@Setter
 public class AdminDoctorDutyDay {
 
     @Id
@@ -41,49 +46,19 @@ public class AdminDoctorDutyDay {
     @OneToMany(mappedBy = "dutyDay", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<AdminDoctorDutySlot> slots = new ArrayList<>();
 
-    public Long getId() {
-        return id;
-    }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
 
-    public AdminDoctorFeeConfig getFeeConfig() {
-        return feeConfig;
-    }
 
-    public void setFeeConfig(AdminDoctorFeeConfig feeConfig) {
-        this.feeConfig = feeConfig;
-    }
 
-    public String getDayOfWeek() {
-        return dayOfWeek;
-    }
 
-    public void setDayOfWeek(String dayOfWeek) {
-        this.dayOfWeek = dayOfWeek;
-    }
 
-    public boolean isActive() {
-        return active;
-    }
 
-    public void setActive(boolean active) {
-        this.active = active;
-    }
 
-    public boolean isOffDuty() {
-        return offDuty;
-    }
 
-    public void setOffDuty(boolean offDuty) {
-        this.offDuty = offDuty;
-    }
 
-    public List<AdminDoctorDutySlot> getSlots() {
-        return slots;
-    }
+
+
+
 
     public void setSlots(List<AdminDoctorDutySlot> slots) {
         if (this.slots == null) {
