@@ -145,7 +145,6 @@ export default function DutySchedule() {
   const [staffByType, setStaffByType] = useState({});
   const [isDirectoryLoading, setIsDirectoryLoading] = useState(true);
   const [openDropdown, setOpenDropdown] = useState(false);
-  const [openMainCategoryDropdown, setOpenMainCategoryDropdown] = useState(false);
   const [weekOffset, setWeekOffset] = useState(0);
   const [sections, setSections] = useState([]);
   const [isScheduleLoading, setIsScheduleLoading] = useState(true);
@@ -471,8 +470,7 @@ export default function DutySchedule() {
           onClick={() => {
             setAddShiftModal({ sectionIndex });
             setNewShiftLabel("");
-            setNewShiftFrom("09:00");
-            setNewShiftTo("17:00");
+            setNewShiftTime("");
           }}
           className="w-full py-3 text-center text-sm font-semibold text-[#53B4E4] hover:bg-[#53B4E4]/5 transition-colors cursor-pointer border-t border-slate-100"
         >
