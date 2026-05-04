@@ -15,6 +15,7 @@ public class NursePatientResponseDto {
     private String status;
     private String dischargeDate;
     private String shiftLabel;
+    private String lastVitalsTime;
     private VitalsDto vitals;
 
     @Data

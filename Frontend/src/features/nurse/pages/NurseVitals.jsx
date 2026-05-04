@@ -32,7 +32,7 @@ export default function NurseVitals() {
           name: p.patientName || "Unknown",
           shift: p.shiftLabel || "General",
           wardBed: `${p.room || '-'} / ${p.bed || '-'}`,
-          last: "Today",
+          last: p.lastVitalsTime ? new Date(p.lastVitalsTime).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : "No records",
           // WHY: Mapping the clinical status (Normal/Critical) helps nurses prioritize urgent patient rounds.
           status: mappedStatus
         };
