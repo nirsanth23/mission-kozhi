@@ -13,6 +13,7 @@ import java.util.Optional;
 
 @Service
 public class InpatientService {
+    // This service manages patients who stay in wards and automatically handles bed availability.
 
     @Autowired
     private InpatientRepository inpatientRepository;
@@ -35,6 +36,7 @@ public class InpatientService {
         return inpatientRepository.findById(id);
     }
 
+    // Admit a new patient. This also automatically marks their bed as "Occupied".
     @Transactional
     public Inpatient saveInpatient(Inpatient inpatient) {
         System.out.println("INTEGRATION_LOG: Saving inpatient " + inpatient.getPatientName() + " to Ward: [" + inpatient.getWard() + "], Room: [" + inpatient.getRoom() + "]");
@@ -47,6 +49,7 @@ public class InpatientService {
         return saved;
     }
 
+    // Update admission info. If the bed is changed, it frees the old bed and occupies the new one.
     @Transactional
     public Inpatient updateInpatient(Long id, Inpatient inpatientDetails) {
         Inpatient existing = inpatientRepository.findById(id)
@@ -89,6 +92,7 @@ public class InpatientService {
         return saved;
     }
 
+    // Delete an inpatient record and make their bed "Available" again.
     @Transactional
     public void deleteInpatient(Long id) {
         Optional<Inpatient> inpatientOpt = inpatientRepository.findById(id);
@@ -103,6 +107,7 @@ public class InpatientService {
         }
     }
 
+    // Discharge a patient from the hospital and free up their bed.
     @Transactional
     public Inpatient dischargeInpatient(Long id) {
         Inpatient existing = inpatientRepository.findById(id)
@@ -151,6 +156,7 @@ public class InpatientService {
     /**
      * Updates the status of a bed in a ward robustly.
      */
+    // Private helper to find a bed and change its status (Occupied or Available).
     private void updateBedStatus(String ward, String room, String status, String patientName) {
         if (ward == null || room == null) return;
         

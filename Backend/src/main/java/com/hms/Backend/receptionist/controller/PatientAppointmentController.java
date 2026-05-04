@@ -17,6 +17,7 @@ import com.hms.Backend.admin.repository.DoctorRepository;
 @RestController
 @RequestMapping("/api/appointments")
 public class PatientAppointmentController {
+    // This controller provides API endpoints for the Receptionist to book and manage appointments.
 
     @Autowired
     private PatientAppointmentService appointmentService;

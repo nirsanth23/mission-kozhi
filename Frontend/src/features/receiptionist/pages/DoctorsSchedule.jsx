@@ -201,6 +201,7 @@ function ChevronRight() {
 }
 
 export default function DoctorsSchedule() {
+  // This page shows the working hours and available appointment slots for all doctors.
   const [genericConfigs, setGenericConfigs] = useState([]);
   const [dateOverrides, setDateOverrides] = useState({});
   const [doctorsSchedule, setDoctorsSchedule] = useState([]);
@@ -407,6 +408,7 @@ export default function DoctorsSchedule() {
   }, [onlyAvailableNow, selectedDepartment, doctorsSchedule]);
 
   // Enhanced schedule with real-time slots
+  // Calculate how many slots are truly available by subtracting booked appointments from the total.
   const scheduleWithRealTimeSlots = useMemo(() => {
     return visibleDoctors.map(doctor => {
        const augmentedSlots = { ...doctor.slots };

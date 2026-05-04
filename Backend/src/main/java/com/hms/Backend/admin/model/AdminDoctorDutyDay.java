@@ -19,6 +19,11 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
+/**
+ * This class represents a single day of the week (like Monday or Tuesday) 
+ * in a doctor's regular duty schedule. 
+ * It contains the specific time slots where the doctor is available.
+ */
 @Entity
 @Table(name = "admin_doctor_duty_day")
 @Getter

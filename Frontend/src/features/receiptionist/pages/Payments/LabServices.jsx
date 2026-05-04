@@ -21,6 +21,7 @@ const STATUS_STYLES = {
 
 
 export default function LabExtraServices() {
+  // This page lists charges for Lab tests and other services (from nurses).
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
 
@@ -28,6 +29,7 @@ export default function LabExtraServices() {
   const [rows, setRows] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
+  // Load all payment data for lab tests and miscellaneous nursing services.
   const fetchData = async () => {
     setIsLoading(true);
     try {
@@ -133,6 +135,7 @@ export default function LabExtraServices() {
     setEditForm((prev) => ({ ...prev, [field]: value }));
   };
 
+  // Update a payment's status or amount in the database.
   const saveEdit = async () => {
     if (!editForm.status) {
       alert("Please select a status.");

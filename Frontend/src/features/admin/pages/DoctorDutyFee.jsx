@@ -35,9 +35,11 @@ export default function DutySchedule() {
   const doctorDropdownRef = useRef(null);
   const skipNextScheduleSyncRef = useRef(true);
 
+  // Calculate the Start of the Current Week (Monday)
   const [currentWeekStart, setCurrentWeekStart] = useState(() => {
     const today = new Date();
     const day = today.getDay();
+    // Adjust to get the Monday of the current week
     const diff = today.getDate() - day + (day === 0 ? -6 : 1);
     const monday = new Date(today);
     monday.setDate(diff);
@@ -84,6 +86,8 @@ export default function DutySchedule() {
     if (!selectedDoctor.name || !selectedDoctor.specialization) return;
 
     let isActive = true;
+    // Fetch any temporary schedule changes (overrides) for the selected week.
+    // Overrides are used to mark a doctor as 'Off' on specific dates.
     const loadOverrides = async () => {
       const sDate = getDateStringForDayIndex(0);
       const eDate = getDateStringForDayIndex(6);
@@ -97,6 +101,7 @@ export default function DutySchedule() {
         
         const data = await res.json();
         const nextOverrides = {};
+        // Map the overrides into a format that's easy to check during rendering
         data.forEach(o => {
            const key = `${o.date}_${o.startTime}_${o.endTime}`;
            nextOverrides[key] = o.isOff;
@@ -177,6 +182,7 @@ export default function DutySchedule() {
     return Number.isNaN(parsed) ? fallbackNumber : parsed;
   };
 
+  // Function to save the doctor's configuration (fees and schedule) to the backend.
   const upsertDoctorConfig = useCallback(async (fees, nextSchedule) => {
     if (!selectedDoctor.name || !selectedDoctor.specialization) {
       return false;
@@ -257,6 +263,8 @@ export default function DutySchedule() {
     };
   }, []);
 
+  // Sync UI state whenever the selected doctor changes.
+  // This loads the correct fees and schedule for the current selection.
   useEffect(() => {
     if (!selectedDoctor.name || !selectedDoctor.specialization) {
       if (!isDoctorGroupsLoading) {
@@ -315,6 +323,8 @@ export default function DutySchedule() {
     };
   }, [selectedDoctor.name, selectedDoctor.specialization, isDoctorGroupsLoading]);
 
+  // Auto-Save: Automatically save schedule changes after a 600ms delay 
+  // to reduce unnecessary network requests.
   useEffect(() => {
     if (isConfigLoading) {
       return;
@@ -352,6 +362,7 @@ export default function DutySchedule() {
     );
   };
 
+  // Handle Marking a Slot as 'Off Duty' for a specific date (Slot Override).
   const handleToggleSlotStatus = async (dayIndex, slotIndex) => {
     const item = schedule[dayIndex];
     if (!item) return;
@@ -364,7 +375,7 @@ export default function DutySchedule() {
     const currentlyOff = overrides[key] !== undefined ? overrides[key] : (slot.active === false);
     const setOff = !currentlyOff;
 
-    // Optimistic UI update
+    // Optimistic UI update: Change UI immediately before waiting for the server.
     setOverrides(prev => ({ ...prev, [key]: setOff }));
 
     try {
@@ -385,12 +396,12 @@ export default function DutySchedule() {
       
       if (!res.ok) {
         console.error("Failed to save override");
-        // Revert on failure
+        // Revert UI on failure
         setOverrides(prev => ({ ...prev, [key]: currentlyOff }));
       }
     } catch (e) {
       console.error("Network error overriding slot", e);
-      // Revert on failure
+      // Revert UI on failure
       setOverrides(prev => ({ ...prev, [key]: currentlyOff }));
     }
   };
@@ -528,6 +539,7 @@ export default function DutySchedule() {
       </div>
 
       {/* Doctor Selection */}
+      {/* SECTION 1: DOCTOR SELECTION DROPDOWN */}
       <div className="px-6 mb-4">
         <div className="w-full rounded-2xl bg-white px-6 py-5 shadow-sm border border-slate-200">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -614,8 +626,9 @@ export default function DutySchedule() {
       </div>
 
       {/* Main Content */}
+      {/* MAIN CONTAINER FOR FEES AND SCHEDULE */}
       <div className="grid grid-cols-[220px_1fr] gap-10 px-6 pb-6 items-start">
-        {/* Fee Configuration */}
+        {/* SECTION 2: FEE CONFIGURATION (CONSULTATION, FOLLOW-UP, EMERGENCY) */}
         <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5">
           <h3 className="text-[16px] font-bold text-[#2a2a2a] mb-4">
             Fee Configuration
@@ -686,6 +699,7 @@ export default function DutySchedule() {
         </div>
 
         {/* Manage Duty Schedule */}
+        {/* SECTION 3: WEEKLY DUTY SCHEDULE TABLE */}
         <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
           <div className="flex justify-between items-center px-6 pt-5 mb-4">
             <h3 className="text-[16px] font-bold text-[#2a2a2a]">
@@ -751,6 +765,7 @@ export default function DutySchedule() {
                 </div>
 
                 {/* Slots */}
+                {/* rendering list of time slots for this day */}
                 <div className="py-2">
                   {item.offDuty ? (
                     <div className="flex items-center gap-3">

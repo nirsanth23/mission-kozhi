@@ -23,6 +23,10 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
+/**
+ * This class represents a grouping/category for lab tests or services.
+ * Examples: 'Hematology', 'Biochemistry', 'Radiology'.
+ */
 @Entity
 @Table(
     name = "admin_service_lab_nurse_pricing_section",

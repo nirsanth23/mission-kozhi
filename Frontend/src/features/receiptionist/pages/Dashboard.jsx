@@ -5,6 +5,7 @@ import Swal from "sweetalert2";
 
 
 export default function Dashboard() {
+  // This is the main screen that shows today's overview, including collections and the appointment queue.
   const navigate = useNavigate();
   const [rows, setRows] = useState([]);
   const [counts, setCounts] = useState({
@@ -31,6 +32,7 @@ export default function Dashboard() {
     return `${year}-${month}-${day}`;
   };
 
+  // Fetch all necessary data for the dashboard (counts, daily collection, and appointment queue).
   const fetchDashboardData = async () => {
     const todayStr = getTodayString();
     
@@ -286,6 +288,7 @@ export default function Dashboard() {
     }
   };
 
+  // Toggle a patient's arrival status. If they arrive, their fee is automatically marked as "Paid".
   const onToggleArrived = async (row) => {
     // Basic arrival toggle logic
     const newStatus = !row.arrived;

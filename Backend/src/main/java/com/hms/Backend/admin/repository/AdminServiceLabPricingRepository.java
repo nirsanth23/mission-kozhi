@@ -7,6 +7,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.hms.Backend.admin.model.AdminServiceLabPricing;
 
+/**
+ * This repository handles database operations (Save, Find, Delete) for lab pricing items.
+ */
 public interface AdminServiceLabPricingRepository extends JpaRepository<AdminServiceLabPricing, Long> {
 
     List<AdminServiceLabPricing> findAllByOrderBySectionSectionTitleAscDisplayOrderAscIdAsc();
