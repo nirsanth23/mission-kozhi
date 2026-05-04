@@ -1,0 +1,279 @@
+package com.hms.Backend.admin.service;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.hms.Backend.admin.model.AdminServiceLabPricing;
+import com.hms.Backend.admin.model.AdminServiceLabNursePricingSection;
+import com.hms.Backend.admin.model.enums.PricingCategory;
+import com.hms.Backend.admin.repository.AdminServiceLabPricingRepository;
+import com.hms.Backend.admin.repository.AdminServiceLabNursePricingSectionRepository;
+
+@Service
+public class AdminServiceLabPricingService {
+
+    private final AdminServiceLabPricingRepository pricingRepository;
+    private final AdminServiceLabNursePricingSectionRepository sectionRepository;
+
+    public AdminServiceLabPricingService(
+        AdminServiceLabPricingRepository pricingRepository,
+        AdminServiceLabNursePricingSectionRepository sectionRepository
+    ) {
+        this.pricingRepository = pricingRepository;
+        this.sectionRepository = sectionRepository;
+    }
+
+    /**
+     * Fetches all lab pricing sections and their items.
+     * Everything is grouped by section titles like 'Hematology', 'Biochemistry', etc.
+     */
+    public List<Map<String, Object>> getAllGrouped() {
+        List<AdminServiceLabNursePricingSection> sections = sectionRepository.findAllByOrderBySectionTitleAsc();
+        List<AdminServiceLabPricing> rows = pricingRepository.findAllByOrderBySectionSectionTitleAscDisplayOrderAscIdAsc();
+        Map<String, Map<String, Object>> grouped = new LinkedHashMap<>();
+
+        for (AdminServiceLabNursePricingSection section : sections) {
+            PricingCategory cat = section.getCategory();
+            if (cat == null) {
+                if (!"nursing_services".equalsIgnoreCase(section.getSectionKey()) && !"nursing-services".equalsIgnoreCase(section.getSectionKey())) {
+                    cat = PricingCategory.LAB;
+                }
+            }
+            if (cat != PricingCategory.LAB) continue;
+            String key = normalizeSectionKey(section.getSectionKey());
+            grouped.putIfAbsent(key, createSectionResponse(key, section.getSectionTitle(), PricingCategory.LAB));
+        }
+
+        for (AdminServiceLabPricing row : rows) {
+            if (row.getSection() == null) continue;
+            String key = normalizeSectionKey(row.getSection().getSectionKey());
+            if (grouped.containsKey(key)) {
+                @SuppressWarnings("unchecked")
+                List<Map<String, Object>> items = (List<Map<String, Object>>) grouped.get(key).get("items");
+                items.add(toItemMap(row));
+            }
+        }
+
+        return new ArrayList<>(grouped.values());
+    }
+
+    /**
+     * Gets all the items and details for one specific section (e.g., just 'Hematology').
+     */
+    public Map<String, Object> getBySection(String sectionKey) {
+        String normalizedSectionKey = normalizeSectionKey(sectionKey);
+        Optional<AdminServiceLabNursePricingSection> sectionMetaOpt = sectionRepository
+            .findBySectionKeyIgnoreCase(normalizedSectionKey);
+
+        List<AdminServiceLabPricing> rows = pricingRepository
+            .findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(normalizedSectionKey);
+
+        if (sectionMetaOpt.isEmpty() && rows.isEmpty()) {
+            return null;
+        }
+
+        String sectionTitle = sectionMetaOpt
+            .map(AdminServiceLabNursePricingSection::getSectionTitle)
+            .orElseGet(() -> rows.isEmpty() ? "Unknown Section" : rows.get(0).getSection().getSectionTitle());
+
+        Map<String, Object> section = createSectionResponse(normalizedSectionKey, sectionTitle, PricingCategory.LAB);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> items = (List<Map<String, Object>>) section.get("items");
+        for (AdminServiceLabPricing row : rows) {
+            items.add(toItemMap(row));
+        }
+        return section;
+    }
+
+    /**
+     * Replaces all items in a section with a new list.
+     * Important: It remembers the 'Status' (Active/Inactive) of old items 
+     * if they are re-added in the new list.
+     */
+    @Transactional
+    public Map<String, Object> replaceSectionItems(String sectionKey, String sectionTitle, List<PricingItemRequest> itemRequests) {
+        String normalizedSectionKey = normalizeSectionKey(sectionKey);
+        
+        String finalTitle = (sectionTitle == null || sectionTitle.trim().isEmpty()) 
+            ? toSectionTitleFromKey(normalizedSectionKey) 
+            : sectionTitle.trim();
+
+        AdminServiceLabNursePricingSection sectionRef = upsertSection(normalizedSectionKey, finalTitle);
+
+        Map<String, String> existingStatuses = new java.util.HashMap<>();
+        pricingRepository.findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(normalizedSectionKey)
+            .forEach(row -> {
+                String key = (row.getTestCode() != null && !row.getTestCode().isEmpty()) ? row.getTestCode() : row.getItemName();
+                existingStatuses.put(key, row.getStatus());
+            });
+        
+        pricingRepository.deleteBySectionSectionKeyIgnoreCase(normalizedSectionKey);
+        pricingRepository.flush();
+
+        List<AdminServiceLabPricing> toSave = new ArrayList<>();
+        for (int i = 0; i < itemRequests.size(); i++) {
+            PricingItemRequest item = itemRequests.get(i);
+            if (item == null) continue;
+
+            String itemName = item.getName() == null ? "" : item.getName().trim();
+            if (itemName.isEmpty()) continue;
+
+            AdminServiceLabPricing row = new AdminServiceLabPricing();
+            row.setSection(sectionRef);
+            row.setItemName(itemName);
+            row.setTestCode(item.getTestCode());
+            row.setCharge(item.getCharge() == null ? BigDecimal.ZERO : item.getCharge());
+            
+            String lookupKey = (item.getTestCode() != null && !item.getTestCode().isEmpty()) ? item.getTestCode() : itemName;
+            row.setStatus(existingStatuses.getOrDefault(lookupKey, "Active"));
+            row.setDisplayOrder(i);
+            toSave.add(row);
+        }
+
+        List<AdminServiceLabPricing> saved = pricingRepository.saveAll(toSave);
+
+        Map<String, Object> section = createSectionResponse(normalizedSectionKey, finalTitle, PricingCategory.LAB);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> items = (List<Map<String, Object>>) section.get("items");
+        saved.stream()
+            .sorted((a, b) -> Integer.compare(a.getDisplayOrder(), b.getDisplayOrder()))
+            .forEach(row -> items.add(toItemMap(row)));
+
+        return section;
+    }
+
+    /**
+     * Renames a section or updates its key.
+     */
+    @Transactional
+    public AdminServiceLabNursePricingSection createOrUpdateSection(String sectionKey, String sectionTitle) {
+        return upsertSection(normalizeSectionKey(sectionKey), sectionTitle.trim());
+    }
+
+    @Transactional
+    public void deleteSection(String sectionKey) {
+        String normalizedSectionKey = normalizeSectionKey(sectionKey);
+        pricingRepository.deleteBySectionSectionKeyIgnoreCase(normalizedSectionKey);
+        sectionRepository.deleteBySectionKeyIgnoreCase(normalizedSectionKey);
+    }
+
+    /**
+     * Adds a single new item (test or service) to a specific section.
+     */
+    @Transactional
+    public Map<String, Object> createItem(String sectionKey, String sectionTitle, String itemName, String testCode, BigDecimal charge, String status, Integer displayOrder) {
+        AdminServiceLabNursePricingSection sectionRef = upsertSection(normalizeSectionKey(sectionKey), sectionTitle);
+        AdminServiceLabPricing row = new AdminServiceLabPricing();
+        row.setSection(sectionRef);
+        row.setItemName(itemName.trim());
+        row.setTestCode(testCode);
+        row.setCharge(charge);
+        row.setStatus(normalizeStatus(status));
+        row.setDisplayOrder(displayOrder == null ? 0 : displayOrder);
+        return toItemMap(pricingRepository.save(row));
+    }
+
+    @Transactional
+    public Map<String, Object> updateItem(Long id, String sectionKey, String sectionTitle, String itemName, String testCode, BigDecimal charge, String status, Integer displayOrder) {
+        Optional<AdminServiceLabPricing> existingOpt = pricingRepository.findById(id);
+        if (existingOpt.isEmpty()) return null;
+
+        AdminServiceLabNursePricingSection sectionRef = upsertSection(normalizeSectionKey(sectionKey), sectionTitle);
+        AdminServiceLabPricing row = existingOpt.get();
+        row.setSection(sectionRef);
+        row.setItemName(itemName.trim());
+        row.setTestCode(testCode);
+        row.setCharge(charge);
+        row.setStatus(normalizeStatus(status));
+        row.setDisplayOrder(displayOrder == null ? 0 : displayOrder);
+        return toItemMap(pricingRepository.save(row));
+    }
+
+    @Transactional
+    public boolean deleteItem(Long id) {
+        if (!pricingRepository.existsById(id)) return false;
+        pricingRepository.deleteById(id);
+        return true;
+    }
+
+    /**
+     * Updates or creates (Upsert) a section in the database.
+     */
+    private AdminServiceLabNursePricingSection upsertSection(String sectionKey, String sectionTitle) {
+        AdminServiceLabNursePricingSection section = sectionRepository
+            .findBySectionKeyIgnoreCase(sectionKey)
+            .orElseGet(AdminServiceLabNursePricingSection::new);
+
+        section.setSectionKey(sectionKey);
+        section.setSectionTitle(sectionTitle);
+        section.setCategory(PricingCategory.LAB); 
+        return sectionRepository.save(section);
+    }
+
+    private Map<String, Object> createSectionResponse(String sectionKey, String sectionTitle, PricingCategory category) {
+        Map<String, Object> section = new LinkedHashMap<>();
+        section.put("sectionKey", sectionKey);
+        section.put("title", sectionTitle);
+        section.put("category", category != null ? category.name() : null);
+        section.put("items", new ArrayList<Map<String, Object>>());
+        return section;
+    }
+
+    private Map<String, Object> toItemMap(AdminServiceLabPricing row) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("id", row.getId());
+        item.put("name", row.getItemName());
+        item.put("testCode", row.getTestCode());
+        item.put("charge", row.getCharge());
+        item.put("status", row.getStatus());
+        item.put("displayOrder", row.getDisplayOrder());
+        return item;
+    }
+
+    private String normalizeSectionKey(String sectionKey) {
+        return sectionKey == null ? "" : sectionKey.trim().toLowerCase().replace(' ', '-');
+    }
+
+    private String normalizeStatus(String status) {
+        if (status == null) return "Active";
+        String trimmed = status.trim();
+        return trimmed.equalsIgnoreCase("inactive") ? "Inactive" : "Active";
+    }
+
+    private String toSectionTitleFromKey(String sectionKey) {
+        String key = normalizeSectionKey(sectionKey);
+        if (key.isEmpty()) return "Uncategorized";
+        String[] parts = key.split("-");
+        StringBuilder title = new StringBuilder();
+        for (String part : parts) {
+            if (part.isEmpty()) continue;
+            if (title.length() > 0) title.append(' ');
+            title.append(Character.toUpperCase(part.charAt(0)));
+            if (part.length() > 1) title.append(part.substring(1));
+        }
+        return title.toString();
+    }
+
+    public static class PricingItemRequest {
+        private String name;
+        private String testCode;
+        private BigDecimal charge;
+        private String status;
+
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+        public String getTestCode() { return testCode; }
+        public void setTestCode(String testCode) { this.testCode = testCode; }
+        public BigDecimal getCharge() { return charge; }
+        public void setCharge(BigDecimal charge) { this.charge = charge; }
+        public String getStatus() { return status; }
+        public void setStatus(String status) { this.status = status; }
+    }
+}

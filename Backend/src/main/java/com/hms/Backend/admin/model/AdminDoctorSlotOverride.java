@@ -3,6 +3,11 @@ package com.hms.Backend.admin.model;
 import jakarta.persistence.*;
 import java.time.LocalDate;
 
+/**
+ * This class is used for temporary changes to a doctor's schedule on a specific date.
+ * For example, if a doctor is normally available on Mondays, but is on leave 
+ * for one specific Monday.
+ */
 @Entity
 @Table(name = "admin_doctor_slot_override")
 public class AdminDoctorSlotOverride {

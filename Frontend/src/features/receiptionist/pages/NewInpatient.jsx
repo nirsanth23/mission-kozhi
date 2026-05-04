@@ -15,6 +15,7 @@ const normalizePatientId = (value) => {
 };
 
 export default function NewInpatient() {
+  // This page is used to admit a patient into a specific ward and assign a doctor.
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
@@ -79,6 +80,7 @@ export default function NewInpatient() {
     setShowDocs(false);
   };
 
+  // Automatically find available beds when a ward is selected.
   useEffect(() => {
     const fetchBeds = async () => {
       if (!form.ward) {
@@ -110,6 +112,7 @@ export default function NewInpatient() {
     setForm((p) => ({ ...p, [name]: value }));
   };
 
+  // Automatically find the patient's name when you type their ID.
   const handlePatientIdBlur = async () => {
     if (!form.patientId || form.patientId === "HMS") {
       setPatientError("");
@@ -136,6 +139,7 @@ export default function NewInpatient() {
     navigate("/receptionist/inpatient");
   };
 
+  // Save the new admission and update the bed status to 'Occupied'.
   const handleSubmit = async (e) => {
     e.preventDefault();
 

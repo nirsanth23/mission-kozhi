@@ -8,6 +8,10 @@ import com.hms.Backend.lab.model.enums.ResultType;
 import com.hms.Backend.lab.model.enums.SampleType;
 import jakarta.persistence.*;
 
+/**
+ * This class represents a single lab test or service item and its price.
+ * It belongs to a specific section (like 'Hematology').
+ */
 @Entity
 @Table(name = "admin_service_lab_pricing")
 public class AdminServiceLabPricing {

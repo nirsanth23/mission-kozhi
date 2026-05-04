@@ -11,6 +11,10 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
+/**
+ * This class represents a specific time window (e.g., 10:00 AM to 11:00 AM) 
+ * within a doctor's working day.
+ */
 @Entity
 @Table(name = "admin_doctor_duty_slot")
 public class AdminDoctorDutySlot {

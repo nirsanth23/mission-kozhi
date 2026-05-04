@@ -40,12 +40,14 @@ const isSameAppointment = (a, b) =>
 // Mock data removed
 
 export default function Appointments() {
+  // This page lists all booked appointments and allows managing their arrival and status.
   const navigate = useNavigate();
 
   // Load saved + default rows
   // Load rows from database
   const [rows, setRows] = useState([]);
 
+  // Fetch all appointments from the database when the page loads.
   useEffect(() => {
     const fetchAppointments = async () => {
       try {
@@ -195,6 +197,7 @@ export default function Appointments() {
     setEditForm((prev) => ({ ...prev, [field]: value }));
   };
 
+  // Save edits (like changing date/time) to an existing appointment.
   const saveEdit = async () => {
     if (!editForm.doctor || !editForm.date || !editForm.time || !editForm.status) {
       alert("Please fill all required fields.");
@@ -268,6 +271,8 @@ export default function Appointments() {
   };
 
   // Toggle arrived status for phone appointments
+  // Toggle if a patient has arrived at the hospital. 
+  // Phone bookings automatically become "Walk-in" and bill becomes "Paid" when checked.
   const onToggleArrived = async (row) => {
     if (row.bookingVia === "Walk-in") return; // Walk-in always arrived
 

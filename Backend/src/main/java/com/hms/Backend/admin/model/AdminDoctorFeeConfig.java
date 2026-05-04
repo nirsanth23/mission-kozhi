@@ -17,6 +17,11 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
+/**
+ * This class stores the basic fee settings for a doctor, 
+ * including consultation, follow-up, and emergency fees.
+ * It also links to the doctor's weekly duty schedule.
+ */
 @Entity
 @Table(
     name = "admin_doctor_fee_config",
