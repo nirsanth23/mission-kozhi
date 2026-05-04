@@ -69,6 +69,7 @@ public class LabInventorySeeder implements CommandLineRunner {
         items.add(createItem("Normal Saline", "LAB-MIC-013", "Microbiology Lab", "ml", 2000, 500, 18));
         items.add(createItem("Microscope Slides", "LAB-MIC-014", "Microbiology Lab", "units", 300, 50, 60));
         items.add(createItem("Cover Slips", "LAB-MIC-015", "Microbiology Lab", "units", 500, 100, 60));
+        items.add(createItem("Stool Collection Containers", "LAB-MIC-016", "Microbiology Lab", "units", 200, 50, 36));
 
         // IMMUNOLOGY LAB
         items.add(createItem("HIV Rapid Test Kits", "LAB-IMM-001", "Immunology Lab", "units", 50, 10, 8));
@@ -108,93 +109,98 @@ public class LabInventorySeeder implements CommandLineRunner {
         configs.add(createConfig("CBC001", "Complete Blood Count", "Hematology Lab", "EDTA Tubes", 1.0));
 
         // Hemoglobin Test
-        configs.add(createConfig("HEM001", "Hemoglobin Test", "Hematology Lab", "EDTA Tubes", 1.0));
-        configs.add(createConfig("HEM001", "Hemoglobin Test", "Hematology Lab", "Diluent Solution", 1.0));
+        configs.add(createConfig("HEM002", "Hemoglobin Test", "Hematology Lab", "EDTA Tubes", 1.0));
+        configs.add(createConfig("HEM002", "Hemoglobin Test", "Hematology Lab", "Diluent Solution", 1.0));
 
         // ESR
-        configs.add(createConfig("ESR001", "ESR", "Hematology Lab", "ESR Tubes (Westergren)", 1.0));
-        configs.add(createConfig("ESR001", "ESR", "Hematology Lab", "Sodium Citrate Solution", 0.4));
+        configs.add(createConfig("ESR003", "ESR", "Hematology Lab", "ESR Tubes (Westergren)", 1.0));
+        configs.add(createConfig("ESR003", "ESR", "Hematology Lab", "Sodium Citrate Solution", 0.4));
 
         // Platelet Count
-        configs.add(createConfig("PLT001", "Platelet Count", "Hematology Lab", "EDTA Tubes", 1.0));
-        configs.add(createConfig("PLT001", "Platelet Count", "Hematology Lab", "Platelet Diluent", 2.0));
+        configs.add(createConfig("PLT004", "Platelet Count", "Hematology Lab", "EDTA Tubes", 1.0));
+        configs.add(createConfig("PLT004", "Platelet Count", "Hematology Lab", "Platelet Diluent", 2.0));
 
         // Fasting Blood Sugar
-        configs.add(createConfig("GLU001", "Fasting Blood Sugar", "Biochemistry Lab", "Glucose Reagent Kit", 1.0));
-        configs.add(createConfig("GLU001", "Fasting Blood Sugar", "Biochemistry Lab", "Plain Collection Tubes", 1.0));
+        configs.add(createConfig("FBS005", "Fasting Blood Sugar", "Biochemistry Lab", "Glucose Reagent Kit", 1.0));
+        configs.add(createConfig("FBS005", "Fasting Blood Sugar", "Biochemistry Lab", "Plain Collection Tubes", 1.0));
 
         // Lipid Profile
-        configs.add(createConfig("LIP001", "Lipid Profile", "Biochemistry Lab", "Cholesterol Reagent", 1.0));
-        configs.add(createConfig("LIP001", "Lipid Profile", "Biochemistry Lab", "HDL Precipitant", 0.5));
-        configs.add(createConfig("LIP001", "Lipid Profile", "Biochemistry Lab", "Triglyceride Reagent", 1.0));
-        configs.add(createConfig("LIP001", "Lipid Profile", "Biochemistry Lab", "Plain Collection Tubes", 1.0));
+        configs.add(createConfig("LIP006", "Lipid Profile", "Biochemistry Lab", "Cholesterol Reagent", 1.0));
+        configs.add(createConfig("LIP006", "Lipid Profile", "Biochemistry Lab", "HDL Precipitant", 0.5));
+        configs.add(createConfig("LIP006", "Lipid Profile", "Biochemistry Lab", "Triglyceride Reagent", 1.0));
+        configs.add(createConfig("LIP006", "Lipid Profile", "Biochemistry Lab", "Plain Collection Tubes", 1.0));
 
         // LFT
-        configs.add(createConfig("LFT001", "LFT", "Biochemistry Lab", "ALT Reagent", 1.0));
-        configs.add(createConfig("LFT001", "LFT", "Biochemistry Lab", "AST Reagent", 1.0));
-        configs.add(createConfig("LFT001", "LFT", "Biochemistry Lab", "Plain Collection Tubes", 1.0));
+        configs.add(createConfig("LFT007", "LFT", "Biochemistry Lab", "ALT Reagent", 1.0));
+        configs.add(createConfig("LFT007", "LFT", "Biochemistry Lab", "AST Reagent", 1.0));
+        configs.add(createConfig("LFT007", "LFT", "Biochemistry Lab", "Plain Collection Tubes", 1.0));
 
         // Renal Function
-        configs.add(createConfig("RFT001", "Renal Function", "Biochemistry Lab", "Creatinine Reagent", 1.0));
-        configs.add(createConfig("RFT001", "Renal Function", "Biochemistry Lab", "Plain Collection Tubes", 1.0));
+        configs.add(createConfig("KFT008", "Renal Function", "Biochemistry Lab", "Creatinine Reagent", 1.0));
+        configs.add(createConfig("KFT008", "Renal Function", "Biochemistry Lab", "Plain Collection Tubes", 1.0));
 
         // Electrolytes
-        configs.add(createConfig("ELE001", "Electrolytes", "Biochemistry Lab", "Electrolyte Analyzer Reagent", 2.0));
-        configs.add(createConfig("ELE001", "Electrolytes", "Biochemistry Lab", "Plain Collection Tubes", 1.0));
+        configs.add(createConfig("ELY009", "Electrolytes", "Biochemistry Lab", "Electrolyte Analyzer Reagent", 2.0));
+        configs.add(createConfig("ELY009", "Electrolytes", "Biochemistry Lab", "Plain Collection Tubes", 1.0));
 
         // Urine Culture
-        configs.add(createConfig("MIC001", "Urine Culture", "Microbiology Lab", "CLED Agar Plates", 1.0));
-        configs.add(createConfig("MIC001", "Urine Culture", "Microbiology Lab", "Urine Collection Containers", 1.0));
-        configs.add(createConfig("MIC001", "Urine Culture", "Microbiology Lab", "Inoculating Loops", 2.0));
+        configs.add(createConfig("URC010", "Urine Culture", "Microbiology Lab", "CLED Agar Plates", 1.0));
+        configs.add(createConfig("URC010", "Urine Culture", "Microbiology Lab", "Urine Collection Containers", 1.0));
+        configs.add(createConfig("URC010", "Urine Culture", "Microbiology Lab", "Inoculating Loops", 2.0));
 
         // Blood Culture
-        configs.add(createConfig("MIC002", "Blood Culture", "Microbiology Lab", "Blood Culture Bottles Aerobic", 1.0));
-        configs.add(createConfig("MIC002", "Blood Culture", "Microbiology Lab", "Blood Culture Bottles Anaerobic", 1.0));
+        configs.add(createConfig("BLC011", "Blood Culture", "Microbiology Lab", "Blood Culture Bottles Aerobic", 1.0));
+        configs.add(createConfig("BLC011", "Blood Culture", "Microbiology Lab", "Blood Culture Bottles Anaerobic", 1.0));
+
+        // Stool Test
+        configs.add(createConfig("STC012", "Stool Test", "Microbiology Lab", "Stool Collection Containers", 1.0));
+        configs.add(createConfig("STC012", "Stool Test", "Microbiology Lab", "Microscope Slides", 1.0));
+        configs.add(createConfig("STC012", "Stool Test", "Microbiology Lab", "Cover Slips", 1.0));
 
         // Antibiotic Sensitivity
-        configs.add(createConfig("MIC003", "Antibiotic Sensitivity", "Microbiology Lab", "Mueller-Hinton Agar", 1.0));
-        configs.add(createConfig("MIC003", "Antibiotic Sensitivity", "Microbiology Lab", "Ciprofloxacin Antibiotic Discs", 1.0));
-        configs.add(createConfig("MIC003", "Antibiotic Sensitivity", "Microbiology Lab", "Ampicillin Antibiotic Discs", 1.0));
-        configs.add(createConfig("MIC003", "Antibiotic Sensitivity", "Microbiology Lab", "Ceftriaxone Antibiotic Discs", 1.0));
-        configs.add(createConfig("MIC003", "Antibiotic Sensitivity", "Microbiology Lab", "Gentamicin Antibiotic Discs", 1.0));
-        configs.add(createConfig("MIC003", "Antibiotic Sensitivity", "Microbiology Lab", "McFarland Standard", 0.1));
+        configs.add(createConfig("ABS013", "Antibiotic Sensitivity", "Microbiology Lab", "Mueller-Hinton Agar", 1.0));
+        configs.add(createConfig("ABS013", "Antibiotic Sensitivity", "Microbiology Lab", "Ciprofloxacin Antibiotic Discs", 1.0));
+        configs.add(createConfig("ABS013", "Antibiotic Sensitivity", "Microbiology Lab", "Ampicillin Antibiotic Discs", 1.0));
+        configs.add(createConfig("ABS013", "Antibiotic Sensitivity", "Microbiology Lab", "Ceftriaxone Antibiotic Discs", 1.0));
+        configs.add(createConfig("ABS013", "Antibiotic Sensitivity", "Microbiology Lab", "Gentamicin Antibiotic Discs", 1.0));
+        configs.add(createConfig("ABS013", "Antibiotic Sensitivity", "Microbiology Lab", "McFarland Standard", 0.1));
 
         // HIV Antibody Test
-        configs.add(createConfig("IMM001", "HIV Antibody Test", "Immunology Lab", "HIV Rapid Test Kits", 1.0));
+        configs.add(createConfig("HIV015", "HIV Antibody Test", "Immunology Lab", "HIV Rapid Test Kits", 1.0));
 
         // Dengue Antibody Test
-        configs.add(createConfig("IMM002", "Dengue Antibody Test", "Immunology Lab", "Dengue Combo Test Kits", 1.0));
+        configs.add(createConfig("DEN014", "Dengue Antibody Test", "Immunology Lab", "Dengue Combo Test Kits", 1.0));
 
         // COVID-19 PCR
-        configs.add(createConfig("IMM003", "COVID-19 PCR", "Immunology Lab", "COVID-19 PCR Kit", 1.0));
-        configs.add(createConfig("IMM003", "COVID-19 PCR", "Immunology Lab", "RNA Extraction Kit", 1.0));
-        configs.add(createConfig("IMM003", "COVID-19 PCR", "Immunology Lab", "PCR Tubes", 2.0));
-        configs.add(createConfig("IMM003", "COVID-19 PCR", "Immunology Lab", "Nasopharyngeal Swabs", 1.0));
-        configs.add(createConfig("IMM003", "COVID-19 PCR", "Immunology Lab", "Viral Transport Media", 1.0));
+        configs.add(createConfig("COV016", "COVID-19 PCR", "Immunology Lab", "COVID-19 PCR Kit", 1.0));
+        configs.add(createConfig("COV016", "COVID-19 PCR", "Immunology Lab", "RNA Extraction Kit", 1.0));
+        configs.add(createConfig("COV016", "COVID-19 PCR", "Immunology Lab", "PCR Tubes", 2.0));
+        configs.add(createConfig("COV016", "COVID-19 PCR", "Immunology Lab", "Nasopharyngeal Swabs", 1.0));
+        configs.add(createConfig("COV016", "COVID-19 PCR", "Immunology Lab", "Viral Transport Media", 1.0));
 
         // Hepatitis B SAg
-        configs.add(createConfig("IMM004", "Hepatitis B SAg", "Immunology Lab", "HBsAg ELISA Kit", 1.0));
-        configs.add(createConfig("IMM004", "Hepatitis B SAg", "Immunology Lab", "Assay Buffer", 2.0));
+        configs.add(createConfig("HEP017", "Hepatitis B SAg", "Immunology Lab", "HBsAg ELISA Kit", 1.0));
+        configs.add(createConfig("HEP017", "Hepatitis B SAg", "Immunology Lab", "Assay Buffer", 2.0));
 
         // Biopsy Report
-        configs.add(createConfig("PAT001", "Biopsy Report", "Pathology Lab", "Tissue Cassettes", 2.0));
-        configs.add(createConfig("PAT001", "Biopsy Report", "Pathology Lab", "Formalin 10% Buffered", 10.0));
-        configs.add(createConfig("PAT001", "Biopsy Report", "Pathology Lab", "Hematoxylin Stain", 2.0));
-        configs.add(createConfig("PAT001", "Biopsy Report", "Pathology Lab", "Eosin Stain", 2.0));
-        configs.add(createConfig("PAT001", "Biopsy Report", "Pathology Lab", "Xylene", 5.0));
-        configs.add(createConfig("PAT001", "Biopsy Report", "Pathology Lab", "Ethanol 95%", 5.0));
-        configs.add(createConfig("PAT001", "Biopsy Report", "Pathology Lab", "Embedding Medium", 3.0));
-        configs.add(createConfig("PAT001", "Biopsy Report", "Pathology Lab", "Microscope Slides (Path)", 2.0));
+        configs.add(createConfig("BIO018", "Biopsy Report", "Pathology Lab", "Tissue Cassettes", 2.0));
+        configs.add(createConfig("BIO018", "Biopsy Report", "Pathology Lab", "Formalin 10% Buffered", 10.0));
+        configs.add(createConfig("BIO018", "Biopsy Report", "Pathology Lab", "Hematoxylin Stain", 2.0));
+        configs.add(createConfig("BIO018", "Biopsy Report", "Pathology Lab", "Eosin Stain", 2.0));
+        configs.add(createConfig("BIO018", "Biopsy Report", "Pathology Lab", "Xylene", 5.0));
+        configs.add(createConfig("BIO018", "Biopsy Report", "Pathology Lab", "Ethanol 95%", 5.0));
+        configs.add(createConfig("BIO018", "Biopsy Report", "Pathology Lab", "Embedding Medium", 3.0));
+        configs.add(createConfig("BIO018", "Biopsy Report", "Pathology Lab", "Microscope Slides (Path)", 2.0));
 
         // Cancer Detection Test (Assuming same code or similar)
-        configs.add(createConfig("PAT002", "Cancer Detection Test", "Pathology Lab", "Tissue Cassettes", 2.0));
-        configs.add(createConfig("PAT002", "Cancer Detection Test", "Pathology Lab", "Formalin 10% Buffered", 10.0));
-        configs.add(createConfig("PAT002", "Cancer Detection Test", "Pathology Lab", "Hematoxylin Stain", 2.0));
-        configs.add(createConfig("PAT002", "Cancer Detection Test", "Pathology Lab", "Eosin Stain", 2.0));
-        configs.add(createConfig("PAT002", "Cancer Detection Test", "Pathology Lab", "Xylene", 5.0));
-        configs.add(createConfig("PAT002", "Cancer Detection Test", "Pathology Lab", "Ethanol 95%", 5.0));
-        configs.add(createConfig("PAT002", "Cancer Detection Test", "Pathology Lab", "Embedding Medium", 3.0));
-        configs.add(createConfig("PAT002", "Cancer Detection Test", "Pathology Lab", "Microscope Slides (Path)", 2.0));
+        configs.add(createConfig("CAN019", "Cancer Detection Test", "Pathology Lab", "Tissue Cassettes", 2.0));
+        configs.add(createConfig("CAN019", "Cancer Detection Test", "Pathology Lab", "Formalin 10% Buffered", 10.0));
+        configs.add(createConfig("CAN019", "Cancer Detection Test", "Pathology Lab", "Hematoxylin Stain", 2.0));
+        configs.add(createConfig("CAN019", "Cancer Detection Test", "Pathology Lab", "Eosin Stain", 2.0));
+        configs.add(createConfig("CAN019", "Cancer Detection Test", "Pathology Lab", "Xylene", 5.0));
+        configs.add(createConfig("CAN019", "Cancer Detection Test", "Pathology Lab", "Ethanol 95%", 5.0));
+        configs.add(createConfig("CAN019", "Cancer Detection Test", "Pathology Lab", "Embedding Medium", 3.0));
+        configs.add(createConfig("CAN019", "Cancer Detection Test", "Pathology Lab", "Microscope Slides (Path)", 2.0));
 
         // Pap Smear
         configs.add(createConfig("PAP020", "Pap Smear", "Pathology Lab", "Cervical Brush", 1.0));
