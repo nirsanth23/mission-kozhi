@@ -13,10 +13,12 @@ import com.hms.Backend.receptionist.service.PatientRegistrationService;
 @RestController
 @RequestMapping("/api/patients")
 public class PatientRegistrationController {
+    // This controller provides API endpoints for the Receptionist to manage patients.
 
     @Autowired
     private PatientRegistrationService patientRegistrationService;
 
+    // API to register a new patient.
     @PostMapping("/register")
     public ResponseEntity<?> registerPatient(@Valid @RequestBody PatientRegistration patient) {
         try {
@@ -31,12 +33,15 @@ public class PatientRegistrationController {
         }
     }
 
+    // API to get what the next Patient ID should be.
     @GetMapping("/next-id")
     public ResponseEntity<Map<String, String>> getNextPatientId() {
+        // Fetch the next available patient ID from the service
         String nextId = patientRegistrationService.getNextPatientId();
         return ResponseEntity.ok(Map.of("patientId", nextId));
     }
 
+    // API to retrieve a specific patient by their unique ID
     @GetMapping("/{patientId}")
     public ResponseEntity<?> getPatientByPatientId(@PathVariable String patientId) {
         java.util.Optional<PatientRegistration> patient = patientRegistrationService.getPatientById(patientId);
@@ -46,6 +51,7 @@ public class PatientRegistrationController {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Patient not found");
     }
 
+    // API to retrieve all registered patients
     @GetMapping("/all")
     public ResponseEntity<java.util.List<PatientRegistration>> getAllPatients() {
         return ResponseEntity.ok(patientRegistrationService.getAllPatients());

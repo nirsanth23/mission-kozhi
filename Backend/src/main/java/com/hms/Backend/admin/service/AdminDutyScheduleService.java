@@ -1,0 +1,565 @@
+package com.hms.Backend.admin.service;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.hms.Backend.admin.model.AdminDoctorFeeConfig;
+import com.hms.Backend.admin.model.AdminDoctorDutyDay;
+import com.hms.Backend.admin.model.AdminDoctorDutySlot;
+import com.hms.Backend.admin.model.AdminDutyScheduleShift;
+import com.hms.Backend.admin.model.AdminDutyScheduleUnit;
+import com.hms.Backend.admin.model.AdminDutyScheduleWeek;
+import com.hms.Backend.admin.model.AdminDutyShiftAssignment;
+import com.hms.Backend.admin.repository.AdminDutyScheduleWeekRepository;
+import com.hms.Backend.admin.repository.AdminDoctorFeeConfigRepository;
+
+@Service
+public class AdminDutyScheduleService {
+
+    private final AdminDutyScheduleWeekRepository weekRepository;
+    private final AdminDoctorFeeConfigRepository doctorFeeRepository;
+    private final ObjectMapper objectMapper;
+
+    public AdminDutyScheduleService(
+            AdminDutyScheduleWeekRepository weekRepository,
+            AdminDoctorFeeConfigRepository doctorFeeRepository,
+            ObjectMapper objectMapper) {
+        this.weekRepository = weekRepository;
+        this.doctorFeeRepository = doctorFeeRepository;
+        this.objectMapper = objectMapper;
+    }
+
+    /**
+     * Gets the schedule for a specific staff type and week.
+     */
+    public Optional<AdminDutyScheduleWeek> getWeek(String staffType, String weekStart, String mainCategory, String opdType) {
+        LocalDate startDate = parseWeekStart(weekStart);
+        return weekRepository.findByStaffTypeIgnoreCaseAndWeekStartDateAndMainCategoryAndOpdType(staffType, startDate, mainCategory, opdType);
+    }
+
+    public List<AdminDutyScheduleWeek> getAllWeeks() {
+        return weekRepository.findAll();
+    }
+
+    @Transactional
+    public AdminDutyScheduleWeek upsertWeek(String staffType, String weekStart, String mainCategory, String opdType, ArrayNode sections) {
+        LocalDate startDate = parseWeekStart(weekStart);
+        AdminDutyScheduleWeek week = weekRepository
+            .findByStaffTypeIgnoreCaseAndWeekStartDateAndMainCategoryAndOpdType(staffType, startDate, mainCategory, opdType)
+            .orElseGet(() -> {
+                AdminDutyScheduleWeek newWeek = new AdminDutyScheduleWeek();
+                newWeek.setStaffType(staffType);
+                newWeek.setWeekStartDate(startDate);
+                newWeek.setWeekEndDate(startDate.plusDays(6));
+                newWeek.setMainCategory(mainCategory);
+                newWeek.setOpdType(opdType);
+                return newWeek;
+            });
+
+        updateWeekEntitiesFromJson(week, sections);
+        return weekRepository.save(week);
+    }
+
+    @Transactional
+    public void deleteByStaffType(String staffType, String mainCategory, String opdType) {
+        weekRepository.deleteByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(staffType, mainCategory, opdType);
+    }
+
+    /**
+     * Deletes a specific section (unit) across ALL weeks for a staff category.
+     * This ensures that if you delete 'General Ward', it is removed everywhere.
+     */
+    @Transactional
+    public void deleteSectionAcrossWeeks(String staffType, String mainCategory, String opdType, String sectionTitle) {
+        List<AdminDutyScheduleWeek> allWeeks = weekRepository.findByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(staffType, mainCategory, opdType);
+        for (AdminDutyScheduleWeek week : allWeeks) {
+            week.getUnits().removeIf(u -> u.getUnitName().equals(sectionTitle));
+            weekRepository.save(week);
+        }
+    }
+
+    @Transactional
+    public void addSectionAcrossWeeks(String staffType, String mainCategory, String opdType, String title, String badge, String dotColor) {
+        List<AdminDutyScheduleWeek> allWeeks = weekRepository.findByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(staffType, mainCategory, opdType);
+        for (AdminDutyScheduleWeek week : allWeeks) {
+            AdminDutyScheduleUnit unit = new AdminDutyScheduleUnit();
+            unit.setScheduleWeek(week);
+            unit.setUnitName(title);
+            unit.setBadge(badge != null ? badge : "Draft Mode");
+            unit.setDotColor(dotColor != null ? dotColor : "bg-amber-400");
+            week.getUnits().add(unit);
+            weekRepository.save(week);
+        }
+    }
+
+    @Transactional
+    public void renameSectionAcrossWeeks(String staffType, String mainCategory, String opdType, String oldTitle, String newTitle) {
+        List<AdminDutyScheduleWeek> allWeeks = weekRepository.findByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(staffType, mainCategory, opdType);
+        for (AdminDutyScheduleWeek week : allWeeks) {
+            for (AdminDutyScheduleUnit unit : week.getUnits()) {
+                if (unit.getUnitName().equals(oldTitle)) {
+                    unit.setUnitName(newTitle);
+                }
+            }
+            weekRepository.save(week);
+        }
+    }
+
+    @Transactional
+    public void addShiftAcrossWeeks(String staffType, String mainCategory, String opdType, String sectionTitle, String label, String roomName, String startTime, String endTime) {
+        List<AdminDutyScheduleWeek> allWeeks = weekRepository.findByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(staffType, mainCategory, opdType);
+        for (AdminDutyScheduleWeek week : allWeeks) {
+            for (AdminDutyScheduleUnit unit : week.getUnits()) {
+                if (unit.getUnitName().equals(sectionTitle)) {
+                    AdminDutyScheduleShift shift = new AdminDutyScheduleShift();
+                    shift.setUnit(unit);
+                    shift.setShiftLabel(label);
+                    shift.setRoomName(roomName != null ? roomName : "");
+                    shift.setStartTime(startTime);
+                    shift.setEndTime(endTime);
+                    unit.getShifts().add(shift);
+                }
+            }
+            weekRepository.save(week);
+        }
+    }
+
+    @Transactional
+    public void deleteShiftAcrossWeeks(String staffType, String mainCategory, String opdType, String sectionTitle, String label, String time) {
+        List<AdminDutyScheduleWeek> allWeeks = weekRepository.findByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(staffType, mainCategory, opdType);
+        for (AdminDutyScheduleWeek week : allWeeks) {
+            for (AdminDutyScheduleUnit unit : week.getUnits()) {
+                if (unit.getUnitName().equals(sectionTitle)) {
+                    unit.getShifts().removeIf(s -> s.getShiftLabel().equals(label) && (s.getStartTime() + " - " + s.getEndTime()).equals(time));
+                }
+            }
+            weekRepository.save(week);
+        }
+    }
+
+    @Transactional
+    public void updateShiftAcrossWeeks(String staffType, String mainCategory, String opdType, String sectionTitle, String oldLabel, String oldTime, String newLabel, String newRoomName, String newStartTime, String newEndTime) {
+        List<AdminDutyScheduleWeek> allWeeks = weekRepository.findByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(staffType, mainCategory, opdType);
+        for (AdminDutyScheduleWeek week : allWeeks) {
+            for (AdminDutyScheduleUnit unit : week.getUnits()) {
+                if (unit.getUnitName().equals(sectionTitle)) {
+                    for (AdminDutyScheduleShift shift : unit.getShifts()) {
+                        String currentLabel = shift.getShiftLabel();
+                        String currentTime = shift.getStartTime() + " - " + shift.getEndTime();
+                        if (currentLabel.equals(oldLabel) && currentTime.equals(oldTime)) {
+                            shift.setShiftLabel(newLabel);
+                            shift.setRoomName(newRoomName != null ? newRoomName : "");
+                            shift.setStartTime(newStartTime);
+                            shift.setEndTime(newEndTime);
+                        }
+                    }
+                }
+            }
+            weekRepository.save(week);
+        }
+    }
+
+    @Transactional
+    public void deleteRoomAcrossWeeks(String staffType, String mainCategory, String opdType, String sectionTitle, String roomName) {
+        List<AdminDutyScheduleWeek> allWeeks = weekRepository.findByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(staffType, mainCategory, opdType);
+        for (AdminDutyScheduleWeek week : allWeeks) {
+            for (AdminDutyScheduleUnit unit : week.getUnits()) {
+                if (unit.getUnitName().equals(sectionTitle)) {
+                    unit.getShifts().removeIf(s -> s.getRoomName() != null && s.getRoomName().equals(roomName));
+                }
+            }
+            weekRepository.save(week);
+        }
+    }
+
+    @Transactional
+    public void renameRoomAcrossWeeks(String staffType, String mainCategory, String opdType, String sectionTitle, String oldRoomName, String newRoomName) {
+        List<AdminDutyScheduleWeek> allWeeks = weekRepository.findByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(staffType, mainCategory, opdType);
+        for (AdminDutyScheduleWeek week : allWeeks) {
+            for (AdminDutyScheduleUnit unit : week.getUnits()) {
+                if (unit.getUnitName().equals(sectionTitle)) {
+                    for (AdminDutyScheduleShift shift : unit.getShifts()) {
+                        if (shift.getRoomName() != null && shift.getRoomName().equals(oldRoomName)) {
+                            shift.setRoomName(newRoomName);
+                        }
+                    }
+                }
+            }
+            weekRepository.save(week);
+        }
+    }
+
+    /**
+     * This is an important function. It initializes a schedule for a new week.
+     * It either copies the layout from the previous week OR links it to Doctor settings.
+     */
+    @Transactional
+    public AdminDutyScheduleWeek seedDefaults(String staffType, String weekStart, String mainCategory, String opdType) {
+        LocalDate startDate = parseWeekStart(weekStart);
+        AdminDutyScheduleWeek week = weekRepository
+            .findByStaffTypeIgnoreCaseAndWeekStartDateAndMainCategoryAndOpdType(staffType, startDate, mainCategory, opdType)
+            .orElseGet(() -> {
+                AdminDutyScheduleWeek newWeek = new AdminDutyScheduleWeek();
+                newWeek.setStaffType(staffType);
+                newWeek.setWeekStartDate(startDate);
+                newWeek.setWeekEndDate(startDate.plusDays(6));
+                newWeek.setMainCategory(mainCategory);
+                newWeek.setOpdType(opdType);
+                return newWeek;
+            });
+
+        boolean isDocConsultation = "Nurses".equalsIgnoreCase(staffType) && "Outpatient (OPD)".equalsIgnoreCase(mainCategory) && "Doctor Consultation".equalsIgnoreCase(opdType);
+
+        if (week.getId() != null && !week.getUnits().isEmpty() && !isDocConsultation && !isStructureInvalid(week)) {
+            return week;
+        }
+
+        if (isDocConsultation) {
+            syncDoctorConsultation(week);
+        } else {
+            // Try to copy structure from most recent week
+            List<AdminDutyScheduleWeek> existingWeeks = weekRepository.findByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(staffType, mainCategory, opdType);
+            AdminDutyScheduleWeek sourceWeek = existingWeeks.stream()
+                .filter(w -> !w.getUnits().isEmpty())
+                .sorted((w1, w2) -> w2.getWeekStartDate().compareTo(w1.getWeekStartDate()))
+                .findFirst()
+                .orElse(null);
+
+            if (sourceWeek != null) {
+                copyStructure(sourceWeek, week);
+            } else {
+                // Fallback to hardcoded defaults
+                JsonNode seededSections = objectMapper.valueToTree(defaultSectionsForStaff(staffType, mainCategory, opdType));
+                updateWeekEntitiesFromJson(week, (ArrayNode) seededSections);
+            }
+        }
+
+        return weekRepository.save(week);
+    }
+
+    /**
+     * This function connects OPD Nurse schedules to Doctor duty hours.
+     * It reads the Doctor's available time and creates matching slots for the Nurses.
+     */
+    private void syncDoctorConsultation(AdminDutyScheduleWeek week) {
+        List<AdminDoctorFeeConfig> doctorConfigs = doctorFeeRepository.findAll();
+        if (doctorConfigs.isEmpty()) {
+            setupEmptyWarningUnit(week);
+            return;
+        }
+
+        Map<String, AdminDutyScheduleUnit> existingUnits = week.getUnits().stream()
+            .collect(Collectors.toMap(AdminDutyScheduleUnit::getUnitName, u -> u, (u1, u2) -> u1));
+        
+        List<AdminDutyScheduleUnit> updatedUnits = new ArrayList<>();
+        int unitOrder = 0;
+        
+        for (AdminDoctorFeeConfig docConfig : doctorConfigs) {
+            String unitName = docConfig.getDoctorName() + " (" + docConfig.getSpecialization() + ")";
+            AdminDutyScheduleUnit unit = existingUnits.get(unitName);
+            
+            if (unit == null) {
+                unit = new AdminDutyScheduleUnit();
+                unit.setScheduleWeek(week);
+                unit.setUnitName(unitName);
+            }
+            
+            unit.setBadge(docConfig.getSpecialization());
+            unit.setDotColor("bg-blue-400");
+            unit.setDisplayOrder(unitOrder++);
+            
+            Map<String, AdminDutyScheduleShift> existingShifts = unit.getShifts().stream()
+                .collect(Collectors.toMap(s -> s.getStartTime() + " - " + s.getEndTime(), s -> s, (s1, s2) -> s1));
+            
+            for (AdminDutyScheduleShift s : unit.getShifts()) {
+                s.setActiveDays("");
+            }
+
+            int shiftOrder = 0;
+            if (docConfig.getDutyDays() != null) {
+                for (AdminDoctorDutyDay day : docConfig.getDutyDays()) {
+                    if (!day.isActive()) continue;
+                    int dayIdx = getDayIndex(day.getDayOfWeek());
+                    
+                    if (day.getSlots() != null) {
+                        for (AdminDoctorDutySlot slot : day.getSlots()) {
+                            String startTime = slot.getStartTime() != null ? slot.getStartTime() : "09:00";
+                            String endTime = slot.getEndTime() != null ? slot.getEndTime() : "17:00";
+                            String timeKey = startTime + " - " + endTime;
+                            
+                            AdminDutyScheduleShift shift = existingShifts.get(timeKey);
+                            if (shift == null) {
+                                shift = new AdminDutyScheduleShift();
+                                shift.setUnit(unit);
+                                shift.setShiftLabel("Shift (" + timeKey + ")");
+                                shift.setStartTime(startTime);
+                                shift.setEndTime(endTime);
+                                unit.getShifts().add(shift);
+                                existingShifts.put(timeKey, shift);
+                            }
+                            
+                            String current = shift.getActiveDays();
+                            if (current == null || current.isEmpty()) {
+                                shift.setActiveDays(String.valueOf(dayIdx));
+                            } else if (!Arrays.asList(current.split(",")).contains(String.valueOf(dayIdx))) {
+                                shift.setActiveDays(current + "," + dayIdx);
+                            }
+                            shift.setDisplayOrder(shiftOrder++);
+                        }
+                    }
+                }
+            }
+            unit.getShifts().removeIf(s -> s.getActiveDays() == null || s.getActiveDays().isEmpty());
+            updatedUnits.add(unit);
+        }
+        
+        week.getUnits().clear();
+        week.getUnits().addAll(updatedUnits);
+    }
+
+    private void setupEmptyWarningUnit(AdminDutyScheduleWeek week) {
+        week.getUnits().clear();
+        AdminDutyScheduleUnit dummy = new AdminDutyScheduleUnit();
+        dummy.setScheduleWeek(week);
+        dummy.setUnitName("No doctors configured in Duty & Fee Settings");
+        dummy.setBadge("No Data");
+        dummy.setDotColor("bg-red-400");
+        dummy.setDisplayOrder(0);
+        week.getUnits().add(dummy);
+    }
+
+    /**
+     * Copies the visual structure (Units and Shifts) from one week to another.
+     * Use this when starting a new week to avoid manual re-entry.
+     */
+    private void copyStructure(AdminDutyScheduleWeek source, AdminDutyScheduleWeek target) {
+        Map<String, List<AdminDutyShiftAssignment>> existingAssignments = new HashMap<>();
+        for (AdminDutyScheduleUnit existingUnit : target.getUnits()) {
+            for (AdminDutyScheduleShift existingShift : existingUnit.getShifts()) {
+                String key = existingUnit.getUnitName() + "::" + existingShift.getShiftLabel();
+                existingAssignments.put(key, new ArrayList<>(existingShift.getAssignments()));
+            }
+        }
+
+        target.getUnits().clear();
+        for (AdminDutyScheduleUnit sourceUnit : source.getUnits()) {
+            AdminDutyScheduleUnit targetUnit = new AdminDutyScheduleUnit();
+            targetUnit.setScheduleWeek(target);
+            targetUnit.setUnitName(sourceUnit.getUnitName());
+            targetUnit.setBadge(sourceUnit.getBadge());
+            targetUnit.setDotColor(sourceUnit.getDotColor());
+            targetUnit.setDisplayOrder(sourceUnit.getDisplayOrder());
+            
+            for (AdminDutyScheduleShift sourceShift : sourceUnit.getShifts()) {
+                AdminDutyScheduleShift targetShift = new AdminDutyScheduleShift();
+                targetShift.setUnit(targetUnit);
+                targetShift.setShiftLabel(sourceShift.getShiftLabel());
+                targetShift.setRoomName(sourceShift.getRoomName());
+                targetShift.setStartTime(sourceShift.getStartTime());
+                targetShift.setEndTime(sourceShift.getEndTime());
+                targetShift.setDisplayOrder(sourceShift.getDisplayOrder());
+                targetShift.setActiveDays(sourceShift.getActiveDays());
+                
+                String key = sourceUnit.getUnitName() + "::" + sourceShift.getShiftLabel();
+                List<AdminDutyShiftAssignment> restored = existingAssignments.get(key);
+                if (restored != null) {
+                    for (AdminDutyShiftAssignment a : restored) {
+                        AdminDutyShiftAssignment copy = new AdminDutyShiftAssignment();
+                        copy.setShift(targetShift);
+                        copy.setDutyDate(a.getDutyDate());
+                        copy.setStaffId(a.getStaffId());
+                        targetShift.getAssignments().add(copy);
+                    }
+                }
+                targetUnit.getShifts().add(targetShift);
+            }
+            target.getUnits().add(targetUnit);
+        }
+    }
+
+    /**
+     * Saves the entire schedule data (units, shifts, and staff names) into the database.
+     */
+    public void updateWeekEntitiesFromJson(AdminDutyScheduleWeek week, ArrayNode sections) {
+        week.getUnits().clear();
+        for (int i = 0; i < sections.size(); i++) {
+            JsonNode sectionNode = sections.get(i);
+            AdminDutyScheduleUnit unit = new AdminDutyScheduleUnit();
+            unit.setScheduleWeek(week);
+            unit.setUnitName(sectionNode.path("title").asText(""));
+            unit.setBadge(sectionNode.path("badge").asText(""));
+            unit.setDotColor(sectionNode.path("dotColor").asText(""));
+            unit.setDisplayOrder(i);
+            
+            JsonNode shiftsNode = sectionNode.path("shifts");
+            if (shiftsNode.isArray()) {
+                for (int j = 0; j < shiftsNode.size(); j++) {
+                    JsonNode shiftNode = shiftsNode.get(j);
+                    String time = shiftNode.path("time").asText("");
+                    String[] times = time.split(" - ");
+                    String startTime = times.length > 0 ? times[0] : "";
+                    String endTime = times.length > 1 ? times[1] : "";
+                    
+                    AdminDutyScheduleShift shift = new AdminDutyScheduleShift();
+                    shift.setUnit(unit);
+                    shift.setShiftLabel(shiftNode.path("label").asText(""));
+                    shift.setRoomName(shiftNode.path("roomName").asText(""));
+                    shift.setStartTime(startTime);
+                    shift.setEndTime(endTime);
+                    shift.setDisplayOrder(j);
+                    shift.setActiveDays(shiftNode.path("activeDays").asText(""));
+                    
+                    JsonNode staffByDayNode = shiftNode.path("staffByDay");
+                    if (staffByDayNode.isArray()) {
+                        for (int k = 0; k < staffByDayNode.size(); k++) {
+                            JsonNode dayStaffNode = staffByDayNode.get(k);
+                            if (dayStaffNode.isArray()) {
+                                LocalDate dutyDate = week.getWeekStartDate().plusDays(k);
+                                for (JsonNode staffNode : dayStaffNode) {
+                                    AdminDutyShiftAssignment assignment = new AdminDutyShiftAssignment();
+                                    assignment.setShift(shift);
+                                    assignment.setDutyDate(dutyDate);
+                                    assignment.setStaffId(staffNode.asText());
+                                    shift.getAssignments().add(assignment);
+                                }
+                            }
+                        }
+                    }
+                    unit.getShifts().add(shift);
+                }
+            }
+            week.getUnits().add(unit);
+        }
+    }
+
+    public Map<String, Object> mapWeekToSectionsResponse(AdminDutyScheduleWeek week, String weekStartStr) {
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("id", week.getId());
+        response.put("staffType", week.getStaffType());
+        
+        List<Map<String, Object>> sections = new ArrayList<>();
+        for (AdminDutyScheduleUnit unit : week.getUnits()) {
+            Map<String, Object> sectionMap = new LinkedHashMap<>();
+            sectionMap.put("title", unit.getUnitName());
+            sectionMap.put("badge", unit.getBadge());
+            sectionMap.put("dotColor", unit.getDotColor());
+            
+            List<Map<String, Object>> shiftsList = new ArrayList<>();
+            for (AdminDutyScheduleShift shift : unit.getShifts()) {
+                Map<String, Object> shiftMap = new LinkedHashMap<>();
+                shiftMap.put("label", shift.getShiftLabel());
+                shiftMap.put("roomName", shift.getRoomName() != null ? shift.getRoomName() : "");
+                
+                String timeStr = shift.getStartTime();
+                if (shift.getEndTime() != null && !shift.getEndTime().isEmpty()) {
+                    timeStr += " - " + shift.getEndTime();
+                }
+                shiftMap.put("time", timeStr);
+                
+                List<List<String>> staffByDay = emptyStaffByDay();
+                for (AdminDutyShiftAssignment assignment : shift.getAssignments()) {
+                    long dayIndex = ChronoUnit.DAYS.between(week.getWeekStartDate(), assignment.getDutyDate());
+                    if (dayIndex >= 0 && dayIndex < 7) {
+                        staffByDay.get((int) dayIndex).add(assignment.getStaffId());
+                    }
+                }
+                shiftMap.put("staffByDay", staffByDay);
+                shiftMap.put("activeDays", shift.getActiveDays() != null ? shift.getActiveDays() : "");
+                shiftsList.add(shiftMap);
+            }
+            sectionMap.put("shifts", shiftsList);
+            sections.add(sectionMap);
+        }
+        
+        response.put("sections", sections);
+        response.put("weekStart", weekStartStr);
+        response.put("updatedAt", week.getUpdatedAt());
+        return response;
+    }
+
+    private List<List<String>> emptyStaffByDay() {
+        List<List<String>> days = new ArrayList<>();
+        for (int i = 0; i < 7; i++) days.add(new ArrayList<>());
+        return days;
+    }
+
+    private LocalDate parseWeekStart(String weekStart) {
+        if (weekStart == null || weekStart.trim().isEmpty() || "default".equals(weekStart)) return LocalDate.now();
+        try { return LocalDate.parse(weekStart.trim()); }
+        catch (DateTimeParseException e) { return LocalDate.now(); }
+    }
+
+    private boolean isStructureInvalid(AdminDutyScheduleWeek week) {
+        if ("Doctors".equalsIgnoreCase(week.getStaffType()) && !week.getUnits().isEmpty()) {
+            boolean isOldDefault = "General Medicine".equals(week.getUnits().get(0).getUnitName());
+            boolean hasOT = week.getUnits().stream().anyMatch(u -> "Operation Theater".equals(u.getUnitName()));
+            return isOldDefault || !hasOT;
+        }
+        return week.getUnits().isEmpty();
+    }
+
+    private int getDayIndex(String dayName) {
+        if (dayName == null) return -1;
+        switch (dayName.toLowerCase()) {
+            case "monday": return 1;
+            case "tuesday": return 2;
+            case "wednesday": return 3;
+            case "thursday": return 4;
+            case "friday": return 5;
+            case "saturday": return 6;
+            case "sunday": return 0;
+            default: return -1;
+        }
+    }
+
+    private List<Map<String, Object>> defaultSectionsForStaff(String staffType, String mainCategory, String opdType) {
+        if ("Nurses".equalsIgnoreCase(staffType) && "Inpatient (IPD)".equalsIgnoreCase(mainCategory)) {
+            return Arrays.asList(
+                section("General Ward", List.of(shift("Duty", ""))),
+                section("Intensive Care Unit (ICU)", List.of(shift("Duty", ""))),
+                section("Pediatric Ward", List.of(shift("Duty", ""))),
+                section("Maternity Ward", List.of(shift("Duty", ""))),
+                section("Surgical Ward", List.of(shift("Duty", ""))),
+                section("Emergency Observation", List.of(shift("Duty", "")))
+            );
+        }
+        if ("Lab Technicians".equalsIgnoreCase(staffType)) {
+            return Arrays.asList(
+                section("Hematology Lab", List.of(shift("General Shift", "09:00 AM - 05:00 PM"))),
+                section("Biochemistry Lab", List.of(shift("General Shift", "09:00 AM - 05:00 PM"))),
+                section("Microbiology Lab", List.of(shift("General Shift", "09:00 AM - 05:00 PM")))
+            );
+        }
+        if ("Doctors".equalsIgnoreCase(staffType)) {
+            return Arrays.asList(
+                section("General Ward", List.of(shift("Duty", ""))),
+                section("Intensive Care Unit (ICU)", List.of(shift("Duty", ""))),
+                section("Operation Theater", List.of(shift("Duty", "")))
+            );
+        }
+        return new ArrayList<>();
+    }
+
+    private Map<String, Object> section(String title, List<Map<String, Object>> shifts) {
+        return Map.of("title", title, "badge", "Draft Mode", "dotColor", "bg-amber-400", "shifts", shifts);
+    }
+
+    private Map<String, Object> shift(String label, String time) {
+        return Map.of("label", label, "time", time, "staffByDay", emptyStaffByDay(), "activeDays", "");
+    }
+}

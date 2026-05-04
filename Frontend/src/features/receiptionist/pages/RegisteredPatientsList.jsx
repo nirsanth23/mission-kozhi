@@ -3,30 +3,29 @@ import { Search, Pencil, Trash2, Eye, X, ChevronDown, Save, ChevronLeft, Chevron
 import Swal from "sweetalert2";
 
 export default function RegisteredPatientsList() {
+  // This component shows a searchable list of all patients registered in the hospital.
   const [patients, setPatients] = useState([]);
   const [query, setQuery] = useState("");
-  const [page, setPage] = useState(1);
-  const pageSize = 10;
 
   // Modals state
   const [viewingPatient, setViewingPatient] = useState(null);
   const [editingPatient, setEditingPatient] = useState(null);
   const [editForm, setEditForm] = useState({});
-  const [showPageDropdown, setShowPageDropdown] = useState(false);
 
   useEffect(() => {
     fetchPatients();
   }, []);
 
+  // Load all patients from the database and sort them newest to oldest.
   const fetchPatients = async () => {
     try {
       const response = await fetch("/api/patients/all");
       if (response.ok) {
         const data = await response.json();
         data.sort((a, b) => {
-           const d1 = new Date(Array.isArray(a.createdAt) ? Date.UTC(...a.createdAt) : a.createdAt);
-           const d2 = new Date(Array.isArray(b.createdAt) ? Date.UTC(...b.createdAt) : b.createdAt);
-           return d2 - d1;
+          const idA = parseInt(a.patientId.replace("HMS", "")) || 0;
+          const idB = parseInt(b.patientId.replace("HMS", "")) || 0;
+          return idB - idA;
         });
         setPatients(data);
       }
@@ -47,10 +46,7 @@ export default function RegisteredPatientsList() {
     });
   }, [patients, query]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const safePage = Math.min(page, totalPages);
-  const pagedRows = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
-
+  // Confirm before permanently deleting a patient record.
   const onDelete = async (row) => {
     const result = await Swal.fire({
       title: "Delete Patient?",
@@ -103,6 +99,7 @@ export default function RegisteredPatientsList() {
     setEditForm({ ...editForm, [e.target.name]: e.target.value });
   };
 
+  // Save changes after editing a patient's personal information.
   const saveEdit = async () => {
     try {
       const res = await fetch(`/api/patients/${editingPatient.nic}`, {
@@ -138,7 +135,6 @@ export default function RegisteredPatientsList() {
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
-                setPage(1);
               }}
               placeholder="Search patients..."
               className="w-full rounded-lg border-[0.5px] border-[#1D242E] bg-[#E3EBF3] px-3 py-2 pr-10 text-sm outline-none placeholder:text-gray-500 focus:border-gray-300"
@@ -164,7 +160,7 @@ export default function RegisteredPatientsList() {
 
         <div className="px-4 pb-4">
           <div className="mt-2 space-y-2 max-h-[500px] overflow-y-auto pr-2">
-          {pagedRows.map((r, idx) => (
+          {filtered.map((r, idx) => (
             <div
               key={r.nic}
               className="grid grid-cols-[100px_1fr_120px_1fr_120px_80px_120px] gap-4 items-center px-4 py-3 text-sm text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
@@ -200,7 +196,7 @@ export default function RegisteredPatientsList() {
               </div>
             </div>
           ))}
-          {pagedRows.length === 0 && (
+          {filtered.length === 0 && (
             <div className="py-10 text-center text-sm text-gray-500 font-medium">
               No registered patients found.
             </div>
@@ -208,54 +204,6 @@ export default function RegisteredPatientsList() {
           </div>
         </div>
       </div>
-
-        <div className="mt-6 flex items-center justify-end gap-3">
-          <button
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="grid h-8 w-8 place-items-center rounded-md border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50 cursor-pointer"
-            title="Previous"
-            disabled={safePage === 1}
-          >
-            <ChevronLeft className="h-4 w-4 text-gray-600" />
-          </button>
-
-          <div className="relative">
-            <button
-              className="inline-flex items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer"
-              onClick={() => setShowPageDropdown((prev) => !prev)}
-            >
-              Page {String(safePage).padStart(2, "0")}
-              <ChevronDown className="h-4 w-4 text-gray-600" />
-            </button>
-            {showPageDropdown && (
-              <div className="absolute right-0 bottom-full mb-1 w-28 rounded-md border border-gray-200 bg-white py-1 shadow-lg z-10 max-h-48 overflow-y-auto">
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => {
-                      setPage(p);
-                      setShowPageDropdown(false);
-                    }}
-                    className={`block w-full text-left px-4 py-2 text-sm hover:bg-gray-100 cursor-pointer ${
-                      safePage === p ? "bg-gray-50 font-semibold text-[#53B4E4]" : "text-gray-700"
-                    }`}
-                  >
-                    Page {String(p).padStart(2, "0")}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <button
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            className="grid h-8 w-8 place-items-center rounded-md border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50 cursor-pointer"
-            title="Next"
-            disabled={safePage === totalPages}
-          >
-            <ChevronRight className="h-4 w-4 text-gray-600" />
-          </button>
-        </div>
 
       {/* VIEW MODAL (Matches 2nd photo style) */}
       {viewingPatient && (

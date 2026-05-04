@@ -7,6 +7,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.hms.Backend.admin.model.AdminServiceLabNursePricingSection;
 
+/**
+ * This repository handles database operations for pricing sections/categories.
+ */
 public interface AdminServiceLabNursePricingSectionRepository extends JpaRepository<AdminServiceLabNursePricingSection, Long> {
 
     List<AdminServiceLabNursePricingSection> findAllByOrderBySectionTitleAsc();

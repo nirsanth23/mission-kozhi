@@ -12,16 +12,19 @@ import java.util.List;
 @RequestMapping("/api/receptionist/payments/lab-services")
 @CrossOrigin(origins = "*")
 public class LabServicesController {
+    // API for managing payments of lab tests and other extra services.
 
     @Autowired
     private LabServicesService labServicesService;
 
     @GetMapping("/outpatients")
+    // Get all extra services (Nurse tasks + Lab tests) given to outpatients.
     public List<LabServicesResponseDTO> getOutpatientServices() {
         return labServicesService.getOutpatientExtraServices();
     }
 
     @PostMapping("/update")
+    // Update if a lab test or nurse service has been paid for.
     public void updatePayment(@RequestBody UpdatePaymentRequest request) {
         labServicesService.updatePayment(request);
     }

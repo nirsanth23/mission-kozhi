@@ -11,6 +11,7 @@ import java.util.Optional;
 
 @Service
 public class GeneralFeeService {
+    // This service manages general fees for consultations and department visits.
 
     @Autowired
     private GeneralFeeRepository repository;
@@ -27,6 +28,7 @@ public class GeneralFeeService {
         return repository.save(fee);
     }
 
+    // Update fee details. If status is "Paid", it automatically records today's date.
     public GeneralFee updateGeneralFee(Long id, GeneralFee feeDetails) {
         return repository.findById(id).map(fee -> {
             fee.setInvoiceId(feeDetails.getInvoiceId());
@@ -51,6 +53,7 @@ public class GeneralFeeService {
         repository.findByInvoiceId(invoiceId).ifPresent(fee -> repository.delete(fee));
     }
 
+    // Find all fees for a patient on a certain date and update their payment status.
     @Transactional
     public void updateStatusByPatientAndDate(String patientId, String date, String status) {
         String cleanStatus = status.replace("\"", "");
@@ -66,6 +69,7 @@ public class GeneralFeeService {
         }
     }
 
+    // Delete all fees associated with a specific patient and date.
     @Transactional
     public void deleteByPatientIdAndDate(String patientId, String date) {
         List<GeneralFee> fees = repository.findByPatientIdAndDate(patientId, date);

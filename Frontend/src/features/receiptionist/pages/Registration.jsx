@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import RegisteredPatientsList from "./RegisteredPatientsList";
 
 export default function Registration() {
+  // This page allows the receptionist to register new patients or see the full list of patients.
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("register");
 
@@ -21,6 +22,7 @@ export default function Registration() {
     emergencyRelationship: "",
   });
 
+  // Automatically get the next available Patient ID from the backend when the page opens.
   const fetchNextId = async () => {
     try {
       const res = await fetch("/api/patients/next-id");
@@ -52,7 +54,6 @@ export default function Registration() {
     () => [
       "name",
       "nic",
-      "email",
       "mobile",
       "address",
       "gender",
@@ -96,6 +97,7 @@ export default function Registration() {
     setSuccessOpen(false);
   };
 
+  // Check if all necessary fields are filled and if formats (like email/mobile) are correct.
   const validate = () => {
     const next = {};
     for (const key of REQUIRED_FIELDS) {
@@ -129,6 +131,7 @@ export default function Registration() {
     return Object.keys(next).length === 0;
   };
 
+  // Handle the registration form submission.
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -190,6 +193,7 @@ export default function Registration() {
     }
   };
 
+  // Redirect to the appointment page and pre-fill the patient details.
   const goCreateAppointment = () => {
     setSuccessOpen(false);
 
@@ -320,7 +324,7 @@ export default function Registration() {
 
             {/* Row 3: Email, Mobile Number */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
-              <Field label="Email" error={errors.email} required>
+              <Field label="Email" error={errors.email}>
                 <input
                   type="email"
                   name="email"

@@ -11,16 +11,18 @@ import com.hms.Backend.receptionist.repository.PatientRegistrationRepository;
 
 @Service
 public class PatientRegistrationService {
+    // This service handles all patient registration logic like adding, updating, and ID generation.
 
     @Autowired
     private PatientRegistrationRepository patientRegistrationRepository;
 
+    // Get a list of all patients registered in the hospital.
     public List<PatientRegistration> getAllPatients() {
         return patientRegistrationRepository.findAll();
     }
 
+    // Save a new patient. It first checks if the NIC is already there.
     public PatientRegistration registerPatient(PatientRegistration patient) {
-        // Optional logic to check if patient already exists by NIC
         Optional<PatientRegistration> existing = patientRegistrationRepository.findById(patient.getNic());
         if (existing.isPresent()) {
             throw new RuntimeException("Patient with this NIC already exists.");
@@ -28,6 +30,7 @@ public class PatientRegistrationService {
         return patientRegistrationRepository.save(patient);
     }
 
+    // Create the next Patient ID (like HMS1, HMS2) by looking at the last one in the database.
     public String getNextPatientId() {
         Optional<PatientRegistration> lastPatient = patientRegistrationRepository.findLastPatientByNumericId();
         if (lastPatient.isPresent() && lastPatient.get().getPatientId() != null) {
@@ -52,6 +55,7 @@ public class PatientRegistrationService {
         return patientRegistrationRepository.findByPatientId(patientId);
     }
 
+    // Update a patient's info (name, email, mobile, etc.) using their NIC.
     public PatientRegistration updatePatient(String nic, PatientRegistration updatedDetails) {
         Optional<PatientRegistration> existingOpt = patientRegistrationRepository.findById(nic);
         if (existingOpt.isPresent()) {
@@ -70,6 +74,7 @@ public class PatientRegistrationService {
         throw new RuntimeException("Patient not found");
     }
 
+    // Delete a patient from the system.
     public void deletePatient(String nic) {
         patientRegistrationRepository.deleteById(nic);
     }

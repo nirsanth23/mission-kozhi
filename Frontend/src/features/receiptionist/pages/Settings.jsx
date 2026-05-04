@@ -5,6 +5,7 @@ import { changePassword, logout } from '../../auth/services/authService';
 import { useNavigate } from 'react-router-dom';
 
 const Settings = () => {
+  // This page allows the receptionist to manage their profile and account security.
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('profile');
   const fileInputRef = useRef(null);
@@ -38,9 +39,6 @@ const Settings = () => {
 
   const [notifSound, setNotifSound] = useState(false);
 
-  // Privacy States
-  const [sessionTimeout, setSessionTimeout] = useState("30");
-  const [twoFactor, setTwoFactor] = useState(true);
 
   // Load receptionist profile on mount
   useEffect(() => {
@@ -69,7 +67,6 @@ const Settings = () => {
     { id: 'profile', name: 'Profile', icon: User },
     { id: 'security', name: 'Security', icon: Lock },
     { id: 'notifications', name: 'Notifications', icon: Bell },
-    { id: 'privacy', name: 'Privacy', icon: Shield },
   ];
 
   const handleProfileClick = () => {
@@ -87,6 +84,7 @@ const Settings = () => {
     }
   };
 
+  // Save the receptionist's updated profile information (like phone or photo).
   const handleSaveProfile = async () => {
     try {
       setIsSaving(true);
@@ -117,6 +115,7 @@ const Settings = () => {
     setSaveMessage('');
   };
 
+  // Handle password changes. This will also log the user out for security.
   const handlePasswordSubmit = async (e) => {
     e.preventDefault();
     setPassError('');
@@ -365,49 +364,7 @@ const Settings = () => {
             </div>
           )}
 
-          {activeTab === 'privacy' && (
-            <div className="flex-1 overflow-y-auto p-10">
-              <div className="flex flex-col gap-8 animate-in fade-in duration-300 text-left">
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 bg-blue-50 rounded-xl">
-                    <Shield className="text-[#53B4E4]" size={20} />
-                  </div>
-                  <h3 className="text-lg font-bold text-gray-900">Privacy & Security</h3>
-                </div>
 
-                <div className="grid gap-8 max-w-2xl">
-                  <div className="flex flex-col gap-3">
-                    <label className="text-[14px] font-bold text-gray-700">Automatic Session Timeout</label>
-                    <p className="text-[13px] text-gray-500 leading-relaxed">To protect sensitive patient data, your session will automatically end after a period of inactivity.</p>
-                    <select value={sessionTimeout} onChange={(e) => setSessionTimeout(e.target.value)} className="bg-[#F0F5F9] border border-gray-100 rounded-xl px-4 py-3.5 text-[14px] outline-none max-w-xs focus:ring-2 focus:ring-blue-100 transition-all">
-                      <option value="15">15 Minutes</option>
-                      <option value="30">30 Minutes</option>
-                      <option value="60">60 Minutes</option>
-                    </select>
-                  </div>
-
-                  <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
-                    <div className="flex gap-4 items-center">
-                      <Shield className="text-[#53B4E4]" size={22} />
-                      <div>
-                        <p className="text-[14px] font-bold text-gray-800">Two-Step Verification</p>
-                        <p className="text-[12px] text-gray-500">Add an extra layer of security to your account.</p>
-                      </div>
-                    </div>
-                    <input type="checkbox" checked={twoFactor} onChange={() => setTwoFactor(!twoFactor)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#53B4E4] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
-                  </div>
-
-                  <div className="p-5 bg-blue-50/50 rounded-2xl flex gap-4 items-start border border-blue-100">
-                    <History className="text-[#355B85] mt-1 shrink-0" size={20} />
-                    <div>
-                      <p className="text-[14px] font-bold text-[#355B85]">Security Auditing</p>
-                      <p className="text-[13px] text-[#355B85]/80 leading-relaxed mt-1">All data access and system events are encrypted and logged in accordance with hospital security protocols.</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </div>
