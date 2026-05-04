@@ -1,5 +1,8 @@
 package com.hms.Backend.doctor.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -15,6 +18,8 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "doctor_visit_note_attachments")
+@Getter
+@Setter
 public class DoctorVisitNoteAttachment {
 
     @Id
@@ -37,53 +42,21 @@ public class DoctorVisitNoteAttachment {
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    public Long getId() {
-        return id;
-    }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
 
-    public DoctorVisitNote getNote() {
-        return note;
-    }
 
-    public void setNote(DoctorVisitNote note) {
-        this.note = note;
-    }
 
-    public String getFileName() {
-        return fileName;
-    }
 
-    public void setFileName(String fileName) {
-        this.fileName = fileName;
-    }
 
-    public String getFileType() {
-        return fileType;
-    }
 
-    public void setFileType(String fileType) {
-        this.fileType = fileType;
-    }
 
-    public String getFileDataUrl() {
-        return fileDataUrl;
-    }
 
-    public void setFileDataUrl(String fileDataUrl) {
-        this.fileDataUrl = fileDataUrl;
-    }
 
-    public LocalDateTime getCreatedAt() {
-        return createdAt;
-    }
 
-    public void setCreatedAt(LocalDateTime createdAt) {
-        this.createdAt = createdAt;
-    }
+
+
+
+
 
     @PrePersist
     public void onCreate() {

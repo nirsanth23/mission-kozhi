@@ -1,5 +1,8 @@
 package com.hms.Backend.doctor.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
@@ -13,6 +16,8 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "doctor_medicines")
+@Getter
+@Setter
 public class DoctorMedicine {
 
     @Id
@@ -37,53 +42,21 @@ public class DoctorMedicine {
     public DoctorMedicine() {
     }
 
-    public Long getId() {
-        return id;
-    }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
 
-    public String getMedicineCode() {
-        return medicineCode;
-    }
 
-    public void setMedicineCode(String medicineCode) {
-        this.medicineCode = medicineCode;
-    }
 
-    public String getMedicineName() {
-        return medicineName;
-    }
 
-    public void setMedicineName(String medicineName) {
-        this.medicineName = medicineName;
-    }
 
-    public String getUnit() {
-        return unit;
-    }
 
-    public void setUnit(String unit) {
-        this.unit = unit;
-    }
 
-    public Boolean getActive() {
-        return active;
-    }
 
-    public void setActive(Boolean active) {
-        this.active = active;
-    }
 
-    public LocalDateTime getUpdatedAt() {
-        return updatedAt;
-    }
 
-    public void setUpdatedAt(LocalDateTime updatedAt) {
-        this.updatedAt = updatedAt;
-    }
+
+
+
+
 
     @PrePersist
     @PreUpdate

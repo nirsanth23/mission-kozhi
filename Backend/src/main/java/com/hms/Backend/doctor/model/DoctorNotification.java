@@ -1,5 +1,8 @@
 package com.hms.Backend.doctor.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
@@ -12,6 +15,8 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "doctor_notifications")
+@Getter
+@Setter
 public class DoctorNotification {
 
     @Id
@@ -36,53 +41,21 @@ public class DoctorNotification {
     public DoctorNotification() {
     }
 
-    public Long getId() {
-        return id;
-    }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
 
-    public String getTitle() {
-        return title;
-    }
 
-    public void setTitle(String title) {
-        this.title = title;
-    }
 
-    public String getMessage() {
-        return message;
-    }
 
-    public void setMessage(String message) {
-        this.message = message;
-    }
 
-    public String getType() {
-        return type;
-    }
 
-    public void setType(String type) {
-        this.type = type;
-    }
 
-    public Boolean getRead() {
-        return read;
-    }
 
-    public void setRead(Boolean read) {
-        this.read = read;
-    }
 
-    public LocalDateTime getCreatedAt() {
-        return createdAt;
-    }
 
-    public void setCreatedAt(LocalDateTime createdAt) {
-        this.createdAt = createdAt;
-    }
+
+
+
+
 
     @PrePersist
     public void initializeCreatedAt() {
