@@ -72,27 +72,19 @@ public class DutyScheduleController {
     public ResponseEntity<?> getAvailableNursesByDate(
             @RequestParam(required = false) String date,
             @RequestParam(required = false) String shift,
-            @RequestParam(required = false) String mainCategory) {
+            @RequestParam(required = false) String mainCategory,
+            @RequestParam(required = false) String unitName) {
         try {
-            System.out.println("DEBUG: Fetching nurses - Date: [" + date + "], Shift: [" + shift + "], Category: [" + mainCategory + "]");
+            System.out.println("DEBUG: Fetching nurses - Date: [" + date + "], Shift: [" + shift + "], Category: [" + mainCategory + "], Unit: [" + unitName + "]");
             
             // Build a map of nurse IDs to a SET of room numbers for distinct count
             Map<String, java.util.Set<String>> nurseRoomSets = new HashMap<>();
             java.util.Set<String> ineligibleNurseIds = new java.util.HashSet<>();
-            java.util.Set<String> sameShiftNurseIds = new java.util.HashSet<>();
 
             if (date != null && !date.isEmpty()) {
                 LocalDate dutyDate = LocalDate.parse(date);
                 List<com.hms.Backend.admin.model.NurseRoomAssignment> roomAssignments = nurseRoomAssignmentRepository.findAll();
                 
-                // Get all beds to check occupancy
-                List<com.hms.Backend.admin.model.Bed> allBeds = bedRepository.findAll();
-                java.util.Set<String> occupiedRooms = new java.util.HashSet<>();
-                for (com.hms.Backend.admin.model.Bed bed : allBeds) {
-                    if ("Occupied".equalsIgnoreCase(bed.getStatus())) {
-                        occupiedRooms.add(bed.getBedNumber() + "|" + bed.getWardUnit());
-                    }
-                }
                 String targetShift = (shift != null) ? shift.trim() : "";
                 for (com.hms.Backend.admin.model.NurseRoomAssignment nra : roomAssignments) {
                     boolean dateMatch = false;
@@ -114,26 +106,45 @@ public class DutyScheduleController {
                         }
                     }
                 }
-                System.out.println("DEBUG: Nurse blocking check complete.");
             }
 
             // Identify nurses WHO ARE scheduled in the Global Duty Schedule for this date and shift
             java.util.Set<String> onDutyNurseIds = new java.util.HashSet<>();
+            boolean scheduleExistsForDate = false;
+
             if (date != null && !date.isEmpty()) {
                 LocalDate dutyDate = LocalDate.parse(date);
                 List<AdminDutyScheduleWeek> weeks = weekRepository.findAll();
                 for (AdminDutyScheduleWeek week : weeks) {
                     if (!"Nurses".equalsIgnoreCase(week.getStaffType())) continue;
-                    if (mainCategory != null && !mainCategory.isEmpty()) {
-                        if (!mainCategory.equalsIgnoreCase(week.getMainCategory())) continue;
-                    }
+                    if (mainCategory != null && !mainCategory.isEmpty() && !mainCategory.equalsIgnoreCase(week.getMainCategory())) continue;
+                    
                     if (!dutyDate.isBefore(week.getWeekStartDate()) && !dutyDate.isAfter(week.getWeekEndDate())) {
                         for (AdminDutyScheduleUnit unit : week.getUnits()) {
+                            // Filter by Unit Name if provided (e.g., "General Ward")
+                            if (unitName != null && !unitName.isEmpty() && !unitName.equalsIgnoreCase(unit.getUnitName())) continue;
+
                             for (com.hms.Backend.admin.model.AdminDutyScheduleShift s : unit.getShifts()) {
-                                if (shift != null && !shift.isEmpty() && !shift.equalsIgnoreCase(s.getShiftLabel())) continue;
+                                String scheduleShiftLabel = s.getShiftLabel() != null ? s.getShiftLabel().trim() : "";
+                                
+                                // Flexible shift matching
+                                boolean shiftMatch = false;
+                                if (shift == null || shift.isEmpty()) {
+                                    shiftMatch = true;
+                                } else if (shift.equalsIgnoreCase(scheduleShiftLabel)) {
+                                    shiftMatch = true;
+                                } else if ("Duty".equalsIgnoreCase(scheduleShiftLabel) || "General".equalsIgnoreCase(scheduleShiftLabel) || "All Shifts".equalsIgnoreCase(scheduleShiftLabel)) {
+                                    shiftMatch = true;
+                                } else if (scheduleShiftLabel.toLowerCase().contains(shift.toLowerCase())) {
+                                    shiftMatch = true;
+                                }
+
+                                if (!shiftMatch) continue;
+
                                 for (AdminDutyShiftAssignment assignment : s.getAssignments()) {
                                     if (assignment.getDutyDate().equals(dutyDate)) {
                                         onDutyNurseIds.add(assignment.getStaffId());
+                                        scheduleExistsForDate = true;
                                     }
                                 }
                             }
@@ -149,8 +160,8 @@ public class DutyScheduleController {
             for (com.hms.Backend.admin.model.Nurse nurse : allNurses) {
                 String cleanId = nurse.getNurseId() != null ? nurse.getNurseId().trim() : "";
 
-                // Rule: Filter by Duty Schedule (if exists)
-                if (date != null && !date.isEmpty() && !onDutyNurseIds.isEmpty() && !onDutyNurseIds.contains(cleanId)) {
+                // Rule: If a schedule exists for this date/unit, ONLY show scheduled nurses
+                if (scheduleExistsForDate && !onDutyNurseIds.contains(cleanId)) {
                     continue;
                 }
 

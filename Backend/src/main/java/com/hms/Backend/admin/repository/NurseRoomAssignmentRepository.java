@@ -13,19 +13,19 @@ import java.util.Optional;
 @Repository
 public interface NurseRoomAssignmentRepository extends JpaRepository<NurseRoomAssignment, Long> {
 
-    @Query("SELECT nra FROM NurseRoomAssignment nra WHERE nra.nurseId = :nurseId AND nra.startDate <= :date AND (nra.endDate IS NULL OR nra.endDate >= :date) AND nra.status = 'Active'")
+    @Query("SELECT nra FROM NurseRoomAssignment nra WHERE nra.nurseId = :nurseId AND nra.assignmentDate = :date AND nra.status = 'Active'")
     List<NurseRoomAssignment> findByNurseIdOnDate(@Param("nurseId") String nurseId, @Param("date") LocalDate date);
 
-    @Query("SELECT nra FROM NurseRoomAssignment nra WHERE nra.startDate <= :date AND (nra.endDate IS NULL OR nra.endDate >= :date) AND nra.status = 'Active'")
+    @Query("SELECT nra FROM NurseRoomAssignment nra WHERE nra.assignmentDate = :date AND nra.status = 'Active'")
     List<NurseRoomAssignment> findActiveAssignmentsOnDate(@Param("date") LocalDate date);
 
-    @Query("SELECT nra FROM NurseRoomAssignment nra WHERE nra.roomNumber = :roomNumber AND nra.startDate <= :date AND (nra.endDate IS NULL OR nra.endDate >= :date) AND nra.status = 'Active'")
+    @Query("SELECT nra FROM NurseRoomAssignment nra WHERE nra.roomNumber = :roomNumber AND nra.assignmentDate = :date AND nra.status = 'Active'")
     List<NurseRoomAssignment> findByRoomNumberOnDate(@Param("roomNumber") String roomNumber, @Param("date") LocalDate date);
 
-    @Query("SELECT COUNT(nra) FROM NurseRoomAssignment nra WHERE nra.roomNumber = :roomNumber AND nra.startDate <= :date AND (nra.endDate IS NULL OR nra.endDate >= :date) AND nra.status = 'Active'")
+    @Query("SELECT COUNT(nra) FROM NurseRoomAssignment nra WHERE nra.roomNumber = :roomNumber AND nra.assignmentDate = :date AND nra.status = 'Active'")
     Long countActiveAssignmentsForRoom(@Param("roomNumber") String roomNumber, @Param("date") LocalDate date);
 
-    @Query("SELECT nra FROM NurseRoomAssignment nra WHERE nra.wardUnit = :wardUnit AND nra.startDate <= :date AND (nra.endDate IS NULL OR nra.endDate >= :date) AND nra.status = 'Active'")
+    @Query("SELECT nra FROM NurseRoomAssignment nra WHERE nra.wardUnit = :wardUnit AND nra.assignmentDate = :date AND nra.status = 'Active'")
     List<NurseRoomAssignment> findByWardUnitOnDate(@Param("wardUnit") String wardUnit, @Param("date") LocalDate date);
 
     List<NurseRoomAssignment> findByNurseIdAndStatusOrderByStartDateDesc(String nurseId, String status);
