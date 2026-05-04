@@ -11,16 +11,16 @@ public class Report {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "report_name", nullable = false)
+    @Column(name = "report_name", nullable = false, length = 100)
     private String reportName;
-
-    @Column(name = "report_type", nullable = false)
+ 
+    @Column(name = "report_type", nullable = false, length = 50)
     private String reportType;
-
+ 
     @Column(name = "generated_date", nullable = false)
     private LocalDate generatedDate;
-
-    @Column(name = "generated_by", nullable = false)
+ 
+    @Column(name = "generated_by", nullable = false, length = 50)
     private String generatedBy;
 
     @Column(name = "report_summary", length = 1000)

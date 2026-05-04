@@ -12,6 +12,7 @@ export default function NurseVitals() {
     fetchVitals();
   }, []);
 
+  // WHY: This list is filtered by nurseId at the Backend to ensure nurses only monitor patients currently under their care.
   const fetchVitals = async () => {
     try {
       const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
@@ -32,6 +33,7 @@ export default function NurseVitals() {
           shift: p.shiftLabel || "General",
           wardBed: `${p.room || '-'} / ${p.bed || '-'}`,
           last: "Today",
+          // WHY: Mapping the clinical status (Normal/Critical) helps nurses prioritize urgent patient rounds.
           status: mappedStatus
         };
       });

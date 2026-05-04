@@ -58,6 +58,7 @@ export default function NursePatientTransfer() {
     setPatientId(value);
     setSuccessMsg("");
     const upper = value.toUpperCase().trim();
+    // WHY: We search through pre-fetched patient data locally for speed, identifying the patient as the nurse types their ID.
     const found = patients.find(p => (p.patientId || "").toUpperCase() === upper);
     if (found) {
       setMatched({
@@ -82,6 +83,7 @@ export default function NursePatientTransfer() {
     try {
       const { API_BASE_URL, headers } = getApiConfig();
       
+      // WHY: This POST request records the transfer event and updates the patient's room assignment in one atomic operation.
       await axios.post(`${API_BASE_URL}/api/nurse/transfers`, {
         patientId: patientId.toUpperCase(),
         patientName: matched.name,

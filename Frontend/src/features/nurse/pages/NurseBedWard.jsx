@@ -28,6 +28,7 @@ export default function NurseBedWard() {
     fetchAllBedsForTransfer();
   }, []);
 
+  // WHY: This fetch is filtered by nurseId to show ONLY the rooms the current nurse is assigned to (Source of Truth).
   const fetchBeds = async () => {
     try {
       const { API_BASE_URL, headers } = getApiConfig();
@@ -52,6 +53,7 @@ export default function NurseBedWard() {
     }
   };
 
+  // WHY: This fetch retrieves ALL beds in the hospital so a nurse can see available rooms in OTHER wards for transfers.
   const fetchAllBedsForTransfer = async () => {
     try {
       const { API_BASE_URL, headers } = getApiConfig();
@@ -115,6 +117,7 @@ export default function NurseBedWard() {
     [allBedsForTransfer, transferWard]
   );
 
+  // WHY: This logic updates the room status in the database AND switches the patient's room record in the Backend.
   async function handleTransfer() {
     if (!transferWard || !transferBed) return alert("Please select a target Ward and Bed.");
     if (!doctorApproved) return alert("Transfer requires doctor approval confirmation.");

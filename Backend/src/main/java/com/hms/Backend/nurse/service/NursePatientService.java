@@ -15,6 +15,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import com.hms.Backend.util.AppConstants;
+
 @Service
 public class NursePatientService {
     @Autowired
@@ -39,8 +41,8 @@ public class NursePatientService {
         
         List<Inpatient> inpatients;
         
-        if (nurseId == null || nurseId.isEmpty() || "admin".equalsIgnoreCase(nurseId)) {
-            inpatients = inpatientRepository.findByStatusNot("DISCHARGED");
+        if (nurseId == null || nurseId.isEmpty() || AppConstants.STAFF_TYPE_ADMIN.equalsIgnoreCase(nurseId)) {
+            inpatients = inpatientRepository.findByStatusNot(AppConstants.STATUS_DISCHARGED);
         } else {
             java.time.LocalDate today = java.time.LocalDate.now();
             List<com.hms.Backend.admin.model.NurseRoomAssignment> assignments = 
@@ -54,14 +56,14 @@ public class NursePatientService {
                     .map(com.hms.Backend.admin.model.NurseRoomAssignment::getRoomNumber)
                     .collect(Collectors.toList());
             
-            inpatients = inpatientRepository.findByStatusNot("DISCHARGED").stream()
+            inpatients = inpatientRepository.findByStatusNot(AppConstants.STATUS_DISCHARGED).stream()
                     .filter(i -> assignedRooms.contains(i.getRoom()))
                     .collect(Collectors.toList());
         }
         
         List<NursePatientResponseDto> dtoList = mapToDtoList(inpatients);
 
-        if (nurseId != null && !"admin".equalsIgnoreCase(nurseId)) {
+        if (nurseId != null && !AppConstants.STAFF_TYPE_ADMIN.equalsIgnoreCase(nurseId)) {
             java.time.LocalDate today = java.time.LocalDate.now();
             List<com.hms.Backend.admin.model.NurseRoomAssignment> assignments = 
                     nurseRoomAssignmentRepository.findByNurseIdOnDate(nurseId, today);
@@ -89,7 +91,7 @@ public class NursePatientService {
 
     public List<NursePatientResponseDto> getOutpatientsForNurse(String nurseId) {
         try {
-            if (nurseId == null || nurseId.isEmpty() || "admin".equalsIgnoreCase(nurseId)) {
+            if (nurseId == null || nurseId.isEmpty() || AppConstants.STAFF_TYPE_ADMIN.equalsIgnoreCase(nurseId)) {
                 return patientRegistrationRepository.findAll().stream()
                         .filter(p -> p != null && p.getPatientId() != null)
                         .map(this::mapRegToDto)
@@ -212,7 +214,7 @@ public class NursePatientService {
     }
 
     public boolean hasAccessToPatient(String nurseId, String patientId) {
-        if (nurseId == null || nurseId.isEmpty() || "admin".equalsIgnoreCase(nurseId)) {
+        if (nurseId == null || nurseId.isEmpty() || AppConstants.STAFF_TYPE_ADMIN.equalsIgnoreCase(nurseId)) {
             return true; // Admin or Global access
         }
 
@@ -223,7 +225,7 @@ public class NursePatientService {
                 nurseRoomAssignmentRepository.findByNurseIdOnDate(nurseId, today);
         
         for (com.hms.Backend.admin.model.NurseRoomAssignment assignment : assignments) {
-            boolean isAssignedToRoom = inpatientRepository.findByRoomAndStatusNot(assignment.getRoomNumber(), "DISCHARGED").stream()
+            boolean isAssignedToRoom = inpatientRepository.findByRoomAndStatusNot(assignment.getRoomNumber(), AppConstants.STATUS_DISCHARGED).stream()
                     .anyMatch(i -> patientId.equals(i.getPatientId()));
             if (isAssignedToRoom) return true;
         }
@@ -248,7 +250,7 @@ public class NursePatientService {
 
     public List<Map<String, Object>> getBedsForNurse(String nurseId) {
         List<com.hms.Backend.admin.model.Bed> allBeds;
-        if (nurseId == null || nurseId.isEmpty() || "admin".equalsIgnoreCase(nurseId)) {
+        if (nurseId == null || nurseId.isEmpty() || AppConstants.STAFF_TYPE_ADMIN.equalsIgnoreCase(nurseId)) {
             allBeds = bedRepository.findAll();
         } else {
             java.time.LocalDate today = java.time.LocalDate.now();
@@ -269,7 +271,7 @@ public class NursePatientService {
         }
 
         // Fetch all active inpatients to map admission dates
-        List<Inpatient> activeInpatients = inpatientRepository.findByStatusNot("DISCHARGED");
+        List<Inpatient> activeInpatients = inpatientRepository.findByStatusNot(AppConstants.STATUS_DISCHARGED);
         Map<String, Inpatient> patientMap = activeInpatients.stream()
                 .filter(i -> i.getPatientId() != null)
                 .collect(Collectors.toMap(Inpatient::getPatientId, i -> i, (i1, i2) -> i1));

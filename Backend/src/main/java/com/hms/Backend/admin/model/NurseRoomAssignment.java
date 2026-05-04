@@ -24,10 +24,10 @@ public class NurseRoomAssignment {
     @Column(name = "room_id", nullable = false)
     private Long roomId; // FK to Room (if exists) or store room details
 
-    @Column(name = "room_number", nullable = false)
+    @Column(name = "room_number", nullable = false, length = 50)
     private String roomNumber;
 
-    @Column(name = "ward_unit", nullable = false)
+    @Column(name = "ward_unit", nullable = false, length = 100)
     private String wardUnit; // Ward name
 
     @Column(name = "start_date", nullable = true)
@@ -39,16 +39,16 @@ public class NurseRoomAssignment {
     @Column(name = "shift_id")
     private Long shiftId; // FK to AdminDutyScheduleShift
 
-    @Column(name = "shift_label")
+    @Column(name = "shift_label", length = 100)
     private String shiftLabel; // e.g., "Morning Shift", "Evening Shift"
 
-    @Column(name = "work_type")
+    @Column(name = "work_type", length = 100)
     private String workType; // e.g., "General Care", "ICU Monitoring", "Post-Surgery"
 
-    @Column(name = "assignment_category")
+    @Column(name = "assignment_category", length = 100)
     private String assignmentCategory = "Inpatient"; // Inpatient, OPD, Dressing, Injection, Consultant
 
-    @Column(name = "doctor_id")
+    @Column(name = "doctor_id", length = 80)
     private String doctorId; // Required if category is 'Consultant'
 
     @Column(name = "status", length = 50)

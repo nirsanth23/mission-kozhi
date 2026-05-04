@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import com.hms.Backend.util.AppConstants;
+
 @Service
 public class NurseDashboardService {
 
@@ -39,7 +41,7 @@ public class NurseDashboardService {
     private PatientAppointmentRepository patientAppointmentRepository;
 
     public Map<String, Object> getDashboardStats(String nurseId) {
-        if (nurseId == null || nurseId.isEmpty() || "admin".equalsIgnoreCase(nurseId)) {
+        if (nurseId == null || nurseId.isEmpty() || AppConstants.STAFF_TYPE_ADMIN.equalsIgnoreCase(nurseId)) {
             return getGlobalStats();
         }
 
@@ -68,7 +70,7 @@ public class NurseDashboardService {
         long totalWardPatients = 0;
         if (!assignments.isEmpty()) {
             String ward = assignments.get(0).getWardUnit();
-            totalWardPatients = inpatientRepository.findByWardAndStatusNot(ward, "DISCHARGED").size();
+            totalWardPatients = inpatientRepository.findByWardAndStatusNot(ward, AppConstants.STATUS_DISCHARGED).size();
         }
         stats.put("patientsUnderCare", totalWardPatients);
 
@@ -78,7 +80,7 @@ public class NurseDashboardService {
         
         if (!assignments.isEmpty()) {
             for (com.hms.Backend.admin.model.NurseRoomAssignment assignment : assignments) {
-                myAssignedPatients += inpatientRepository.findByRoomAndStatusNot(assignment.getRoomNumber(), "DISCHARGED").size();
+                myAssignedPatients += inpatientRepository.findByRoomAndStatusNot(assignment.getRoomNumber(), AppConstants.STATUS_DISCHARGED).size();
                 dutyDetails.append(assignment.getWardUnit()).append(" (").append(assignment.getShiftLabel()).append("), ");
             }
         }
@@ -92,15 +94,15 @@ public class NurseDashboardService {
         }
 
         stats.put("myAssignedPatients", myAssignedPatients);
-        stats.put("pendingVitalUpdates", Math.max(0, myAssignedPatients / 2)); 
+        stats.put("pendingVitalUpdates", Math.max(0, myAssignedPatients / AppConstants.PENDING_VITALS_DIVISOR)); 
         stats.put("bedOccupancyPercent", assignments.isEmpty() ? 0 : 100);
-        stats.put("urgentAlerts", nurseVitalsRepository.countByStatus("Critical"));
+        stats.put("urgentAlerts", nurseVitalsRepository.countByStatus(AppConstants.STATUS_CRITICAL));
         stats.put("role", "ASSIGNED_NURSE");
         stats.put("dutyStatus", dutyDetails.length() > 2 ? dutyDetails.substring(0, dutyDetails.length() - 2) : "Assigned");
 
         // Fetch recent alerts
         List<com.hms.Backend.nurse.model.NurseNotification> recentAlerts = nurseNotificationRepository.findByNurseIdOrderByCreatedAtDesc(nurseId);
-        stats.put("recentAlerts", recentAlerts.stream().limit(5).collect(Collectors.toList()));
+        stats.put("recentAlerts", recentAlerts.stream().limit(AppConstants.RECENT_ALERTS_LIMIT).collect(Collectors.toList()));
 
         return stats;
     }
@@ -109,7 +111,7 @@ public class NurseDashboardService {
         Map<String, Object> stats = new HashMap<>();
 
         // 1. Patients Under Care — count of all active inpatients
-        long patientCount = inpatientRepository.findByStatusNot("DISCHARGED").size();
+        long patientCount = inpatientRepository.findByStatusNot(AppConstants.STATUS_DISCHARGED).size();
         stats.put("patientsUnderCare", patientCount);
 
         // 2. Pending Vital Updates
@@ -120,13 +122,13 @@ public class NurseDashboardService {
         List<Bed> allBeds = bedRepository.findAll();
         long totalBeds = allBeds.size();
         long occupiedBeds = allBeds.stream()
-                .filter(b -> "Occupied".equalsIgnoreCase(b.getStatus()))
+                .filter(b -> AppConstants.STATUS_OCCUPIED.equalsIgnoreCase(b.getStatus()))
                 .count();
         int occupancyPercent = totalBeds > 0 ? (int) ((occupiedBeds * 100) / totalBeds) : 0;
         stats.put("bedOccupancyPercent", occupancyPercent);
 
         // 4. Urgent Tasks / Alerts
-        long criticalCount = nurseVitalsRepository.countByStatus("Critical");
+        long criticalCount = nurseVitalsRepository.countByStatus(AppConstants.STATUS_CRITICAL);
         stats.put("urgentAlerts", criticalCount);
         
         stats.put("role", "GLOBAL");
@@ -144,8 +146,8 @@ public class NurseDashboardService {
                 outpatientRoomAssignmentRepository.findByNurseIdAndAssignmentDate(nurseId, today);
                 
         if (!opdAssignments.isEmpty()) {
-            String doctorId = opdAssignments.get(0).getDoctorId();
-            return patientAppointmentRepository.findByDoctorDoctorIdOrderByAppointmentDateAscAppointmentTimeAsc(doctorId);
+            List<String> doctorIds = opdAssignments.stream().map(a -> a.getDoctorId()).collect(Collectors.toList());
+            return patientAppointmentRepository.findByDoctorDoctorIdInAndAppointmentDate(doctorIds, today.toString());
         }
         
         return new java.util.ArrayList<>();

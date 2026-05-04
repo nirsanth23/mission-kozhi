@@ -58,6 +58,7 @@ export default function NurseInpatientServices() {
     loadData();
   }, []);
 
+  // WHY: This function loads all core data at once (Inpatients, Outpatients, and Nursing Service types)
   const loadData = async () => {
     setIsLoading(true);
     try {
@@ -76,6 +77,7 @@ export default function NurseInpatientServices() {
     }
   };
 
+  // WHY: This fetches nursing visits and extra services to calculate the current "Nursing Bill" subtotal
   const loadBilling = async (patientId) => {
     if (!patientId) { setBilling(null); return; }
     setIsBillingLoading(true);
@@ -116,7 +118,7 @@ export default function NurseInpatientServices() {
     }
   };
 
-  // ─── Submit Visit ───
+  // WHY: Submits a "Nursing Round" which usually has a fixed fee (e.g. 500 LKR) in this system
   const submitVisit = async () => {
     if (!visitForm.patientId) return alert("Please select a patient first!");
     try {

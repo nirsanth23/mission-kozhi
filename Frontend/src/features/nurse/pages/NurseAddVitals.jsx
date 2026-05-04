@@ -59,6 +59,7 @@ export default function NurseAddVitals() {
   const [notes, setNotes] = useState("");
   const [vitalsHistory, setVitalsHistory] = useState([]);
 
+  // WHY: useEffect triggers data fetching as soon as the component loads
   useEffect(() => {
     if (id) {
       fetchPatientInfo();
@@ -66,6 +67,7 @@ export default function NurseAddVitals() {
     }
   }, [id]);
 
+  // WHY: This function fetches previous vitals to help the nurse identify trends (e.g., rising fever)
   const fetchVitalsHistory = async () => {
     try {
       const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
@@ -80,6 +82,7 @@ export default function NurseAddVitals() {
     }
   };
 
+  // WHY: We fetch specific patient info to ensure the nurse is recording data for the correct individual
   const fetchPatientInfo = async () => {
     try {
       const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
@@ -104,6 +107,7 @@ export default function NurseAddVitals() {
     setClinicalChecks(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
+  // WHY: onSubmit handles validation (like Allergy Check) before sending data to the Backend
   async function onSubmit() {
     if (!clinicalChecks.allergyVerified) {
       alert("⚠️ Please verify patient allergies before submitting.");

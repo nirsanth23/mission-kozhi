@@ -24,19 +24,19 @@ public class DoctorRoomAssignment {
     @Column(name = "room_id", nullable = false)
     private Long roomId;
 
-    @Column(name = "room_number", nullable = false)
+    @Column(name = "room_number", nullable = false, length = 50)
     private String roomNumber;
 
-    @Column(name = "ward_unit", nullable = false)
+    @Column(name = "ward_unit", nullable = false, length = 100)
     private String wardUnit; // Ward name
 
     @Column(name = "assignment_date", nullable = false)
     private LocalDate assignmentDate;
 
-    @Column(name = "shift_label")
+    @Column(name = "shift_label", length = 100)
     private String shiftLabel; // e.g., "Morning Shift", "Night Shift"
 
-    @Column(name = "work_type")
+    @Column(name = "work_type", length = 100)
     private String workType; // e.g., "In-charge", "On-call", "Round"
 
     @Column(name = "status", length = 50)

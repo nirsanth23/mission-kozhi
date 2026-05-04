@@ -33,6 +33,7 @@ import com.hms.Backend.admin.model.AdminDutyScheduleUnit;
 import com.hms.Backend.admin.model.AdminDutyScheduleWeek;
 import com.hms.Backend.admin.model.AdminDutyShiftAssignment;
 import com.hms.Backend.admin.repository.AdminDutyScheduleWeekRepository;
+import com.hms.Backend.util.AppConstants;
 
 @RestController
 @RequestMapping("/api/admin/duty-schedule")
@@ -75,8 +76,6 @@ public class DutyScheduleController {
             @RequestParam(required = false) String mainCategory,
             @RequestParam(required = false) String unitName) {
         try {
-            System.out.println("DEBUG: Fetching nurses - Date: [" + date + "], Shift: [" + shift + "], Category: [" + mainCategory + "], Unit: [" + unitName + "]");
-            
             // Build a map of nurse IDs to a SET of room numbers for distinct count
             Map<String, java.util.Set<String>> nurseRoomSets = new HashMap<>();
             java.util.Set<String> ineligibleNurseIds = new java.util.HashSet<>();
@@ -94,7 +93,7 @@ public class DutyScheduleController {
                         dateMatch = nra.getStartDate().equals(dutyDate);
                     }
                     
-                    if (dateMatch && "Active".equalsIgnoreCase(nra.getStatus())) {
+                    if (dateMatch && AppConstants.STATUS_ACTIVE.equalsIgnoreCase(nra.getStatus())) {
                         String nraNurseId = (nra.getNurseId() != null) ? nra.getNurseId().trim() : "NULL";
                         String nraShift = (nra.getShiftLabel() != null) ? nra.getShiftLabel().trim() : "NULL";
                         
@@ -116,7 +115,7 @@ public class DutyScheduleController {
                 LocalDate dutyDate = LocalDate.parse(date);
                 List<AdminDutyScheduleWeek> weeks = weekRepository.findAll();
                 for (AdminDutyScheduleWeek week : weeks) {
-                    if (!"Nurses".equalsIgnoreCase(week.getStaffType())) continue;
+                    if (!AppConstants.STAFF_TYPE_NURSE.equalsIgnoreCase(week.getStaffType())) continue;
                     if (mainCategory != null && !mainCategory.isEmpty() && !mainCategory.equalsIgnoreCase(week.getMainCategory())) continue;
                     
                     if (!dutyDate.isBefore(week.getWeekStartDate()) && !dutyDate.isAfter(week.getWeekEndDate())) {
@@ -127,13 +126,14 @@ public class DutyScheduleController {
                             for (com.hms.Backend.admin.model.AdminDutyScheduleShift s : unit.getShifts()) {
                                 String scheduleShiftLabel = s.getShiftLabel() != null ? s.getShiftLabel().trim() : "";
                                 
-                                // Flexible shift matching
+                                // WHY: Flexible shift matching is implemented to handle variations in shift labeling 
+                                // (e.g., 'Duty' vs 'General') while ensuring staff availability across overlapping time slots.
                                 boolean shiftMatch = false;
                                 if (shift == null || shift.isEmpty()) {
                                     shiftMatch = true;
                                 } else if (shift.equalsIgnoreCase(scheduleShiftLabel)) {
                                     shiftMatch = true;
-                                } else if ("Duty".equalsIgnoreCase(scheduleShiftLabel) || "General".equalsIgnoreCase(scheduleShiftLabel) || "All Shifts".equalsIgnoreCase(scheduleShiftLabel)) {
+                                } else if (AppConstants.SHIFT_DUTY.equalsIgnoreCase(scheduleShiftLabel) || "General".equalsIgnoreCase(scheduleShiftLabel) || "All Shifts".equalsIgnoreCase(scheduleShiftLabel)) {
                                     shiftMatch = true;
                                 } else if (scheduleShiftLabel.toLowerCase().contains(shift.toLowerCase())) {
                                     shiftMatch = true;
@@ -202,28 +202,16 @@ public class DutyScheduleController {
             @RequestParam(required = false) String mainCategory,
             @RequestParam(required = false) String unitName) {
         try {
-            System.out.println("DEBUG: Fetching doctors - Date: [" + date + "], Shift: [" + shift + "], Category: [" + mainCategory + "], Unit: [" + unitName + "]");
-            
             Map<String, java.util.Set<String>> doctorRoomSets = new HashMap<>();
             java.util.Set<String> ineligibleDoctorIds = new java.util.HashSet<>();
-            java.util.Set<String> sameShiftDoctorIds = new java.util.HashSet<>();
 
             if (date != null && !date.isEmpty()) {
                 String targetShift = (shift != null) ? shift.trim() : "";
                 LocalDate dutyDate = LocalDate.parse(date);
                 List<com.hms.Backend.admin.model.DoctorRoomAssignment> roomAssignments = doctorRoomAssignmentRepository.findAll();
                 
-                // Get all beds to check occupancy
-                List<com.hms.Backend.admin.model.Bed> allBeds = bedRepository.findAll();
-                java.util.Set<String> occupiedRooms = new java.util.HashSet<>();
-                for (com.hms.Backend.admin.model.Bed bed : allBeds) {
-                    if ("Occupied".equalsIgnoreCase(bed.getStatus())) {
-                        occupiedRooms.add(bed.getBedNumber() + "|" + bed.getWardUnit());
-                    }
-                }
-
                 for (com.hms.Backend.admin.model.DoctorRoomAssignment dra : roomAssignments) {
-                    if (dra.getAssignmentDate() != null && dra.getAssignmentDate().equals(dutyDate) && "Active".equalsIgnoreCase(dra.getStatus())) {
+                    if (dra.getAssignmentDate() != null && dra.getAssignmentDate().equals(dutyDate) && AppConstants.STATUS_ACTIVE.equalsIgnoreCase(dra.getStatus())) {
                         String draDoctorId = (dra.getDoctorId() != null) ? dra.getDoctorId().trim() : "NULL";
                         String draShift = (dra.getShiftLabel() != null) ? dra.getShiftLabel().trim() : "NULL";
                         
@@ -242,7 +230,7 @@ public class DutyScheduleController {
                 LocalDate dutyDate = LocalDate.parse(date);
                 List<AdminDutyScheduleWeek> weeks = weekRepository.findAll();
                 for (AdminDutyScheduleWeek week : weeks) {
-                    if (!"Doctors".equalsIgnoreCase(week.getStaffType())) continue;
+                    if (!AppConstants.STAFF_TYPE_DOCTOR.equalsIgnoreCase(week.getStaffType())) continue;
                     if (mainCategory != null && !mainCategory.isEmpty() && !mainCategory.equalsIgnoreCase(week.getMainCategory())) continue;
                     
                     if (!dutyDate.isBefore(week.getWeekStartDate()) && !dutyDate.isAfter(week.getWeekEndDate())) {
@@ -257,7 +245,7 @@ public class DutyScheduleController {
                                     shiftMatch = true;
                                 } else if (shift.equalsIgnoreCase(scheduleShiftLabel)) {
                                     shiftMatch = true;
-                                } else if ("Duty".equalsIgnoreCase(scheduleShiftLabel) || "General".equalsIgnoreCase(scheduleShiftLabel)) {
+                                } else if (AppConstants.SHIFT_DUTY.equalsIgnoreCase(scheduleShiftLabel) || "General".equalsIgnoreCase(scheduleShiftLabel)) {
                                     shiftMatch = true;
                                 } else if (scheduleShiftLabel.toLowerCase().contains(shift.toLowerCase())) {
                                     shiftMatch = true;
@@ -332,6 +320,7 @@ public class DutyScheduleController {
 
         return buildScheduleResponse(weekOpt.get(), weekStart);
     }
+
     @PutMapping("/{staffType}")
     @Transactional
     public ResponseEntity<?> upsertByStaffType(
@@ -386,7 +375,7 @@ public class DutyScheduleController {
         LocalDate startDate = parseWeekStart(weekStart);
 
         Optional<AdminDutyScheduleWeek> weekOpt = weekRepository.findByStaffTypeIgnoreCaseAndWeekStartDateAndMainCategoryAndOpdType(normalizedStaffType, startDate, mainCategory, opdType);
-        boolean isDocConsultation = "Nurses".equalsIgnoreCase(normalizedStaffType) && "Outpatient (OPD)".equalsIgnoreCase(mainCategory) && "Doctor Consultation".equalsIgnoreCase(opdType);
+        boolean isDocConsultation = AppConstants.STAFF_TYPE_NURSE.equalsIgnoreCase(normalizedStaffType) && AppConstants.CATEGORY_OPD.equalsIgnoreCase(mainCategory) && "Doctor Consultation".equalsIgnoreCase(opdType);
 
         if (weekOpt.isPresent() && !weekOpt.get().getUnits().isEmpty() && !isDocConsultation && !isStructureInvalid(weekOpt.get(), normalizedStaffType, mainCategory)) {
             return buildScheduleResponse(weekOpt.get(), weekStart);
@@ -403,11 +392,10 @@ public class DutyScheduleController {
         });
 
         // For Doctor Consultation, we pull from Doctor Duty & Fee Settings
-        if ("Nurses".equalsIgnoreCase(normalizedStaffType) && "Outpatient (OPD)".equalsIgnoreCase(mainCategory) && "Doctor Consultation".equalsIgnoreCase(opdType)) {
+        if (AppConstants.STAFF_TYPE_NURSE.equalsIgnoreCase(normalizedStaffType) && AppConstants.CATEGORY_OPD.equalsIgnoreCase(mainCategory) && "Doctor Consultation".equalsIgnoreCase(opdType)) {
             try {
                 List<com.hms.Backend.admin.model.AdminDoctorFeeConfig> doctorConfigs = doctorFeeRepository.findAll();
                 if (!doctorConfigs.isEmpty()) {
-                    // Map existing units by name to preserve them
                     java.util.Map<String, com.hms.Backend.admin.model.AdminDutyScheduleUnit> existingUnits = week.getUnits().stream()
                         .collect(java.util.stream.Collectors.toMap(com.hms.Backend.admin.model.AdminDutyScheduleUnit::getUnitName, u -> u, (u1, u2) -> u1));
                     
@@ -429,11 +417,9 @@ public class DutyScheduleController {
                         unit.setDotColor("bg-blue-400");
                         unit.setDisplayOrder(unitOrder++);
                         
-                        // Map existing shifts in this unit by time
                         java.util.Map<String, com.hms.Backend.admin.model.AdminDutyScheduleShift> existingShifts = unit.getShifts().stream()
                             .collect(java.util.stream.Collectors.toMap(s -> s.getStartTime() + " - " + s.getEndTime(), s -> s, (s1, s2) -> s1));
                         
-                        // Reset activeDays for all existing shifts before updating from config
                         for (com.hms.Backend.admin.model.AdminDutyScheduleShift s : unit.getShifts()) {
                             s.setActiveDays("");
                         }
@@ -462,7 +448,6 @@ public class DutyScheduleController {
                                             existingShifts.put(time, shift);
                                         }
                                         
-                                        // Update activeDays for the day
                                         String current = shift.getActiveDays();
                                         if (current == null || current.isEmpty()) {
                                             shift.setActiveDays(String.valueOf(dayIdx));
@@ -475,19 +460,16 @@ public class DutyScheduleController {
                             }
                         }
                         
-                        // Only keep shifts that have at least one active day in this week
                         unit.getShifts().removeIf(s -> s.getActiveDays() == null || s.getActiveDays().isEmpty());
                         updatedUnits.add(unit);
                     }
                     
-                    // Replace week units with the updated/merged list
                     week.getUnits().clear();
                     week.getUnits().addAll(updatedUnits);
                     
                     AdminDutyScheduleWeek saved = weekRepository.save(week);
                     return buildScheduleResponse(saved, weekStart);
                 } else {
-                    // Return a dummy section so user knows sync ran but found no doctors
                     week.getUnits().clear();
                     com.hms.Backend.admin.model.AdminDutyScheduleUnit dummy = new com.hms.Backend.admin.model.AdminDutyScheduleUnit();
                     dummy.setScheduleWeek(week);
@@ -506,10 +488,8 @@ public class DutyScheduleController {
             }
         }
 
-        // Try to find ANY existing week to copy structure from
         List<AdminDutyScheduleWeek> existingWeeks = weekRepository.findByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(normalizedStaffType, mainCategory, opdType);
         if (!existingWeeks.isEmpty()) {
-            // Sort by week start date descending to get the most recent structure
             AdminDutyScheduleWeek sourceWeek = existingWeeks.stream()
                 .filter(w -> !w.getUnits().isEmpty())
                 .sorted((w1, w2) -> w2.getWeekStartDate().compareTo(w1.getWeekStartDate()))
@@ -523,7 +503,6 @@ public class DutyScheduleController {
             }
         }
 
-        // Fallback to hardcoded defaults if no source week found
         JsonNode seededSections = objectMapper.valueToTree(defaultSectionsForStaff(normalizedStaffType, mainCategory, opdType));
         updateWeekEntitiesFromJson(week, (ArrayNode) seededSections);
 
@@ -532,7 +511,6 @@ public class DutyScheduleController {
     }
 
     private void copyStructure(AdminDutyScheduleWeek source, AdminDutyScheduleWeek target) {
-        // Build a map of existing assignments from the target so we can preserve them
         Map<String, List<AdminDutyShiftAssignment>> existingAssignments = new HashMap<>();
         for (AdminDutyScheduleUnit existingUnit : target.getUnits()) {
             for (AdminDutyScheduleShift existingShift : existingUnit.getShifts()) {
@@ -560,7 +538,6 @@ public class DutyScheduleController {
                 targetShift.setDisplayOrder(sourceShift.getDisplayOrder());
                 targetShift.setActiveDays(sourceShift.getActiveDays());
                 
-                // Restore any existing assignments for this unit+shift combination
                 String key = sourceUnit.getUnitName() + "::" + sourceShift.getShiftLabel();
                 List<AdminDutyShiftAssignment> restored = existingAssignments.get(key);
                 if (restored != null) {
@@ -605,6 +582,7 @@ public class DutyScheduleController {
         weekRepository.deleteByStaffTypeIgnoreCaseAndMainCategoryAndOpdType(normalizedStaffType, mainCategory, opdType);
         return ResponseEntity.noContent().build();
     }
+
     @DeleteMapping("/{staffType}/sections")
     public ResponseEntity<?> deleteSectionAcrossWeeks(
             @PathVariable String staffType,
@@ -806,8 +784,8 @@ public class DutyScheduleController {
             if (shiftsNode.isArray()) {
                 for (int j = 0; j < shiftsNode.size(); j++) {
                     JsonNode shiftNode = shiftsNode.get(j);
-                    String time = shiftNode.path("time").asText("");
-                    String[] times = time.split(" - ");
+                    String timeStr = shiftNode.path("time").asText("");
+                    String[] times = timeStr.split(" - ");
                     String startTime = times.length > 0 ? times[0] : "";
                     String endTime = times.length > 1 ? times[1] : "";
                     
@@ -916,10 +894,10 @@ public class DutyScheduleController {
     }
 
     private List<Map<String, Object>> defaultSectionsForStaff(String staffType, String mainCategory, String opdType) {
-        if ("Nurses".equalsIgnoreCase(staffType)) {
-            if ("Inpatient (IPD)".equalsIgnoreCase(mainCategory)) {
+        if (AppConstants.STAFF_TYPE_NURSE.equalsIgnoreCase(staffType)) {
+            if (AppConstants.CATEGORY_IPD.equalsIgnoreCase(mainCategory)) {
                 List<Map<String, Object>> shifts = Arrays.asList(
-                    shift("Duty", "", emptyStaffByDay())
+                    shift(AppConstants.SHIFT_DUTY, "", emptyStaffByDay())
                 );
                 return Arrays.asList(
                     section("General Ward", shifts),
@@ -964,9 +942,9 @@ public class DutyScheduleController {
             );
         }
 
-        if ("Doctors".equalsIgnoreCase(staffType)) {
+        if (AppConstants.STAFF_TYPE_DOCTOR.equalsIgnoreCase(staffType)) {
             List<Map<String, Object>> shifts = Arrays.asList(
-                shift("Duty", "", emptyStaffByDay())
+                shift(AppConstants.SHIFT_DUTY, "", emptyStaffByDay())
             );
             return Arrays.asList(
                 section("General Ward", shifts),
@@ -1003,7 +981,7 @@ public class DutyScheduleController {
 
         return Arrays.asList(
             section(
-                "Outpatient Department (OPD)",
+                AppConstants.CATEGORY_OPD,
                 Arrays.asList(
                     shift("Morning Shift", "07:00 AM - 03:00 PM", emptyStaffByDay()),
                     shift("Evening Shift", "03:00 PM - 11:00 PM", emptyStaffByDay())
@@ -1048,25 +1026,19 @@ public class DutyScheduleController {
     }
 
     private boolean needsDefaultSeeding(String staffType, String mainCategory) {
-        if ("Nurses".equalsIgnoreCase(staffType) && "Inpatient (IPD)".equalsIgnoreCase(mainCategory)) return true;
+        if (AppConstants.STAFF_TYPE_NURSE.equalsIgnoreCase(staffType) && AppConstants.CATEGORY_IPD.equalsIgnoreCase(mainCategory)) return true;
         if ("Lab Technicians".equalsIgnoreCase(staffType)) return true;
-        if ("Doctors".equalsIgnoreCase(staffType)) return true;
+        if (AppConstants.STAFF_TYPE_DOCTOR.equalsIgnoreCase(staffType)) return true;
         return false;
     }
 
     private boolean isStructureInvalid(AdminDutyScheduleWeek week, String staffType, String mainCategory) {
-        if ("Doctors".equalsIgnoreCase(staffType) && !week.getUnits().isEmpty()) {
-            // Force reset if the first unit is "General Medicine" (old default)
-            // or if "Operation Theater" is missing from the list
+        if (AppConstants.STAFF_TYPE_DOCTOR.equalsIgnoreCase(staffType) && !week.getUnits().isEmpty()) {
             boolean isOldDefault = "General Medicine".equals(week.getUnits().get(0).getUnitName());
             boolean hasOT = week.getUnits().stream().anyMatch(u -> "Operation Theater".equals(u.getUnitName()));
             return isOldDefault || !hasOT;
         }
         return week.getUnits().isEmpty();
-    }
-
-    private boolean isIPDNurse(String staffType, String mainCategory) {
-        return "Nurses".equalsIgnoreCase(staffType) && "Inpatient (IPD)".equalsIgnoreCase(mainCategory);
     }
 
     private int getDayIndex(String dayName) {
@@ -1082,6 +1054,4 @@ public class DutyScheduleController {
             default: return -1;
         }
     }
-
 }
-

@@ -16,6 +16,7 @@ export default function NurseDoctorCoordination() {
     fetchCoordinationData();
   }, []);
 
+  // WHY: Fetches both clinical messages and transfer requests simultaneously using Promise.all for better performance.
   const fetchCoordinationData = async () => {
     try {
       const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
@@ -57,6 +58,7 @@ export default function NurseDoctorCoordination() {
     }
   };
 
+  // WHY: This allows nurses to confirm or deny patient transfers requested by doctors, ensuring ward availability before moving.
   const updateTransferStatus = async (id, status) => {
     try {
       const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();

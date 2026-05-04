@@ -53,6 +53,7 @@ export default function NurseDashboard() {
     fetchDashboardStats();
   }, []);
 
+  // WHY: This central function fetches all dashboard data, including stats, alerts, and current deployment.
   const fetchDashboardStats = async () => {
     try {
       const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
@@ -71,13 +72,14 @@ export default function NurseDashboard() {
         })));
       }
 
-      // Fetch today's schedule for current deployment display
+      // WHY: Fetch today's schedule to show the nurse exactly where they are deployed (Ward or OPD)
       const scheduleRes = await axios.get(`${API_BASE_URL}/api/nurse/schedule/today?nurseId=${nurseId}`, { headers });
       if (scheduleRes.data) {
         const inp = scheduleRes.data.inpatient || [];
         const outp = scheduleRes.data.outpatient || [];
         
         if (inp.length > 0) {
+          // Logic to format Inpatient deployment for display
           setCurrentDeployment({
             ...inp[0],
             displayTitle: inp[0].wardUnit,
@@ -85,6 +87,7 @@ export default function NurseDashboard() {
             category: inp[0].assignmentCategory
           });
         } else if (outp.length > 0) {
+          // Logic to format Outpatient (OPD) deployment for display
           setCurrentDeployment({
             ...outp[0],
             displayTitle: outp[0].roomName,

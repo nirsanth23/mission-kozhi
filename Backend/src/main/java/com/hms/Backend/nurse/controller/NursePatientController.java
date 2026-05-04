@@ -139,6 +139,9 @@ public class NursePatientController {
     public ResponseEntity<List<NurseVitals>> getVitalsByPatient(
             @PathVariable String patientId,
             @RequestParam(required = false) String nurseId) {
+        
+        // WHY: Access control is enforced here to prevent nurses from viewing vitals 
+        // of patients who are not currently assigned to their shift/unit.
         if (!nursePatientService.hasAccessToPatient(nurseId, patientId)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
@@ -147,6 +150,9 @@ public class NursePatientController {
 
     @PostMapping("/vitals")
     public ResponseEntity<NurseVitals> addVitals(@RequestBody NurseVitals vitals) {
+        if (vitals == null || vitals.getPatientId() == null) {
+            return ResponseEntity.badRequest().build();
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(nurseVitalsRepository.save(vitals));
     }
 
@@ -154,6 +160,9 @@ public class NursePatientController {
     public ResponseEntity<List<NurseDailyNote>> getNotesByPatient(
             @PathVariable String patientId,
             @RequestParam(required = false) String nurseId) {
+        
+        // WHY: Notes contain sensitive clinical data; access is restricted to 
+        // assigned personnel only to maintain patient confidentiality (HIPAA-like standard).
         if (!nursePatientService.hasAccessToPatient(nurseId, patientId)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
@@ -162,6 +171,9 @@ public class NursePatientController {
 
     @PostMapping("/notes")
     public ResponseEntity<NurseDailyNote> addNote(@RequestBody NurseDailyNote note) {
+        if (note == null || note.getPatientId() == null) {
+            return ResponseEntity.badRequest().build();
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(nurseDailyNoteRepository.save(note));
     }
 

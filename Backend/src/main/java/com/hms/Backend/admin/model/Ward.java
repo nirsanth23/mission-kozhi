@@ -10,13 +10,13 @@ public class Ward {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "name", nullable = false, unique = true)
+    @Column(name = "name", nullable = false, unique = true, length = 100)
     private String name;
 
-    @Column(name = "category", nullable = false)
+    @Column(name = "category", nullable = false, length = 100)
     private String category;
 
-    @Column(name = "floor")
+    @Column(name = "floor", length = 20)
     private String floor;
 
     @Column(name = "capacity")

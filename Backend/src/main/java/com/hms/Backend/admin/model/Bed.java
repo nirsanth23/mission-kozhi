@@ -13,25 +13,25 @@ public class Bed {
     @Column(name = "bed_number", nullable = false)
     private int bedNumber;
 
-    @Column(name = "patient_name")
+    @Column(name = "patient_name", length = 100)
     private String patientName;
 
     @Column(name = "doctor_id", length = 80)
     private String doctorId;
 
-    @Column(name = "doctor_name")
+    @Column(name = "doctor_name", length = 100)
     private String doctorName;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 50)
     private String status = "Available";
 
-    @Column(name = "ward_unit", nullable = false)
+    @Column(name = "ward_unit", nullable = false, length = 100)
     private String wardUnit;
 
-    @Column(name = "room_type")
+    @Column(name = "room_type", length = 50)
     private String roomType = "General"; // General, Semi-Private, Private
 
-    @Column(name = "room_category")
+    @Column(name = "room_category", length = 50)
     private String roomCategory = "Inpatient"; // Inpatient, OPD, Dressing, Injection, Consultant
 
     // Constructors

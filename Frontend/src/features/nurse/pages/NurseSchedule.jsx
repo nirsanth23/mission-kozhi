@@ -28,6 +28,7 @@ export default function NurseSchedule() {
     fetchSchedules();
   }, []);
 
+  // WHY: This component fetches 3 distinct timelines (Past, Today, Future) to give the nurse a complete overview of their hospital deployments.
   const fetchSchedules = async () => {
     setLoading(true);
     try {
@@ -47,6 +48,7 @@ export default function NurseSchedule() {
           roomNumber: null,
           workType: `Assisting Dr. ${oa.doctorName || 'N/A'}`
         })),
+        // WHY: We check if ANY data exists to toggle the "No Active Duty" placeholder UI.
         hasAssignment: (todayRes.data.inpatient?.length > 0) || (todayRes.data.outpatient?.length > 0)
       };
       
