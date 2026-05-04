@@ -331,7 +331,7 @@ export default function NurseBedWard() {
                     >
                       Cleaning
                     </button>
-                    <button
+                    <button 
                       onClick={() => updateStatus("reserved")}
                       className={`px-4 py-2.5 rounded-xl border text-sm font-medium transition ${selected.status === 'reserved' ? 'bg-blue-50 border-blue-200 text-blue-700 ring-2 ring-blue-500/20' : 'hover:bg-gray-50 border-gray-200 text-gray-600'}`}
                     >
@@ -341,7 +341,7 @@ export default function NurseBedWard() {
                 </div>
 
                 <div className="flex justify-end pt-4 border-t border-gray-200">
-                  <button className="px-6 py-2.5 rounded-xl bg-labBlue text-white font-medium hover:bg-labBlueHover transition shadow-md" onClick={() => setOpen(false)}>
+                  <button className="px-6 py-2.5 rounded-xl bg-[#53B4E4] text-white font-medium hover:bg-labBlueHover transition shadow-md" onClick={() => setOpen(false)}>
                     Done
                   </button>
                 </div>

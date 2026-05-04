@@ -43,10 +43,23 @@ export default function NurseVitals() {
     }
   };
 
-  function changeStatus(id, newStatus) {
-    setRows(prev =>
-      prev.map(r => (r.id === id ? { ...r, status: newStatus } : r))
-    );
+  async function changeStatus(id, newStatus) {
+    try {
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+      
+      // Update the database to reflect this status change universally (e.g. in Patient Services page)
+      await axios.patch(`${API_BASE_URL}/api/nurse/vitals/patient/${id}/status`, { status: newStatus }, { headers });
+      
+      // Update local state for immediate feedback
+      setRows(prev =>
+        prev.map(r => (r.id === id ? { ...r, status: newStatus } : r))
+      );
+    } catch (error) {
+      console.error("Error updating patient status:", error);
+      alert("Failed to update status on server.");
+    }
   }
 
   return (
