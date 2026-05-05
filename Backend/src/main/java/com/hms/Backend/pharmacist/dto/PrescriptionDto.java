@@ -4,6 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Data
@@ -13,6 +14,7 @@ public class PrescriptionDto {
     private String doctorName;
     private String patientCode;
     private String patientName;
+    private Integer patientAge;
     private String status;
     private String notes;
     private BigDecimal billedAmount;

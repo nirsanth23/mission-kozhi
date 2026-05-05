@@ -18,12 +18,17 @@ export default function Dashboard() {
   const { medicines } = useMedicines();
   const { pendingPrescriptions } = usePrescription();
 
+  // Compute inventory health metrics only when medicines change to avoid expensive
+  // calculations on every render and to give a single source of truth for inventory status.
   const { medicinesAvailable, lowStockCount, expiredStockCount, isInventoryBad } = useMemo(
     () => getInventoryMetrics(medicines, []),
     [medicines]
   );
+
   const pendingCount = useMemo(() => pendingPrescriptions.length, [pendingPrescriptions]);
 
+  // Display key metrics that give a quick overview of pharmacy operations.
+  // Color coding warns the pharmacist about issues (bad inventory, expired stock).
   const cards = [
     {
       title: isInventoryBad ? "Bad" : "Good",
@@ -59,10 +64,17 @@ export default function Dashboard() {
     },
   ];
 
+  // Show the 5 oldest pending prescriptions so the pharmacist sees the work that's been
+  // waiting longest first. Extract only needed fields to keep the table lightweight.
   const rows = useMemo(
     () =>
       [...pendingPrescriptions]
-        .reverse()
+        .sort((a, b) => {
+          // Sort by queuedAt (oldest first) so longest-waiting prescriptions appear first
+          const aTime = a.queuedAt ? new Date(a.queuedAt).getTime() : Number.MAX_SAFE_INTEGER;
+          const bTime = b.queuedAt ? new Date(b.queuedAt).getTime() : Number.MAX_SAFE_INTEGER;
+          return aTime - bTime;
+        })
         .slice(0, 5)
         .map((p) => ({
           pid: p.pid,
@@ -72,6 +84,8 @@ export default function Dashboard() {
     [pendingPrescriptions]
   );
 
+  // Find the next prescription in queue (earliest queuedAt time) so the token display
+  // shows which patient to call first. This helps organize the dispensing workflow.
   const currentToken = useMemo(() => {
     if (pendingPrescriptions.length === 0) return "--";
 
@@ -95,7 +109,7 @@ export default function Dashboard() {
       <div>
         <h1 className="text-3xl font-extrabold text-slate-900">Dashboard</h1>
 
-        {/* Stat Cards */}
+        {/* Display key metrics at the top so the pharmacist gets a bird's-eye view of operations at a glance. */}
         <StatCardsGrid cards={cards} className="mt-6" />
 
         {/* Table + Right column */}
@@ -120,7 +134,7 @@ export default function Dashboard() {
 
               <div className="h-px bg-slate-200" />
 
-              {/* Rows */}
+              {/* Rows: make scrollable so dashboard stays compact even with many prescriptions. */}
               <div className="max-h-[360px] overflow-y-auto px-6 py-2">
                 {rows.length === 0 && (
                   <div className="py-8 text-center text-sm font-semibold text-slate-500">
@@ -149,7 +163,7 @@ export default function Dashboard() {
             </div>
           </section>
 
-          {/* Calendar + Tokens */}
+          {/* Calendar + Token display: desktop-only sidebar that shows queue info and date context. */}
           <section className="col-span-12 xl:col-span-4 space-y-6 mt-10">
             <CalendarCard />
             <TokenCards currentToken={currentToken} toDispense={pendingCount} />

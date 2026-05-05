@@ -15,7 +15,8 @@ export default function Prescriptions() {
   const { pendingPrescriptions, patientHistory } = usePrescription();
   const { medicines } = useMedicines();
   const [searchParams, setSearchParams] = useSearchParams();
-  // Read the active tab from the URL so the page remembers which tab you were on if you refresh.
+  // Persist the active tab in the URL so the user's view preference survives a page refresh.
+  // This also makes tab state shareable via URL and integrates with browser history.
   const initialTab = searchParams.get("tab") === "finished" ? "finished" : "pending";
   const [activeTab, setActiveTab] = useState(initialTab);
   const isFinishedTab = activeTab === "finished";
@@ -23,18 +24,24 @@ export default function Prescriptions() {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
+  // When switching tabs, reset pagination to page 1 so users always see fresh results
+  // and the URL reflects the new tab to preserve navigation state.
   const setTab = (tab) => {
     setActiveTab(tab);
     setSearchParams(tab === "finished" ? { tab: "finished" } : {});
     setCurrentPage(1);
   };
 
+  // Compute the active tab's prescription list (pending or finished) along with enriched
+  // display data (formatted dates, billing amounts) only when inputs change to avoid
+  // expensive recalculations on every render.
   const currentRows = useMemo(
-
     () => getPrescriptionRows(activeTab, pendingPrescriptions, patientHistory, medicines),
     [activeTab, pendingPrescriptions, patientHistory, medicines]
   );
 
+  // Slice the full list into pages so large prescription lists don't render all cards at once,
+  // keeping the UI fast and responsive.
   const totalPages = Math.ceil(currentRows.length / itemsPerPage) || 1;
   const paginatedRows = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
@@ -91,6 +98,7 @@ export default function Prescriptions() {
             />
           ))}
 
+          {/* Show a friendly empty state message so users know the list is empty vs. loading. */}
           {currentRows.length === 0 && (
             <div className="bg-slate-50 rounded-[40px] border-2 border-dashed border-slate-200 py-20 flex flex-col items-center">
               <div className="bg-white p-4 rounded-3xl shadow-sm mb-4">
@@ -102,7 +110,7 @@ export default function Prescriptions() {
           )}
         </div>
 
-        {/* Pagination Controls */}
+        {/* Show pagination controls only when there are results to avoid cluttering the empty state. */}
         {currentRows.length > 0 && (
           <div className="mt-8 flex items-center justify-between">
             <p className="text-sm text-slate-700 font-medium">

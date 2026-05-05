@@ -35,7 +35,7 @@ export function getPrescriptionRows(activeTab, pendingPrescriptions = [], patien
   const list = activeTab === "pending" ? pendingPrescriptions : patientHistory;
 
   return [...list]
-    .sort((a, b) => getRowTimestamp(b) - getRowTimestamp(a))
+    .sort((a, b) => getRowTimestamp(a) - getRowTimestamp(b))
     .map((item) => ({
       ...item,
       bill: calculatePrescriptionBill(item.items, medicines),

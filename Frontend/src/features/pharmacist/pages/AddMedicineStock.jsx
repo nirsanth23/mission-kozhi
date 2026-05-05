@@ -10,6 +10,7 @@ export default function AddMedicineStock() {
     const { medicines, addStock } = useMedicines();
     const [error, setError] = useState("");
 
+    // resolve the medicine once so the page can show the current item without extra lookups.
     const medicine = useMemo(
         () => medicines.find((m) => String(m.id) === String(medicineId)),
         [medicines, medicineId]
@@ -21,6 +22,7 @@ export default function AddMedicineStock() {
         expiryDate: "",
     });
 
+    // clear stale errors while typing so the user only sees feedback for the latest input.
     const update = (key) => (e) => {
         setError("");
 
@@ -30,9 +32,11 @@ export default function AddMedicineStock() {
             return;
         }
 
+        // merge the edited field so each change preserves the rest of the stock form.
         setForm((p) => ({ ...p, [key]: nextValue }));
     };
 
+    // validate first so stock updates fail fast with friendly messages instead of a backend round trip.
     const onSubmit = async (e) => {
         e.preventDefault();
         setError("");
@@ -49,11 +53,13 @@ export default function AddMedicineStock() {
         }
 
         try {
+            // send a clean payload so the backend can append one stock batch to the medicine.
             await addStock(Number(medicineId), {
                 quantity: quantityResult.value,
                 manufacturingDate: form.manufacturingDate,
                 expiryDate: form.expiryDate,
             });
+            // return to the medicine detail page immediately so the user can confirm the updated stock.
             navigate(`/medicines/${medicineId}`);
         } catch (err) {
             setError("Failed to add stock. Please try again.");
@@ -89,7 +95,7 @@ export default function AddMedicineStock() {
                 Add Stock
             </h1>
 
-            {/* Medicine summary */}
+            {/* show the current medicine summary up front so the user can confirm they are adding stock to the right item. */}
             <div className="mt-6 rounded-2xl bg-white shadow-card px-8 py-6">
                 <div className="grid grid-cols-4 gap-6 text-sm">
                     <div>
@@ -112,15 +118,17 @@ export default function AddMedicineStock() {
             </div>
 
             {error && (
+                // keep errors near the form so stock validation problems are easy to spot and fix.
                 <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
                     {error}
                 </div>
             )}
 
+            {/* keep the form compact and direct so the user can add stock without extra steps. */}
             <form onSubmit={onSubmit} className="mt-8">
                 <div className="grid grid-cols-12 gap-10">
 
-                    {/* Quantity */}
+                    {/* quantity is the core value that changes the medicine stock total. */}
                     <div className="col-span-12 xl:col-span-4">
                         <label className={labelCls}>Quantity{reqStar}</label>
                         <div className="mt-3">
@@ -137,7 +145,7 @@ export default function AddMedicineStock() {
                         </div>
                     </div>
 
-                    {/* Manufacturing Date */}
+                    {/* record the batch date so stock can be traced later if needed. */}
                     <div className="col-span-12 xl:col-span-4">
                         <label className={labelCls}>Manufacturing Date</label>
                         <div className="mt-3">
@@ -150,7 +158,7 @@ export default function AddMedicineStock() {
                         </div>
                     </div>
 
-                    {/* Expiry Date */}
+                    {/* expiry date matters for pharmacy safety, so expired stock can be spotted quickly. */}
                     <div className="col-span-12 xl:col-span-4">
                         <label className={labelCls}>Expiry Date{reqStar}</label>
                         <div className="mt-3">
@@ -169,6 +177,7 @@ export default function AddMedicineStock() {
                         to={`/medicines/${medicineId}`}
                         className="rounded-xl border border-slate-300 px-8 py-3 text-sm font-semibold text-slate-700 hover:opacity-80"
                     >
+                        {/* let the user back out without changing inventory if they opened the wrong medicine. */}
                         Cancel
                     </Link>
                     <PharmacistButton
@@ -176,6 +185,7 @@ export default function AddMedicineStock() {
                         variant="primary"
                         size="lg"
                     >
+                        {/* make the action clear so the user knows this saves the new stock batch. */}
                         Add Stock
                     </PharmacistButton>
                 </div>
