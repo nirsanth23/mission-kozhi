@@ -10,6 +10,7 @@ import NursePatientTransfer from "./pages/NursePatientTransfer";
 import NurseSettings from "./pages/NurseSettings";
 import NurseAddVitals from "./pages/NurseAddVitals";
 import NurseInpatientServices from "./pages/NurseInpatientServices";
+import NurseSchedule from "./pages/NurseSchedule";
 
 export default function NurseRoutes() {
   return (
@@ -24,6 +25,7 @@ export default function NurseRoutes() {
       <Route index element={<NurseDashboard />} />
       <Route path="vitals" element={<NurseVitals />} />
       <Route path="vitals/add/:id" element={<NurseAddVitals />} />
+      <Route path="schedule" element={<NurseSchedule />} />
       <Route path="beds" element={<NurseBedWard />} />
       <Route path="daily-notes" element={<NurseDailyNotes />} />
       <Route path="emergency-beds" element={<NurseEmergencyBeds />} />

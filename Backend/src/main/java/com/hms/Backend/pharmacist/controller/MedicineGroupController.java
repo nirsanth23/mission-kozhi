@@ -17,7 +17,8 @@ import com.hms.Backend.pharmacist.dto.MedicineGroupDto;
 import com.hms.Backend.pharmacist.service.MedicineGroupService;
 
 @RestController
-@RequestMapping("/medicine-groups")
+@RequestMapping("/api/medicine-groups")
+
 public class MedicineGroupController {
 
     @Autowired

@@ -8,7 +8,7 @@ import AddNotes from './pages/AddNotes';
 import PatientNotesView from './pages/PatientNotesView';
 import Prescribe from './pages/Prescribe';
 import RequestTest from './pages/RequestTest';
-import ReportDetails from './pages/ReportDetails';
+
 import Ward from './pages/Ward';
 import Appointments from './pages/Appointments';
 import Surgeries from './pages/Surgeries';
@@ -24,7 +24,7 @@ function DoctorRoutes() {
         <Route path="appointments" element={<Appointments />} />
         <Route path="surgeries" element={<Surgeries />} />
         <Route path="patients" element={<Patients />} />
-        <Route path="reports" element={<ReportDetails />} />
+
         <Route path="ward" element={<Ward />} />
         <Route path="settings" element={<Settings />} />
         <Route path="notifications" element={<NotificationsPage />} />

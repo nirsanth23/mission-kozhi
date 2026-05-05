@@ -1,5 +1,8 @@
 package com.hms.Backend.admin.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -17,6 +20,11 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
+/**
+ * This class stores the basic fee settings for a doctor, 
+ * including consultation, follow-up, and emergency fees.
+ * It also links to the doctor's weekly duty schedule.
+ */
 @Entity
 @Table(
     name = "admin_doctor_fee_config",
@@ -25,6 +33,8 @@ import jakarta.persistence.UniqueConstraint;
         columnNames = {"doctor_name", "specialization"}
     )
 )
+@Getter
+@Setter
 public class AdminDoctorFeeConfig {
 
     @Id
@@ -58,65 +68,25 @@ public class AdminDoctorFeeConfig {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public Long getId() {
-        return id;
-    }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
 
-    public String getDoctorName() {
-        return doctorName;
-    }
 
-    public void setDoctorName(String doctorName) {
-        this.doctorName = doctorName;
-    }
 
-    public String getSpecialization() {
-        return specialization;
-    }
 
-    public void setSpecialization(String specialization) {
-        this.specialization = specialization;
-    }
 
-    public BigDecimal getConsultationFee() {
-        return consultationFee;
-    }
 
-    public void setConsultationFee(BigDecimal consultationFee) {
-        this.consultationFee = consultationFee;
-    }
 
-    public BigDecimal getFollowUpFee() {
-        return followUpFee;
-    }
 
-    public void setFollowUpFee(BigDecimal followUpFee) {
-        this.followUpFee = followUpFee;
-    }
 
-    public BigDecimal getEmergencyFee() {
-        return emergencyFee;
-    }
 
-    public void setEmergencyFee(BigDecimal emergencyFee) {
-        this.emergencyFee = emergencyFee;
-    }
 
-    public LocalDateTime getUpdatedAt() {
-        return updatedAt;
-    }
 
-    public void setUpdatedAt(LocalDateTime updatedAt) {
-        this.updatedAt = updatedAt;
-    }
 
-    public List<AdminDoctorDutyDay> getDutyDays() {
-        return dutyDays;
-    }
+
+
+
+
+
 
     public void setDutyDays(List<AdminDoctorDutyDay> dutyDays) {
         if (this.dutyDays == null) {

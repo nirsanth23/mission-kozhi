@@ -13,6 +13,7 @@ const AdminReportsList = () => {
   const [usingApi, setUsingApi] = useState(false);
   const itemsPerPage = 7;
 
+  // WHY: Fetches the list of all system-generated reports from the Backend service.
   const fetchReports = async () => {
     try {
       const response = await getAllReports();
@@ -29,7 +30,7 @@ const AdminReportsList = () => {
 
   useEffect(() => { fetchReports(); }, []);
 
-  // Filter by search + type
+  // WHY: Implements real-time filtering based on the search box and the Report Type dropdown (Financial/Operational).
   const filteredReports = reports.filter((report) => {
     const matchesSearch =
       searchTerm === "" ||

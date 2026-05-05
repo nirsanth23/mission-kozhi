@@ -1,10 +1,8 @@
 package com.hms.Backend.pharmacist.dto;
 
 import lombok.Data;
-import lombok.NoArgsConstructor;
 
 @Data
-@NoArgsConstructor
 public class PharmacistProfileSettingsDto {
     private Long id;
     private String pharmacistCode;
@@ -19,4 +17,39 @@ public class PharmacistProfileSettingsDto {
     private Integer sessionTimeout;
     private Boolean twoFactor;
     private String readNotificationIds;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 }

@@ -11,6 +11,7 @@ import java.util.Optional;
 
 @Service
 public class GeneralFeeService {
+    // This service manages general fees for consultations and department visits.
 
     @Autowired
     private GeneralFeeRepository repository;
@@ -27,6 +28,7 @@ public class GeneralFeeService {
         return repository.save(fee);
     }
 
+    // Update fee details. If status is "Paid", it automatically records today's date.
     public GeneralFee updateGeneralFee(Long id, GeneralFee feeDetails) {
         return repository.findById(id).map(fee -> {
             fee.setInvoiceId(feeDetails.getInvoiceId());
@@ -37,6 +39,12 @@ public class GeneralFeeService {
             fee.setDate(feeDetails.getDate());
             fee.setTotalAmount(feeDetails.getTotalAmount());
             fee.setStatus(feeDetails.getStatus());
+            // Track when payment was collected
+            if ("Paid".equalsIgnoreCase(feeDetails.getStatus())) {
+                fee.setPaidDate(java.time.LocalDate.now().toString());
+            } else {
+                fee.setPaidDate(null);
+            }
             return repository.save(fee);
         }).orElseThrow(() -> new RuntimeException("GeneralFee not found with id: " + id));
     }
@@ -45,13 +53,26 @@ public class GeneralFeeService {
         repository.findByInvoiceId(invoiceId).ifPresent(fee -> repository.delete(fee));
     }
 
+    // Find all fees for a patient on a certain date and update their payment status.
     @Transactional
     public void updateStatusByPatientAndDate(String patientId, String date, String status) {
         String cleanStatus = status.replace("\"", "");
         List<GeneralFee> fees = repository.findByPatientIdAndDate(patientId, date);
         for (GeneralFee fee : fees) {
             fee.setStatus(cleanStatus);
+            if ("Paid".equalsIgnoreCase(cleanStatus)) {
+                fee.setPaidDate(java.time.LocalDate.now().toString());
+            } else {
+                fee.setPaidDate(null);
+            }
             repository.save(fee);
         }
+    }
+
+    // Delete all fees associated with a specific patient and date.
+    @Transactional
+    public void deleteByPatientIdAndDate(String patientId, String date) {
+        List<GeneralFee> fees = repository.findByPatientIdAndDate(patientId, date);
+        repository.deleteAll(fees);
     }
 }

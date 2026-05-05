@@ -12,9 +12,16 @@ import java.util.List;
 public class BedController {
 
     private final BedRepository bedRepository;
+    private final com.hms.Backend.admin.service.WardService wardService;
 
-    public BedController(BedRepository bedRepository) {
+    public BedController(BedRepository bedRepository, com.hms.Backend.admin.service.WardService wardService) {
         this.bedRepository = bedRepository;
+        this.wardService = wardService;
+    }
+
+    @GetMapping("/next-number/{wardName}")
+    public ResponseEntity<Integer> getNextRoomNumber(@PathVariable String wardName) {
+        return ResponseEntity.ok(wardService.getNextRoomNumberForWard(wardName));
     }
 
     // GET all beds

@@ -1,5 +1,8 @@
 package com.hms.Backend.pharmacist.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -13,8 +16,8 @@ import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "medicine_stock", schema = "public")
-@Data
-@NoArgsConstructor
+@Getter
+@Setter
 public class MedicineStock {
 
     @Id
@@ -31,4 +34,14 @@ public class MedicineStock {
     @JoinColumn(name = "medicine_id")
     @com.fasterxml.jackson.annotation.JsonIgnore
     private Medicine medicine;
+
+
+
+
+
+
+
+
+
+
 }

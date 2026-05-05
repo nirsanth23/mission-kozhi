@@ -1,13 +1,16 @@
 package com.hms.Backend.pharmacist.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "doctor_prescription_items")
-@Data
-@NoArgsConstructor
+@Getter
+@Setter
 public class PrescriptionItem {
 
     @Id
@@ -25,4 +28,28 @@ public class PrescriptionItem {
     private String morningDose;
     private String afternoonDose;
     private String nightDose;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 }

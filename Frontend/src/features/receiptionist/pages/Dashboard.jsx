@@ -5,6 +5,7 @@ import Swal from "sweetalert2";
 
 
 export default function Dashboard() {
+  // This is the main screen that shows today's overview, including collections and the appointment queue.
   const navigate = useNavigate();
   const [rows, setRows] = useState([]);
   const [counts, setCounts] = useState({
@@ -31,6 +32,7 @@ export default function Dashboard() {
     return `${year}-${month}-${day}`;
   };
 
+  // Fetch all necessary data for the dashboard (counts, daily collection, and appointment queue).
   const fetchDashboardData = async () => {
     const todayStr = getTodayString();
     
@@ -87,16 +89,48 @@ export default function Dashboard() {
       // 3. Fetch Inpatients for Admissions count
       const ipRes = await fetch("/api/inpatient");
       let todayIpCount = 0;
+      let inpatientCollection = 0;
       if (ipRes.ok) {
         const inpatients = await ipRes.json();
         todayIpCount = inpatients.filter(i => isDateToday(i.createdAt)).length;
+        
+        // Sum inpatient payments marked "Paid" today
+        inpatientCollection = inpatients
+          .filter(i => i.paymentStatus === "Paid" && isDateToday(i.updatedAt))
+          .reduce((sum, i) => sum + (Number(i.totalAmount) || 0), 0);
       }
+
+      // 4. Fetch General Fee collection for today
+      let generalFeeCollection = 0;
+      try {
+        const gfRes = await fetch("/api/generalfee");
+        if (gfRes.ok) {
+          const fees = await gfRes.json();
+          generalFeeCollection = fees
+            .filter(f => f.status === "Paid" && f.paidDate === todayStr)
+            .reduce((sum, f) => sum + (Number(f.totalAmount) || 0), 0);
+        }
+      } catch (e) { /* ignore */ }
+
+      // 5. Fetch Lab & Extra Services collection for today
+      let labCollection = 0;
+      try {
+        const labRes = await fetch("/api/receptionist/payments/lab-services/outpatients");
+        if (labRes.ok) {
+          const labData = await labRes.json();
+          labCollection = labData
+            .filter(l => l.paidDate === todayStr)
+            .reduce((sum, l) => sum + (Number(l.totalPrice) || 0), 0);
+        }
+      } catch (e) { /* ignore */ }
+
+      const totalCollection = generalFeeCollection + labCollection + inpatientCollection;
 
       setCounts({
         appointments: todayApps.length,
         patients: todayPatientsCount,
         inpatients: todayIpCount,
-        collection: 0 // Will implement collection logic later if needed
+        collection: totalCollection
       });
 
     } catch (err) {
@@ -254,6 +288,7 @@ export default function Dashboard() {
     }
   };
 
+  // Toggle a patient's arrival status. If they arrive, their fee is automatically marked as "Paid".
   const onToggleArrived = async (row) => {
     // Basic arrival toggle logic
     const newStatus = !row.arrived;
@@ -302,7 +337,9 @@ export default function Dashboard() {
           </div>
           <div className="rounded-3xl bg-[#F2F2F7] px-8 py-7 text-center shadow-sm">
             <p className="text-[14px] font-semibold text-gray-800">Today Collection</p>
-            <p className="mt-3 text-[56px] leading-none font-extrabold text-black">{counts.collection || 0}</p>
+            <p className="mt-3 text-[36px] leading-none font-extrabold text-black">
+                {counts.collection > 0 ? `Rs.${counts.collection.toLocaleString()}` : 0}
+              </p>
           </div>
         </div>
 

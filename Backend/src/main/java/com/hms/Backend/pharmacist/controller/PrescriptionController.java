@@ -15,7 +15,7 @@ import com.hms.Backend.pharmacist.dto.PrescriptionDto;
 import com.hms.Backend.pharmacist.service.PrescriptionService;
 
 @RestController
-@RequestMapping("/pharmacist/prescriptions")
+@RequestMapping("/api/pharmacist/prescriptions")
 public class PrescriptionController {
 
     @Autowired

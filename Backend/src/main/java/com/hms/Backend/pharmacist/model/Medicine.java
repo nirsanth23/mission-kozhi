@@ -1,5 +1,8 @@
 package com.hms.Backend.pharmacist.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.util.List;
 
 import jakarta.persistence.CascadeType;
@@ -16,8 +19,8 @@ import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "medicine", schema = "public")
-@Data
-@NoArgsConstructor
+@Getter
+@Setter
 public class Medicine {
 
     @Id
@@ -48,4 +51,26 @@ public class Medicine {
     // Cascade keeps batch records in sync with medicine lifecycle to avoid orphan stock rows.
     @OneToMany(mappedBy = "medicine", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<MedicineStock> stockBatches;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 }

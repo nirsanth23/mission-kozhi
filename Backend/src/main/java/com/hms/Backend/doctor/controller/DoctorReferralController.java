@@ -19,6 +19,7 @@ import com.hms.Backend.doctor.service.DoctorReferralService;
 
 import lombok.RequiredArgsConstructor;
 
+// Provides external API access to handle and track specialist referrals.
 @RestController
 @RequestMapping("/api/doctor/referrals")
 @RequiredArgsConstructor
@@ -27,21 +28,25 @@ public class DoctorReferralController {
     private final DoctorReferralService doctorReferralService;
 
     @PostMapping
+    // Sets up and registers a brand new referral into the database
     public ResponseEntity<DoctorReferralDto> createReferral(@RequestBody DoctorReferralCreateRequestDto payload) {
         return ResponseEntity.ok(doctorReferralService.createReferral(payload));
     }
 
     @GetMapping("/incoming")
+    // Retrieves a complete list of incoming referrals from the system
     public ResponseEntity<List<DoctorReferralDto>> getIncomingReferrals() {
         return ResponseEntity.ok(doctorReferralService.getIncomingReferrals());
     }
 
     @GetMapping("/sent")
+    // Retrieves a complete list of sent referrals from the system
     public ResponseEntity<List<DoctorReferralDto>> getSentReferrals() {
         return ResponseEntity.ok(doctorReferralService.getSentReferrals());
     }
 
     @PatchMapping("/{id}/seen")
+    // Handles the business logic to mark the referral seen
     public ResponseEntity<DoctorReferralDto> markReferralSeen(@PathVariable Long id) {
         return ResponseEntity.ok(doctorReferralService.markReferralSeen(id));
     }

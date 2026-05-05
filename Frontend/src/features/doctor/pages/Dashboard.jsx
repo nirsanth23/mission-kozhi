@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronRight, ChevronLeft, Eye } from 'lucide-react';
-import { getDoctorPatients } from '../api/patientsApi';
+import { getDoctorPatients, getDoctorEmergencyPatients } from '../api/patientsApi';
 import { getDoctorProfile } from '../api/doctorProfileApi';
-import { getDoctorAppointments } from '../api/appointmentsApi';
+import { getDoctorAppointments, getTodaysRemainingAppointments } from '../api/appointmentsApi';
+
+// The main landing page showing a quick summary of today's workload and important system alerts.
 
 // ==========================================
 // CALENDAR COMPONENT
@@ -116,6 +118,9 @@ const Dashboard = () => {
   const [patients, setPatients] = useState([]);
   const [loadingPatients, setLoadingPatients] = useState(true);
   const [patientsError, setPatientsError] = useState('');
+  const [emergencyPatients, setEmergencyPatients] = useState([]);
+  const [loadingEmergencyPatients, setLoadingEmergencyPatients] = useState(true);
+  const [emergencyPatientsError, setEmergencyPatientsError] = useState('');
   const [doctor, setDoctor] = useState(null);
   const [loadingDoctor, setLoadingDoctor] = useState(true);
   const [appointmentCount, setAppointmentCount] = useState(0);
@@ -135,6 +140,23 @@ const Dashboard = () => {
     };
 
     loadPatients();
+  }, []);
+
+  useEffect(() => {
+    const loadEmergency = async () => {
+      try {
+        setLoadingEmergencyPatients(true);
+        setEmergencyPatientsError('');
+        const data = await getDoctorEmergencyPatients();
+        setEmergencyPatients(data);
+      } catch (err) {
+        setEmergencyPatientsError('Failed to load emergency patients.');
+      } finally {
+        setLoadingEmergencyPatients(false);
+      }
+    };
+
+    loadEmergency();
   }, []);
 
   useEffect(() => {
@@ -162,29 +184,7 @@ const Dashboard = () => {
         }
 
         const data = await getDoctorAppointments(doctor.doctorCode);
-        const today = new Date();
-
-        const remainingToday = data.filter((appointment) => {
-          const dateTime = new Date(appointment.appointmentDateTime);
-          if (Number.isNaN(dateTime.getTime())) {
-            return false;
-          }
-
-          const isToday =
-            dateTime.getFullYear() === today.getFullYear() &&
-            dateTime.getMonth() === today.getMonth() &&
-            dateTime.getDate() === today.getDate();
-
-          const normalizedStatus = String(appointment.status || '').toLowerCase();
-          const isCompletedOrCancelled =
-            normalizedStatus === 'completed' ||
-            normalizedStatus === 'cancelled' ||
-            normalizedStatus === 'canceled';
-
-          return isToday && !isCompletedOrCancelled;
-        }).length;
-
-        setAppointmentCount(remainingToday);
+        setAppointmentCount(getTodaysRemainingAppointments(data).length);
       } catch (loadError) {
         setAppointmentCount(0);
       }
@@ -235,7 +235,9 @@ const Dashboard = () => {
             </div>
           </button>
 
-          <button className="bg-white rounded-[2rem] p-5 flex flex-col items-center shadow-[4px_0_20px_rgba(0,0,0,0.05)] h-36 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 outline-none w-full">
+          <button 
+            onClick={() => navigate('/doctor/surgeries')}
+            className="bg-white rounded-[2rem] p-5 flex flex-col items-center shadow-[4px_0_20px_rgba(0,0,0,0.05)] h-36 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 outline-none w-full">
             <h3 className="text-gray-900 font-semibold text-[20px] mb-2 w-full text-center">Surgeries</h3>
             <div className="flex flex-col items-center justify-center flex-1 w-full">
               <p className="text-[64px] font-semibold text-gray-900 leading-none">{surgeryCount}</p>
@@ -259,34 +261,34 @@ const Dashboard = () => {
                   <th className="py-4 px-6 rounded-l-xl whitespace-nowrap">Patient ID</th>
                   <th className="py-4 px-6 whitespace-nowrap">Patient Name</th>
                   <th className="py-4 px-6 whitespace-nowrap">Ward</th>
-                  <th className="py-4 px-6 whitespace-nowrap">Room Number</th>
+                  <th className="py-4 px-6 whitespace-nowrap">Room</th>
                   <th className="py-4 px-6 whitespace-nowrap">Diagnosis</th>
                   <th className="py-4 px-6 whitespace-nowrap">Admitted on</th>
                   <th className="py-4 px-6 text-center rounded-r-xl whitespace-nowrap">Activity</th>
                 </tr>
               </thead>
               <tbody>
-                {loadingPatients ? (
+                {loadingEmergencyPatients ? (
                   <tr>
                     <td colSpan="7" className="text-center py-12 text-gray-400 italic">Loading emergency patients...</td>
                   </tr>
-                ) : patientsError ? (
+                ) : emergencyPatientsError ? (
                   <tr>
-                    <td colSpan="7" className="text-center py-12 text-[#D84B4B] italic">{patientsError}</td>
+                    <td colSpan="7" className="text-center py-12 text-[#D84B4B] italic">{emergencyPatientsError}</td>
                   </tr>
-                ) : wardPatients.length === 0 ? (
+                ) : emergencyPatients.length === 0 ? (
                   <tr>
                     <td colSpan="7" className="text-center py-12 text-gray-400 italic">No emergency patients yet.</td>
                   </tr>
                 ) : (
-                  wardPatients.map((patient) => (
+                  emergencyPatients.map((patient) => (
                     <tr
                       key={patient.id}
                       className="text-[13px] text-gray-600 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors"
                     >
                       <td className="py-4 px-6 font-medium text-gray-800">{patient.patientCode}</td>
                       <td className="py-4 px-6">{patient.name}</td>
-                      <td className="py-4 px-6">ICU</td>
+                      <td className="py-4 px-6">{patient.ward}</td>
                       <td className="py-4 px-6">{patient.bedNumber}</td>
                       <td className="py-4 px-6">{patient.department}</td>
                       <td className="py-4 px-6">{patient.admittedOnLabel}</td>

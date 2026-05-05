@@ -1,5 +1,8 @@
 package com.hms.Backend.admin.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +24,8 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "admin_duty_schedule_unit")
+@Getter
+@Setter
 public class AdminDutyScheduleUnit {
 
     @Id
@@ -64,73 +69,27 @@ public class AdminDutyScheduleUnit {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public Long getId() {
-        return id;
-    }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
 
-    public AdminDutyScheduleWeek getScheduleWeek() {
-        return scheduleWeek;
-    }
 
-    public void setScheduleWeek(AdminDutyScheduleWeek scheduleWeek) {
-        this.scheduleWeek = scheduleWeek;
-    }
 
-    public String getUnitName() {
-        return unitName;
-    }
 
-    public void setUnitName(String unitName) {
-        this.unitName = unitName;
-    }
 
-    public String getBadge() {
-        return badge;
-    }
 
-    public void setBadge(String badge) {
-        this.badge = badge;
-    }
 
-    public String getDotColor() {
-        return dotColor;
-    }
 
-    public void setDotColor(String dotColor) {
-        this.dotColor = dotColor;
-    }
 
-    public Integer getDisplayOrder() {
-        return displayOrder;
-    }
 
-    public void setDisplayOrder(Integer displayOrder) {
-        this.displayOrder = displayOrder;
-    }
 
-    public LocalDateTime getCreatedAt() {
-        return createdAt;
-    }
 
-    public void setCreatedAt(LocalDateTime createdAt) {
-        this.createdAt = createdAt;
-    }
 
-    public LocalDateTime getUpdatedAt() {
-        return updatedAt;
-    }
 
-    public void setUpdatedAt(LocalDateTime updatedAt) {
-        this.updatedAt = updatedAt;
-    }
 
-    public List<AdminDutyScheduleShift> getShifts() {
-        return shifts;
-    }
+
+
+
+
+
 
     public void setShifts(List<AdminDutyScheduleShift> shifts) {
         this.shifts = shifts;

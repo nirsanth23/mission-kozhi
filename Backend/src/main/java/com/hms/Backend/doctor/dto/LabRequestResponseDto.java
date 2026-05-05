@@ -4,6 +4,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 import java.util.List;
 
+// Represents the overall result bundle returned from the laboratory.
 @Data
 public class LabRequestResponseDto {
     private Long id;

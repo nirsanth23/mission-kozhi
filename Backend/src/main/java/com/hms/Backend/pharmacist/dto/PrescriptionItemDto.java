@@ -1,10 +1,8 @@
 package com.hms.Backend.pharmacist.dto;
 
 import lombok.Data;
-import lombok.NoArgsConstructor;
 
 @Data
-@NoArgsConstructor
 public class PrescriptionItemDto {
     private Long id;
     private String medicineCode;
@@ -14,4 +12,25 @@ public class PrescriptionItemDto {
     private String morningDose;
     private String afternoonDose;
     private String nightDose;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 }

@@ -1,5 +1,8 @@
 package com.hms.Backend.admin.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -8,8 +11,14 @@ import com.hms.Backend.lab.model.enums.ResultType;
 import com.hms.Backend.lab.model.enums.SampleType;
 import jakarta.persistence.*;
 
+/**
+ * This class represents a single lab test or service item and its price.
+ * It belongs to a specific section (like 'Hematology').
+ */
 @Entity
 @Table(name = "admin_service_lab_pricing")
+@Getter
+@Setter
 public class AdminServiceLabPricing {
 
     @Id
@@ -63,91 +72,32 @@ public class AdminServiceLabPricing {
         }
     }
 
-    public Long getId() {
-        return id;
-    }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
 
-    public AdminServiceLabNursePricingSection getSection() {
-        return section;
-    }
 
-    public void setSection(AdminServiceLabNursePricingSection section) {
-        this.section = section;
-    }
 
-    public String getTestCode() {
-        return testCode;
-    }
 
-    public void setTestCode(String testCode) {
-        this.testCode = testCode;
-    }
 
-    public String getItemName() {
-        return itemName;
-    }
 
-    public void setItemName(String itemName) {
-        this.itemName = itemName;
-    }
 
-    public BigDecimal getCharge() {
-        return charge;
-    }
 
-    public void setCharge(BigDecimal charge) {
-        this.charge = charge;
-    }
 
-    public String getStatus() {
-        return status;
-    }
 
-    public void setStatus(String status) {
-        this.status = status;
-    }
 
-    public LabCategory getLabCategory() {
-        return labCategory;
-    }
 
-    public void setLabCategory(LabCategory labCategory) {
-        this.labCategory = labCategory;
-    }
 
-    public SampleType getSampleType() {
-        return sampleType;
-    }
 
-    public void setSampleType(SampleType sampleType) {
-        this.sampleType = sampleType;
-    }
 
-    public ResultType getResultType() {
-        return resultType;
-    }
 
-    public void setResultType(ResultType resultType) {
-        this.resultType = resultType;
-    }
 
-    public Integer getDisplayOrder() {
-        return displayOrder;
-    }
 
-    public void setDisplayOrder(Integer displayOrder) {
-        this.displayOrder = displayOrder;
-    }
 
-    public LocalDateTime getUpdatedAt() {
-        return updatedAt;
-    }
 
-    public void setUpdatedAt(LocalDateTime updatedAt) {
-        this.updatedAt = updatedAt;
-    }
+
+
+
+
+
+
+
 }

@@ -39,6 +39,7 @@ const isTimeInRange = (time24, from12, to12) => {
 };
 
 export default function NewAppointment() {
+  // This page is used to book a new appointment for a patient.
   const navigate = useNavigate();
   const location = useLocation();
   const state = location.state || {};
@@ -114,6 +115,7 @@ export default function NewAppointment() {
   const selectedDoctorObj = doctors.find((d) => d.name === form.doctorName);
 
   // Auto-fetch appointment number and slots info
+  // Check the doctor's duty schedule to find available time slots for the chosen date.
   React.useEffect(() => {
     const fetchSlotsForDay = async () => {
       if (selectedDoctorObj && form.appointmentDate) {
@@ -222,6 +224,7 @@ export default function NewAppointment() {
 
   const [patientNic, setPatientNic] = useState("");
 
+  // Fetch the patient's name automatically when their ID is entered.
   const handlePatientIdBlur = async () => {
     if (!form.patientId || form.patientId === "HMS") {
       setPatientError("");
@@ -248,6 +251,7 @@ export default function NewAppointment() {
     navigate("/receptionist/appointments");
   };
 
+  // Save the new appointment and automatically create a billing entry (General Fee).
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -381,6 +385,7 @@ export default function NewAppointment() {
         date: form.appointmentDate,
         totalAmount,
         status: paymentStatus,
+        paidDate: paymentStatus === "Paid" ? (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })() : null,
         appointmentNo: Number(form.appointmentNo),
         time: form.appointmentTime,
       };

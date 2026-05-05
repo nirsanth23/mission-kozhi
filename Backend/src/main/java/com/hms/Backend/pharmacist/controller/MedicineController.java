@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.hms.Backend.pharmacist.service.MedicineService;
 
 @RestController
-@RequestMapping("/medicines")
+@RequestMapping("/api/medicines")
 public class MedicineController {
 
     @Autowired

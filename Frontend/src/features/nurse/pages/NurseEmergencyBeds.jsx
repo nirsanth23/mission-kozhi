@@ -10,6 +10,7 @@ export default function NurseEmergencyBeds() {
     fetchBeds();
   }, []);
 
+  // WHY: We fetch all beds to give the nurse a complete overview of the emergency unit's capacity at a glance.
   const fetchBeds = async () => {
     try {
       const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
@@ -60,7 +61,7 @@ export default function NurseEmergencyBeds() {
       const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
       const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
 
-      const dbStatus = newStatus.charAt(0).toUpperCase() + newStatus.slice(1);
+      // WHY: Updating status to "Cleaning" or "Available" immediately informs the reception and doctors that a room is ready.
       await axios.put(`${API_BASE_URL}/api/nurse/beds/${id}/status`, { status: dbStatus }, { headers });
 
       setBeds(prev => prev.map(b => b.id === id ? { ...b, status: newStatus } : b));
@@ -147,7 +148,7 @@ export default function NurseEmergencyBeds() {
 
       {/* Action Modal */}
       <Modal
-        open={!!selectedBed}
+        isOpen={!!selectedBed}
         title={`Room — ${selectedBed?.bedId}`}
         onClose={() => setSelectedBed(null)}
       >

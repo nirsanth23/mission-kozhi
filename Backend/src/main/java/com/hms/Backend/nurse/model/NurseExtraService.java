@@ -1,11 +1,16 @@
 package com.hms.Backend.nurse.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "nurse_extra_services")
+@Getter
+@Setter
 public class NurseExtraService {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -47,6 +52,8 @@ public class NurseExtraService {
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    private String paidDate; // YYYY-MM-DD — set when status changes to Paid
+
     @PrePersist
     protected void onCreate() {
         if (createdAt == null) createdAt = LocalDateTime.now();
@@ -55,45 +62,33 @@ public class NurseExtraService {
     }
 
     // Getters and Setters
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
 
-    public String getPatientId() { return patientId; }
-    public void setPatientId(String patientId) { this.patientId = patientId; }
 
-    public String getPatientType() { return patientType; }
-    public void setPatientType(String patientType) { this.patientType = patientType; }
 
-    public String getNurseId() { return nurseId; }
-    public void setNurseId(String nurseId) { this.nurseId = nurseId; }
 
-    public String getPatientName() { return patientName; }
-    public void setPatientName(String patientName) { this.patientName = patientName; }
 
-    public String getNurseName() { return nurseName; }
-    public void setNurseName(String nurseName) { this.nurseName = nurseName; }
 
-    public String getServiceType() { return serviceType; }
-    public void setServiceType(String serviceType) { this.serviceType = serviceType; }
 
-    public String getDetails() { return details; }
-    public void setDetails(String details) { this.details = details; }
 
-    public Integer getQuantity() { return quantity; }
-    public void setQuantity(Integer quantity) { this.quantity = quantity; }
 
-    public BigDecimal getUnitPrice() { return unitPrice; }
-    public void setUnitPrice(BigDecimal unitPrice) { this.unitPrice = unitPrice; }
 
-    public BigDecimal getTotalPrice() { return totalPrice; }
-    public void setTotalPrice(BigDecimal totalPrice) { this.totalPrice = totalPrice; }
 
-    public String getStatus() { return status; }
-    public void setStatus(String status) { this.status = status; }
 
-    public LocalDateTime getServiceDate() { return serviceDate; }
-    public void setServiceDate(LocalDateTime serviceDate) { this.serviceDate = serviceDate; }
 
-    public LocalDateTime getCreatedAt() { return createdAt; }
-    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 }

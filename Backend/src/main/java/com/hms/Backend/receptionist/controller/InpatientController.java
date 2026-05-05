@@ -14,6 +14,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/inpatient")
 public class InpatientController {
+    // API endpoints for managing ward admissions and discharges.
 
     @Autowired
     private InpatientService inpatientService;
@@ -33,12 +34,14 @@ public class InpatientController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    // Create a new inpatient record
     @PostMapping
     public ResponseEntity<Inpatient> createInpatient(@RequestBody Inpatient inpatient) {
         Inpatient savedInpatient = inpatientService.saveInpatient(inpatient);
         return new ResponseEntity<>(savedInpatient, HttpStatus.CREATED);
     }
 
+    // Update an existing inpatient record
     @PutMapping("/{id}")
     public ResponseEntity<Inpatient> updateInpatient(
             @PathVariable Long id, @RequestBody Inpatient inpatientDetails) {
@@ -82,5 +85,32 @@ public class InpatientController {
         return inpatientService.getInpatientById(id)
                 .map(ip -> ResponseEntity.ok(nurseInpatientBillingService.getBillingBreakdown(ip.getPatientId())))
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    @PatchMapping("/{id}/payment")
+    public ResponseEntity<Inpatient> updatePaymentStatus(
+            @PathVariable Long id, @RequestBody Map<String, Object> body) {
+        try {
+            String paymentStatus = (String) body.get("paymentStatus");
+            java.math.BigDecimal totalAmount = body.get("totalAmount") != null
+                    ? new java.math.BigDecimal(body.get("totalAmount").toString())
+                    : null;
+            Inpatient updated = inpatientService.updatePaymentStatus(id, paymentStatus, totalAmount);
+            return ResponseEntity.ok(updated);
+        } catch (RuntimeException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    @PatchMapping("/{id}/discharge-date")
+    public ResponseEntity<Inpatient> updateDischargeDate(
+            @PathVariable Long id, @RequestBody Map<String, String> body) {
+        try {
+            String newDate = body.get("dischargeDate");
+            Inpatient updated = inpatientService.updateDischargeDate(id, newDate);
+            return ResponseEntity.ok(updated);
+        } catch (RuntimeException e) {
+            return ResponseEntity.notFound().build();
+        }
     }
 }

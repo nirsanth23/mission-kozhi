@@ -1,5 +1,8 @@
 package com.hms.Backend.admin.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
@@ -11,6 +14,8 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "hospital_profiles")
+@Getter
+@Setter
 public class HospitalProfile {
 
     @Id
@@ -40,69 +45,26 @@ public class HospitalProfile {
     public HospitalProfile() {
     }
 
-    public Long getId() {
-        return id;
-    }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
 
-    public String getHospitalName() {
-        return hospitalName;
-    }
 
-    public void setHospitalName(String hospitalName) {
-        this.hospitalName = hospitalName;
-    }
 
-    public String getLicenseNumber() {
-        return licenseNumber;
-    }
 
-    public void setLicenseNumber(String licenseNumber) {
-        this.licenseNumber = licenseNumber;
-    }
 
-    public String getTaxInfo() {
-        return taxInfo;
-    }
 
-    public void setTaxInfo(String taxInfo) {
-        this.taxInfo = taxInfo;
-    }
 
-    public String getAddress() {
-        return address;
-    }
 
-    public void setAddress(String address) {
-        this.address = address;
-    }
 
-    public String getDescription() {
-        return description;
-    }
 
-    public void setDescription(String description) {
-        this.description = description;
-    }
 
-    public String getLogoUrl() {
-        return logoUrl;
-    }
 
-    public void setLogoUrl(String logoUrl) {
-        this.logoUrl = logoUrl;
-    }
 
-    public LocalDateTime getUpdatedAt() {
-        return updatedAt;
-    }
 
-    public void setUpdatedAt(LocalDateTime updatedAt) {
-        this.updatedAt = updatedAt;
-    }
+
+
+
+
+
 
     @PrePersist
     @PreUpdate

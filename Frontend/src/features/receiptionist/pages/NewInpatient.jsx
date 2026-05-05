@@ -15,6 +15,7 @@ const normalizePatientId = (value) => {
 };
 
 export default function NewInpatient() {
+  // This page is used to admit a patient into a specific ward and assign a doctor.
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
@@ -22,11 +23,16 @@ export default function NewInpatient() {
     patientName: "",
     ward: "",
     room: "",
+    doctorName: "",
     admissionDate: "",
     dischargeDate: "",
     diagnosis: "",
   });
   const [patientError, setPatientError] = useState("");
+
+  const [doctors, setDoctors] = useState([]);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [showDocs, setShowDocs] = useState(false);
 
   const [wards, setWards] = useState([]);
   const [beds, setBeds] = useState([]);
@@ -49,6 +55,32 @@ export default function NewInpatient() {
     fetchWards();
   }, []);
 
+  useEffect(() => {
+    const fetchDoctors = async () => {
+      try {
+        const response = await fetch("/api/doctors");
+        if (response.ok) {
+          const data = await response.json();
+          setDoctors(data);
+        }
+      } catch (err) {
+        console.error("Failed to fetch doctors:", err);
+      }
+    };
+    fetchDoctors();
+  }, []);
+
+  const filteredDoctors = doctors.filter((d) =>
+    d.name.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  const selectDoctor = (doc) => {
+    setForm((p) => ({ ...p, doctorName: doc.name }));
+    setSearchTerm("");
+    setShowDocs(false);
+  };
+
+  // Automatically find available beds when a ward is selected.
   useEffect(() => {
     const fetchBeds = async () => {
       if (!form.ward) {
@@ -80,6 +112,7 @@ export default function NewInpatient() {
     setForm((p) => ({ ...p, [name]: value }));
   };
 
+  // Automatically find the patient's name when you type their ID.
   const handlePatientIdBlur = async () => {
     if (!form.patientId || form.patientId === "HMS") {
       setPatientError("");
@@ -106,6 +139,7 @@ export default function NewInpatient() {
     navigate("/receptionist/inpatient");
   };
 
+  // Save the new admission and update the bed status to 'Occupied'.
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -115,6 +149,7 @@ export default function NewInpatient() {
       !form.patientName ||
       !form.ward ||
       !form.room ||
+      !form.doctorName ||
       !form.admissionDate ||
       !form.diagnosis
     ) {
@@ -133,6 +168,7 @@ export default function NewInpatient() {
       diagnosis: form.diagnosis,
       ward: form.ward,
       room: form.room,
+      doctorName: form.doctorName,
       admissionDate: form.admissionDate,
       dischargeDate: form.dischargeDate || null,
     };
@@ -178,7 +214,7 @@ export default function NewInpatient() {
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
           <form onSubmit={handleSubmit}>
             {/* Row 1 */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
               {/* Patient ID */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -208,6 +244,54 @@ export default function NewInpatient() {
                   onChange={handleChange}
                   className="w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 outline-none focus:ring-2 focus:ring-blue-200"
                 />
+              </div>
+
+              {/* Assigned Doctor */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Assigned Doctor <span className="text-red-500">*</span>
+                </label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    placeholder="Search doctor"
+                    value={searchTerm || form.doctorName}
+                    onFocus={() => {
+                      if (searchTerm) setShowDocs(true);
+                    }}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSearchTerm(val);
+                      setShowDocs(val.length > 0);
+                      if (form.doctorName) setForm(p => ({ ...p, doctorName: "" }));
+                    }}
+                    onBlur={() => {
+                      setTimeout(() => setShowDocs(false), 200);
+                    }}
+                    className="w-full h-12 rounded-md border border-gray-200 bg-[#E3EBF3] px-3 outline-none focus:ring-2 focus:ring-blue-200"
+                  />
+
+                  {showDocs && searchTerm && (
+                    <div className="absolute z-20 mt-1 w-full max-h-60 overflow-y-auto rounded-md border border-gray-100 bg-white shadow-xl">
+                      {filteredDoctors.length > 0 ? (
+                        filteredDoctors.map((doc) => (
+                          <div
+                            key={doc.id}
+                            onMouseDown={() => selectDoctor(doc)}
+                            className="cursor-pointer px-4 py-3 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 transition-colors border-b border-gray-50 last:border-0"
+                          >
+                            <div className="font-semibold">{doc.name}</div>
+                            <div className="text-xs text-gray-500">{doc.specialization || "General OPD"}</div>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="px-4 py-3 text-sm text-gray-500 italic">
+                          No doctors found
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 

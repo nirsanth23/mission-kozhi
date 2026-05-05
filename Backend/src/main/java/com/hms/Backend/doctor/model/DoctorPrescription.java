@@ -1,5 +1,8 @@
 package com.hms.Backend.doctor.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +20,8 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "doctor_prescriptions")
+@Getter
+@Setter
 public class DoctorPrescription {
 
     @Id
@@ -59,97 +64,35 @@ public class DoctorPrescription {
     public DoctorPrescription() {
     }
 
-    public Long getId() {
-        return id;
-    }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
 
-    public String getClientRequestId() {
-        return clientRequestId;
-    }
 
-    public void setClientRequestId(String clientRequestId) {
-        this.clientRequestId = clientRequestId;
-    }
 
-    public String getDoctorCode() {
-        return doctorCode;
-    }
 
-    public void setDoctorCode(String doctorCode) {
-        this.doctorCode = doctorCode;
-    }
 
-    public String getPatientCode() {
-        return patientCode;
-    }
 
-    public void setPatientCode(String patientCode) {
-        this.patientCode = patientCode;
-    }
 
-    public String getPatientName() {
-        return patientName;
-    }
 
-    public void setPatientName(String patientName) {
-        this.patientName = patientName;
-    }
 
-    public String getDoctorName() {
-        return doctorName;
-    }
 
-    public void setDoctorName(String doctorName) {
-        this.doctorName = doctorName;
-    }
 
-    public String getStatus() {
-        return status;
-    }
 
-    public void setStatus(String status) {
-        this.status = status;
-    }
 
-    public String getNotes() {
-        return notes;
-    }
 
-    public void setNotes(String notes) {
-        this.notes = notes;
-    }
 
-    public LocalDateTime getSentToPharmacyAt() {
-        return sentToPharmacyAt;
-    }
 
-    public void setSentToPharmacyAt(LocalDateTime sentToPharmacyAt) {
-        this.sentToPharmacyAt = sentToPharmacyAt;
-    }
 
-    public LocalDateTime getUpdatedAt() {
-        return updatedAt;
-    }
 
-    public void setUpdatedAt(LocalDateTime updatedAt) {
-        this.updatedAt = updatedAt;
-    }
 
-    public Long getVisitId() {
-        return visitId;
-    }
 
-    public void setVisitId(Long visitId) {
-        this.visitId = visitId;
-    }
 
-    public List<DoctorPrescriptionItem> getItems() {
-        return items;
-    }
+
+
+
+
+
+
+
 
     public void setItems(List<DoctorPrescriptionItem> items) {
         this.items.clear();

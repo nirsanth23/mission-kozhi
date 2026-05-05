@@ -13,6 +13,7 @@ import java.util.Optional;
 
 @Service
 public class InpatientService {
+    // This service manages patients who stay in wards and automatically handles bed availability.
 
     @Autowired
     private InpatientRepository inpatientRepository;
@@ -20,14 +21,22 @@ public class InpatientService {
     @Autowired
     private BedRepository bedRepository;
 
+    @Autowired
+    private PatientCleanupService patientCleanupService;
+
     public List<Inpatient> getAllInpatients() {
-        return inpatientRepository.findAllByOrderByIdDesc();
+        // Perform cleanup before fetching to ensure data integrity
+        patientCleanupService.autoDischargeExpiredAdmissions();
+        
+        // Return only admitted patients for the active list
+        return inpatientRepository.findByStatusNot("DISCHARGED");
     }
 
     public Optional<Inpatient> getInpatientById(Long id) {
         return inpatientRepository.findById(id);
     }
 
+    // Admit a new patient. This also automatically marks their bed as "Occupied".
     @Transactional
     public Inpatient saveInpatient(Inpatient inpatient) {
         System.out.println("INTEGRATION_LOG: Saving inpatient " + inpatient.getPatientName() + " to Ward: [" + inpatient.getWard() + "], Room: [" + inpatient.getRoom() + "]");
@@ -40,6 +49,7 @@ public class InpatientService {
         return saved;
     }
 
+    // Update admission info. If the bed is changed, it frees the old bed and occupies the new one.
     @Transactional
     public Inpatient updateInpatient(Long id, Inpatient inpatientDetails) {
         Inpatient existing = inpatientRepository.findById(id)
@@ -60,6 +70,7 @@ public class InpatientService {
 
         existing.setPatientId(inpatientDetails.getPatientId());
         existing.setPatientName(inpatientDetails.getPatientName());
+        existing.setDoctorName(inpatientDetails.getDoctorName());
         existing.setDiagnosis(inpatientDetails.getDiagnosis());
         existing.setWard(newWard);
         existing.setRoom(newRoom);
@@ -81,6 +92,7 @@ public class InpatientService {
         return saved;
     }
 
+    // Delete an inpatient record and make their bed "Available" again.
     @Transactional
     public void deleteInpatient(Long id) {
         Optional<Inpatient> inpatientOpt = inpatientRepository.findById(id);
@@ -95,6 +107,7 @@ public class InpatientService {
         }
     }
 
+    // Discharge a patient from the hospital and free up their bed.
     @Transactional
     public Inpatient dischargeInpatient(Long id) {
         Inpatient existing = inpatientRepository.findById(id)
@@ -127,9 +140,23 @@ public class InpatientService {
         return inpatientRepository.save(existing);
     }
 
+    @Transactional
+    public Inpatient updatePaymentStatus(Long id, String paymentStatus, java.math.BigDecimal totalAmount) {
+        Inpatient existing = inpatientRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Inpatient not found with id: " + id));
+        if (paymentStatus != null) {
+            existing.setPaymentStatus(paymentStatus);
+        }
+        if (totalAmount != null) {
+            existing.setTotalAmount(totalAmount);
+        }
+        return inpatientRepository.save(existing);
+    }
+
     /**
      * Updates the status of a bed in a ward robustly.
      */
+    // Private helper to find a bed and change its status (Occupied or Available).
     private void updateBedStatus(String ward, String room, String status, String patientName) {
         if (ward == null || room == null) return;
         
@@ -162,5 +189,13 @@ public class InpatientService {
         } catch (Exception e) {
             System.out.println("INTEGRATION_LOG: ERROR in updateBedStatus: " + e.getMessage());
         }
+    }
+
+    @Transactional
+    public Inpatient updateDischargeDate(Long id, String dischargeDate) {
+        Inpatient existing = inpatientRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Inpatient not found with id: " + id));
+        existing.setDischargeDate(dischargeDate);
+        return inpatientRepository.save(existing);
     }
 }

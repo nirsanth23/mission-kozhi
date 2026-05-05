@@ -1,5 +1,8 @@
 package com.hms.Backend.pharmacist.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -18,8 +21,8 @@ import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "doctor_prescriptions")
-@Data
-@NoArgsConstructor
+@Getter
+@Setter
 public class Prescription {
 
     @Id
@@ -43,4 +46,36 @@ public class Prescription {
     @OneToMany(mappedBy = "prescription", fetch = FetchType.EAGER)
     // Leave write ownership with the doctor workflow to prevent pharmacy reads from mutating line items.
     private List<PrescriptionItem> items = new ArrayList<>();
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 }

@@ -15,6 +15,7 @@ import com.hms.Backend.doctor.dto.DoctorPrescriptionCreateRequestDto;
 import com.hms.Backend.doctor.dto.DoctorPrescriptionDto;
 import com.hms.Backend.doctor.service.DoctorPrescriptionService;
 
+// Provides external API access to securely issue and manage prescriptions.
 @RestController
 @RequestMapping("/api/doctor/prescriptions")
 @ConditionalOnProperty(name = "doctor.api.enabled", havingValue = "true", matchIfMissing = true)
@@ -32,6 +33,7 @@ public class DoctorPrescriptionController {
     }
 
     @PostMapping
+    // Sets up and registers a brand new prescription into the database
     public DoctorPrescriptionDto createPrescription(@RequestBody DoctorPrescriptionCreateRequestDto payload) {
         return doctorPrescriptionService.createPrescription(payload);
     }

@@ -11,6 +11,7 @@ import java.util.Optional;
 public interface PatientRegistrationRepository extends JpaRepository<PatientRegistration, String> {
     Optional<PatientRegistration> findTopByPatientIdIsNotNullOrderByPatientIdDesc();
     Optional<PatientRegistration> findByPatientId(String patientId);
+    java.util.List<PatientRegistration> findByPatientIdIn(java.util.Collection<String> patientIds);
 
     @Query(value = "SELECT * FROM patient_registration WHERE patient_id LIKE 'HMS%' ORDER BY CAST(SUBSTRING(patient_id, 4) AS INTEGER) DESC LIMIT 1", nativeQuery = true)
     Optional<PatientRegistration> findLastPatientByNumericId();

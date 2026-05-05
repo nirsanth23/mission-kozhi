@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+// Provides external API access to retrieve the complete history of patient visits.
 @RestController
 @RequestMapping("/api/doctor/patient-visits")
 @RequiredArgsConstructor
@@ -21,16 +22,19 @@ public class PatientVisitController {
 
     private final PatientVisitService patientVisitService;
 
+    // Retrieves the complete history of hospital visits for a specific patient
     @GetMapping("/patient/{patientCode}")
     public List<PatientVisit> getPatientVisits(@PathVariable String patientCode) {
         return patientVisitService.getPatientVisits(patientCode);
     }
 
+    // Grabs a list of all the visits handled by a specific doctor
     @GetMapping("/doctor/{doctorCode}")
     public List<PatientVisit> getDoctorVisits(@PathVariable String doctorCode) {
         return patientVisitService.getDoctorVisits(doctorCode);
     }
 
+    // Looks up the specific consultation history between a chosen doctor and patient
     @GetMapping("/patient/{patientCode}/doctor/{doctorCode}")
     public List<PatientVisit> getPatientDoctorVisits(
             @PathVariable String patientCode,
@@ -38,12 +42,15 @@ public class PatientVisitController {
         return patientVisitService.getPatientDoctorVisits(patientCode, doctorCode);
     }
 
+    // Sets up a brand new consultation session when a doctor starts seeing a patient
     @PostMapping("/consultation")
     @ResponseStatus(HttpStatus.CREATED)
+    // Sets up and registers a brand new consultation visit into the database
     public PatientVisit createConsultationVisit(@RequestBody DoctorConsultationVisitCreateRequestDto requestDto) {
-        return patientVisitService.createConsultationVisit(requestDto.getPatientCode(), requestDto.getDoctorCode());
+        return patientVisitService.createConsultationVisit(requestDto.getPatientCode(), requestDto.getDoctorCode(), requestDto.getVisitType());
     }
 
+    // Wraps up an ongoing consultation and securely saves the doctor's final diagnosis
     @PutMapping("/{visitId}/consultation")
     public PatientVisit saveConsultation(
             @PathVariable Long visitId,
@@ -51,6 +58,7 @@ public class PatientVisitController {
         return patientVisitService.saveConsultation(visitId, requestDto.getDiagnosis(), requestDto.getStatus());
     }
 
+    // Attaches new observations, remarks, or files to an existing patient visit
     @PostMapping("/{visitId}/notes")
     @ResponseStatus(HttpStatus.CREATED)
     public DoctorVisitNoteDto addVisitNote(
@@ -65,6 +73,7 @@ public class PatientVisitController {
         return noteDto;
     }
 
+    // Pulls up the complete breakdown of a specific visit, including all prescriptions, lab tests, and notes
     @GetMapping("/{visitId}/details")
     public DoctorVisitDetailsDto getVisitDetails(@PathVariable Long visitId) {
         return patientVisitService.getVisitDetails(visitId);

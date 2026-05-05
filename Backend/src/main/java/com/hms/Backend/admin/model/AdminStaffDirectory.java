@@ -1,5 +1,8 @@
 package com.hms.Backend.admin.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -16,6 +19,8 @@ import jakarta.persistence.UniqueConstraint;
         columnNames = {"staff_type", "staff_id"}
     )
 )
+@Getter
+@Setter
 public class AdminStaffDirectory {
 
     @Id
@@ -28,27 +33,11 @@ public class AdminStaffDirectory {
     @Column(name = "staff_id", nullable = false, length = 50)
     private String staffId;
 
-    public Long getId() {
-        return id;
-    }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
 
-    public String getStaffType() {
-        return staffType;
-    }
 
-    public void setStaffType(String staffType) {
-        this.staffType = staffType;
-    }
 
-    public String getStaffId() {
-        return staffId;
-    }
 
-    public void setStaffId(String staffId) {
-        this.staffId = staffId;
-    }
+
+
 }

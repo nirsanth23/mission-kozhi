@@ -24,6 +24,7 @@ public class TestDataController {
     private DoctorPatientRepository doctorPatientRepository;
 
     @PostMapping("/init-data")
+    // Handles the business logic to initialize the test data
     public ResponseEntity<Map<String, String>> initializeTestData() {
         Map<String, String> response = new HashMap<>();
         

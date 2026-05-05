@@ -26,4 +26,5 @@ public class LabServicesResponseDTO {
     private String labCategory; // for lab
     private String details; // for nurse
     private Integer quantity; // for nurse
+    private String paidDate; // YYYY-MM-DD
 }

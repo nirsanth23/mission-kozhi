@@ -10,6 +10,7 @@ import java.util.Optional;
 
 @Service
 public class PatientAppointmentService {
+    // This service handles all appointment logic, like booking, checking slots, and re-ordering tokens.
 
     @Autowired
     private PatientAppointmentRepository appointmentRepository;
@@ -23,6 +24,7 @@ public class PatientAppointmentService {
     @Autowired
     private com.hms.Backend.receptionist.repository.GeneralFeeRepository generalFeeRepository;
 
+    // Save or update an appointment. It also checks if the doctor has free slots.
     public PatientAppointment saveAppointment(PatientAppointment appointment) {
         boolean isUpdate = appointment.getId() != null;
         String oldDate = null;
@@ -74,9 +76,13 @@ public class PatientAppointmentService {
         return appointmentRepository.findByDoctor_Id(doctorId);
     }
 
+    // Update if the patient has arrived at the hospital. Usually changes booking to "Walk-in".
     public PatientAppointment updateArrivedStatus(Long id, Boolean arrived) {
         return appointmentRepository.findById(id).map(appointment -> {
             appointment.setArrived(arrived);
+            if (Boolean.TRUE.equals(arrived)) {
+                appointment.setBookingType("Walk-in");
+            }
             return appointmentRepository.save(appointment);
         }).orElseThrow(() -> new RuntimeException("Appointment not found with id " + id));
     }
@@ -95,6 +101,7 @@ public class PatientAppointmentService {
         }).orElseThrow(() -> new RuntimeException("Appointment not found with id " + id));
     }
 
+    // Delete an appointment and re-order the numbers for other patients in that same slot.
     @org.springframework.transaction.annotation.Transactional
     public void deleteAppointment(Long id) {
         Optional<PatientAppointment> appointmentOpt = appointmentRepository.findById(id);
@@ -164,6 +171,7 @@ public class PatientAppointmentService {
         }
     }
 
+    // Get the next appointment number (Token) for a doctor on a specific date and time.
     public Integer getNextAppointmentNo(Long doctorId, String date, String time) {
         String normalizedRequestedTime = normalizeTime(time);
         String doctorName = doctorRepository.findById(doctorId).map(com.hms.Backend.admin.model.Doctor::getName).orElse("");
@@ -224,6 +232,7 @@ public class PatientAppointmentService {
         }
     }
 
+    // Check how many slots are still free for a doctor's specific time shift.
     public Integer getRemainingSlots(Long doctorId, String doctorName, String date, String time) {
         java.time.LocalDate localDate = java.time.LocalDate.parse(date);
         String dayOfWeek = localDate.getDayOfWeek().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH);

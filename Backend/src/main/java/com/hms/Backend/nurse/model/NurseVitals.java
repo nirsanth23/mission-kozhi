@@ -15,15 +15,19 @@ public class NurseVitals {
     @Column(name = "patient_id")
     private String patientId;
 
+    @Column(length = 50)
     private String status;
-    @Column(name = "heart_rate")
+    @Column(name = "heart_rate", length = 20)
     private String heartRate;
-    @Column(name = "blood_pressure")
+    @Column(name = "blood_pressure", length = 20)
     private String bloodPressure;
+    @Column(length = 20)
     private String spo2;
-
+    @Column(length = 20)
     private String temperature;
+    @Column(length = 50)
     private String glucose;
+    @Column(length = 50)
     private String cholesterol;
     
     @Column(length = 2000)

@@ -14,6 +14,7 @@ import com.hms.Backend.doctor.dto.DoctorNotificationDto;
 import com.hms.Backend.doctor.model.DoctorNotification;
 import com.hms.Backend.doctor.repository.DoctorNotificationRepository;
 
+// Sends and retrieves important alerts and updates for the doctor.
 @Service
 @ConditionalOnProperty(name = "doctor.api.enabled", havingValue = "true", matchIfMissing = true)
 public class DoctorNotificationService {
@@ -25,6 +26,7 @@ public class DoctorNotificationService {
     }
 
     @Transactional(readOnly = true)
+    // Retrieves a complete list of notifications from the system
     public List<DoctorNotificationDto> getNotifications() {
         return doctorNotificationRepository.findAll(Sort.by(Sort.Direction.DESC, "createdAt"))
             .stream()
@@ -33,6 +35,7 @@ public class DoctorNotificationService {
     }
 
     @Transactional
+    // Sets up and registers a brand new notification into the database
     public DoctorNotificationDto createNotification(DoctorNotificationDto payload) {
         if (payload == null || payload.getTitle() == null || payload.getTitle().isBlank() || payload.getMessage() == null || payload.getMessage().isBlank()) {
             throw new ResponseStatusException(BAD_REQUEST, "Notification title and message are required");
@@ -47,6 +50,7 @@ public class DoctorNotificationService {
     }
 
     @Transactional
+    // Handles the business logic to mark the as read
     public DoctorNotificationDto markAsRead(Long id) {
         DoctorNotification notification = findOrThrow(id);
         notification.setRead(Boolean.TRUE);
@@ -54,6 +58,7 @@ public class DoctorNotificationService {
     }
 
     @Transactional
+    // Safely removes the notification to keep the system clean
     public void deleteNotification(Long id) {
         doctorNotificationRepository.delete(findOrThrow(id));
     }

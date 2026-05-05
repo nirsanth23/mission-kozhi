@@ -22,14 +22,20 @@ public class StaffDirectoryController {
     private final AdminStaffDirectoryRepository staffDirectoryRepository;
     private final com.hms.Backend.admin.repository.NurseRepository nurseRepository;
     private final com.hms.Backend.admin.repository.LabTechnicianRepository labTechnicianRepository;
+    private final com.hms.Backend.admin.repository.DoctorRepository doctorRepository;
+    private final com.hms.Backend.admin.repository.ReceptionistRepository receptionistRepository;
 
     public StaffDirectoryController(
             AdminStaffDirectoryRepository staffDirectoryRepository,
             com.hms.Backend.admin.repository.NurseRepository nurseRepository,
-            com.hms.Backend.admin.repository.LabTechnicianRepository labTechnicianRepository) {
+            com.hms.Backend.admin.repository.LabTechnicianRepository labTechnicianRepository,
+            com.hms.Backend.admin.repository.DoctorRepository doctorRepository,
+            com.hms.Backend.admin.repository.ReceptionistRepository receptionistRepository) {
         this.staffDirectoryRepository = staffDirectoryRepository;
         this.nurseRepository = nurseRepository;
         this.labTechnicianRepository = labTechnicianRepository;
+        this.doctorRepository = doctorRepository;
+        this.receptionistRepository = receptionistRepository;
     }
 
     @GetMapping
@@ -62,8 +68,34 @@ public class StaffDirectoryController {
                 .toList();
         grouped.put("Lab Technicians", labTechs);
 
+        // Fetch Real Doctors
+        List<Map<String, String>> doctors = doctorRepository.findAll().stream()
+                .filter(d -> d.getDoctorId() != null)
+                .map(d -> {
+                    Map<String, String> m = new LinkedHashMap<>();
+                    m.put("id", d.getDoctorId());
+                    m.put("assignment", d.getSpecialization());
+                    return m;
+                })
+                .sorted((a, b) -> a.get("id").compareTo(b.get("id")))
+                .toList();
+        grouped.put("Doctors", doctors);
+        
+        // Fetch Real Receptionists
+        List<Map<String, String>> receptionists = receptionistRepository.findAll().stream()
+                .filter(r -> r.getReceptionistId() != null)
+                .map(r -> {
+                    Map<String, String> m = new LinkedHashMap<>();
+                    m.put("id", r.getReceptionistId());
+                    m.put("assignment", "Reception");
+                    return m;
+                })
+                .sorted((a, b) -> a.get("id").compareTo(b.get("id")))
+                .toList();
+        grouped.put("Receptionists", receptionists);
+
         Map<String, Object> response = new LinkedHashMap<>();
-        response.put("staffTypes", Arrays.asList("Nurses", "Lab Technicians"));
+        response.put("staffTypes", Arrays.asList("Nurses", "Lab Technicians", "Doctors", "Receptionists"));
         response.put("staffByType", grouped);
         return ResponseEntity.ok(response);
     }

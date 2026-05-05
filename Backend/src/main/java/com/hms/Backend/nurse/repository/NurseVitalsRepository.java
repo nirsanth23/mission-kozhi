@@ -10,6 +10,7 @@ import java.util.List;
 public interface NurseVitalsRepository extends JpaRepository<NurseVitals, Long> {
     List<NurseVitals> findByPatientIdOrderByRecordedAtDesc(String patientId);
     long countByStatus(String status);
+    List<NurseVitals> findTop5ByStatusOrderByRecordedAtDesc(String status);
     
     @Query("SELECT COUNT(DISTINCT v.patientId) FROM NurseVitals v")
     long countDistinctPatientIds();

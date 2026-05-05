@@ -1,18 +1,21 @@
 package com.hms.Backend.config;
 
-import com.hms.Backend.admin.model.AdminServiceNursePricing;
-import com.hms.Backend.admin.model.AdminServiceLabNursePricingSection;
-import com.hms.Backend.admin.repository.AdminServiceNursePricingRepository;
-import com.hms.Backend.admin.repository.AdminServiceLabNursePricingSectionRepository;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.CommandLineRunner;
-import org.springframework.core.annotation.Order;
-import org.springframework.stereotype.Component;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
+
+import com.hms.Backend.admin.model.AdminServiceLabNursePricingSection;
+import com.hms.Backend.admin.model.AdminServiceNursePricing;
+import com.hms.Backend.admin.repository.AdminServiceLabNursePricingSectionRepository;
+import com.hms.Backend.admin.repository.AdminServiceNursePricingRepository;
+
 @Component
+@ConditionalOnProperty(prefix = "app.data.seed", name = "enabled", havingValue = "true", matchIfMissing = false)
 @Order(5)
 public class NurseServicePricingSeeder implements CommandLineRunner {
 

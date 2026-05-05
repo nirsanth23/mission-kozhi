@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+// Provides external API access to order lab tests and view incoming results.
 @RestController
 @RequestMapping("/api/doctor/lab-requests")
 @RequiredArgsConstructor
@@ -18,21 +19,25 @@ public class DoctorLabRequestController {
     private final DoctorLabRequestService requestService;
 
     @PostMapping
+    // Sets up and registers a brand new lab request into the database
     public ResponseEntity<LabRequestResponseDto> createLabRequest(@RequestBody DoctorLabRequestCreateRequestDto dto) {
         return ResponseEntity.ok(requestService.createLabRequest(dto));
     }
 
     @GetMapping
+    // Retrieves a complete list of doctor requests from the system
     public ResponseEntity<List<LabRequestResponseDto>> getDoctorRequests() {
         return ResponseEntity.ok(requestService.getDoctorRequests());
     }
 
     @GetMapping("/{id}")
+    // Pulls up the specific details for the requested request by id
     public ResponseEntity<LabRequestResponseDto> getRequestById(@PathVariable Long id) {
         return ResponseEntity.ok(requestService.getRequestById(id));
     }
 
     @GetMapping("/tests")
+    // Retrieves a complete list of available tests from the system
     public ResponseEntity<List<DoctorLabTestDto>> getAvailableTests() {
         return ResponseEntity.ok(requestService.getAvailableTests());
     }

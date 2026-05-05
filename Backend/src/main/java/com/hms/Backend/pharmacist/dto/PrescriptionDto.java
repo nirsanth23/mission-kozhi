@@ -1,14 +1,13 @@
 package com.hms.Backend.pharmacist.dto;
 
+import lombok.Data;
+
+import java.time.LocalDateTime;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import lombok.Data;
-import lombok.NoArgsConstructor;
-
 @Data
-@NoArgsConstructor
 public class PrescriptionDto {
     private Long id;
     private String doctorCode;
@@ -22,4 +21,33 @@ public class PrescriptionDto {
     private LocalDateTime sentToPharmacyAt;
     private LocalDateTime updatedAt;
     private List<PrescriptionItemDto> items;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 }

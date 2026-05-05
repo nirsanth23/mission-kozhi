@@ -1,5 +1,8 @@
 package com.hms.Backend.admin.model;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +24,8 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "admin_duty_schedule_shift")
+@Getter
+@Setter
 public class AdminDutyScheduleShift {
 
     @Id
@@ -70,89 +75,33 @@ public class AdminDutyScheduleShift {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public Long getId() {
-        return id;
-    }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
 
-    public AdminDutyScheduleUnit getUnit() {
-        return unit;
-    }
 
-    public void setUnit(AdminDutyScheduleUnit unit) {
-        this.unit = unit;
-    }
 
-    public String getShiftLabel() {
-        return shiftLabel;
-    }
 
-    public void setShiftLabel(String shiftLabel) {
-        this.shiftLabel = shiftLabel;
-    }
 
-    public String getStartTime() {
-        return startTime;
-    }
 
-    public void setStartTime(String startTime) {
-        this.startTime = startTime;
-    }
 
-    public String getEndTime() {
-        return endTime;
-    }
 
-    public void setEndTime(String endTime) {
-        this.endTime = endTime;
-    }
 
-    public Integer getDisplayOrder() {
-        return displayOrder;
-    }
 
-    public void setDisplayOrder(Integer displayOrder) {
-        this.displayOrder = displayOrder;
-    }
 
-    public String getRoomName() {
-        return roomName;
-    }
 
-    public void setRoomName(String roomName) {
-        this.roomName = roomName;
-    }
 
-    public String getActiveDays() {
-        return activeDays;
-    }
 
-    public void setActiveDays(String activeDays) {
-        this.activeDays = activeDays;
-    }
 
-    public LocalDateTime getCreatedAt() {
-        return createdAt;
-    }
 
-    public void setCreatedAt(LocalDateTime createdAt) {
-        this.createdAt = createdAt;
-    }
 
-    public LocalDateTime getUpdatedAt() {
-        return updatedAt;
-    }
 
-    public void setUpdatedAt(LocalDateTime updatedAt) {
-        this.updatedAt = updatedAt;
-    }
 
-    public List<AdminDutyShiftAssignment> getAssignments() {
-        return assignments;
-    }
+
+
+
+
+
+
+
 
     public void setAssignments(List<AdminDutyShiftAssignment> assignments) {
         this.assignments = assignments;

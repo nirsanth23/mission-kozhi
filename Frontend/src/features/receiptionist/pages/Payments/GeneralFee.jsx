@@ -48,8 +48,10 @@ function normalizeRows(items) {
 }
 
 export default function GeneralFee() {
+  // This page shows a list of consultation fees and department charges.
   const [rows, setRows] = useState([]);
 
+  // Fetch all general fee records from the database.
   const fetchFees = async () => {
     try {
       const response = await fetch("/api/generalfee");
@@ -153,6 +155,7 @@ export default function GeneralFee() {
     setEditForm((prev) => ({ ...prev, [field]: value }));
   };
 
+  // Save changes to a payment's status (e.g., from 'Pending' to 'Paid').
   const saveEdit = async () => {
     if (!editForm.status) {
       alert("Please select a status.");

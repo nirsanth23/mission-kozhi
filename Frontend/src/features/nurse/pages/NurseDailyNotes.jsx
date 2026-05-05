@@ -19,6 +19,7 @@ export default function NurseDailyNotes() {
     fetchNotes();
   }, []);
 
+  // WHY: We fetch notes globally to show a history of all nursing activities recorded in the unit.
   const fetchNotes = async () => {
     try {
       const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
@@ -69,6 +70,7 @@ export default function NurseDailyNotes() {
     e.target.value = "";
   };
 
+  // WHY: Captures the HTML from the rich text editor and sends it to the Backend
   const handleSave = async () => {
     const htmlContent = editorRef.current.innerHTML;
     if (htmlContent === "" || htmlContent === "<br>") {
@@ -218,7 +220,7 @@ export default function NurseDailyNotes() {
 
       {/* Modal to view the full note */}
       <Modal
-        open={viewModal.open}
+        isOpen={viewModal.open}
         title="Nursing Note Content"
         onClose={() => setViewModal({ open: false, content: "" })}
       >

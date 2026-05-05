@@ -9,6 +9,7 @@ export default function NurseNotifications() {
     fetchNotifications();
   }, []);
 
+  // WHY: Retrieves real-time alerts (Critical or System) to ensure the nurse is aware of patient issues immediately.
   const fetchNotifications = async () => {
     try {
       const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
@@ -38,6 +39,7 @@ export default function NurseNotifications() {
     critical: notifications.filter(n => n.isCritical).length
   }), [notifications]);
 
+  // WHY: Filters are used to help nurses quickly identify "Critical" alerts that require immediate clinical action.
   const filteredList = useMemo(() => {
     if (filter === "unread") return notifications.filter(n => !n.isRead);
     if (filter === "critical") return notifications.filter(n => n.isCritical);

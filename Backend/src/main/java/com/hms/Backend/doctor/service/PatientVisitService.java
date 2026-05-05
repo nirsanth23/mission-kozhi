@@ -34,6 +34,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+// Manages the overarching history and status of a patient's visits and consultations.
 @Service
 @RequiredArgsConstructor
 public class PatientVisitService {
@@ -46,14 +47,17 @@ public class PatientVisitService {
     private final DoctorReferralRepository doctorReferralRepository;
     private final DoctorVisitNoteAttachmentRepository doctorVisitNoteAttachmentRepository;
 
+    // Creates a basic patient visit record (useful for generic or system-generated visits)
     @Transactional
     public PatientVisit createVisit(String patientCode, String doctorCode, String visitType, String notes) {
         PatientVisit visit = new PatientVisit(patientCode, doctorCode, visitType, notes);
         return patientVisitRepository.save(visit);
     }
 
+    // Initializes a new consultation session for a doctor and patient. 
+    // It prevents duplicates by returning an existing pending session if one is already open.
     @Transactional
-    public PatientVisit createConsultationVisit(String patientCode, String doctorCode) {
+    public PatientVisit createConsultationVisit(String patientCode, String doctorCode, String visitType) {
         String normalizedPatientCode = normalizeRequired(patientCode, "patientCode is required");
         String normalizedDoctorCode = normalizeRequired(doctorCode, "doctorCode is required");
 
@@ -69,13 +73,15 @@ public class PatientVisitService {
         PatientVisit visit = new PatientVisit();
         visit.setPatientCode(normalizedPatientCode);
         visit.setDoctorCode(normalizedDoctorCode);
-        visit.setVisitType("consultation");
+        visit.setVisitType(visitType != null && !visitType.trim().isEmpty() ? visitType : "consultation");
         visit.setStatus("pending");
         visit.setNotes(null);
 
         return patientVisitRepository.save(visit);
     }
 
+    // Completes the consultation by updating the final diagnosis and marking the visit as completed.
+    // It also saves a dedicated consultation record for the doctor's specific notes.
     @Transactional
     public PatientVisit saveConsultation(Long visitId, String diagnosis, String status) {
         PatientVisit visit = getVisitOrThrow(visitId);
@@ -97,6 +103,7 @@ public class PatientVisitService {
         return patientVisitRepository.save(visit);
     }
 
+    // Attaches additional observations, remarks, or files (like images/documents) to a specific patient visit
     @Transactional
     public DoctorVisitNote addVisitNote(Long visitId, String noteText, List<DoctorVisitNoteAttachmentCreateDto> attachments) {
         PatientVisit visit = getVisitOrThrow(visitId);
@@ -133,6 +140,7 @@ public class PatientVisitService {
         return savedNote;
     }
 
+    // A helper method to quickly fetch a visit by its ID and throw an error if it doesn't exist
     @Transactional(readOnly = true)
     public PatientVisit getVisitOrThrow(Long visitId) {
         if (visitId == null) {
@@ -144,6 +152,7 @@ public class PatientVisitService {
     }
 
     @Transactional(readOnly = true)
+    // Retrieves a complete list of visit details from the system
     public DoctorVisitDetailsDto getVisitDetails(Long visitId) {
         PatientVisit visit = getVisitOrThrow(visitId);
 
@@ -193,16 +202,19 @@ public class PatientVisitService {
     }
 
     @Transactional(readOnly = true)
+    // Retrieves a complete list of patient visits from the system
     public List<PatientVisit> getPatientVisits(String patientCode) {
         return patientVisitRepository.findByPatientCodeOrderByVisitDateDesc(patientCode);
     }
 
     @Transactional(readOnly = true)
+    // Retrieves a complete list of doctor visits from the system
     public List<PatientVisit> getDoctorVisits(String doctorCode) {
         return patientVisitRepository.findByDoctorCodeOrderByVisitDateDesc(doctorCode);
     }
 
     @Transactional(readOnly = true)
+    // Retrieves a complete list of patient doctor visits from the system
     public List<PatientVisit> getPatientDoctorVisits(String patientCode, String doctorCode) {
         return patientVisitRepository.findByPatientCodeAndDoctorCodeOrderByVisitDateDesc(patientCode, doctorCode);
     }

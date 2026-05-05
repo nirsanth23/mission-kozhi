@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Eye, Search } from 'lucide-react';
 import { getDoctorPatients } from '../api/patientsApi';
 
+// Displays a searchable list of all patients that have interacted with the doctor.
+
 const Patients = () => {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
@@ -69,9 +71,9 @@ const Patients = () => {
               <tr className="bg-[#F4F5F7] text-gray-800 text-[13px] font-bold tracking-wide">
                 <th className="py-4 px-6 rounded-l-xl">Patient ID</th>
                 <th className="py-4 px-6">Patient Name</th>
-                <th className="py-4 px-6">NIC</th>
+                <th className="py-4 px-6">Registered Date</th>
                 <th className="py-4 px-6">Mobile Number</th>
-                <th className="py-4 px-6">DOB</th>
+                <th className="py-4 px-6">Age</th>
                 <th className="py-4 px-6">Admitted on</th>
                 <th className="py-4 px-6 text-center rounded-r-xl">Activity</th>
               </tr>
@@ -94,9 +96,9 @@ const Patients = () => {
                   >
                     <td className="py-4 px-6 font-medium text-gray-800">{patient.patientCode}</td>
                     <td className="py-4 px-6">{patient.name}</td>
-                    <td className="py-4 px-6">{patient.nic}</td>
+                    <td className="py-4 px-6">{patient.registeredDate}</td>
                     <td className="py-4 px-6">{patient.mobileNumber}</td>
-                    <td className="py-4 px-6">{patient.dobLabel}</td>
+                    <td className="py-4 px-6">{patient.age}</td>
                     <td className="py-4 px-6">{patient.admittedOnLabel}</td>
                     <td className="py-4 px-6 flex justify-center items-center">
                       <button 

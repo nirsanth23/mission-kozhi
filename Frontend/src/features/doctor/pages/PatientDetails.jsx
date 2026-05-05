@@ -8,6 +8,8 @@ import { getDoctorProfile } from '../api/doctorProfileApi';
 import { getDoctorsDirectory } from '../api/doctorReferralsApi';
 import { formatDoctorDisplayName } from '../utils/doctorName';
 
+// A comprehensive dashboard for a single patient, showing their entire medical history, lab results, and past visits.
+
 const PatientDetails = () => {
   // Grab the dynamic ID from the URL
   const { id } = useParams();
