@@ -1,0 +1,13 @@
+package com.hms.Backend.admin.repository;
+
+import com.hms.Backend.admin.model.Bed;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+
+@Repository
+public interface BedRepository extends JpaRepository<Bed, Long> {
+    List<Bed> findByWardUnit(String wardUnit);
+    java.util.Optional<Bed> findByWardUnitAndBedNumber(String wardUnit, int bedNumber);
+}

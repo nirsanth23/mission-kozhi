@@ -1,0 +1,384 @@
+package com.hms.Backend.nurse.service;
+
+import com.hms.Backend.nurse.dto.NursePatientResponseDto;
+import com.hms.Backend.nurse.model.NurseVitals;
+import com.hms.Backend.nurse.repository.NurseVitalsRepository;
+import com.hms.Backend.receptionist.model.Inpatient;
+import com.hms.Backend.receptionist.model.PatientRegistration;
+import com.hms.Backend.receptionist.repository.InpatientRepository;
+import com.hms.Backend.receptionist.repository.PatientRegistrationRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+import com.hms.Backend.util.AppConstants;
+
+@Service
+public class NursePatientService {
+    @Autowired
+    private InpatientRepository inpatientRepository;
+    @Autowired
+    private PatientRegistrationRepository patientRegistrationRepository;
+    @Autowired
+    private com.hms.Backend.admin.repository.BedRepository bedRepository;
+
+    @Autowired
+    private NurseVitalsRepository nurseVitalsRepository;
+
+    @Autowired
+    private com.hms.Backend.admin.repository.NurseRoomAssignmentRepository nurseRoomAssignmentRepository;
+
+    @Autowired
+    private com.hms.Backend.receptionist.service.PatientCleanupService patientCleanupService;
+
+    public List<NursePatientResponseDto> getPatientsForNurse(String nurseId) {
+        // Run cleanup before fetching to ensure data integrity
+        patientCleanupService.autoDischargeExpiredAdmissions();
+        
+        List<Inpatient> inpatients;
+        
+        if (nurseId == null || nurseId.isEmpty() || AppConstants.STAFF_TYPE_ADMIN.equalsIgnoreCase(nurseId)) {
+            inpatients = inpatientRepository.findByStatusNot(AppConstants.STATUS_DISCHARGED);
+        } else {
+            java.time.LocalDate today = java.time.LocalDate.now();
+            List<com.hms.Backend.admin.model.NurseRoomAssignment> assignments = 
+                    nurseRoomAssignmentRepository.findByNurseIdOnDate(nurseId, today);
+            
+            if (assignments.isEmpty()) {
+                return java.util.Collections.emptyList();
+            }
+            
+            List<String> assignedRooms = assignments.stream()
+                    .map(com.hms.Backend.admin.model.NurseRoomAssignment::getRoomNumber)
+                    .collect(Collectors.toList());
+            
+            inpatients = inpatientRepository.findByStatusNot(AppConstants.STATUS_DISCHARGED).stream()
+                    .filter(i -> assignedRooms.contains(i.getRoom()))
+                    .collect(Collectors.toList());
+        }
+        
+        List<NursePatientResponseDto> dtoList = mapToDtoList(inpatients);
+
+        if (nurseId != null && !AppConstants.STAFF_TYPE_ADMIN.equalsIgnoreCase(nurseId)) {
+            java.time.LocalDate today = java.time.LocalDate.now();
+            List<com.hms.Backend.admin.model.NurseRoomAssignment> assignments = 
+                    nurseRoomAssignmentRepository.findByNurseIdOnDate(nurseId, today);
+                    
+            Map<String, String> roomShiftMap = assignments.stream()
+                    .collect(Collectors.toMap(com.hms.Backend.admin.model.NurseRoomAssignment::getRoomNumber, 
+                                            a -> a.getShiftLabel() != null ? a.getShiftLabel() : "General Duty",
+                                            (s1, s2) -> s1));
+
+            dtoList.forEach(dto -> {
+                if (roomShiftMap.containsKey(dto.getBed())) {
+                    dto.setShiftLabel(roomShiftMap.get(dto.getBed()));
+                }
+            });
+        }
+
+        return dtoList;
+    }
+
+    @Autowired
+    private com.hms.Backend.admin.repository.OutpatientRoomAssignmentRepository outpatientRoomAssignmentRepository;
+
+    @Autowired
+    private com.hms.Backend.receptionist.repository.PatientAppointmentRepository patientAppointmentRepository;
+
+    public List<NursePatientResponseDto> getOutpatientsForNurse(String nurseId) {
+        try {
+            if (nurseId == null || nurseId.isEmpty() || AppConstants.STAFF_TYPE_ADMIN.equalsIgnoreCase(nurseId)) {
+                return patientRegistrationRepository.findAll().stream()
+                        .filter(p -> p != null && p.getPatientId() != null)
+                        .map(this::mapRegToDto)
+                        .filter(java.util.Objects::nonNull)
+                        .collect(Collectors.toList());
+            }
+
+            java.time.LocalDate today = java.time.LocalDate.now();
+            List<com.hms.Backend.admin.model.OutpatientRoomAssignment> assignments = 
+                    outpatientRoomAssignmentRepository.findByNurseIdAndAssignmentDate(nurseId, today);
+
+            if (assignments == null || assignments.isEmpty()) {
+                return java.util.Collections.emptyList();
+            }
+
+            List<String> assignedDoctorIds = assignments.stream()
+                    .map(com.hms.Backend.admin.model.OutpatientRoomAssignment::getDoctorId)
+                    .filter(java.util.Objects::nonNull)
+                    .collect(Collectors.toList());
+
+            if (assignedDoctorIds.isEmpty()) {
+                return java.util.Collections.emptyList();
+            }
+
+            // Fetch appointments for these doctors today
+            List<com.hms.Backend.receptionist.model.PatientAppointment> appointments = 
+                    patientAppointmentRepository.findByDoctorDoctorIdInAndAppointmentDate(assignedDoctorIds, today.toString());
+
+            if (appointments == null || appointments.isEmpty()) {
+                return java.util.Collections.emptyList();
+            }
+
+            List<String> patientIds = appointments.stream()
+                    .filter(a -> a.getPatient() != null)
+                    .map(a -> a.getPatient().getPatientId())
+                    .filter(java.util.Objects::nonNull)
+                    .distinct()
+                    .collect(Collectors.toList());
+
+            if (patientIds.isEmpty()) {
+                return java.util.Collections.emptyList();
+            }
+
+            // Optimized batch fetch for registrations
+            return patientRegistrationRepository.findByPatientIdIn(patientIds).stream()
+                    .map(this::mapRegToDto)
+                    .filter(java.util.Objects::nonNull)
+                    .collect(Collectors.toList());
+        } catch (Exception e) {
+            System.err.println("CRITICAL: Error in getOutpatientsForNurse: " + e.getMessage());
+            e.printStackTrace();
+            return java.util.Collections.emptyList();
+        }
+    }
+
+    private NursePatientResponseDto mapRegToDto(PatientRegistration reg) {
+        if (reg == null) return null;
+        NursePatientResponseDto dto = new NursePatientResponseDto();
+        dto.setPatientId(reg.getPatientId());
+        dto.setPatientName(reg.getName());
+        dto.setAge(reg.getAge() != null ? reg.getAge().toString() : "N/A");
+        dto.setGender(reg.getGender());
+        dto.setStatus("Outpatient");
+        return dto;
+    }
+
+    public List<NursePatientResponseDto> getAllAdmittedPatients() {
+        return getPatientsForNurse(null);
+    }
+
+    private List<NursePatientResponseDto> mapToDtoList(List<Inpatient> inpatients) {
+        return inpatients.stream().map(inpatient -> {
+            NursePatientResponseDto dto = new NursePatientResponseDto();
+            dto.setId(inpatient.getId() != null ? inpatient.getId().toString() : "");
+            dto.setPatientId(inpatient.getPatientId());
+            dto.setPatientName(inpatient.getPatientName());
+            dto.setDiagnosis(inpatient.getDiagnosis());
+            dto.setRoom(inpatient.getWard());
+            dto.setBed(inpatient.getRoom());
+            dto.setDischargeDate(inpatient.getDischargeDate());
+            dto.setShiftLabel("General Duty");
+            
+            // Default Status
+            dto.setStatus("Stable"); 
+
+            if (inpatient.getPatientId() != null) {
+                Optional<PatientRegistration> regOpt = patientRegistrationRepository.findByPatientId(inpatient.getPatientId());
+                if (regOpt.isPresent()) {
+                    PatientRegistration reg = regOpt.get();
+                    dto.setAge(reg.getAge() != null ? reg.getAge().toString() : "N/A");
+                    dto.setGender(reg.getGender() != null ? reg.getGender() : "N/A");
+                } else {
+                    dto.setAge("N/A");
+                    dto.setGender("N/A");
+                }
+            }
+
+            NursePatientResponseDto.VitalsDto vitalsDto = new NursePatientResponseDto.VitalsDto();
+            if (inpatient.getPatientId() != null) {
+                // Use the correct repository method for latest vitals
+                List<NurseVitals> vitalsList = nurseVitalsRepository.findByPatientIdOrderByRecordedAtDesc(inpatient.getPatientId());
+                if (!vitalsList.isEmpty()) {
+                    NurseVitals vitals = vitalsList.get(0);
+                    if (vitals.getStatus() != null && !vitals.getStatus().isEmpty()) {
+                        dto.setStatus(vitals.getStatus());
+                    }
+                    vitalsDto.setHr(vitals.getHeartRate() != null ? vitals.getHeartRate() : "-");
+                    vitalsDto.setBp(vitals.getBloodPressure() != null ? vitals.getBloodPressure() : "-");
+                    vitalsDto.setSpo2(vitals.getSpo2() != null ? vitals.getSpo2() : "-");
+                    dto.setLastVitalsTime(vitals.getRecordedAt() != null ? vitals.getRecordedAt().toString() : null);
+                } else {
+                    vitalsDto.setHr("-");
+                    vitalsDto.setBp("-");
+                    vitalsDto.setSpo2("-");
+                    dto.setLastVitalsTime(null);
+                }
+            }
+            
+            dto.setVitals(vitalsDto);
+            return dto;
+        }).collect(Collectors.toList());
+    }
+
+    public boolean hasAccessToPatient(String nurseId, String patientId) {
+        if (nurseId == null || nurseId.isEmpty() || AppConstants.STAFF_TYPE_ADMIN.equalsIgnoreCase(nurseId)) {
+            return true; // Admin or Global access
+        }
+
+        java.time.LocalDate today = java.time.LocalDate.now();
+        
+        // Check Inpatient Assignments
+        List<com.hms.Backend.admin.model.NurseRoomAssignment> assignments = 
+                nurseRoomAssignmentRepository.findByNurseIdOnDate(nurseId, today);
+        
+        for (com.hms.Backend.admin.model.NurseRoomAssignment assignment : assignments) {
+            boolean isAssignedToRoom = inpatientRepository.findByRoomAndStatusNot(assignment.getRoomNumber(), AppConstants.STATUS_DISCHARGED).stream()
+                    .anyMatch(i -> patientId.equals(i.getPatientId()));
+            if (isAssignedToRoom) return true;
+        }
+
+        // Check Outpatient Assignments
+        List<com.hms.Backend.admin.model.OutpatientRoomAssignment> opdAssignments = 
+                outpatientRoomAssignmentRepository.findByNurseIdAndAssignmentDate(nurseId, today);
+        
+        if (!opdAssignments.isEmpty()) {
+            List<String> assignedDoctorIds = opdAssignments.stream()
+                    .map(com.hms.Backend.admin.model.OutpatientRoomAssignment::getDoctorId)
+                    .collect(Collectors.toList());
+            
+            boolean hasAppointment = patientAppointmentRepository.findByDoctorDoctorIdInAndAppointmentDate(assignedDoctorIds, today.toString()).stream()
+                    .anyMatch(a -> a.getPatient() != null && patientId.equals(a.getPatient().getPatientId()));
+            
+            if (hasAppointment) return true;
+        }
+
+        return false;
+    }
+
+    public List<Map<String, Object>> getBedsForNurse(String nurseId) {
+        List<com.hms.Backend.admin.model.Bed> allBeds;
+        if (nurseId == null || nurseId.isEmpty() || AppConstants.STAFF_TYPE_ADMIN.equalsIgnoreCase(nurseId)) {
+            allBeds = bedRepository.findAll();
+        } else {
+            java.time.LocalDate today = java.time.LocalDate.now();
+            List<com.hms.Backend.admin.model.NurseRoomAssignment> assignments = 
+                    nurseRoomAssignmentRepository.findByNurseIdOnDate(nurseId, today);
+
+            if (assignments.isEmpty()) {
+                return new java.util.ArrayList<>();
+            }
+
+            List<String> assignedRooms = assignments.stream()
+                    .map(com.hms.Backend.admin.model.NurseRoomAssignment::getRoomNumber)
+                    .collect(Collectors.toList());
+
+            allBeds = bedRepository.findAll().stream()
+                    .filter(bed -> assignedRooms.contains(String.valueOf(bed.getBedNumber())))
+                    .collect(Collectors.toList());
+        }
+
+        // Fetch all active inpatients to map admission dates
+        List<Inpatient> activeInpatients = inpatientRepository.findByStatusNot(AppConstants.STATUS_DISCHARGED);
+        Map<String, Inpatient> patientMap = activeInpatients.stream()
+                .filter(i -> i.getPatientId() != null)
+                .collect(Collectors.toMap(Inpatient::getPatientId, i -> i, (i1, i2) -> i1));
+        
+        // Map of RoomNumber -> Inpatient for faster lookup by bed
+        Map<String, Inpatient> roomPatientMap = activeInpatients.stream()
+                .filter(i -> i.getRoom() != null)
+                .collect(Collectors.toMap(i -> i.getRoom(), i -> i, (i1, i2) -> i1));
+
+        return allBeds.stream().map(bed -> {
+            Map<String, Object> map = new java.util.HashMap<>();
+            map.put("id", bed.getId());
+            map.put("bedNumber", bed.getBedNumber());
+            map.put("patientName", bed.getPatientName());
+            map.put("doctorId", bed.getDoctorId());
+            map.put("doctorName", bed.getDoctorName());
+            map.put("status", bed.getStatus());
+            map.put("wardUnit", bed.getWardUnit());
+            map.put("roomType", bed.getRoomType());
+            map.put("roomCategory", bed.getRoomCategory());
+            
+            // Try to find admission date
+            Inpatient ip = roomPatientMap.get(String.valueOf(bed.getBedNumber()));
+            if (ip != null) {
+                map.put("admissionDate", ip.getAdmissionDate());
+                map.put("patientId", ip.getPatientId());
+            } else {
+                map.put("admissionDate", null);
+                map.put("patientId", null);
+            }
+            
+            return map;
+        }).collect(Collectors.toList());
+    }
+
+    @jakarta.transaction.Transactional
+    public void transferPatient(com.hms.Backend.nurse.model.NurseTransfer transfer) {
+        // 1. Find the Inpatient record
+        Optional<Inpatient> inpatientOpt = inpatientRepository.findFirstByPatientIdAndStatusNotOrderByCreatedAtDesc(transfer.getPatientId(), "DISCHARGED");
+        if (inpatientOpt.isEmpty()) {
+            throw new RuntimeException("Patient not found or already discharged");
+        }
+        Inpatient inpatient = inpatientOpt.get();
+
+        // 2. Update Inpatient record with new ward/room
+        inpatient.setWard(transfer.getToWard());
+        inpatient.setRoom(transfer.getToBed());
+        inpatientRepository.save(inpatient);
+
+        // 3. Update the OLD bed status to Available
+        if (transfer.getFromWard() != null && transfer.getFromBed() != null && !transfer.getFromBed().isEmpty()) {
+            try {
+                int oldBedNum = Integer.parseInt(transfer.getFromBed());
+                Optional<com.hms.Backend.admin.model.Bed> oldBedOpt = bedRepository.findByWardUnitAndBedNumber(transfer.getFromWard(), oldBedNum);
+                if (oldBedOpt.isPresent()) {
+                    com.hms.Backend.admin.model.Bed oldBed = oldBedOpt.get();
+                    oldBed.setStatus("Available");
+                    oldBed.setPatientName(null);
+                    oldBed.setDoctorId(null);
+                    oldBed.setDoctorName(null);
+                    bedRepository.save(oldBed);
+                }
+            } catch (NumberFormatException e) {
+                // Ignore or log error
+            }
+        }
+
+        // 4. Update the NEW bed status to Occupied
+        if (transfer.getToWard() != null && transfer.getToBed() != null && !transfer.getToBed().isEmpty()) {
+            try {
+                int newBedNum = Integer.parseInt(transfer.getToBed());
+                Optional<com.hms.Backend.admin.model.Bed> newBedOpt = bedRepository.findByWardUnitAndBedNumber(transfer.getToWard(), newBedNum);
+                if (newBedOpt.isPresent()) {
+                    com.hms.Backend.admin.model.Bed newBed = newBedOpt.get();
+                    newBed.setStatus("Occupied");
+                    newBed.setPatientName(inpatient.getPatientName());
+                    newBed.setDoctorId(null);
+                    newBed.setDoctorName(inpatient.getDoctorName());
+                    bedRepository.save(newBed);
+                } else {
+                    throw new RuntimeException("Target bed not found: " + transfer.getToWard() + " - " + transfer.getToBed());
+                }
+            } catch (NumberFormatException e) {
+                throw new RuntimeException("Invalid target bed number: " + transfer.getToBed());
+            }
+        }
+    }
+
+    public com.hms.Backend.nurse.dto.NursePatientResponseDto getPatientById(String patientId) {
+        // Try Inpatient first (Active only)
+        Optional<Inpatient> inpatientOpt = inpatientRepository.findFirstByPatientIdAndStatusNotOrderByCreatedAtDesc(patientId, "DISCHARGED");
+        if (inpatientOpt.isPresent()) {
+            return mapToDtoList(java.util.Collections.singletonList(inpatientOpt.get())).get(0);
+        }
+        
+        // If not found in Inpatient, try PatientRegistration (Outpatient/Walk-in)
+        Optional<PatientRegistration> regOpt = patientRegistrationRepository.findByPatientId(patientId);
+        if (regOpt.isPresent()) {
+            return mapRegToDto(regOpt.get());
+        }
+        
+        return null;
+    }
+
+    public NurseVitals saveVitals(NurseVitals vitals) {
+        return nurseVitalsRepository.save(vitals);
+    }
+}

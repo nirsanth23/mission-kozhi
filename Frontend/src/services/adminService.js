@@ -1,0 +1,132 @@
+import axios from "axios";
+
+const API_BASE = "/api/admin";
+
+// Add interceptor to include Authorization header
+axios.interceptors.request.use(
+  (config) => {
+    try {
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+      if (session?.token) {
+        config.headers.Authorization = `Bearer ${session.token}`;
+      }
+    } catch (e) {
+      // Ignored
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
+
+// ===== REPORT API =====
+export const getAllReports = () => axios.get(`${API_BASE}/reports`);
+export const getReportById = (id) => axios.get(`${API_BASE}/reports/${id}`);
+
+// ===== WARD API =====
+export const getAllWards = () => axios.get(`${API_BASE}/wards`);
+export const getWardById = (id) => axios.get(`${API_BASE}/wards/${id}`);
+export const createWard = (data) => axios.post(`${API_BASE}/wards`, data);
+export const updateWard = (id, data) => axios.put(`${API_BASE}/wards/${id}`, data);
+export const deleteWard = (id) => axios.delete(`${API_BASE}/wards/${id}`);
+
+// ===== BED / WARD API =====
+export const getAllBeds = () => axios.get(`${API_BASE}/beds`);
+export const getBedById = (id) => axios.get(`${API_BASE}/beds/${id}`);
+export const createBed = (data) => axios.post(`${API_BASE}/beds`, data);
+export const updateBed = (id, data) => axios.put(`${API_BASE}/beds/${id}`, data);
+export const deleteBed = (id) => axios.delete(`${API_BASE}/beds/${id}`);
+export const assignBed = (id, data) => axios.post(`${API_BASE}/beds/${id}/assign`, data);
+export const getNextRoomNumber = (wardName) => axios.get(`${API_BASE}/beds/next-number/${encodeURIComponent(wardName)}`);
+
+// ===== DOCTOR METADATA API =====
+export const getSpecializations = () => axios.get(`/api/doctors/specializations`);
+export const getAllDoctors = () => axios.get(`/api/doctors`);
+
+// ===== OTP & REGISTRATION API =====
+export const sendOtp = async (email) => {
+  const response = await axios.post(`${API_BASE}/otp/send`, { email });
+  return response.data;
+};
+
+export const verifyOtp = async (email, otp) => {
+  const response = await axios.post(`${API_BASE}/otp/verify`, { email, otp });
+  return response.data;
+};
+
+// ===== USER ROLE API =====
+export const registerUser = async (userData) => {
+  const response = await axios.post(`${API_BASE}/users/register`, userData);
+  return response.data;
+};
+
+export const getAllNurses = async (search = "") => {
+  const response = await axios.get(`${API_BASE}/nurses?search=${search}`);
+  return response.data;
+};
+
+export const getAllPharmacists = async (search = "") => {
+  const response = await axios.get(`${API_BASE}/pharmacists?search=${search}`);
+  return response.data;
+};
+
+// ===== DASHBOARD DATA API =====
+export const getAllInpatients = async () => {
+  const response = await axios.get(`/api/inpatient`);
+  return response.data;
+};
+
+export const getLabDashboardStats = async () => {
+  const response = await axios.get(`/api/lab/dashboard`);
+  return response.data;
+};
+
+export const getAllMedicines = async () => {
+  const response = await axios.get(`/api/medicines`);
+  return response.data;
+};
+
+export const getAllLabTechnicians = async (search = "") => {
+  const response = await axios.get(`${API_BASE}/lab-technicians?search=${search}`);
+  return response.data;
+};
+
+export const getAllReceptionists = async (search = "") => {
+  const response = await axios.get(`${API_BASE}/receptionists?search=${search}`);
+  return response.data;
+};
+
+// ===== USER PROFILE API =====
+export const getUserById = async (id, role = "Doctor") => {
+  const response = await axios.get(`${API_BASE}/users/${id}?role=${encodeURIComponent(role)}`);
+  return response.data;
+};
+
+export const updateUserStatus = async (id, status, role = "Doctor") => {
+  const response = await axios.patch(`${API_BASE}/users/${id}/status`, { status, role });
+  return response.data;
+};
+
+export const toggleUserMfa = async (id, enabled, role = "Doctor") => {
+  const response = await axios.patch(`${API_BASE}/users/${id}/mfa`, { mfaEnabled: enabled, role });
+  return response.data;
+};
+
+// ===== FILE UPLOAD API =====
+export const uploadFile = async (file, type) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("type", type);
+
+  const response = await axios.post(`${API_BASE}/uploads`, formData, {
+    headers: {
+      "Content-Type": "multipart/form-data",
+    },
+  });
+  return response.data;
+};
+
+export const updateUserProfile = async (id, data) => {
+  const response = await axios.put(`${API_BASE}/users/${id}`, data);
+  return response.data;
+};
+
