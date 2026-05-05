@@ -8,9 +8,13 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "medicine_stock", schema = "public")
+@Data
+@NoArgsConstructor
 public class MedicineStock {
 
     @Id
@@ -27,19 +31,4 @@ public class MedicineStock {
     @JoinColumn(name = "medicine_id")
     @com.fasterxml.jackson.annotation.JsonIgnore
     private Medicine medicine;
-
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-
-    public Integer getQuantity() { return quantity; }
-    public void setQuantity(Integer quantity) { this.quantity = quantity; }
-
-    public String getManufacturingDate() { return manufacturingDate; }
-    public void setManufacturingDate(String manufacturingDate) { this.manufacturingDate = manufacturingDate; }
-
-    public String getExpiryDate() { return expiryDate; }
-    public void setExpiryDate(String expiryDate) { this.expiryDate = expiryDate; }
-
-    public Medicine getMedicine() { return medicine; }
-    public void setMedicine(Medicine medicine) { this.medicine = medicine; }
 }

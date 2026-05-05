@@ -41,7 +41,8 @@ public class Pharmacist {
   @Column(name = "license_number", nullable = false, unique = true)
   private String licenseNumber;
 
-  @Column(name = "profile_pic", length = 500)
+  // Store profile images as data URLs or long URLs; use TEXT to avoid truncation of base64 payloads.
+  @Column(name = "profile_pic", columnDefinition = "TEXT")
   private String profilePic;
 
   @Column(name = "nic_image", length = 500)
