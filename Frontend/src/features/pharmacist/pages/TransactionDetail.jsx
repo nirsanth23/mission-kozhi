@@ -9,6 +9,7 @@ const ArrowLeft = () => (
 );
 
 function parseDoseDetails(duration = "") {
+  // Parse compact dose text so the table can show clear morning/afternoon/night columns.
   const normalized = String(duration || "");
   const [dosePart, mealPart] = normalized.split("—").map((part) => part?.trim() || "");
 
@@ -28,6 +29,7 @@ export default function TransactionDetail() {
   const { id } = useParams();
   const { patientHistory } = usePrescription();
 
+  // Resolve by transactionId or dbId so deep links still work across old and new records.
   const transaction = useMemo(
     () =>
       patientHistory.find(
@@ -38,6 +40,7 @@ export default function TransactionDetail() {
     [patientHistory, id]
   );
 
+  // Keep date formatting centralized so this page matches report and table date style.
   const formattedDateTime = useMemo(() => formatDispensedDateTime(transaction), [transaction]);
 
   if (!transaction) {
@@ -54,7 +57,7 @@ export default function TransactionDetail() {
 
   return (
     <div className="max-w-5xl mx-auto p-6 lg:p-10" style={{ fontFamily: "Poppins" }}>
-      {/* Navigation & Header */}
+      {/* Header: Keep transaction identity and status visible before details to speed verification. */}
       <div className="mb-8">
         <Link to="/transactions" className="flex items-center gap-2 text-slate-500 hover:text-[#53B4E4] transition-colors mb-4 text-sm font-medium">
           <ArrowLeft /> Back to Transactions 
@@ -75,12 +78,13 @@ export default function TransactionDetail() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Main Details Card */}
+        {/* Table: Use a column layout so pharmacists can quickly scan dosage instructions safely. */}
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-50 bg-slate-50/50">
               <h3 className="font-bold text-slate-800">Prescription Items</h3>
             </div>
+            {/* Table: Fixed headers reduce mistakes when comparing quantity, meal time, and dose timing. */}
             <table className="w-full text-left">
               <thead>
                 <tr className="text-slate-400 text-xs uppercase tracking-tighter">
@@ -92,6 +96,7 @@ export default function TransactionDetail() {
               </thead>
               <tbody className="divide-y divide-slate-50">
                 {transaction.items.map((item, idx) => {
+                  // Parse once per row so table cells stay simple and readable.
                   const doseDetails = parseDoseDetails(item.duration);
                   return (
                     <tr key={idx} className="hover:bg-slate-50/30 transition-colors">
@@ -109,7 +114,7 @@ export default function TransactionDetail() {
           </div>
         </div>
 
-        {/* Sidebar Info */}
+        {/* Stat Card: Keep key transaction facts in one compact panel for quick confirmation. */}
         <div className="space-y-6">
           <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
             <h3 className="font-bold text-slate-800 mb-6 pb-4 border-b border-slate-50">Transaction Info</h3>
@@ -120,6 +125,7 @@ export default function TransactionDetail() {
               <InfoBlock label="Dispensed At" value={formattedDateTime} />
               
               <div className="pt-4 mt-4 border-t border-slate-50">
+                {/* Stat Card: Highlight total revenue separately so billing value stands out instantly. */}
                 <p className="text-slate-400 text-xs font-medium uppercase mb-1">Total Revenue</p>
                 <p className="text-3xl font-black text-slate-900 tracking-tight">
                   {formatBillAmount(transaction.billedAmount || 0)}
@@ -127,6 +133,8 @@ export default function TransactionDetail() {
               </div>
             </div>
           </div>
+
+          {/* Graph: Intentionally omitted here to keep this page focused on one transaction, not trends. */}
         </div>
       </div>
     </div>
@@ -137,6 +145,7 @@ export default function TransactionDetail() {
 function InfoBlock({ label, value }) {
   return (
     <div>
+      {/* Keep label/value rows consistent so sidebar stat-card details are easy to scan. */}
       <p className="text-slate-400 text-xs font-medium uppercase">{label}</p>
       <p className="mt-1 font-bold text-slate-800">{value}</p>
     </div>

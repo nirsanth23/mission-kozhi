@@ -12,11 +12,13 @@ export default function EditMedicine() {
   const { medicines, groups, updateMedicine } = useMedicines();
   const [error, setError] = useState("");
 
+  // Resolve the medicine once so the form loads the current item without re-lookups on every render.
   const medicine = useMemo(
       () => medicines.find((m) => String(m.id) === String(medicineId)),
       [medicines, medicineId]
   );
 
+  // Load the medicine into the form so edits start with the current database values.
   const [form, setForm] = useState(
       medicine || {
         name: "",
@@ -33,33 +35,40 @@ export default function EditMedicine() {
       }
   );
 
+  // Clear stale errors while typing so the user sees fresh feedback for each field change.
   const update = (key) => (e) => {
     setError("");
     const nextValue = e.target.value;
 
+    // Validate price input so the form prevents bad data before submission.
     if (key === "price" && !isValidPriceInput(nextValue)) {
       setError("Price must be a positive number with up to 2 decimals.");
       return;
     }
 
+    // Validate stock input so the form rejects non-numeric quantities early.
     if (key === "stock" && !isValidStockInput(nextValue)) {
       setError("Quantity in number must be a whole number.");
       return;
     }
 
+    // Merge the field change so other form values stay intact.
     setForm((p) => ({ ...p, [key]: nextValue }));
   };
 
+  // Validate and submit the form so updates are saved with normalized data.
   const onSubmit = async (e) => {
     e.preventDefault();
     setError("");
 
+    // Validate price so only valid numbers reach the backend.
     const priceResult = parseValidatedPrice(form.price);
     if (!priceResult.valid) {
       setError(priceResult.message);
       return;
     }
 
+    // Validate stock so edits use clean integer values.
     const stockResult = parseValidatedStock(form.stock, {
       fieldLabel: "Quantity in number",
       allowZero: true,
@@ -68,7 +77,7 @@ export default function EditMedicine() {
       setError(stockResult.message);
       return;
     }
-
+    
     await updateMedicine(form.id, {
       ...form,
       stock: stockResult.value,
@@ -79,6 +88,7 @@ export default function EditMedicine() {
         year: "numeric",
       }),
     });
+    // Return to the medicine detail page so the user confirms the changes immediately.
     navigate(`/medicines/${form.id}`);
   };
 
@@ -101,14 +111,16 @@ export default function EditMedicine() {
         </h1>
 
         {error && (
+          // Display errors near the form so validation issues are easy to spot and fix.
           <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
             {error}
           </div>
         )}
 
+        {/* Keep the edit form compact and direct so the user updates fields without extra steps. */}
         <form onSubmit={onSubmit} className="mt-10">
 
-          {/* Row 1 - Name & Group */}
+          {/* Row 1 - Name & Group: core medicine identity fields. */}
           <div className="grid grid-cols-12 gap-10">
             <div className="col-span-12 xl:col-span-6">
               <label className={labelCls}>Medicine Name</label>
@@ -133,7 +145,7 @@ export default function EditMedicine() {
             </div>
           </div>
 
-          {/* Row 2 - Manufacturer, Dosage Form, Strength */}
+          {/* Row 2 - Manufacturer, Dosage Form, Strength: describe the formulation. */}
           <div className="mt-8 grid grid-cols-12 gap-10">
             <div className="col-span-12 xl:col-span-4">
               <label className={labelCls}>Manufacturer</label>
@@ -149,7 +161,7 @@ export default function EditMedicine() {
             </div>
           </div>
 
-          {/* Row 3 - Stock & Price */}
+          {/* Row 3 - Stock & Price: inventory and revenue fields. */}
           <div className="mt-8 grid grid-cols-12 gap-10">
             <div className="col-span-12 xl:col-span-6">
               <label className={labelCls}>Quantity in Number</label>
@@ -179,7 +191,7 @@ export default function EditMedicine() {
             </div>
           </div>
 
-          {/* Row 4 - Manufacturing Date & Expiry Date */}
+          {/* Row 4 - Manufacturing Date & Expiry Date: batch traceability dates. */}
           <div className="mt-8 grid grid-cols-12 gap-10">
             <div className="col-span-12 xl:col-span-6">
               <label className={labelCls}>Manufacturing Date</label>

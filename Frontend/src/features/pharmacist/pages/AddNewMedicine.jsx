@@ -25,6 +25,7 @@ export default function AddNewMedicine() {
     sideEffects: "",
   });
 
+  // clear stale errors while typing so users see feedback tied to their latest input.
   const update = (key) => (e) => {
     setError("");
 
@@ -42,6 +43,7 @@ export default function AddNewMedicine() {
     setForm((p) => ({ ...p, [key]: nextValue }));
   };
 
+  // gate submission with client-side validation first so users get fast, friendly feedback.
   const onSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -73,6 +75,7 @@ export default function AddNewMedicine() {
     }
 
     try {
+      // send normalized values so backend receives clean data and list rendering stays consistent.
       await createMedicine({
         name: form.name.trim(),
         group: form.group,
@@ -89,8 +92,10 @@ export default function AddNewMedicine() {
           day: "2-digit", month: "long", year: "numeric",
         }),
       });
+      // return to medicines list right after save so users can confirm the new record immediately.
       navigate("/medicines");
     } catch (err) {
+      // map known backend conflicts to actionable guidance and keep generic fallback for unknown failures.
       if (err.response?.status === 409) {
         setError(`"${form.name.trim()}" already exists. To add more stock, use Add Stock instead.`);
       } else {
@@ -121,6 +126,7 @@ export default function AddNewMedicine() {
 
 
       {error && (
+        // keep the message near the form top so users understand issues before scrolling through fields.
         <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
           {error}
           {duplicateMedicine && (
@@ -134,6 +140,7 @@ export default function AddNewMedicine() {
         </div>
       )}
 
+      {/* centralize submission at form level so Enter key and button click follow the same validation path. */}
       <form onSubmit={onSubmit} className="mt-8">
 
 

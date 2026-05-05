@@ -1,19 +1,75 @@
 export const LOW_STOCK_THRESHOLD = 100;
 export const PHARMACIST_NOTIFICATIONS_SYNC_EVENT = "pharmacist-notifications-sync";
 export const PHARMACIST_PREFERENCES_SYNC_EVENT = "pharmacist-preferences-sync";
+const PHARMACIST_NOTIFICATION_FIRST_SEEN_KEY = "pharmacist_notification_first_seen";
 
+// keep JSON parsing safe so a bad stored value does not break the notification UI.
+function safeParseJson(rawValue, fallbackValue) {
+  if (!rawValue || typeof rawValue !== "string") return fallbackValue;
+  try {
+    return JSON.parse(rawValue);
+  } catch {
+    return fallbackValue;
+  }
+}
+
+// remember when each alert first appeared so the list can stay stable for users.
+function getFirstSeenRegistry() {
+  if (typeof window === "undefined") return {};
+  return safeParseJson(
+    window.localStorage.getItem(PHARMACIST_NOTIFICATION_FIRST_SEEN_KEY),
+    {}
+  );
+}
+
+// persist first-seen timestamps locally so notification order survives refreshes.
+function saveFirstSeenRegistry(registry = {}) {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(
+    PHARMACIST_NOTIFICATION_FIRST_SEEN_KEY,
+    JSON.stringify(registry)
+  );
+}
+
+// attach stable timestamps so newer notifications can be sorted consistently.
+function attachFirstSeenTimestamps(notifications = []) {
+  const registry = getFirstSeenRegistry();
+  const now = Date.now();
+  const nextRegistry = {};
+
+  const enriched = notifications.map((notification) => {
+    const existingFirstSeen = Number(registry[notification.id]);
+    const firstSeenAt = Number.isFinite(existingFirstSeen) && existingFirstSeen > 0
+      ? existingFirstSeen
+      : now;
+
+    nextRegistry[notification.id] = firstSeenAt;
+
+    return {
+      ...notification,
+      firstSeenAt,
+    };
+  });
+
+  saveFirstSeenRegistry(nextRegistry);
+  return enriched;
+}
+
+// notify other pharmacist views when the seen-alert list changes.
 function notifyNotificationsChanged() {
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event(PHARMACIST_NOTIFICATIONS_SYNC_EVENT));
   }
 }
 
+// let notification-heavy screens refresh when preference toggles change.
 export function notifyPreferencesChanged() {
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event(PHARMACIST_PREFERENCES_SYNC_EVENT));
   }
 }
 
+// normalize read IDs from storage so the UI can treat them as a simple list.
 export function parseReadNotificationIds(readNotificationIdsValue) {
   if (!readNotificationIdsValue || typeof readNotificationIdsValue !== "string") {
     return [];
@@ -25,11 +81,13 @@ export function parseReadNotificationIds(readNotificationIdsValue) {
     .filter(Boolean);
 }
 
+// store read IDs in a compact format that is easy to save and sync.
 export function stringifyReadNotificationIds(ids = []) {
   if (!Array.isArray(ids) || ids.length === 0) return "";
   return Array.from(new Set(ids.map((id) => String(id).trim()).filter(Boolean))).join(",");
 }
 
+// adds a new notification ID only if it’s not already in the list.
 export function markNotificationAsRead(notificationId, readNotificationIds = []) {
   if (!notificationId) return readNotificationIds;
   const current = new Set(readNotificationIds);
@@ -37,6 +95,7 @@ export function markNotificationAsRead(notificationId, readNotificationIds = [])
   return Array.from(current);
 }
 
+// adds all notification IDs to the read list, ensuring each ID appears only once.
 export function markAllNotificationsAsRead(notifications = [], readNotificationIds = []) {
   if (!Array.isArray(notifications) || notifications.length === 0) return readNotificationIds;
   const current = new Set(readNotificationIds);
@@ -44,16 +103,19 @@ export function markAllNotificationsAsRead(notifications = [], readNotificationI
   return Array.from(current);
 }
 
+// It removes invalid or outdated read IDs that don’t match current notifications.
 export function keepOnlyValidReadNotifications(notifications = [], readNotificationIds = []) {
   if (!Array.isArray(notifications)) return readNotificationIds;
   const validIds = new Set(notifications.map((notification) => notification.id));
   return readNotificationIds.filter((id) => validIds.has(id));
 }
 
+// It tells you whether a specific notification is read or not.
 export function isNotificationRead(notificationId, readNotificationIds = []) {
   return readNotificationIds.includes(notificationId);
 }
 
+// It sets up notification preferences with sensible defaults before building the actual notifications.
 export function buildPharmacistNotifications(medicines = [], options = {}) {
   const prefs = {
     notifStockAlerts: options.notifStockAlerts ?? true,
@@ -67,6 +129,7 @@ export function buildPharmacistNotifications(medicines = [], options = {}) {
     const medicineName = medicine?.name || "Unknown medicine";
     const medicineId = medicine?.id;
 
+    // It checks each medicine and creates a warning notification if stock is low.
     if (prefs.notifStockAlerts && activeStock < LOW_STOCK_THRESHOLD) {
       entries.push({
         id: `low-stock-${medicineId}-${activeStock}`,
@@ -79,6 +142,7 @@ export function buildPharmacistNotifications(medicines = [], options = {}) {
       });
     }
 
+    //It checks each medicine and creates a warning notification if stock is expired.
     if (prefs.notifStockAlerts && expiredStock > 0) {
       entries.push({
         id: `expired-stock-${medicineId}-${expiredStock}`,
@@ -94,6 +158,7 @@ export function buildPharmacistNotifications(medicines = [], options = {}) {
     return entries;
   });
 
+  // Adds a queue warning if prescriptions are pending
   const pendingCount = Number(options.pendingCount ?? 0);
   if (prefs.notifPrescriptionQueue && pendingCount > 0) {
     notifications.push({
@@ -106,8 +171,22 @@ export function buildPharmacistNotifications(medicines = [], options = {}) {
     });
   }
 
-  return notifications.sort((a, b) => {
-    if (a.severity === b.severity) return 0;
-    return a.severity === "critical" ? -1 : 1;
+  //Then enhances notifications with timestamps before returning.
+  return attachFirstSeenTimestamps(notifications);
+}
+
+// show newer alerts first so users see the most recent work before older items.
+export function sortNotificationsByLatest(notifications = []) {
+  return [...notifications].sort((a, b) => (b.firstSeenAt || 0) - (a.firstSeenAt || 0));
+}
+
+// keep critical alerts at the top while still ordering same-severity items by recency.
+export function sortNotificationsByCriticalThenLatest(notifications = []) {
+  return [...notifications].sort((a, b) => {
+    if (a.severity !== b.severity) {
+      return a.severity === "critical" ? -1 : 1;
+    }
+
+    return (b.firstSeenAt || 0) - (a.firstSeenAt || 0);
   });
 }
