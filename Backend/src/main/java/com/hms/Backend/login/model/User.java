@@ -7,7 +7,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.Data;
-
+//User table database
 @Entity
 @Table(name = "users", schema = "public")
 @Data

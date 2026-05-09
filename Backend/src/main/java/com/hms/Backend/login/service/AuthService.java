@@ -20,6 +20,7 @@ public class AuthService {
     private final JwtUtil jwtUtil;
     private final com.hms.Backend.admin.repository.AdminNotificationRepository notificationRepository;
 
+    //Username checking
     public LoginResponse login(LoginRequest request) {
         log.info("Login attempt for user: {}", request.getUsername());
         var userOpt = userRepository.findByUsername(request.getUsername());
@@ -39,6 +40,7 @@ public class AuthService {
         log.info("Comparing passwords for user: {}", user.getUsername());
         log.info("Raw password length: {}", request.getPassword() != null ? request.getPassword().length() : 0);
         
+        //Password checking
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
             log.info("Password mismatch details - Provided: [{}], Stored hash: [{}]", 
                 request.getPassword(), user.getPassword());

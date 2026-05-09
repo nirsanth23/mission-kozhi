@@ -8,7 +8,7 @@ import {
   getDoctors, addDoctor, updateDoctor, deleteDoctor,
 } from "../services/doctorService";
 
-// ── Main DoctorList page ────────────────────────────────────────────────────
+// Main component for listing doctors
 const ITEMS_PER_PAGE = 7;
 
 const DoctorList = () => {
@@ -20,7 +20,7 @@ const DoctorList = () => {
   const [page, setPage] = useState(1);
   const [deleteTarget, setDeleteTarget] = useState(null); // id to delete
 
-  // ── Fetch from backend ──────────────────────────────────────────────────
+  // Fetch doctor data from the backend
   const fetchDoctors = useCallback(async (q = "") => {
     setLoading(true);
     setError("");
@@ -37,20 +37,20 @@ const DoctorList = () => {
 
   useEffect(() => { fetchDoctors(); }, [fetchDoctors]);
 
-  // ── Search with small debounce ──────────────────────────────────────────
+  // Debounce the search input
   useEffect(() => {
     const t = setTimeout(() => fetchDoctors(search), 350);
     return () => clearTimeout(t);
   }, [search, fetchDoctors]);
 
-  // ── After Add or Edit, update local list ───────────────────────────────
+  // Update the local list after adding or editing a doctor
   function handleSaved(saved, isEdit) {
     setDoctors((prev) =>
       isEdit ? prev.map((d) => (d.id === saved.id ? saved : d)) : [...prev, saved]
     );
   }
 
-  // ── Confirm delete ──────────────────────────────────────────────────────
+  // Confirm and handle the delete action
   async function confirmDelete() {
     if (!deleteTarget) return;
     try {
@@ -63,13 +63,13 @@ const DoctorList = () => {
     }
   }
 
-  // ── Pagination ──────────────────────────────────────────────────────────
+  // Calculate total pages and current page data
   const totalPages = Math.max(1, Math.ceil(doctors.length / ITEMS_PER_PAGE));
   const paginated = doctors.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
 
   return (
     <div className="flex flex-col h-full -mt-2">
-      {/* ── Page Header ─────────────────────────────────────────────────── */}
+      {/* Page Header section */}
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">List Doctors</h1>
@@ -86,7 +86,7 @@ const DoctorList = () => {
         </button>
       </div>
 
-      {/* ── Main Card ───────────────────────────────────────────────────── */}
+      {/* Main Content Card */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 flex flex-col flex-1 overflow-hidden">
         {/* Card header */}
         <div className="p-5 border-b border-gray-50 flex items-center justify-between">

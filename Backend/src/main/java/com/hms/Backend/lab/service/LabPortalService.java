@@ -61,7 +61,7 @@ public class LabPortalService {
     @Value("${app.upload.dir:uploads/lab}")
     private String uploadDir;
 
-    // Status Constants for consistency
+    // Constants for consistency
     private static final String STATUS_SENT = "SENT_TO_LAB";
     private static final String STATUS_IN_PROGRESS = "IN_PROGRESS";
     private static final String STATUS_SAMPLE_COLLECTED = "SAMPLE_COLLECTED";
@@ -132,7 +132,7 @@ public class LabPortalService {
     public LabDashboardResponseDto getDashboardStats() {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         
-        // Handle Admin role (global stats)
+        // Handle admin stats
         if ("admin".equalsIgnoreCase(username)) {
             return LabDashboardResponseDto.builder()
                     .pendingTests(itemRepository.countByStatus(STATUS_SENT))
@@ -143,7 +143,7 @@ public class LabPortalService {
                     .build();
         }
 
-        // Handle Technician role (assigned lab stats)
+        // Handle technician stats
         LabTechnicianDto profile = getCurrentlyLoggedInTechnicianProfile();
         LabCategory category = normalizeLabCategory(profile.getAssignedLab());
 
@@ -257,7 +257,7 @@ public class LabPortalService {
             result.setUnit(submission.getUnit());
             result.setValueText(submission.getValueText());
 
-            // --- SAVE SPECIALIZED DATA AS JSON (Modern approach) ---
+            // Save specialized json data
             try {
                 Map<String, Object> complexData = new HashMap<>();
                 if (submission.getPanelResultsJson() != null)
@@ -304,7 +304,7 @@ public class LabPortalService {
         item.setStatus(STATUS_COMPLETED);
         item.setCompletedAt(LocalDateTime.now());
         itemRepository.save(item);
-
+        //Auto deduction of inventory for completed test
         try {
             labInventoryService.autoDeductForCompletedTest(
                     item.getTestCode(),
@@ -314,7 +314,7 @@ public class LabPortalService {
             log.warn("Inventory auto-deduction failed for item {}: {}", item.getId(), e.getMessage());
         }
 
-        // --- NEW LAB BILLING LOGIC ---
+        // Lab billing logic
         try {
             BigDecimal testAmount = BigDecimal.ZERO;
             Optional<AdminServiceLabPricing> pricingOpt = pricingRepository
@@ -350,7 +350,7 @@ public class LabPortalService {
             testCategory = testOpt.get().getLabCategory().name();
         }
 
-        // --- NEW PDF GENERATION LOGIC ---
+        // Pdf generation logic
         String pdfUrl = null;
         Long pdfId = null;
         try {
@@ -403,8 +403,7 @@ public class LabPortalService {
             }
         }
 
-        // --- SELF-HEALING: Detect type from payload if database metadata is outdated
-        // ---
+        // Detect result type from payload
         if (submission != null) {
             if (submission.getPanelResultsJson() != null && !submission.getPanelResultsJson().isBlank()) {
                 resultType = "MULTIPLE_NUMERIC";
@@ -448,7 +447,7 @@ public class LabPortalService {
                     .colonyCount(submission.getColonyCount() != null ? submission.getColonyCount().toString() : null)
                     .diagnosisSummary(submission.getDiagnosisSummary());
 
-            // Handle Numeric / Multiple Numeric
+            // Handle numeric type
             if ("NUMERIC".equalsIgnoreCase(resultType)) {
                 String flag = "NORMAL";
                 if (submission.getValueNumber() != null && submission.getReferenceRangeLow() != null
@@ -471,7 +470,7 @@ public class LabPortalService {
                 builder.resultRows(parseSensitivity(submission.getSensitivityJson()));
             } else if ("STRUCTURED_TEXT".equalsIgnoreCase(resultType)) {
                 builder.resultRows(parseStructured(submission.getStructuredFindingsJson()));
-                // Pap Smear specific extraction
+                // Extract pap smear specific data
                 if (submission.getStructuredFindingsJson() != null) {
                     try {
                         ObjectMapper mapper = new ObjectMapper();
@@ -490,8 +489,7 @@ public class LabPortalService {
             }
         }
 
-        // Always try to parse structured findings for Pap Smears even if type is TEXT
-        // or NULL
+        // Always parse pap smear text
         if ("PAP020".equalsIgnoreCase(item.getTestCode()) && submission != null
                 && submission.getStructuredFindingsJson() != null) {
             try {
@@ -608,7 +606,7 @@ public class LabPortalService {
         dto.setPatientId(item.getRequest().getPatientCode());
         dto.setPatientName(item.getRequest().getPatientName());
 
-        // Fetch patient registration details
+        // Fetch patient details
         patientRepository.findByPatientId(item.getRequest().getPatientCode()).ifPresent(p -> {
             dto.setPatientPhone(p.getMobileNumber());
             dto.setPatientAge(p.getAge());
@@ -618,7 +616,7 @@ public class LabPortalService {
         dto.setDoctorName(item.getRequest().getDoctorName());
         dto.setDoctorCode(item.getRequest().getDoctorCode());
 
-        // Fetch doctor profile details - attempting robust lookup
+        // Fetch doctor profile
         String docCode = item.getRequest().getDoctorCode();
         if (docCode != null) {
             doctorRepository.findByDoctorId(docCode).ifPresentOrElse(doc -> {
@@ -643,7 +641,7 @@ public class LabPortalService {
         dto.setTestName(item.getTestName());
         dto.setTestCode(item.getTestCode());
 
-        // Fetch remaining metadata from test definition
+        // Fetch test metadata
         testRepository.findByTestCodeIgnoreCase(item.getTestCode()).ifPresent(t -> {
             dto.setSampleType(t.getSampleType() != null ? t.getSampleType().name() : "BLOOD");
             dto.setResultType(t.getResultType() != null ? t.getResultType().name() : "NUMERIC");
@@ -679,8 +677,7 @@ public class LabPortalService {
         LabTechnician labTech = labTechnicianRepository.findByLabTechId(username)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Technician profile not found"));
 
-        // Update only the fields specified by the user requirements: phone and profile
-        // pic
+        // Update phone and pic
         if (dto.getPhone() != null) {
             labTech.setPhone(dto.getPhone());
         }
@@ -697,7 +694,7 @@ public class LabPortalService {
         LabCategory category = normalizeLabCategory(assignedLab);
 
         try {
-            // Primary source: Pricing Catalog
+            // Primary source pricing
             Optional<AdminServiceLabNursePricingSection> sectionOpt = sectionRepository
                     .findBySectionTitleIgnoreCase(assignedLab);
             if (sectionOpt.isPresent()) {
@@ -718,7 +715,7 @@ public class LabPortalService {
             log.error("Error fetching pricing section for {}: {}", assignedLab, e.getMessage());
         }
 
-        // Fallback: Master Lab Tests
+        // Fallback master tests
         log.info("Using master lab tests fallback for {}", assignedLab);
         return testRepository.findByActiveTrueAndLabCategoryOrderByTestCodeAsc(category).stream()
                 .map(t -> LabAvailabilityDto.builder()
@@ -735,7 +732,7 @@ public class LabPortalService {
         AdminServiceLabPricing test = pricingRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Test not found"));
 
-        // Security check: Ensure the technician is assigned to this lab
+        // Security check for lab
         LabTechnicianDto profile = getCurrentlyLoggedInTechnicianProfile();
         if (!test.getSection().getSectionTitle().equalsIgnoreCase(profile.getAssignedLab())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,

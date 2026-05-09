@@ -133,7 +133,7 @@ function TestDetails() {
         <div className="flex-1 overflow-auto">
           <div className="p-6 max-w-5xl mx-auto">
 
-            {/* Header */}
+            {/* Page navigation header */}
             <div className="flex items-center justify-between mb-6">
               <button
                 onClick={() => navigate(-1)}
@@ -151,7 +151,7 @@ function TestDetails() {
 
             <div className="grid grid-cols-12 gap-6">
 
-              {/* Timeline (Simplified & Smaller) */}
+              {/* Display workflow status timeline */}
               <div className="col-span-12 md:col-span-3">
                 <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
                   <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-6 flex items-center gap-2">
@@ -183,12 +183,12 @@ function TestDetails() {
                 </div>
               </div>
 
-              {/* Data Section */}
+              {/* Main detailed data view */}
               <div className="col-span-12 md:col-span-9 space-y-6">
 
-                {/* Person Cards (Simpler & Light) */}
+                {/* Cards for patient and doctor info */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                  {/* Patient Info Card */}
+                  {/* Patient information summary */}
                   <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex gap-4 items-center">
                     <div className="h-14 w-14 bg-gray-50 rounded-xl flex items-center justify-center text-gray-300">
                       <User size={28} />
@@ -204,7 +204,7 @@ function TestDetails() {
                     </div>
                   </div>
 
-                  {/* Doctor Info Card */}
+                  {/* Requesting doctor details */}
                   <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex gap-4 items-center">
                     <div className="h-14 w-14 bg-blue-50 rounded-xl flex items-center justify-center overflow-hidden">
                       {test.doctorProfilePic ? (
@@ -232,7 +232,7 @@ function TestDetails() {
                   </div>
                 </div>
 
-                {/* Test Details (Smaller size) */}
+                {/* Basic test identification and status */}
                 <div className="bg-white p-6 rounded-3xl shadow-sm border border-gray-100 relative overflow-hidden">
                   <div className="flex items-center justify-between mb-6">
                     <div className="flex items-center gap-3">
@@ -265,7 +265,7 @@ function TestDetails() {
                     </div>
                   </div>
 
-                  {/* Notes Section (Simple) */}
+                  {/* Clinical instructions or notes */}
                   <div className="bg-[#FAFBFD] p-5 rounded-2xl mb-6 flex gap-4">
                     <div className="text-[#2aa7ff] mt-1"><Tag size={16} /></div>
                     <div>
@@ -276,7 +276,7 @@ function TestDetails() {
                     </div>
                   </div>
 
-                  {/* Sub-details (Small boxes) */}
+                  {/* Specific clinical and sample details */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
                     <div className="p-3 bg-gray-50 rounded-xl text-center">
                       <p className="text-[11px] font-bold text-gray-400 uppercase mb-1">Sample</p>
@@ -296,7 +296,7 @@ function TestDetails() {
                     </div>
                   </div>
 
-                  {/* Action Buttons (Full width but cleaner) */}
+                  {/* Test state transition actions */}
                   <div className="pt-4 border-t border-gray-50">
                     {test.status === 'IN_PROGRESS' && (
                       <button
@@ -367,7 +367,7 @@ function TestDetails() {
         </div>
       </div>
 
-      {/* Hidden Printable Barcode Label */}
+      {/* Hidden print layout for barcodes */}
       {test && (
         <div className="hidden lab-barcode-printable">
           <div className="bg-white p-6 rounded-2xl border border-gray-100 flex flex-col items-center">

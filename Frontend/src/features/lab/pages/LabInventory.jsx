@@ -94,7 +94,7 @@ export default function LabInventory() {
   const [alerts, setAlerts] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
 
-  // Modal States
+  // Local state for modals
   const [isAddItemModalOpen, setAddItemModalOpen] = useState(false);
   const [isAddStockModalOpen, setAddStockModalOpen] = useState(false);
   const [isWastageModalOpen, setWastageModalOpen] = useState(false);
@@ -109,13 +109,13 @@ export default function LabInventory() {
     EXPIRY: null
   });
 
-  // Report States
+  // Local state for reports
   const [reportDates, setReportDates] = useState({ from: '', to: '' });
   const [consumptionReport, setConsumptionReport] = useState(null);
   const [lowStockReport, setLowStockReport] = useState(null);
   const [expiryReport, setExpiryReport] = useState(null);
 
-  // Reagent Config States
+  // Local state for reagent configs
   const [reagentConfigs, setReagentConfigs] = useState([]);
   const [isAddConfigModalOpen, setAddConfigModalOpen] = useState(false);
   const [availableTests, setAvailableTests] = useState([]);
@@ -447,7 +447,7 @@ export default function LabInventory() {
         <div className="flex-1 overflow-auto">
           <div className="p-6 max-w-7xl mx-auto space-y-6">
 
-            {/* Header & Tabs */}
+            {/* Page header and navigation tabs */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <h1 className="text-2xl font-black text-gray-900 tracking-tight">Lab Inventory</h1>
@@ -467,10 +467,10 @@ export default function LabInventory() {
               </div>
             </div>
 
-            {/* TAB CONTENT: STOCK OVERVIEW */}
+            {/* Stock overview tab content */}
             {activeTab === 'Stock Overview' && (
               <div className="space-y-6 animate-in fade-in duration-300">
-                {/* Stats Grid */}
+                {/* Stock statistics summary cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                   <StatCard icon={Package} label="Total Items" value={stats.total} color="bg-blue-50 text-[#2aa7ff]" />
                   <StatCard icon={AlertTriangle} label="Low Stock" value={stats.low} color="bg-orange-50 text-orange-500" />
@@ -549,7 +549,7 @@ export default function LabInventory() {
               </div>
             )}
 
-            {/* TAB CONTENT: ALERTS */}
+            {/* Stock alerts tab content */}
             {activeTab === 'Alerts' && (
               <div className="space-y-4 animate-in fade-in duration-300">
                 {(alerts || []).length > 0 ? (
@@ -592,7 +592,7 @@ export default function LabInventory() {
               </div>
             )}
 
-            {/* TAB CONTENT: REAGENT CONFIG */}
+            {/* Reagent configuration tab content */}
             {activeTab === 'Reagent Config' && (
               <div className="space-y-6 animate-in fade-in duration-300">
                 <div className="bg-blue-50 border border-blue-200 p-4 rounded-2xl flex items-start gap-4">
@@ -660,7 +660,7 @@ export default function LabInventory() {
               </div>
             )}
 
-            {/* TAB CONTENT: REPORTS */}
+            {/* Lab reports tab content */}
             {activeTab === 'Reports' && (
               <div className="space-y-8 animate-in fade-in duration-300">
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -772,7 +772,7 @@ export default function LabInventory() {
                   </ReportCard>
                 </div>
 
-                {/* REPORT DISPLAY SECTION */}
+                {/* Display area for generated reports */}
                 <div className="mt-8 space-y-6">
                   {consumptionReport && (
                     <div className="bg-white p-8 rounded-[32px] border border-gray-100 shadow-sm animate-in fade-in slide-in-from-top-4 duration-500">

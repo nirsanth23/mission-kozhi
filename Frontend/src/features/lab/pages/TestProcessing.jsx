@@ -18,7 +18,7 @@ function TestProcessing() {
     setLoading(true);
     try {
       const data = await getMyActiveTests();
-      // Show tests that are COLLECTED (ready for machine) or PROCESSING (already in machine)
+      // Filter active tests by collected or processing status
       setActiveTests(data.filter(t => t.sampleCollected));
     } catch (error) {
       console.error("Error fetching processing tests:", error);
@@ -89,7 +89,7 @@ function TestProcessing() {
           <div className="px-8 py-6">
             <h1 className="text-[22px] font-bold text-black mb-6">Laboratory Analyzer Management</h1>
 
-            {/* Premium Filter Bar */}
+            {/* Search and filter bar for processing tests */}
             <div className="flex flex-nowrap items-center gap-3 mb-6 bg-white p-3 rounded-2xl border border-gray-100 shadow-sm overflow-x-auto whitespace-nowrap scrollbar-hide">
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
@@ -182,7 +182,7 @@ function TestProcessing() {
                   )}
                 </div>
 
-                {/* Pagination Controls */}
+                {/* Controls for page navigation */}
                 {totalPages > 1 && (
                   <div className="px-6 py-8 border-t border-gray-50 bg-white">
                     <div className="flex flex-col items-center">

@@ -71,7 +71,7 @@ public class LabPdfGeneratorService {
         String absoluteFilePath = Paths.get(absoluteDirPath).resolve(filename).toString();
         String relativeUrlPath = "/" + relativeDir + "/" + filename;
 
-        // Check for PDF attachment to merge
+        // Check pdf attachment
         String attachmentPdfPath = null;
         if (data.getFileUrl() != null && data.getFileUrl().toLowerCase().endsWith(".pdf")) {
             String relativePath = data.getFileUrl().startsWith("/") ? data.getFileUrl().substring(1) : data.getFileUrl();
@@ -110,10 +110,10 @@ public class LabPdfGeneratorService {
         Document document = new Document(pdf, PageSize.A4);
         document.setMargins(36, 36, 36, 36);
 
-        // --- 1. PREMIUM HEADER ---
+        // Premium header
         Table headerTable = new Table(UnitValue.createPercentArray(new float[]{70, 30})).useAllAvailableWidth();
         
-        // Left Side: Lab Details
+        // Left lab details
         Cell labDetails = new Cell().setBorder(Border.NO_BORDER);
         labDetails.add(new Paragraph("FAITE-TECH LABORATORY")
                 .setFontSize(22).setBold().setFontColor(new DeviceRgb(0, 102, 204)).setMarginBottom(0));
@@ -123,7 +123,7 @@ public class LabPdfGeneratorService {
                 .setFontSize(9).setFontColor(ColorConstants.GRAY));
         headerTable.addCell(labDetails);
 
-        // Right Side: Contact Info
+        // Right contact info
         Cell contactInfo = new Cell().setBorder(Border.NO_BORDER).setTextAlignment(TextAlignment.RIGHT);
         contactInfo.add(new Paragraph("Phone: MOBILE_NUMBER").setFontSize(10));
         contactInfo.add(new Paragraph("Email: EMAIL_ADDRESS").setFontSize(10));
@@ -131,28 +131,28 @@ public class LabPdfGeneratorService {
         
         document.add(headerTable);
 
-        // Blue Divider Bar
+        // Blue divider
         Table blueBar = new Table(1).useAllAvailableWidth().setHeight(3f).setBackgroundColor(new DeviceRgb(0, 102, 204)).setMarginTop(5).setMarginBottom(10);
         document.add(blueBar);
 
-        // --- 2. PATIENT INFORMATION GRID ---
+        // Patient info grid
         Table patientGrid = new Table(UnitValue.createPercentArray(new float[]{40, 30, 30})).useAllAvailableWidth().setMarginBottom(10);
         
-        // Col 1: Basic Info
+        // Basic info
         Cell pCol1 = new Cell().setBorder(Border.NO_BORDER);
         pCol1.add(new Paragraph(data.getPatientName()).setFontSize(16).setBold().setMarginBottom(2));
         pCol1.add(new Paragraph("Age/Sex: " + (data.getPatientAge() != null ? data.getPatientAge() : "N/A") + " / " + (data.getPatientGender() != null ? data.getPatientGender() : "N/A")).setFontSize(10));
         pCol1.add(new Paragraph("PID: " + data.getPatientCode()).setFontSize(10));
         patientGrid.addCell(pCol1);
 
-        // Col 2: Sample Info
+        // Sample info
         Cell pCol2 = new Cell().setBorder(Border.NO_BORDER).setTextAlignment(TextAlignment.CENTER);
         pCol2.add(new Paragraph("Sample Collected At:").setFontSize(9).setBold());
         pCol2.add(new Paragraph("HOSPITAL_COLLECTION_CENTER").setFontSize(9));
         pCol2.add(new Paragraph("Ref. By: Dr. " + data.getDoctorName()).setFontSize(10).setBold().setMarginTop(5));
         patientGrid.addCell(pCol2);
 
-        // Col 3: Dates and Barcode
+        // Dates and barcode
         Cell pCol3 = new Cell().setBorder(Border.NO_BORDER).setTextAlignment(TextAlignment.RIGHT);
         if (data.getBarcode() != null) {
             pCol3.add(new Paragraph(data.getBarcode()).setFontSize(8).setFontColor(new DeviceRgb(0, 102, 204)));
@@ -163,7 +163,7 @@ public class LabPdfGeneratorService {
         
         document.add(patientGrid);
 
-        // --- 3. TEST CATEGORY BAR (BLACK) ---
+        // Test category bar
         Paragraph testHeader = new Paragraph(data.getTestName().toUpperCase())
                 .setBackgroundColor(ColorConstants.BLACK)
                 .setFontColor(ColorConstants.WHITE)
@@ -174,7 +174,7 @@ public class LabPdfGeneratorService {
                 .setMarginBottom(15);
         document.add(testHeader);
 
-        // --- 4. RESULTS SECTION ---
+        // Results section
         addResultsSection(document, data);
         addFooter(document, data);
 
@@ -190,7 +190,7 @@ public class LabPdfGeneratorService {
             Table table = new Table(UnitValue.createPercentArray(new float[]{3, 2, 2, 3, 2})).useAllAvailableWidth();
             table.setFontSize(10);
             
-            // Header
+            // Table header
             table.addHeaderCell(new Cell().add(new Paragraph("Investigation").setBold()).setBackgroundColor(ColorConstants.LIGHT_GRAY));
             table.addHeaderCell(new Cell().add(new Paragraph("Result").setBold()).setBackgroundColor(ColorConstants.LIGHT_GRAY));
             table.addHeaderCell(new Cell().add(new Paragraph("Unit").setBold()).setBackgroundColor(ColorConstants.LIGHT_GRAY));
@@ -234,7 +234,7 @@ public class LabPdfGeneratorService {
                             .setFontColor(ColorConstants.GRAY)
                             .setMarginTop(5));
                     
-                    // Special case for Dengue Panel Interpretation
+                    // Special case for dengue
                     if ("DEN014".equalsIgnoreCase(data.getTestCode())) {
                         addDengueInterpretationTable(document);
                     }
@@ -246,7 +246,7 @@ public class LabPdfGeneratorService {
             table.addCell(new Cell().add(new Paragraph("Test").setBold()).setBackgroundColor(ColorConstants.LIGHT_GRAY));
             table.addCell(new Cell().add(new Paragraph("Result").setBold()).setBackgroundColor(ColorConstants.LIGHT_GRAY));
             
-            // Check if multi-analyte (Dengue) via resultRows or single via resultValue
+            // Check if multi-analyte
             if (data.getResultRows() != null && !data.getResultRows().isEmpty()) {
                 for (ResultRowData row : data.getResultRows()) {
                     table.addCell(new Cell().add(new Paragraph(row.getParameterName())));
@@ -273,21 +273,21 @@ public class LabPdfGeneratorService {
                 table.addCell(new Cell().add(new Paragraph("Intermediate").setBold()).setBackgroundColor(ColorConstants.LIGHT_GRAY).setTextAlignment(TextAlignment.CENTER));
                 table.addCell(new Cell().add(new Paragraph("Resistant").setBold()).setBackgroundColor(ColorConstants.LIGHT_GRAY).setTextAlignment(TextAlignment.CENTER));
 
-                // Sensitivity data expected as JSON array or already processed into ResultRowData
+                // Sensitivity data
                 if (data.getResultRows() != null) {
                     for (ResultRowData row : data.getResultRows()) {
                         String val = row.getValue() != null ? row.getValue().toUpperCase().trim() : "";
                         table.addCell(new Cell().add(new Paragraph(row.getParameterName())));
                         
-                        // Sensitive Column
+                        // Sensitive column
                         table.addCell(new Cell().add(new Paragraph(val.equals("S") ? "S" : ""))
                                 .setTextAlignment(TextAlignment.CENTER).setFontColor(ColorConstants.BLACK).setBold());
                         
-                        // Intermediate Column
+                        // Intermediate column
                         table.addCell(new Cell().add(new Paragraph(val.equals("I") ? "I" : ""))
                                 .setTextAlignment(TextAlignment.CENTER).setFontColor(ColorConstants.BLACK).setBold());
                         
-                        // Resistant Column
+                        // Resistant column
                         table.addCell(new Cell().add(new Paragraph(val.equals("R") ? "R" : ""))
                                 .setTextAlignment(TextAlignment.CENTER).setFontColor(ColorConstants.BLACK).setBold());
                     }
@@ -296,7 +296,7 @@ public class LabPdfGeneratorService {
                 document.add(new Paragraph().add(new Text("Interpretation: ").setBold()).add(data.getInterpretation()).setMarginTop(10).setFontSize(10));
             }
         } else if (type.equals("STRUCTURED_TEXT")) {
-            if (data.getTestCode() != null && data.getTestCode().equals("STC012")) { // Stool
+            if (data.getTestCode() != null && data.getTestCode().equals("STC012")) { // Stool test
                 Table table = new Table(UnitValue.createPercentArray(new float[]{1, 1})).useAllAvailableWidth();
                 table.setFontSize(10);
                 table.addCell(new Cell().add(new Paragraph("Finding").setBold()).setBackgroundColor(ColorConstants.LIGHT_GRAY));
@@ -309,12 +309,12 @@ public class LabPdfGeneratorService {
                     }
                 }
                 document.add(table);
-            } else { // Pap Smear or other
+            } else { // Other tests
                 document.add(new Paragraph().add(new Text("Bethesda Classification: ").setBold()).add(data.getValueText() != null ? data.getValueText() : "N/A").setFontSize(11));
                 document.add(new Paragraph().add(new Text("Specimen Adequacy: ").setBold()).add(data.getDiagnosisSummary() != null ? data.getDiagnosisSummary() : "N/A").setFontSize(10));
                 document.add(new Paragraph().add(new Text("Comments: ").setBold()).add(data.getInterpretation() != null ? data.getInterpretation() : "None").setFontSize(10));
             }
-        } else { // FILE / TEXT_REPORT / TEXT
+        } else { // File based reports
             document.add(new Paragraph("Diagnosis Summary:").setBold().setFontSize(11));
             String summary = data.getDiagnosisSummary() != null ? data.getDiagnosisSummary() : data.getValueText();
             document.add(new Paragraph(summary != null ? summary : "No summary provided")
@@ -322,13 +322,13 @@ public class LabPdfGeneratorService {
             
             if (data.getFileUrl() != null && !data.getFileUrl().isEmpty()) {
                 try {
-                    // fileUrl is e.g. /uploads/lab/uuid_filename.jpg
+                    // Resolve file url
                     String relativePath = data.getFileUrl().startsWith("/") ? data.getFileUrl().substring(1) : data.getFileUrl();
                     // If it's /uploads/lab/..., and baseUploadDir is "uploads", we might need to handle the overlap.
-                    // Actually, LabPortalService uses Paths.get(uploadDir).resolve(fileName) where uploadDir is Backend/uploads/lab
+                    // Resolve path
                     // and result.setFileUrl("/uploads/lab/" + fileName);
                     
-                    // Let's try to resolve it from the root:
+                    // Check file exists
                     File imageFile = new File(relativePath);
                     if (imageFile.exists()) {
                         String lower = relativePath.toLowerCase();
@@ -358,12 +358,12 @@ public class LabPdfGeneratorService {
         Table table = new Table(UnitValue.createPercentArray(columnWidths)).useAllAvailableWidth();
         table.setFontSize(8);
         
-        // Header
+        // Table header
         table.addHeaderCell(new Cell().add(new Paragraph("ANTIBODY").setBold()).setBackgroundColor(ColorConstants.LIGHT_GRAY));
         table.addHeaderCell(new Cell().add(new Paragraph("RESULT IN INDEX").setBold()).setBackgroundColor(ColorConstants.LIGHT_GRAY));
         table.addHeaderCell(new Cell().add(new Paragraph("REMARKS").setBold()).setBackgroundColor(ColorConstants.LIGHT_GRAY));
         
-        // IgG Section
+        // IgG section
         table.addCell(new Cell(3, 1).add(new Paragraph("IgG").setBold()).setVerticalAlignment(VerticalAlignment.MIDDLE).setTextAlignment(TextAlignment.CENTER));
         table.addCell(new Cell().add(new Paragraph("Negative (< 1.80)")));
         table.addCell(new Cell().add(new Paragraph("No detectable IgG antibody indicating a presumptive evidence that the patients does not have secondary Dengue infection.")));
@@ -374,7 +374,7 @@ public class LabPdfGeneratorService {
         table.addCell(new Cell().add(new Paragraph("Positive (> 2.20)")));
         table.addCell(new Cell().add(new Paragraph("IgG antibody detected indicating presumptive evidence that the patient has been recently exposed to/or currently infected with dengue virus")));
         
-        // IgM Section
+        // IgM section
         table.addCell(new Cell(3, 1).add(new Paragraph("IgM").setBold()).setVerticalAlignment(VerticalAlignment.MIDDLE).setTextAlignment(TextAlignment.CENTER));
         table.addCell(new Cell().add(new Paragraph("Negative (< 0.90)")));
         table.addCell(new Cell().add(new Paragraph("No detectable IgM antibody. Result does not rule out Dengue infection. Additional sample to be tested after 7-14 days if infection is suspected.")));
@@ -405,7 +405,7 @@ public class LabPdfGeneratorService {
         float width = PageSize.A4.getWidth() - (2 * margin);
         float bottomY = 20; // Starting from bottom
         
-        // 1. Disclaimer
+        // Disclaimer
         Paragraph disclaimer = new Paragraph("This is a computer-generated report. Verify with authorized personnel.")
                 .setFontSize(8)
                 .setItalic()
@@ -414,7 +414,7 @@ public class LabPdfGeneratorService {
                 .setFixedPosition(margin, bottomY, width);
         document.add(disclaimer);
         
-        // 2. Info Table
+        // Info table
         Table footerTable = new Table(UnitValue.createPercentArray(new float[]{1, 1, 1})).useAllAvailableWidth();
         footerTable.setFontSize(9).setFontColor(ColorConstants.DARK_GRAY);
         
@@ -430,7 +430,7 @@ public class LabPdfGeneratorService {
         footerTable.setFixedPosition(margin, bottomY + 15, width);
         document.add(footerTable);
         
-        // 3. Line Divider
+        // Line divider
         LineSeparator line = new LineSeparator(new SolidLine(1));
         line.setFixedPosition(margin, bottomY + 35, width);
         document.add(line);

@@ -12,17 +12,16 @@ import java.util.Map;
 @Service
 public class LabResultTemplateService {
 
-    // Static antibiotic list shared by all culture/sensitivity tests
+    // Antibiotic list
     private static final List<String> SENSITIVITY_ANTIBIOTICS = Arrays.asList(
             "Ampicillin", "Amoxicillin", "Ciprofloxacin", "Gentamicin", "Ceftriaxone",
             "Cotrimoxazole", "Meropenem", "Azithromycin", "Clindamycin", "Metronidazole");
 
-    // Map: testCode → template builder (keyed by testCode, fallback by testName
-    // keyword)
+    // Template map
     private static final Map<String, LabResultTemplateDto> TEMPLATES = new HashMap<>();
 
     static {
-        // ── HEMATOLOGY ────────────────────────────────────────────────────────
+        // Hematology
 
         TEMPLATES.put("CBC001", LabResultTemplateDto.builder()
                 .resultType("MULTIPLE_NUMERIC")
@@ -55,7 +54,7 @@ public class LabResultTemplateService {
                 .parameters(List.of(param("Platelet Count", "x10³/µL", 150.0, 400.0)))
                 .build());
 
-        // ── BIOCHEMISTRY ──────────────────────────────────────────────────────
+        // Biochemistry
 
         TEMPLATES.put("FBS005", LabResultTemplateDto.builder()
                 .resultType("NUMERIC")
@@ -103,7 +102,7 @@ public class LabResultTemplateService {
                         param("Bicarbonate", "mEq/L", 22.0, 29.0)))
                 .build());
 
-        // ── MICROBIOLOGY ──────────────────────────────────────────────────────
+        // Microbiology
 
         TEMPLATES.put("URC010", LabResultTemplateDto.builder()
                 .resultType("SENSITIVITY_TABLE")
@@ -127,7 +126,7 @@ public class LabResultTemplateService {
                 .antibiotics(SENSITIVITY_ANTIBIOTICS)
                 .build());
 
-        // ── IMMUNOLOGY ────────────────────────────────────────────────────────
+        // Immunology
 
         TEMPLATES.put("DEN014", LabResultTemplateDto.builder()
                 .resultType("MULTIPLE_NUMERIC")
@@ -149,7 +148,7 @@ public class LabResultTemplateService {
                 .resultType("POSITIVE_NEGATIVE")
                 .build());
 
-        // ── PATHOLOGY ─────────────────────────────────────────────────────────
+        // Pathology
 
         TEMPLATES.put("BIO018", LabResultTemplateDto.builder()
                 .resultType("FILE")
@@ -166,11 +165,11 @@ public class LabResultTemplateService {
                 .build());
     }
 
-    /** Get template for a test, merging item metadata */
+    // Get template
     public LabResultTemplateDto getTemplate(Long itemId, String testCode, String testName) {
         LabResultTemplateDto base = TEMPLATES.get(testCode);
         if (base == null) {
-            // Fallback: generic NUMERIC template
+            // Fallback template
             base = LabResultTemplateDto.builder()
                     .resultType("NUMERIC")
                     .build();

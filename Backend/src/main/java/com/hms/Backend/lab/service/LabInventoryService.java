@@ -109,7 +109,7 @@ public class LabInventoryService {
         recordTransaction(savedItem, "STOCK_IN", change, before, savedItem.getCurrentQuantity(), null, null,
                 request.getNotes(), request.getBatchNumber());
 
-        // Auto-acknowledge related LOW_STOCK alerts if now above threshold
+        // Auto acknowledge alerts
         if (savedItem.getCurrentQuantity().compareTo(savedItem.getMinimumThreshold()) > 0) {
             labInventoryAlertRepository.findByItemIdAndAlertTypeAndIsAcknowledgedFalse(itemId, "LOW_STOCK")
                     .ifPresent(alert -> acknowledgeAlertInternal(alert));
@@ -162,7 +162,7 @@ public class LabInventoryService {
 
         return mapToItemDto(savedItem);
     }
-
+    //Auto Deduction of inventory for completed test
     @Transactional
     public void autoDeductForCompletedTest(String testCode, Long requestItemId, String technicianUsername) {
         try {
@@ -214,22 +214,22 @@ public class LabInventoryService {
         LocalDate expiry = item.getExpiryDate();
         LocalDate today = LocalDate.now();
 
-        // 1. Critical Stock (qty = 0)
+        // Critical stock check
         if (qty.compareTo(BigDecimal.ZERO) <= 0) {
             createAlertIfNotExists(item, "CRITICAL_STOCK", "Stock is depleted (0 quantity remaining).");
         }
-        // 2. Low Stock (qty <= min)
+        // Low stock check
         else if (qty.compareTo(min) <= 0) {
             createAlertIfNotExists(item, "LOW_STOCK",
                     "Stock level is low (" + qty + " remaining, threshold is " + min + ").");
         }
 
         if (expiry != null) {
-            // 3. Expired
+            // Expired check
             if (expiry.isBefore(today)) {
                 createAlertIfNotExists(item, "EXPIRED", "Item has expired on " + expiry + ".");
             }
-            // 4. Expiring Soon (within 30 days)
+            // Expiring soon check
             else if (ChronoUnit.DAYS.between(today, expiry) <= 30) {
                 createAlertIfNotExists(item, "EXPIRING_SOON", "Item is expiring soon on " + expiry + " ("
                         + ChronoUnit.DAYS.between(today, expiry) + " days remaining).");
@@ -259,7 +259,7 @@ public class LabInventoryService {
         List<LabInventoryAlert> alerts = labInventoryAlertRepository
                 .findByLabCategoryAndIsAcknowledgedFalse(labCategory);
 
-        // Custom sort order: CRITICAL_STOCK > EXPIRED > LOW_STOCK > EXPIRING_SOON
+        // Sort priority
         Map<String, Integer> priority = Map.of(
                 "CRITICAL_STOCK", 1,
                 "EXPIRED", 2,
@@ -320,7 +320,7 @@ public class LabInventoryService {
         LocalDateTime from = fromDate.atStartOfDay();
         LocalDateTime to = toDate.atTime(23, 59, 59);
 
-        // Normalize lab category
+        // Normalize category
         String normalizedCat = getLabAbbreviation(labCategory);
         log.info("Normalized search category: {}", normalizedCat);
 
@@ -348,17 +348,17 @@ public class LabInventoryService {
         List<ConsumptionReportDto.ItemConsumptionDto> itemDtos = new ArrayList<>();
 
         for (LabInventoryItem item : filteredItems) {
-            // Get all transactions for this item
+            // Get transactions
             List<LabInventoryTransaction> allItemTxs = labInventoryTransactionRepository
                     .findByItemIdOrderByPerformedAtDesc(item.getId());
 
-            // Transactions after the report period (to roll back current stock to closing)
+            // After period tx
             BigDecimal changesAfterPeriod = allItemTxs.stream()
                     .filter(tx -> tx.getPerformedAt().isAfter(to))
                     .map(LabInventoryTransaction::getQuantityChanged)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-            // Transactions during the report period
+            // Period tx
             List<LabInventoryTransaction> periodTxs = allItemTxs.stream()
                     .filter(tx -> !tx.getPerformedAt().isBefore(from) && !tx.getPerformedAt().isAfter(to))
                     .collect(Collectors.toList());
@@ -379,7 +379,7 @@ public class LabInventoryService {
                     .map(tx -> tx.getQuantityChanged().abs())
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-            // Manual subtractions (adjustments that decreased stock)
+            // Manual subtractions
             BigDecimal manualAdjOut = periodTxs.stream()
                     .filter(tx -> "MANUAL_ADJUSTMENT".equals(tx.getTransactionType())
                             && tx.getQuantityChanged().compareTo(BigDecimal.ZERO) < 0)
@@ -394,7 +394,7 @@ public class LabInventoryService {
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
             BigDecimal opening = closing.subtract(changesInPeriod);
 
-            // Always include all items in the report for the assigned lab
+            // Add item dto
             itemDtos.add(ConsumptionReportDto.ItemConsumptionDto.builder()
                     .itemName(item.getItemName())
                     .unit(item.getUnit())
@@ -452,7 +452,7 @@ public class LabInventoryService {
         return labInventoryTransactionRepository.findByItemIdOrderByPerformedAtDesc(itemId);
     }
 
-    // --- Helpers ---
+    // Helpers
 
     private void updateItemStatus(LabInventoryItem item) {
         LocalDate today = LocalDate.now();

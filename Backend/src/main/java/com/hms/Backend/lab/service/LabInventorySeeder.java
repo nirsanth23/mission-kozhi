@@ -31,7 +31,7 @@ public class LabInventorySeeder implements CommandLineRunner {
     private void seedItems() {
         List<LabInventoryItem> items = new ArrayList<>();
 
-        // HEMATOLOGY LAB
+        // Hematology lab
         items.add(createItem("Diluent Solution", "LAB-HEM-001", "Hematology Lab", "ml", 5000, 1000, 8));
         items.add(createItem("Lyse Reagent", "LAB-HEM-002", "Hematology Lab", "ml", 2000, 500, 6));
         items.add(createItem("Rinse Solution", "LAB-HEM-003", "Hematology Lab", "ml", 3000, 800, 10));
@@ -41,7 +41,7 @@ public class LabInventorySeeder implements CommandLineRunner {
         items.add(createItem("Sodium Citrate Solution", "LAB-HEM-007", "Hematology Lab", "ml", 1000, 200, 9));
         items.add(createItem("Platelet Diluent", "LAB-HEM-008", "Hematology Lab", "ml", 800, 200, 7));
 
-        // BIOCHEMISTRY LAB
+        // Biochemistry lab
         items.add(createItem("Glucose Reagent Kit", "LAB-BIO-001", "Biochemistry Lab", "ml", 500, 100, 4));
         items.add(createItem("Cholesterol Reagent", "LAB-BIO-002", "Biochemistry Lab", "ml", 400, 80, 5));
         items.add(createItem("HDL Precipitant", "LAB-BIO-003", "Biochemistry Lab", "ml", 300, 60, 6));
@@ -53,7 +53,7 @@ public class LabInventorySeeder implements CommandLineRunner {
         items.add(createItem("Plain Collection Tubes", "LAB-BIO-009", "Biochemistry Lab", "units", 600, 100, 24));
         items.add(createItem("Calibrator Solution", "LAB-BIO-010", "Biochemistry Lab", "ml", 100, 20, 3));
 
-        // MICROBIOLOGY LAB
+        // Microbiology lab
         items.add(createItem("CLED Agar Plates", "LAB-MIC-001", "Microbiology Lab", "units", 100, 20, 3));
         items.add(createItem("Blood Agar Plates", "LAB-MIC-002", "Microbiology Lab", "units", 80, 15, 2));
         items.add(createItem("Mueller-Hinton Agar", "LAB-MIC-003", "Microbiology Lab", "units", 60, 10, 3));
@@ -71,7 +71,7 @@ public class LabInventorySeeder implements CommandLineRunner {
         items.add(createItem("Cover Slips", "LAB-MIC-015", "Microbiology Lab", "units", 500, 100, 60));
         items.add(createItem("Stool Collection Containers", "LAB-MIC-016", "Microbiology Lab", "units", 200, 50, 36));
 
-        // IMMUNOLOGY LAB
+        // Immunology lab
         items.add(createItem("HIV Rapid Test Kits", "LAB-IMM-001", "Immunology Lab", "units", 50, 10, 8));
         items.add(createItem("Dengue Combo Test Kits", "LAB-IMM-002", "Immunology Lab", "units", 50, 10, 6));
         items.add(createItem("COVID-19 PCR Kit", "LAB-IMM-003", "Immunology Lab", "units", 30, 5, 5));
@@ -82,7 +82,7 @@ public class LabInventorySeeder implements CommandLineRunner {
         items.add(createItem("Nasopharyngeal Swabs", "LAB-IMM-008", "Immunology Lab", "units", 100, 20, 12));
         items.add(createItem("Viral Transport Media", "LAB-IMM-009", "Immunology Lab", "units", 50, 10, 6));
 
-        // PATHOLOGY LAB
+        // Pathology lab
         items.add(createItem("Formalin 10% Buffered", "LAB-PAT-001", "Pathology Lab", "ml", 5000, 1000, 24));
         items.add(createItem("Paraffin Wax", "LAB-PAT-002", "Pathology Lab", "units", 20, 5, 36));
         items.add(createItem("Tissue Cassettes", "LAB-PAT-003", "Pathology Lab", "units", 500, 100, 36));
@@ -108,7 +108,7 @@ public class LabInventorySeeder implements CommandLineRunner {
         configs.add(createConfig("CBC001", "Complete Blood Count", "Hematology Lab", "Rinse Solution", 0.5));
         configs.add(createConfig("CBC001", "Complete Blood Count", "Hematology Lab", "EDTA Tubes", 1.0));
 
-        // Hemoglobin Test
+        // Hemoglobin test
         configs.add(createConfig("HEM002", "Hemoglobin Test", "Hematology Lab", "EDTA Tubes", 1.0));
         configs.add(createConfig("HEM002", "Hemoglobin Test", "Hematology Lab", "Diluent Solution", 1.0));
 
@@ -116,15 +116,15 @@ public class LabInventorySeeder implements CommandLineRunner {
         configs.add(createConfig("ESR003", "ESR", "Hematology Lab", "ESR Tubes (Westergren)", 1.0));
         configs.add(createConfig("ESR003", "ESR", "Hematology Lab", "Sodium Citrate Solution", 0.4));
 
-        // Platelet Count
+        // Platelet count
         configs.add(createConfig("PLT004", "Platelet Count", "Hematology Lab", "EDTA Tubes", 1.0));
         configs.add(createConfig("PLT004", "Platelet Count", "Hematology Lab", "Platelet Diluent", 2.0));
 
-        // Fasting Blood Sugar
+        // Fasting blood sugar
         configs.add(createConfig("FBS005", "Fasting Blood Sugar", "Biochemistry Lab", "Glucose Reagent Kit", 1.0));
         configs.add(createConfig("FBS005", "Fasting Blood Sugar", "Biochemistry Lab", "Plain Collection Tubes", 1.0));
 
-        // Lipid Profile
+        // Lipid profile
         configs.add(createConfig("LIP006", "Lipid Profile", "Biochemistry Lab", "Cholesterol Reagent", 1.0));
         configs.add(createConfig("LIP006", "Lipid Profile", "Biochemistry Lab", "HDL Precipitant", 0.5));
         configs.add(createConfig("LIP006", "Lipid Profile", "Biochemistry Lab", "Triglyceride Reagent", 1.0));
@@ -135,7 +135,7 @@ public class LabInventorySeeder implements CommandLineRunner {
         configs.add(createConfig("LFT007", "LFT", "Biochemistry Lab", "AST Reagent", 1.0));
         configs.add(createConfig("LFT007", "LFT", "Biochemistry Lab", "Plain Collection Tubes", 1.0));
 
-        // Renal Function
+        // Renal function
         configs.add(createConfig("KFT008", "Renal Function", "Biochemistry Lab", "Creatinine Reagent", 1.0));
         configs.add(createConfig("KFT008", "Renal Function", "Biochemistry Lab", "Plain Collection Tubes", 1.0));
 
@@ -143,21 +143,21 @@ public class LabInventorySeeder implements CommandLineRunner {
         configs.add(createConfig("ELY009", "Electrolytes", "Biochemistry Lab", "Electrolyte Analyzer Reagent", 2.0));
         configs.add(createConfig("ELY009", "Electrolytes", "Biochemistry Lab", "Plain Collection Tubes", 1.0));
 
-        // Urine Culture
+        // Urine culture
         configs.add(createConfig("URC010", "Urine Culture", "Microbiology Lab", "CLED Agar Plates", 1.0));
         configs.add(createConfig("URC010", "Urine Culture", "Microbiology Lab", "Urine Collection Containers", 1.0));
         configs.add(createConfig("URC010", "Urine Culture", "Microbiology Lab", "Inoculating Loops", 2.0));
 
-        // Blood Culture
+        // Blood culture
         configs.add(createConfig("BLC011", "Blood Culture", "Microbiology Lab", "Blood Culture Bottles Aerobic", 1.0));
         configs.add(createConfig("BLC011", "Blood Culture", "Microbiology Lab", "Blood Culture Bottles Anaerobic", 1.0));
 
-        // Stool Test
+        // Stool test
         configs.add(createConfig("STC012", "Stool Test", "Microbiology Lab", "Stool Collection Containers", 1.0));
         configs.add(createConfig("STC012", "Stool Test", "Microbiology Lab", "Microscope Slides", 1.0));
         configs.add(createConfig("STC012", "Stool Test", "Microbiology Lab", "Cover Slips", 1.0));
 
-        // Antibiotic Sensitivity
+        // Antibiotic sensitivity
         configs.add(createConfig("ABS013", "Antibiotic Sensitivity", "Microbiology Lab", "Mueller-Hinton Agar", 1.0));
         configs.add(createConfig("ABS013", "Antibiotic Sensitivity", "Microbiology Lab", "Ciprofloxacin Antibiotic Discs", 1.0));
         configs.add(createConfig("ABS013", "Antibiotic Sensitivity", "Microbiology Lab", "Ampicillin Antibiotic Discs", 1.0));
@@ -165,13 +165,13 @@ public class LabInventorySeeder implements CommandLineRunner {
         configs.add(createConfig("ABS013", "Antibiotic Sensitivity", "Microbiology Lab", "Gentamicin Antibiotic Discs", 1.0));
         configs.add(createConfig("ABS013", "Antibiotic Sensitivity", "Microbiology Lab", "McFarland Standard", 0.1));
 
-        // HIV Antibody Test
+        // HIV antibody test
         configs.add(createConfig("HIV015", "HIV Antibody Test", "Immunology Lab", "HIV Rapid Test Kits", 1.0));
 
-        // Dengue Antibody Test
+        // Dengue antibody test
         configs.add(createConfig("DEN014", "Dengue Antibody Test", "Immunology Lab", "Dengue Combo Test Kits", 1.0));
 
-        // COVID-19 PCR
+        // Covid PCR
         configs.add(createConfig("COV016", "COVID-19 PCR", "Immunology Lab", "COVID-19 PCR Kit", 1.0));
         configs.add(createConfig("COV016", "COVID-19 PCR", "Immunology Lab", "RNA Extraction Kit", 1.0));
         configs.add(createConfig("COV016", "COVID-19 PCR", "Immunology Lab", "PCR Tubes", 2.0));
@@ -182,7 +182,7 @@ public class LabInventorySeeder implements CommandLineRunner {
         configs.add(createConfig("HEP017", "Hepatitis B SAg", "Immunology Lab", "HBsAg ELISA Kit", 1.0));
         configs.add(createConfig("HEP017", "Hepatitis B SAg", "Immunology Lab", "Assay Buffer", 2.0));
 
-        // Biopsy Report
+        // Biopsy report
         configs.add(createConfig("BIO018", "Biopsy Report", "Pathology Lab", "Tissue Cassettes", 2.0));
         configs.add(createConfig("BIO018", "Biopsy Report", "Pathology Lab", "Formalin 10% Buffered", 10.0));
         configs.add(createConfig("BIO018", "Biopsy Report", "Pathology Lab", "Hematoxylin Stain", 2.0));
@@ -192,7 +192,7 @@ public class LabInventorySeeder implements CommandLineRunner {
         configs.add(createConfig("BIO018", "Biopsy Report", "Pathology Lab", "Embedding Medium", 3.0));
         configs.add(createConfig("BIO018", "Biopsy Report", "Pathology Lab", "Microscope Slides (Path)", 2.0));
 
-        // Cancer Detection Test (Assuming same code or similar)
+        // Cancer detection test
         configs.add(createConfig("CAN019", "Cancer Detection Test", "Pathology Lab", "Tissue Cassettes", 2.0));
         configs.add(createConfig("CAN019", "Cancer Detection Test", "Pathology Lab", "Formalin 10% Buffered", 10.0));
         configs.add(createConfig("CAN019", "Cancer Detection Test", "Pathology Lab", "Hematoxylin Stain", 2.0));
@@ -202,7 +202,7 @@ public class LabInventorySeeder implements CommandLineRunner {
         configs.add(createConfig("CAN019", "Cancer Detection Test", "Pathology Lab", "Embedding Medium", 3.0));
         configs.add(createConfig("CAN019", "Cancer Detection Test", "Pathology Lab", "Microscope Slides (Path)", 2.0));
 
-        // Pap Smear
+        // Pap smear
         configs.add(createConfig("PAP020", "Pap Smear", "Pathology Lab", "Cervical Brush", 1.0));
         configs.add(createConfig("PAP020", "Pap Smear", "Pathology Lab", "Papanicolaou Stain Kit", 0.1));
         configs.add(createConfig("PAP020", "Pap Smear", "Pathology Lab", "Fixative Spray", 1.0));
@@ -226,7 +226,7 @@ public class LabInventorySeeder implements CommandLineRunner {
     }
 
     private LabTestReagentConfig createConfig(String testCode, String testName, String labCat, String itemName, double qty) {
-        // Find item by name and lab cat
+        // Find item
         LabInventoryItem item = itemRepository.findByLabCategory(labCat).stream()
                 .filter(i -> i.getItemName().equals(itemName))
                 .findFirst()
