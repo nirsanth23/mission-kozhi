@@ -1,21 +1,30 @@
-# OS
+# OS Files
 .DS_Store
 Thumbs.db
+*.db
 
-# IDE
+# IDE / Editor
 .idea/
+.vscode/
 *.iml
+*.swp
 
-# Environment files (never commit real secrets)
+# Environment / Secrets
+.env
 .env.local
 .env.*.local
 
-# Build artifacts
-target/
+# Build Artifacts
 node_modules/
 dist/
+target/
+build/
+bin/
+out/
 
-# Local Uploads & Reports
-uploads/
+# Application Specific
+Backend/hms.db
+Backend/logs/
 Backend/uploads/
-Backend/src/main/resources/static/lab-reports/
+Backend/src/main/resources/application.properties
+Frontend/node_modules/
