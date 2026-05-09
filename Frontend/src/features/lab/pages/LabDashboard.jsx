@@ -81,7 +81,7 @@ function LabDashboard() {
     setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + direction, 1));
   };
 
-  // Calendar calculations
+  // Calculate calendar view details
   const daysInMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0).getDate();
   const firstDayOfWeek = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1).getDay();
   const isCurrentMonth = today.getMonth() === calendarMonth.getMonth() && 
@@ -89,20 +89,20 @@ function LabDashboard() {
 
   return (
     <div className="flex flex-col h-screen bg-[#F8F9FB] font-['Poppins',sans-serif]">
-      {/* Top Navbar */}
+      {/* Top navigation bar */}
       <Navbar />
 
-      {/* Main Layout: Sidebar + Content */}
+      {/* Main wrapper for dashboard layout */}
       <div className="flex flex-1 overflow-hidden">
         <Sidebar />
 
-        {/* Main Content */}
+        {/* Main dashboard content area */}
         <div className="flex-1 overflow-auto">
           <div className="px-8 py-6">
             <h1 className="text-[22px] font-bold text-black">Dashboard</h1>
 
             <div className="mt-6 grid grid-cols-12 gap-7">
-              {/* LEFT: Stats */}
+              {/* Top level statistical summary cards */}
               <div className="col-span-12 lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-7">
                 {stats.map((s) => (
                   <div
@@ -117,7 +117,7 @@ function LabDashboard() {
                 ))}
               </div>
 
-              {/* RIGHT: Calendar */}
+              {/* Calendar widget for scheduling */}
               <div className="col-span-12 lg:col-span-4">
                 <div className="rounded-2xl border border-gray-200 bg-white px-5 py-4 shadow-sm">
                   <div className="flex items-center justify-between">
@@ -153,12 +153,12 @@ function LabDashboard() {
                   </div>
 
                   <div className="mt-2 grid grid-cols-7 gap-y-2 text-center text-[13px] text-gray-700">
-                    {/* Empty cells for offset */}
+                    {/* Empty cells for month offset */}
                     {Array.from({ length: firstDayOfWeek }).map((_, i) => (
                       <div key={`empty-${i}`} className="h-8 w-8" />
                     ))}
                     
-                    {/* Month days */}
+                    {/* Display the numeric days of the month */}
                     {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((n) => (
                       <div key={n} className="flex items-center justify-center">
                         <div
@@ -177,13 +177,13 @@ function LabDashboard() {
                 </div>
               </div>
 
-              {/* Test Queue Table */}
+              {/* Table showing current work queue */}
               <div className="col-span-12 mt-1">
                 <h2 className="mb-3 text-base font-bold text-gray-800">
                   Work Queue Summary
                 </h2>
                 <div className="px-4 py-3 rounded-xl bg-white shadow-[0_8px_20px_rgba(0,0,0,0.08)] overflow-hidden">
-                  {/* Header */}
+                  {/* Table headers */}
                   <div className="bg-gray-100 px-6 py-4 rounded-2xl">
                     <div className="grid grid-cols-[140px_1fr_1.2fr_100px_140px_140px] items-center text-sm font-semibold text-gray-700 text-center">
                       <div>Patient ID</div>
@@ -195,7 +195,7 @@ function LabDashboard() {
                     </div>
                   </div>
 
-                  {/* Rows (scroll) */}
+                  {/* Scrollable table rows */}
                   <div className="px-6 py-2 max-h-[260px] overflow-y-auto">
                     {loading ? (
                       <div className="py-10 text-center text-gray-500">Loading data...</div>

@@ -11,7 +11,7 @@ const LabSettings = () => {
   const [activeTab, setActiveTab] = useState('profile');
   const fileInputRef = useRef(null);
 
-  // Lab Tech Profile States
+  // Profile data and editing state
   const [profile, setProfile] = useState(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [name, setName] = useState('');
@@ -23,7 +23,7 @@ const LabSettings = () => {
   const [saveMessage, setSaveMessage] = useState('');
   const [isEditMode, setIsEditMode] = useState(false);
 
-  // Password States
+  // Password change form state
   const [loadingPass, setLoadingPass] = useState(false);
   const [passError, setPassError] = useState('');
   const [passSuccess, setPassSuccess] = useState(false);
@@ -36,16 +36,16 @@ const LabSettings = () => {
     confirmPassword: ''
   });
 
-  // Notification States
+  // Notification preferences state
   const [notifAppt, setNotifAppt] = useState(true);
   const [notifReport, setNotifReport] = useState(true);
   const [notifSound, setNotifSound] = useState(false);
 
-  // Privacy States
+  // Security settings state
   const [sessionTimeout, setSessionTimeout] = useState("30");
   const [twoFactor, setTwoFactor] = useState(true);
 
-  // Load lab tech profile on mount
+  // Fetch profile on initial load
   useEffect(() => {
     const loadProfile = async () => {
       try {
@@ -160,7 +160,7 @@ const LabSettings = () => {
             <h1 className="text-[24px] font-bold text-gray-900 tracking-tight shrink-0">Settings</h1>
 
             <div className="flex flex-1 gap-8 min-h-0">
-              {/* SIDE TABS */}
+              {/* Sidebar navigation tabs */}
               <div className="w-[220px] flex flex-col gap-2 shrink-0">
                 {tabs.map((tab) => {
                   const Icon = tab.icon;
@@ -178,10 +178,10 @@ const LabSettings = () => {
                 })}
               </div>
 
-              {/* CONTENT AREA */}
+              {/* Main settings content panel */}
               <div className="flex-1 bg-white rounded-[2rem] shadow-[4px_0_20px_rgba(0,0,0,0.05)] overflow-hidden flex flex-col">
 
-                {/* PROFILE TAB */}
+                {/* Profile settings form */}
                 {activeTab === 'profile' && (
                   <div className="flex flex-col h-full">
                     {loadingProfile ? (
@@ -191,7 +191,7 @@ const LabSettings = () => {
                       </div>
                     ) : profile ? (
                       <>
-                        {/* FIXED PROFILE CARD */}
+                        {/* Profile picture and summary */}
                         <div className="flex-shrink-0 border-b border-gray-100 p-6">
                           <div className="flex items-center gap-8">
                             <div
@@ -215,7 +215,7 @@ const LabSettings = () => {
                           </div>
                         </div>
 
-                        {/* FORM SECTION */}
+                        {/* Profile details form fields */}
                         <div className="flex-1 overflow-auto p-6">
                           <div className="flex flex-col gap-4">
                             <div className="grid grid-cols-2 gap-4">
@@ -329,7 +329,7 @@ const LabSettings = () => {
                   </div>
                 )}
 
-                {/* SECURITY TAB */}
+                {/* Security settings panel */}
                 {activeTab === 'security' && (
                   <div className="flex-1 overflow-y-auto p-10">
                     <div className="max-w-md animate-in fade-in duration-300">
@@ -417,7 +417,7 @@ const LabSettings = () => {
                   </div>
                 )}
 
-                {/* NOTIFICATIONS TAB */}
+                {/* Notification preferences panel */}
                 {activeTab === 'notifications' && (
                   <div className="flex-1 overflow-y-auto p-10">
                     <div className="flex flex-col gap-6 animate-in fade-in duration-300">
@@ -466,7 +466,7 @@ const LabSettings = () => {
                   </div>
                 )}
 
-                {/* PRIVACY TAB */}
+                {/* Privacy settings panel */}
                 {activeTab === 'privacy' && (
                   <div className="flex-1 overflow-y-auto p-10">
                     <div className="flex flex-col gap-8 animate-in fade-in duration-300">

@@ -32,7 +32,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**", "/api/admin/**", "/api/lab/reports/file/**", "/api/lab/inventory/reports/file/**")
+                        .requestMatchers("/api/auth/**", "/api/admin/**", "/api/lab/reports/file/**", "/api/lab/inventory/reports/file/**", "/uploads/**")
                         .permitAll()
                         //.requestMatchers("/api/**").permitAll() // Keeping this for now
                         .anyRequest().authenticated())

@@ -16,6 +16,7 @@ public class UserRegistrationController {
   @Autowired
   private UserRegistrationService registrationService;
 
+  // Register a new user
   @PostMapping("/register")
   public ResponseEntity<?> registerUser(@RequestBody UserRegistrationRequest request) {
     try {
@@ -32,6 +33,7 @@ public class UserRegistrationController {
     }
   }
 
+  // Fetch user profile by ID and role
   @GetMapping("/{id}")
   public ResponseEntity<?> getUserProfile(@PathVariable Long id, @RequestParam String role) {
     try {
@@ -48,6 +50,7 @@ public class UserRegistrationController {
     }
   }
 
+  // Update user profile fields
   @PutMapping("/{id}")
   public ResponseEntity<?> updateUserProfile(@PathVariable Long id, @RequestBody com.hms.Backend.admin.dto.UserProfileUpdateRequest request) {
     try {

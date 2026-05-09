@@ -74,7 +74,7 @@ public class UploadController {
       Files.write(targetPath, file.getBytes());
 
       // Build the accessible URL
-      String fileUrl = "http://localhost:" + serverPort + "/uploads/" + subDir + "/" + uniqueFileName;
+      String fileUrl = "/uploads/" + subDir + "/" + uniqueFileName;
 
       Map<String, String> response = new HashMap<>();
       response.put("url", fileUrl);

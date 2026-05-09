@@ -6,6 +6,7 @@ import { useNavigate, Link } from "react-router-dom";
 const ITEMS_PER_PAGE = 7;
 
 const PharmacistList = () => {
+  // State variables for component data
   const [pharmacists, setPharmacists] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -13,6 +14,7 @@ const PharmacistList = () => {
   const [page, setPage] = useState(1);
   const navigate = useNavigate();
 
+  // Fetch pharmacist data from the backend
   const fetchPharmacists = useCallback(async (q = "") => {
     setLoading(true);
     setError("");
@@ -27,18 +29,22 @@ const PharmacistList = () => {
     }
   }, []);
 
+  // Initial data load
   useEffect(() => { fetchPharmacists(); }, [fetchPharmacists]);
 
+  // Debounce the search input
   useEffect(() => {
     const t = setTimeout(() => fetchPharmacists(search), 350);
     return () => clearTimeout(t);
   }, [search, fetchPharmacists]);
 
+  // Calculate total pages and current page data
   const totalPages = Math.max(1, Math.ceil(pharmacists.length / ITEMS_PER_PAGE));
   const paginated = pharmacists.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
 
   return (
     <div className="flex flex-col h-full -mt-2">
+      {/* Page Header section */}
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">List Pharmacists</h1>
@@ -53,7 +59,9 @@ const PharmacistList = () => {
         </button>
       </div>
 
+      {/* Main Content Card */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 flex flex-col flex-1 overflow-hidden">
+        {/* Card Header */}
         <div className="p-5 border-b border-gray-50 flex items-center justify-between">
           <h2 className="text-xl font-semibold text-gray-800">Pharmacists</h2>
           <div className="flex items-center gap-4">
@@ -73,6 +81,7 @@ const PharmacistList = () => {
           </div>
         </div>
 
+        {/* Table section */}
         <div className="flex-1 overflow-auto">
           {loading ? (
             <div className="flex items-center justify-center h-40 text-gray-400">
@@ -119,6 +128,7 @@ const PharmacistList = () => {
           )}
         </div>
 
+        {/* Pagination controls */}
         <div className="p-4 border-t border-gray-100 flex justify-end items-center gap-2">
           <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="p-1 border border-gray-200 rounded text-gray-500 hover:bg-gray-50 disabled:opacity-40"><ChevronLeft size={16} /></button>
           <div className="flex items-center border border-gray-200 rounded px-3 py-1 bg-white text-sm text-gray-700 gap-1">

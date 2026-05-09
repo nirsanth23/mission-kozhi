@@ -23,32 +23,34 @@ public class UserService {
     private final PasswordPolicyRepository policyRepository;
     private final AdminNotificationRepository notificationRepository;
 
+    // Change user password and validate against active policy
     public void changePassword(String username, String currentPassword, String newPassword) {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
-        // 1. Verify current password
+        // Verify the provided current password matches
         if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
             throw new RuntimeException("Current password does not match");
         }
 
-        // 2. Fetch and Validate against Policy
+        // Fetch the active password policy for validation
         java.util.List<PasswordPolicy> policies = policyRepository.findByActive(true);
         PasswordPolicy policy = policies.isEmpty() ? new PasswordPolicy() : policies.get(0);
 
         validatePassword(newPassword, policy);
 
-        // 3. Update Password
+        // Update password and remove first login flag
         user.setPassword(passwordEncoder.encode(newPassword));
         user.setFirstLogin(false);
         userRepository.save(user);
 
-        // 4. Notify Admin
+        // Create an admin notification for the password change
         createPasswordChangeNotification(user);
         
         log.info("Password successfully changed for user: {}", username);
     }
 
+    // Validate password complexity against the provided policy
     private void validatePassword(String password, PasswordPolicy policy) {
         if (password.length() < policy.getMinLength()) {
             throw new RuntimeException("Password must be at least " + policy.getMinLength() + " characters long");
@@ -71,6 +73,7 @@ public class UserService {
         }
     }
 
+    // Save an admin notification when a password is changed
     private void createPasswordChangeNotification(User user) {
         try {
             AdminNotification notification = new AdminNotification();

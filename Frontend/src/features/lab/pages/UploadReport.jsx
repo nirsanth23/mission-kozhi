@@ -16,7 +16,7 @@ function UploadReport() {
   const [template, setTemplate] = useState(null);
   const [errors, setErrors] = useState({});
 
-  // ── Form State (Dynamic) ──────────────────────────────────────────────────
+  // Dynamic form state variables
   const [numericValue, setNumericValue] = useState('');
   const [panelResults, setPanelResults] = useState([]); // Array for MULTIPLE_NUMERIC
   const [resultValue, setResultValue] = useState(''); // For POSITIVE_NEGATIVE
@@ -90,7 +90,7 @@ function UploadReport() {
     }
   }, [itemId]);
 
-  // ── Logic Helpers ────────────────────────────────────────────────────────
+  // Helper logic functions for results
 
   const getFlag = (val, low, high) => {
     if (!val || low === null || high === null) return 'NORMAL';
@@ -220,7 +220,7 @@ function UploadReport() {
     }
   };
 
-  // ── Render Form Sections ──────────────────────────────────────────────────
+  // Form section rendering methods
 
   const renderNumericForm = () => {
     const p = template.parameters[0];
@@ -613,7 +613,7 @@ function UploadReport() {
         <div className="flex-1 overflow-auto">
           <div className="max-w-6xl mx-auto px-8 py-10 space-y-10">
 
-            {/* Page Header */}
+            {/* Page navigation header */}
             <div className="flex items-center justify-between">
               <div className="space-y-1">
                 <h1 className="text-2xl font-semibold text-gray-900 tracking-tighter flex items-center gap-3">
@@ -633,7 +633,7 @@ function UploadReport() {
               </div>
             ) : targetItem ? (
               <div className="grid grid-cols-1 gap-10">
-                {/* Patient & Test Context Card */}
+                {/* Context card showing patient and test info */}
                 <div className="bg-white rounded-[2.5rem] shadow-[0_15px_50px_rgba(0,0,0,0.03)] p-10 flex flex-col md:flex-row gap-10 border border-gray-50">
                   <div className="flex items-center gap-6 md:w-2/5 md:border-r border-gray-100 md:pr-10">
                     <div className="bg-gradient-to-br from-blue-50 to-indigo-50 text-[#2aa7ff] w-24 h-24 rounded-3xl flex items-center justify-center font-black text-3xl shadow-inner uppercase tracking-tighter">
@@ -673,7 +673,7 @@ function UploadReport() {
                   </div>
                 </div>
 
-                {/* Main Form Area */}
+                {/* Data entry form container */}
                 <div className="space-y-8 animate-in fade-in duration-700 slide-in-from-bottom-6">
                   <div className="flex items-center gap-3 ml-2">
                     <FileText className="text-gray-400" size={20} />
@@ -682,7 +682,7 @@ function UploadReport() {
 
                   {renderFormContent()}
 
-                  {/* Global Validation Error */}
+                  {/* Global error message alert */}
                   {Object.keys(errors).length > 0 && (
                     <div className="p-4 bg-red-50 rounded-2xl border border-red-100 flex items-center gap-3 text-red-600 animate-bounce">
                       <AlertCircle size={20} />
@@ -690,7 +690,7 @@ function UploadReport() {
                     </div>
                   )}
 
-                  {/* Submission Bar */}
+                  {/* Actions for submitting results */}
                   <div className="pt-10 flex items-center justify-between border-t border-gray-100 px-2">
                     <div className="flex items-center gap-3 text-gray-400">
                       <Info size={16} />
