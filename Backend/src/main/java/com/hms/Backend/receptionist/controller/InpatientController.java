@@ -14,6 +14,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/inpatient")
 public class InpatientController {
+    // API endpoints for managing ward admissions and discharges.
 
     @Autowired
     private InpatientService inpatientService;
@@ -33,12 +34,14 @@ public class InpatientController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    // Create a new inpatient record
     @PostMapping
     public ResponseEntity<Inpatient> createInpatient(@RequestBody Inpatient inpatient) {
         Inpatient savedInpatient = inpatientService.saveInpatient(inpatient);
         return new ResponseEntity<>(savedInpatient, HttpStatus.CREATED);
     }
 
+    // Update an existing inpatient record
     @PutMapping("/{id}")
     public ResponseEntity<Inpatient> updateInpatient(
             @PathVariable Long id, @RequestBody Inpatient inpatientDetails) {

@@ -31,6 +31,8 @@ export default function PrescriptionDetails() {
     [pid, source, historyId, getPendingByPid, patientHistory]
   );
 
+  const displayAge = data.patientAge ?? data.age ?? null;
+
   if (!data) {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
@@ -47,16 +49,21 @@ export default function PrescriptionDetails() {
   }
 
   const historyForPid = patientHistory.filter((h) => h.pid === data.pid);
+  // Build the bill at render time so pricing reflects the latest medicine list in context.
   const bill = useMemo(
     () => calculatePrescriptionBill(data.items, medicines),
     [data.items, medicines]
   );
+  // Keep dispense disabled until operational checks are confirmed in the UI.
   const canDispense = !isDispensed && isPaymentVerified && isMedicinesVerified;
 
   const handleSubmit = () => {
     if (!canDispense) return;
-    submitDispense(data.pid, bill.total);
-    navigate("/prescriptions?tab=finished"); 
+    // Wait for the dispense to complete and the app state to refresh before navigating
+    (async () => {
+      await submitDispense(data.pid, bill.total);
+      navigate("/prescriptions?tab=finished");
+    })();
   };
 
   return (
@@ -81,7 +88,7 @@ export default function PrescriptionDetails() {
               <div className="bg-slate-50/50 px-8 py-6 grid grid-cols-2 md:grid-cols-4 gap-6 border-b border-slate-100">
                 <MetaItem icon={Hash} label="Patient ID" value={data.pid} />
                 <MetaItem icon={Stethoscope} label="Doctor" value={data.doctorName} />
-                <MetaItem icon={User} label="Age" value={`${data.age} yrs`} />
+                <MetaItem icon={User} label="Age" value={displayAge ? `${displayAge} yrs` : '—'} />
                 <MetaItem icon={Calendar} label="Prescribed" value={data.prescribedDate || data.date} />
               </div>
 

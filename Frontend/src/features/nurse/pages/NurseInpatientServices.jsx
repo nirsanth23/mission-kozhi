@@ -380,7 +380,13 @@ export default function NurseInpatientServices() {
                                <div 
                                  className={`px-3 py-1.5 rounded-full text-[11px] font-bold cursor-pointer transition-all shadow-sm ${
                                    ip.status === "DISCHARGED" 
-                                   ? "bg-green-100 text-green-700 hover:bg-green-200" 
+                                   ? "bg-gray-100 text-gray-700 hover:bg-gray-200" 
+                                   : ip.status?.toLowerCase() === "critical"
+                                   ? "bg-[#D73F3F] text-white hover:bg-red-700"
+                                   : ip.status?.toLowerCase() === "normal"
+                                   ? "bg-[#2EB67D] text-white hover:bg-green-700"
+                                   : ip.status?.toLowerCase() === "missed"
+                                   ? "bg-[#E4A812] text-white hover:bg-yellow-600"
                                    : "bg-blue-100 text-blue-700 hover:bg-blue-200"
                                  }`}
                                  onClick={(e) => { 

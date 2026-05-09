@@ -3,45 +3,36 @@ import {
   User,
   Lock,
   Bell,
-  Shield,
   Save,
   Eye,
   EyeOff,
   Monitor,
   Smartphone,
-  History,
   Camera,
 } from "lucide-react";
-import {
-  getPharmacistProfileSettings,
-  updatePharmacistPreferences,
-  updatePharmacistProfile,
-} from "../api/pharmacistSettingsApi";
+import { updatePharmacistProfile } from "../api/pharmacistSettingsApi";
 import { notifyPreferencesChanged } from "../utils/notificationUtils.js";
-
-// Event name used to notify other parts of the app when profile settings are refreshed.
-const PROFILE_SYNC_EVENT = "hms_pharmacist_profile_sync";
-
-// Read the current session (if any) from localStorage or sessionStorage.
-// Returns the parsed session object or null when not present.
-const getSession = () => {
-  const raw = localStorage.getItem("hms_session") || sessionStorage.getItem("hms_session");
-  return raw ? JSON.parse(raw) : null;
-};
+import usePharmacistPreferences from "../hooks/usePharmacistPreferences.js";
+import usePharmacistProfile from "../hooks/usePharmacistProfile.js";
+import {
+  getPharmacistSession,
+  PHARMACIST_PROFILE_SYNC_EVENT,
+} from "../utils/profileUtils.js";
 
 export default function Settings() {
-  const session = useMemo(() => getSession(), []);
+  const session = useMemo(() => getPharmacistSession(), []);
+  const { profile, refreshProfile } = usePharmacistProfile();
 
   const [activeTab, setActiveTab] = useState("profile");
   const [saveMessage, setSaveMessage] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const profileFileInputRef = useRef(null);
 
-  const [fullName, setFullName] = useState(session?.fullName || "Pharmacist User");
-  const [emailAddress, setEmailAddress] = useState("");
-  const [phoneNumber, setPhoneNumber] = useState("");
-  const [licenseNo, setLicenseNo] = useState("");
-  const [profilePicture, setProfilePicture] = useState("");
+  const [fullName, setFullName] = useState(profile.fullName || session?.fullName || "Pharmacist User");
+  const [emailAddress, setEmailAddress] = useState(profile.emailAddress || "");
+  const [phoneNumber, setPhoneNumber] = useState(profile.phoneNumber || "");
+  const [licenseNo, setLicenseNo] = useState(profile.licenseNumber || "");
+  const [profilePicture, setProfilePicture] = useState(profile.profilePicture || "");
 
   const [showCurrentPass, setShowCurrentPass] = useState(false);
   const [showNewPass, setShowNewPass] = useState(false);
@@ -49,66 +40,34 @@ export default function Settings() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const {
+    preferences,
+    setPreferences,
+    savePreferences: persistPreferences,
+  } = usePharmacistPreferences();
 
-  const [notifStockAlerts, setNotifStockAlerts] = useState(true);
-  const [notifPrescriptionQueue, setNotifPrescriptionQueue] = useState(
-    true
-  );
-  const [notifSound, setNotifSound] = useState(false);
-
-  const [sessionTimeout, setSessionTimeout] = useState("30");
-  const [twoFactor, setTwoFactor] = useState(false);
-
+  // Keep the profile form in sync with backend data so the user edits the latest values.
   useEffect(() => {
-    let mounted = true;
-
-    // Load profile/settings from the backend on mount. If the fetch fails we keep
-    // reasonable defaults or session values so the UI remains usable.
-    const loadFromBackend = async () => {
-      try {
-        const data = await getPharmacistProfileSettings();
-        if (!mounted || !data) return;
-
-        setFullName(data.fullName || session?.fullName || "Pharmacist User");
-        setEmailAddress(data.emailAddress || "");
-        setPhoneNumber(data.phoneNumber || "");
-        setLicenseNo(data.licenseNumber || "");
-        setProfilePicture(data.profilePicture || "");
-        setNotifStockAlerts(data.notifStockAlerts ?? true);
-        setNotifPrescriptionQueue(data.notifPrescriptionQueue ?? true);
-        setNotifSound(data.notifSound ?? false);
-        setSessionTimeout(String(data.sessionTimeout ?? 30));
-        setTwoFactor(data.twoFactor ?? false);
-
-        // Notify other components that profile values have been refreshed.
-        window.dispatchEvent(new Event(PROFILE_SYNC_EVENT));
-        notifyPreferencesChanged();
-      } catch (error) {
-        console.warn("Failed to load pharmacist settings from backend", error);
-      }
-    };
-
-    loadFromBackend();
-    return () => {
-      mounted = false;
-    };
-  }, [session?.fullName]);
+    setFullName(profile.fullName || session?.fullName || "Pharmacist User");
+    setEmailAddress(profile.emailAddress || "");
+    setPhoneNumber(profile.phoneNumber || "");
+    setLicenseNo(profile.licenseNumber || "");
+    setProfilePicture(profile.profilePicture || "");
+  }, [profile, session?.fullName]);
 
   const tabs = [
     { id: "profile", name: "Profile", icon: User },
     { id: "security", name: "Security", icon: Lock },
     { id: "notifications", name: "Notifications", icon: Bell },
-    { id: "privacy", name: "Privacy", icon: Shield },
   ];
 
-  // Show a temporary saved/notification message to the user (auto-clears).
+  // Show a temporary save message so the settings form gives immediate feedback after updates.
   const showSaved = (message) => {
     setSaveMessage(message);
     window.setTimeout(() => setSaveMessage(""), 2500);
   };
 
-  // Save editable profile fields (phone number and profile picture) to backend.
-  // Updates local state with the returned values and notifies other components.
+  // Save the editable profile form fields so the pharmacist can update contact details without touching admin-managed data.
   const handleSaveProfile = async () => {
     const profilePayload = {
       phoneNumber: phoneNumber.trim(),
@@ -125,7 +84,7 @@ export default function Settings() {
         setLicenseNo(updated.licenseNumber || "");
         setProfilePicture(updated.profilePicture || "");
       }
-      window.dispatchEvent(new Event(PROFILE_SYNC_EVENT));
+      window.dispatchEvent(new Event(PHARMACIST_PROFILE_SYNC_EVENT));
       showSaved("Profile settings updated successfully.");
     } catch (error) {
       console.warn("Saving profile to backend failed", error);
@@ -135,7 +94,7 @@ export default function Settings() {
     }
   };
 
-  // Handle profile picture file input: validate image type and store as data URL.
+  // Handle profile photo upload so the form only accepts valid images.
   const handleProfilePictureChange = (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -154,9 +113,7 @@ export default function Settings() {
     reader.readAsDataURL(file);
   };
 
-  
-  // Validate password inputs locally and provide feedback. This example does
-  // not contact the backend — replace with real API calls when available.
+  // Validate the security form locally so the user gets quick feedback before any backend call is needed.
   const handleSaveSecurity = () => {
     if (!currentPassword || !newPassword || !confirmPassword) {
       showSaved("Fill all password fields before saving.");
@@ -177,35 +134,10 @@ export default function Settings() {
     showSaved("Password updated successfully.");
   };
 
-  // Save notification and privacy preferences to the backend. Updates local
-  // state with values returned by the server and notifies other parts of the app.
-  const savePreferences = async (next = {}) => {
-    const payload = {
-      notifStockAlerts,
-      notifPrescriptionQueue,
-      notifSound,
-      sessionTimeout,
-      twoFactor,
-      ...next,
-    };
-
+  // Save the notification preferences so the settings toggles stay persistent after refresh.
+  const savePreferenceValues = async (next = {}) => {
     try {
-      const updated = await updatePharmacistPreferences({
-        notifStockAlerts: payload.notifStockAlerts,
-        notifPrescriptionQueue: payload.notifPrescriptionQueue,
-        notifSound: payload.notifSound,
-        sessionTimeout: Number(payload.sessionTimeout),
-        twoFactor: payload.twoFactor,
-      });
-
-      if (updated) {
-        setNotifStockAlerts(updated.notifStockAlerts ?? true);
-        setNotifPrescriptionQueue(updated.notifPrescriptionQueue ?? true);
-        setNotifSound(updated.notifSound ?? false);
-        setSessionTimeout(String(updated.sessionTimeout ?? 30));
-        setTwoFactor(updated.twoFactor ?? false);
-      }
-      notifyPreferencesChanged();
+      await persistPreferences(next);
       showSaved("Preferences saved.");
     } catch (error) {
       console.warn("Saving preferences to backend failed", error);
@@ -224,6 +156,7 @@ export default function Settings() {
       )}
 
       <div className="flex flex-1 gap-8 min-h-0">
+        {/* Settings tabs: This is a form-based page, not a graph, stat card, or table view. */}
         <div className="w-[220px] flex flex-col gap-2 shrink-0">
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -247,6 +180,7 @@ export default function Settings() {
         <div className="flex-1 bg-white rounded-[2rem] shadow-[4px_0_20px_rgba(0,0,0,0.05)] overflow-hidden flex flex-col">
           {activeTab === "profile" && (
             <div className="flex-1 overflow-y-auto p-8">
+              {/* Profile form: Keep only pharmacist-editable fields here so the page stays simple and safe. */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-4xl">
 
                 <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-semibold text-slate-600">
@@ -341,6 +275,7 @@ export default function Settings() {
               </div>
 
               <div className="mt-8">
+                {/* Primary action: Put save at the bottom so the form reads like a normal edit flow. */}
                 <button
                   onClick={handleSaveProfile}
                   disabled={isSaving}
@@ -355,6 +290,7 @@ export default function Settings() {
 
           {activeTab === "security" && (
             <div className="flex-1 overflow-y-auto p-8">
+              {/* Security form: Group password changes together so users can update access details in one place. */}
               <div className="grid gap-5 max-w-xl">
                 <h3 className="text-[16px] font-bold text-gray-900">Change Password</h3>
 
@@ -410,6 +346,7 @@ export default function Settings() {
                 </div>
 
                 <div className="mt-1">
+                  {/* Security action: Keep the password update button close to the inputs to reduce mistakes. */}
                   <button
                     onClick={handleSaveSecurity}
                     className="flex items-center gap-2 bg-[#53B4E4] hover:bg-[#4a9fd6] text-white px-6 py-3 rounded-xl font-bold text-[13px] transition-all"
@@ -424,6 +361,7 @@ export default function Settings() {
 
           {activeTab === "notifications" && (
             <div className="flex-1 overflow-y-auto p-8">
+              {/* Notification settings: Use simple toggles so the pharmacist can control alerts quickly. */}
               <div className="flex flex-col gap-4">
                 <h3 className="text-[16px] font-bold text-gray-900">Push Notifications</h3>
 
@@ -431,11 +369,11 @@ export default function Settings() {
                   icon={<Monitor className="text-[#4DA3D4]" size={20} />}
                   title="Low Stock & Expiry Alerts"
                   description="Get alerts when stock is low or medicine has expired."
-                  checked={notifStockAlerts}
+                  checked={preferences.notifStockAlerts}
                   onChange={() => {
-                    const next = !notifStockAlerts;
-                    setNotifStockAlerts(next);
-                    savePreferences({ notifStockAlerts: next });
+                    const next = !preferences.notifStockAlerts;
+                    setPreferences((prev) => ({ ...prev, notifStockAlerts: next }));
+                    savePreferenceValues({ notifStockAlerts: next });
                   }}
                 />
 
@@ -443,11 +381,11 @@ export default function Settings() {
                   icon={<Smartphone className="text-[#4DA3D4]" size={20} />}
                   title="Prescription Queue Alerts"
                   description="Notify when new prescriptions arrive in the queue."
-                  checked={notifPrescriptionQueue}
+                  checked={preferences.notifPrescriptionQueue}
                   onChange={() => {
-                    const next = !notifPrescriptionQueue;
-                    setNotifPrescriptionQueue(next);
-                    savePreferences({ notifPrescriptionQueue: next });
+                    const next = !preferences.notifPrescriptionQueue;
+                    setPreferences((prev) => ({ ...prev, notifPrescriptionQueue: next }));
+                    savePreferenceValues({ notifPrescriptionQueue: next });
                   }}
                 />
 
@@ -455,66 +393,17 @@ export default function Settings() {
                   icon={<Bell className="text-[#4DA3D4]" size={20} />}
                   title="Notification Sounds"
                   description="Play sounds for urgent pharmacist alerts."
-                  checked={notifSound}
+                  checked={preferences.notifSound}
                   onChange={() => {
-                    const next = !notifSound;
-                    setNotifSound(next);
-                    savePreferences({ notifSound: next });
+                    const next = !preferences.notifSound;
+                    setPreferences((prev) => ({ ...prev, notifSound: next }));
+                    savePreferenceValues({ notifSound: next });
                   }}
                 />
               </div>
             </div>
           )}
 
-          {activeTab === "privacy" && (
-            <div className="flex-1 overflow-y-auto p-8">
-              <div className="flex flex-col gap-6">
-                <h3 className="text-[16px] font-bold text-gray-900">Privacy & Data Protection</h3>
-
-                <div className="flex flex-col gap-2">
-                  <label className="text-[13px] font-bold text-gray-700">Automatic Session Timeout</label>
-                  <p className="text-[12px] text-gray-500 mb-1">
-                    Log out automatically after inactivity for better account safety.
-                  </p>
-                  <select
-                    value={sessionTimeout}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      setSessionTimeout(next);
-                      savePreferences({ sessionTimeout: next });
-                    }}
-                    className="bg-[#F0F5F9] rounded-xl px-4 py-3 text-[14px] outline-none max-w-xs"
-                  >
-                    <option value="15">15 Minutes</option>
-                    <option value="30">30 Minutes</option>
-                    <option value="60">60 Minutes</option>
-                  </select>
-                </div>
-
-                <ToggleRow
-                  icon={<Shield className="text-[#4DA3D4]" size={20} />}
-                  title="Two-Step Verification"
-                  description="Require OTP verification when logging in from a new device."
-                  checked={twoFactor}
-                  onChange={() => {
-                    const next = !twoFactor;
-                    setTwoFactor(next);
-                    savePreferences({ twoFactor: next });
-                  }}
-                />
-
-                <div className="p-4 bg-blue-50/50 rounded-2xl flex gap-4 items-start border border-blue-100">
-                  <History className="text-[#355B85] mt-1 shrink-0" size={18} />
-                  <div>
-                    <p className="text-[13px] font-bold text-[#355B85]">Audit Logs</p>
-                    <p className="text-[12px] text-[#355B85]/80 leading-relaxed">
-                      All medicine and patient dispensing actions are logged for safety and compliance.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </div>
@@ -524,6 +413,7 @@ export default function Settings() {
 function ToggleRow({ icon, title, description, checked, onChange }) {
   return (
     <div className="flex items-center justify-between p-4 bg-gray-50 rounded-2xl">
+      {/* Toggle row: This keeps each setting readable without turning the page into a table. */}
       <div className="flex gap-4 items-center">
         {icon}
         <div>

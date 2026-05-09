@@ -130,10 +130,13 @@ public class LabPortalService {
     }
 
     public LabDashboardResponseDto getDashboardStats() {
-        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        String username = authentication.getName();
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
         
-        // Handle admin stats
-        if ("admin".equalsIgnoreCase(username)) {
+        // Handle Admin role (global stats)
+        if (isAdmin || "admin".equalsIgnoreCase(username)) {
             return LabDashboardResponseDto.builder()
                     .pendingTests(itemRepository.countByStatus(STATUS_SENT))
                     .myInProgress(itemRepository.countByStatus(STATUS_IN_PROGRESS))
@@ -143,17 +146,28 @@ public class LabPortalService {
                     .build();
         }
 
-        // Handle technician stats
-        LabTechnicianDto profile = getCurrentlyLoggedInTechnicianProfile();
-        LabCategory category = normalizeLabCategory(profile.getAssignedLab());
+        // Handle Technician role (assigned lab stats)
+        try {
+            LabTechnicianDto profile = getCurrentlyLoggedInTechnicianProfile();
+            LabCategory category = normalizeLabCategory(profile.getAssignedLab());
 
-        return LabDashboardResponseDto.builder()
-                .pendingTests(itemRepository.countPendingByLabCategory(category))
-                .myInProgress(itemRepository.countByAssignedToAndStatus(username, STATUS_IN_PROGRESS))
-                .mySampleCollected(itemRepository.countByAssignedToAndStatus(username, STATUS_SAMPLE_COLLECTED))
-                .myProcessing(itemRepository.countByAssignedToAndStatus(username, STATUS_PROCESSING))
-                .myCompleted(itemRepository.countByAssignedToAndStatus(username, STATUS_COMPLETED))
-                .build();
+            return LabDashboardResponseDto.builder()
+                    .pendingTests(itemRepository.countPendingByLabCategory(category))
+                    .myInProgress(itemRepository.countByAssignedToAndStatus(username, STATUS_IN_PROGRESS))
+                    .mySampleCollected(itemRepository.countByAssignedToAndStatus(username, STATUS_SAMPLE_COLLECTED))
+                    .myProcessing(itemRepository.countByAssignedToAndStatus(username, STATUS_PROCESSING))
+                    .myCompleted(itemRepository.countByAssignedToAndStatus(username, STATUS_COMPLETED))
+                    .build();
+        } catch (ResponseStatusException e) {
+            // If not a technician and not admin, return empty stats instead of 404
+            return LabDashboardResponseDto.builder()
+                    .pendingTests(0L)
+                    .myInProgress(0L)
+                    .mySampleCollected(0L)
+                    .myProcessing(0L)
+                    .myCompleted(0L)
+                    .build();
+        }
     }
 
     @Transactional

@@ -85,7 +85,7 @@ export function MedicineProvider({ children }) {
     return res.data;
   }, []);
 
-
+  // prev - current medicine list
   const updateMedicine = useCallback(async (id, payload) => {
     const res = await requestPharmacistApi(
       MEDICINES_PATH_CANDIDATES.map((path) => `${path}/${id}`),

@@ -46,8 +46,8 @@ The project is divided into two main modules:
 
 *   `Backend/`: Core API and business logic.
 *   `Frontend/`: User interface and client-side logic.
-*   `Documentation/`: Technical analysis, gap reports, and testing guides.
-*   `Scripts/`: Utility maintenance and database diagnostic scripts.
+*   `Backend/`: Core API and business logic.
+*   `Frontend/`: User interface and client-side logic.
 
 ---
 *Developed with focus on Clean Code, Maintainability, and Premium Aesthetics.*

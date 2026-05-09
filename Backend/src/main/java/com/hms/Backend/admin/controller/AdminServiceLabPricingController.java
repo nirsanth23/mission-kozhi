@@ -1,15 +1,12 @@
 package com.hms.Backend.admin.controller;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,191 +16,69 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.hms.Backend.admin.model.AdminServiceLabPricing;
 import com.hms.Backend.admin.model.AdminServiceLabNursePricingSection;
 import com.hms.Backend.admin.model.enums.PricingCategory;
-import com.hms.Backend.admin.repository.AdminServiceLabPricingRepository;
-import com.hms.Backend.admin.repository.AdminServiceLabNursePricingSectionRepository;
+import com.hms.Backend.admin.service.AdminServiceLabPricingService;
+import com.hms.Backend.admin.service.AdminServiceLabPricingService.PricingItemRequest;
 
+/**
+ * This controller handles API requests for managing lab test pricing 
+ * and service charges in the Admin portal.
+ */
 @RestController
 @RequestMapping("/api/admin/service-lab-pricing")
 public class AdminServiceLabPricingController {
 
-    private final AdminServiceLabPricingRepository pricingRepository;
-    private final AdminServiceLabNursePricingSectionRepository sectionRepository;
+    private final AdminServiceLabPricingService pricingService;
 
-    public AdminServiceLabPricingController(
-        AdminServiceLabPricingRepository pricingRepository,
-        AdminServiceLabNursePricingSectionRepository sectionRepository
-    ) {
-        this.pricingRepository = pricingRepository;
-        this.sectionRepository = sectionRepository;
+    public AdminServiceLabPricingController(AdminServiceLabPricingService pricingService) {
+        this.pricingService = pricingService;
     }
 
+    /**
+     * Gets all pricing items grouped by their category (e.g., Hematology, Biochemistry).
+     */
     @GetMapping
     public ResponseEntity<?> getAllGrouped() {
-        List<AdminServiceLabNursePricingSection> sections = sectionRepository.findAllByOrderBySectionTitleAsc();
-        List<AdminServiceLabPricing> rows = pricingRepository.findAllByOrderBySectionSectionTitleAscDisplayOrderAscIdAsc();
-        Map<String, Map<String, Object>> grouped = new LinkedHashMap<>();
-
-        for (AdminServiceLabNursePricingSection section : sections) {
-            // Only include LAB category for this controller
-            PricingCategory cat = section.getCategory();
-            if (cat == null) {
-                // Fallback for legacy data: everything except nursing_services is LAB
-                if (!"nursing_services".equalsIgnoreCase(section.getSectionKey()) && !"nursing-services".equalsIgnoreCase(section.getSectionKey())) {
-                    cat = PricingCategory.LAB;
-                }
-            }
-            if (cat != PricingCategory.LAB) continue;
-            String key = normalizeSectionKey(section.getSectionKey());
-            grouped.putIfAbsent(key, createSectionResponse(key, section.getSectionTitle(), PricingCategory.LAB));
-        }
-
-        for (AdminServiceLabPricing row : rows) {
-            if (row.getSection() == null) continue;
-            String key = normalizeSectionKey(row.getSection().getSectionKey());
-            if (grouped.containsKey(key)) {
-                List<Map<String, Object>> items = castItems(grouped.get(key).get("items"));
-                items.add(toItemMap(row));
-            }
-        }
-
-        return ResponseEntity.ok(new ArrayList<>(grouped.values()));
+        return ResponseEntity.ok(pricingService.getAllGrouped());
     }
 
     @GetMapping("/{sectionKey}")
     public ResponseEntity<?> getBySection(@PathVariable String sectionKey) {
-        String normalizedSectionKey = normalizeSectionKey(sectionKey);
-        if (normalizedSectionKey.isEmpty()) {
+        if (sectionKey == null || sectionKey.trim().isEmpty()) {
             return badRequest("sectionKey is required");
         }
-
-        Optional<AdminServiceLabNursePricingSection> sectionMetaOpt = sectionRepository
-            .findBySectionKeyIgnoreCase(normalizedSectionKey);
-
-        List<AdminServiceLabPricing> rows = pricingRepository
-            .findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(normalizedSectionKey);
-
-        if (sectionMetaOpt.isEmpty() && rows.isEmpty()) {
+        Map<String, Object> section = pricingService.getBySection(sectionKey);
+        if (section == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Section not found"));
-        }
-
-        String sectionTitle = sectionMetaOpt
-            .map(AdminServiceLabNursePricingSection::getSectionTitle)
-            .orElseGet(() -> rows.isEmpty() ? "Unknown Section" : rows.get(0).getSection().getSectionTitle());
-
-        Map<String, Object> section = createSectionResponse(normalizedSectionKey, sectionTitle, PricingCategory.LAB);
-        List<Map<String, Object>> items = castItems(section.get("items"));
-        for (AdminServiceLabPricing row : rows) {
-            items.add(toItemMap(row));
         }
         return ResponseEntity.ok(section);
     }
 
+    /**
+     * Replaces all items within a specific section (like Hematology) with new ones.
+     */
     @PutMapping("/{sectionKey}")
-    @Transactional
     public ResponseEntity<?> replaceSectionItems(@PathVariable String sectionKey, @RequestBody SectionUpsertRequest request) {
-        String normalizedSectionKey = normalizeSectionKey(sectionKey);
-        if (normalizedSectionKey.isEmpty()) {
+        if (sectionKey == null || sectionKey.trim().isEmpty()) {
             return badRequest("sectionKey is required");
         }
         if (request == null || request.getItems() == null) {
             return badRequest("Request body must include items");
         }
-
-        System.out.println("Updating section items for key: " + normalizedSectionKey);
-        System.out.println("Received items count: " + (request.getItems() != null ? request.getItems().size() : "null"));
-
-        String sectionTitle = request.getSectionTitle();
-        if (sectionTitle == null || sectionTitle.trim().isEmpty()) {
-            sectionTitle = toSectionTitleFromKey(normalizedSectionKey);
-        }
-
-        AdminServiceLabNursePricingSection sectionRef = upsertSection(normalizedSectionKey, sectionTitle.trim());
-
-        // Capture existing statuses to preserve them (as Admin shouldn't change them anymore)
-        Map<String, String> existingStatuses = new java.util.HashMap<>();
-        try {
-            pricingRepository.findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(normalizedSectionKey)
-                .forEach(row -> {
-                    String key = (row.getTestCode() != null && !row.getTestCode().isEmpty()) ? row.getTestCode() : row.getItemName();
-                    existingStatuses.put(key, row.getStatus());
-                });
-            
-            pricingRepository.deleteBySectionSectionKeyIgnoreCase(normalizedSectionKey);
-            pricingRepository.flush(); // Ensure deletion is committed before re-insertion
-        } catch (Exception e) {
-            System.err.println("Error processing status preservation: " + e.getMessage());
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("message", "Error during sync: " + e.getMessage()));
-        }
-
-        List<AdminServiceLabPricing> toSave = new ArrayList<>();
-        for (int i = 0; i < request.getItems().size(); i++) {
-            PricingItemRequest item = request.getItems().get(i);
-            if (item == null) {
-                continue;
-            }
-
-            String itemName = item.getName() == null ? "" : item.getName().trim();
-            if (itemName.isEmpty()) {
-                continue;
-            }
-
-            BigDecimal charge = item.getCharge() == null ? BigDecimal.ZERO : item.getCharge();
-            if (charge.compareTo(BigDecimal.ZERO) < 0) {
-                return badRequest("Charge cannot be negative");
-            }
-
-            AdminServiceLabPricing row = new AdminServiceLabPricing();
-            row.setSection(sectionRef);
-            row.setItemName(itemName);
-            row.setTestCode(item.getTestCode());
-            row.setCharge(charge);
-            
-            // Logic: Preserve existing status if available, otherwise default to Active
-            String lookupKey = (item.getTestCode() != null && !item.getTestCode().isEmpty()) ? item.getTestCode() : itemName;
-            row.setStatus(existingStatuses.getOrDefault(lookupKey, "Active"));
-            
-            row.setDisplayOrder(i);
-            toSave.add(row);
-        }
-
-        List<AdminServiceLabPricing> saved;
-        try {
-            saved = pricingRepository.saveAll(toSave);
-            System.out.println("Successfully saved " + saved.size() + " items");
-        } catch (Exception e) {
-            System.err.println("Error saving new items: " + e.getMessage());
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("message", "Error saving new items: " + e.getMessage()));
-        }
-
-        Map<String, Object> section = createSectionResponse(normalizedSectionKey, sectionTitle, PricingCategory.LAB);
-        List<Map<String, Object>> items = castItems(section.get("items"));
-        saved.stream()
-            .sorted((a, b) -> Integer.compare(a.getDisplayOrder(), b.getDisplayOrder()))
-            .forEach(row -> items.add(toItemMap(row)));
-
-        return ResponseEntity.ok(section);
+        return ResponseEntity.ok(pricingService.replaceSectionItems(sectionKey, request.getSectionTitle(), request.getItems()));
     }
 
     @PostMapping("/section")
     public ResponseEntity<?> createOrUpdateSection(@RequestBody SectionOnlyRequest request) {
-        if (request == null) {
-            return badRequest("Request body is required");
-        }
-
-        String normalizedSectionKey = normalizeSectionKey(request.getSectionKey());
-        if (normalizedSectionKey.isEmpty()) {
+        if (request == null || request.getSectionKey() == null || request.getSectionKey().trim().isEmpty()) {
             return badRequest("sectionKey is required");
         }
-
-        String sectionTitle = request.getSectionTitle();
-        if (sectionTitle == null || sectionTitle.trim().isEmpty()) {
+        if (request.getSectionTitle() == null || request.getSectionTitle().trim().isEmpty()) {
             return badRequest("sectionTitle is required");
         }
 
-        AdminServiceLabNursePricingSection saved = upsertSection(normalizedSectionKey, sectionTitle.trim());
+        AdminServiceLabNursePricingSection saved = pricingService.createOrUpdateSection(request.getSectionKey(), request.getSectionTitle());
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
             "id", saved.getId(),
             "sectionKey", saved.getSectionKey(),
@@ -213,268 +88,75 @@ public class AdminServiceLabPricingController {
     }
 
     @DeleteMapping("/section/{sectionKey}")
-    @Transactional
     public ResponseEntity<?> deleteSection(@PathVariable String sectionKey) {
-        String normalizedSectionKey = normalizeSectionKey(sectionKey);
-        if (normalizedSectionKey.isEmpty()) {
+        if (sectionKey == null || sectionKey.trim().isEmpty()) {
             return badRequest("sectionKey is required");
         }
-
-        boolean sectionExists = sectionRepository.existsBySectionKeyIgnoreCase(normalizedSectionKey);
-        boolean pricingExists = pricingRepository.existsBySectionSectionKeyIgnoreCase(normalizedSectionKey);
-
-        if (!sectionExists && !pricingExists) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Section not found"));
-        }
-
-        pricingRepository.deleteBySectionSectionKeyIgnoreCase(normalizedSectionKey);
-        sectionRepository.deleteBySectionKeyIgnoreCase(normalizedSectionKey);
-
+        pricingService.deleteSection(sectionKey);
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping
     public ResponseEntity<?> addItem(@RequestBody CreateOrUpdateItemRequest request) {
         Optional<ResponseEntity<Map<String, Object>>> validationError = validateCreateOrUpdateRequest(request, true);
-        if (validationError.isPresent()) {
-            return validationError.get();
-        }
+        if (validationError.isPresent()) return validationError.get();
 
-        AdminServiceLabNursePricingSection sectionRef = upsertSection(normalizeSectionKey(request.getSectionKey()), request.getSectionTitle());
-        AdminServiceLabPricing row = toEntity(request, new AdminServiceLabPricing(), sectionRef);
-        AdminServiceLabPricing saved = pricingRepository.save(row);
-        return ResponseEntity.status(HttpStatus.CREATED).body(toItemMap(saved));
+        return ResponseEntity.status(HttpStatus.CREATED).body(pricingService.createItem(
+            request.getSectionKey(), request.getSectionTitle(), request.getName(), 
+            request.getTestCode(), request.getCharge(), request.getStatus(), request.getDisplayOrder()
+        ));
     }
 
     @PutMapping("/item/{id}")
     public ResponseEntity<?> updateItem(@PathVariable Long id, @RequestBody CreateOrUpdateItemRequest request) {
         Optional<ResponseEntity<Map<String, Object>>> validationError = validateCreateOrUpdateRequest(request, false);
-        if (validationError.isPresent()) {
-            return validationError.get();
-        }
+        if (validationError.isPresent()) return validationError.get();
 
-        Optional<AdminServiceLabPricing> existingOpt = pricingRepository.findById(id);
-        if (existingOpt.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Item not found"));
-        }
-
-        AdminServiceLabNursePricingSection sectionRef = upsertSection(normalizeSectionKey(request.getSectionKey()), request.getSectionTitle());
-        AdminServiceLabPricing row = toEntity(request, existingOpt.get(), sectionRef);
-        row.setId(id);
-        AdminServiceLabPricing saved = pricingRepository.save(row);
-        return ResponseEntity.ok(toItemMap(saved));
+        Map<String, Object> saved = pricingService.updateItem(
+            id, request.getSectionKey(), request.getSectionTitle(), request.getName(), 
+            request.getTestCode(), request.getCharge(), request.getStatus(), request.getDisplayOrder()
+        );
+        if (saved == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Item not found"));
+        return ResponseEntity.ok(saved);
     }
 
     @DeleteMapping("/item/{id}")
     public ResponseEntity<?> deleteItem(@PathVariable Long id) {
-        if (!pricingRepository.existsById(id)) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Item not found"));
-        }
-        pricingRepository.deleteById(id);
+        boolean deleted = pricingService.deleteItem(id);
+        if (!deleted) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Item not found"));
         return ResponseEntity.noContent().build();
     }
 
-    private Optional<ResponseEntity<Map<String, Object>>> validateCreateOrUpdateRequest(
-        CreateOrUpdateItemRequest request,
-        boolean requireDisplayOrder
-    ) {
-        if (request == null) {
-            return Optional.of(badRequest("Request body is required"));
-        }
-
-        if (normalizeSectionKey(request.getSectionKey()).isEmpty()) {
-            return Optional.of(badRequest("sectionKey is required"));
-        }
-
-        if (request.getSectionTitle() == null || request.getSectionTitle().trim().isEmpty()) {
-            return Optional.of(badRequest("sectionTitle is required"));
-        }
-
-        if (request.getName() == null || request.getName().trim().isEmpty()) {
-            return Optional.of(badRequest("name is required"));
-        }
-
-        if (request.getCharge() == null || request.getCharge().compareTo(BigDecimal.ZERO) < 0) {
-            return Optional.of(badRequest("charge must be zero or positive"));
-        }
-
-        if (requireDisplayOrder && request.getDisplayOrder() == null) {
-            return Optional.of(badRequest("displayOrder is required"));
-        }
-
+    private Optional<ResponseEntity<Map<String, Object>>> validateCreateOrUpdateRequest(CreateOrUpdateItemRequest request, boolean requireDisplayOrder) {
+        if (request == null) return Optional.of(badRequest("Request body is required"));
+        if (request.getSectionKey() == null || request.getSectionKey().trim().isEmpty()) return Optional.of(badRequest("sectionKey is required"));
+        if (request.getSectionTitle() == null || request.getSectionTitle().trim().isEmpty()) return Optional.of(badRequest("sectionTitle is required"));
+        if (request.getName() == null || request.getName().trim().isEmpty()) return Optional.of(badRequest("name is required"));
+        if (request.getCharge() == null || request.getCharge().compareTo(BigDecimal.ZERO) < 0) return Optional.of(badRequest("charge must be zero or positive"));
+        if (requireDisplayOrder && request.getDisplayOrder() == null) return Optional.of(badRequest("displayOrder is required"));
         return Optional.empty();
-    }
-
-    private AdminServiceLabPricing toEntity(CreateOrUpdateItemRequest request, AdminServiceLabPricing row, AdminServiceLabNursePricingSection section) {
-        row.setSection(section);
-        row.setItemName(request.getName().trim());
-        row.setTestCode(request.getTestCode());
-        row.setCharge(request.getCharge());
-        row.setStatus(normalizeStatus(request.getStatus()));
-        row.setDisplayOrder(request.getDisplayOrder() == null ? 0 : request.getDisplayOrder());
-        return row;
-    }
-
-    @SuppressWarnings("unchecked")
-    private List<Map<String, Object>> castItems(Object items) {
-        return (List<Map<String, Object>>) items;
-    }
-
-    private Map<String, Object> createSectionResponse(String sectionKey, String sectionTitle, PricingCategory category) {
-        Map<String, Object> section = new LinkedHashMap<>();
-        section.put("sectionKey", sectionKey);
-        section.put("title", sectionTitle);
-        section.put("category", category != null ? category.name() : null);
-        section.put("items", new ArrayList<Map<String, Object>>());
-        return section;
-    }
-
-    private Map<String, Object> toItemMap(AdminServiceLabPricing row) {
-        Map<String, Object> item = new LinkedHashMap<>();
-        item.put("id", row.getId());
-        item.put("name", row.getItemName());
-        item.put("testCode", row.getTestCode());
-        item.put("charge", row.getCharge());
-        item.put("status", row.getStatus());
-        item.put("displayOrder", row.getDisplayOrder());
-        return item;
     }
 
     private ResponseEntity<Map<String, Object>> badRequest(String message) {
         return ResponseEntity.badRequest().body(Map.of("message", message));
     }
 
-    private String normalizeSectionKey(String sectionKey) {
-        if (sectionKey == null) {
-            return "";
-        }
-        return sectionKey.trim().toLowerCase().replace(' ', '-');
-    }
-
-    private String normalizeStatus(String status) {
-        if (status == null) {
-            return "Active";
-        }
-        String trimmed = status.trim();
-        if (trimmed.equalsIgnoreCase("inactive")) {
-            return "Inactive";
-        }
-        return "Active";
-    }
-
-    private String toSectionTitleFromKey(String sectionKey) {
-        String key = normalizeSectionKey(sectionKey);
-        if (key.isEmpty()) {
-            return "Uncategorized";
-        }
-
-        String[] parts = key.split("-");
-        StringBuilder title = new StringBuilder();
-        for (String part : parts) {
-            if (part.isEmpty()) {
-                continue;
-            }
-            if (title.length() > 0) {
-                title.append(' ');
-            }
-            title.append(Character.toUpperCase(part.charAt(0)));
-            if (part.length() > 1) {
-                title.append(part.substring(1));
-            }
-        }
-        return title.toString();
-    }
-
-    private AdminServiceLabNursePricingSection upsertSection(String sectionKey, String sectionTitle) {
-        AdminServiceLabNursePricingSection section = sectionRepository
-            .findBySectionKeyIgnoreCase(sectionKey)
-            .orElseGet(AdminServiceLabNursePricingSection::new);
-
-        section.setSectionKey(sectionKey);
-        section.setSectionTitle(sectionTitle);
-        section.setCategory(PricingCategory.LAB); // Force LAB category for this controller
-        return sectionRepository.save(section);
-    }
-
     public static class SectionUpsertRequest {
         private String sectionTitle;
         private List<PricingItemRequest> items;
-
-        public String getSectionTitle() {
-            return sectionTitle;
-        }
-
-        public void setSectionTitle(String sectionTitle) {
-            this.sectionTitle = sectionTitle;
-        }
-
-        public List<PricingItemRequest> getItems() {
-            return items;
-        }
-
-        public void setItems(List<PricingItemRequest> items) {
-            this.items = items;
-        }
+        public String getSectionTitle() { return sectionTitle; }
+        public void setSectionTitle(String sectionTitle) { this.sectionTitle = sectionTitle; }
+        public List<PricingItemRequest> getItems() { return items; }
+        public void setItems(List<PricingItemRequest> items) { this.items = items; }
     }
 
     public static class SectionOnlyRequest {
         private String sectionKey;
         private String sectionTitle;
-
-        public String getSectionKey() {
-            return sectionKey;
-        }
-
-        public void setSectionKey(String sectionKey) {
-            this.sectionKey = sectionKey;
-        }
-
-        public String getSectionTitle() {
-            return sectionTitle;
-        }
-
-        public void setSectionTitle(String sectionTitle) {
-            this.sectionTitle = sectionTitle;
-        }
-    }
-
-    public static class PricingItemRequest {
-        private String name;
-        private String testCode;
-        private BigDecimal charge;
-        private String status;
-
-        public String getName() {
-            return name;
-        }
-
-        public void setName(String name) {
-            this.name = name;
-        }
-
-        public String getTestCode() {
-            return testCode;
-        }
-
-        public void setTestCode(String testCode) {
-            this.testCode = testCode;
-        }
-
-        public BigDecimal getCharge() {
-            return charge;
-        }
-
-        public void setCharge(BigDecimal charge) {
-            this.charge = charge;
-        }
-
-        public String getStatus() {
-            return status;
-        }
-
-        public void setStatus(String status) {
-            this.status = status;
-        }
+        public String getSectionKey() { return sectionKey; }
+        public void setSectionKey(String sectionKey) { this.sectionKey = sectionKey; }
+        public String getSectionTitle() { return sectionTitle; }
+        public void setSectionTitle(String sectionTitle) { this.sectionTitle = sectionTitle; }
     }
 
     public static class CreateOrUpdateItemRequest {
@@ -486,60 +168,19 @@ public class AdminServiceLabPricingController {
         private String status;
         private Integer displayOrder;
 
-        public String getSectionKey() {
-            return sectionKey;
-        }
-
-        public void setSectionKey(String sectionKey) {
-            this.sectionKey = sectionKey;
-        }
-
-        public String getSectionTitle() {
-            return sectionTitle;
-        }
-
-        public void setSectionTitle(String sectionTitle) {
-            this.sectionTitle = sectionTitle;
-        }
-
-        public String getName() {
-            return name;
-        }
-
-        public void setName(String name) {
-            this.name = name;
-        }
-
-        public String getTestCode() {
-            return testCode;
-        }
-
-        public void setTestCode(String testCode) {
-            this.testCode = testCode;
-        }
-
-        public BigDecimal getCharge() {
-            return charge;
-        }
-
-        public void setCharge(BigDecimal charge) {
-            this.charge = charge;
-        }
-
-        public String getStatus() {
-            return status;
-        }
-
-        public void setStatus(String status) {
-            this.status = status;
-        }
-
-        public Integer getDisplayOrder() {
-            return displayOrder;
-        }
-
-        public void setDisplayOrder(Integer displayOrder) {
-            this.displayOrder = displayOrder;
-        }
+        public String getSectionKey() { return sectionKey; }
+        public void setSectionKey(String sectionKey) { this.sectionKey = sectionKey; }
+        public String getSectionTitle() { return sectionTitle; }
+        public void setSectionTitle(String sectionTitle) { this.sectionTitle = sectionTitle; }
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+        public String getTestCode() { return testCode; }
+        public void setTestCode(String testCode) { this.testCode = testCode; }
+        public BigDecimal getCharge() { return charge; }
+        public void setCharge(BigDecimal charge) { this.charge = charge; }
+        public String getStatus() { return status; }
+        public void setStatus(String status) { this.status = status; }
+        public Integer getDisplayOrder() { return displayOrder; }
+        public void setDisplayOrder(Integer displayOrder) { this.displayOrder = displayOrder; }
     }
 }

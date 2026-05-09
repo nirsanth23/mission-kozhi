@@ -72,6 +72,7 @@ function splitLabAndServiceFees(labCsv, serviceCsv, totalFee) {
 }
 
 export default function Inpatient() {
+  // This page manages the list of admitted patients and their billing details.
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -102,7 +103,7 @@ export default function Inpatient() {
   const [searchTerm, setSearchTerm] = useState("");
   const [showDocs, setShowDocs] = useState(false);
 
-  // Fetch nursing data when patient is selected for fees
+  // Fetch nursing and extra service charges when viewing a patient's fee details.
   useEffect(() => {
     const fetchNursingData = async () => {
       if (!selectedFeePatient) {
@@ -307,6 +308,7 @@ export default function Inpatient() {
     }
   }, [editForm.ward, editingRow]);
 
+  // Fetch the list of all inpatients from the database.
   const fetchInpatients = async () => {
     try {
       const response = await fetch("/api/inpatient");
@@ -448,6 +450,7 @@ export default function Inpatient() {
   };
 
   // Delete from UI + backend 
+  // Remove an inpatient record and free up their assigned bed.
   const onDelete = async (row) => {
     const result = await Swal.fire({
       title: "Delete Inpatient?",

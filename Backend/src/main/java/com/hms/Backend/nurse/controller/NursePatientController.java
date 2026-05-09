@@ -156,6 +156,28 @@ public class NursePatientController {
         return ResponseEntity.status(HttpStatus.CREATED).body(nurseVitalsRepository.save(vitals));
     }
 
+    @PatchMapping("/vitals/patient/{patientId}/status")
+    public ResponseEntity<?> updatePatientStatus(@PathVariable String patientId, @RequestBody Map<String, String> payload) {
+        String newStatus = payload.get("status");
+        List<NurseVitals> vitalsList = nurseVitalsRepository.findByPatientIdOrderByRecordedAtDesc(patientId);
+        if (!vitalsList.isEmpty()) {
+            NurseVitals latestVitals = vitalsList.get(0);
+            latestVitals.setStatus(newStatus);
+            nurseVitalsRepository.save(latestVitals);
+            return ResponseEntity.ok(Map.of("message", "Status updated successfully", "newStatus", newStatus));
+        } else {
+            // If no vitals exist yet, create a baseline record just to hold the status
+            NurseVitals baseline = new NurseVitals();
+            baseline.setPatientId(patientId);
+            baseline.setStatus(newStatus);
+            baseline.setHeartRate("-");
+            baseline.setBloodPressure("-");
+            baseline.setTemperature("-");
+            nurseVitalsRepository.save(baseline);
+            return ResponseEntity.ok(Map.of("message", "Baseline status created successfully", "newStatus", newStatus));
+        }
+    }
+
     @GetMapping("/notes/patient/{patientId}")
     public ResponseEntity<List<NurseDailyNote>> getNotesByPatient(
             @PathVariable String patientId,

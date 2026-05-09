@@ -132,8 +132,24 @@ export default function NurseAddVitals() {
       };
 
       await axios.post(`${API_BASE_URL}/api/nurse/vitals`, payload, { headers });
-      alert("✅ Patient intake and vitals recorded successfully!");
-      navigate("/nurse/vitals");
+      
+      // WHY: We refresh the history list immediately after saving so the nurse can see the new entry
+      fetchVitalsHistory();
+      
+      // WHY: Clearing the form values prepares the page for the next set of vitals without needing a refresh
+      setValues({
+        temperature: "",
+        pulse: "",
+        pressure: "",
+        glucose: "",
+        spo2: "",
+      });
+      setNotes("");
+      setMedications("");
+      setAttachment(null);
+      
+      alert("✅ Patient vitals recorded successfully! You can see the new record in the history below.");
+      // Note: We stay on the page as requested, allowing for continuous monitoring/history view.
     } catch (error) {
       console.error("Error submitting vitals:", error);
       alert("Failed to save data.");

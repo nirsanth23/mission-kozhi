@@ -100,9 +100,41 @@ public class NurseDashboardService {
         stats.put("role", "ASSIGNED_NURSE");
         stats.put("dutyStatus", dutyDetails.length() > 2 ? dutyDetails.substring(0, dutyDetails.length() - 2) : "Assigned");
 
-        // Fetch recent alerts
-        List<com.hms.Backend.nurse.model.NurseNotification> recentAlerts = nurseNotificationRepository.findByNurseIdOrderByCreatedAtDesc(nurseId);
-        stats.put("recentAlerts", recentAlerts.stream().limit(AppConstants.RECENT_ALERTS_LIMIT).collect(Collectors.toList()));
+        // Fetch recent alerts (Notifications or Critical Vitals)
+        List<com.hms.Backend.nurse.model.NurseNotification> notifications = nurseNotificationRepository.findByNurseIdOrderByCreatedAtDesc(nurseId);
+        List<Map<String, Object>> recentAlerts = new java.util.ArrayList<>();
+
+        if (!notifications.isEmpty()) {
+            for (com.hms.Backend.nurse.model.NurseNotification n : notifications) {
+                Map<String, Object> alert = new HashMap<>();
+                alert.put("id", n.getId());
+                alert.put("type", n.getIsCritical() != null && n.getIsCritical() ? "Critical" : "Warning");
+                alert.put("patientName", "System");
+                alert.put("message", n.getDetail());
+                alert.put("createdAt", n.getCreatedAt());
+                recentAlerts.add(alert);
+            }
+        } else {
+            // Fallback: Show recent Critical Vitals as real alerts
+            List<com.hms.Backend.nurse.model.NurseVitals> criticalVitals = nurseVitalsRepository.findTop5ByStatusOrderByRecordedAtDesc(AppConstants.STATUS_CRITICAL);
+            for (com.hms.Backend.nurse.model.NurseVitals v : criticalVitals) {
+                Map<String, Object> alert = new HashMap<>();
+                alert.put("id", v.getId());
+                alert.put("type", "Critical");
+                
+                String patientName = v.getPatientId();
+                java.util.Optional<com.hms.Backend.receptionist.model.Inpatient> ip = inpatientRepository.findFirstByPatientIdAndStatusNotOrderByCreatedAtDesc(v.getPatientId(), AppConstants.STATUS_DISCHARGED);
+                if (ip.isPresent()) {
+                    patientName = ip.get().getPatientName();
+                }
+                
+                alert.put("patientName", patientName);
+                alert.put("message", "Critical Vitals: " + (v.getNotes() != null && !v.getNotes().isEmpty() ? v.getNotes() : "Check vitals immediately"));
+                alert.put("createdAt", v.getRecordedAt());
+                recentAlerts.add(alert);
+            }
+        }
+        stats.put("recentAlerts", recentAlerts);
 
         return stats;
     }

@@ -201,10 +201,12 @@ public class NursePatientService {
                     vitalsDto.setHr(vitals.getHeartRate() != null ? vitals.getHeartRate() : "-");
                     vitalsDto.setBp(vitals.getBloodPressure() != null ? vitals.getBloodPressure() : "-");
                     vitalsDto.setSpo2(vitals.getSpo2() != null ? vitals.getSpo2() : "-");
+                    dto.setLastVitalsTime(vitals.getRecordedAt() != null ? vitals.getRecordedAt().toString() : null);
                 } else {
                     vitalsDto.setHr("-");
                     vitalsDto.setBp("-");
                     vitalsDto.setSpo2("-");
+                    dto.setLastVitalsTime(null);
                 }
             }
             

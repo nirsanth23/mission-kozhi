@@ -8,6 +8,10 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * This repository handles database operations for temporary schedule changes 
+ * (like when a doctor is on leave for a specific day).
+ */
 @Repository
 public interface AdminDoctorSlotOverrideRepository extends JpaRepository<AdminDoctorSlotOverride, Long> {
 

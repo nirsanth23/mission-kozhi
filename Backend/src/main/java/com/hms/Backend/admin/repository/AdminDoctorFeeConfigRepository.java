@@ -7,6 +7,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.hms.Backend.admin.model.AdminDoctorFeeConfig;
 
+/**
+ * This repository handles database operations (Save, Find, Delete) 
+ * for doctor fee and schedule configurations.
+ */
 public interface AdminDoctorFeeConfigRepository extends JpaRepository<AdminDoctorFeeConfig, Long> {
 
     List<AdminDoctorFeeConfig> findAllByOrderBySpecializationAscDoctorNameAsc();

@@ -35,16 +35,9 @@ export default function NurseDashboard() {
     urgentAlerts: 0
   });
 
-  const [alerts, setAlerts] = useState([
-    { id: 1, type: "Critical", patient: "John Doe", message: "High BP detected (160/110)", time: "10 mins ago" },
-    { id: 2, type: "Warning", patient: "Jane Smith", message: "Temperature rising (101°F)", time: "25 mins ago" },
-  ]);
+  const [alerts, setAlerts] = useState([]);
 
-  const [tasks, setTasks] = useState([
-    { id: 1, task: "Morning Medication Round - Ward 4", completed: false, priority: "High" },
-    { id: 2, task: "Wound Dressing Change - Patient B05", completed: true, priority: "Normal" },
-    { id: 3, task: "Shift Handoff Report Preparation", completed: false, priority: "High" },
-  ]);
+  const [tasks, setTasks] = useState([]);
 
   const [currentDeployment, setCurrentDeployment] = useState(null);
   const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
@@ -204,7 +197,7 @@ export default function NurseDashboard() {
               </button>
             </div>
             <div className="divide-y divide-gray-50">
-              {tasks.map(task => (
+              {tasks.length > 0 ? tasks.map(task => (
                 <div key={task.id} className="flex items-center gap-4 px-6 py-4 hover:bg-gray-50 transition-colors">
                   <button 
                     onClick={() => toggleTask(task.id)}
@@ -223,7 +216,9 @@ export default function NurseDashboard() {
                     {task.priority}
                   </span>
                 </div>
-              ))}
+              )) : (
+                <div className="text-center py-8 text-gray-400">No pending tasks for today.</div>
+              )}
             </div>
           </div>
         </div>
