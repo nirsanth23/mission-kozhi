@@ -101,7 +101,7 @@ export default function Transactions() {
   const { currentPage, setCurrentPage, itemsPerPage, totalPages, paginatedItems: paginatedTransactions } = usePagination(transactions, 1, 15);
 
   return (
-    <div className="p-8 bg-[#F8FAFC] min-h-screen">
+    <div className="p-8 bg-[#E6E8EB80] min-h-screen">
       <h1 className="text-3xl font-extrabold text-slate-900">
         <Link to="/report-details" className="text-slate-400 hover:opacity-80">Report Details</Link>
         <span className="text-slate-400"> &nbsp;›&nbsp; </span>
@@ -116,7 +116,7 @@ export default function Transactions() {
             type="date"
             value={selectedDate}
             onChange={(e) => setSelectedDate(e.target.value)}
-            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-sky-200 focus:border-sky-300"
+            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-[#0F2E6B]/20 focus:border-[#0F2E6B]"
           />
         </div>
 
@@ -125,7 +125,7 @@ export default function Transactions() {
           <select
             value={selectedMedicine}
             onChange={(e) => setSelectedMedicine(e.target.value)}
-            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-sky-200 focus:border-sky-300"
+            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-[#0F2E6B]/20 focus:border-[#0F2E6B]"
           >
             <option value="">- Select Medicine -</option>
             {medicineOptions.map((medicineName) => (
@@ -139,7 +139,7 @@ export default function Transactions() {
           <select
             value={selectedPatientId}
             onChange={(e) => setSelectedPatientId(e.target.value)}
-            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-sky-200 focus:border-sky-300"
+            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-[#0F2E6B]/20 focus:border-[#0F2E6B]"
           >
             <option value="">- Select Patient ID -</option>
             {patientIdOptions.map((patientId) => (
@@ -153,7 +153,7 @@ export default function Transactions() {
           <select
             value={selectedDoctorId}
             onChange={(e) => setSelectedDoctorId(e.target.value)}
-            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-sky-200 focus:border-sky-300"
+            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-[#0F2E6B]/20 focus:border-[#0F2E6B]"
           >
             <option value="">- Select Doctor ID -</option>
             {doctorIdOptions.map((doctorId) => (
@@ -182,7 +182,7 @@ export default function Transactions() {
           {paginatedTransactions.map((transaction) => (
             <div key={transaction.key} className="grid grid-cols-5 text-sm text-slate-700 items-center">
               {/* Table row link: Let the pharmacist jump into one transaction when they need the full breakdown. */}
-              <Link to={`/pharmacist/transactions/${transaction.id}`} className="font-semibold text-[#53B4E4] hover:opacity-80">
+              <Link to={`/pharmacist/transactions/${transaction.id}`} className="font-semibold text-[#0F2E6B] hover:opacity-80">
                 {transaction.id}
               </Link>
               <div>{transaction.patientId}</div>

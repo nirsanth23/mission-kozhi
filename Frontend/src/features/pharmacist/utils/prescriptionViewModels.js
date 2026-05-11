@@ -1,6 +1,7 @@
 import { calculatePrescriptionBill } from "./prescriptionBilling.js";
 
 function parseDateLabel(value) {
+  // Normalize legacy date labels so old and new records can be ordered together.
   if (!value || typeof value !== "string") return null;
 
   const match = value.match(/^(\d{2})\/(\d{2})\/(\d{4})/);

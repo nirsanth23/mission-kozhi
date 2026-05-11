@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 export default function PaginationControls({ currentPage, totalPages, onPrev, onNext }) {
   return (
+    // Keep navigation predictable so long medicine lists are easier to browse.
     <div className="mt-6 flex items-center justify-between">
       <p className="text-sm text-slate-700">
         Showing {currentPage && totalPages ? `${String(currentPage).padStart(2, '0')}` : "00"} of {String(totalPages).padStart(2, '0')}

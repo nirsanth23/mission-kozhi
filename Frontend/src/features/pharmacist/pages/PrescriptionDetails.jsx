@@ -35,14 +35,14 @@ export default function PrescriptionDetails() {
 
   if (!data) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
+      <div className="min-h-screen bg-[#E6E8EB80] flex items-center justify-center p-6">
         <div className="bg-white p-10 rounded-[32px] shadow-xl border border-slate-100 text-center max-w-md">
           <div className="w-16 h-16 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
             <Hash className="text-slate-400" />
           </div>
           <h2 className="text-2xl font-black text-slate-900">Not Found</h2>
           <p className="mt-2 text-slate-500 font-medium">This prescription may have already been dispensed or does not exist.</p>
-          <button onClick={() => navigate(-1)} className="mt-6 font-bold text-sky-500 hover:text-sky-600">Go Back</button>
+          <button onClick={() => navigate(-1)} className="mt-6 font-bold text-[#0F2E6B] hover:text-[#0048d9]">Go Back</button>
         </div>
       </div>
     );
@@ -67,7 +67,7 @@ export default function PrescriptionDetails() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] pb-20">
+    <div className="min-h-screen bg-[#E6E8EB80] pb-20">
       <div className="mx-auto max-w-[1300px] px-6 pt-10">
         
         {/* Navigation */}
@@ -99,7 +99,7 @@ export default function PrescriptionDetails() {
                   {bill.lineItems.map((it, idx) => (
                     <div 
                       key={idx}
-                      className="flex items-center justify-between p-5 rounded-2xl border border-slate-50 bg-slate-50/30 group hover:bg-white hover:border-sky-100 hover:shadow-md hover:shadow-sky-500/5 transition-all"
+                      className="flex items-center justify-between p-5 rounded-2xl border border-slate-50 bg-slate-50/30 group hover:bg-white hover:border-[#bfd1ff] hover:shadow-md hover:shadow-[#0F2E6B]/5 transition-all"
                     >
                       <div className="flex-1">
                         <p className="font-bold text-slate-900 text-lg leading-none">{it.medicine}</p>
@@ -225,7 +225,7 @@ export default function PrescriptionDetails() {
                     variant="primary"
                     size="lg"
                     disabled={!canDispense}
-                    className="w-full bg-sky-500 hover:bg-sky-400 text-white font-black h-16 rounded-2xl shadow-xl shadow-sky-500/20 transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-sky-500"
+                    className="w-full bg-[#0F2E6B] hover:bg-[#0048d9] text-white font-black h-16 rounded-2xl shadow-xl shadow-[#0F2E6B]/20 transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[#0F2E6B]"
                   >
                     DISPENSE NOW
                   </PharmacistButton>

@@ -70,7 +70,7 @@ export default function AddMedicineStock() {
         return (
             <div className="rounded-2xl bg-white shadow-card p-8">
                 <h2 className="text-xl font-extrabold text-slate-900">Medicine not found</h2>
-                <Link to="/medicines" className="mt-4 inline-block text-sm text-[#53B4E4] underline">
+                <Link to="/medicines" className="mt-4 inline-block text-sm text-[#0F2E6B] underline">
                     Back to Medicines
                 </Link>
             </div>
@@ -79,7 +79,7 @@ export default function AddMedicineStock() {
 
     const labelCls = "text-sm font-semibold text-slate-800";
     const reqStar = <span className="text-red-500"> *</span>;
-    const inputCls = "w-full rounded-md border border-slate-300 bg-[#E8F0F7] px-4 py-3 text-sm outline-none focus:border-[#53B4E4]";
+    const inputCls = "w-full rounded-md border border-slate-300 bg-[#E8F0F7] px-4 py-3 text-sm outline-none focus:border-[#0F2E6B]";
 
     return (
         <div>

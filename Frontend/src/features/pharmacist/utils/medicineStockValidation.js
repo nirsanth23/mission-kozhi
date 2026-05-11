@@ -1,3 +1,4 @@
+// Restrict stock input to whole numbers so inventory quantities stay dependable.
 const STOCK_INPUT_PATTERN = /^\d*$/;
 
 export function isValidStockInput(value) {

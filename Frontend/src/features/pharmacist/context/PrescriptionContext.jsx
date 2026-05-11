@@ -13,6 +13,7 @@ const API_BASE_CANDIDATES = [
   "",
 ].filter((value, index, array) => value !== undefined && value !== null && array.indexOf(value) === index);
 
+// Provider that centralizes pending and finished prescriptions so pharmacist views share one authoritative source.
 const PRESCRIPTION_BASE_PATHS = ["/pharmacist/prescriptions", "/api/pharmacist/prescriptions"];
 
 const PrescriptionContext = createContext(null);
@@ -21,6 +22,7 @@ const buildUrl = (base, path) => `${(base || "").replace(/\/$/, "")}${path}`;
 
 const isRetryableStatus = (status) => !status || status === 404;
 
+// Ensure API responses are JSON so the UI does not attempt to parse HTML error pages as data.
 const parseJsonResponse = async (response) => {
   const contentType = response.headers.get("content-type") || "";
   if (!contentType.toLowerCase().includes("application/json")) {
@@ -141,12 +143,13 @@ export function PrescriptionProvider({ children }) {
     }
   };
 
+  // Load prescriptions on mount so the app shows the latest queue and history immediately.
   useEffect(() => {
     // Use the reload function to fetch data on mount
     reloadPrescriptions();
   }, []);
 
-  // Reload prescriptions from server and update state
+  // Reload prescriptions from server and update state so both tabs stay in sync from one call.
   async function reloadPrescriptions() {
     const header = getAuthHeader();
     if (!header) {
@@ -174,6 +177,7 @@ export function PrescriptionProvider({ children }) {
     }
   }
 
+  // Lookup helper to find a pending prescription by patient id for quick dispense actions.
   const getPendingByPid = (pid) => pendingPrescriptions.find((p) => p.pid === pid);
 
   const submitDispense = async (pid, billedAmount = 0) => {

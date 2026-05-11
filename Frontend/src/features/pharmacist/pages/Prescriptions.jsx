@@ -49,7 +49,7 @@ export default function Prescriptions() {
   }, [currentRows, currentPage]);
 
   return (
-    <div className="min-h-screen bg-[#FDFDFD] text-slate-900" style={{ fontFamily: "Poppins" }}>
+    <div className="min-h-screen bg-[#E6E8EB80] text-slate-900" style={{ fontFamily: "Poppins" }}>
       <div className="mx-auto max-w-5xl px-6 py-12">
 
         <header className="mb-10 flex flex-col items-center text-center">

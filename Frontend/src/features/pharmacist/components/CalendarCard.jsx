@@ -16,6 +16,7 @@ export default function CalendarCard() {
   const dow = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
   const weeks = useMemo(() => {
+    // Build fixed week rows so calendar layout stays stable month to month.
     const year = viewDate.getFullYear();
     const month = viewDate.getMonth();
     const firstDayIndex = new Date(year, month, 1).getDay();
@@ -54,11 +55,11 @@ export default function CalendarCard() {
             <Arrow size={16} className="text-slate-300" />
           </div>
 
-          <div className="flex items-center gap-3 text-[#53B4E4]">
+          <div className="flex items-center gap-3 text-[#0F2E6B]">
             <PharmacistButton
               variant="icon"
               size="iconSm"
-              className="hover:bg-[#E8F6FD]"
+              className="hover:bg-[#e6eeff]"
               onClick={handlePrevMonth}
             >
               <ChevronLeft size={18} />
@@ -66,7 +67,7 @@ export default function CalendarCard() {
             <PharmacistButton
               variant="icon"
               size="iconSm"
-              className="hover:bg-[#E8F6FD]"
+              className="hover:bg-[#e6eeff]"
               onClick={handleNextMonth}
             >
               <ChevronRight size={18} />
@@ -98,7 +99,7 @@ export default function CalendarCard() {
                       className={[
                         "flex h-9 w-9 items-center justify-center rounded-full font-semibold",
                         empty ? "opacity-0" : "text-slate-700 hover:bg-slate-100",
-                        active ? "bg-[#CFEFFF] text-[#53B4E4] hover:bg-[#CFEFFF]" : "",
+                        active ? "bg-[#e6eeff] text-[#0F2E6B] hover:bg-[#e6eeff]" : "",
                       ].join(" ")}
                     >
                       {d}

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from "react";
 import axios from "axios";
 
+// Centralized inventory context so medicine data and stock operations are shared reliably across pharmacist UI.
 const MedicineContext = createContext(null);
 
 const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_BASE_URL)
@@ -24,6 +25,7 @@ const isRetryableApiError = (error) => {
   return status === 404;
 };
 
+// Attempt multiple URL candidates to make API calls resilient across local and remote setups.
 const requestPharmacistApi = async (pathCandidates, requestFn) => {
   let lastError;
 
@@ -45,6 +47,7 @@ const requestPharmacistApi = async (pathCandidates, requestFn) => {
   throw lastError || new Error('Unable to connect to pharmacist inventory API');
 };
 
+// Attach session token when available so API calls act as the logged-in pharmacist.
 const getAuthHeaders = () => {
     try {
         const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
@@ -59,6 +62,7 @@ export function MedicineProvider({ children }) {
   const [groups, setGroups]       = useState([]);
 
 
+  // Fetch medicines and groups once so the provider offers a ready inventory snapshot to consumers.
   useEffect(() => {
     const fetchAll = async () => {
       try {
@@ -145,6 +149,7 @@ export function MedicineProvider({ children }) {
   );
 }
 
+// Hook consumer check to ensure components only use the context inside a provider.
 export function useMedicines() {
   const ctx = useContext(MedicineContext);
   if (!ctx) {

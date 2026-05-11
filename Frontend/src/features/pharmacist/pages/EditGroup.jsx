@@ -16,6 +16,7 @@ export default function EditGroup() {
     const [groupName, setGroupName] = useState(group?.groupName || "");
     const [description, setDescription] = useState(group?.description || "");
 
+    // Show a safe fallback while context data is still loading from API.
     if (!group) {
         return <div className="p-10 text-slate-500">Loading...</div>;
     }
@@ -63,7 +64,7 @@ export default function EditGroup() {
                     <input
                         value={groupName}
                         onChange={(e) => setGroupName(e.target.value)}
-                        className="mt-3 w-full rounded-md border border-slate-300 bg-slate-100 px-4 py-3 outline-none focus:border-[#53B4E4]"
+                        className="mt-3 w-full rounded-md border border-slate-300 bg-slate-100 px-4 py-3 outline-none focus:border-[#0F2E6B]"
                     />
                 </div>
 
@@ -76,7 +77,7 @@ export default function EditGroup() {
                         value={description}
                         onChange={(e) => setDescription(e.target.value)}
                         rows="6"
-                        className="mt-3 w-full rounded-md border border-slate-300 bg-slate-100 px-4 py-3 outline-none focus:border-[#53B4E4]"
+                        className="mt-3 w-full rounded-md border border-slate-300 bg-slate-100 px-4 py-3 outline-none focus:border-[#0F2E6B]"
                     />
                 </div>
 

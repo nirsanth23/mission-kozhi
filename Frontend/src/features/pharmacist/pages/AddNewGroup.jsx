@@ -13,6 +13,7 @@ export default function AddNewGroup() {
 const handleSubmit = async (e) => {
   e.preventDefault();
 
+  // Block empty submissions so the group list stays meaningful for medicine mapping.
   if (!groupName.trim()) {
     alert("Please fill required fields");
     return;
@@ -58,7 +59,7 @@ const handleSubmit = async (e) => {
           <input
             value={groupName}
             onChange={(e) => setGroupName(e.target.value)}
-            className="mt-3 w-full rounded-md border border-slate-300 bg-slate-100 px-4 py-3 outline-none focus:border-[#53B4E4]"
+            className="mt-3 w-full rounded-md border border-slate-300 bg-slate-100 px-4 py-3 outline-none focus:border-[#0F2E6B]"
           />
         </div>
 
@@ -71,7 +72,7 @@ const handleSubmit = async (e) => {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows="6"
-            className="mt-3 w-full rounded-md border border-slate-300 bg-slate-100 px-4 py-3 outline-none focus:border-[#53B4E4]"
+            className="mt-3 w-full rounded-md border border-slate-300 bg-slate-100 px-4 py-3 outline-none focus:border-[#0F2E6B]"
           />
         </div>
 

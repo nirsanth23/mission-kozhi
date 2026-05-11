@@ -50,7 +50,7 @@ export default function Medicines() {
         </div>
         <Link
           to="/medicines/new"
-          className="rounded-xl bg-[#53B4E4] px-5 py-3 text-sm font-semibold text-white shadow-card hover:opacity-90"
+          className="rounded-xl bg-[#0F2E6B] px-5 py-3 text-sm font-semibold text-white shadow-card hover:opacity-90"
         >
           + Add New Medicine
         </Link>
@@ -62,7 +62,7 @@ export default function Medicines() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search Medicine"
-            className="w-full rounded-lg border border-slate-300 bg-[#F1F5F9] px-4 py-3 pr-12 text-sm outline-none focus:border-[#53B4E4]"
+            className="w-full rounded-lg border border-slate-300 bg-[#F1F5F9] px-4 py-3 pr-12 text-sm outline-none focus:border-[#0F2E6B]"
           />
           <Search size={18} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-700" />
         </div>
@@ -137,6 +137,8 @@ export default function Medicines() {
                   className="text-[#DC2626] hover:opacity-80"
                 >
                   <Trash2 size={17} />
+                
+
                 </PharmacistButton>
               </div>
             </div>

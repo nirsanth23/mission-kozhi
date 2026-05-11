@@ -9,6 +9,7 @@ export default function useAudioBeep() {
       return audioContext;
     }
 
+    // Support older browsers so notification sound works more reliably on hospital devices.
     const Ctor = window.AudioContext || window.webkitAudioContext;
     if (!Ctor) {
       throw new Error("Web Audio API not supported");

@@ -62,9 +62,9 @@ export default function Notifications() {
 
       {/* Pending Prescription StatCard */}
       <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
-        <div className="rounded-2xl border border-sky-200 bg-sky-50 p-5 shadow-card">
-          <p className="text-sm font-semibold text-sky-700">Pending Prescriptions</p>
-          <p className="mt-2 text-3xl font-extrabold text-sky-900">{pendingPrescriptions.length}</p>
+        <div className="rounded-2xl border border-[#bfd1ff] bg-[#e6eeff] p-5 shadow-card">
+          <p className="text-sm font-semibold text-[#0F2E6B]">Pending Prescriptions</p>
+          <p className="mt-2 text-3xl font-extrabold text-[#0039aa]">{pendingPrescriptions.length}</p>
         </div>
 
         {/* Lowstock StatCard */}
@@ -110,31 +110,31 @@ export default function Notifications() {
                   ? "border-red-200 bg-red-50"
                   : isLowStock
                   ? "border-yellow-200 bg-yellow-50"
-                  : "border-sky-200 bg-sky-50";
+                  : "border-[#bfd1ff] bg-[#e6eeff]";
 
                 const iconClass = isExpired
                   ? "mt-0.5 shrink-0 text-red-600"
                   : isLowStock
                   ? "mt-0.5 shrink-0 text-yellow-700"
-                  : "mt-0.5 shrink-0 text-sky-700";
+                  : "mt-0.5 shrink-0 text-[#0F2E6B]";
 
                 const titleClass = isExpired
                   ? "text-red-800"
                   : isLowStock
                   ? "text-yellow-800"
-                  : "text-sky-800";
+                  : "text-[#0039aa]";
 
                 const messageClass = isExpired
                   ? "text-red-700"
                   : isLowStock
                   ? "text-yellow-700"
-                  : "text-sky-700";
+                  : "text-[#0F2E6B]";
 
                 const buttonClass = isExpired
                   ? "bg-white text-red-700 hover:bg-red-100"
                   : isLowStock
                   ? "bg-white text-yellow-700 hover:bg-yellow-100"
-                  : "bg-white text-sky-700 hover:bg-sky-100";
+                  : "bg-white text-[#0F2E6B] hover:bg-[#dbe7ff]";
 
                 return (
                   <div

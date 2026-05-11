@@ -3,6 +3,7 @@ import { Trash2, X } from "lucide-react";
 import PharmacistButton from "./PharmacistButton.jsx";
 
 export default function ConfirmDeleteModal({ open, title, message, onConfirm, onCancel }) {
+    // Avoid rendering hidden modal markup so page interactions remain unaffected.
     if (!open) return null;
 
     return (

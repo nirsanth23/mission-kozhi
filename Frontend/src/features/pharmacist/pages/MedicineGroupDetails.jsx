@@ -113,7 +113,7 @@ export default function MedicineGroupDetails() {
                         </PharmacistButton>
                         <Link
                             to="/medicines/new"
-                            className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#53B4E4] px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
+                            className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#0F2E6B] px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
                         >
                             + Add New Medicine
                         </Link>

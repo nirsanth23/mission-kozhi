@@ -150,7 +150,7 @@ export default function Settings() {
       <h1 className="text-[24px] font-bold text-gray-900 tracking-tight shrink-0">Settings</h1>
 
       {saveMessage && (
-        <div className="rounded-xl px-4 py-3 text-sm font-semibold bg-[#E8F6FD] text-[#1f6fa1] border border-[#b8ddf3]">
+        <div className="rounded-xl px-4 py-3 text-sm font-semibold bg-[#e6eeff] text-[#0F2E6B] border border-[#bfd1ff]">
           {saveMessage}
         </div>
       )}
@@ -166,7 +166,7 @@ export default function Settings() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex items-center gap-4 px-6 py-3.5 rounded-2xl font-bold text-[13px] transition-all ${
                   activeTab === tab.id
-                    ? "bg-[#53B4E4] text-white shadow-md"
+                    ? "bg-[#0F2E6B] text-white shadow-md"
                     : "bg-white text-gray-500 hover:bg-gray-50 border border-gray-100"
                 }`}
               >
@@ -279,7 +279,7 @@ export default function Settings() {
                 <button
                   onClick={handleSaveProfile}
                   disabled={isSaving}
-                  className="flex items-center gap-2 bg-[#53B4E4] hover:bg-[#4a9fd6] text-white px-6 py-3 rounded-xl font-bold text-[13px] transition-all"
+                  className="flex items-center gap-2 bg-[#0F2E6B] hover:bg-[#0048d9] text-white px-6 py-3 rounded-xl font-bold text-[13px] transition-all"
                 >
                   <Save size={18} />
                   {isSaving ? "Saving..." : "Save Changes"}
@@ -349,7 +349,7 @@ export default function Settings() {
                   {/* Security action: Keep the password update button close to the inputs to reduce mistakes. */}
                   <button
                     onClick={handleSaveSecurity}
-                    className="flex items-center gap-2 bg-[#53B4E4] hover:bg-[#4a9fd6] text-white px-6 py-3 rounded-xl font-bold text-[13px] transition-all"
+                    className="flex items-center gap-2 bg-[#0F2E6B] hover:bg-[#0048d9] text-white px-6 py-3 rounded-xl font-bold text-[13px] transition-all"
                   >
                     <Save size={18} />
                     Update Password
@@ -366,7 +366,7 @@ export default function Settings() {
                 <h3 className="text-[16px] font-bold text-gray-900">Push Notifications</h3>
 
                 <ToggleRow
-                  icon={<Monitor className="text-[#4DA3D4]" size={20} />}
+                  icon={<Monitor className="text-[#0F2E6B]" size={20} />}
                   title="Low Stock & Expiry Alerts"
                   description="Get alerts when stock is low or medicine has expired."
                   checked={preferences.notifStockAlerts}
@@ -378,7 +378,7 @@ export default function Settings() {
                 />
 
                 <ToggleRow
-                  icon={<Smartphone className="text-[#4DA3D4]" size={20} />}
+                  icon={<Smartphone className="text-[#0F2E6B]" size={20} />}
                   title="Prescription Queue Alerts"
                   description="Notify when new prescriptions arrive in the queue."
                   checked={preferences.notifPrescriptionQueue}
@@ -390,7 +390,7 @@ export default function Settings() {
                 />
 
                 <ToggleRow
-                  icon={<Bell className="text-[#4DA3D4]" size={20} />}
+                  icon={<Bell className="text-[#0F2E6B]" size={20} />}
                   title="Notification Sounds"
                   description="Play sounds for urgent pharmacist alerts."
                   checked={preferences.notifSound}
@@ -425,7 +425,7 @@ function ToggleRow({ icon, title, description, checked, onChange }) {
         type="checkbox"
         checked={checked}
         onChange={onChange}
-        className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#4DA3D4] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5"
+        className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#0F2E6B] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5"
       />
     </div>
   );

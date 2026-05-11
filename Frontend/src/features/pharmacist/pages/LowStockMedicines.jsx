@@ -13,6 +13,7 @@ export default function LowStockMedicines() {
     const [query, setQuery] = useState("");
     const [expand, setExpand] = useState(null);
 
+    // Keep low-stock focus on usable inventory by excluding expired batches from drill-down rows.
     const lowStockMedicines = useMemo(() => {
         return medicines
             .map((m) => ({
@@ -76,7 +77,7 @@ export default function LowStockMedicines() {
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         placeholder="Search by name, ID or group"
-                        className="w-full rounded-lg border border-slate-300 bg-[#F1F5F9] px-4 py-3 pr-12 text-sm outline-none focus:border-[#53B4E4]"
+                        className="w-full rounded-lg border border-slate-300 bg-[#F1F5F9] px-4 py-3 pr-12 text-sm outline-none focus:border-[#0F2E6B]"
                     />
                     <Search size={18} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-700" />
                 </div>

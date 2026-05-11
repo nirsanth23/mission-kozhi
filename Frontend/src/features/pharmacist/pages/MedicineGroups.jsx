@@ -70,7 +70,7 @@ export default function MedicineGroups() {
         </div>
         <Link
           to="/medicine-groups/new"
-          className="rounded-xl bg-[#53B4E4] px-6 py-3 text-sm font-semibold text-white shadow-card hover:opacity-90"
+          className="rounded-xl bg-[#0F2E6B] px-6 py-3 text-sm font-semibold text-white shadow-card hover:opacity-90"
         >
           + Add New Group
         </Link>
@@ -82,7 +82,7 @@ export default function MedicineGroups() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search Medicine Groups.."
-            className="w-full rounded-lg border border-slate-300 bg-[#F1F5F9] px-4 py-3 pr-12 text-sm outline-none focus:border-[#53B4E4]"
+            className="w-full rounded-lg border border-slate-300 bg-[#F1F5F9] px-4 py-3 pr-12 text-sm outline-none focus:border-[#0F2E6B]"
           />
           <Search size={18} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-700" />
         </div>

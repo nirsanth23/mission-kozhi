@@ -8,6 +8,7 @@ import {
   notifyPreferencesChanged,
 } from "../utils/notificationUtils";
 
+// Keep sensible defaults so settings still behave predictably before server data arrives.
 const DEFAULT_PREFERENCES = {
   notifStockAlerts: true,
   notifPrescriptionQueue: true,
@@ -16,6 +17,7 @@ const DEFAULT_PREFERENCES = {
   twoFactor: false,
 };
 
+// Keep the preference shape stable so UI code can rely on consistent values.
 function normalizePreferences(data = {}, fallback = DEFAULT_PREFERENCES) {
   return {
     notifStockAlerts: data.notifStockAlerts ?? fallback.notifStockAlerts,
@@ -28,13 +30,16 @@ function normalizePreferences(data = {}, fallback = DEFAULT_PREFERENCES) {
 }
 
 export default function usePharmacistPreferences(initialPreferences = {}) {
+  // Merge per-screen overrides with global defaults so each page can tune startup values safely.
   const defaults = useMemo(
     () => ({ ...DEFAULT_PREFERENCES, ...initialPreferences }),
     [initialPreferences]
   );
 
+  // Hold the active settings snapshot used by toggles and save handlers.
   const [preferences, setPreferences] = useState(defaults);
 
+  // Pull latest preferences from backend so manual refresh and first load stay aligned.
   const refreshPreferences = useCallback(async () => {
     const data = await getPharmacistProfileSettings();
     if (!data) return null;
@@ -44,6 +49,7 @@ export default function usePharmacistPreferences(initialPreferences = {}) {
     return normalized;
   }, [defaults]);
 
+  // Save merged values to backend so partial updates do not reset other preferences.
   const savePreferences = useCallback(
     async (nextValues = {}) => {
       const payload = normalizePreferences(
@@ -54,6 +60,7 @@ export default function usePharmacistPreferences(initialPreferences = {}) {
       const updated = await updatePharmacistPreferences(payload);
       const normalized = normalizePreferences(updated || payload, defaults);
       setPreferences(normalized);
+      // Notify sibling views so open pharmacist tabs refresh without a full reload.
       notifyPreferencesChanged();
       return normalized;
     },
@@ -63,6 +70,7 @@ export default function usePharmacistPreferences(initialPreferences = {}) {
   useEffect(() => {
     let mounted = true;
 
+    // Load once on mount so toggles reflect persisted server preferences immediately.
     const load = async () => {
       try {
         const normalized = await refreshPreferences();
@@ -74,6 +82,7 @@ export default function usePharmacistPreferences(initialPreferences = {}) {
 
     load();
 
+    // Listen for cross-view sync events so settings stay consistent across screens.
     const syncPreferences = () => {
       refreshPreferences().catch((error) => {
         console.warn("Failed to sync pharmacist notification preferences", error);
