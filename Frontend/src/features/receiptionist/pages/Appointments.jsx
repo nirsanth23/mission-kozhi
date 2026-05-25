@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect } from "react";
+import { getAuthHeaders } from "../services/receptionistService";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
   Search,
@@ -51,7 +52,9 @@ export default function Appointments() {
   useEffect(() => {
     const fetchAppointments = async () => {
       try {
-        const res = await fetch("/api/appointments/all");
+        const res = await fetch("/api/appointments/all", {
+          headers: getAuthHeaders()
+        });
         if (!res.ok) return;
         const data = await res.json();
         
@@ -79,7 +82,9 @@ export default function Appointments() {
 
     const fetchDoctors = async () => {
       try {
-        const res = await fetch("/api/doctors");
+        const res = await fetch("/api/doctors", {
+          headers: getAuthHeaders()
+        });
         if (res.ok) {
           const data = await res.json();
           setAllDoctors(data);
@@ -225,7 +230,10 @@ export default function Appointments() {
     try {
       const res = await fetch(`/api/appointments/${editingRow.uid}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          ...getAuthHeaders(),
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify(payload)
       });
 
@@ -253,7 +261,10 @@ export default function Appointments() {
           const normalizedId = normalizePatientId(editingRow.id);
           await fetch(`/api/generalfee/status/${normalizedId}/${editForm.date}`, {
             method: "PATCH",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              ...getAuthHeaders(),
+              "Content-Type": "application/json",
+            },
             body: JSON.stringify(newStatus),
           });
         } catch (e) {
@@ -284,6 +295,7 @@ export default function Appointments() {
         const res = await fetch(`/api/appointments/${row.uid}/arrived`, {
           method: "PATCH",
           headers: {
+            ...getAuthHeaders(),
             "Content-Type": "application/json",
           },
           body: JSON.stringify(newArrivedStatus),
@@ -321,7 +333,10 @@ export default function Appointments() {
       const normalizedPatientId = normalizePatientId(row.id);
       await fetch(`/api/generalfee/status/${normalizedPatientId}/${row.date}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          ...getAuthHeaders(),
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify(statusPayload),
       });
     } catch (err) {
@@ -355,6 +370,7 @@ export default function Appointments() {
         try {
           const res = await fetch(`/api/appointments/${row.uid}`, {
             method: "DELETE",
+            headers: getAuthHeaders()
           });
           
           if (res.ok) {
@@ -363,6 +379,7 @@ export default function Appointments() {
               const normalizedId = normalizePatientId(row.id);
               await fetch(`/api/generalfee/by-patient/${normalizedId}/${row.date}`, {
                 method: "DELETE",
+                headers: getAuthHeaders()
               });
             } catch (e) {
               console.error("Failed to delete general fee:", e);

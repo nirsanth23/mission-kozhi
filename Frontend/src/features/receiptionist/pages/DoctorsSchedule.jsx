@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { getAuthHeaders } from "../services/receptionistService";
 import { X, Phone, Mail, User, GraduationCap, FileText, ClipboardList } from "lucide-react";
 
 const API_HOST = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
@@ -215,7 +216,9 @@ export default function DoctorsSchedule() {
   useEffect(() => {
     const fetchAllDoctors = async () => {
       try {
-        const response = await fetch(`${API_HOST}/api/doctors`);
+        const response = await fetch(`${API_HOST}/api/doctors`, {
+          headers: getAuthHeaders()
+        });
         if (response.ok) {
           const data = await response.json();
           const detailMap = {};
@@ -234,7 +237,9 @@ export default function DoctorsSchedule() {
   useEffect(() => {
     const fetchDepartments = async () => {
       try {
-        const response = await fetch(`${API_HOST}/api/doctors/specializations`);
+        const response = await fetch(`${API_HOST}/api/doctors/specializations`, {
+          headers: getAuthHeaders()
+        });
         if (response.ok) {
           const data = await response.json();
           // Prepend "ALL DEPARTMENTS" to the list from backend
@@ -251,7 +256,9 @@ export default function DoctorsSchedule() {
   useEffect(() => {
     const fetchAppointments = async () => {
       try {
-        const response = await fetch(`${API_HOST}/api/appointments/all`);
+        const response = await fetch(`${API_HOST}/api/appointments/all`, {
+          headers: getAuthHeaders()
+        });
         if (response.ok) {
           const data = await response.json();
           setAllAppointments(data);
@@ -275,7 +282,9 @@ export default function DoctorsSchedule() {
     const fetchSchedules = async () => {
       setIsLoading(true);
       try {
-        const response = await fetch(ALL_CONFIGS_API_URL);
+        const response = await fetch(ALL_CONFIGS_API_URL, {
+          headers: getAuthHeaders()
+        });
         if (response.ok) {
           const data = await response.json();
           setGenericConfigs(data);
@@ -300,7 +309,9 @@ export default function DoctorsSchedule() {
         const overridesPromises = genericConfigs.map(doc => {
           const encodedDoctor = encodeURIComponent(doc.doctorName);
           const encodedSpecialization = encodeURIComponent(doc.specialization);
-          return fetch(`${API_HOST}/api/admin/doctor-duty-fee/overrides?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}&startDate=${startDateStr}&endDate=${endDateStr}`)
+          return fetch(`${API_HOST}/api/admin/doctor-duty-fee/overrides?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}&startDate=${startDateStr}&endDate=${endDateStr}`, {
+            headers: getAuthHeaders()
+          })
             .then(r => r.ok ? r.json() : [])
             .then(overridesArr => ({ docId: doc.id, overrides: overridesArr }))
             .catch(() => ({ docId: doc.id, overrides: [] }));
@@ -682,7 +693,9 @@ export default function DoctorsSchedule() {
                             if (entityId) {
                               setIsLoading(true); // Reusing isLoading or use a new local state if needed
                               try {
-                                const response = await fetch(`${API_HOST}/api/doctors/${entityId}`);
+                                const response = await fetch(`${API_HOST}/api/doctors/${entityId}`, {
+                                  headers: getAuthHeaders()
+                                });
                                 if (response.ok) {
                                   const details = await response.json();
                                   setSelectedDoctor(details);

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { getAuthHeaders } from "../services/receptionistService";
 import { useNavigate, useLocation } from "react-router-dom";
 import { ChevronDown, Calendar, Clock } from "lucide-react";
 
@@ -77,7 +78,9 @@ export default function NewAppointment() {
   React.useEffect(() => {
     const fetchDoctors = async () => {
       try {
-        const response = await fetch("/api/doctors");
+        const response = await fetch("/api/doctors", {
+          headers: getAuthHeaders()
+        });
         if (response.ok) {
           const data = await response.json();
           setDoctors(data);
@@ -125,8 +128,8 @@ export default function NewAppointment() {
           const encodedSpecialization = encodeURIComponent(selectedDoctorObj.specialization || "General");
           
           const [configRes, overrideRes] = await Promise.all([
-             fetch(`/api/admin/doctor-duty-fee/config?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}`),
-             fetch(`/api/admin/doctor-duty-fee/overrides?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}&startDate=${form.appointmentDate}&endDate=${form.appointmentDate}`)
+             fetch(`/api/admin/doctor-duty-fee/config?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}`, { headers: getAuthHeaders() }),
+             fetch(`/api/admin/doctor-duty-fee/overrides?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}&startDate=${form.appointmentDate}&endDate=${form.appointmentDate}`, { headers: getAuthHeaders() })
           ]);
 
           if (configRes.ok && overrideRes.ok) {
@@ -179,7 +182,8 @@ export default function NewAppointment() {
         try {
           // Fetch next appointment number
           const noRes = await fetch(
-            `/api/appointments/next-no?doctorId=${selectedDoctorObj.id}&date=${form.appointmentDate}&time=${form.appointmentTime}`
+            `/api/appointments/next-no?doctorId=${selectedDoctorObj.id}&date=${form.appointmentDate}&time=${form.appointmentTime}`,
+            { headers: getAuthHeaders() }
           );
           if (noRes.ok) {
             const nextNo = await noRes.json();
@@ -188,7 +192,8 @@ export default function NewAppointment() {
 
           // Fetch remaining slots
           const slotsRes = await fetch(
-            `/api/appointments/remaining-slots?doctorId=${selectedDoctorObj.id}&doctorName=${encodeURIComponent(form.doctorName)}&date=${form.appointmentDate}&time=${form.appointmentTime}`
+            `/api/appointments/remaining-slots?doctorId=${selectedDoctorObj.id}&doctorName=${encodeURIComponent(form.doctorName)}&date=${form.appointmentDate}&time=${form.appointmentTime}`,
+            { headers: getAuthHeaders() }
           );
           if (slotsRes.ok) {
             const remaining = await slotsRes.json();
@@ -232,7 +237,9 @@ export default function NewAppointment() {
     }
     setPatientError("");
     try {
-      const response = await fetch(`/api/patients/${form.patientId}`);
+      const response = await fetch(`/api/patients/${form.patientId}`, {
+        headers: getAuthHeaders()
+      });
       if (response.ok) {
         const patientData = await response.json();
         setForm((prev) => ({ ...prev, patientName: patientData.name }));
@@ -295,7 +302,10 @@ export default function NewAppointment() {
     try {
       const response = await fetch("/api/appointments/create", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          ...getAuthHeaders(),
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({
           appointmentNo: Number(form.appointmentNo),
           appointmentDate: form.appointmentDate,
@@ -322,7 +332,7 @@ export default function NewAppointment() {
       // Try to fetch doctor's consultation fee from config
       let doctorFee = 2000; // Default if not set
       try {
-        const feeRes = await fetch(`/api/admin/doctor-duty-fee/config?doctorName=${encodeURIComponent(selectedDoctor.name)}&specialization=${encodeURIComponent(specialization)}`);
+        const feeRes = await fetch(`/api/admin/doctor-duty-fee/config?doctorName=${encodeURIComponent(selectedDoctor.name)}&specialization=${encodeURIComponent(specialization)}`, { headers: getAuthHeaders() });
         if (feeRes.ok) {
           const feeData = await feeRes.json();
           doctorFee = feeData.consultationFee || 2000;
@@ -334,7 +344,9 @@ export default function NewAppointment() {
       // Try to fetch Hospital Fee from Service & Lab Pricing (Other Services tab)
       let hospitalFee = 500; // Default fallback
       try {
-        const pricingRes = await fetch("/api/admin/service-other-pricing");
+        const pricingRes = await fetch("/api/admin/service-other-pricing", {
+          headers: getAuthHeaders()
+        });
         if (pricingRes.ok) {
           const pricingData = await pricingRes.json();
           
@@ -364,7 +376,9 @@ export default function NewAppointment() {
 
       let nextNumber = 100;
       try {
-        const feesResponse = await fetch("/api/generalfee");
+        const feesResponse = await fetch("/api/generalfee", {
+          headers: getAuthHeaders()
+        });
         if (feesResponse.ok) {
           const feesData = await feesResponse.json();
           nextNumber = feesData.length + 1;
@@ -393,7 +407,10 @@ export default function NewAppointment() {
       try {
         await fetch("/api/generalfee", {
            method: "POST",
-           headers: { "Content-Type": "application/json" },
+           headers: {
+             ...getAuthHeaders(),
+             "Content-Type": "application/json",
+           },
            body: JSON.stringify(feeRow),
         });
       } catch (err) {

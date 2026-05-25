@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { getAuthHeaders } from "../../services/receptionistService";
 import axios from "axios";
 import {
   Search,
@@ -34,9 +35,7 @@ export default function LabExtraServices() {
     setIsLoading(true);
     try {
       const response = await axios.get(`${import.meta.env.VITE_API_BASE_URL || ''}/api/receptionist/payments/lab-services/outpatients`, {
-        headers: {
-          'Authorization': `Bearer ${JSON.parse(localStorage.getItem('hms_session') || '{}').token}`
-        }
+        headers: getAuthHeaders()
       });
       const data = response.data;
       
@@ -149,9 +148,7 @@ export default function LabExtraServices() {
         amount: Number(editForm.totalAmount) || 0,
         status: editForm.status
       }, {
-        headers: {
-          'Authorization': `Bearer ${JSON.parse(localStorage.getItem('hms_session') || '{}').token}`
-        }
+        headers: getAuthHeaders()
       });
 
       await fetchData();

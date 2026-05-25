@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { getAuthHeaders } from "../../services/receptionistService";
 import {
   Search,
   Filter,
@@ -54,7 +55,9 @@ export default function GeneralFee() {
   // Fetch all general fee records from the database.
   const fetchFees = async () => {
     try {
-      const response = await fetch("/api/generalfee");
+      const response = await fetch("/api/generalfee", {
+        headers: getAuthHeaders()
+      });
       if (response.ok) {
         const data = await response.json();
         // Display newly added rows at the top
@@ -171,7 +174,10 @@ export default function GeneralFee() {
     try {
       const response = await fetch(`/api/generalfee/${editingRow.id}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          ...getAuthHeaders(),
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify(updatedRow),
       });
 
@@ -197,6 +203,7 @@ export default function GeneralFee() {
     try {
       const response = await fetch(`/api/generalfee/${row.invoiceId}`, {
         method: "DELETE",
+        headers: getAuthHeaders()
       });
 
       if (response.ok) {
