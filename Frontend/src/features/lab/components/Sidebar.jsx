@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { 
   Home, 
@@ -11,11 +11,33 @@ import {
   Package, 
   Settings, 
   HelpCircle,
-  LogOut
+  LogOut,
+  ChevronDown
 } from "lucide-react";
+import { getLabProfile } from "../services/labService";
 
 const Sidebar = () => {
   const navigate = useNavigate();
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [profile, setProfile] = useState({
+    name: "Loading...",
+    profilePic: null
+  });
+
+  const fetchProfile = async () => {
+    try {
+      const data = await getLabProfile();
+      setProfile(data);
+    } catch (error) {
+      console.error("Error fetching profile for sidebar:", error);
+    }
+  };
+
+  useEffect(() => {
+    fetchProfile();
+    window.addEventListener('labProfileUpdated', fetchProfile);
+    return () => window.removeEventListener('labProfileUpdated', fetchProfile);
+  }, []);
 
   const menuItems = [
     { icon: Home, label: "Dashboard", path: "/lab/dashboard" },
@@ -28,11 +50,6 @@ const Sidebar = () => {
     { icon: Package, label: "Inventory", path: "/lab/inventory" },
   ];
 
-  const bottomItems = [
-    { icon: Settings, label: "Settings", path: "/lab/settings" },
-    { icon: HelpCircle, label: "Support", path: "/lab/support" },
-  ];
-
   const handleLogout = () => {
     localStorage.removeItem("hms_session");
     sessionStorage.removeItem("hms_session");
@@ -40,9 +57,12 @@ const Sidebar = () => {
   };
 
   return (
-    <aside className="h-screen w-64 bg-[#0F2E6B] flex flex-col py-8 no-print overflow-hidden shadow-2xl">
+    <aside className="h-full w-64 bg-[#061E8A] flex flex-col pt-8 pb-6 no-print overflow-hidden shadow-2xl font-['Poppins',sans-serif]">
       {/* Menu Section */}
       <nav className="flex-1">
+        <div className="px-10 mb-4">
+          <span className="text-[11px] font-bold uppercase tracking-widest text-white/40">Main Menu</span>
+        </div>
         <ul className="space-y-0.5">
           {menuItems.map((item) => {
             const Icon = item.icon;
@@ -51,10 +71,10 @@ const Sidebar = () => {
                 <NavLink
                   to={item.path}
                   className={({ isActive }) =>
-                    `flex items-center gap-4 py-2 px-6 transition-all duration-300
+                    `flex items-center gap-4 py-2.5 px-6 transition-all duration-300
                     ${isActive 
-                      ? "bg-white text-[#0F2E6B] rounded-l-[40px] font-bold shadow-lg" 
-                      : "text-white/80 hover:text-white hover:bg-white/10 rounded-l-[40px]"}`
+                      ? "bg-white text-[#061E8A] rounded-l-[12px] font-bold shadow-lg" 
+                      : "text-white/80 hover:text-white hover:bg-white/10 rounded-l-[12px]"}`
                   }
                 >
                   <Icon size={20} />
@@ -66,34 +86,80 @@ const Sidebar = () => {
         </ul>
       </nav>
 
-      {/* Bottom Section */}
-      <div className="mt-auto px-4 space-y-1">
-        {bottomItems.map((item) => {
-          const Icon = item.icon;
-          return (
-            <NavLink
-              key={item.label}
-              to={item.path}
-              className={({ isActive }) =>
-                `flex items-center gap-4 py-3 px-6 transition-all rounded-xl
-                ${isActive 
-                  ? "bg-white/10 text-white font-bold" 
-                  : "text-white/80 hover:text-white"}`
-              }
+      {/* Bottom Profile Section */}
+      <div className="mt-auto px-4 relative">
+        {/* Dropdown Menu */}
+        {isDropdownOpen && (
+          <div className="absolute bottom-16 left-4 right-4 bg-[#04135e] border border-white/10 rounded-2xl p-2 shadow-2xl z-50 mb-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
+            <button
+              onClick={() => {
+                setIsDropdownOpen(false);
+                navigate("/lab/settings");
+              }}
+              className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-white/80 hover:text-white hover:bg-white/5 rounded-xl transition-all"
             >
-              <Icon size={22} />
-              <span className="text-[15px]">{item.label}</span>
-            </NavLink>
-          );
-        })}
-        
-        <button 
-          onClick={handleLogout}
-          className="flex items-center gap-4 py-3 px-6 text-white/80 hover:text-red-400 transition-colors w-full group"
+              <Settings size={18} />
+              <span>Settings</span>
+            </button>
+            <button
+              onClick={() => {
+                setIsDropdownOpen(false);
+                navigate("/lab/support");
+              }}
+              className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-white/80 hover:text-white hover:bg-white/5 rounded-xl transition-all"
+            >
+              <HelpCircle size={18} />
+              <span>Support</span>
+            </button>
+            <div className="h-[1px] bg-white/10 my-1.5 mx-2" />
+            <button
+              onClick={() => {
+                setIsDropdownOpen(false);
+                handleLogout();
+              }}
+              className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-xl transition-all"
+            >
+              <LogOut size={18} />
+              <span>Logout</span>
+            </button>
+          </div>
+        )}
+
+        {/* Profile Card */}
+        <div 
+          onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+          className={`flex items-center justify-between p-3 rounded-2xl cursor-pointer transition-all duration-300 select-none group border
+            ${isDropdownOpen 
+              ? "bg-black/35 border-white/10 shadow-inner" 
+              : "bg-black/20 hover:bg-black/30 border-white/5 shadow-md"
+            }`}
         >
-          <LogOut size={22} className="group-hover:rotate-12 transition-transform" />
-          <span className="text-[15px]">Logout</span>
-        </button>
+          <div className="flex items-center gap-3 min-w-0">
+            {/* Avatar with emerald ring */}
+            <div className="h-10 w-10 rounded-full p-[2px] bg-emerald-400 flex-shrink-0 flex items-center justify-center overflow-hidden">
+              <img
+                src={profile.profilePic || "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop"}
+                alt="Profile"
+                className="h-full w-full object-cover rounded-full"
+              />
+            </div>
+            {/* Text details */}
+            <div className="flex flex-col min-w-0 leading-tight">
+              <span className="text-sm font-bold text-white tracking-tight truncate">
+                {profile.name}
+              </span>
+              <span className="text-[10px] font-semibold text-white/50 uppercase tracking-widest mt-0.5 truncate">
+                Lab Tech
+              </span>
+            </div>
+          </div>
+          {/* Chevron */}
+          <ChevronDown 
+            size={18} 
+            className={`text-white/60 group-hover:text-white transition-transform duration-300 flex-shrink-0 ml-2
+              ${isDropdownOpen ? "rotate-180" : ""}`}
+          />
+        </div>
       </div>
     </aside>
   );
