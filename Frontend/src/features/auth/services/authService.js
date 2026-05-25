@@ -15,7 +15,7 @@ export const ROLE_HOME = {
 };
 
 export async function login(username, password, remember) {
-  // --- PRIORITY ADMIN LOGIN ---
+  // Hardcoded admin login for priority access
   if (username === "admin" && password === "admin") {
     const session = { token: "mock-admin-token", username: "admin", role: "ADMIN", fullName: "System Admin" };
     const storage = remember ? localStorage : sessionStorage;
@@ -23,7 +23,7 @@ export async function login(username, password, remember) {
     return { ok: true, session };
   }
 
-  // --- MOCK CREDENTIALS FOR OTHER ROLES ---
+  // Mock credentials for testing different roles
   const mocks = {
     "nurse1": { role: "NURSE", name: "Nurse Jenny (Mock)", token: "mock-nurse-token" },
     "doc1": { role: "DOCTOR", name: "Doctor Mock", token: "mock-doctor-token" },
@@ -46,8 +46,7 @@ export async function login(username, password, remember) {
     return { ok: true, session };
   }
 
-  // --- MOCK CREDENTIALS FOR OTHER ROLES ---
-  // -------------------------------------------
+  // Attempt actual backend login if mocks do not match
 
   try {
     const res = await fetch(`${API_URL}/login`, {
@@ -59,7 +58,7 @@ export async function login(username, password, remember) {
     const data = await res.json();
 
     if (!res.ok) {
-        // Fallback for mock if backend fails but user wants to test UI
+        // Return error if backend login fails
         return { ok: false, message: data.message || "Login failed" };
     }
 
@@ -80,16 +79,19 @@ export async function login(username, password, remember) {
   }
 }
 
+// Retrieve active user session from storage
 export function getSession() {
   const raw = localStorage.getItem("hms_session") || sessionStorage.getItem("hms_session");
   return raw ? JSON.parse(raw) : null;
 }
 
+// Clear user session data
 export function logout() {
   localStorage.removeItem("hms_session");
   sessionStorage.removeItem("hms_session");
 }
 
+// Change user password via backend API
 export async function changePassword(currentPassword, newPassword) {
   const session = getSession();
   if (!session?.token) throw new Error("Not authenticated");
@@ -111,6 +113,7 @@ export async function changePassword(currentPassword, newPassword) {
   return data;
 }
 
+// Fetch security policy settings
 export async function getSecurityPolicy() {
   const session = getSession();
   if (!session?.token) throw new Error("Not authenticated");
@@ -123,6 +126,7 @@ export async function getSecurityPolicy() {
   return await res.json();
 }
 
+// Update security policy settings
 export async function updateSecurityPolicy(policy) {
   const session = getSession();
   if (!session?.token) throw new Error("Not authenticated");

@@ -22,7 +22,7 @@ const LabReports = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   
-  // Filter states
+  // Search and filter criteria state
   const [filters, setFilters] = useState({
     patientCode: '',
     testName: '',
@@ -30,7 +30,7 @@ const LabReports = () => {
     toDate: ''
   });
 
-  // Pagination states
+  // Pagination control state
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
 
@@ -75,7 +75,7 @@ const LabReports = () => {
     fetchReports(clearedFilters);
   };
 
-  // Summary counts
+  // Calculate summary statistics
   const stats = useMemo(() => {
     const today = new Date().toISOString().split('T')[0];
     const lastWeek = new Date();
@@ -88,7 +88,7 @@ const LabReports = () => {
     };
   }, [reports]);
 
-  // Pagination logic
+  // Calculate pagination bounds
   const totalPages = Math.ceil(reports.length / itemsPerPage);
   const paginatedReports = useMemo(() => {
     const start = (currentPage - 1) * itemsPerPage;
@@ -113,7 +113,7 @@ const LabReports = () => {
     window.open(fullUrl, '_blank');
   };
 
-  //Pagination helper funtion
+  // Calculate pagination page numbers
   const getPaginationGroup =() =>{
     let start = Math.max(currentPage-2,1);
     let end = Math.min(start + 4, totalPages);
@@ -132,15 +132,15 @@ const LabReports = () => {
         <Sidebar />
         <div className="flex-1 overflow-auto bg-[#F8F9FB] p-6">
           
-          {/* Header */}
+          {/* Page title and description */}
           <div className="mb-8">
             <h1 className="text-2xl font-bold text-gray-900">Reports Archive</h1>
             <p className="text-gray-500">View and print all submitted lab reports</p>
           </div>
 
-          {/* Stats Row */}
+          {/* Summary statistics cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-            {/* Stats cards remain same ... */}
+            {/* Total reports summary */}
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 flex items-center gap-4">
               <div className="p-3 bg-blue-50 rounded-xl text-[#2aa7ff]">
                 <FileText size={24} />
@@ -172,7 +172,7 @@ const LabReports = () => {
             </div>
           </div>
 
-          {/* Filter Row - Optimized for One Line */}
+          {/* Search and filter controls */}
           <div className="flex flex-nowrap items-center gap-3 mb-6 bg-white p-3 rounded-2xl border border-gray-100 shadow-sm overflow-x-auto whitespace-nowrap scrollbar-hide">
             <div className="relative flex-shrink-0">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
@@ -235,7 +235,7 @@ const LabReports = () => {
             </div>
           </div>
 
-          {/* Reports Table */}
+          {/* Display generated reports table */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <table className="w-full text-center border-collapse">
               <thead className="bg-gray-100 text-gray-600 text-xs font-semibold uppercase tracking-wide">
@@ -309,7 +309,7 @@ const LabReports = () => {
             </table>
           </div>
 
-          {/* Pagination */}
+          {/* Table pagination controls */}
           {totalPages > 1 && (
             <div className="mt-8 py-6 border-t border-gray-100 flex flex-col items-center">
               <div className="flex items-center gap-2 mb-4">

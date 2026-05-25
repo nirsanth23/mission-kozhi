@@ -49,7 +49,7 @@ public class LabInventoryPdfService {
         Document document = new Document(pdf, PageSize.A4);
         document.setMargins(36, 36, 36, 36);
 
-        // --- 1. PREMIUM HEADER WITH LOGO ---
+        // Premium header
         Table headerTable = new Table(UnitValue.createPercentArray(new float[]{10, 60, 30})).useAllAvailableWidth();
         
         // Logo
@@ -66,7 +66,7 @@ public class LabInventoryPdfService {
             headerTable.addCell(new Cell().setBorder(Border.NO_BORDER));
         }
 
-        // Lab Details
+        // Lab details
         Cell labDetails = new Cell().setBorder(Border.NO_BORDER);
         labDetails.add(new Paragraph("FAITE-TECH LABORATORY")
                 .setFontSize(22).setBold().setFontColor(BRAND_BLUE).setMarginBottom(0));
@@ -76,7 +76,7 @@ public class LabInventoryPdfService {
                 .setFontSize(9).setFontColor(ColorConstants.GRAY));
         headerTable.addCell(labDetails);
 
-        // Contact Info
+        // Contact info
         Cell contactInfo = new Cell().setBorder(Border.NO_BORDER).setTextAlignment(TextAlignment.RIGHT);
         contactInfo.add(new Paragraph("Phone: MOBILE_NUMBER").setFontSize(10));
         contactInfo.add(new Paragraph("Email: EMAIL_ADDRESS").setFontSize(10));
@@ -84,11 +84,11 @@ public class LabInventoryPdfService {
         
         document.add(headerTable);
 
-        // Blue Divider Bar
+        // Blue divider
         Table blueBar = new Table(1).useAllAvailableWidth().setHeight(3f).setBackgroundColor(BRAND_BLUE).setMarginTop(5).setMarginBottom(10);
         document.add(blueBar);
 
-        // --- 2. REPORT TITLE BAR (BLACK) ---
+        // Report title bar
         Paragraph reportTitle = new Paragraph(data.getReportType().replace("_", " ") + " REPORT")
                 .setBackgroundColor(ColorConstants.BLACK)
                 .setFontColor(ColorConstants.WHITE)
@@ -99,7 +99,7 @@ public class LabInventoryPdfService {
                 .setMarginBottom(5);
         document.add(reportTitle);
 
-        // Date Range
+        // Date range
         String period = "";
         if (data.getFromDate() != null && data.getToDate() != null) {
             period = "Period: " + data.getFromDate() + " to " + data.getToDate();
@@ -111,7 +111,7 @@ public class LabInventoryPdfService {
                 .setTextAlignment(TextAlignment.CENTER)
                 .setMarginBottom(15));
 
-        // --- 3. TABLES (BLACK & WHITE) ---
+        // Tables
         if ("CONSUMPTION".equalsIgnoreCase(data.getReportType())) {
             addConsumptionTable(document, data.getConsumptionItems());
         } else if ("LOW_STOCK".equalsIgnoreCase(data.getReportType())) {
@@ -120,7 +120,7 @@ public class LabInventoryPdfService {
             addInventoryTable(document, data.getExpiryItems(), "Expiring Items");
         }
 
-        // --- 4. FOOTER ---
+        // Footer
         addFooter(document, data.getTechnicianName());
 
         document.close();
@@ -136,7 +136,7 @@ public class LabInventoryPdfService {
         Table table = new Table(UnitValue.createPercentArray(new float[]{30, 10, 15, 15, 15, 15})).useAllAvailableWidth();
         table.setFontSize(9);
 
-        // Headers
+        // Table headers
         String[] headers = {"Item Name", "Unit", "Opening", "Added", "Consumed", "Closing"};
         for (String h : headers) {
             table.addHeaderCell(new Cell().add(new Paragraph(h).setBold()).setBackgroundColor(ColorConstants.LIGHT_GRAY));
@@ -165,7 +165,7 @@ public class LabInventoryPdfService {
         Table table = new Table(UnitValue.createPercentArray(new float[]{40, 20, 20, 20})).useAllAvailableWidth();
         table.setFontSize(9);
 
-        // Headers
+        // Table headers
         String[] headers = {"Item Name", "Current Stock", "Batch Number", "Expiry Date"};
         for (String h : headers) {
             table.addHeaderCell(new Cell().add(new Paragraph(h).setBold()).setBackgroundColor(ColorConstants.LIGHT_GRAY));
@@ -188,12 +188,12 @@ public class LabInventoryPdfService {
         float width = PageSize.A4.getWidth() - (2 * margin);
         float bottomY = 20;
 
-        // Line Divider
+        // Line divider
         LineSeparator line = new LineSeparator(new SolidLine(1));
         line.setFixedPosition(margin, bottomY + 35, width);
         document.add(line);
 
-        // Footer Info
+        // Footer info
         Table footerTable = new Table(UnitValue.createPercentArray(new float[]{1, 1})).useAllAvailableWidth();
         footerTable.setFontSize(9).setFontColor(ColorConstants.DARK_GRAY);
         

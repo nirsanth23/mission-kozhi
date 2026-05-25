@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMedicines } from "../context/MedicineContext.jsx";
-import {
-    Search, Eye, ChevronDown, ChevronLeft, ChevronRight, AlertTriangle,
-} from "lucide-react";
+import { Search, Eye, ChevronDown, AlertTriangle } from "lucide-react";
 import PharmacistButton from "../components/PharmacistButton.jsx";
+import usePagination from "../hooks/usePagination.js";
+import PaginationControls from "../components/PaginationControls.jsx";
 
 export default function ExpiredMedicines() {
     const { medicines } = useMedicines();
@@ -31,6 +31,8 @@ export default function ExpiredMedicines() {
                 (m.group ?? "").toLowerCase().includes(q)
         );
     }, [expiredMedicines, query]);
+
+    const { currentPage, setCurrentPage, itemsPerPage, totalPages, paginatedItems: paginatedRows } = usePagination(rows, 1, 10);
 
     const columns = [
         { key: "name", label: "Medicine Name", width: "2fr" },
@@ -102,7 +104,7 @@ export default function ExpiredMedicines() {
                         </div>
                     )}
 
-                    {rows.map((m) => (
+                    {paginatedRows.map((m) => (
                         <React.Fragment key={m.id}>
                             <div
                                 className="grid items-center py-5 text-sm text-slate-700 border-t border-slate-100"
@@ -183,23 +185,12 @@ export default function ExpiredMedicines() {
                 </div>
             </div>
 
-            <div className="mt-6 flex items-center justify-between">
-                <p className="text-sm text-slate-700">
-                    Showing {rows.length} of {expiredMedicines.length} results
-                </p>
-                <div className="flex items-center gap-3">
-                    <PharmacistButton variant="iconSolid" size="squareMd">
-                        <ChevronLeft size={18} />
-                    </PharmacistButton>
-                    <div className="flex items-center gap-2 rounded-lg bg-white shadow-card px-4 py-2">
-                        <span className="text-sm font-semibold text-slate-700">Page 01</span>
-                        <ChevronDown size={16} className="text-slate-600" />
-                    </div>
-                    <PharmacistButton variant="iconSolid" size="squareMd">
-                        <ChevronRight size={18} />
-                    </PharmacistButton>
-                </div>
-            </div>
+            <PaginationControls
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPrev={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                onNext={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+            />
         </div>
     );
 }

@@ -20,6 +20,12 @@ export default defineConfig(({ mode }) => {
           secure: false,
           ws: true,
         },
+        '/uploads': {
+          target: apiTarget,
+          changeOrigin: true,
+          rewrite: (path) => path,
+          secure: false,
+        },
       },
     },
   }

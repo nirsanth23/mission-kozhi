@@ -11,47 +11,72 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
-import org.springframework.http.HttpStatus;
 
 import com.hms.Backend.pharmacist.model.MedicineGroup;
-import com.hms.Backend.pharmacist.repository.MedicineGroupRepository;
+import com.hms.Backend.pharmacist.dto.MedicineGroupDto;
+import com.hms.Backend.pharmacist.service.MedicineGroupService;
+
 @RestController
 @RequestMapping("/api/medicine-groups")
 
 public class MedicineGroupController {
 
-        @Autowired
-    private MedicineGroupRepository repository;
+    @Autowired
+    private MedicineGroupService medicineGroupService;
 
     @PostMapping
-    public MedicineGroup createGroup(@RequestBody MedicineGroup group){
-        return repository.save(group);
+    public MedicineGroupDto createGroup(@RequestBody MedicineGroupDto dto) {
+        MedicineGroup group = new MedicineGroup();
+        group.setGroupName(dto.getGroupName());
+        group.setDescription(dto.getDescription());
+        MedicineGroup saved = medicineGroupService.createGroup(group);
+        MedicineGroupDto out = new MedicineGroupDto();
+        out.setId(saved.getId());
+        out.setGroupName(saved.getGroupName());
+        out.setDescription(saved.getDescription());
+        return out;
     }
 
     @GetMapping
-    public List<MedicineGroup> getAllGroups() {
-        return repository.findAll();
+    public List<MedicineGroupDto> getAllGroups() {
+        List<MedicineGroup> groups = medicineGroupService.getAllGroups();
+        List<MedicineGroupDto> out = new java.util.ArrayList<>();
+        for (MedicineGroup g : groups) {
+            MedicineGroupDto d = new MedicineGroupDto();
+            d.setId(g.getId());
+            d.setGroupName(g.getGroupName());
+            d.setDescription(g.getDescription());
+            out.add(d);
+        }
+        return out;
+    }
+
+    @GetMapping("/{id}")
+    public MedicineGroupDto getGroup(@PathVariable Long id) {
+        MedicineGroup g = medicineGroupService.getGroupById(id);
+        MedicineGroupDto d = new MedicineGroupDto();
+        d.setId(g.getId());
+        d.setGroupName(g.getGroupName());
+        d.setDescription(g.getDescription());
+        return d;
     }
 
     @PutMapping("/{id}")
-    public MedicineGroup updateGroup(@PathVariable Long id, @RequestBody MedicineGroup payload) {
-        MedicineGroup existing = repository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Medicine group not found"));
-
-        existing.setGroupName(payload.getGroupName());
-        existing.setDescription(payload.getDescription());
-
-        return repository.save(existing);
+    public MedicineGroupDto updateGroup(@PathVariable Long id, @RequestBody MedicineGroupDto dto) {
+        MedicineGroup payload = new MedicineGroup();
+        payload.setGroupName(dto.getGroupName());
+        payload.setDescription(dto.getDescription());
+        MedicineGroup saved = medicineGroupService.updateGroup(id, payload);
+        MedicineGroupDto out = new MedicineGroupDto();
+        out.setId(saved.getId());
+        out.setGroupName(saved.getGroupName());
+        out.setDescription(saved.getDescription());
+        return out;
     }
 
     @DeleteMapping("/{id}")
     public void deleteGroup(@PathVariable Long id) {
-        if (!repository.existsById(id)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Medicine group not found");
-        }
-        repository.deleteById(id);
+        medicineGroupService.deleteGroup(id);
     }
-    
 }
 

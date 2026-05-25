@@ -1,17 +1,16 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMedicines } from "../context/MedicineContext.jsx";
-import {
-  Search, Eye, Pencil, Trash2, ChevronDown, ChevronLeft, ChevronRight, PackagePlus,
-} from "lucide-react";
+import { Search, Eye, Pencil, Trash2, ChevronDown, PackagePlus } from "lucide-react";
 import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
 import PharmacistButton from "../components/PharmacistButton.jsx";
+import usePagination from "../hooks/usePagination.js";
+import PaginationControls from "../components/PaginationControls.jsx";
 
 export default function Medicines() {
 
   const { medicines, groups, deleteMedicine } = useMedicines();
   const totalCount = medicines.length;
-
 
   const [deleteTarget, setDeleteTarget] = useState(null); // { id, name }
 
@@ -26,8 +25,6 @@ export default function Medicines() {
 
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
 
   // Filter the list directly in the browser so the search feels instant, instead of making a slow API call every time you type.
   const filteredRows = useMemo(() => {
@@ -39,15 +36,7 @@ export default function Medicines() {
     });
   }, [medicines, query, group]);
 
-  React.useEffect(() => {
-    setCurrentPage(1);
-  }, [query, group]);
-
-  const totalPages = Math.ceil(filteredRows.length / itemsPerPage) || 1;
-  const paginatedRows = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return filteredRows.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredRows, currentPage]);
+  const { currentPage, setCurrentPage, itemsPerPage, totalPages, paginatedItems: paginatedRows } = usePagination(filteredRows, 1, 10);
 
   return (
     <div>
@@ -155,36 +144,12 @@ export default function Medicines() {
         </div>
       </div>
 
-      <div className="mt-6 flex items-center justify-between">
-        <p className="text-sm text-slate-700">
-          Showing {filteredRows.length > 0 ? ((currentPage - 1) * itemsPerPage) + 1 : 0} to {Math.min(currentPage * itemsPerPage, filteredRows.length)} of {filteredRows.length} results
-        </p>
-        <div className="flex items-center gap-3">
-          <PharmacistButton
-            variant="iconSolid"
-            size="squareMd"
-            onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-            disabled={currentPage === 1}
-            className={currentPage === 1 ? "opacity-50 cursor-not-allowed" : ""}
-          >
-            <ChevronLeft size={18} />
-          </PharmacistButton>
-          <div className="flex items-center gap-2 rounded-lg bg-white shadow-card px-4 py-2">
-            <span className="text-sm font-semibold text-slate-700">
-              Page {String(currentPage).padStart(2, '0')} of {String(totalPages).padStart(2, '0')}
-            </span>
-          </div>
-          <PharmacistButton
-            variant="iconSolid"
-            size="squareMd"
-            onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-            disabled={currentPage === totalPages}
-            className={currentPage === totalPages ? "opacity-50 cursor-not-allowed" : ""}
-          >
-            <ChevronRight size={18} />
-          </PharmacistButton>
-        </div>
-      </div>
+      <PaginationControls
+        currentPage={currentPage}
+        totalPages={totalPages}
+        onPrev={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+        onNext={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+      />
 
 
       <ConfirmDeleteModal

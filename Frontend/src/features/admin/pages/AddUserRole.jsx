@@ -7,14 +7,13 @@ import Swal from 'sweetalert2';
 import * as adminService from "../../../services/adminService";
 
 const AddUserRole = () => {
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  // Pre-select role from URL query param (e.g. ?role=Nurse from the Nurse list page)
+  const navigate = useNavigate(); // Hook for navigation
+  const [searchParams] = useSearchParams(); // Hook to read URL query parameters
   const roleFromUrl = searchParams.get("role") || "Doctor";
-  const [role, setRole] = useState(roleFromUrl);
-  const [profilePreview, setProfilePreview] = useState(null);
-  const [licensePreview, setLicensePreview] = useState(null);
-  const [uploading, setUploading] = useState({ profile: false, license: false, nic: false });
+  const [role, setRole] = useState(roleFromUrl); // Currently selected user role
+  const [profilePreview, setProfilePreview] = useState(null); // Local URL for profile picture preview
+  const [licensePreview, setLicensePreview] = useState(null); // Local URL for license/NIC preview
+  const [uploading, setUploading] = useState({ profile: false, license: false, nic: false }); // Tracks file upload status
 
 
   // Premium Hospital-Themed Alert Mixin
@@ -59,15 +58,16 @@ const AddUserRole = () => {
     ward: "General Ward",
   });
 
-  const [errors, setErrors] = useState({});
-  const [loading, setLoading] = useState(false);
-  const [otpState, setOtpState] = useState({
+  const [errors, setErrors] = useState({}); // Stores form validation errors
+  const [loading, setLoading] = useState(false); // Tracks global loading state
+  const [otpState, setOtpState] = useState({ // Tracks OTP verification workflow
     sent: false,
     verified: false,
     code: "",
     verifying: false
   });
 
+  // List of available laboratories
   const labs = [
     "Hematology Lab",
     "Biochemistry Lab",
@@ -76,8 +76,9 @@ const AddUserRole = () => {
     "Immunology Lab",
   ];
 
-  const [specializations, setSpecializations] = useState([]);
+  const [specializations, setSpecializations] = useState([]); // List of available medical specializations
   
+  // Fetch specializations from the server on component mount
   React.useEffect(() => {
     const fetchMetadata = async () => {
       try {
@@ -99,6 +100,7 @@ const AddUserRole = () => {
   }, []);
 
   
+  // List of available hospital wards
   const wards = [
     "General Ward",
     "ICU",
@@ -109,10 +111,11 @@ const AddUserRole = () => {
     "Isolation Ward",
   ];
 
+  // Handles text input changes and input formatting
   const handleInputChange = (e) => {
     const { name, value } = e.target;
 
-    // For phone number, only allow exactly 9 digits and strip non-numbers
+    //Allwoing only 9 numbers to type and wont allow text
     if (name === "phone") {
       const numbersOnly = value.replace(/\D/g, '').slice(0, 9);
       setFormData((prev) => ({ ...prev, [name]: numbersOnly }));
@@ -126,6 +129,7 @@ const AddUserRole = () => {
     }
   };
 
+  // Handles file selection, generates local previews, and uploads to server
   const handleFileChange = async (e, type) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -158,6 +162,7 @@ const AddUserRole = () => {
     }
   };
 
+  // Validates form fields
   const validateForm = () => {
     const newErrors = {};
 
@@ -183,6 +188,7 @@ const AddUserRole = () => {
     return Object.keys(newErrors).length === 0;
   };
 
+  // Initiates OTP sending process to the user's email
   const handleSendOtp = async () => {
     // 1. Email Validation just for the OTP send step
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -222,6 +228,7 @@ const AddUserRole = () => {
     }
   };
 
+  // Verifies the entered OTP code against the server
   const handleVerifyOtp = async () => {
     if (!otpState.code || otpState.code.length !== 6) {
       HospitalAlert.fire({
@@ -250,6 +257,7 @@ const AddUserRole = () => {
     }
   };
 
+  // Handles the final form submission to register the new user
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -494,7 +502,7 @@ const AddUserRole = () => {
                     name="phoneCode"
                     value={formData.phoneCode}
                     onChange={handleInputChange}
-                    className="w-[90px] px-2 py-2.5 border border-gray-300 rounded-[10px] text-[14px] bg-white focus:outline-none focus:ring-2 focus:ring-[#4FC3F7]"
+                    className="w-[60px] px-2 py-2.5 border border-gray-300 rounded-[10px] text-[14px] bg-white focus:outline-none focus:ring-2 focus:ring-[#4FC3F7]"
                   >
                     <option value="+94">+94</option>
                     <option value="+1">+1</option>
@@ -508,7 +516,7 @@ const AddUserRole = () => {
                     onChange={handleInputChange}
                     required
                     placeholder="771234567"
-                    className={`flex-1 px-4 py-2.5 border rounded-[10px] text-[14px] focus:outline-none focus:ring-2 ${errors.phone ? "border-red-500 focus:ring-red-200" : "border-gray-300 focus:ring-[#4FC3F7]"
+                    className={` w-full flex-1 px-4 py-2.5 border rounded-[10px] text-[14px] focus:outline-none focus:ring-2 ${errors.phone ? "border-red-500 focus:ring-red-200" : "border-gray-300 focus:ring-[#4FC3F7]"
                       }`}
                   />
                 </div>
@@ -718,9 +726,10 @@ const AddUserRole = () => {
               </button>
               <button
                 type="submit"
-                className="px-8 py-2.5 bg-[#4FC3F7] text-white rounded-[10px] text-[14px] font-medium shadow-sm hover:bg-[#39B0E6] hover:shadow-md transition-all active:scale-[0.98]"
+                disabled={loading || uploading.profile || uploading.license || uploading.nic}
+                className="px-8 py-2.5 bg-[#4FC3F7] text-white rounded-[10px] text-[14px] font-medium shadow-sm hover:bg-[#39B0E6] hover:shadow-md transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Register {role}
+                {loading ? <Loader2 size={16} className="animate-spin" /> : `Register ${role}`}
               </button>
             </div>
 

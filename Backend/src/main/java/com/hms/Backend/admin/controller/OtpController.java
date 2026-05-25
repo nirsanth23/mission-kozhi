@@ -21,6 +21,7 @@ public class OtpController {
 
   @PostMapping("/send")
   public ResponseEntity<?> sendOtp(@RequestBody OtpRequest request) {
+    //check if already email exist
     try {
       validationService.validateEmailNotTaken(request.getEmail());
       otpService.generateAndSendOtp(request.getEmail());

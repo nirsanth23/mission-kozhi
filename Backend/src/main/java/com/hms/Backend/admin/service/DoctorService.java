@@ -32,20 +32,20 @@ public class DoctorService {
     return new java.util.ArrayList<>(specs);
   }
 
-  // ───── GET ALL / SEARCH ─────────────────────────────────────────────
+  // Get all doctors or search by name/id
   public List<DoctorDto> getAllDoctors(String search) {
     List<Doctor> doctors;
 
     if (search != null && !search.isBlank()) {
-      // If the user types something in the search box, filter by name OR doctorId
+      // Filter by name or doctorId
       doctors = doctorRepository
           .findByNameContainingIgnoreCaseOrDoctorIdContainingIgnoreCase(search, search);
     } else {
-      // Otherwise return every doctor in the table
+      // Return all doctors if no search query
       doctors = doctorRepository.findAll();
     }
 
-    // Convert each Doctor entity → DoctorDto before sending to frontend
+    // Convert entities to DTOs
     return doctors.stream()
         .map(this::toDto)
         .collect(Collectors.toList());
@@ -57,7 +57,7 @@ public class DoctorService {
     return toDto(doctor);
   }
 
-  // ───── ADD DOCTOR ────────────────────────────────────────────────────
+  // Add a new doctor
   public DoctorDto addDoctor(DoctorDto dto) {
     Doctor doctor = new Doctor();
     doctor.setName(dto.getName());
@@ -72,13 +72,13 @@ public class DoctorService {
     doctor.setScheduleGuidelines(dto.getScheduleGuidelines());
     doctor.setStatus(dto.getStatus() != null ? dto.getStatus() : "Available");
 
-    Doctor saved = doctorRepository.save(doctor); // INSERT into doctors table
+    Doctor saved = doctorRepository.save(doctor); // Save to database
     return toDto(saved);
   }
 
-  // ───── UPDATE DOCTOR ─────────────────────────────────────────────────
+  // Update an existing doctor
   public DoctorDto updateDoctor(Long id, DoctorDto dto) {
-    // First, find the doctor by ID — throw error if not found
+    // Find doctor by ID or throw error
     Doctor doctor = doctorRepository.findById(id)
         .orElseThrow(() -> new RuntimeException("Doctor not found with id: " + id));
 
@@ -95,19 +95,19 @@ public class DoctorService {
     doctor.setScheduleGuidelines(dto.getScheduleGuidelines());
     doctor.setStatus(dto.getStatus());
 
-    Doctor updated = doctorRepository.save(doctor); // UPDATE in doctors table
+    Doctor updated = doctorRepository.save(doctor); // Update in database
     return toDto(updated);
   }
 
-  // ───── DELETE DOCTOR ─────────────────────────────────────────────────
+  // Delete a doctor by ID
   public void deleteDoctor(Long id) {
     if (!doctorRepository.existsById(id)) {
       throw new RuntimeException("Doctor not found with id: " + id);
     }
-    doctorRepository.deleteById(id); // DELETE from doctors table
+    doctorRepository.deleteById(id); // Remove from database
   }
 
-  // ───── HELPER — Entity to DTO ─────────────────────────────────────────
+  // Map Doctor entity to DTO
   private DoctorDto toDto(Doctor doctor) {
     DoctorDto dto = new DoctorDto();
     dto.setId(doctor.getId());

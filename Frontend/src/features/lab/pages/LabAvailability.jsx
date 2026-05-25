@@ -63,8 +63,6 @@ function LabAvailability() {
         <Sidebar />
         <div className="flex-1 overflow-auto">
           <div className="px-8 py-8 max-w-6xl mx-auto">
-            
-            {/* Header Section */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
               <div>
                 <h1 className="text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
@@ -88,7 +86,6 @@ function LabAvailability() {
               </div>
             </div>
 
-            {/* Info Box */}
             <div className="bg-blue-50 border border-blue-100 rounded-2xl p-4 mb-8 flex items-start gap-3">
               <AlertCircle className="text-[#2aa7ff] shrink-0 mt-0.5" size={20} />
               <div className="text-sm text-blue-800">
@@ -97,7 +94,6 @@ function LabAvailability() {
               </div>
             </div>
 
-            {/* Grid of Tests */}
             {loading ? (
               <div className="flex flex-col items-center justify-center py-32 gap-4">
                 <Loader2 className="animate-spin text-[#2aa7ff]" size={40} />

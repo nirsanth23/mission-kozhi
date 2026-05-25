@@ -18,18 +18,18 @@ axios.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// ===== REPORT API =====
+// Report endpoints
 export const getAllReports = () => axios.get(`${API_BASE}/reports`);
 export const getReportById = (id) => axios.get(`${API_BASE}/reports/${id}`);
 
-// ===== WARD API =====
+// Ward management endpoints
 export const getAllWards = () => axios.get(`${API_BASE}/wards`);
 export const getWardById = (id) => axios.get(`${API_BASE}/wards/${id}`);
 export const createWard = (data) => axios.post(`${API_BASE}/wards`, data);
 export const updateWard = (id, data) => axios.put(`${API_BASE}/wards/${id}`, data);
 export const deleteWard = (id) => axios.delete(`${API_BASE}/wards/${id}`);
 
-// ===== BED / WARD API =====
+// Bed and room assignment endpoints
 export const getAllBeds = () => axios.get(`${API_BASE}/beds`);
 export const getBedById = (id) => axios.get(`${API_BASE}/beds/${id}`);
 export const createBed = (data) => axios.post(`${API_BASE}/beds`, data);
@@ -38,11 +38,11 @@ export const deleteBed = (id) => axios.delete(`${API_BASE}/beds/${id}`);
 export const assignBed = (id, data) => axios.post(`${API_BASE}/beds/${id}/assign`, data);
 export const getNextRoomNumber = (wardName) => axios.get(`${API_BASE}/beds/next-number/${encodeURIComponent(wardName)}`);
 
-// ===== DOCTOR METADATA API =====
+// Doctor metadata endpoints
 export const getSpecializations = () => axios.get(`/api/doctors/specializations`);
 export const getAllDoctors = () => axios.get(`/api/doctors`);
 
-// ===== OTP & REGISTRATION API =====
+// OTP generation and verification endpoints
 export const sendOtp = async (email) => {
   const response = await axios.post(`${API_BASE}/otp/send`, { email });
   return response.data;
@@ -53,7 +53,7 @@ export const verifyOtp = async (email, otp) => {
   return response.data;
 };
 
-// ===== USER ROLE API =====
+// User registration and listing endpoints
 export const registerUser = async (userData) => {
   const response = await axios.post(`${API_BASE}/users/register`, userData);
   return response.data;
@@ -69,7 +69,7 @@ export const getAllPharmacists = async (search = "") => {
   return response.data;
 };
 
-// ===== DASHBOARD DATA API =====
+// Dashboard statistics and general data endpoints
 export const getAllInpatients = async () => {
   const response = await axios.get(`/api/inpatient`);
   return response.data;
@@ -95,7 +95,7 @@ export const getAllReceptionists = async (search = "") => {
   return response.data;
 };
 
-// ===== USER PROFILE API =====
+// User profile management endpoints
 export const getUserById = async (id, role = "Doctor") => {
   const response = await axios.get(`${API_BASE}/users/${id}?role=${encodeURIComponent(role)}`);
   return response.data;
@@ -111,7 +111,7 @@ export const toggleUserMfa = async (id, enabled, role = "Doctor") => {
   return response.data;
 };
 
-// ===== FILE UPLOAD API =====
+// File upload endpoints
 export const uploadFile = async (file, type) => {
   const formData = new FormData();
   formData.append("file", file);

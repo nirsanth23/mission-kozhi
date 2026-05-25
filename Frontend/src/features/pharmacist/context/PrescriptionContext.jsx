@@ -33,6 +33,7 @@ const parseJsonResponse = async (response) => {
 const requestPrescriptionApi = async (suffixPath, options = {}) => {
   let lastError;
 
+  // Try known base URLs and API prefixes so local/dev environment changes do not block the page.
   for (const baseUrl of API_BASE_CANDIDATES) {
     for (const basePath of PRESCRIPTION_BASE_PATHS) {
       const url = buildUrl(baseUrl, `${basePath}${suffixPath}`);
@@ -83,7 +84,7 @@ function mapPrescription(p) {
     patientName: p.patientName,
     doctorId: p.doctorCode,
     doctorName: p.doctorName,
-    age: "-",
+    age: p.patientAge ?? p.age ?? "-",
     tokenNo: p.id,
     notes: p.notes,
     billedAmount: Number(p.billedAmount ?? 0),
@@ -97,6 +98,7 @@ function mapPrescription(p) {
 }
 
 function mapHistory(p) {
+  // Reuse updatedAt as a safe fallback so finished rows still show a usable dispense date.
   const dispensedAt = p.dispensedAt || p.updatedAt || null;
 
   return {
@@ -114,7 +116,7 @@ function mapHistory(p) {
     date: dispensedAt
         ? new Date(dispensedAt).toLocaleDateString("en-GB")
         : "-",
-    age: "-",
+    age: p.patientAge ?? p.age ?? "-",
     items: (p.items || []).map((it) => ({
       medicine: it.medicineName,
       qty: it.quantity,
@@ -140,34 +142,37 @@ export function PrescriptionProvider({ children }) {
   };
 
   useEffect(() => {
-    async function fetchAll() {
-      const header = getAuthHeader();
-      if (!header) {
-        setLoading(false);
-        return;
-      }
+    // Use the reload function to fetch data on mount
+    reloadPrescriptions();
+  }, []);
 
-      try {
-        setLoading(true);
-
-        const [pendingRes, finishedRes] = await Promise.all([
-          requestPrescriptionApi("/pending", { headers: header }),
-          requestPrescriptionApi("/finished", { headers: header }),
-        ]);
-
-        setPendingPrescriptions(Array.isArray(pendingRes) ? pendingRes.map(mapPrescription) : []);
-        setPatientHistory(Array.isArray(finishedRes) ? finishedRes.map(mapHistory) : []);
-
-      } catch (err) {
-        setError("Failed to load prescriptions.");
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
+  // Reload prescriptions from server and update state
+  async function reloadPrescriptions() {
+    const header = getAuthHeader();
+    if (!header) {
+      setLoading(false);
+      return;
     }
 
-    fetchAll();
-  }, []);
+    try {
+      setLoading(true);
+
+      const [pendingRes, finishedRes] = await Promise.all([
+        requestPrescriptionApi("/pending", { headers: header }),
+        requestPrescriptionApi("/finished", { headers: header }),
+      ]);
+
+      // Keep both tabs in sync from one reload call to avoid stale cross-view data.
+      setPendingPrescriptions(Array.isArray(pendingRes) ? pendingRes.map(mapPrescription) : []);
+      setPatientHistory(Array.isArray(finishedRes) ? finishedRes.map(mapHistory) : []);
+
+    } catch (err) {
+      setError("Failed to load prescriptions.");
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   const getPendingByPid = (pid) => pendingPrescriptions.find((p) => p.pid === pid);
 
@@ -189,6 +194,7 @@ export function PrescriptionProvider({ children }) {
         }),
       });
 
+      // Fail fast here so we do not mark local state as dispensed on an empty or broken response.
       if (!response) {
         throw new Error("Dispense request completed without response body");
       }
@@ -211,7 +217,16 @@ export function PrescriptionProvider({ children }) {
       };
 
       setPatientHistory((prev) => [finishedEntry, ...prev]);
-      setPendingPrescriptions((prev) => prev.filter((p) => p.pid !== pid));
+      // Optimistically remove the dispensed prescription locally, then reload to reconcile
+      setPendingPrescriptions((prev) => prev.filter((p) => p.dbId !== found.dbId));
+
+      // Refresh from server to ensure UI reflects authoritative state
+      try {
+        await reloadPrescriptions();
+      } catch (e) {
+        // swallow reload errors here; state already updated optimistically
+        console.error('Failed to reload prescriptions after dispense', e);
+      }
 
     } catch (err) {
       console.error("Failed to dispense:", err);

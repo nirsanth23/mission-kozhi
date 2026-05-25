@@ -34,41 +34,49 @@ public class LabPortalController {
     @Value("${app.upload.dir:uploads}")
     private String baseUploadDir;
 
+    // Fetch logged in technician's profile
     @GetMapping("/profile")
     public ResponseEntity<LabTechnicianDto> getProfile() {
         return ResponseEntity.ok(labPortalService.getCurrentlyLoggedInTechnicianProfile());
     }
 
+    // Update technician's profile information
     @PutMapping("/profile")
     public ResponseEntity<LabTechnicianDto> updateProfile(@RequestBody LabTechnicianDto dto) {
         return ResponseEntity.ok(labPortalService.updateCurrentlyLoggedInTechnicianProfile(dto));
     }
 
+    // Get list of lab test requests by status
     @GetMapping("/requests")
     public ResponseEntity<List<LabRequestItemDto>> getRequests(@RequestParam(required = false) String status) {
         return ResponseEntity.ok(labPortalService.getLabRequests(status));
     }
 
+    // Get detailed info for a test request
     @GetMapping("/requests/{id}")
     public ResponseEntity<LabRequestItemDto> getRequestDetails(@PathVariable Long id) {
         return ResponseEntity.ok(labPortalService.getRequestItemDetails(id));
     }
 
+    // Assign a test request to current technician
     @PostMapping("/requests/{id}/take")
     public ResponseEntity<LabRequestItemDto> takeTest(@PathVariable Long id) {
         return ResponseEntity.ok(labPortalService.takeTest(id));
     }
 
+    // Record specimen collection for a test
     @PostMapping("/requests/{id}/collect-sample")
     public ResponseEntity<LabRequestItemDto> collectSample(@PathVariable Long id) {
         return ResponseEntity.ok(labPortalService.collectSample(id));
     }
 
+    // Mark sample as sent for analysis
     @PostMapping("/requests/{id}/send-to-machine")
     public ResponseEntity<LabRequestItemDto> sendToMachine(@PathVariable Long id) {
         return ResponseEntity.ok(labPortalService.sendToMachine(id));
     }
 
+    // Submit final test results and report
     @PostMapping("/requests/{id}/submit-result")
     public ResponseEntity<LabResultSubmissionResponseDto> submitResult(
             @PathVariable Long id,
@@ -77,31 +85,37 @@ public class LabPortalController {
         return ResponseEntity.ok(labPortalService.submitResult(id, submission, file));
     }
 
+    // Get list of tests currently being processed
     @GetMapping("/my-active-tests")
     public ResponseEntity<List<ActiveTestDto>> getMyActiveTests() {
         return ResponseEntity.ok(labPortalService.getMyActiveTests());
     }
 
+    // Fetch dashboard summary statistics
     @GetMapping("/dashboard")
     public ResponseEntity<LabDashboardResponseDto> getDashboard() {
         return ResponseEntity.ok(labPortalService.getDashboardStats());
     }
 
+    // Get list of tests for availability management
     @GetMapping("/availability")
     public ResponseEntity<List<LabAvailabilityDto>> getAvailability() {
         return ResponseEntity.ok(labPortalService.getTestsForAvailability());
     }
 
+    // Enable or disable a lab test service
     @PatchMapping("/availability/{id}/toggle")
     public ResponseEntity<LabAvailabilityDto> toggleAvailability(@PathVariable Long id) {
         return ResponseEntity.ok(labPortalService.toggleTestStatus(id));
     }
 
+    // Get data entry template for a test type
     @GetMapping("/requests/{itemId}/result-template")
     public ResponseEntity<LabResultTemplateDto> getResultTemplate(@PathVariable Long itemId) {
         return ResponseEntity.ok(labPortalService.getResultTemplate(itemId));
     }
 
+    // Download or view a generated lab report pdf
     @GetMapping("/reports/file/**")
     public ResponseEntity<Resource> getReportFile(HttpServletRequest request) {
         String path = request.getRequestURI().split("/reports/file/")[1];
@@ -125,6 +139,7 @@ public class LabPortalController {
 
 
 
+    // Fetch report metadata for a specific test
     @GetMapping("/reports/item/{requestItemId}")
     public ResponseEntity<LabReportPdf> getReportByItem(@PathVariable Long requestItemId) {
         return pdfRepository.findByRequestItemId(requestItemId)
@@ -132,6 +147,7 @@ public class LabPortalController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    // Create a pdf version of inventory reports
     @PostMapping("/inventory/generate-pdf")
     public ResponseEntity<Map<String, String>> generateInventoryPdf(@RequestBody LabInventoryPdfRequest request) {
         try {
@@ -142,6 +158,7 @@ public class LabPortalController {
         }
     }
 
+    // Download generated inventory report pdf
     @GetMapping("/inventory/reports/file/**")
     public ResponseEntity<Resource> getInventoryReportFile(HttpServletRequest request) {
         try {
@@ -165,6 +182,7 @@ public class LabPortalController {
             return ResponseEntity.internalServerError().build();
         }
     }
+    // Search and filter history of lab reports
     @GetMapping("/my-reports")
     @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<List<LabReportPdf>> getMyReports(

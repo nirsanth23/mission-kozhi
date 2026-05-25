@@ -1,28 +1,24 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
 import PharmacistButton from "../components/PharmacistButton.jsx";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import { formatBillAmount } from "../utils/prescriptionBilling.js";
 import { formatDispensedDateTime, parseDispensedDate } from "../utils/dateUtils.js";
+import usePagination from "../hooks/usePagination.js";
+import PaginationControls from "../components/PaginationControls.jsx";
 
 export default function Transactions() {
   const { patientHistory } = usePrescription();
   const { medicines } = useMedicines();
 
+  // Keep filter state separate so the pharmacist can narrow the table without losing the full history.
   const [selectedDate, setSelectedDate] = useState("");
   const [selectedMedicine, setSelectedMedicine] = useState("");
   const [selectedPatientId, setSelectedPatientId] = useState("");
   const [selectedDoctorId, setSelectedDoctorId] = useState("");
 
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 15;
-
-  React.useEffect(() => {
-    setCurrentPage(1);
-  }, [selectedDate, selectedMedicine, selectedPatientId, selectedDoctorId]);
-
+  // Convert dates into the input format so the table filter matches the browser date picker.
   const toInputDate = (date) => {
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -30,6 +26,7 @@ export default function Transactions() {
     return `${year}-${month}-${day}`;
   };
 
+  // Build dropdown options once so the filter controls stay fast and predictable.
   const medicineOptions = useMemo(() => {
     return [...new Set((medicines || []).map((medicine) => medicine.name).filter(Boolean))]
       .sort((a, b) => a.localeCompare(b));
@@ -45,6 +42,7 @@ export default function Transactions() {
       .sort((a, b) => a.localeCompare(b));
   }, [patientHistory]);
 
+  // Filter and sort the table data so the most relevant transactions appear first.
   const transactions = useMemo(() => {
     const filtered = (patientHistory || []).filter((entry) => {
       const dispensedDate = parseDispensedDate(entry);
@@ -99,11 +97,8 @@ export default function Transactions() {
       });
   }, [patientHistory, selectedDate, selectedMedicine, selectedPatientId, selectedDoctorId]);
 
-  const totalPages = Math.ceil(transactions.length / itemsPerPage) || 1;
-  const paginatedTransactions = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return transactions.slice(startIndex, startIndex + itemsPerPage);
-  }, [transactions, currentPage]);
+  // Pagination: Split the table into pages so the transaction list stays readable.
+  const { currentPage, setCurrentPage, itemsPerPage, totalPages, paginatedItems: paginatedTransactions } = usePagination(transactions, 1, 15);
 
   return (
     <div className="p-8 bg-[#F8FAFC] min-h-screen">
@@ -113,6 +108,7 @@ export default function Transactions() {
         Transactions
       </h1>
 
+      {/* Filter controls: Help the pharmacist narrow the transaction table by date, medicine, patient, or doctor. */}
       <div className="grid grid-cols-4 gap-6 mt-8">
         <div>
           <label className="text-sm font-medium text-slate-700">Date</label>
@@ -167,6 +163,7 @@ export default function Transactions() {
         </div>
       </div>
 
+      {/* Table: Show transaction rows in a compact list so details are easy to scan and open. */}
       <div className="mt-8 rounded-2xl bg-white shadow-md p-6">
         <div className="grid grid-cols-5 font-semibold text-slate-700 pb-4 border-b">
           <div>Transaction ID</div>
@@ -177,12 +174,14 @@ export default function Transactions() {
         </div>
 
         <div className="mt-4 space-y-4 max-h-[520px] overflow-y-auto">
+          {/* Table empty state: Make it clear when the chosen filters leave no matching results. */}
           {transactions.length === 0 && (
             <p className="text-sm text-slate-500">No transactions found for selected filters.</p>
           )}
 
           {paginatedTransactions.map((transaction) => (
             <div key={transaction.key} className="grid grid-cols-5 text-sm text-slate-700 items-center">
+              {/* Table row link: Let the pharmacist jump into one transaction when they need the full breakdown. */}
               <Link to={`/pharmacist/transactions/${transaction.id}`} className="font-semibold text-[#53B4E4] hover:opacity-80">
                 {transaction.id}
               </Link>
@@ -194,38 +193,14 @@ export default function Transactions() {
           ))}
         </div>
 
-        {/* Pagination Controls */}
+        {/* Table pagination: Keep long transaction histories manageable without overwhelming the screen. */}
         {transactions.length > 0 && (
-          <div className="mt-8 flex items-center justify-between">
-            <p className="text-sm text-slate-700 font-medium">
-              Showing {transactions.length > 0 ? ((currentPage - 1) * itemsPerPage) + 1 : 0} to {Math.min(currentPage * itemsPerPage, transactions.length)} of {transactions.length} results
-            </p>
-            <div className="flex items-center gap-3">
-              <PharmacistButton
-                  variant="iconSolid"
-                  size="squareMd"
-                  onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                  disabled={currentPage === 1}
-                  className={currentPage === 1 ? "opacity-50 cursor-not-allowed" : ""}
-              >
-                <ChevronLeft size={18} />
-              </PharmacistButton>
-              <div className="flex items-center gap-2 rounded-xl bg-white shadow-sm border border-slate-100 px-5 py-2.5">
-                <span className="text-sm font-bold text-slate-700">
-                  Page {String(currentPage).padStart(2, '0')} of {String(totalPages).padStart(2, '0')}
-                </span>
-              </div>
-              <PharmacistButton
-                  variant="iconSolid"
-                  size="squareMd"
-                  onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                  disabled={currentPage === totalPages}
-                  className={currentPage === totalPages ? "opacity-50 cursor-not-allowed" : ""}
-              >
-                <ChevronRight size={18} />
-              </PharmacistButton>
-            </div>
-          </div>
+          <PaginationControls
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPrev={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+            onNext={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+          />
         )}
       </div>
     </div>

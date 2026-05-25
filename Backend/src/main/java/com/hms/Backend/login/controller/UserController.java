@@ -19,6 +19,7 @@ public class UserController {
 
     private final UserService userService;
 
+    // Endpoint to change the authenticated user's password
     @PostMapping("/change-password")
     public ResponseEntity<?> changePassword(@RequestBody ChangePasswordRequest request) {
         try {

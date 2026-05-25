@@ -15,6 +15,7 @@ public class ReceptionistService {
 
   private final ReceptionistRepository receptionistRepository;
 
+  // Get all receptionists or search by name/id
   public List<ReceptionistDto> getAllReceptionists(String search) {
     List<Receptionist> receptionists = receptionistRepository.findAll();
 
@@ -29,6 +30,7 @@ public class ReceptionistService {
     return receptionists.stream().map(this::toDto).collect(Collectors.toList());
   }
 
+  // Map Receptionist entity to DTO
   private ReceptionistDto toDto(Receptionist receptionist) {
     ReceptionistDto dto = new ReceptionistDto();
     dto.setId(receptionist.getId());

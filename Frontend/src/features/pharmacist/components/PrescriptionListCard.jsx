@@ -4,21 +4,30 @@ import { User, ArrowRight, CheckCircle, Calendar } from "lucide-react";
 import { formatBillAmount } from "../utils/prescriptionBilling.js";
 
 export default function PrescriptionListCard({ item, isFinished }) {
+  // Use different visual weight for finished vs pending so users can scan status quickly
+  // Finished cards get an emerald accent; pending cards use the primary highlight.
   const cardClassName = isFinished
     ? "group relative block bg-white border border-slate-200 p-3 rounded-3xl hover:border-emerald-300 hover:shadow-xl hover:shadow-emerald-100/60 transition-all duration-300"
     : "group relative bg-white border border-slate-200 p-3 rounded-3xl hover:border-primary/40 hover:shadow-xl hover:shadow-primary/10 transition-all duration-300";
 
+  // Heading color follows the card status to reinforce the state visually.
   const headingClassName = isFinished
     ? "text-xl font-bold text-slate-900 group-hover:text-emerald-600 transition-colors"
     : "text-xl font-bold text-slate-900 group-hover:text-primary transition-colors";
 
+  // Avatar background and text color also reflect finished vs pending state
+  // to make the overall card state obvious at a glance.
   const avatarClassName = isFinished
     ? "h-14 w-14 rounded-2xl flex items-center justify-center transition-colors bg-emerald-50 text-emerald-600"
     : "h-14 w-14 rounded-2xl flex items-center justify-center transition-colors bg-primary/10 text-primary";
 
+  // Provide a short status label and color class so the list shows actionable state
+  // without requiring users to open the prescription.
   const statusText = isFinished ? "Completed" : "Needs Dispensing";
   const statusTextClass = isFinished ? "text-emerald-500" : "text-amber-500";
 
+  // Action area: finished items show a completed icon, pending items link into the
+  // prescription detail view so the pharmacist can immediately act on it.
   const actionNode = isFinished ? (
     <div className="h-12 w-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
       <CheckCircle size={20} />
@@ -67,6 +76,9 @@ export default function PrescriptionListCard({ item, isFinished }) {
     </div>
   );
 
+  // Wrap finished cards in a Link so clicking the whole card navigates to the
+  // finished-prescription detail. Pending cards remain non-clickable so the
+  // explicit action (arrow button) controls navigation and reduces accidental clicks.
   if (isFinished) {
     return (
       <Link

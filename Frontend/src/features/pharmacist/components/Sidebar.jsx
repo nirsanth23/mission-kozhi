@@ -12,88 +12,19 @@ import {
     AlertTriangle,
 } from "lucide-react";
 import PharmacistButton from "./PharmacistButton.jsx";
-import { getPharmacistProfileSettings } from "../api/pharmacistSettingsApi";
+import usePharmacistProfile from "../hooks/usePharmacistProfile.js";
 
 import avatarImg from "../../../assets/doc.jpg";
-
-const PROFILE_SYNC_EVENT = "hms_pharmacist_profile_sync";
-
-function resolveSessionFullName() {
-    try {
-        const sessionRaw = localStorage.getItem("hms_session") || sessionStorage.getItem("hms_session");
-        if (sessionRaw) {
-            const session = JSON.parse(sessionRaw);
-            if (session?.fullName?.trim()) {
-                return session.fullName.trim();
-            }
-        }
-    } catch (error) {
-        console.warn("Failed to resolve pharmacist session", error);
-    }
-
-    return "Pharmacist User";
-}
 
 export default function Sidebar() {
     const location = useLocation();
     const [now, setNow] = useState(() => new Date());
-    const [profile, setProfile] = useState({
-        fullName: resolveSessionFullName(),
-        avatar: null,
-    });
-
-    useEffect(() => {
-        let mounted = true;
-
-        const loadProfile = async () => {
-            try {
-                const data = await getPharmacistProfileSettings();
-                if (!mounted || !data) return;
-                setProfile({
-                    fullName: data.fullName?.trim() || resolveSessionFullName(),
-                    avatar: data.profilePicture || null,
-                });
-            } catch (error) {
-                console.warn("Failed to fetch pharmacist profile details", error);
-            }
-        };
-
-        loadProfile();
-        return () => {
-            mounted = false;
-        };
-    }, []);
-
-    useEffect(() => {
-        const sessionName = resolveSessionFullName();
-        setProfile((prev) => ({
-            ...prev,
-            fullName: prev.fullName || sessionName,
-        }));
-    }, [location.pathname]);
-
-    useEffect(() => {
-        const syncProfile = async () => {
-            try {
-                const data = await getPharmacistProfileSettings();
-                if (!data) return;
-                setProfile({
-                    fullName: data.fullName?.trim() || resolveSessionFullName(),
-                    avatar: data.profilePicture || null,
-                });
-            } catch (error) {
-                console.warn("Failed to sync pharmacist profile details", error);
-            }
-        };
-
-        window.addEventListener(PROFILE_SYNC_EVENT, syncProfile);
-        return () => window.removeEventListener(PROFILE_SYNC_EVENT, syncProfile);
-    }, []);
+    const { profile } = usePharmacistProfile();
 
     const user = {
         name: profile.fullName || "Pharmacist User",
         role: "Pharmacist",
-        avatar: profile.avatar || avatarImg,
+        avatar: profile.profilePicture || profile.avatar || avatarImg,
     };
 
 
@@ -119,7 +50,7 @@ export default function Sidebar() {
         const p = location.pathname;
         return (
             p === "/inventory" ||
-            inventoryChildren.some((x) => p.startsWith(x.path))
+            inventoryChildren.some((child) => p.startsWith(child.path))
         );
     }, [location.pathname, inventoryChildren]);
 
@@ -139,7 +70,6 @@ export default function Sidebar() {
     const [reportOpen, setReportOpen] = useState(isReportRoute);
 
     useEffect(() => {
-
         if (isInventoryRoute) setInventoryOpen(true);
     }, [isInventoryRoute]);
 
@@ -164,7 +94,6 @@ export default function Sidebar() {
 
     return (
         <aside className="fixed left-0 top-16 h-[calc(100vh-64px)] w-[280px] bg-white shadow-card flex flex-col">
-            {/* SETTINGS SECTION */}
             <div className="px-6 pt-8 pb-6 text-center">
                 <img
                     src={user.avatar}

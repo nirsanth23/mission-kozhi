@@ -7,44 +7,35 @@ import { useMedicines } from "../context/MedicineContext.jsx";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
 import {
   buildPharmacistNotifications,
-  parseReadNotificationIds,
-  stringifyReadNotificationIds,
   isNotificationRead,
-  keepOnlyValidReadNotifications,
-  markNotificationAsRead,
-  PHARMACIST_PREFERENCES_SYNC_EVENT,
-  PHARMACIST_NOTIFICATIONS_SYNC_EVENT,
+  sortNotificationsByLatest,
 } from "../utils/notificationUtils.js";
-import {
-  getPharmacistProfileSettings,
-  getPharmacistReadNotificationIds,
-  updatePharmacistReadNotificationIds,
-} from "../api/pharmacistSettingsApi";
-
-const DEFAULT_PREFERENCES = {
-  notifStockAlerts: true,
-  notifPrescriptionQueue: true,
-  notifSound: false,
-};
+import usePharmacistPreferences from "../hooks/usePharmacistPreferences.js";
+import useReadNotifications from "../hooks/useReadNotifications.js";
+import useAudioBeep from "../hooks/useAudioBeep.js";
 
 export default function Topbar() {
   const navigate = useNavigate();
   const { medicines } = useMedicines();
   const { pendingPrescriptions } = usePrescription();
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
-  const [preferences, setPreferences] = useState(DEFAULT_PREFERENCES);
-  const [readNotificationIds, setReadNotificationIds] = useState([]);
+  const { preferences } = usePharmacistPreferences();
   const previousUnreadCountRef = useRef(0);
   const notificationsRef = useRef(null);
+  const { playBeep } = useAudioBeep();
   const notifications = useMemo(
     () =>
-      buildPharmacistNotifications(medicines, {
+      sortNotificationsByLatest(
+        buildPharmacistNotifications(medicines, {
         notifStockAlerts: preferences.notifStockAlerts,
         notifPrescriptionQueue: preferences.notifPrescriptionQueue,
         pendingCount: pendingPrescriptions.length,
-      }),
+        })
+      ),
     [medicines, pendingPrescriptions.length, preferences]
   );
+
+  const { readNotificationIds, markAsRead } = useReadNotifications(notifications);
 
   const unreadCount = useMemo(
     () =>
@@ -54,6 +45,7 @@ export default function Topbar() {
     [notifications, readNotificationIds]
   );
 
+  // Close notifications dropdown when clicking outside of it.
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (
@@ -68,104 +60,7 @@ export default function Topbar() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  useEffect(() => {
-    let mounted = true;
-
-    const loadReadNotificationIds = async () => {
-      try {
-        const rawIds = await getPharmacistReadNotificationIds();
-        if (!mounted) return;
-        setReadNotificationIds(parseReadNotificationIds(rawIds));
-      } catch (error) {
-        console.warn("Failed to fetch pharmacist read notifications", error);
-      }
-    };
-
-    loadReadNotificationIds();
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    const syncReadNotifications = () => {
-      getPharmacistReadNotificationIds()
-        .then((rawIds) => {
-          setReadNotificationIds(parseReadNotificationIds(rawIds));
-        })
-        .catch((error) => {
-          console.warn("Failed to sync pharmacist read notifications", error);
-        });
-    };
-
-    window.addEventListener(PHARMACIST_NOTIFICATIONS_SYNC_EVENT, syncReadNotifications);
-    return () =>
-      window.removeEventListener(
-        PHARMACIST_NOTIFICATIONS_SYNC_EVENT,
-        syncReadNotifications
-      );
-  }, []);
-
-  useEffect(() => {
-    const cleaned = keepOnlyValidReadNotifications(notifications, readNotificationIds);
-    if (stringifyReadNotificationIds(cleaned) === stringifyReadNotificationIds(readNotificationIds)) {
-      return;
-    }
-
-    setReadNotificationIds(cleaned);
-    updatePharmacistReadNotificationIds(stringifyReadNotificationIds(cleaned))
-      .then(() => {
-        window.dispatchEvent(new Event(PHARMACIST_NOTIFICATIONS_SYNC_EVENT));
-      })
-      .catch((error) => {
-        console.warn("Failed to persist cleaned read notifications", error);
-      });
-  }, [notifications, readNotificationIds]);
-
-  useEffect(() => {
-    let mounted = true;
-
-    const loadPreferences = async () => {
-      try {
-        const data = await getPharmacistProfileSettings();
-        if (!mounted || !data) return;
-        setPreferences({
-          notifStockAlerts: data.notifStockAlerts ?? true,
-          notifPrescriptionQueue: data.notifPrescriptionQueue ?? true,
-          notifSound: data.notifSound ?? false,
-        });
-      } catch (error) {
-        console.warn("Failed to fetch pharmacist notification preferences", error);
-      }
-    };
-
-    loadPreferences();
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    const syncPreferences = () => {
-      getPharmacistProfileSettings()
-        .then((data) => {
-          if (!data) return;
-          setPreferences({
-            notifStockAlerts: data.notifStockAlerts ?? true,
-            notifPrescriptionQueue: data.notifPrescriptionQueue ?? true,
-            notifSound: data.notifSound ?? false,
-          });
-        })
-        .catch((error) => {
-          console.warn("Failed to sync pharmacist notification preferences", error);
-        });
-    };
-
-    window.addEventListener(PHARMACIST_PREFERENCES_SYNC_EVENT, syncPreferences);
-    return () =>
-      window.removeEventListener(PHARMACIST_PREFERENCES_SYNC_EVENT, syncPreferences);
-  }, []);
-
+  // Play a short beep when unread notifications increase and user enabled sound.
   useEffect(() => {
     if (!preferences.notifSound) {
       previousUnreadCountRef.current = unreadCount;
@@ -173,28 +68,15 @@ export default function Topbar() {
     }
 
     if (unreadCount > previousUnreadCountRef.current) {
-      try {
-        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-        const oscillator = audioContext.createOscillator();
-        const gainNode = audioContext.createGain();
-
-        oscillator.type = "sine";
-        oscillator.frequency.setValueAtTime(880, audioContext.currentTime);
-        gainNode.gain.setValueAtTime(0.02, audioContext.currentTime);
-
-        oscillator.connect(gainNode);
-        gainNode.connect(audioContext.destination);
-
-        oscillator.start();
-        oscillator.stop(audioContext.currentTime + 0.08);
-      } catch (error) {
+      playBeep().catch((error) => {
         console.warn("Unable to play pharmacist notification sound", error);
-      }
+      });
     }
 
     previousUnreadCountRef.current = unreadCount;
   }, [unreadCount, preferences.notifSound]);
 
+  // Clear session and redirect to the login page.
   const handleLogout = () => {
     logout();
     navigate("/login", { replace: true });
@@ -248,20 +130,7 @@ export default function Topbar() {
                       type="button"
                       className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-slate-50"
                       onClick={() => {
-                        const nextReadNotificationIds = markNotificationAsRead(
-                          notification.id,
-                          readNotificationIds
-                        );
-                        setReadNotificationIds(nextReadNotificationIds);
-                        updatePharmacistReadNotificationIds(
-                          stringifyReadNotificationIds(nextReadNotificationIds)
-                        )
-                          .then(() => {
-                            window.dispatchEvent(new Event(PHARMACIST_NOTIFICATIONS_SYNC_EVENT));
-                          })
-                          .catch((error) => {
-                            console.warn("Failed to persist read notification", error);
-                          });
+                        markAsRead(notification.id);
                         navigate(notification.route);
                         setIsNotificationsOpen(false);
                       }}

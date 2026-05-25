@@ -4,124 +4,44 @@ import { AlertTriangle, AlertOctagon, Bell, ChevronRight } from "lucide-react";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
 import {
-  getPharmacistProfileSettings,
-  getPharmacistReadNotificationIds,
-  updatePharmacistReadNotificationIds,
-} from "../api/pharmacistSettingsApi";
-import {
   buildPharmacistNotifications,
   isNotificationRead,
-  keepOnlyValidReadNotifications,
   LOW_STOCK_THRESHOLD,
-  markAllNotificationsAsRead,
-  parseReadNotificationIds,
-  stringifyReadNotificationIds,
-  PHARMACIST_PREFERENCES_SYNC_EVENT,
-  PHARMACIST_NOTIFICATIONS_SYNC_EVENT,
+  sortNotificationsByCriticalThenLatest,
 } from "../utils/notificationUtils.js";
-
-const DEFAULT_PREFERENCES = {
-  notifStockAlerts: true,
-  notifPrescriptionQueue: true,
-};
+import usePharmacistPreferences from "../hooks/usePharmacistPreferences.js";
+import useReadNotifications from "../hooks/useReadNotifications.js";
 
 export default function Notifications() {
   const { medicines } = useMedicines();
   const { pendingPrescriptions } = usePrescription();
-  const [preferences, setPreferences] = useState(DEFAULT_PREFERENCES);
-  const [readNotificationIds, setReadNotificationIds] = useState([]);
+  const { preferences } = usePharmacistPreferences();
 
-  useEffect(() => {
-    let mounted = true;
-
-    const loadPreferences = async () => {
-      try {
-        const data = await getPharmacistProfileSettings();
-        if (!mounted || !data) return;
-        setPreferences({
-          notifStockAlerts: data.notifStockAlerts ?? true,
-          notifPrescriptionQueue: data.notifPrescriptionQueue ?? true,
-        });
-      } catch (error) {
-        console.warn("Failed to fetch pharmacist notification preferences", error);
-      }
-    };
-
-    loadPreferences();
-
-    const syncPreferences = () => {
-      loadPreferences();
-    };
-
-    window.addEventListener(PHARMACIST_PREFERENCES_SYNC_EVENT, syncPreferences);
-    return () => {
-      mounted = false;
-      window.removeEventListener(PHARMACIST_PREFERENCES_SYNC_EVENT, syncPreferences);
-    };
-  }, []);
-
+  // Build and sort once per dependency change so all alert cards stay derived from one consistent source.
   const notifications = useMemo(
     () =>
-      buildPharmacistNotifications(medicines, {
-        notifStockAlerts: preferences.notifStockAlerts,
-        notifPrescriptionQueue: preferences.notifPrescriptionQueue,
-        pendingCount: pendingPrescriptions.length,
-      }),
+      sortNotificationsByCriticalThenLatest(
+        buildPharmacistNotifications(medicines, {
+          notifStockAlerts: preferences.notifStockAlerts,
+          notifPrescriptionQueue: preferences.notifPrescriptionQueue,
+          pendingCount: pendingPrescriptions.length,
+        })
+      ),
     [medicines, pendingPrescriptions.length, preferences]
   );
 
-  useEffect(() => {
-    let mounted = true;
+  const { readNotificationIds } = useReadNotifications(notifications, {
+    // Treat this page as a review inbox so opening it clears unread badges automatically.
+    autoMarkAll: true,
+  });
 
-    const loadReadNotificationIds = async () => {
-      try {
-        const rawIds = await getPharmacistReadNotificationIds();
-        if (!mounted) return;
-        setReadNotificationIds(parseReadNotificationIds(rawIds));
-      } catch (error) {
-        console.warn("Failed to fetch pharmacist read notifications", error);
-      }
-    };
-
-    loadReadNotificationIds();
-
-    const syncReadNotifications = () => {
-      loadReadNotificationIds();
-    };
-
-    window.addEventListener(PHARMACIST_NOTIFICATIONS_SYNC_EVENT, syncReadNotifications);
-    return () => {
-      mounted = false;
-      window.removeEventListener(PHARMACIST_NOTIFICATIONS_SYNC_EVENT, syncReadNotifications);
-    };
-  }, []);
-
-  useEffect(() => {
-    const cleaned = keepOnlyValidReadNotifications(notifications, readNotificationIds);
-    const allRead = markAllNotificationsAsRead(notifications, cleaned);
-
-    if (
-      stringifyReadNotificationIds(allRead) ===
-      stringifyReadNotificationIds(readNotificationIds)
-    ) {
-      return;
-    }
-
-    setReadNotificationIds(allRead);
-    updatePharmacistReadNotificationIds(stringifyReadNotificationIds(allRead))
-      .then(() => {
-        window.dispatchEvent(new Event(PHARMACIST_NOTIFICATIONS_SYNC_EVENT));
-      })
-      .catch((error) => {
-        console.warn("Failed to persist read notifications", error);
-      });
-  }, [notifications, readNotificationIds]);
-
+  // Separate counts for stat card display.
   const lowStockCount = useMemo(
     () => notifications.filter((n) => n.type === "low-stock").length,
     [notifications]
   );
 
+  // Separate counts for stat card display.
   const expiredCount = useMemo(
     () => notifications.filter((n) => n.type === "expired-stock").length,
     [notifications]
@@ -140,17 +60,20 @@ export default function Notifications() {
         </div>
       </div>
 
+      {/* Pending Prescription StatCard */}
       <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
         <div className="rounded-2xl border border-sky-200 bg-sky-50 p-5 shadow-card">
           <p className="text-sm font-semibold text-sky-700">Pending Prescriptions</p>
           <p className="mt-2 text-3xl font-extrabold text-sky-900">{pendingPrescriptions.length}</p>
         </div>
 
+        {/* Lowstock StatCard */}
         <div className="rounded-2xl border border-yellow-200 bg-yellow-50 p-5 shadow-card">
           <p className="text-sm font-semibold text-yellow-700">Low Stock (&lt;{LOW_STOCK_THRESHOLD})</p>
           <p className="mt-2 text-3xl font-extrabold text-yellow-800">{lowStockCount}</p>
         </div>
 
+        {/* Expired Stock StatCard */}
         <div className="rounded-2xl border border-red-200 bg-red-50 p-5 shadow-card">
           <p className="text-sm font-semibold text-red-700">Expired Stock</p>
           <p className="mt-2 text-3xl font-extrabold text-red-800">{expiredCount}</p>
@@ -163,6 +86,7 @@ export default function Notifications() {
         </div>
 
         <div className="px-6 py-4">
+          {/* Reassure user when everything is operating normally. */}
           {notifications.length === 0 ? (
             <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-5">
               <Bell size={18} className="text-slate-500" />
@@ -178,6 +102,7 @@ export default function Notifications() {
                   readNotificationIds
                 );
 
+                // Map alert urgency to visual styling so severity is immediately clear.
                 const isExpired = notification.type === "expired-stock";
                 const isLowStock = notification.type === "low-stock";
 
@@ -221,6 +146,7 @@ export default function Notifications() {
                     ].join(" ")}
                   >
                     <div className="flex min-w-0 items-start gap-3">
+                      {/* Use different icons for different severity levels. */}
                       {isExpired ? (
                         <AlertOctagon size={18} className={iconClass} />
                       ) : (

@@ -43,8 +43,9 @@ public class UserRegistrationService {
   @Autowired
   private UserValidationService validationService;
 
+  // Register a new user and generate credentials
   public Map<String, Object> registerUser(UserRegistrationRequest request) {
-    // 1. Validate uniqueness globally
+    // Validate uniqueness globally
     validationService.validateEmailNotTaken(request.getEmail());
     validationService.validateNicNotTaken(request.getNic());
     validationService.validatePhoneNotTaken(request.getPhone());
@@ -140,13 +141,13 @@ public class UserRegistrationService {
         throw new IllegalArgumentException("Invalid user role: " + role);
     }
 
-    // 2. Generate random password
+    // Generate secure random password
     String rawPassword = generateRandomPassword();
 
-    // 3. Save to global login users table
+    // Create global login account
     createGlobalUserAccount(newId, rawPassword, role, request.getName());
 
-    // 4. Send email asynchronously to avoid blocking the request
+    // Send welcome email asynchronously
     sendWelcomeEmailAsync(request.getEmail(), request.getName(), newId, rawPassword);
 
     Map<String, Object> response = new HashMap<>();
@@ -155,6 +156,7 @@ public class UserRegistrationService {
     return response;
   }
 
+  // Generate next sequential custom ID
   private String generateNextId(String prefix, String lastId) {
     if (lastId == null || lastId.isEmpty()) {
       return prefix + "001";
@@ -171,6 +173,7 @@ public class UserRegistrationService {
     }
   }
 
+  // Generate secure random base64 password
   private String generateRandomPassword() {
     SecureRandom random = new SecureRandom();
     byte[] bytes = new byte[6]; // 6 bytes = 8 base64 chars
@@ -178,6 +181,7 @@ public class UserRegistrationService {
     return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
   }
 
+  // Save user credentials for login
   private void createGlobalUserAccount(String username, String rawPassword, String role, String fullName) {
     User user = new User();
     user.setUsername(username);
@@ -189,6 +193,7 @@ public class UserRegistrationService {
     userRepository.save(user);
   }
 
+  // Retrieve profile data based on role
   public Map<String, Object> getUserProfile(Long id, String role) {
     Map<String, Object> profile = new HashMap<>();
 
@@ -284,6 +289,7 @@ public class UserRegistrationService {
     return profile;
   }
 
+  // Update profile fields and sync with login account
   public Map<String, Object> updateUserProfile(Long id, UserProfileUpdateRequest request) {
     String role = request.getRole();
     String staffId = "";
@@ -363,6 +369,7 @@ public class UserRegistrationService {
     return response;
   }
 
+  // Fire asynchronous welcome email
   private void sendWelcomeEmailAsync(String email, String fullName, String username, String rawPassword) {
     // Fire and forget using a new thread so it doesn't block the UI
     new Thread(() -> {
