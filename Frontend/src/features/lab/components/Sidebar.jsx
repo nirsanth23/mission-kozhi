@@ -1,43 +1,22 @@
-import React, { useState, useEffect } from "react";
-import { NavLink } from "react-router-dom";
-import { Home, ClipboardList, Droplet, TestTube, FileText, Package,FileStack,Settings, Microscope,ClipboardPlus} from "lucide-react";
-import { useNavigate } from "react-router-dom";
-import { getLabProfile } from "../services/labService";
+import React from "react";
+import { NavLink, useNavigate } from "react-router-dom";
+import { 
+  Home, 
+  ClipboardPlus, 
+  Droplet, 
+  TestTube, 
+  FileText, 
+  FileStack, 
+  Microscope, 
+  Package, 
+  Settings, 
+  HelpCircle,
+  LogOut
+} from "lucide-react";
 
 const Sidebar = () => {
   const navigate = useNavigate();
-  const [profile, setProfile] = useState({
-    name: "Loading...",
-    assignedLab: "Loading...",
-    profilePic: null
-  });
 
-  const fetchProfile = async () => {
-    try {
-      const data = await getLabProfile();
-      setProfile(data);
-    } catch (error) {
-      console.error("Error fetching lab tech profile:", error);
-    }
-  };
-
-  useEffect(() => {
-    fetchProfile();
-
-    // Listen for profile updates
-    window.addEventListener('labProfileUpdated', fetchProfile);
-    return () => window.removeEventListener('labProfileUpdated', fetchProfile);
-  }, []);
-
-  const currentDate = new Date();
-  const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const dayName = dayNames[currentDate.getDay()];
-  const day = currentDate.getDate().toString().padStart(2, "0");
-  const month = monthNames[currentDate.getMonth()];
-  const year = currentDate.getFullYear();
-
-  // ✅ UPDATED: all lab routes are under /lab/...
   const menuItems = [
     { icon: Home, label: "Dashboard", path: "/lab/dashboard" },
     { icon: ClipboardPlus, label: "Test Orders", path: "/lab/tests" },
@@ -46,81 +25,76 @@ const Sidebar = () => {
     { icon: FileText, label: "Report Entry", path: "/lab/upload" },
     { icon: FileStack, label: "Reports Archive", path: "/lab/reports-archive" },
     { icon: Microscope, label: "Lab Services", path: "/lab/availability" },
-
-    // Option 1: keep it but you MUST add a route in App.jsx
     { icon: Package, label: "Inventory", path: "/lab/inventory" },
-    { icon: Settings, label: "Settings", path: "/lab/settings" },
-
   ];
 
+  const bottomItems = [
+    { icon: Settings, label: "Settings", path: "/lab/settings" },
+    { icon: HelpCircle, label: "Support", path: "/lab/support" },
+  ];
+
+  const handleLogout = () => {
+    localStorage.removeItem("hms_session");
+    sessionStorage.removeItem("hms_session");
+    navigate("/login");
+  };
+
   return (
-    <aside className="relative h-screen w-72 bg-[#F9F9F9] shadow-xl flex flex-col overflow-y-auto no-print">
-      {/* Profile Section */}
-      <div
-        className="p-4 cursor-pointer hover:bg-gray-100/50 transition-colors group"
-        onClick={() => navigate('/lab/settings')}
-      >
-        <div className="flex flex-col items-center">
-          <div className="mb-2 h-[150px] w-[150px] flex-shrink-0 overflow-hidden rounded-full border-2 border-white shadow-sm bg-gray-100 group-hover:border-[#2aa7ff]/30 transition-all">
-            <img
-              src={profile.profilePic || "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop"}
-              alt={profile.name}
-              className="h-full w-full object-cover"
-            />
-          </div>
-
-          <h3 className="text-base font-semibold text-gray-900 group-hover:text-[#2aa7ff] transition-colors">{profile.name}</h3>
-          <p className="text-sm text-gray-600">{profile.assignedLab}</p>
-        </div>
-
-        <div className="mt-2 border-y border-gray-200 pb-3 pt-3 text-left">
-          <p className="text-xs font-bold text-gray-400 uppercase tracking-widest leading-none mb-1">{dayName}</p>
-          <p className="text-xl font-black text-gray-900 tracking-tighter">
-            {day} {month}
-          </p>
-          <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mt-0.5">{year}</p>
-        </div>
-      </div>
-
-      {/* Menu */}
-      <nav>
-        <ul className="space-y-0">
+    <aside className="h-screen w-64 bg-[#0F2E6B] flex flex-col py-8 no-print overflow-hidden shadow-2xl">
+      {/* Menu Section */}
+      <nav className="flex-1">
+        <ul className="space-y-0.5">
           {menuItems.map((item) => {
             const Icon = item.icon;
-
             return (
-              <li key={item.label}>
+              <li key={item.label} className="pl-4">
                 <NavLink
                   to={item.path}
                   className={({ isActive }) =>
-                    `
-                    relative flex cursor-pointer items-center gap-3 rounded-xl px-4 py-2 transition-all
-                    ${isActive ? "text-[#2aa7ff] font-bold bg-blue-50/50" : "text-gray-600"}
-                    hover:text-[#2aa7ff] hover:bg-gray-100/50
-                  `
+                    `flex items-center gap-4 py-2 px-6 transition-all duration-300
+                    ${isActive 
+                      ? "bg-white text-[#0F2E6B] rounded-l-[40px] font-bold shadow-lg" 
+                      : "text-white/80 hover:text-white hover:bg-white/10 rounded-l-[40px]"}`
                   }
                 >
-                  {({ isActive }) => (
-                    <>
-                      {isActive && <span className="absolute left-0 h-8 w-1 rounded-r bg-[#2aa7ff]" />}
-
-                      <Icon className={isActive ? "text-[#2aa7ff]" : "text-gray-700"} size={20} />
-
-                      <span
-                        className={
-                          isActive ? "font-semibold text-[#2aa7ff]" : "font-medium text-gray-900"
-                        }
-                      >
-                        {item.label}
-                      </span>
-                    </>
-                  )}
+                  <Icon size={20} />
+                  <span className="text-[14px]">{item.label}</span>
                 </NavLink>
               </li>
             );
           })}
         </ul>
       </nav>
+
+      {/* Bottom Section */}
+      <div className="mt-auto px-4 space-y-1">
+        {bottomItems.map((item) => {
+          const Icon = item.icon;
+          return (
+            <NavLink
+              key={item.label}
+              to={item.path}
+              className={({ isActive }) =>
+                `flex items-center gap-4 py-3 px-6 transition-all rounded-xl
+                ${isActive 
+                  ? "bg-white/10 text-white font-bold" 
+                  : "text-white/80 hover:text-white"}`
+              }
+            >
+              <Icon size={22} />
+              <span className="text-[15px]">{item.label}</span>
+            </NavLink>
+          );
+        })}
+        
+        <button 
+          onClick={handleLogout}
+          className="flex items-center gap-4 py-3 px-6 text-white/80 hover:text-red-400 transition-colors w-full group"
+        >
+          <LogOut size={22} className="group-hover:rotate-12 transition-transform" />
+          <span className="text-[15px]">Logout</span>
+        </button>
+      </div>
     </aside>
   );
 };

@@ -54,12 +54,13 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background-color: #94a3b8;
 }
+
 /* Print Styles */
 @media print {
   .no-print {
     display: none !important;
   }
-  
+
   body {
     background: white !important;
     padding: 0 !important;
@@ -70,7 +71,9 @@ body {
     background: white !important;
   }
 
-  .shadow-sm, .shadow-md, .shadow-lg {
+  .shadow-sm,
+  .shadow-md,
+  .shadow-lg {
     box-shadow: none !important;
   }
 
@@ -83,8 +86,9 @@ body {
     width: 100% !important;
     border-collapse: collapse !important;
   }
-  
-  th, td {
+
+  th,
+  td {
     border-bottom: 1px solid #f1f5f9 !important;
   }
 
