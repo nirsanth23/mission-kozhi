@@ -83,7 +83,7 @@ function LabDashboard() {
   const formattedDate = today.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 
   return (
-    <div className="flex flex-col h-screen bg-[#F0F4FA] font-['Inter',sans-serif]">
+    <div className="flex flex-col h-screen bg-[#F0F4FA] font-['Poppins',sans-serif]">
       <Navbar />
 
       <div className="flex flex-1 overflow-hidden">
