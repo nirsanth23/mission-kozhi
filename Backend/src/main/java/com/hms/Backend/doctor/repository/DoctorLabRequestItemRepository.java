@@ -34,4 +34,29 @@ public interface DoctorLabRequestItemRepository extends JpaRepository<DoctorLabR
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT i FROM DoctorLabRequestItem i WHERE i.id = :id")
     Optional<DoctorLabRequestItem> findByIdForUpdate(@Param("id") Long id);
+
+    @Query("SELECT i.completedAt FROM DoctorLabRequestItem i JOIN DoctorLabTest t ON i.testCode = t.testCode " +
+           "WHERE t.labCategory = :category AND i.status = 'COMPLETED' AND i.completedAt >= :startOfWeek")
+    List<java.time.LocalDateTime> findCompletedAtByLabCategoryAndCompletedAtAfter(
+            @Param("category") LabCategory category, 
+            @Param("startOfWeek") java.time.LocalDateTime startOfWeek);
+
+    @Query("SELECT i.completedAt FROM DoctorLabRequestItem i " +
+           "WHERE i.status = 'COMPLETED' AND i.completedAt >= :startOfWeek")
+    List<java.time.LocalDateTime> findCompletedAtByCompletedAtAfter(
+            @Param("startOfWeek") java.time.LocalDateTime startOfWeek);
+
+    @Query("SELECT i.completedAt FROM DoctorLabRequestItem i JOIN DoctorLabTest t ON i.testCode = t.testCode " +
+           "WHERE t.labCategory = :category AND i.status = 'COMPLETED' AND i.completedAt >= :startOfLastWeek AND i.completedAt <= :endOfLastWeek")
+    List<java.time.LocalDateTime> findCompletedAtByLabCategoryAndCompletedAtBetween(
+            @Param("category") LabCategory category, 
+            @Param("startOfLastWeek") java.time.LocalDateTime startOfLastWeek,
+            @Param("endOfLastWeek") java.time.LocalDateTime endOfLastWeek);
+
+    @Query("SELECT i.completedAt FROM DoctorLabRequestItem i " +
+           "WHERE i.status = 'COMPLETED' AND i.completedAt >= :startOfLastWeek AND i.completedAt <= :endOfLastWeek")
+    List<java.time.LocalDateTime> findCompletedAtByCompletedAtBetween(
+            @Param("startOfLastWeek") java.time.LocalDateTime startOfLastWeek,
+            @Param("endOfLastWeek") java.time.LocalDateTime endOfLastWeek);
 }
+

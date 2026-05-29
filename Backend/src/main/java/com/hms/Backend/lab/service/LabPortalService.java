@@ -129,6 +129,87 @@ public class LabPortalService {
         return toItemDto(item);
     }
 
+    private void populateWeeklyVolume(LabDashboardResponseDto.LabDashboardResponseDtoBuilder builder, LabCategory category) {
+        LocalDate today = LocalDate.now();
+        LocalDate startOfCurrentWeek = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
+        LocalDateTime startOfWeekTime = startOfCurrentWeek.atStartOfDay();
+
+        LocalDate startOfLastWeek = startOfCurrentWeek.minusWeeks(1);
+        LocalDateTime startOfLastWeekTime = startOfLastWeek.atStartOfDay();
+        LocalDateTime endOfLastWeekTime = startOfWeekTime.minusNanos(1);
+
+        List<LocalDateTime> currentWeekCompletions;
+        List<LocalDateTime> lastWeekCompletions;
+
+        if (category == null) {
+            // Admin role, global stats
+            currentWeekCompletions = itemRepository.findCompletedAtByCompletedAtAfter(startOfWeekTime);
+            lastWeekCompletions = itemRepository.findCompletedAtByCompletedAtBetween(startOfLastWeekTime, endOfLastWeekTime);
+        } else {
+            // Technician role, category specific stats
+            currentWeekCompletions = itemRepository.findCompletedAtByLabCategoryAndCompletedAtAfter(category, startOfWeekTime);
+            lastWeekCompletions = itemRepository.findCompletedAtByLabCategoryAndCompletedAtBetween(category, startOfLastWeekTime, endOfLastWeekTime);
+        }
+
+        // Initialize maps or lists for days
+        long[] counts = new long[7]; // Monday=0, Tuesday=1, ... Sunday=6
+        for (LocalDateTime dt : currentWeekCompletions) {
+            if (dt != null) {
+                int dayIndex = dt.getDayOfWeek().getValue() - 1; // getDayOfWeek() returns 1 (Monday) to 7 (Sunday)
+                if (dayIndex >= 0 && dayIndex < 7) {
+                    counts[dayIndex]++;
+                }
+            }
+        }
+
+        long currentTotal = currentWeekCompletions.size();
+        long lastTotal = lastWeekCompletions.size();
+
+        double percentChange = 0.0;
+        if (lastTotal > 0) {
+            percentChange = ((currentTotal - lastTotal) / (double) lastTotal) * 100.0;
+        } else if (currentTotal > 0) {
+            percentChange = 100.0;
+        }
+
+        // Find max count to calculate height percentage relative to highest volume day
+        long maxCount = 0;
+        for (long count : counts) {
+            if (count > maxCount) {
+                maxCount = count;
+            }
+        }
+
+        List<DailyVolumeDto> dailyVolumes = new ArrayList<>();
+        java.time.DayOfWeek todayDayOfWeek = today.getDayOfWeek();
+
+        String[] labels = {"M", "T", "W", "T", "F", "S", "S"};
+        java.time.DayOfWeek[] dayOfWeeks = java.time.DayOfWeek.values(); // Monday, Tuesday, ... Sunday
+
+        for (int i = 0; i < 7; i++) {
+            java.time.DayOfWeek dow = dayOfWeeks[i];
+            long count = counts[i];
+            double percentage = 0.0;
+            if (maxCount > 0) {
+                percentage = count == 0 ? 5.0 : ((double) count / maxCount) * 90.0 + 10.0; // scale between 10% and 100% for beautiful UI scaling
+            } else {
+                percentage = 5.0; // default empty state height
+            }
+
+            dailyVolumes.add(DailyVolumeDto.builder()
+                    .dayName(dow.name())
+                    .dayLabel(labels[i])
+                    .count(count)
+                    .isToday(dow == todayDayOfWeek)
+                    .percentage(percentage)
+                    .build());
+        }
+
+        builder.weeklyCompletedTests(currentTotal)
+               .weeklyChangePercentage(percentChange)
+               .dailyVolumes(dailyVolumes);
+    }
+
     public LabDashboardResponseDto getDashboardStats() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         String username = authentication.getName();
@@ -137,13 +218,14 @@ public class LabPortalService {
         
         // Handle Admin role (global stats)
         if (isAdmin || "admin".equalsIgnoreCase(username)) {
-            return LabDashboardResponseDto.builder()
+            var builder = LabDashboardResponseDto.builder()
                     .pendingTests(itemRepository.countByStatus(STATUS_SENT))
                     .myInProgress(itemRepository.countByStatus(STATUS_IN_PROGRESS))
                     .mySampleCollected(itemRepository.countByStatus(STATUS_SAMPLE_COLLECTED))
                     .myProcessing(itemRepository.countByStatus(STATUS_PROCESSING))
-                    .myCompleted(itemRepository.countByStatus(STATUS_COMPLETED))
-                    .build();
+                    .myCompleted(itemRepository.countByStatus(STATUS_COMPLETED));
+            populateWeeklyVolume(builder, null);
+            return builder.build();
         }
 
         // Handle Technician role (assigned lab stats)
@@ -151,24 +233,27 @@ public class LabPortalService {
             LabTechnicianDto profile = getCurrentlyLoggedInTechnicianProfile();
             LabCategory category = normalizeLabCategory(profile.getAssignedLab());
 
-            return LabDashboardResponseDto.builder()
+            var builder = LabDashboardResponseDto.builder()
                     .pendingTests(itemRepository.countPendingByLabCategory(category))
                     .myInProgress(itemRepository.countByAssignedToAndStatus(username, STATUS_IN_PROGRESS))
                     .mySampleCollected(itemRepository.countByAssignedToAndStatus(username, STATUS_SAMPLE_COLLECTED))
                     .myProcessing(itemRepository.countByAssignedToAndStatus(username, STATUS_PROCESSING))
-                    .myCompleted(itemRepository.countByAssignedToAndStatus(username, STATUS_COMPLETED))
-                    .build();
+                    .myCompleted(itemRepository.countByAssignedToAndStatus(username, STATUS_COMPLETED));
+            populateWeeklyVolume(builder, category);
+            return builder.build();
         } catch (ResponseStatusException e) {
             // If not a technician and not admin, return empty stats instead of 404
-            return LabDashboardResponseDto.builder()
+            var builder = LabDashboardResponseDto.builder()
                     .pendingTests(0L)
                     .myInProgress(0L)
                     .mySampleCollected(0L)
                     .myProcessing(0L)
-                    .myCompleted(0L)
-                    .build();
+                    .myCompleted(0L);
+            populateWeeklyVolume(builder, null);
+            return builder.build();
         }
     }
+
 
     @Transactional
     public LabRequestItemDto collectSample(Long itemId) {

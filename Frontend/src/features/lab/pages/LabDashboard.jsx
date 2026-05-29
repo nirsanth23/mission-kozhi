@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
-import { getLabRequests, getLabDashboardStats } from '../services/labService';
+import { getLabRequests, getLabDashboardStats, getInventoryAlerts, acknowledgeAlert } from '../services/labService';
 
 function LabDashboard() {
   const navigate = useNavigate();
@@ -22,17 +22,22 @@ function LabDashboard() {
     pending: 0,
     urgent: 0,
     inProgress: 0,
-    completed: 0
+    completed: 0,
+    weeklyCompletedTests: 0,
+    weeklyChangePercentage: 0,
+    dailyVolumes: []
   });
+  const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isInitialLoad, setIsInitialLoad] = useState(true);
 
   const fetchDashboard = async () => {
     if (isInitialLoad) setLoading(true);
     try {
-      const [queue, backendStats] = await Promise.all([
+      const [queue, backendStats, alertsRes] = await Promise.all([
         getLabRequests(),
-        getLabDashboardStats()
+        getLabDashboardStats(),
+        getInventoryAlerts()
       ]);
 
       const sortedQueue = [...queue].sort((a, b) =>
@@ -44,8 +49,13 @@ function LabDashboard() {
         pending: backendStats.pendingTests || 0,
         urgent: queue.filter(t => t.priority === 'high').length, // Derived from queue
         inProgress: backendStats.myInProgress || 0,
-        completed: backendStats.myCompleted || 0
+        completed: backendStats.myCompleted || 0,
+        weeklyCompletedTests: backendStats.weeklyCompletedTests || 0,
+        weeklyChangePercentage: backendStats.weeklyChangePercentage || 0,
+        dailyVolumes: backendStats.dailyVolumes || []
       });
+      setAlerts(alertsRes.data || []);
+      window.dispatchEvent(new Event('labDataUpdated'));
       setIsInitialLoad(false);
     } catch (error) {
       console.error("Error fetching lab dashboard data:", error);
@@ -53,6 +63,16 @@ function LabDashboard() {
       setLoading(false);
     }
   };
+
+  const handleAcknowledge = async (alertId) => {
+    try {
+      await acknowledgeAlert(alertId);
+      fetchDashboard();
+    } catch (error) {
+      console.error("Error acknowledging alert:", error);
+    }
+  };
+
 
   useEffect(() => {
     fetchDashboard();
@@ -233,35 +253,71 @@ function LabDashboard() {
                   <span className="text-[10px] font-black uppercase bg-gray-100 px-2 py-1 rounded text-gray-500">This Week</span>
                 </div>
                 
-                {/* Mock Chart Area - Shorter height */}
+                {/* Dynamic Chart Area - Premium aesthetics with HSL styling & micro-animations */}
                 <div className="flex items-end justify-between gap-2 px-1 mb-4 h-24">
-                  {[40, 70, 45, 90, 65, 30].map((h, i) => (
-                    <div key={i} className="flex flex-col items-center gap-1 group w-full">
-                      <div 
-                        className={`w-full rounded-t-sm transition-all duration-500 ${i === 3 ? 'bg-[#0F2E6B]' : 'bg-blue-100 group-hover:bg-blue-200'}`}
-                        style={{ height: `${h}%` }}
-                      ></div>
-                    </div>
-                  ))}
+                  {stats.dailyVolumes && stats.dailyVolumes.length > 0 ? (
+                    stats.dailyVolumes.map((item, i) => {
+                      const isToday = item.isToday || item.today;
+                      return (
+                        <div key={i} className="flex flex-col justify-end items-center gap-1 group w-full relative h-full">
+                          {/* Hover Tooltip showing count */}
+                          <div className="absolute bottom-full mb-1.5 bg-[#0F2E6B] text-white text-[9px] font-black py-1 px-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10 shadow-md">
+                            {item.count} test{item.count !== 1 ? 's' : ''}
+                          </div>
+                          <div 
+                            className={`w-full rounded-t-sm transition-all duration-500 ${
+                              isToday 
+                                ? 'bg-[#0F2E6B] shadow-sm' 
+                                : 'bg-blue-100 group-hover:bg-blue-200'
+                          }`}
+                          style={{ height: `${item.percentage}%` }}
+                        ></div>
+                      </div>
+                    );
+                  })
+                  ) : (
+                    <div className="w-full text-center py-8 text-gray-400 text-xs font-medium">No volume data</div>
+                  )}
                 </div>
                 
-                <div className="grid grid-cols-6 text-center text-[9px] font-black text-gray-300 uppercase tracking-widest mb-4">
-                  <span>M</span>
-                  <span className="text-[#0F2E6B]">T</span>
-                  <span>W</span>
-                  <span>T</span>
-                  <span>F</span>
-                  <span>S</span>
+                <div className="grid grid-cols-7 text-center text-[9px] font-black text-gray-300 uppercase tracking-widest mb-4">
+                  {stats.dailyVolumes && stats.dailyVolumes.length > 0 ? (
+                    stats.dailyVolumes.map((item, i) => {
+                      const isToday = item.isToday || item.today;
+                      return (
+                        <span key={i} className={isToday ? 'text-[#0F2E6B] font-black' : ''}>
+                          {item.dayLabel}
+                        </span>
+                      );
+                    })
+                  ) : (
+                    <>
+                      <span>M</span>
+                      <span>T</span>
+                      <span>W</span>
+                      <span>T</span>
+                      <span>F</span>
+                      <span>S</span>
+                      <span>S</span>
+                    </>
+                  )}
                 </div>
 
                 <div className="flex items-end justify-between">
                   <div>
-                    <p className="text-xl font-black text-[#0F2E6B]">312</p>
+                    <p className="text-xl font-black text-[#0F2E6B]">{stats.weeklyCompletedTests}</p>
                     <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Total Tests</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-xs font-black text-green-500 flex items-center justify-end">
-                      <span className="mr-0.5">↗</span> +12%
+                    <p className={`text-xs font-black flex items-center justify-end ${
+                      stats.weeklyChangePercentage > 0 
+                        ? 'text-green-500' 
+                        : stats.weeklyChangePercentage < 0 
+                          ? 'text-red-500' 
+                          : 'text-gray-400'
+                    }`}>
+                      <span className="mr-0.5">{stats.weeklyChangePercentage > 0 ? '↗' : stats.weeklyChangePercentage < 0 ? '↘' : '•'}</span>
+                      {stats.weeklyChangePercentage > 0 ? '+' : ''}{stats.weeklyChangePercentage.toFixed(0)}%
                     </p>
                   </div>
                 </div>
@@ -277,29 +333,37 @@ function LabDashboard() {
                 </div>
 
                 <div className="space-y-4 mb-6">
-                  {/* Item 1 */}
-                  <div className="flex items-start gap-3">
-                    <div className="w-1.5 h-10 bg-orange-800 rounded-full flex-shrink-0 mt-0.5"></div>
-                    <div className="flex-1">
-                      <p className="text-[12px] font-bold text-[#0F2E6B] leading-tight">EDTA Lavender Tubes</p>
-                      <p className="text-[10px] font-black text-red-500 uppercase tracking-wider mt-1">CRITICAL: 14 UNITS LEFT</p>
+                  {alerts && alerts.length > 0 ? (
+                    alerts.map((alert) => {
+                      const isCritical = alert.alertType === 'CRITICAL' || (alert.alertMessage && alert.alertMessage.toUpperCase().includes('CRITICAL'));
+                      return (
+                        <div key={alert.id} className="flex items-start gap-3 group">
+                          <div className={`w-1.5 h-10 rounded-full flex-shrink-0 mt-0.5 ${
+                            isCritical ? 'bg-red-500' : 'bg-orange-400'
+                          }`}></div>
+                          <div className="flex-1">
+                            <p className="text-[12px] font-bold text-[#0F2E6B] leading-tight">{alert.itemName}</p>
+                            <p className={`text-[10px] font-black uppercase tracking-wider mt-1 ${
+                              isCritical ? 'text-red-500' : 'text-orange-500'
+                            }`}>
+                              {alert.alertMessage}
+                            </p>
+                          </div>
+                          <button 
+                            onClick={() => handleAcknowledge(alert.id)}
+                            className="text-gray-400 hover:text-blue-600 transition-colors"
+                            title="Acknowledge alert"
+                          >
+                            <CheckCircle2 size={14} />
+                          </button>
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <div className="py-6 text-center text-gray-400 text-xs font-medium">
+                      All supplies are fully stocked!
                     </div>
-                    <button className="text-gray-400 hover:text-blue-600">
-                      <RefreshCcw size={14} />
-                    </button>
-                  </div>
-
-                  {/* Item 2 */}
-                  <div className="flex items-start gap-3">
-                    <div className="w-1.5 h-10 bg-orange-300 rounded-full flex-shrink-0 mt-0.5"></div>
-                    <div className="flex-1">
-                      <p className="text-[12px] font-bold text-[#0F2E6B] leading-tight">Glucose Reagent Kit</p>
-                      <p className="text-[10px] font-black text-orange-500 uppercase tracking-wider mt-1">LOW STOCK: 2 DAYS LEFT</p>
-                    </div>
-                    <button className="text-gray-400 hover:text-blue-600">
-                      <RefreshCcw size={14} />
-                    </button>
-                  </div>
+                  )}
                 </div>
 
                 <button 
