@@ -32,10 +32,15 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**", "/api/admin/**", "/api/lab/reports/file/**", "/api/lab/inventory/reports/file/**")
-                        .permitAll()
-                        //.requestMatchers("/api/**").permitAll() // Keeping this for now
-                        .anyRequest().authenticated())
+                    // Allow unauthenticated access to static assets and SPA entrypoints
+                    .requestMatchers(
+                        "/", "/index.html", "/favicon.ico", "/manifest.json", "/robots.txt",
+                        "/static/**", "/assets/**", "/**/*.js", "/**/*.css", "/**/*.png", "/**/*.jpg", "/**/*.svg"
+                    ).permitAll()
+                    .requestMatchers("/api/auth/**", "/api/admin/**", "/api/lab/reports/file/**", "/api/lab/inventory/reports/file/**")
+                    .permitAll()
+                    //.requestMatchers("/api/**").permitAll() // Keeping this for now
+                    .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
                 .httpBasic(httpBasic -> httpBasic.disable())
                 .formLogin(form -> form.disable());

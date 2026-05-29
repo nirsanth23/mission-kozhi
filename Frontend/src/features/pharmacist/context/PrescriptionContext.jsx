@@ -14,7 +14,8 @@ const API_BASE_CANDIDATES = [
 ].filter((value, index, array) => value !== undefined && value !== null && array.indexOf(value) === index);
 
 // Provider that centralizes pending and finished prescriptions so pharmacist views share one authoritative source.
-const PRESCRIPTION_BASE_PATHS = ["/pharmacist/prescriptions", "/api/pharmacist/prescriptions"];
+// Prefer the explicit API path first to avoid accidentally fetching SPA navigation routes which return HTML.
+const PRESCRIPTION_BASE_PATHS = ["/api/pharmacist/prescriptions", "/pharmacist/prescriptions"];
 
 const PrescriptionContext = createContext(null);
 
@@ -24,12 +25,28 @@ const isRetryableStatus = (status) => !status || status === 404;
 
 // Ensure API responses are JSON so the UI does not attempt to parse HTML error pages as data.
 const parseJsonResponse = async (response) => {
-  const contentType = response.headers.get("content-type") || "";
-  if (!contentType.toLowerCase().includes("application/json")) {
-    const body = await response.text();
-    throw new Error(`Expected JSON but received ${contentType || "unknown content type"}: ${body.slice(0, 80)}`);
+  const contentType = (response.headers.get("content-type") || "").toLowerCase();
+
+  // If we didn't get JSON, log the body (truncated) and return null so callers can handle gracefully.
+  if (!contentType.includes("application/json")) {
+    let bodyPreview;
+    try {
+      const text = await response.text();
+      bodyPreview = text.slice(0, 1000);
+    } catch (e) {
+      bodyPreview = `<unable to read body: ${String(e)}>`;
+    }
+
+    console.warn(`Expected JSON but received ${contentType || "unknown content type"}. Response preview:`, bodyPreview);
+    return null;
   }
-  return response.json();
+
+  try {
+    return await response.json();
+  } catch (e) {
+    console.error('Failed to parse JSON response', e);
+    return null;
+  }
 };
 
 const requestPrescriptionApi = async (suffixPath, options = {}) => {
