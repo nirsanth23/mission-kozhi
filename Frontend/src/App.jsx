@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import Login from "./features/auth/pages/Login";
+import SplashScreen from "./features/auth/components/SplashScreen";
 
 // Feature routes
 import LabRoutes from "./features/lab/routes";
@@ -8,12 +9,13 @@ import NurseRoutes from "./features/nurse/routes";
 import DoctorRoutes from "./features/doctor/routes.jsx";
 import ReceptionistLayout from "./features/receiptionist/routes.jsx";
 import PharmacistRoutes from "./features/pharmacist/Routes.jsx";
+import PatientRoutes from "./features/patient/routes";
 
 function App() {
     return (
         <Routes>
-            {/* Default */}
-            <Route path="/" element={<Navigate to="/login" replace />} />
+            {/* Splash Screen */}
+            <Route path="/" element={<SplashScreen />} />
 
             {/* Login */}
             <Route path="/login" element={<Login />} />
@@ -25,9 +27,10 @@ function App() {
             {DoctorRoutes()}
             <Route path="/receptionist/*" element={<ReceptionistLayout />} />
             {PharmacistRoutes()}
+            {PatientRoutes()}
 
             {/* Fallback */}
-            <Route path="*" element={<Navigate to="/login" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
     );
 }

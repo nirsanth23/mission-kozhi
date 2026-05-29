@@ -26,6 +26,7 @@ import docImage from "../../../assets/doc.jpg";
 import logoImage from "../../../assets/healing_nest_logo.png";
 import { login, ROLE_HOME } from "../services/authService";
 
+
 export default function Login() {
   const navigate = useNavigate();
   const dropdownRef = useRef(null);
@@ -40,6 +41,8 @@ export default function Login() {
   // Custom Dropdown State
   const [selectedRole, setSelectedRole] = useState(null);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+
+
 
   // Slideshow State
   const [activeSlide, setActiveSlide] = useState(0);
@@ -481,7 +484,7 @@ export default function Login() {
             </div>
 
             {/* Remember me */}
-            <div className="flex items-center">
+            <div className="flex items-center justify-between">
               <label className="flex items-center gap-2.5 text-sm text-slate-600 font-medium cursor-pointer group">
                 <input
                   type="checkbox"
@@ -491,6 +494,14 @@ export default function Login() {
                 />
                 <span className="group-hover:text-slate-800 transition-colors">Remember me</span>
               </label>
+
+              <button
+                type="button"
+                onClick={() => navigate("/patient/login")}
+                className="text-xs font-semibold text-slate-400 hover:text-sky-600 hover:underline transition-colors cursor-pointer"
+              >
+                Patient Portal Login
+              </button>
             </div>
 
             {/* Error Message */}
