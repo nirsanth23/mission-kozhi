@@ -72,6 +72,8 @@ function mapPrescription(p) {
   return {
     dbId: p.id,
     transactionId: p.id ? `T${String(p.id).padStart(4, "0")}` : "-",
+    status: p.status || "PENDING",
+    priority: p.priority || null,
     pid: p.patientCode,
     queuedAt: p.sentToPharmacyAt || null,
     dt: p.sentToPharmacyAt
@@ -106,6 +108,8 @@ function mapHistory(p) {
   return {
     dbId: p.id,
     transactionId: p.id ? `T${String(p.id).padStart(4, "0")}` : "-",
+    status: p.status || "DISPENSED",
+    priority: p.priority || null,
     pid: p.patientCode,
     patientName: p.patientName,
     doctorId: p.doctorCode,

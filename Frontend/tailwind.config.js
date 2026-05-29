@@ -8,9 +8,9 @@ export default {
     extend: {
       colors: {
         primary: {
-          DEFAULT: '#53B4E4', // Updated from dashboard portal
-          dark: '#1d4ed8',
-          light: '#3b82f6',
+          DEFAULT: '#061E8A',
+          dark: '#04155f',
+          light: '#2742b0',
         },
         secondary: '#10b981',
         accent: '#f59e0b',

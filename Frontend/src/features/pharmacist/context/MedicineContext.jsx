@@ -60,20 +60,22 @@ const getAuthHeaders = () => {
 export function MedicineProvider({ children }) {
   const [medicines, setMedicines] = useState([]);
   const [groups, setGroups]       = useState([]);
+  const [suppliers, setSuppliers] = useState([]);
 
-
-  // Fetch medicines and groups once so the provider offers a ready inventory snapshot to consumers.
+  // Fetch medicines, groups, and suppliers once so the provider offers a ready inventory snapshot to consumers.
   useEffect(() => {
     const fetchAll = async () => {
       try {
-        const [medRes, grpRes] = await Promise.all([
+        const [medRes, grpRes, supRes] = await Promise.all([
           requestPharmacistApi(MEDICINES_PATH_CANDIDATES, (url) => axios.get(url, getAuthHeaders())),
           requestPharmacistApi(GROUPS_PATH_CANDIDATES, (url) => axios.get(url, getAuthHeaders())),
+          requestPharmacistApi(['/suppliers', '/api/suppliers'], (url) => axios.get(url, getAuthHeaders())).catch(() => ({ data: [] })),
         ]);
         setMedicines(Array.isArray(medRes.data) ? medRes.data : []);
         setGroups(Array.isArray(grpRes.data)    ? grpRes.data : []);
+        setSuppliers(Array.isArray(supRes.data) ? supRes.data : []);
       } catch (error) {
-        console.error("Failed to fetch medicines / groups", error);
+        console.error("Failed to fetch medicines / groups / suppliers", error);
       }
     };
     fetchAll();
@@ -85,8 +87,68 @@ export function MedicineProvider({ children }) {
       MEDICINES_PATH_CANDIDATES,
       (url) => axios.post(url, payload, getAuthHeaders())
     );
-    setMedicines((prev) => [res.data, ...prev]);
+    const savedMedicine = await requestPharmacistApi(
+      MEDICINES_PATH_CANDIDATES.map((path) => `${path}/${res.data.id}`),
+      (url) => axios.get(url, getAuthHeaders())
+    );
+    setMedicines((prev) => [savedMedicine.data, ...prev.filter((medicine) => medicine.id !== savedMedicine.data.id)]);
+    return savedMedicine.data;
+  }, []);
+
+  const fetchMedicines = useCallback(async () => {
+    const res = await requestPharmacistApi(
+      MEDICINES_PATH_CANDIDATES,
+      (url) => axios.get(url, getAuthHeaders())
+    );
+    const nextMedicines = Array.isArray(res.data) ? res.data : [];
+    setMedicines(nextMedicines);
+    return nextMedicines;
+  }, []);
+
+  const fetchGroups = useCallback(async () => {
+    const res = await requestPharmacistApi(
+      GROUPS_PATH_CANDIDATES,
+      (url) => axios.get(url, getAuthHeaders())
+    );
+    const nextGroups = Array.isArray(res.data) ? res.data : [];
+    setGroups(nextGroups);
+    return nextGroups;
+  }, []);
+
+  const createSupplier = useCallback(async (payload) => {
+    const res = await requestPharmacistApi(
+      ['/suppliers', '/api/suppliers'],
+      (url) => axios.post(url, payload, getAuthHeaders())
+    );
+    setSuppliers((prev) => [res.data, ...prev]);
     return res.data;
+  }, []);
+
+  const fetchSuppliers = useCallback(async () => {
+    const res = await requestPharmacistApi(
+      ['/suppliers', '/api/suppliers'],
+      (url) => axios.get(url, getAuthHeaders())
+    );
+    const nextSuppliers = Array.isArray(res.data) ? res.data : [];
+    setSuppliers(nextSuppliers);
+    return nextSuppliers;
+  }, []);
+
+  const updateSupplier = useCallback(async (id, payload) => {
+    const res = await requestPharmacistApi(
+      ['/suppliers', '/api/suppliers'].map((path) => `${path}/${id}`),
+      (url) => axios.put(url, payload, getAuthHeaders())
+    );
+    setSuppliers((prev) => prev.map((s) => (s.id === id ? res.data : s)));
+    return res.data;
+  }, []);
+
+  const deleteSupplier = useCallback(async (id) => {
+    await requestPharmacistApi(
+      ['/suppliers', '/api/suppliers'].map((path) => `${path}/${id}`),
+      (url) => axios.delete(url, getAuthHeaders())
+    );
+    setSuppliers((prev) => prev.filter((s) => s.id !== id));
   }, []);
 
   // prev - current medicine list
@@ -119,6 +181,16 @@ export function MedicineProvider({ children }) {
   }, []);
 
 
+  const updateStock = useCallback(async (medicineId, stockId, payload) => {
+    const res = await requestPharmacistApi(
+      MEDICINES_PATH_CANDIDATES.map((path) => `${path}/${medicineId}/stock/${stockId}`),
+      (url) => axios.put(url, payload, getAuthHeaders())
+    );
+    setMedicines((prev) => prev.map((m) => (m.id === medicineId ? res.data : m)));
+    return res.data;
+  }, []);
+
+
   const deleteStock = useCallback(async (medicineId, stockId) => {
     const res = await requestPharmacistApi(
       MEDICINES_PATH_CANDIDATES.map((path) => `${path}/${medicineId}/stock/${stockId}`),
@@ -138,8 +210,42 @@ export function MedicineProvider({ children }) {
   }, []);
 
   const value = useMemo(
-      () => ({ medicines, groups, createMedicine, updateMedicine, deleteMedicine, addStock, deleteStock, getMedicine }),
-      [medicines, groups, createMedicine, updateMedicine, deleteMedicine, addStock, deleteStock, getMedicine]
+      () => ({ 
+        medicines, 
+        groups, 
+        suppliers, 
+        createMedicine, 
+        fetchMedicines,
+        fetchGroups,
+        updateMedicine, 
+        deleteMedicine, 
+        addStock, 
+        updateStock,
+        deleteStock, 
+        getMedicine,
+        createSupplier,
+        fetchSuppliers,
+        updateSupplier,
+        deleteSupplier
+      }),
+      [
+        medicines, 
+        groups, 
+        suppliers, 
+        createMedicine, 
+        fetchMedicines,
+        fetchGroups,
+        updateMedicine, 
+        deleteMedicine, 
+        addStock, 
+        updateStock,
+        deleteStock, 
+        getMedicine,
+          createSupplier,
+        fetchSuppliers,
+          updateSupplier,
+          deleteSupplier
+      ]
   );
 
   return (

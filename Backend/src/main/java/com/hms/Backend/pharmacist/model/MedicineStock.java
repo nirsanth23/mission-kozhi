@@ -24,6 +24,8 @@ public class MedicineStock {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    private String vendorBatchId;
+
     private Integer quantity;
 
     private String manufacturingDate;

@@ -1,150 +1,455 @@
 import React, { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, Link } from "react-router-dom";
 import {
   Inbox,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Download,
+  Search,
+  Filter,
+  X,
+  AlertCircle,
+  TrendingUp,
+  FileText
 } from "lucide-react";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
 import { useMedicines } from "../context/MedicineContext.jsx";
-import PrescriptionListCard from "../components/PrescriptionListCard.jsx";
-import PharmacistButton from "../components/PharmacistButton.jsx";
 import { getPrescriptionRows } from "../utils/prescriptionViewModels.js";
+
+function normalizeStatus(value) {
+  if (!value || typeof value !== "string") return "";
+  return value.trim().toUpperCase().replace(/[_-]+/g, " ");
+}
+
+function formatOverviewDate(reference = new Date()) {
+  if (Number.isNaN(reference.getTime())) return "-";
+  return reference.toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "2-digit",
+    month: "short",
+  });
+}
 
 export default function Prescriptions() {
   const { pendingPrescriptions, patientHistory } = usePrescription();
   const { medicines } = useMedicines();
   const [searchParams, setSearchParams] = useSearchParams();
-  // Persist the active tab in the URL so the user's view preference survives a page refresh.
-  // This also makes tab state shareable via URL and integrates with browser history.
-  const initialTab = searchParams.get("tab") === "finished" ? "finished" : "pending";
-  const [activeTab, setActiveTab] = useState(initialTab);
-  const isFinishedTab = activeTab === "finished";
 
+  // Internal Filter & Search States
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedPriority, setSelectedPriority] = useState("");
+  const [selectedDoctor, setSelectedDoctor] = useState("");
+  const [selectedPayment, setSelectedPayment] = useState("");
+  const [dateRange, setDateRange] = useState("");
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
 
-  // When switching tabs, reset pagination to page 1 so users always see fresh results
-  // and the URL reflects the new tab to preserve navigation state.
+  // Status Tab selection configuration
+  const activeTab = searchParams.get("tab") || "all";
+  
   const setTab = (tab) => {
-    setActiveTab(tab);
-    setSearchParams(tab === "finished" ? { tab: "finished" } : {});
+    if (tab === "all") {
+      setSearchParams({});
+    } else {
+      setSearchParams({ tab });
+    }
     setCurrentPage(1);
   };
 
-  // Compute the active tab's prescription list (pending or finished) along with enriched
-  // display data (formatted dates, billing amounts) only when inputs change to avoid
-  // expensive recalculations on every render.
-  const currentRows = useMemo(
-    () => getPrescriptionRows(activeTab, pendingPrescriptions, patientHistory, medicines),
-    [activeTab, pendingPrescriptions, patientHistory, medicines]
+  // Resolve all datasets into standard view-models
+  const allPendingRows = useMemo(
+    () => getPrescriptionRows("pending", pendingPrescriptions, patientHistory, medicines),
+    [pendingPrescriptions, patientHistory, medicines]
   );
 
-  // Slice the full list into pages so large prescription lists don't render all cards at once,
-  // keeping the UI fast and responsive.
-  const totalPages = Math.ceil(currentRows.length / itemsPerPage) || 1;
+  const allFinishedRows = useMemo(
+    () => getPrescriptionRows("finished", pendingPrescriptions, patientHistory, medicines),
+    [pendingPrescriptions, patientHistory, medicines]
+  );
+
+  // Combine both arrays to compute dynamic totals and handle the "All" view option
+  const allCombinedRows = useMemo(() => {
+    return [...allPendingRows, ...allFinishedRows];
+  }, [allPendingRows, allFinishedRows]);
+
+  // Map backend stats dynamically into the dashboard metric card logic
+  const totalCount = allCombinedRows.length;
+  const pendingCount = allPendingRows.length;
+  const finishedCount = allFinishedRows.length;
+
+  const cancelledCount = useMemo(
+    () => allCombinedRows.filter((row) => normalizeStatus(row.status).includes("CANCEL")).length,
+    [allCombinedRows]
+  );
+
+  const onHoldCount = useMemo(
+    () => allCombinedRows.filter((row) => normalizeStatus(row.status).includes("HOLD")).length,
+    [allCombinedRows]
+  );
+
+  // Filter Pipeline matching configuration inputs
+  const filteredRows = useMemo(() => {
+    let source = allCombinedRows;
+    if (activeTab === "pending") source = allPendingRows;
+    if (activeTab === "finished") source = allFinishedRows;
+    if (activeTab === "cancelled") source = allCombinedRows.filter((row) => normalizeStatus(row.status).includes("CANCEL"));
+    if (activeTab === "onhold") source = allCombinedRows.filter((row) => normalizeStatus(row.status).includes("HOLD"));
+
+    return source.filter((row) => {
+      const matchSearch =
+        !searchTerm ||
+        row.patientName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        String(row.pid)?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        row.doctor?.toLowerCase().includes(searchTerm.toLowerCase());
+
+      const matchPriority = !selectedPriority || row.priority === selectedPriority;
+      const matchDoctor = !selectedDoctor || row.doctor === selectedDoctor;
+
+      return matchSearch && matchPriority && matchDoctor;
+    });
+  }, [activeTab, allCombinedRows, allPendingRows, allFinishedRows, searchTerm, selectedPriority, selectedDoctor]);
+
+  // Slicing pagination windows
+  const totalPages = Math.ceil(filteredRows.length / rowsPerPage) || 1;
   const paginatedRows = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return currentRows.slice(startIndex, startIndex + itemsPerPage);
-  }, [currentRows, currentPage]);
+    const startIndex = (currentPage - 1) * rowsPerPage;
+    return filteredRows.slice(startIndex, startIndex + rowsPerPage);
+  }, [filteredRows, currentPage, rowsPerPage]);
+
+  const clearAllFilters = () => {
+    setSearchTerm("");
+    setSelectedPriority("");
+    setSelectedDoctor("");
+    setSelectedPayment("");
+    setDateRange("");
+    setCurrentPage(1);
+  };
+
+  // Collect distinct doctors from array for filter dropdown generation
+  const uniqueDoctors = useMemo(() => {
+    const docs = allCombinedRows.map((r) => r.doctor).filter(Boolean);
+    return [...new Set(docs)];
+  }, [allCombinedRows]);
+
+  const activeFilterCount = useMemo(
+    () => [searchTerm, selectedPriority, selectedDoctor, selectedPayment, dateRange].filter(Boolean).length,
+    [searchTerm, selectedPriority, selectedDoctor, selectedPayment, dateRange]
+  );
 
   return (
-    <div className="min-h-screen bg-[#E6E8EB80] text-slate-900" style={{ fontFamily: "Poppins" }}>
-      <div className="mx-auto max-w-5xl px-6 py-12">
+    <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+      {/* HEADER SECTION */}
+      <div className="flex justify-between items-start mb-8">
+        <div>
+          <h1 className="text-3xl font-extrabold text-[#0F2E6B]">Prescription list</h1>
+          <p className="text-slate-500 mt-1 font-medium text-sm">
+            Overview for {formatOverviewDate()} • <span className="text-slate-400">Shift: Morning (Inpatient)</span>
+          </p>
+        </div>
+      </div>
 
-        <header className="mb-10 flex flex-col items-center text-center">
-          <h1 className="text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
-            Prescriptions
-          </h1>
-          <p className="mt-3 text-lg text-slate-500">
-            Manage and dispense medical orders          </p>
-        </header>
+      {/* TOP STAT CARDS (Reuses Dashboard styling as requested) */}
+      <div className="grid grid-cols-4 gap-6 mb-8">
+        <StatCard
+          title="TOTAL PRESCRIPTIONS"
+          value={totalCount}
+          trend="+2.4% vs last week"
+        />
+        <StatCard
+          title="PENDING"
+          value={pendingCount}
+          trend="Requires immediate order"
+          isAlert={pendingCount > 0}
+          textColor="#BA1A1A"
+        />
+        <StatCard
+          title="DISPENSED"
+          value={finishedCount}
+          trend="Audit scheduled for Friday"
+          textColor="#9F4200"
+        />
+        <StatCard
+          title="CANCELLED"
+          value={cancelledCount}
+          trend="88% of daily target"
+          isBlueBorder
+        />
+      </div>
 
-        <div className="flex justify-center mb-12">
-          <div className="inline-flex p-1.5 bg-slate-100 rounded-2xl border border-slate-200 shadow-inner">
-            <button
-              onClick={() => setTab("pending")}
-              className={`flex items-center gap-2 px-8 py-3 rounded-xl text-sm font-bold transition-all duration-200 ${activeTab === "pending"
-                ? "bg-white text-primary shadow-sm"
-                : "text-slate-500 hover:text-slate-700"
-                }`}
-            >
-              Pending
-              <span className={`ml-1 px-2 py-0.5 rounded-md text-[10px] ${activeTab === 'pending' ? 'bg-primary/15 text-primary' : 'bg-slate-200'}`}>
-                {pendingPrescriptions.length}
-              </span>
-            </button>
-            <button
-              onClick={() => setTab("finished")}
-              className={`flex items-center gap-2 px-8 py-3 rounded-xl text-sm font-bold transition-all duration-200 ${activeTab === "finished"
-                ? "bg-white text-emerald-600 shadow-sm"
-                : "text-slate-500 hover:text-slate-700"
-                }`}
-            >
-              Finished
-              <span className={`ml-1 px-2 py-0.5 rounded-md text-[10px] ${activeTab === 'finished' ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-200'}`}>
-                {patientHistory.length}
-              </span>
+      {/* SEARCH, TAB FILTER, AND SELECTION CONTROLS WINDOW */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 mb-6">
+        
+        {/* ROW 1: View Selection Tabs + Search Box */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4 mb-4">
+          <div className="flex flex-wrap gap-2 text-xs font-bold">
+            <FilterTab label="All" count={totalCount} active={activeTab === "all"} onClick={() => setTab("all")} />
+            <FilterTab label="Pending" count={pendingCount} active={activeTab === "pending"} onClick={() => setTab("pending")} colorClass="bg-blue-50 text-blue-600" />
+            <FilterTab label="Dispensed" count={finishedCount} active={activeTab === "finished"} onClick={() => setTab("finished")} />
+            <FilterTab label="Cancelled" count={cancelledCount} active={activeTab === "cancelled"} onClick={() => setTab("cancelled")} />
+            <FilterTab label="On Hold" count={onHoldCount} active={activeTab === "onhold"} onClick={() => setTab("onhold")} />
+          </div>
+
+          <div className="flex items-center gap-2 max-w-md w-full">
+            <div className="relative flex-1 group">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-[#0F2E6B] transition-colors" size={16} />
+              <input
+                type="text"
+                placeholder="Search by patient, RX ID, doctor..."
+                value={searchTerm}
+                onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-[#0F2E6B]/10 focus:border-[#0F2E6B] transition-all"
+              />
+            </div>
+            <button className="flex items-center gap-1.5 border border-slate-200 px-3 py-2 rounded-lg text-xs font-bold text-slate-600 bg-white">
+              <Filter size={14} /> Filters <span className="h-4 w-4 bg-[#0F2E6B] text-white text-[9px] rounded-full flex items-center justify-center">{activeFilterCount}</span>
             </button>
           </div>
         </div>
 
-        <div className="space-y-4">
-          {paginatedRows.map((item, idx) => (
-            <PrescriptionListCard
-              key={`${item.dbId || item.pid}-${idx}`}
-              item={item}
-              isFinished={isFinishedTab}
+        {/* ROW 2: Advanced Dropdown Filter Bar */}
+        <div className="grid grid-cols-12 gap-4 items-end">
+          <div className="col-span-3">
+            <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1 block">Date Range</label>
+            <input
+              type="text"
+              placeholder={formatOverviewDate()}
+              value={dateRange}
+              onChange={(e) => setDateRange(e.target.value)}
+              className="w-full bg-white border border-slate-200 rounded-lg py-2 px-3 text-xs outline-none focus:border-[#0F2E6B]"
             />
-          ))}
-
-          {/* Show a friendly empty state message so users know the list is empty vs. loading. */}
-          {currentRows.length === 0 && (
-            <div className="bg-slate-50 rounded-[40px] border-2 border-dashed border-slate-200 py-20 flex flex-col items-center">
-              <div className="bg-white p-4 rounded-3xl shadow-sm mb-4">
-                <Inbox size={48} className="text-slate-300" />
-              </div>
-              <p className="text-slate-900 font-bold text-lg">All caught up!</p>
-              <p className="text-slate-500 mt-1">No {activeTab} prescriptions found in the system.</p>
-            </div>
-          )}
+          </div>
+          <div className="col-span-3">
+            <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1 block">Priority</label>
+            <select
+              value={selectedPriority}
+              onChange={(e) => { setSelectedPriority(e.target.value); setCurrentPage(1); }}
+              className="w-full bg-white border border-slate-200 rounded-lg py-2 px-3 text-xs outline-none focus:border-[#0F2E6B]"
+            >
+              <option value="">All Priorities</option>
+              <option value="STAT">STAT</option>
+              <option value="URGENT">URGENT</option>
+              <option value="ROUTINE">ROUTINE</option>
+            </select>
+          </div>
+          <div className="col-span-3">
+            <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1 block">Doctor</label>
+            <select
+              value={selectedDoctor}
+              onChange={(e) => { setSelectedDoctor(e.target.value); setCurrentPage(1); }}
+              className="w-full bg-white border border-slate-200 rounded-lg py-2 px-3 text-xs outline-none focus:border-[#0F2E6B]"
+            >
+              <option value="">All Doctors</option>
+              {uniqueDoctors.map((doc) => (
+                <option key={doc} value={doc}>{doc}</option>
+              ))}
+            </select>
+          </div>
+          <div className="col-span-2">
+            <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1 block">Payment Type</label>
+            <select
+              value={selectedPayment}
+              onChange={(e) => setSelectedPayment(e.target.value)}
+              className="w-full bg-white border border-slate-200 rounded-lg py-2 px-3 text-xs outline-none focus:border-[#0F2E6B]"
+            >
+              <option value="">All Types</option>
+              <option value="Insurance">Insurance</option>
+              <option value="Cash">Cash</option>
+            </select>
+          </div>
+          <div className="col-span-1">
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className="w-full bg-[#0F2E6B] text-white text-xs font-bold py-2 rounded-lg text-center hover:bg-opacity-90 transition-all whitespace-nowrap"
+            >
+              Clear Filters
+            </button>
+          </div>
         </div>
+      </div>
 
-        {/* Show pagination controls only when there are results to avoid cluttering the empty state. */}
-        {currentRows.length > 0 && (
-          <div className="mt-8 flex items-center justify-between">
-            <p className="text-sm text-slate-700 font-medium">
-              Showing {currentRows.length > 0 ? ((currentPage - 1) * itemsPerPage) + 1 : 0} to {Math.min(currentPage * itemsPerPage, currentRows.length)} of {currentRows.length} results
-            </p>
-            <div className="flex items-center gap-3">
-              <PharmacistButton
-                variant="iconSolid"
-                size="squareMd"
-                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                disabled={currentPage === 1}
-                className={currentPage === 1 ? "opacity-50 cursor-not-allowed" : ""}
-              >
-                <ChevronLeft size={18} />
-              </PharmacistButton>
-              <div className="flex items-center gap-2 rounded-xl bg-white shadow-sm border border-slate-100 px-5 py-2.5">
-                <span className="text-sm font-bold text-slate-700">
-                  Page {String(currentPage).padStart(2, '0')} of {String(totalPages).padStart(2, '0')}
-                </span>
+      {/* DATA GRID SHEET TABLE */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+        <table className="w-full text-xs text-left">
+          <thead className="bg-slate-50/50 text-slate-400 font-bold tracking-wider border-b border-slate-100 uppercase">
+            <tr>
+              <th className="px-8 py-3.5">RX ID</th>
+              <th className="px-4 py-3.5">Patient Name</th>
+              <th className="px-4 py-3.5">Doctor</th>
+              <th className="px-4 py-3.5">Date / Time</th>
+              <th className="px-4 py-3.5">Items</th>
+              <th className="px-4 py-3.5">Priority</th>
+              <th className="px-4 py-3.5">Status</th>
+              <th className="px-8 py-3.5"></th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-50 font-bold text-slate-700">
+            {paginatedRows.length === 0 ? (
+              <tr>
+                <td colSpan={8} className="py-20 text-center">
+                  <div className="flex flex-col items-center justify-center">
+                    <Inbox size={40} className="text-slate-300 mb-2" />
+                    <p className="text-sm font-bold text-slate-800">All caught up!</p>
+                    <p className="text-slate-400 text-xs font-normal mt-0.5">No matching prescription lists found.</p>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              paginatedRows.map((row, index) => {
+                const priorityStyles = 
+                  row.priority === "STAT" ? "bg-red-50 text-red-600 border border-red-100" :
+                  row.priority === "URGENT" ? "bg-orange-50 text-orange-600 border border-orange-100" :
+                  "bg-blue-50 text-blue-600 border border-blue-100";
+
+                const isRowPending = !patientHistory.some(h => String(h.pid) === String(row.pid));
+                const statusLabel = isRowPending ? "Pending" : "Dispensed";
+                const statusStyles = isRowPending ? "bg-orange-50 text-orange-600" : "bg-emerald-50 text-emerald-600";
+
+                return (
+                  <tr key={`${row.pid}-${index}`} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="px-8 py-4 text-blue-700">
+                      <Link to={`/prescription/${row.pid}`} className="hover:underline">
+                        RX-{row.pid || "10078"}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-4 text-slate-800">{row.patientName}</td>
+                    <td className="px-4 py-4 text-slate-500 font-medium">{row.doctor}</td>
+                    <td className="px-4 py-4 text-slate-500 font-medium">{row.dt}</td>
+                    <td className="px-4 py-4 text-slate-600">{row.medication?.split(",").length || 1}</td>
+                    <td className="px-4 py-4">
+                      <span className={`text-[9px] font-extrabold px-2 py-0.5 rounded uppercase ${priorityStyles}`}>
+                        {row.priority || "Routine"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4">
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${statusStyles}`}>
+                        {statusLabel}
+                      </span>
+                    </td>
+                    <td className="px-8 py-4 text-right">
+                      <Link to={`/prescription/${row.pid}`} className="text-slate-400 hover:text-[#0F2E6B]">
+                        <ChevronRight size={16} />
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+
+        {/* COMPREHENSIVE PAGINATION FOOTER CONTROL */}
+        {filteredRows.length > 0 && (
+          <div className="px-8 py-4 flex flex-col sm:flex-row justify-between items-center bg-slate-50/30 gap-4">
+            <span className="text-[11px] font-bold text-slate-400 uppercase">
+              Showing {((currentPage - 1) * rowsPerPage) + 1} to {Math.min(currentPage * rowsPerPage, filteredRows.length)} of {filteredRows.length} prescriptions
+            </span>
+            
+            <div className="flex items-center gap-6">
+              <div className="flex items-center gap-1 text-xs">
+                <button
+                  disabled={currentPage === 1}
+                  onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                  className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <ChevronLeft size={14} />
+                </button>
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                  <button
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${
+                      currentPage === page 
+                        ? "bg-[#0F2E6B] text-white" 
+                        : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    {page}
+                  </button>
+                ))}
+                <button
+                  disabled={currentPage === totalPages}
+                  onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                  className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <ChevronRight size={14} />
+                </button>
               </div>
-              <PharmacistButton
-                variant="iconSolid"
-                size="squareMd"
-                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                disabled={currentPage === totalPages}
-                className={currentPage === totalPages ? "opacity-50 cursor-not-allowed" : ""}
-              >
-                <ChevronRight size={18} />
-              </PharmacistButton>
+
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
+                <span className="whitespace-nowrap">Rows per page:</span>
+                <select
+                  value={rowsPerPage}
+                  onChange={(e) => { setRowsPerPage(Number(e.target.value)); setCurrentPage(1); }}
+                  className="bg-white border border-slate-200 rounded px-1.5 py-1 outline-none text-slate-700"
+                >
+                  <option value={5}>5</option>
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                </select>
+              </div>
             </div>
           </div>
         )}
-
       </div>
+
+      {/* FOOTER INFORMATIONAL SAFETY BANNER */}
+      <div className="mt-6 bg-[#FFFFFF] rounded-xl border border-slate-100 p-4 flex flex-col sm:flex-row justify-between items-center gap-4 shadow-sm">
+        <div className="flex items-center gap-3">
+          <div className="h-5 w-5 bg-blue-50 border border-blue-200 rounded-full flex items-center justify-center text-blue-600 font-bold text-xs">✓</div>
+          <p className="text-[11px] font-semibold text-slate-500 leading-relaxed">
+            Ensure accuracy in dispensing and always verify the prescription. Patient safety is our priority.
+          </p>
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="text-right">
+            <p className="text-[11px] font-extrabold text-slate-800">Need Help?</p>
+            <p className="text-[10px] text-slate-400 font-medium">Contact support for any assistance</p>
+          </div>
+          <button type="button" className="border border-slate-200 bg-white text-slate-700 font-bold text-xs px-4 py-2 rounded-lg hover:bg-slate-50 transition-colors">
+            Contact Support
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Subcomponent implementations used to preserve performance and structure
+function FilterTab({ label, count, active, onClick, colorClass }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`px-3 py-1.5 rounded-lg flex items-center gap-2 transition-all border ${
+        active 
+          ? "bg-white text-[#0F2E6B] border-slate-200 shadow-sm" 
+          : "text-slate-400 bg-transparent border-transparent hover:text-slate-600"
+      }`}
+    >
+      <span>{label}</span>
+      <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-extrabold ${active ? (colorClass || 'bg-slate-100 text-slate-600') : 'bg-slate-100 text-slate-400'}`}>
+        {count}
+      </span>
+    </button>
+  );
+}
+
+function StatCard({ title, value, trend, isAlert, isBlueBorder, textColor }) {
+  return (
+    <div
+      className={`bg-white p-6 rounded-2xl shadow-sm border-l-4 transition-all ${
+        isBlueBorder ? 'border-blue-900' : 'border-transparent'
+      }`}
+    >
+      <p className="text-[10px] font-extrabold text-slate-400 mb-2 text-left">{title}</p>
+      <p className="text-3xl font-extrabold text-left" style={{ color: textColor || (isAlert ? '#EF4444' : '#0F2E6B') }}>
+        {value}
+      </p>
+      <p className="text-[11px] mt-2 font-bold text-left" style={{ color: textColor || (isAlert ? '#EF4444' : '#64748B') }}>
+        {isAlert ? <AlertCircle size={12} className="inline mr-1" /> : <TrendingUp size={12} className="inline mr-1" />}
+        {trend}
+      </p>
     </div>
   );
 }

@@ -21,6 +21,8 @@ import AddMedicineStock from "./pages/AddMedicineStock.jsx";
 import ExpiredMedicines from "./pages/ExpiredMedicines.jsx";
 import LowStockMedicines from "./pages/LowStockMedicines.jsx";
 import Notifications from "./pages/Notifications.jsx";
+import AddNewSupplier from "./pages/AddNewSupplier.jsx";
+import Suppliers from "./pages/Suppliers.jsx";
 
 // Providers
 import { MedicineProvider } from "./context/MedicineContext.jsx";
@@ -47,6 +49,8 @@ export default function PharmacistRoutes() {
             <Route path="/medicines" element={<Medicines />} />
             <Route path="/medicines/:medicineId" element={<MedicineDetails />} />
             <Route path="/medicines/new" element={<AddNewMedicine />} />
+            <Route path="/inventory/suppliers" element={<Suppliers />} />
+            <Route path="/inventory/suppliers/new" element={<AddNewSupplier />} />
             <Route path="/medicines/:medicineId/edit" element={<EditMedicine />} />
             <Route path="/medicine-groups" element={<MedicineGroups />} />
             <Route path="/medicine-groups/:groupName" element={<MedicineGroupDetails />} />

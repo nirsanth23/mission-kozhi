@@ -1,13 +1,27 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Save, X, Pill, DollarSign, Activity, Truck, Info } from "lucide-react";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import { parseValidatedPrice, isValidPriceInput } from "../utils/medicinePriceValidation.js";
 import { parseValidatedStock, isValidStockInput } from "../utils/medicineStockValidation.js";
 
+const generateCode = (prefix) => {
+  const now = new Date();
+  const stamp = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+    String(now.getHours()).padStart(2, "0"),
+    String(now.getMinutes()).padStart(2, "0"),
+    String(now.getSeconds()).padStart(2, "0"),
+  ].join("");
+  const random = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `${prefix}-${stamp}-${random}`;
+};
+
 export default function AddNewMedicine() {
   const navigate = useNavigate();
-  const { createMedicine, groups } = useMedicines();
+  const { createMedicine, groups, suppliers, medicines } = useMedicines();
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
 
@@ -15,10 +29,14 @@ export default function AddNewMedicine() {
     name: "",
     group: "",
     sku: "",
+    vendorBatchId: "",
+    contractPrice: "",
+    manufactureDate: "",
     stock: "",
     price: "",
     expiryDate: "",
     specialInstructions: "",
+    supplier: "",
     storage: {
       refrigerated: false,
       controlled: false,
@@ -49,6 +67,29 @@ export default function AddNewMedicine() {
       storage: { ...p.storage, [key]: e.target.checked }
     }));
   };
+
+  const nextSku = useMemo(() => {
+    const nextNumber = medicines.length + 1;
+    return `SKU-${nextNumber}`;
+  }, [medicines]);
+
+  const nextVendorBatchId = useMemo(() => {
+    const batchNumbers = medicines.flatMap((medicine) =>
+      (medicine?.stockBatches || [])
+        .map((batch) => Number(String(batch?.vendorBatchId || "").replace(/^VB-/, "")))
+        .filter(Number.isFinite)
+    );
+    const nextNumber = batchNumbers.length > 0 ? Math.max(...batchNumbers) + 1 : 1;
+    return `VB-${nextNumber}`;
+  }, [medicines]);
+
+  useEffect(() => {
+    setForm((current) => ({
+      ...current,
+      sku: current.sku || nextSku,
+      vendorBatchId: current.vendorBatchId || nextVendorBatchId,
+    }));
+  }, [nextSku, nextVendorBatchId]);
 
   const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all";
   const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
@@ -87,6 +128,9 @@ export default function AddNewMedicine() {
       group: form.group,
       price: priceResult.value,
       stock: stockResult.value,
+      expiryDate: form.expiryDate,
+      manufacturingDate: form.manufactureDate,
+      contractPrice: form.contractPrice,
       lastUpdated: new Date().toLocaleDateString("en-GB", {
         day: "2-digit",
         month: "long",
@@ -94,8 +138,8 @@ export default function AddNewMedicine() {
       }),
       howToUse: form.specialInstructions?.trim() || "",
       sideEffects: "",
-      manufacturer: "",
-      dosageForm: "",
+      manufacturer: form.supplier || "",
+      dosageForm: form.dosageForm?.trim() || "",
       strength: "",
     };
 
@@ -143,13 +187,8 @@ export default function AddNewMedicine() {
 
               <div className="grid grid-cols-2 gap-6">
                 <div>
-                  <label className={labelCls}>SKU / ID CODE</label>
-                  <input
-                    placeholder="SKU-882-990"
-                    className={inputCls}
-                    value={form.sku}
-                    onChange={update("sku")}
-                  />
+                  <label className={labelCls}>Medicine ID</label>
+                  <input className={`${inputCls} bg-slate-100 text-slate-700 font-semibold`} value={form.sku || nextSku} readOnly />
                 </div>
                 <div>
                   <label className={labelCls}>Category</label>
@@ -181,22 +220,33 @@ export default function AddNewMedicine() {
                 />
               </div>
               <div>
-                <label className={labelCls}>Unit Price (USD)</label>
+                <label className={labelCls}>Unit Price (LKR)</label>
                 <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">$</span>
+                  <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">
+                    LKR
+                  </span>
                   <input
                     type="number"
                     placeholder="0.00"
-                    className={inputCls + " pl-8"}
+                    className={inputCls + " pl-16"}
                     value={form.price}
                     onChange={update("price")}
                   />
                 </div>
               </div>
               <div>
-                <label className={labelCls}>Expiry Date</label>
-                <input type="date" className={inputCls} value={form.expiryDate} onChange={update("expiryDate")} />
+                <label className={labelCls}>Manufacture Date</label>
+                <input
+                  type="date"
+                  className={inputCls}
+                  value={form.manufactureDate}
+                  onChange={update("manufactureDate")}
+                />
               </div>
+            </div>
+            <div className="mt-6">
+              <label className={labelCls}>Expiry Date</label>
+              <input type="date" className={inputCls} value={form.expiryDate} onChange={update("expiryDate")} />
             </div>
           </div>
 
@@ -207,21 +257,33 @@ export default function AddNewMedicine() {
               <h2 className="text-lg font-extrabold text-[#0F2E6B]">Storage Requirements</h2>
             </div>
 
-            <div className="flex flex-wrap gap-6 mb-6">
+            <div className="grid grid-cols-2 gap-6 mb-6">
+              <div>
+                <label className={labelCls}>Dosage Form</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Tablet, Capsule, Syrup"
+                  className={inputCls}
+                  value={form.dosageForm || ""}
+                  onChange={update("dosageForm")}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Special Instructions</label>
+                <textarea 
+                  rows={4} 
+                  placeholder="Additional storage or handling notes..." 
+                  className={inputCls + " resize-none"}
+                  value={form.specialInstructions}
+                  onChange={update("specialInstructions")}
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-6">
               <Checkbox label="Refrigerated (2°C - 8°C)" checked={form.storage.refrigerated} onChange={handleStorageChange('refrigerated')} />
               <Checkbox label="Controlled Substance" checked={form.storage.controlled} onChange={handleStorageChange('controlled')} />
               <Checkbox label="Flammable Material" checked={form.storage.flammable} onChange={handleStorageChange('flammable')} />
-            </div>
-
-            <div>
-              <label className={labelCls}>Special Instructions</label>
-              <textarea 
-                rows={4} 
-                placeholder="Additional storage or handling notes..." 
-                className={inputCls + " resize-none"}
-                value={form.specialInstructions}
-                onChange={update("specialInstructions")}
-              />
             </div>
           </div>
         </div>
@@ -239,15 +301,45 @@ export default function AddNewMedicine() {
             <div className="space-y-4">
               <div>
                 <label className={labelCls}>Preferred Vendor</label>
-                <select className={inputCls}>
-                  <option>Select Supplier</option>
+                <select 
+                  className={inputCls} 
+                  value={form.supplier || ""} 
+                  onChange={update("supplier")}
+                >
+                  <option value="">Select Supplier</option>
+                  {suppliers.map(s => (
+                    <option key={s.id} value={s.name}>
+                      {s.name} ({s.category})
+                    </option>
+                  ))}
                 </select>
               </div>
               <div>
                 <label className={labelCls}>Vendor Batch ID</label>
-                <input placeholder="VB-7712" className={inputCls} />
+                <input className={`${inputCls} bg-slate-100 text-slate-700 font-semibold`} value={form.vendorBatchId || nextVendorBatchId} readOnly />
               </div>
-              <button type="button" className="w-full py-2 border-2 border-dashed border-slate-300 rounded-lg text-slate-500 text-xs font-bold hover:bg-slate-50 transition-all flex items-center justify-center gap-2">
+              <div>
+                <label className={labelCls}>Contract Price (LKR)</label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">
+                    LKR
+                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    className={inputCls + " pl-16"}
+                    value={form.contractPrice}
+                    onChange={update("contractPrice")}
+                  />
+                </div>
+              </div>
+              <button 
+                type="button" 
+                onClick={() => navigate("/inventory/suppliers/new")}
+                className="w-full py-2 border-2 border-dashed border-slate-300 rounded-lg text-slate-500 text-xs font-bold hover:bg-slate-50 transition-all flex items-center justify-center gap-2"
+              >
                 <Plus size={14} /> ADD NEW SUPPLIER
               </button>
             </div>

@@ -48,7 +48,7 @@ export default function TransactionDetail() {
       <div className="max-w-3xl mx-auto mt-20 text-center" style={{ fontFamily: "Poppins" }}>
         <h1 className="text-3xl font-bold text-slate-900 mb-2">Transaction not found</h1>
         <p className="text-slate-500 mb-8">The record you are looking for doesn't exist or has been archived.</p>
-        <Link to="/report-details" className="inline-flex items-center gap-2 px-6 py-3 bg-[#0F2E6B] text-white rounded-xl font-medium hover:bg-[#0048d9] transition-all">
+        <Link to="/report-details" className="inline-flex items-center gap-2 px-6 py-3 bg-[#061E8A] text-white rounded-xl font-medium hover:bg-[#0048d9] transition-all">
           <ArrowLeft /> Back to Reports
         </Link>
       </div>
@@ -59,12 +59,12 @@ export default function TransactionDetail() {
     <div className="max-w-5xl mx-auto p-6 lg:p-10" style={{ fontFamily: "Poppins" }}>
       {/* Header: Keep transaction identity and status visible before details to speed verification. */}
       <div className="mb-8">
-        <Link to="/transactions" className="flex items-center gap-2 text-slate-500 hover:text-[#0F2E6B] transition-colors mb-4 text-sm font-medium">
+        <Link to="/transactions" className="flex items-center gap-2 text-slate-500 hover:text-[#061E8A] transition-colors mb-4 text-sm font-medium">
           <ArrowLeft /> Back to Transactions 
         </Link>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-[#0F2E6B]">Transaction Overview</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-[#061E8A]">Transaction Overview</span>
             <h1 className="text-3xl font-black text-slate-900 mt-1">
               ID: {transaction.transactionId || id}
             </h1>

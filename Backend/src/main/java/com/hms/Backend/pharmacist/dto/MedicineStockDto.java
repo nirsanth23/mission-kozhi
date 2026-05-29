@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class MedicineStockDto {
     private Long id;
+    private String vendorBatchId;
     private Integer quantity;
     private String manufacturingDate;
     private String expiryDate;

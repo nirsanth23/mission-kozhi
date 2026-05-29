@@ -61,9 +61,9 @@ export default function Notifications() {
       </div>
 
       {/* Pending Prescription StatCard */}
-      <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
+        <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
         <div className="rounded-2xl border border-[#bfd1ff] bg-[#e6eeff] p-5 shadow-card">
-          <p className="text-sm font-semibold text-[#0F2E6B]">Pending Prescriptions</p>
+          <p className="text-sm font-semibold text-[#061E8A]">Pending Prescriptions</p>
           <p className="mt-2 text-3xl font-extrabold text-[#0039aa]">{pendingPrescriptions.length}</p>
         </div>
 
@@ -116,7 +116,7 @@ export default function Notifications() {
                   ? "mt-0.5 shrink-0 text-red-600"
                   : isLowStock
                   ? "mt-0.5 shrink-0 text-yellow-700"
-                  : "mt-0.5 shrink-0 text-[#0F2E6B]";
+                  : "mt-0.5 shrink-0 text-[#061E8A]";
 
                 const titleClass = isExpired
                   ? "text-red-800"
@@ -128,13 +128,13 @@ export default function Notifications() {
                   ? "text-red-700"
                   : isLowStock
                   ? "text-yellow-700"
-                  : "text-[#0F2E6B]";
+                  : "text-[#061E8A]";
 
                 const buttonClass = isExpired
                   ? "bg-white text-red-700 hover:bg-red-100"
                   : isLowStock
                   ? "bg-white text-yellow-700 hover:bg-yellow-100"
-                  : "bg-white text-[#0F2E6B] hover:bg-[#dbe7ff]";
+                  : "bg-white text-[#061E8A] hover:bg-[#dbe7ff]";
 
                 return (
                   <div

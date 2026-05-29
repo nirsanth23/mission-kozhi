@@ -45,6 +45,13 @@ public class MedicineController {
         return medicineService.addStock(id, payload);
     }
 
+    @PutMapping("/{id}/stock/{stockId}")
+    public MedicineDto updateStock(@PathVariable Long id,
+    @PathVariable Long stockId,
+    @RequestBody Map<String, Object> payload) {
+        return medicineService.updateStock(id, stockId, payload);
+    }
+
     @DeleteMapping("/{id}/stock/{stockId}")
     public MedicineDto deleteStock(@PathVariable Long id,
     @PathVariable Long stockId) {

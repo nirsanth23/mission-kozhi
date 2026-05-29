@@ -27,6 +27,9 @@ public class Medicine {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(unique = true)
+    private String sku;
+
     private String name;
 
     @Column(name = "medicine_group")
@@ -39,6 +42,8 @@ public class Medicine {
     private String strength;
 
     private String price;
+
+    private String contractPrice;
 
     private String lastUpdated;
 
