@@ -12,7 +12,9 @@ import {
   Sparkles,
   UserPlus,
   Quote,
-  Star
+  Star,
+  AlertCircle,
+  AlertTriangle
 } from "lucide-react";
 import bgImage from "../../../assets/login-bg.png";
 import docImage from "../../../assets/doc.jpg";
@@ -27,7 +29,10 @@ export default function PatientLogin() {
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
   const [showPw, setShowPw] = useState(false);
-  const [error, setError] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [generalError, setGeneralError] = useState("");
+  const [warningMessage, setWarningMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
 
@@ -44,10 +49,24 @@ export default function PatientLogin() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError("");
+    setEmailError("");
+    setPasswordError("");
+    setGeneralError("");
+    setWarningMessage("");
 
-    if (!emailOrId.trim() || !password) {
-      setError("Please enter your Email/Patient ID and password.");
+    let hasError = false;
+
+    if (!emailOrId.trim()) {
+      setEmailError("Email is required");
+      hasError = true;
+    }
+    
+    if (!password) {
+      setPasswordError("Password is required");
+      hasError = true;
+    }
+
+    if (hasError) {
       return;
     }
 
@@ -89,7 +108,8 @@ export default function PatientLogin() {
         navigate("/patient/dashboard", { replace: true });
       } else {
         setLoading(false);
-        setError("Invalid credentials. Try patient1 / 1234 as a test account.");
+        setGeneralError("Invalid email or password");
+        setWarningMessage("Warning: 1 attempt left before account lock");
       }
     }
   };
@@ -422,13 +442,31 @@ export default function PatientLogin() {
             </p>
           </div>
 
+          {/* Banners */}
+          {(generalError || warningMessage) && (
+            <div className="space-y-3 mb-6">
+              {generalError && (
+                <div className="flex items-center gap-2 rounded-xl bg-red-50/50 border border-red-200 px-4 py-3 text-sm text-red-600 font-semibold animate-fade-in-up">
+                  <AlertCircle className="h-4.5 w-4.5 flex-shrink-0" />
+                  <span>{generalError}</span>
+                </div>
+              )}
+              {warningMessage && (
+                <div className="flex items-center gap-2 rounded-xl bg-orange-50/50 border border-orange-200 px-4 py-3 text-sm text-orange-600 font-semibold animate-fade-in-up">
+                  <AlertTriangle className="h-4.5 w-4.5 flex-shrink-0" />
+                  <span>{warningMessage}</span>
+                </div>
+              )}
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* Email/Patient ID field */}
             <div>
               <label className="text-slate-600 font-semibold text-xs tracking-wider uppercase mb-1.5 block">
                 Email or Patient ID
               </label>
-              <div className="flex items-center gap-3 rounded-xl border border-slate-200 hover:border-slate-300 focus-within:border-sky-500 focus-within:ring-4 focus-within:ring-sky-500/10 px-4 py-3.5 bg-slate-50/50 focus-within:bg-white transition-all duration-200">
+              <div className={`flex items-center gap-3 rounded-xl border ${emailError ? 'border-red-400 focus-within:border-red-500 focus-within:ring-red-500/10' : 'border-slate-200 hover:border-slate-300 focus-within:border-sky-500 focus-within:ring-sky-500/10'} focus-within:ring-4 px-4 py-3.5 bg-slate-50/50 focus-within:bg-white transition-all duration-200`}>
                 <User className="h-5 w-5 text-slate-400 flex-shrink-0" />
                 <input
                   className="w-full bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400 font-medium"
@@ -436,11 +474,16 @@ export default function PatientLogin() {
                   value={emailOrId}
                   onChange={(e) => {
                     setEmailOrId(e.target.value);
-                    setError("");
+                    setEmailError("");
+                    setGeneralError("");
+                    setWarningMessage("");
                   }}
                   autoComplete="username"
                 />
               </div>
+              {emailError && (
+                <p className="text-red-500 text-sm font-semibold mt-1.5">{emailError}</p>
+              )}
             </div>
 
             {/* Password field */}
@@ -457,7 +500,7 @@ export default function PatientLogin() {
                   Forgot Password?
                 </button>
               </div>
-              <div className="flex items-center gap-3 rounded-xl border border-slate-200 hover:border-slate-300 focus-within:border-sky-500 focus-within:ring-4 focus-within:ring-sky-500/10 px-4 py-3.5 bg-slate-50/50 focus-within:bg-white transition-all duration-200">
+              <div className={`flex items-center gap-3 rounded-xl border ${passwordError ? 'border-red-400 focus-within:border-red-500 focus-within:ring-red-500/10' : 'border-slate-200 hover:border-slate-300 focus-within:border-sky-500 focus-within:ring-sky-500/10'} focus-within:ring-4 px-4 py-3.5 bg-slate-50/50 focus-within:bg-white transition-all duration-200`}>
                 <Lock className="h-5 w-5 text-slate-400 flex-shrink-0" />
                 <input
                   className="w-full bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400 font-medium"
@@ -466,7 +509,9 @@ export default function PatientLogin() {
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
-                    setError("");
+                    setPasswordError("");
+                    setGeneralError("");
+                    setWarningMessage("");
                   }}
                   autoComplete="current-password"
                 />
@@ -479,6 +524,9 @@ export default function PatientLogin() {
                   {showPw ? <EyeOff className="h-4.5 w-4.5" /> : <Eye className="h-4.5 w-4.5" />}
                 </button>
               </div>
+              {passwordError && (
+                <p className="text-red-500 text-sm font-semibold mt-1.5">{passwordError}</p>
+              )}
             </div>
 
             {/* Remember me & Staff login link */}
@@ -501,14 +549,6 @@ export default function PatientLogin() {
                 Staff Portal Login
               </button>
             </div>
-
-            {/* Error Message */}
-            {error && (
-              <div className="rounded-xl bg-rose-50 border border-rose-100 px-4 py-3 text-sm text-rose-600 font-semibold flex items-center gap-2 animate-fade-in-up">
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-500 flex-shrink-0" />
-                {error}
-              </div>
-            )}
 
             {/* Submit Button */}
             <button
@@ -541,7 +581,7 @@ export default function PatientLogin() {
             </p>
             <button
               type="button"
-              onClick={() => alert("Patient registration portal is coming soon! (Your separate design will be integrated here.)")}
+              onClick={() => navigate("/patient/register")}
               className="w-full py-3.5 border-2 border-[#0a1e56] text-[#0a1e56] bg-white rounded-2xl font-bold flex items-center justify-center gap-2 hover:bg-slate-50 transition-all duration-200 cursor-pointer"
             >
               <UserPlus className="h-5 w-5" />

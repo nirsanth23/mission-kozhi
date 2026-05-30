@@ -2,6 +2,7 @@ import React from "react";
 import { Route, Navigate } from "react-router-dom";
 
 import PatientLogin from "./pages/PatientLogin";
+import PatientRegister from "./pages/PatientRegister";
 import PatientDashboard from "./pages/PatientDashboard";
 
 // Small local auth guard for the patient dashboard feature routes (frontend-only)
@@ -27,6 +28,7 @@ export default function PatientRoutes() {
   return (
     <>
       <Route path="/patient/login" element={<PatientLogin />} />
+      <Route path="/patient/register" element={<PatientRegister />} />
       
       <Route
         path="/patient/dashboard"
