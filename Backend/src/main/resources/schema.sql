@@ -262,3 +262,62 @@ CREATE TABLE IF NOT EXISTS public.doctor_visit_note_attachments (
 
 CREATE INDEX IF NOT EXISTS idx_doctor_visit_note_attachments_note
     ON public.doctor_visit_note_attachments (note_id, created_at ASC);
+
+CREATE TABLE IF NOT EXISTS public.ot_bookings (
+    id BIGSERIAL PRIMARY KEY,
+    patient_id VARCHAR(255),
+    patient_name VARCHAR(255),
+    gender VARCHAR(50),
+    age INTEGER,
+    blood_group VARCHAR(50),
+    allergies VARCHAR(255),
+    contact VARCHAR(255),
+    operation_date VARCHAR(255),
+    procedure_name VARCHAR(255),
+    surgeon_name VARCHAR(255),
+    theater_location VARCHAR(255),
+    operation_status VARCHAR(50) DEFAULT 'Scheduled',
+    anesthesiologist_name VARCHAR(255),
+    anaesthesia VARCHAR(255),
+    start_time VARCHAR(255),
+    end_time VARCHAR(255),
+    remarks VARCHAR(2000),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS public.nurse_transfers (
+    id BIGSERIAL PRIMARY KEY,
+    patient_id VARCHAR(255),
+    patient_name VARCHAR(255),
+    from_ward VARCHAR(255),
+    from_bed VARCHAR(255),
+    to_ward VARCHAR(255),
+    to_bed VARCHAR(255),
+    reason VARCHAR(1000),
+    doctor_approved BOOLEAN DEFAULT FALSE,
+    transferred_by VARCHAR(255),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS public.discharge_checklists (
+    id BIGSERIAL PRIMARY KEY,
+    patient_id VARCHAR(255) UNIQUE NOT NULL,
+    marked_for_discharge BOOLEAN DEFAULT FALSE,
+    marked_for_discharge_by VARCHAR(255),
+    marked_for_discharge_at TIMESTAMP,
+    pharmacy_clearance BOOLEAN DEFAULT FALSE,
+    pharmacy_clearance_by VARCHAR(255),
+    pharmacy_clearance_at TIMESTAMP,
+    billing_clearance BOOLEAN DEFAULT FALSE,
+    billing_clearance_by VARCHAR(255),
+    billing_clearance_at TIMESTAMP,
+    physical_discharge BOOLEAN DEFAULT FALSE,
+    physical_discharge_by VARCHAR(255),
+    physical_discharge_at TIMESTAMP,
+    clinical_summary VARCHAR(2000),
+    home_care_instructions VARCHAR(2000),
+    discharge_type VARCHAR(255),
+    discharge_date VARCHAR(255),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
