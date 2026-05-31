@@ -19,6 +19,7 @@ export default function PatientRegister() {
   const [formData, setFormData] = useState({
     fullName: "",
     email: "",
+    countryCode: "+94",
     phone: "",
     dob: "",
     gender: "",
@@ -174,7 +175,7 @@ export default function PatientRegister() {
     }
   ];
 
-  const inputClasses = (error) => `w-full rounded-xl border ${error ? 'border-red-400 focus:border-red-500 focus:ring-red-500/10' : 'border-slate-200 hover:border-slate-300 focus:border-sky-500 focus:ring-sky-500/10'} focus:ring-4 px-4 py-3 bg-white text-sm text-slate-800 outline-none placeholder:text-slate-400 font-medium transition-all duration-200`;
+  const inputClasses = (error) => `w-full rounded-xl border ${error ? 'border-red-400 focus:border-red-500 focus:ring-red-500/10' : 'border-slate-200 hover:border-slate-300 focus:border-sky-500 focus:ring-sky-500/10'} focus:ring-4 px-4 h-11 bg-white text-sm text-slate-800 outline-none placeholder:text-slate-400 font-medium transition-all duration-200`;
 
   return (
     <div className="flex min-h-screen w-full font-sans bg-slate-900 overflow-x-hidden">
@@ -449,30 +450,32 @@ export default function PatientRegister() {
               {errors.email && <p className="text-red-500 text-sm font-semibold mt-1.5">{errors.email}</p>}
             </div>
 
-            {/* Phone & DOB Row */}
+            {/* Gender & DOB Row */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
                 <label className="text-slate-500 font-semibold text-[11px] tracking-wider uppercase mb-1.5 block">
-                  Phone Number
+                  Gender
                 </label>
-                <input
-                  type="text"
-                  name="phone"
-                  placeholder="+1 (555) 000-0000"
-                  className={inputClasses(errors.phone)}
-                  value={formData.phone}
+                <select
+                  name="gender"
+                  className={inputClasses(errors.gender)}
+                  value={formData.gender}
                   onChange={handleInputChange}
-                />
-                {errors.phone && <p className="text-red-500 text-sm font-semibold mt-1.5">{errors.phone}</p>}
+                >
+                  <option value="" disabled>Select gender</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+                {errors.gender && <p className="text-red-500 text-sm font-semibold mt-1.5">{errors.gender}</p>}
               </div>
               <div>
                 <label className="text-slate-500 font-semibold text-[11px] tracking-wider uppercase mb-1.5 block">
                   Date of Birth
                 </label>
                 <input
-                  type="text"
+                  type="date"
                   name="dob"
-                  placeholder="mm / dd / yyyy"
                   className={inputClasses(errors.dob)}
                   value={formData.dob}
                   onChange={handleInputChange}
@@ -481,23 +484,34 @@ export default function PatientRegister() {
               </div>
             </div>
 
-            {/* Gender */}
+            {/* Phone Number */}
             <div>
               <label className="text-slate-500 font-semibold text-[11px] tracking-wider uppercase mb-1.5 block">
-                Gender
+                Phone Number
               </label>
-              <select
-                name="gender"
-                className={inputClasses(errors.gender)}
-                value={formData.gender}
-                onChange={handleInputChange}
-              >
-                <option value="" disabled>Select gender</option>
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-                <option value="Other">Other</option>
-              </select>
-              {errors.gender && <p className="text-red-500 text-sm font-semibold mt-1.5">{errors.gender}</p>}
+              <div className="flex gap-2">
+                <select
+                  name="countryCode"
+                  value={formData.countryCode}
+                  onChange={handleInputChange}
+                  className="rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-sky-500/10 focus:ring-4 px-3 h-11 bg-white text-sm text-slate-800 outline-none font-medium transition-all duration-200 w-28 flex-shrink-0"
+                >
+                  <option value="+94">+94 (LK)</option>
+                  <option value="+1">+1 (US)</option>
+                  <option value="+44">+44 (UK)</option>
+                  <option value="+91">+91 (IN)</option>
+                  <option value="+61">+61 (AU)</option>
+                </select>
+                <input
+                  type="tel"
+                  name="phone"
+                  placeholder="(77) 000-0000"
+                  className={inputClasses(errors.phone)}
+                  value={formData.phone}
+                  onChange={handleInputChange}
+                />
+              </div>
+              {errors.phone && <p className="text-red-500 text-sm font-semibold mt-1.5">{errors.phone}</p>}
             </div>
 
             {/* Password Row */}
