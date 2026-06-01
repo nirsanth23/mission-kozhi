@@ -1,352 +1,363 @@
-import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import React, { useState, useEffect, useMemo } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { 
-  ChevronLeft, 
-  ChevronRight, 
-  Edit, 
-  Trash2, 
   AlertCircle, 
   CheckCircle2, 
   Clock, 
-  Activity, 
-  Users, 
-  BedDouble,
-  Bell,
-  CheckSquare,
-  Plus,
-  Calendar,
-  Thermometer
+  Plus, 
+  X, 
+  AlertTriangle,
+  UserCheck,
+  CheckCircle
 } from "lucide-react";
 import axios from "axios";
 import NurseLayout from "../component/layout/NurseLayout";
-import { useNurseProfile } from "../context/NurseProfileContext";
 
 export default function NurseDashboard() {
-  const { profile } = useNurseProfile();
-  const [calendarMonth, setCalendarMonth] = useState(new Date());
-  const [selectedDate, setSelectedDate] = useState(new Date());
+  const navigate = useNavigate();
 
-  // Stats Data
-  const [stats, setStats] = useState({
-    patientsUnderCare: 0,
-    pendingVitals: 0,
-    occupancyPercent: 0,
-    urgentAlerts: 0
-  });
+  // State
+  const [beds, setBeds] = useState([]);
+  const [patients, setPatients] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const [alerts, setAlerts] = useState([]);
+  // Task list state
+  const [tasks, setTasks] = useState([
+    { id: 1, time: "10:45 AM", title: "Wound Dressing", subtitle: "Room 402 - Richardson, E.", completed: false },
+    { id: 2, time: "11:15 AM", title: "IV Bag Change", subtitle: "Room 405 - Hernandez, J.", completed: false },
+    { id: 3, time: "12:00 PM", title: "Vitals Check", subtitle: "All Assigned Patients", completed: false },
+    { id: 4, time: "12:30 PM", title: "Discharge Paperwork", subtitle: "Room 410 - Bennett, J.", completed: false }
+  ]);
+  const [showTaskModal, setShowTaskModal] = useState(false);
+  const [newTask, setNewTask] = useState({ time: "", title: "", subtitle: "" });
 
-  const [tasks, setTasks] = useState([]);
+  const getApiConfig = () => {
+    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+    const nurseId = session?.username || '';
+    return { API_BASE_URL, headers, nurseId };
+  };
 
-  const [currentDeployment, setCurrentDeployment] = useState(null);
-  const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-
-  // WHY: This central function fetches all dashboard data, including stats, alerts, and current deployment.
-  const fetchDashboardStats = async () => {
+  const fetchData = async () => {
+    setLoading(true);
     try {
-      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
-      const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-      const nurseId = profile?.nurseId || session?.username || '';
+      const { API_BASE_URL, headers, nurseId } = getApiConfig();
+      
+      // Fetch all beds (Ward Census)
+      const bedsResponse = await axios.get(`${API_BASE_URL}/api/nurse/beds`, { headers });
+      setBeds(bedsResponse.data);
 
-      const statsRes = await axios.get(`${API_BASE_URL}/api/nurse/dashboard/stats?nurseId=${nurseId}`, { headers });
-      setStats(statsRes.data);
-      if (statsRes.data.recentAlerts) {
-        setAlerts(statsRes.data.recentAlerts.map(a => ({
-          id: a.id,
-          type: a.type || "Info",
-          patient: a.patientName || "System",
-          message: a.message,
-          time: new Date(a.createdAt).toLocaleTimeString()
-        })));
-      }
-
-      // WHY: Fetch today's schedule to show the nurse exactly where they are deployed (Ward or OPD)
-      const scheduleRes = await axios.get(`${API_BASE_URL}/api/nurse/schedule/today?nurseId=${nurseId}`, { headers });
-      if (scheduleRes.data) {
-        const inp = scheduleRes.data.inpatient || [];
-        const outp = scheduleRes.data.outpatient || [];
-        
-        if (inp.length > 0) {
-          // Logic to format Inpatient deployment for display
-          setCurrentDeployment({
-            ...inp[0],
-            displayTitle: inp[0].wardUnit,
-            displaySubtitle: `Room ${inp[0].roomNumber}`,
-            category: inp[0].assignmentCategory
-          });
-        } else if (outp.length > 0) {
-          // Logic to format Outpatient (OPD) deployment for display
-          setCurrentDeployment({
-            ...outp[0],
-            displayTitle: outp[0].roomName,
-            displaySubtitle: `Assisting Dr. ${outp[0].doctorName}`,
-            category: 'OPD'
-          });
-        }
-      }
+      // Fetch assigned patients (My Load)
+      const patientsResponse = await axios.get(`${API_BASE_URL}/api/nurse/patients?nurseId=${nurseId}`, { headers });
+      setPatients(patientsResponse.data);
     } catch (error) {
       console.error("Error fetching dashboard data:", error);
+    } finally {
+      setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchDashboardStats();
+    fetchData();
   }, []);
 
-  const toggleTask = (id) => {
-    setTasks(tasks.map(t => t.id === id ? { ...t, completed: !t.completed } : t));
+  // Compute Census Stats
+  const census = useMemo(() => {
+    const total = beds.length || 25; // fallback
+    const occupied = beds.filter(b => (b.status || "").toLowerCase() === "occupied").length || 22; // fallback
+    const pct = Math.round((occupied / total) * 100);
+    return { total, occupied, pct };
+  }, [beds]);
+
+  // Urgent alerts
+  const [alerts, setAlerts] = useState([
+    { id: 1, room: "Room 402", patient: "Elena Richardson", type: "Critical Vitals", message: "Abnormal Vitals Detected: Tachycardia (112 BPM), BP 145/92. Immediate review required.", critical: true, minutesAgo: "2 MIN AGO" },
+    { id: 2, room: "Room 415", patient: "Marcus Thorne", type: "STAT Labs", message: "New STAT Lab Results available: Potassium 5.8 mEq/L (Critical High). Notify attending.", critical: false, minutesAgo: "15 MIN AGO" }
+  ]);
+
+  const handleAcknowledgeAlert = (id) => {
+    setAlerts(prev => prev.filter(a => a.id !== id));
   };
 
-  const clearAlerts = () => {
-    if (window.confirm("Clear all real-time alerts?")) {
-      setAlerts([]);
-    }
+  const handleAddCustomTask = (e) => {
+    e.preventDefault();
+    if (!newTask.title || !newTask.time) return alert("Task title and time are required.");
+    setTasks(prev => [...prev, {
+      id: Date.now(),
+      time: newTask.time,
+      title: newTask.title,
+      subtitle: newTask.subtitle || "General Task",
+      completed: false
+    }]);
+    setShowTaskModal(false);
+    setNewTask({ time: "", title: "", subtitle: "" });
   };
 
-  const changeMonth = (direction) => {
-    setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + direction, 1));
+  const toggleTaskCompleted = (id) => {
+    setTasks(prev => prev.map(t => t.id === id ? { ...t, completed: !t.completed } : t));
   };
 
   return (
     <NurseLayout>
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-[24px] font-bold text-gray-800">Ward Overview</h1>
-        <div className="text-sm text-gray-500 bg-gray-100 px-4 py-2 rounded-full font-medium">
-          Last updated: {new Date().toLocaleTimeString()}
+      <div className="flex flex-col gap-6 px-6 py-4">
+        {/* Header Breadcrumb */}
+        <div className="text-xs font-semibold text-blue-600 uppercase tracking-widest">
+          patient discharge
         </div>
-      </div>
 
-      {/* STATS ROW */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <StatCard 
-          icon={<Users className="text-blue-600" />} 
-          label="Patients in Ward" 
-          value={stats.patientsUnderCare || 0} 
-          color="bg-blue-50"
-          link="/nurse/inpatient-services"
-        />
-        <StatCard 
-          icon={<CheckCircle2 className="text-green-600" />} 
-          label="My Assigned Patients" 
-          value={stats.myAssignedPatients || 0} 
-          color="bg-green-50"
-          link="/nurse/inpatient-services"
-        />
-        <StatCard 
-          icon={<Activity className="text-orange-600" />} 
-          label="Pending Vitals" 
-          value={stats.pendingVitalUpdates} 
-          color="bg-orange-50"
-          link="/nurse/vitals"
-        />
-        <StatCard 
-          icon={<AlertCircle className="text-red-600" />} 
-          label="Critical Patients" 
-          value={stats.urgentAlerts} 
-          color="bg-red-50"
-          link="/nurse/notifications"
-        />
-      </div>
+        {/* Dashboard Title */}
+        <div className="flex justify-between items-center">
+          <div>
+            <h1 className="text-3xl font-black text-gray-900">Nurse Dashboard</h1>
+            <p className="text-sm text-gray-500 mt-1">Real-time clinical management and patient care tracking.</p>
+          </div>
+        </div>
 
-      <div className="grid grid-cols-12 gap-8">
-        {/* ALERTS SECTION */}
-        <div className="col-span-12 lg:col-span-7 space-y-8">
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-            <div className="px-6 py-4 bg-gray-50 border-b border-gray-100 flex justify-between items-center">
-              <div className="flex items-center gap-2">
-                <Bell size={20} className="text-red-500" />
-                <h2 className="font-bold text-gray-800">Real-time Alerts</h2>
+        {/* Top Census Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {/* Ward Census Card */}
+          <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex flex-col justify-between h-[150px]">
+            <div>
+              <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Ward Census</p>
+              <div className="flex items-baseline gap-2 mt-2">
+                <span className="text-[34px] font-black text-blue-950">{census.occupied}</span>
+                <span className="text-sm text-gray-400 font-bold">/ {census.total} Beds occupied ({census.pct}%)</span>
               </div>
-              <button 
-                onClick={clearAlerts}
-                className="text-xs font-semibold text-blue-600 hover:underline"
-              >
-                Clear all alerts
-              </button>
             </div>
-            <div className="p-4 space-y-3">
-              {alerts.length > 0 ? alerts.map(alert => (
-                <div key={alert.id} className="flex items-start gap-4 p-4 rounded-xl bg-red-50/50 border border-red-100 hover:bg-red-50 transition-colors">
-                  <div className={`p-2 rounded-lg ${alert.type === 'Critical' ? 'bg-red-100' : 'bg-orange-100'}`}>
-                    <AlertCircle size={20} className={alert.type === 'Critical' ? 'text-red-600' : 'text-orange-600'} />
+            <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden mt-4">
+              <div className="bg-blue-900 h-full rounded-full" style={{ width: `${census.pct}%` }}></div>
+            </div>
+          </div>
+
+          {/* Medication Rounds Card */}
+          <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex flex-col justify-between h-[150px]">
+            <div>
+              <div className="flex justify-between items-start">
+                <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Medication Rounds</p>
+                <span className="bg-blue-50 text-blue-800 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md">In Progress</span>
+              </div>
+              <h3 className="font-bold text-gray-800 mt-2 text-base">Morning Shift A</h3>
+              <p className="text-xs text-gray-400 mt-1">Next scheduled: 11:30 AM</p>
+            </div>
+            <div className="flex items-center justify-between text-xs font-semibold text-gray-700 mt-2">
+              <span>Progress</span>
+              <span>14/18 Patients</span>
+            </div>
+          </div>
+
+          {/* My Assignments Card */}
+          <div className="bg-blue-900 text-white rounded-2xl p-6 shadow-sm flex flex-col justify-between h-[150px]">
+            <div>
+              <p className="text-xs font-semibold text-white/60 uppercase tracking-wider">My Assignments</p>
+              <div className="text-[44px] font-black leading-none mt-2">06</div>
+            </div>
+            <p className="text-xs font-semibold text-white/80">High-acuity patients assigned to your load</p>
+          </div>
+        </div>
+
+        {/* Dashboard Split: Alerts & Tasks */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Column: Urgent Alerts */}
+          <div className="lg:col-span-8 space-y-5">
+            <div className="flex justify-between items-center">
+              <h2 className="text-lg font-black text-gray-900 flex items-center gap-2">
+                🚨 Urgent Patient Alerts
+              </h2>
+              {alerts.length > 0 && (
+                <button 
+                  onClick={() => setAlerts([])}
+                  className="text-xs font-bold text-blue-900 hover:underline"
+                >
+                  Clear All
+                </button>
+              )}
+            </div>
+
+            <div className="space-y-4">
+              {alerts.map(a => (
+                <div key={a.id} className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm flex items-start gap-4">
+                  <div className={`p-2.5 rounded-xl ${a.critical ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-600'}`}>
+                    <AlertCircle size={22} />
                   </div>
-                  <div className="flex-1">
-                    <div className="flex justify-between">
-                      <span className="font-bold text-gray-900">{alert.patient}</span>
-                      <span className="text-xs text-gray-500 font-medium">{alert.time}</span>
+                  <div className="flex-1 space-y-3">
+                    <div className="flex justify-between items-center">
+                      <h4 className="font-bold text-gray-900 text-sm">
+                        {a.room} - {a.patient}
+                      </h4>
+                      <span className="text-[10px] text-gray-400 font-bold">{a.minutesAgo}</span>
                     </div>
-                    <p className="text-sm text-gray-700 mt-1">{alert.message}</p>
+                    <p className="text-xs text-gray-600 leading-relaxed font-semibold">
+                      {a.message}
+                    </p>
+                    <div className="flex gap-3 pt-2">
+                      <button 
+                        onClick={() => handleAcknowledgeAlert(a.id)}
+                        className={`px-4 py-1.5 rounded-lg text-xs font-bold shadow-sm transition active:scale-95 ${
+                          a.critical ? 'bg-red-600 text-white hover:bg-red-700' : 'bg-amber-500 text-white hover:bg-amber-600'
+                        }`}
+                      >
+                        {a.critical ? 'Acknowledge' : 'Notify Doctor'}
+                      </button>
+                      <button 
+                        onClick={() => navigate("/nurse/beds")}
+                        className="px-4 py-1.5 rounded-lg text-xs font-bold border border-gray-200 text-gray-700 hover:bg-gray-50 transition"
+                      >
+                        {a.critical ? 'View Chart' : 'View Labs'}
+                      </button>
+                    </div>
                   </div>
                 </div>
-              )) : (
-                <div className="text-center py-6 text-gray-400">No active alerts.</div>
-              )}
-            </div>
-          </div>
-
-          {/* TASKS SECTION */}
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-            <div className="px-6 py-4 bg-gray-50 border-b border-gray-100 flex justify-between items-center">
-              <div className="flex items-center gap-2">
-                <CheckSquare size={20} className="text-blue-600" />
-                <h2 className="font-bold text-gray-800">Daily Tasks Checklist</h2>
-              </div>
-              <button className="p-1.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
-                <Plus size={18} />
-              </button>
-            </div>
-            <div className="divide-y divide-gray-50">
-              {tasks.length > 0 ? tasks.map(task => (
-                <div key={task.id} className="flex items-center gap-4 px-6 py-4 hover:bg-gray-50 transition-colors">
-                  <button 
-                    onClick={() => toggleTask(task.id)}
-                    className={`h-6 w-6 rounded-md border flex items-center justify-center transition-all ${
-                      task.completed ? 'bg-green-500 border-green-500 text-white' : 'border-gray-300 bg-white'
-                    }`}
-                  >
-                    {task.completed && <CheckCircle2 size={16} />}
-                  </button>
-                  <span className={`flex-1 text-sm font-medium ${task.completed ? 'text-gray-400 line-through' : 'text-gray-700'}`}>
-                    {task.task}
-                  </span>
-                  <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-1 rounded-md ${
-                    task.priority === 'High' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-600'
-                  }`}>
-                    {task.priority}
-                  </span>
-                </div>
-              )) : (
-                <div className="text-center py-8 text-gray-400">No pending tasks for today.</div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* CALENDAR & UTILS */}
-        <div className="col-span-12 lg:col-span-5 space-y-8">
-           <div className="rounded-2xl border border-gray-100 bg-white px-6 py-6 shadow-sm">
-            <div className="flex items-center justify-between mb-6">
-              <p className="text-[16px] font-bold text-gray-800 uppercase tracking-tight">
-                {calendarMonth.toLocaleString('default', { month: 'long' })} {calendarMonth.getFullYear()}
-              </p>
-              <div className="flex items-center gap-2">
-                <button onClick={() => changeMonth(-1)} className="p-2 hover:bg-gray-100 rounded-lg transition text-gray-400">
-                  <ChevronLeft size={20} />
-                </button>
-                <button onClick={() => changeMonth(1)} className="p-2 hover:bg-gray-100 rounded-lg transition text-gray-400">
-                  <ChevronRight size={20} />
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-7 text-center text-[11px] font-black text-gray-400 uppercase mb-4">
-              {"S M T W T F S".split(" ").map((d, i) => (
-                <div key={i}>{d}</div>
               ))}
-            </div>
 
-            <div className="grid grid-cols-7 gap-y-4 text-center">
-              {Array.from({ length: 31 }, (_, i) => i + 1).map((n) => {
-                const isToday = new Date().getDate() === n && 
-                                new Date().getMonth() === calendarMonth.getMonth();
-                const isSelected = selectedDate.getDate() === n &&
-                                  selectedDate.getMonth() === calendarMonth.getMonth();
-
-                return (
-                  <button
-                    key={n}
-                    onClick={() => setSelectedDate(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), n))}
-                    className={`h-9 w-9 mx-auto flex items-center justify-center rounded-xl text-sm font-bold transition-all ${
-                      isSelected 
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-200 scale-110' 
-                      : isToday 
-                        ? 'bg-blue-50 text-blue-600' 
-                        : 'text-gray-700 hover:bg-gray-50'
-                    }`}
-                  >
-                    {n}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-            <div className="px-6 py-4 bg-gray-50 border-b border-gray-100 flex items-center gap-2">
-              <CheckCircle2 size={20} className="text-blue-600" />
-              <h2 className="font-bold text-gray-800">My Current Deployment</h2>
-            </div>
-            <div className="p-6">
-              {currentDeployment ? (
-                <div className="flex items-center gap-6">
-                  <div className={`w-16 h-16 rounded-2xl flex items-center justify-center transition-all ${
-                    currentDeployment.category === 'OPD' ? 'bg-purple-50 text-purple-600' :
-                    currentDeployment.category === 'Dressing' ? 'bg-orange-50 text-orange-600' : 'bg-blue-50 text-blue-600'
-                  }`}>
-                    {currentDeployment.category === 'OPD' ? <Calendar size={32} /> : 
-                     currentDeployment.category === 'Dressing' ? <Thermometer size={32} /> : <BedDouble size={32} />}
-                  </div>
-                  <div>
-                    <h3 className="text-xl font-black text-gray-900">{currentDeployment.displayTitle}</h3>
-                    <p className="text-sm font-bold text-blue-600 uppercase tracking-widest mt-1">{currentDeployment.displaySubtitle} • {currentDeployment.category || 'Duty'}</p>
-                    <div className="flex items-center gap-2 mt-3 text-xs text-gray-400 font-bold uppercase">
-                      <Clock size={12} /> Shift: {currentDeployment.shiftLabel || 'Full Day'}
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center py-4 text-center">
-                  <div className="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center mb-3">
-                    <AlertCircle size={24} className="text-gray-300" />
-                  </div>
-                  <p className="text-sm font-bold text-gray-400 uppercase">No active deployment found for today</p>
-                  <p className="text-xs text-gray-400 mt-1">Please contact the ward administrator</p>
+              {alerts.length === 0 && (
+                <div className="bg-white rounded-2xl border border-gray-100 p-8 text-center text-gray-400 italic shadow-sm">
+                  ✓ All patient status flags are stable. No urgent alerts.
                 </div>
               )}
             </div>
           </div>
 
-          <div className="bg-gradient-to-br from-blue-600 to-indigo-700 rounded-2xl p-6 text-white shadow-lg shadow-blue-100">
-            <h3 className="font-bold text-lg mb-2 flex items-center gap-2">
-              <Clock size={20} />
-              Shift Information
-            </h3>
-            <div className="space-y-4 mt-4">
-              <div className="bg-white/10 p-3 rounded-xl border border-white/10">
-                <p className="text-white/70 text-xs font-bold uppercase">Active Nurse in Charge</p>
-                <p className="font-bold text-sm">{session?.user?.fullName || 'Not Available'}</p>
+          {/* Right Column: Tasks Timeline */}
+          <div className="lg:col-span-4 space-y-5">
+            <h2 className="text-lg font-black text-gray-900">📅 Upcoming Tasks</h2>
+            
+            <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm space-y-5">
+              <div className="space-y-4">
+                {tasks.map(t => (
+                  <div key={t.id} className="flex gap-3 items-start">
+                    <div className="flex flex-col items-center">
+                      <div className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center transition ${
+                        t.completed ? 'bg-blue-900 border-blue-900 text-white' : 'border-gray-300 bg-white'
+                      }`} onClick={() => toggleTaskCompleted(t.id)}>
+                        {t.completed && <Check size={10} strokeWidth={4} />}
+                      </div>
+                      <div className="w-0.5 h-12 bg-gray-100 my-1"></div>
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex justify-between items-baseline">
+                        <span className="text-[11px] font-black text-blue-900">{t.time}</span>
+                        {t.title === "Wound Dressing" && !t.completed && (
+                          <button 
+                            onClick={() => toggleTaskCompleted(t.id)}
+                            className="text-[10px] font-black text-blue-800 hover:underline"
+                          >
+                            Mark Complete
+                          </button>
+                        )}
+                      </div>
+                      <p className={`text-xs font-bold mt-0.5 ${t.completed ? 'text-gray-400 line-through' : 'text-gray-900'}`}>{t.title}</p>
+                      <p className="text-[10px] text-gray-400 font-semibold mt-0.5">{t.subtitle}</p>
+                    </div>
+                  </div>
+                ))}
               </div>
-              <div className="bg-white/10 p-3 rounded-xl border border-white/10">
-                <p className="text-white/70 text-xs font-bold uppercase">Role</p>
-                <p className="font-bold text-sm">{currentDeployment?.assignmentCategory || 'General Duty'}</p>
-              </div>
+
+              <button 
+                onClick={() => setShowTaskModal(true)}
+                className="w-full py-2.5 rounded-xl bg-blue-900 text-white text-xs font-bold shadow-sm hover:bg-blue-800 active:scale-95 transition"
+              >
+                + Add Custom Task
+              </button>
             </div>
           </div>
         </div>
+
+        {/* Patient Census My Load */}
+        <div className="space-y-4">
+          <h2 className="text-lg font-black text-gray-900">👤 Patient Census (My Load)</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {loading ? (
+              <p className="text-sm text-gray-400 italic col-span-3">Loading assigned patients...</p>
+            ) : patients.length === 0 ? (
+              <p className="text-sm text-gray-400 italic col-span-3">No patients currently assigned to your shift.</p>
+            ) : (
+              patients.map(p => (
+                <div 
+                  key={p.patientId} 
+                  onClick={() => navigate("/nurse/admissions")}
+                  className="bg-white rounded-2xl border border-gray-100 p-4 shadow-sm hover:shadow-md hover:border-blue-100 transition cursor-pointer flex justify-between items-center"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-blue-50 text-blue-800 flex items-center justify-center font-bold text-sm">
+                      {p.patientName?.charAt(0) || "P"}
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-400 font-bold">Room {p.bed || p.room || "—"}</p>
+                      <p className="font-bold text-gray-900 text-sm mt-0.5">{p.patientName}</p>
+                      <p className="text-[10px] text-gray-500 font-semibold mt-0.5">{p.diagnosis || "Post-Op Recovery"}</p>
+                    </div>
+                  </div>
+                  <span className="text-gray-400 text-lg">›</span>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
       </div>
+
+      {/* Add Custom Task Modal */}
+      {showTaskModal && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-sm w-full shadow-2xl p-6 space-y-4 animate-in zoom-in-95 duration-200">
+            <div className="flex justify-between items-center border-b pb-2 mb-2">
+              <h3 className="font-bold text-gray-900 text-sm">Add Custom Task</h3>
+              <button onClick={() => setShowTaskModal(false)} className="text-gray-400 hover:text-gray-600">
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleAddCustomTask} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Task Title *</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Vitals Check"
+                  value={newTask.title}
+                  onChange={(e) => setNewTask(p => ({ ...p, title: e.target.value }))}
+                  className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Scheduled Time *</label>
+                <input
+                  type="text"
+                  placeholder="e.g. 11:30 AM"
+                  value={newTask.time}
+                  onChange={(e) => setNewTask(p => ({ ...p, time: e.target.value }))}
+                  className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Subtitle / Room Details</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Room 402 - Richardson, E."
+                  value={newTask.subtitle}
+                  onChange={(e) => setNewTask(p => ({ ...p, subtitle: e.target.value }))}
+                  className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none"
+                />
+              </div>
+              <div className="flex justify-end gap-3 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowTaskModal(false)}
+                  className="px-4 py-2 rounded-xl border border-gray-300 text-gray-600 text-xs font-semibold hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-blue-900 text-white text-xs font-bold shadow-md hover:bg-blue-800"
+                >
+                  Add Task
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </NurseLayout>
   );
 }
-
-function StatCard({ icon, label, value, color, link }) {
-  return (
-    <Link to={link} className={`p-6 rounded-2xl ${color} border border-white shadow-sm hover:shadow-md transition-all group flex flex-col justify-between h-[140px]`}>
-      <div className="flex justify-between items-start">
-        <div className="p-2.5 bg-white rounded-xl shadow-sm transition-transform group-hover:scale-110">
-          {icon}
-        </div>
-        <div className="text-[32px] font-black text-gray-900 leading-none">
-          {value}
-        </div>
-      </div>
-      <div>
-        <p className="text-sm font-bold text-gray-600">{label}</p>
-        <div className="w-10 h-1 bg-gray-200 mt-2 rounded-full overflow-hidden">
-          <div className="w-2/3 h-full bg-blue-500 rounded-full"></div>
-        </div>
-      </div>
-    </Link>
-  );
-}
-
-

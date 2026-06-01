@@ -15,6 +15,7 @@ import com.hms.Backend.admin.model.AdminServiceNursePricing;
 import com.hms.Backend.admin.repository.AdminServiceNursePricingRepository;
 import com.hms.Backend.pharmacist.repository.MedicineRepository;
 import com.hms.Backend.receptionist.repository.InpatientRepository;
+import com.hms.Backend.receptionist.model.Inpatient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -69,6 +70,15 @@ public class NursePatientController {
 
     @Autowired
     private AdminServiceNursePricingRepository adminServiceNursePricingRepository;
+
+    @Autowired
+    private OTBookingRepository otBookingRepository;
+
+    @Autowired
+    private DischargeChecklistRepository dischargeChecklistRepository;
+
+    @Autowired
+    private com.hms.Backend.receptionist.service.InpatientService inpatientService;
 
     // ======= BED ENDPOINTS (for Nurse portal) =======
 
@@ -300,5 +310,84 @@ public class NursePatientController {
             return ResponseEntity.notFound().build();
         }
         return ResponseEntity.ok(patient);
+    }
+
+    // ======= OT BOOKING ENDPOINTS =======
+
+    @GetMapping("/ot-bookings")
+    public ResponseEntity<List<OTBooking>> getAllOTBookings() {
+        return ResponseEntity.ok(otBookingRepository.findAll());
+    }
+
+    @PostMapping("/ot-bookings")
+    public ResponseEntity<OTBooking> createOTBooking(@RequestBody OTBooking booking) {
+        OTBooking saved = otBookingRepository.save(booking);
+        return new ResponseEntity<>(saved, HttpStatus.CREATED);
+    }
+
+    @DeleteMapping("/ot-bookings/{id}")
+    public ResponseEntity<Void> deleteOTBooking(@PathVariable Long id) {
+        if (!otBookingRepository.existsById(id)) {
+            return ResponseEntity.notFound().build();
+        }
+        otBookingRepository.deleteById(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    // ======= DISCHARGE CHECKLIST ENDPOINTS =======
+
+    @GetMapping("/discharge-checklist/{patientId}")
+    public ResponseEntity<DischargeChecklist> getDischargeChecklist(@PathVariable String patientId) {
+        Optional<DischargeChecklist> checklistOpt = dischargeChecklistRepository.findByPatientId(patientId);
+        if (checklistOpt.isPresent()) {
+            return ResponseEntity.ok(checklistOpt.get());
+        }
+        DischargeChecklist defaultChecklist = new DischargeChecklist();
+        defaultChecklist.setPatientId(patientId);
+        return ResponseEntity.ok(defaultChecklist);
+    }
+
+    @PostMapping("/discharge-checklist")
+    public ResponseEntity<DischargeChecklist> saveOrUpdateDischargeChecklist(@RequestBody DischargeChecklist checklist) {
+        Optional<DischargeChecklist> existingOpt = dischargeChecklistRepository.findByPatientId(checklist.getPatientId());
+        
+        DischargeChecklist toSave;
+        if (existingOpt.isPresent()) {
+            toSave = existingOpt.get();
+            toSave.setMarkedForDischarge(checklist.getMarkedForDischarge());
+            toSave.setMarkedForDischargeBy(checklist.getMarkedForDischargeBy());
+            toSave.setMarkedForDischargeAt(checklist.getMarkedForDischargeAt());
+            
+            toSave.setPharmacyClearance(checklist.getPharmacyClearance());
+            toSave.setPharmacyClearanceBy(checklist.getPharmacyClearanceBy());
+            toSave.setPharmacyClearanceAt(checklist.getPharmacyClearanceAt());
+            
+            toSave.setBillingClearance(checklist.getBillingClearance());
+            toSave.setBillingClearanceBy(checklist.getBillingClearanceBy());
+            toSave.setBillingClearanceAt(checklist.getBillingClearanceAt());
+            
+            toSave.setPhysicalDischarge(checklist.getPhysicalDischarge());
+            toSave.setPhysicalDischargeBy(checklist.getPhysicalDischargeBy());
+            toSave.setPhysicalDischargeAt(checklist.getPhysicalDischargeAt());
+            
+            toSave.setClinicalSummary(checklist.getClinicalSummary());
+            toSave.setHomeCareInstructions(checklist.getHomeCareInstructions());
+            toSave.setDischargeType(checklist.getDischargeType());
+            toSave.setDischargeDate(checklist.getDischargeDate());
+        } else {
+            toSave = checklist;
+        }
+
+        DischargeChecklist saved = dischargeChecklistRepository.save(toSave);
+
+        // If physical discharge is completed, trigger discharge in Inpatient database
+        if (Boolean.TRUE.equals(saved.getPhysicalDischarge())) {
+            Optional<Inpatient> inpatientOpt = inpatientRepository.findFirstByPatientIdAndStatusNotOrderByCreatedAtDesc(saved.getPatientId(), "DISCHARGED");
+            if (inpatientOpt.isPresent()) {
+                inpatientService.dischargeInpatient(inpatientOpt.get().getId());
+            }
+        }
+
+        return ResponseEntity.ok(saved);
     }
 }
