@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { getAuthHeaders } from "../services/receptionistService";
 import { Search, Pencil, Trash2, Eye, X, ChevronDown, Save, ChevronLeft, ChevronRight } from "lucide-react";
 import Swal from "sweetalert2";
 
@@ -19,7 +20,9 @@ export default function RegisteredPatientsList() {
   // Load all patients from the database and sort them newest to oldest.
   const fetchPatients = async () => {
     try {
-      const response = await fetch("/api/patients/all");
+      const response = await fetch("/api/patients/all", {
+        headers: getAuthHeaders()
+      });
       if (response.ok) {
         const data = await response.json();
         data.sort((a, b) => {
@@ -67,7 +70,10 @@ export default function RegisteredPatientsList() {
 
     if (result.isConfirmed) {
       try {
-        const res = await fetch(`/api/patients/${row.nic}`, { method: "DELETE" });
+        const res = await fetch(`/api/patients/${row.nic}`, {
+          method: "DELETE",
+          headers: getAuthHeaders()
+        });
         if (res.ok) {
           setPatients((prev) => prev.filter((p) => p.nic !== row.nic));
           Swal.fire({
@@ -104,7 +110,10 @@ export default function RegisteredPatientsList() {
     try {
       const res = await fetch(`/api/patients/${editingPatient.nic}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          ...getAuthHeaders(),
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify(editForm),
       });
       if (res.ok) {
