@@ -15,6 +15,13 @@ function statusPill(status) {
   }
 }
 
+function getApiConfig() {
+  const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+  const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+  const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+  return { API_BASE_URL, headers };
+}
+
 export default function NurseBedWard() {
   const [beds, setBeds] = useState([]);
   const [allBedsForTransfer, setAllBedsForTransfer] = useState([]);
@@ -23,18 +30,13 @@ export default function NurseBedWard() {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState(null);
 
-  useEffect(() => {
-    fetchBeds();
-    fetchAllBedsForTransfer();
-  }, []);
-
   // WHY: This fetch is filtered by nurseId to show ONLY the rooms the current nurse is assigned to (Source of Truth).
   const fetchBeds = async () => {
     try {
       const { API_BASE_URL, headers } = getApiConfig();
       const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
       const nurseId = session?.username || '';
-      
+
       const response = await axios.get(`${API_BASE_URL}/api/nurse/beds?nurseId=${nurseId}`, { headers });
       const mappedBeds = response.data.map(b => ({
         id: b.id,
@@ -57,7 +59,6 @@ export default function NurseBedWard() {
   const fetchAllBedsForTransfer = async () => {
     try {
       const { API_BASE_URL, headers } = getApiConfig();
-      // Call without nurseId to get ALL beds for transfer selection
       const response = await axios.get(`${API_BASE_URL}/api/nurse/beds`, { headers });
       const mapped = response.data.map(b => ({
         id: b.id,
@@ -72,12 +73,10 @@ export default function NurseBedWard() {
     }
   };
 
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
-    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    return { API_BASE_URL, headers };
-  };
+  useEffect(() => {
+    fetchBeds();
+    fetchAllBedsForTransfer();
+  }, []);
 
   const wards = useMemo(() => ["All", ...Array.from(new Set(beds.map((b) => b.ward)))], [beds]);
 
@@ -110,9 +109,8 @@ export default function NurseBedWard() {
     setTransferReason("");
   }
 
-  // Use ALL beds for transfer options, not just nurse-assigned ones
   const wardOptions = useMemo(() => [...new Set(allBedsForTransfer.map(b => b.ward))].filter(Boolean), [allBedsForTransfer]);
-  const availableBedsForWard = useMemo(() => 
+  const availableBedsForWard = useMemo(() =>
     allBedsForTransfer.filter(b => b.ward === transferWard && b.status === "available").map(b => b.bed),
     [allBedsForTransfer, transferWard]
   );
@@ -156,7 +154,6 @@ export default function NurseBedWard() {
       setBeds((prev) =>
         prev.map((b) => (b.id === selected.id ? { ...b, status: newStatus } : b))
       );
-      // Also update allBedsForTransfer to keep sync
       setAllBedsForTransfer((prev) =>
         prev.map((b) => (b.id === selected.id ? { ...b, status: newStatus } : b))
       );
@@ -281,7 +278,7 @@ export default function NurseBedWard() {
                   <div className="bg-blue-50/50 rounded-xl p-5 border border-blue-100">
                     <div className="flex justify-between items-center mb-3">
                       <div className="font-semibold text-blue-900">Occupancy Details</div>
-                      <button 
+                      <button
                         onClick={() => setIsTransferring(true)}
                         className="text-xs bg-white border border-blue-200 text-blue-600 px-3 py-1 rounded-lg font-bold hover:bg-blue-600 hover:text-white transition-all shadow-sm"
                       >
@@ -331,7 +328,7 @@ export default function NurseBedWard() {
                     >
                       Cleaning
                     </button>
-                    <button 
+                    <button
                       onClick={() => updateStatus("reserved")}
                       className={`px-4 py-2.5 rounded-xl border text-sm font-medium transition ${selected.status === 'reserved' ? 'bg-blue-50 border-blue-200 text-blue-700 ring-2 ring-blue-500/20' : 'hover:bg-gray-50 border-gray-200 text-gray-600'}`}
                     >
@@ -341,20 +338,26 @@ export default function NurseBedWard() {
                 </div>
 
                 <div className="flex justify-end pt-4 border-t border-gray-200">
-                  <button className="px-6 py-2.5 rounded-xl bg-[#53B4E4] text-white font-medium hover:bg-labBlueHover transition shadow-md" onClick={() => setOpen(false)}>
+                  <button
+                    className="px-6 py-2.5 rounded-xl bg-[#53B4E4] text-white font-medium hover:bg-labBlueHover transition shadow-md"
+                    onClick={() => setOpen(false)}
+                  >
                     Done
                   </button>
                 </div>
               </>
             ) : (
               <div className="space-y-5 animate-in fade-in duration-300">
-                <div className="flex items-center gap-2 text-blue-600 font-bold mb-2 cursor-pointer hover:underline" onClick={() => setIsTransferring(false)}>
-                   ← Back to Details
+                <div
+                  className="flex items-center gap-2 text-blue-600 font-bold mb-2 cursor-pointer hover:underline"
+                  onClick={() => setIsTransferring(false)}
+                >
+                  ← Back to Details
                 </div>
-                
+
                 <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
-                   <div className="text-xs font-bold text-gray-400 uppercase mb-1">Transferring Patient</div>
-                   <div className="font-bold text-gray-800">{selected.patient}</div>
+                  <div className="text-xs font-bold text-gray-400 uppercase mb-1">Transferring Patient</div>
+                  <div className="font-bold text-gray-800">{selected.patient}</div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
@@ -384,14 +387,14 @@ export default function NurseBedWard() {
                 </div>
 
                 <div>
-                   <label className="text-xs font-bold text-gray-500 uppercase block mb-1.5">Reason for Transfer</label>
-                   <textarea
-                     value={transferReason}
-                     onChange={(e) => setTransferReason(e.target.value)}
-                     rows={3}
-                     placeholder="Enter reason..."
-                     className="w-full rounded-xl border border-gray-300 px-4 py-2 outline-none focus:ring-2 focus:ring-labBlue resize-none transition"
-                   />
+                  <label className="text-xs font-bold text-gray-500 uppercase block mb-1.5">Reason for Transfer</label>
+                  <textarea
+                    value={transferReason}
+                    onChange={(e) => setTransferReason(e.target.value)}
+                    rows={3}
+                    placeholder="Enter reason..."
+                    className="w-full rounded-xl border border-gray-300 px-4 py-2 outline-none focus:ring-2 focus:ring-labBlue resize-none transition"
+                  />
                 </div>
 
                 <label className="flex items-center gap-3 cursor-pointer p-3 rounded-xl border border-dashed border-gray-300 bg-gray-50 hover:bg-white transition">
@@ -405,13 +408,13 @@ export default function NurseBedWard() {
                 </label>
 
                 <div className="flex gap-3 pt-4 border-t border-gray-200">
-                  <button 
+                  <button
                     onClick={() => setIsTransferring(false)}
                     className="flex-1 py-3 rounded-xl border border-gray-300 text-gray-600 font-bold hover:bg-gray-50 transition"
                   >
                     Cancel
                   </button>
-                  <button 
+                  <button
                     onClick={handleTransfer}
                     className="flex-1 py-3 rounded-xl bg-blue-600 text-white font-bold shadow-md hover:bg-blue-700 transition active:scale-95"
                   >
@@ -426,4 +429,3 @@ export default function NurseBedWard() {
     </NurseLayout>
   );
 }
-

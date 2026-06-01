@@ -16,7 +16,7 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
-
+    //Catch the incoming JSON and maps it to LoginRequest DTO
     @PostMapping("/login")
     public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
         try {

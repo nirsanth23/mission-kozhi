@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { 
   ChevronLeft, 
   ChevronRight, 
@@ -23,7 +23,6 @@ import { useNurseProfile } from "../context/NurseProfileContext";
 
 export default function NurseDashboard() {
   const { profile } = useNurseProfile();
-  const navigate = useNavigate();
   const [calendarMonth, setCalendarMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
 
@@ -41,10 +40,6 @@ export default function NurseDashboard() {
 
   const [currentDeployment, setCurrentDeployment] = useState(null);
   const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-
-  useEffect(() => {
-    fetchDashboardStats();
-  }, []);
 
   // WHY: This central function fetches all dashboard data, including stats, alerts, and current deployment.
   const fetchDashboardStats = async () => {
@@ -93,6 +88,10 @@ export default function NurseDashboard() {
       console.error("Error fetching dashboard data:", error);
     }
   };
+
+  useEffect(() => {
+    fetchDashboardStats();
+  }, []);
 
   const toggleTask = (id) => {
     setTasks(tasks.map(t => t.id === id ? { ...t, completed: !t.completed } : t));

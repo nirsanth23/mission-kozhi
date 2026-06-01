@@ -24,7 +24,7 @@ const LabTests = () => {
       const apiStatus = statusFilter === 'ALL' ? null : statusFilter;
       const data = await getLabRequests(apiStatus);
 
-      // Sort by latest first (orderedAt)
+      // Sort test requests by latest order time
       const sortedData = [...data].sort((a, b) =>
         new Date(b.orderedAt || 0) - new Date(a.orderedAt || 0)
       );
@@ -264,7 +264,7 @@ const LabTests = () => {
               )}
             </div>
 
-            {/* Filters Section */}
+            {/* Search and filter controls for tests */}
             <div className="flex flex-nowrap items-center gap-3 mb-6 bg-white p-3 rounded-2xl border border-gray-100 shadow-sm overflow-x-auto whitespace-nowrap scrollbar-hide">
               <select
                 className="bg-gray-50/50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#2aa7ff] transition w-48 cursor-pointer"
@@ -299,10 +299,10 @@ const LabTests = () => {
               </div>
             </div>
 
-            {/* Table Section */}
+            {/* Display test queue table */}
             <div className="bg-white rounded-xl shadow-[0_8px_20px_rgba(0,0,0,0.08)] overflow-hidden">
               <div className="px-4 py-3">
-                {/* Header */}
+                {/* Table column headers */}
                 <div className="bg-gray-100 px-6 py-4 rounded-2xl">
                   <div className="grid grid-cols-[120px_1.5fr_1.2fr_140px_140px_140px] items-center text-sm font-semibold text-gray-700 text-center">
                     <div>Patient ID</div>
@@ -314,7 +314,7 @@ const LabTests = () => {
                   </div>
                 </div>
 
-                {/* Rows */}
+                {/* Scrollable table rows */}
                 <div className="px-6 py-2 max-h-[600px] overflow-y-auto">
                   {loading ? (
                     <div className="py-20 text-center text-gray-500 flex flex-col items-center gap-2">
@@ -380,7 +380,7 @@ const LabTests = () => {
                   )}
                 </div>
 
-                {/* Pagination Controls */}
+                {/* Pagination controls for test list */}
                 {totalPages > 1 && (
                   <div className="px-6 py-8 border-t border-gray-50 bg-white">
                     <div className="flex flex-col items-center">

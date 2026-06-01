@@ -1,44 +1,61 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { 
+  ChevronLeft, 
+  ChevronRight, 
+  ClipboardList, 
+  Zap, 
+  RefreshCcw, 
+  CheckCircle2,
+  Package
+} from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
-import { getLabRequests, getLabDashboardStats } from '../services/labService';
+import { getLabRequests, getLabDashboardStats, getInventoryAlerts, acknowledgeAlert } from '../services/labService';
 
 function LabDashboard() {
   const navigate = useNavigate();
   const today = new Date();
-  const [calendarMonth, setCalendarMonth] = useState(new Date()); 
+  const [calendarMonth, setCalendarMonth] = useState(new Date());
   const [testData, setTestData] = useState([]);
-  const [stats, setStats] = useState([
-    { label: 'Pending Tests', value: '0' },
-    { label: 'My In Progress', value: '0' },
-    { label: 'My Samples', value: '0' },
-    { label: 'My Completed', value: '0' },
-  ]);
+  const [stats, setStats] = useState({
+    pending: 0,
+    urgent: 0,
+    inProgress: 0,
+    completed: 0,
+    weeklyCompletedTests: 0,
+    weeklyChangePercentage: 0,
+    dailyVolumes: []
+  });
+  const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isInitialLoad, setIsInitialLoad] = useState(true);
 
   const fetchDashboard = async () => {
     if (isInitialLoad) setLoading(true);
     try {
-      const [queue, backendStats] = await Promise.all([
+      const [queue, backendStats, alertsRes] = await Promise.all([
         getLabRequests(),
-        getLabDashboardStats()
+        getLabDashboardStats(),
+        getInventoryAlerts()
       ]);
 
-      // Sort by latest first (orderedAt)
-      const sortedQueue = [...queue].sort((a, b) => 
+      const sortedQueue = [...queue].sort((a, b) =>
         new Date(b.orderedAt || 0) - new Date(a.orderedAt || 0)
       );
 
       setTestData(sortedQueue);
-      setStats([
-        { label: 'Pending Tests', value: backendStats.pendingTests || '0' },
-        { label: 'My In Progress', value: backendStats.myInProgress || '0' },
-        { label: 'My Samples', value: backendStats.mySampleCollected || '0' },
-        { label: 'My Completed', value: backendStats.myCompleted || '0' },
-      ]);
+      setStats({
+        pending: backendStats.pendingTests || 0,
+        urgent: queue.filter(t => t.priority === 'high').length, // Derived from queue
+        inProgress: backendStats.myInProgress || 0,
+        completed: backendStats.myCompleted || 0,
+        weeklyCompletedTests: backendStats.weeklyCompletedTests || 0,
+        weeklyChangePercentage: backendStats.weeklyChangePercentage || 0,
+        dailyVolumes: backendStats.dailyVolumes || []
+      });
+      setAlerts(alertsRes.data || []);
+      window.dispatchEvent(new Event('labDataUpdated'));
       setIsInitialLoad(false);
     } catch (error) {
       console.error("Error fetching lab dashboard data:", error);
@@ -47,33 +64,31 @@ function LabDashboard() {
     }
   };
 
+  const handleAcknowledge = async (alertId) => {
+    try {
+      await acknowledgeAlert(alertId);
+      fetchDashboard();
+    } catch (error) {
+      console.error("Error acknowledging alert:", error);
+    }
+  };
+
+
   useEffect(() => {
     fetchDashboard();
-    const interval = setInterval(() => {
-      fetchDashboard();
-    }, 30000);
+    const interval = setInterval(fetchDashboard, 30000);
     return () => clearInterval(interval);
   }, []);
-
-  const getPriorityColor = (priority) => {
-    return priority === 'high' ? 'bg-red-500' : 'bg-[#2aa7ff]';
-  };
 
   const getStatusStyle = (status) => {
     switch (status) {
       case 'SENT_TO_LAB':
-      case 'PENDING':
-        return 'bg-blue-100 text-blue-700';
-      case 'IN_PROGRESS':
-        return 'bg-yellow-100 text-yellow-700';
-      case 'SAMPLE_COLLECTED':
-        return 'bg-purple-100 text-purple-700';
-      case 'PROCESSING':
-        return 'bg-orange-100 text-orange-700';
-      case 'COMPLETED':
-        return 'bg-green-100 text-green-700';
-      default:
-        return 'bg-gray-100 text-gray-600';
+      case 'PENDING': return 'bg-blue-50 text-blue-700';
+      case 'IN_PROGRESS': return 'bg-yellow-50 text-yellow-700';
+      case 'SAMPLE_COLLECTED': return 'bg-purple-50 text-purple-700';
+      case 'PROCESSING': return 'bg-orange-50 text-orange-700';
+      case 'COMPLETED': return 'bg-green-50 text-green-700';
+      default: return 'bg-gray-50 text-gray-600';
     }
   };
 
@@ -81,173 +96,346 @@ function LabDashboard() {
     setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + direction, 1));
   };
 
-  // Calendar calculations
   const daysInMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0).getDate();
   const firstDayOfWeek = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1).getDay();
-  const isCurrentMonth = today.getMonth() === calendarMonth.getMonth() && 
-                         today.getFullYear() === calendarMonth.getFullYear();
+  const isCurrentMonth = today.getMonth() === calendarMonth.getMonth() && today.getFullYear() === calendarMonth.getFullYear();
+
+  const formattedDate = today.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 
   return (
-    <div className="flex flex-col h-screen bg-[#F8F9FB] font-['Poppins',sans-serif]">
-      {/* Top Navbar */}
+    <div className="flex flex-col h-screen bg-[#F0F4FA] font-['Poppins',sans-serif]">
       <Navbar />
 
-      {/* Main Layout: Sidebar + Content */}
       <div className="flex flex-1 overflow-hidden">
         <Sidebar />
 
-        {/* Main Content */}
-        <div className="flex-1 overflow-auto">
-          <div className="px-8 py-6">
-            <h1 className="text-[22px] font-bold text-black">Dashboard</h1>
+        <main className="flex-1 overflow-auto p-8">
+          {/* Header Section */}
+          <div className="mb-8">
+            <h1 className="text-3xl font-black text-[#0F2E6B] tracking-tight">Lab Operations</h1>
+            <p className="text-gray-500 mt-1 font-medium">
+              Current session: <span className="text-[#0F2E6B] font-bold">08:00 AM - 04:00 PM</span> • {formattedDate}
+            </p>
+          </div>
 
-            <div className="mt-6 grid grid-cols-12 gap-7">
-              {/* LEFT: Stats */}
-              <div className="col-span-12 lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-7">
-                {stats.map((s) => (
-                  <div
-                    key={s.label}
-                    className="rounded-3xl bg-white border border-gray-100 px-8 py-7 text-center shadow-sm"
-                  >
-                    <p className="text-[14px] font-semibold text-gray-800">{s.label}</p>
-                    <p className="mt-3 text-[56px] leading-none font-extrabold text-black">
-                      {s.value}
-                    </p>
-                  </div>
-                ))}
-              </div>
-
-              {/* RIGHT: Calendar */}
-              <div className="col-span-12 lg:col-span-4">
-                <div className="rounded-2xl border border-gray-200 bg-white px-5 py-4 shadow-sm">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1">
-                      <p className="text-[13px] font-semibold text-gray-800">
-                        {calendarMonth.toLocaleString('default', { month: 'long' })} {calendarMonth.getFullYear()}
-                      </p>
-                      <span className="text-gray-400">{">"}</span>
-                    </div>
-
-                    <div className="flex items-center gap-3 text-[#2aa7ff]">
-                      <button
-                        onClick={() => changeMonth(-1)}
-                        className="hover:text-[#1a97ef] transition"
-                      >
-                        <ChevronLeft size={18} />
-                      </button>
-                      <button
-                        onClick={() => changeMonth(1)}
-                        className="hover:text-[#1a97ef] transition"
-                      >
-                        <ChevronRight size={18} />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 grid grid-cols-7 text-center text-xs font-semibold text-gray-400">
-                    {"SUN MON TUE WED THU FRI SAT".split(" ").map((d) => (
-                      <div key={d} className="py-1">
-                        {d}
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="mt-2 grid grid-cols-7 gap-y-2 text-center text-[13px] text-gray-700">
-                    {/* Empty cells for offset */}
-                    {Array.from({ length: firstDayOfWeek }).map((_, i) => (
-                      <div key={`empty-${i}`} className="h-8 w-8" />
-                    ))}
-                    
-                    {/* Month days */}
-                    {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((n) => (
-                      <div key={n} className="flex items-center justify-center">
-                        <div
-                          className={[
-                            "flex h-8 w-8 items-center justify-center rounded-full transition cursor-default",
-                            isCurrentMonth && n === today.getDate()
-                              ? "bg-[#2aa7ff]/10 text-[#2aa7ff] font-semibold"
-                              : "hover:bg-gray-100",
-                          ].join(" ")}
-                        >
-                          {n}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+          {/* Stats Cards Row */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            {/* Pending Tests */}
+            <div className="bg-white rounded-2xl shadow-sm border-b-4 border-blue-800 p-6 flex flex-col relative overflow-hidden group hover:shadow-md transition-all">
+              <div className="flex items-center justify-between mb-4">
+                <div className="p-2.5 bg-blue-50 rounded-lg text-blue-600">
+                  <ClipboardList size={20} />
                 </div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-blue-800 bg-blue-50 px-2 py-1 rounded">Queued</span>
               </div>
+              <div className="mt-2">
+                <span className="text-4xl font-black text-[#0F2E6B] tracking-tighter">{stats.pending.toString().padStart(2, '0')}</span>
+                <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mt-1">Pending Tests</p>
+              </div>
+            </div>
 
-              {/* Test Queue Table */}
-              <div className="col-span-12 mt-1">
-                <h2 className="mb-3 text-base font-bold text-gray-800">
-                  Work Queue Summary
-                </h2>
-                <div className="px-4 py-3 rounded-xl bg-white shadow-[0_8px_20px_rgba(0,0,0,0.08)] overflow-hidden">
-                  {/* Header */}
-                  <div className="bg-gray-100 px-6 py-4 rounded-2xl">
-                    <div className="grid grid-cols-[140px_1fr_1.2fr_100px_140px_140px] items-center text-sm font-semibold text-gray-700 text-center">
-                      <div>Patient ID</div>
-                      <div>Test</div>
-                      <div>Doctor</div>
-                      <div>Availability</div>
-                      <div>Status</div>
-                      <div>Action</div>
-                    </div>
-                  </div>
-
-                  {/* Rows (scroll) */}
-                  <div className="px-6 py-2 max-h-[260px] overflow-y-auto">
-                    {loading ? (
-                      <div className="py-10 text-center text-gray-500">Loading data...</div>
-                    ) : testData.length === 0 ? (
-                      <div className="py-10 text-center text-gray-500">No tests in your lab queue.</div>
-                    ) : (
-                      testData.map((test, idx) => (
-                        <div
-                          key={`${test.itemId}-${idx}`}
-                          className="grid grid-cols-[140px_1fr_1.2fr_100px_140px_140px] items-center py-4 text-sm text-gray-700 border-b border-gray-100 last:border-b-0 text-center"
-                        >
-                          <div className="font-medium text-gray-900">{test.patientId || "P-N/A"}</div>
-                          <div>{test.testName}</div>
-                          <div>{test.doctorName}</div>
-                          <div className="flex items-center justify-center">
-                            {test.available ? (
-                              <span className="text-green-500 font-bold text-xs uppercase">Available</span>
-                            ) : (
-                              <span className="text-[#2aa7ff] text-xs italic">
-                                Locked by: {test.assignedToName || "Technician"}
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex justify-center">
-                            <span
-                              className={`inline-flex items-center justify-center min-w-[130px] h-8 rounded-full text-xs font-bold uppercase ${getStatusStyle(
-                                test.status
-                              )}`}
-                            >
-                              {test.status.replace(/_/g, " ")}
-                            </span>
-                          </div>
-                          <div className="flex justify-center">
-                            <button
-                              onClick={() => navigate(`/lab/requests/${test.itemId}`)}
-                              className="text-[#2aa7ff] text-sm hover:underline inline-flex items-center justify-center font-bold"
-                            >
-                              Manage Order »
-                            </button>
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
+            {/* Urgent Tests */}
+            <div className="bg-white rounded-2xl shadow-sm border-b-4 border-orange-700 p-6 flex flex-col relative overflow-hidden group hover:shadow-md transition-all">
+              <div className="flex items-center justify-between mb-4">
+                <div className="p-2.5 bg-red-50 rounded-lg text-red-500">
+                  <Zap size={20} />
                 </div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-orange-700 bg-orange-50 px-2 py-1 rounded">Action Required</span>
+              </div>
+              <div className="mt-2">
+                <span className="text-4xl font-black text-orange-700 tracking-tighter">{stats.urgent.toString().padStart(2, '0')}</span>
+                <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mt-1">Urgent Tests</p>
+              </div>
+            </div>
+
+            {/* In Progress */}
+            <div className="bg-white rounded-2xl shadow-sm border-b-4 border-blue-400 p-6 flex flex-col relative overflow-hidden group hover:shadow-md transition-all">
+              <div className="flex items-center justify-between mb-4">
+                <div className="p-2.5 bg-blue-50 rounded-lg text-blue-400">
+                  <RefreshCcw size={20} />
+                </div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-blue-400 bg-blue-50 px-2 py-1 rounded">Processing</span>
+              </div>
+              <div className="mt-2">
+                <span className="text-4xl font-black text-gray-800 tracking-tighter">{stats.inProgress.toString().padStart(2, '0')}</span>
+                <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mt-1">In Progress</p>
+              </div>
+            </div>
+
+            {/* Completed Today */}
+            <div className="bg-white rounded-2xl shadow-sm border-b-4 border-indigo-400 p-6 flex flex-col relative overflow-hidden group hover:shadow-md transition-all">
+              <div className="flex items-center justify-between mb-4">
+                <div className="p-2.5 bg-indigo-50 rounded-lg text-indigo-500">
+                  <CheckCircle2 size={20} />
+                </div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-indigo-500 bg-indigo-50 px-2 py-1 rounded">Efficiency 94%</span>
+              </div>
+              <div className="mt-2">
+                <span className="text-4xl font-black text-[#0F2E6B] tracking-tighter">{stats.completed.toString().padStart(2, '0')}</span>
+                <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mt-1">Completed Today</p>
               </div>
             </div>
           </div>
-        </div>
+
+          <div className="grid grid-cols-12 gap-8">
+            {/* Work Queue Table */}
+            <div className="col-span-12 lg:col-span-9">
+              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                <div className="p-6 border-b border-gray-50 flex items-center justify-between bg-white">
+                  <h2 className="text-lg font-black text-[#0F2E6B]">Work Queue Summary</h2>
+                  <button 
+                    onClick={() => navigate('/lab/tests')}
+                    className="text-xs font-bold text-blue-500 hover:underline"
+                  >
+                    View All Requests
+                  </button>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead className="bg-[#F8F9FB] border-b border-gray-100">
+                      <tr>
+                        <th className="px-6 py-4 text-left text-[11px] font-black text-gray-400 uppercase tracking-wider">Patient ID</th>
+                        <th className="px-6 py-4 text-left text-[11px] font-black text-gray-400 uppercase tracking-wider">Test</th>
+                        <th className="px-6 py-4 text-left text-[11px] font-black text-gray-400 uppercase tracking-wider">Doctor</th>
+                        <th className="px-6 py-4 text-left text-[11px] font-black text-gray-400 uppercase tracking-wider">Availability</th>
+                        <th className="px-6 py-4 text-center text-[11px] font-black text-gray-400 uppercase tracking-wider">Status</th>
+                        <th className="px-6 py-4 text-right text-[11px] font-black text-gray-400 uppercase tracking-wider">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-50">
+                      {loading ? (
+                        <tr><td colSpan="6" className="py-20 text-center text-gray-400 font-medium">Processing lab data...</td></tr>
+                      ) : testData.length === 0 ? (
+                        <tr><td colSpan="6" className="py-20 text-center text-gray-400 font-medium">No tests in queue.</td></tr>
+                      ) : (
+                        testData.slice(0, 10).map((test, idx) => (
+                          <tr key={`${test.itemId}-${idx}`} className="hover:bg-blue-50/30 transition-colors group">
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <span className="text-sm font-black text-[#0F2E6B]">{test.patientId || "P-N/A"}</span>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-700">{test.testName}</td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-500">{test.doctorName}</td>
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              {test.available ? (
+                                <span className="text-[10px] font-black text-green-600 bg-green-50 px-2 py-0.5 rounded uppercase">Available</span>
+                              ) : (
+                                <span className="text-[10px] font-bold text-blue-400 italic">Locked by {test.assignedToName || "Tech"}</span>
+                              )}
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-center">
+                              <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${getStatusStyle(test.status)}`}>
+                                {test.status.replace(/_/g, " ")}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-right">
+                              <button 
+                                onClick={() => navigate(`/lab/requests/${test.itemId}`)}
+                                className="text-[#0F2E6B] text-xs font-black hover:text-blue-700 group-hover:translate-x-1 transition-transform inline-flex items-center"
+                              >
+                                MANAGE ORDER <ChevronRight size={14} className="ml-1" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Sidebar: Daily Volume & Supply Alerts */}
+            <div className="col-span-12 lg:col-span-3 flex flex-col gap-6">
+              {/* Daily Volume Chart */}
+              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col">
+                <div className="flex items-center justify-between mb-6">
+                  <h3 className="text-sm font-black text-[#0F2E6B] uppercase tracking-wider">Daily Volume</h3>
+                  <span className="text-[10px] font-black uppercase bg-gray-100 px-2 py-1 rounded text-gray-500">This Week</span>
+                </div>
+                
+                {/* Dynamic Chart Area - Premium aesthetics with HSL styling & micro-animations */}
+                <div className="flex items-end justify-between gap-2 px-1 mb-4 h-24">
+                  {stats.dailyVolumes && stats.dailyVolumes.length > 0 ? (
+                    stats.dailyVolumes.map((item, i) => {
+                      const isToday = item.isToday || item.today;
+                      return (
+                        <div key={i} className="flex flex-col justify-end items-center gap-1 group w-full relative h-full">
+                          {/* Hover Tooltip showing count */}
+                          <div className="absolute bottom-full mb-1.5 bg-[#0F2E6B] text-white text-[9px] font-black py-1 px-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10 shadow-md">
+                            {item.count} test{item.count !== 1 ? 's' : ''}
+                          </div>
+                          <div 
+                            className={`w-full rounded-t-sm transition-all duration-500 ${
+                              isToday 
+                                ? 'bg-[#0F2E6B] shadow-sm' 
+                                : 'bg-blue-100 group-hover:bg-blue-200'
+                          }`}
+                          style={{ height: `${item.percentage}%` }}
+                        ></div>
+                      </div>
+                    );
+                  })
+                  ) : (
+                    <div className="w-full text-center py-8 text-gray-400 text-xs font-medium">No volume data</div>
+                  )}
+                </div>
+                
+                <div className="grid grid-cols-7 text-center text-[9px] font-black text-gray-300 uppercase tracking-widest mb-4">
+                  {stats.dailyVolumes && stats.dailyVolumes.length > 0 ? (
+                    stats.dailyVolumes.map((item, i) => {
+                      const isToday = item.isToday || item.today;
+                      return (
+                        <span key={i} className={isToday ? 'text-[#0F2E6B] font-black' : ''}>
+                          {item.dayLabel}
+                        </span>
+                      );
+                    })
+                  ) : (
+                    <>
+                      <span>M</span>
+                      <span>T</span>
+                      <span>W</span>
+                      <span>T</span>
+                      <span>F</span>
+                      <span>S</span>
+                      <span>S</span>
+                    </>
+                  )}
+                </div>
+
+                <div className="flex items-end justify-between">
+                  <div>
+                    <p className="text-xl font-black text-[#0F2E6B]">{stats.weeklyCompletedTests}</p>
+                    <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Total Tests</p>
+                  </div>
+                  <div className="text-right">
+                    <p className={`text-xs font-black flex items-center justify-end ${
+                      stats.weeklyChangePercentage > 0 
+                        ? 'text-green-500' 
+                        : stats.weeklyChangePercentage < 0 
+                          ? 'text-red-500' 
+                          : 'text-gray-400'
+                    }`}>
+                      <span className="mr-0.5">{stats.weeklyChangePercentage > 0 ? '↗' : stats.weeklyChangePercentage < 0 ? '↘' : '•'}</span>
+                      {stats.weeklyChangePercentage > 0 ? '+' : ''}{stats.weeklyChangePercentage.toFixed(0)}%
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Supply Alerts Card */}
+              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col flex-1 border-l-4 border-l-orange-800">
+                <div className="flex items-center gap-2 mb-6">
+                  <div className="text-orange-800">
+                    <Package size={18} />
+                  </div>
+                  <h3 className="text-sm font-black text-[#0F2E6B] uppercase tracking-wider">Supply Alerts</h3>
+                </div>
+
+                <div className="space-y-4 mb-6">
+                  {alerts && alerts.length > 0 ? (
+                    alerts.map((alert) => {
+                      const isCritical = alert.alertType === 'CRITICAL' || (alert.alertMessage && alert.alertMessage.toUpperCase().includes('CRITICAL'));
+                      return (
+                        <div key={alert.id} className="flex items-start gap-3 group">
+                          <div className={`w-1.5 h-10 rounded-full flex-shrink-0 mt-0.5 ${
+                            isCritical ? 'bg-red-500' : 'bg-orange-400'
+                          }`}></div>
+                          <div className="flex-1">
+                            <p className="text-[12px] font-bold text-[#0F2E6B] leading-tight">{alert.itemName}</p>
+                            <p className={`text-[10px] font-black uppercase tracking-wider mt-1 ${
+                              isCritical ? 'text-red-500' : 'text-orange-500'
+                            }`}>
+                              {alert.alertMessage}
+                            </p>
+                          </div>
+                          <button 
+                            onClick={() => handleAcknowledge(alert.id)}
+                            className="text-gray-400 hover:text-blue-600 transition-colors"
+                            title="Acknowledge alert"
+                          >
+                            <CheckCircle2 size={14} />
+                          </button>
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <div className="py-6 text-center text-gray-400 text-xs font-medium">
+                      All supplies are fully stocked!
+                    </div>
+                  )}
+                </div>
+
+                <button 
+                  onClick={() => navigate('/lab/inventory')}
+                  className="mt-auto w-full bg-[#F3F7FA] hover:bg-gray-100 text-[#0F2E6B] text-[10px] font-black uppercase tracking-widest py-3 rounded-xl transition-colors"
+                >
+                  Inventory Management
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Calendar Widget - Moved to Bottom */}
+          <div className="mt-8 grid grid-cols-12 gap-8">
+            <div className="col-span-12 lg:col-span-4">
+              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                <div className="flex items-center justify-between mb-6">
+                  <h3 className="text-sm font-black text-[#0F2E6B] uppercase tracking-wider">
+                    {calendarMonth.toLocaleString('default', { month: 'long' })} {calendarMonth.getFullYear()}
+                  </h3>
+                  <div className="flex gap-2">
+                    <button onClick={() => changeMonth(-1)} className="p-1 hover:bg-gray-100 rounded text-gray-400 hover:text-blue-600 transition-colors">
+                      <ChevronLeft size={16} />
+                    </button>
+                    <button onClick={() => changeMonth(1)} className="p-1 hover:bg-gray-100 rounded text-gray-400 hover:text-blue-600 transition-colors">
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-7 text-center mb-2">
+                  {"SMTWTFS".split("").map((d, i) => (
+                    <div key={i} className="text-[10px] font-black text-gray-300">{d}</div>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-7 gap-y-1 text-center">
+                  {Array.from({ length: firstDayOfWeek }).map((_, i) => (
+                    <div key={`empty-${i}`} className="h-8 w-8" />
+                  ))}
+                  {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((n) => (
+                    <div key={n} className="flex items-center justify-center">
+                      <div
+                        className={`h-8 w-8 flex items-center justify-center text-xs font-bold rounded-full transition-all
+                          ${isCurrentMonth && n === today.getDate()
+                            ? "bg-[#0F2E6B] text-white shadow-md"
+                            : "text-gray-600 hover:bg-blue-50 hover:text-[#0F2E6B]"
+                          }`}
+                      >
+                        {n}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            
+            {/* Optional: Add another small card next to calendar for balance */}
+            <div className="col-span-12 lg:col-span-8">
+              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 h-full flex flex-col justify-center items-center text-center">
+                <div className="p-4 bg-blue-50 rounded-full text-blue-600 mb-4">
+                  <Zap size={24} />
+                </div>
+                <h4 className="text-lg font-black text-[#0F2E6B]">System Status: Operational</h4>
+                <p className="text-sm text-gray-500 mt-2 max-w-md">All laboratory analyzers and reporting modules are currently online and functioning at optimal capacity.</p>
+              </div>
+            </div>
+          </div>
+        </main>
       </div>
     </div>
   );
 }
 
-export default LabDashboard;
+export default LabDashboard

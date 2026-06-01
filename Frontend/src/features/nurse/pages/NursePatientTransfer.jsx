@@ -13,11 +13,6 @@ export default function NursePatientTransfer() {
   const [reason, setReason] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
-  useEffect(() => {
-    fetchPatients();
-    fetchBeds();
-  }, []);
-
   const getApiConfig = () => {
     const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
     const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
@@ -44,6 +39,11 @@ export default function NursePatientTransfer() {
       console.error("Error fetching beds:", error);
     }
   };
+
+  useEffect(() => {
+    fetchPatients();
+    fetchBeds();
+  }, []);
 
   // Get unique wards from beds
   const wardOptions = [...new Set(beds.map(b => b.wardUnit))].filter(Boolean);

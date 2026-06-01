@@ -6,10 +6,6 @@ import Modal from "../component/common/Modal";
 export default function NurseEmergencyBeds() {
   const [beds, setBeds] = useState([]);
 
-  useEffect(() => {
-    fetchBeds();
-  }, []);
-
   // WHY: We fetch all beds to give the nurse a complete overview of the emergency unit's capacity at a glance.
   const fetchBeds = async () => {
     try {
@@ -31,6 +27,10 @@ export default function NurseEmergencyBeds() {
       console.error("Error fetching emergency beds:", error);
     }
   };
+
+  useEffect(() => {
+    fetchBeds();
+  }, []);
 
   const [selectedBed, setSelectedBed] = useState(null);
   const [activeFilter, setActiveFilter] = useState("all");
@@ -62,6 +62,7 @@ export default function NurseEmergencyBeds() {
       const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
 
       // WHY: Updating status to "Cleaning" or "Available" immediately informs the reception and doctors that a room is ready.
+      const dbStatus = newStatus.charAt(0).toUpperCase() + newStatus.slice(1);
       await axios.put(`${API_BASE_URL}/api/nurse/beds/${id}/status`, { status: dbStatus }, { headers });
 
       setBeds(prev => prev.map(b => b.id === id ? { ...b, status: newStatus } : b));

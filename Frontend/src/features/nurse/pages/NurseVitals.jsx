@@ -8,10 +8,6 @@ export default function NurseVitals() {
   const [rows, setRows] = useState([]);
   const [openDropdownId, setOpenDropdownId] = useState(null);
 
-  useEffect(() => {
-    fetchVitals();
-  }, []);
-
   // WHY: This list is filtered by nurseId at the Backend to ensure nurses only monitor patients currently under their care.
   const fetchVitals = async () => {
     try {
@@ -42,6 +38,10 @@ export default function NurseVitals() {
       console.error("Error fetching vitals:", error);
     }
   };
+
+  useEffect(() => {
+    fetchVitals();
+  }, []);
 
   async function changeStatus(id, newStatus) {
     try {
