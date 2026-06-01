@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect } from "react";
+import { getAuthHeaders } from "../services/receptionistService";
 import { Pencil, Trash2, ChevronLeft, ChevronRight, Check, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
@@ -38,7 +39,9 @@ export default function Dashboard() {
     
     try {
       // 1. Fetch Appointments
-      const appRes = await fetch("/api/appointments/all");
+      const appRes = await fetch("/api/appointments/all", {
+        headers: getAuthHeaders()
+      });
       let todayApps = [];
       if (appRes.ok) {
         const data = await appRes.json();
@@ -79,7 +82,9 @@ export default function Dashboard() {
       };
 
       // 2. Fetch Patients for New Registrations count
-      const patientRes = await fetch("/api/patients/all");
+      const patientRes = await fetch("/api/patients/all", {
+        headers: getAuthHeaders()
+      });
       let todayPatientsCount = 0;
       if (patientRes.ok) {
         const patients = await patientRes.json();
@@ -87,7 +92,9 @@ export default function Dashboard() {
       }
 
       // 3. Fetch Inpatients for Admissions count
-      const ipRes = await fetch("/api/inpatient");
+      const ipRes = await fetch("/api/inpatient", {
+        headers: getAuthHeaders()
+      });
       let todayIpCount = 0;
       let inpatientCollection = 0;
       if (ipRes.ok) {
@@ -103,7 +110,9 @@ export default function Dashboard() {
       // 4. Fetch General Fee collection for today
       let generalFeeCollection = 0;
       try {
-        const gfRes = await fetch("/api/generalfee");
+        const gfRes = await fetch("/api/generalfee", {
+          headers: getAuthHeaders()
+        });
         if (gfRes.ok) {
           const fees = await gfRes.json();
           generalFeeCollection = fees
@@ -115,7 +124,9 @@ export default function Dashboard() {
       // 5. Fetch Lab & Extra Services collection for today
       let labCollection = 0;
       try {
-        const labRes = await fetch("/api/receptionist/payments/lab-services/outpatients");
+        const labRes = await fetch("/api/receptionist/payments/lab-services/outpatients", {
+          headers: getAuthHeaders()
+        });
         if (labRes.ok) {
           const labData = await labRes.json();
           labCollection = labData
@@ -146,7 +157,9 @@ export default function Dashboard() {
     // Fetch doctors
     const fetchDocs = async () => {
       try {
-        const res = await fetch("/api/doctors");
+        const res = await fetch("/api/doctors", {
+          headers: getAuthHeaders()
+        });
         if (res.ok) setAllDoctors(await res.json());
       } catch (err) { console.error(err); }
     };
@@ -212,7 +225,10 @@ export default function Dashboard() {
       
       const res = await fetch(`/api/appointments/${editingRow.dbId}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          ...getAuthHeaders(),
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({
           id: editingRow.dbId,
           appointmentNo: editingRow.no,
@@ -268,6 +284,7 @@ export default function Dashboard() {
       try {
         const res = await fetch(`/api/appointments/${row.dbId}`, {
           method: "DELETE",
+          headers: getAuthHeaders()
         });
         if (res.ok) {
           Swal.fire({
@@ -295,7 +312,10 @@ export default function Dashboard() {
     try {
       const res = await fetch(`/api/appointments/${row.dbId}/arrived`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          ...getAuthHeaders(),
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify(newStatus),
       });
       if (res.ok) {
@@ -304,7 +324,10 @@ export default function Dashboard() {
         try {
           await fetch(`/api/generalfee/status/${row.id}/${row.date}`, {
             method: "PATCH",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              ...getAuthHeaders(),
+              "Content-Type": "application/json",
+            },
             body: JSON.stringify(feeStatus),
           });
         } catch (feeErr) {

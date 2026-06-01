@@ -3,7 +3,7 @@ import axios from "axios";
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 const API_BASE = `${API_BASE_URL}/api/receptionist`;
 
-const getAuthHeaders = () => {
+export const getAuthHeaders = () => {
     try {
         const sessionString = localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session');
         const session = JSON.parse(sessionString);

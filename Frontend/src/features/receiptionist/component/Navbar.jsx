@@ -1,39 +1,86 @@
-import React from 'react';
-import { Bell, LogOut} from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Bell, MessageSquare, Search } from 'lucide-react';
 import { useNavigate } from "react-router-dom";
+import { getReceptionistProfile } from "../services/receptionistService";
+import logo from "../../../assets/healing_nest_logo.png";
 
 const Navbar = () => {
   const navigate = useNavigate();
+  const [profile, setProfile] = useState({
+    name: "Loading...",
+    profilePic: null,
+  });
+
+  const fetchProfile = async () => {
+    try {
+      const data = await getReceptionistProfile();
+      setProfile({
+        name: data.name || "Receptionist",
+        profilePic: data.profilePic || null,
+      });
+    } catch (error) {
+      console.error("Error fetching profile for receptionist navbar:", error);
+    }
+  };
+
+  useEffect(() => {
+    fetchProfile();
+    window.addEventListener("receptionistProfileUpdated", fetchProfile);
+
+    return () => window.removeEventListener("receptionistProfileUpdated", fetchProfile);
+  }, []);
 
   return (
-    <nav className="bg-[#F9F9F9] border-b border-gray-200 px-6 py-2">
+    <nav className="bg-white border-b border-gray-100 px-8 py-1 no-print shadow-sm sticky top-0 z-50">
       <div className="flex items-center justify-between">
-        {/* Logo Section */}
-        <div className="flex items-center gap-2">
-          <div className="flex gap-1">
-            <div className="w-3 h-3 bg-blue-600 rounded-full"></div>
-            <div className="w-3 h-3 bg-blue-600 rounded-full"></div>
-          </div>
-          <span className="text-lg font-semibold text-gray-900">
-            Receptionist Portal
-          </span>
+        <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/receptionist')}>
+          <img
+            src={logo}
+            alt="HealingNestCare Logo"
+            className="object-contain"
+            style={{ width: "110px", height: "62px" }}
+          />
         </div>
 
-        {/* Right Section - Notifications & Logout */}
-        <div className="flex items-center gap-4">
-          {/* Notification Bell */}
-          <button className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
-            <Bell className="w-5 h-5 text-[#000000] font-bold" />
-          </button>
+        <div className="flex-1 max-w-xl mx-12">
+          <div className="relative group">
+            <Search
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#0F2E6B] transition-colors"
+              size={18}
+            />
+            <input
+              type="text"
+              placeholder="Search patients, appointments, doctors..."
+              className="w-full bg-[#F3F7FA] border-none rounded-full py-2.5 pl-12 pr-4 text-sm focus:ring-2 focus:ring-[#0F2E6B]/10 transition-all outline-none text-gray-700"
+            />
+          </div>
+        </div>
 
-          {/* Logout Button */}
-          <button 
-            onClick={() => navigate("/")}
-            className="flex items-center gap-2 px-4 py-2 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
-          >
-            <LogOut className="w-4 h-4 text-[#000000] font-bold" />
-            <span className="text-sm font-medium text-gray-900">Logout</span>
-          </button>
+        <div className="flex items-center gap-6">
+          <div className="flex items-center gap-3 text-gray-500">
+            <button className="relative p-2.5 hover:bg-gray-100 rounded-full transition-colors group">
+              <Bell size={20} className="group-hover:text-[#0F2E6B]" />
+              <span className="absolute top-1.5 right-1.5 bg-red-500 text-white text-[9px] font-black rounded-full w-4 h-4 flex items-center justify-center border-2 border-white">
+                5
+              </span>
+            </button>
+            <button className="relative p-2.5 hover:bg-gray-100 rounded-full transition-colors group">
+              <MessageSquare size={20} className="group-hover:text-[#0F2E6B]" />
+              <span className="absolute top-1.5 right-1.5 bg-red-500 text-white text-[9px] font-black rounded-full w-4 h-4 flex items-center justify-center border-2 border-white">
+                2
+              </span>
+            </button>
+          </div>
+
+          <div className="flex items-center cursor-pointer group" onClick={() => navigate('/receptionist/settings')}>
+            <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-[#0F2E6B]/10 group-hover:border-[#0F2E6B]/30 transition-all shadow-sm">
+              <img
+                src={profile.profilePic || "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop"}
+                alt={profile.name}
+                className="h-full w-full object-cover"
+              />
+            </div>
+          </div>
         </div>
       </div>
     </nav>

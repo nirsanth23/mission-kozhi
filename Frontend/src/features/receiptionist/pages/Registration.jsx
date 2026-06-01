@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect } from "react";
+import { getAuthHeaders } from "../services/receptionistService";
 import { ChevronDown, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import RegisteredPatientsList from "./RegisteredPatientsList";
@@ -25,7 +26,9 @@ export default function Registration() {
   // Automatically get the next available Patient ID from the backend when the page opens.
   const fetchNextId = async () => {
     try {
-      const res = await fetch("/api/patients/next-id");
+      const res = await fetch("/api/patients/next-id", {
+        headers: getAuthHeaders()
+      });
       if (res.ok) {
         const data = await res.json();
         setForm((p) => ({ ...p, patientId: data.patientId }));
@@ -156,6 +159,7 @@ export default function Registration() {
       const response = await fetch("/api/patients/register", {
         method: "POST",
         headers: {
+          ...getAuthHeaders(),
           "Content-Type": "application/json"
         },
         body: JSON.stringify(payload)
