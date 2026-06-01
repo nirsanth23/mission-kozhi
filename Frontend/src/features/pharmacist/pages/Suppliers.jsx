@@ -144,7 +144,6 @@ export default function Suppliers() {
                       <button onClick={() => openEdit(s)} className="p-2 rounded-md bg-white border border-slate-100 hover:bg-slate-50"><Edit2 size={14} /></button>
                       <button onClick={() => confirmDelete(s)} className="p-2 rounded-md bg-white border border-slate-100 hover:bg-slate-50 text-red-600"><Trash2 size={14} /></button>
                     </div>
-                    </div>
                   </td>
                 </tr>
               ))

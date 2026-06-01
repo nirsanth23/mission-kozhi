@@ -5,23 +5,17 @@ const API_BASE = (typeof import.meta !== "undefined" && import.meta.env && impor
   ? import.meta.env.VITE_API_BASE_URL
   : "";
 
-const API_BASE_CANDIDATES = [
-  API_BASE,
-  "http://localhost:8080",
-  "http://localhost:8082",
-  "http://localhost:8081",
-  "",
-].filter((value, index, array) => value !== undefined && value !== null && array.indexOf(value) === index);
+const API_BASE_CANDIDATES = [""];
 
 // Provider that centralizes pending and finished prescriptions so pharmacist views share one authoritative source.
 // Prefer the explicit API path first to avoid accidentally fetching SPA navigation routes which return HTML.
-const PRESCRIPTION_BASE_PATHS = ["/api/pharmacist/prescriptions", "/pharmacist/prescriptions"];
+const PRESCRIPTION_BASE_PATHS = ["/api/pharmacist/prescriptions"];
 
 const PrescriptionContext = createContext(null);
 
 const buildUrl = (base, path) => `${(base || "").replace(/\/$/, "")}${path}`;
 
-const isRetryableStatus = (status) => !status || status === 404;
+const isRetryableStatus = (status) => !status || status === 404 || status === 403 || status === 401;
 
 // Ensure API responses are JSON so the UI does not attempt to parse HTML error pages as data.
 const parseJsonResponse = async (response) => {
