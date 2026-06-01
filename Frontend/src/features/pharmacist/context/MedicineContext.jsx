@@ -69,7 +69,7 @@ export function MedicineProvider({ children }) {
         const [medRes, grpRes, supRes] = await Promise.all([
           requestPharmacistApi(MEDICINES_PATH_CANDIDATES, (url) => axios.get(url, getAuthHeaders())),
           requestPharmacistApi(GROUPS_PATH_CANDIDATES, (url) => axios.get(url, getAuthHeaders())),
-          requestPharmacistApi(['/suppliers', '/api/suppliers'], (url) => axios.get(url, getAuthHeaders())).catch(() => ({ data: [] })),
+          requestPharmacistApi(['/api/suppliers'], (url) => axios.get(url, getAuthHeaders())).catch(() => ({ data: [] })),
         ]);
         setMedicines(Array.isArray(medRes.data) ? medRes.data : []);
         setGroups(Array.isArray(grpRes.data)    ? grpRes.data : []);
@@ -117,7 +117,7 @@ export function MedicineProvider({ children }) {
 
   const createSupplier = useCallback(async (payload) => {
     const res = await requestPharmacistApi(
-      ['/suppliers', '/api/suppliers'],
+      ['/api/suppliers'],
       (url) => axios.post(url, payload, getAuthHeaders())
     );
     setSuppliers((prev) => [res.data, ...prev]);
@@ -126,7 +126,7 @@ export function MedicineProvider({ children }) {
 
   const fetchSuppliers = useCallback(async () => {
     const res = await requestPharmacistApi(
-      ['/suppliers', '/api/suppliers'],
+      ['/api/suppliers'],
       (url) => axios.get(url, getAuthHeaders())
     );
     const nextSuppliers = Array.isArray(res.data) ? res.data : [];
@@ -136,7 +136,7 @@ export function MedicineProvider({ children }) {
 
   const updateSupplier = useCallback(async (id, payload) => {
     const res = await requestPharmacistApi(
-      ['/suppliers', '/api/suppliers'].map((path) => `${path}/${id}`),
+      ['/api/suppliers'].map((path) => `${path}/${id}`),
       (url) => axios.put(url, payload, getAuthHeaders())
     );
     setSuppliers((prev) => prev.map((s) => (s.id === id ? res.data : s)));
@@ -145,7 +145,7 @@ export function MedicineProvider({ children }) {
 
   const deleteSupplier = useCallback(async (id) => {
     await requestPharmacistApi(
-      ['/suppliers', '/api/suppliers'].map((path) => `${path}/${id}`),
+      ['/api/suppliers'].map((path) => `${path}/${id}`),
       (url) => axios.delete(url, getAuthHeaders())
     );
     setSuppliers((prev) => prev.filter((s) => s.id !== id));
