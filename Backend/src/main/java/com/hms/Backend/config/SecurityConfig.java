@@ -35,10 +35,11 @@ public class SecurityConfig {
                         // Allow unauthenticated access to static assets and SPA entrypoints
                         .requestMatchers(
                             "/", "/index.html", "/favicon.ico", "/manifest.json", "/robots.txt",
-                            "/static/**", "/assets/**", "/**/*.js", "/**/*.css", "/**/*.png", "/**/*.jpg", "/**/*.svg"
+                            "/static/**", "/assets/**", "/**/*.js", "/**/*.css", "/**/*.png", "/**/*.jpg", "/**/*.svg",
+                            "/pharmacist/**", "/pharmacist"
                         ).permitAll()
                         .requestMatchers(
-                            "/api/auth/**", "/api/admin/**",
+                            "/api/auth/**",
                             "/api/lab/reports/file/**", "/api/lab/inventory/reports/file/**",
                             "/uploads/**"
                         ).permitAll()
