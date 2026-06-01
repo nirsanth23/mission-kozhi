@@ -5,14 +5,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import com.hms.Backend.pharmacist.dto.MedicineDto;
-import com.hms.Backend.pharmacist.dto.MedicineStockDto;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.hms.Backend.pharmacist.dto.MedicineDto;
+import com.hms.Backend.pharmacist.dto.MedicineStockDto;
 import com.hms.Backend.pharmacist.model.Medicine;
 import com.hms.Backend.pharmacist.model.MedicineStock;
 import com.hms.Backend.pharmacist.repository.MedicineRepository;
@@ -54,6 +53,7 @@ public class MedicineService {
 
                 MedicineStockDto batchDto = new MedicineStockDto();
                 batchDto.setId(batch.getId());
+                batchDto.setVendorBatchId(batch.getVendorBatchId());
                 batchDto.setQuantity(qty);
                 batchDto.setManufacturingDate(batch.getManufacturingDate());
                 batchDto.setExpiryDate(batch.getExpiryDate());
@@ -63,16 +63,25 @@ public class MedicineService {
         }
         MedicineDto res = new MedicineDto();
         res.setId(m.getId());
+        res.setSku(m.getSku());
         res.setName(m.getName());
         res.setGroup(m.getGroup());
         res.setManufacturer(m.getManufacturer());
         res.setDosageForm(m.getDosageForm());
         res.setStrength(m.getStrength());
         res.setPrice(m.getPrice());
+        res.setContractPrice(m.getContractPrice());
+        res.setManufacturingDate(
+            m.getStockBatches() != null && !m.getStockBatches().isEmpty()
+                ? m.getStockBatches().get(0).getManufacturingDate()
+                : null
+        );
         res.setLastUpdated(m.getLastUpdated());
         res.setHowToUse(m.getHowToUse());
         res.setSideEffects(m.getSideEffects());
         res.setStock(totalStock);
+        res.setVendorBatchId(m.getStockBatches() != null && !m.getStockBatches().isEmpty() ? m.getStockBatches().get(0).getVendorBatchId() : null);
+        res.setExpiryDate(m.getStockBatches() != null && !m.getStockBatches().isEmpty() ? m.getStockBatches().get(0).getExpiryDate() : null);
         res.setExpiredStock(expiredStock);
         res.setActiveStock(totalStock - expiredStock);
         res.setStockBatches(batches);
@@ -105,12 +114,14 @@ public class MedicineService {
         }
 
         Medicine medicine = new Medicine();
+        medicine.setSku(generateNextSku());
         medicine.setName(name);
         medicine.setGroup(payload.getGroup());
         medicine.setManufacturer(payload.getManufacturer());
         medicine.setDosageForm(payload.getDosageForm());
         medicine.setStrength(payload.getStrength());
         medicine.setPrice(payload.getPrice());
+        medicine.setContractPrice(payload.getContractPrice());
         medicine.setHowToUse(payload.getHowToUse());
         medicine.setSideEffects(payload.getSideEffects());
         medicine.setLastUpdated(payload.getLastUpdated());
@@ -118,17 +129,18 @@ public class MedicineService {
 
         MedicineStock batch = new MedicineStock();
         batch.setQuantity(payload.getStock() != null ? payload.getStock() : 0);
-        // No manufacturing/expiry on DTO top-level; ignore if not provided via stockBatches
-        batch.setManufacturingDate(null);
-        batch.setExpiryDate(null);
+        batch.setManufacturingDate((String) payload.getManufacturingDate());
+        batch.setExpiryDate(payload.getExpiryDate());
         batch.setMedicine(saved);
-        medicineStockRepository.save(batch);
+        MedicineStock savedBatch = medicineStockRepository.save(batch);
+        savedBatch.setVendorBatchId("VB-" + savedBatch.getId());
+        savedBatch = medicineStockRepository.save(savedBatch);
         medicineStockRepository.flush();
 
         if (saved.getStockBatches() == null) {
             saved.setStockBatches(new ArrayList<>());
         }
-        saved.getStockBatches().add(batch);
+        saved.getStockBatches().add(savedBatch);
 
         return toDto(saved);
     }
@@ -143,10 +155,46 @@ public class MedicineService {
         batch.setManufacturingDate((String) payload.get("manufacturingDate"));
         batch.setExpiryDate((String) payload.get("expiryDate"));
         batch.setMedicine(medicine);
-        medicineStockRepository.save(batch);
+        MedicineStock savedBatch = medicineStockRepository.save(batch);
+        savedBatch.setVendorBatchId("VB-" + savedBatch.getId());
+        medicineStockRepository.save(savedBatch);
 
         medicine.setLastUpdated((String) payload.get("lastUpdated"));
         medicineRepository.save(medicine);
+
+        return toDto(medicineRepository.findById(medicineId).get());
+    }
+
+    public MedicineDto updateStock(Long medicineId, Long stockId, Map<String, Object> payload) {
+        Medicine medicine = medicineRepository.findById(medicineId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Medicine not found"));
+
+        MedicineStock batch = medicineStockRepository.findById(stockId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Stock batch not found"));
+
+        if (!batch.getMedicine().getId().equals(medicineId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Stock batch does not belong to this medicine");
+        }
+
+        if (payload.containsKey("quantity") && payload.get("quantity") != null) {
+            batch.setQuantity(((Number) payload.get("quantity")).intValue());
+        }
+        if (payload.containsKey("manufacturingDate")) {
+            batch.setManufacturingDate((String) payload.get("manufacturingDate"));
+        }
+        if (payload.containsKey("expiryDate")) {
+            batch.setExpiryDate((String) payload.get("expiryDate"));
+        }
+        if (payload.containsKey("vendorBatchId") && payload.get("vendorBatchId") != null && !String.valueOf(payload.get("vendorBatchId")).trim().isEmpty()) {
+            batch.setVendorBatchId(String.valueOf(payload.get("vendorBatchId")).trim());
+        }
+
+        medicineStockRepository.save(batch);
+
+        if (payload.containsKey("lastUpdated") && payload.get("lastUpdated") != null) {
+            medicine.setLastUpdated((String) payload.get("lastUpdated"));
+            medicineRepository.save(medicine);
+        }
 
         return toDto(medicineRepository.findById(medicineId).get());
     }
@@ -173,12 +221,18 @@ public class MedicineService {
     public MedicineDto updateMedicine(Long id, MedicineDto payload) {
         Medicine existing = medicineRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Medicine not found"));
+        existing.setSku((payload.getSku() == null || payload.getSku().trim().isEmpty()) ? existing.getSku() : payload.getSku().trim());
         existing.setName(payload.getName());
         existing.setGroup(payload.getGroup());
         existing.setManufacturer(payload.getManufacturer());
         existing.setDosageForm(payload.getDosageForm());
         existing.setStrength(payload.getStrength());
         existing.setPrice(payload.getPrice());
+        existing.setContractPrice(
+            payload.getContractPrice() == null || payload.getContractPrice().trim().isEmpty()
+                ? existing.getContractPrice()
+                : payload.getContractPrice().trim()
+        );
         existing.setHowToUse(payload.getHowToUse());
         existing.setSideEffects(payload.getSideEffects());
         existing.setLastUpdated(payload.getLastUpdated());
@@ -191,5 +245,17 @@ public class MedicineService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Medicine not found");
         }
         medicineRepository.deleteById(id);
+    }
+
+    private String generateNextSku() {
+        long nextNumber = medicineRepository.count() + 1;
+        String sku = "SKU-" + nextNumber;
+
+        while (medicineRepository.findBySku(sku).isPresent()) {
+            nextNumber++;
+            sku = "SKU-" + nextNumber;
+        }
+
+        return sku;
     }
 }

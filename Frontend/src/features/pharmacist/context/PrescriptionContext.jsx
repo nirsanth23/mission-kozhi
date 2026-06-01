@@ -5,29 +5,42 @@ const API_BASE = (typeof import.meta !== "undefined" && import.meta.env && impor
   ? import.meta.env.VITE_API_BASE_URL
   : "";
 
-const API_BASE_CANDIDATES = [
-  API_BASE,
-  "http://localhost:8080",
-  "http://localhost:8082",
-  "http://localhost:8081",
-  "",
-].filter((value, index, array) => value !== undefined && value !== null && array.indexOf(value) === index);
+const API_BASE_CANDIDATES = [""];
 
-const PRESCRIPTION_BASE_PATHS = ["/pharmacist/prescriptions", "/api/pharmacist/prescriptions"];
+// Provider that centralizes pending and finished prescriptions so pharmacist views share one authoritative source.
+// Prefer the explicit API path first to avoid accidentally fetching SPA navigation routes which return HTML.
+const PRESCRIPTION_BASE_PATHS = ["/api/pharmacist/prescriptions"];
 
 const PrescriptionContext = createContext(null);
 
 const buildUrl = (base, path) => `${(base || "").replace(/\/$/, "")}${path}`;
 
-const isRetryableStatus = (status) => !status || status === 404;
+const isRetryableStatus = (status) => !status || status === 404 || status === 403 || status === 401;
 
+// Ensure API responses are JSON so the UI does not attempt to parse HTML error pages as data.
 const parseJsonResponse = async (response) => {
-  const contentType = response.headers.get("content-type") || "";
-  if (!contentType.toLowerCase().includes("application/json")) {
-    const body = await response.text();
-    throw new Error(`Expected JSON but received ${contentType || "unknown content type"}: ${body.slice(0, 80)}`);
+  const contentType = (response.headers.get("content-type") || "").toLowerCase();
+
+  // If we didn't get JSON, log the body (truncated) and return null so callers can handle gracefully.
+  if (!contentType.includes("application/json")) {
+    let bodyPreview;
+    try {
+      const text = await response.text();
+      bodyPreview = text.slice(0, 1000);
+    } catch (e) {
+      bodyPreview = `<unable to read body: ${String(e)}>`;
+    }
+
+    console.warn(`Expected JSON but received ${contentType || "unknown content type"}. Response preview:`, bodyPreview);
+    return null;
   }
-  return response.json();
+
+  try {
+    return await response.json();
+  } catch (e) {
+    console.error('Failed to parse JSON response', e);
+    return null;
+  }
 };
 
 const requestPrescriptionApi = async (suffixPath, options = {}) => {
@@ -70,6 +83,8 @@ function mapPrescription(p) {
   return {
     dbId: p.id,
     transactionId: p.id ? `T${String(p.id).padStart(4, "0")}` : "-",
+    status: p.status || "PENDING",
+    priority: p.priority || null,
     pid: p.patientCode,
     queuedAt: p.sentToPharmacyAt || null,
     dt: p.sentToPharmacyAt
@@ -104,6 +119,8 @@ function mapHistory(p) {
   return {
     dbId: p.id,
     transactionId: p.id ? `T${String(p.id).padStart(4, "0")}` : "-",
+    status: p.status || "DISPENSED",
+    priority: p.priority || null,
     pid: p.patientCode,
     patientName: p.patientName,
     doctorId: p.doctorCode,
@@ -141,12 +158,13 @@ export function PrescriptionProvider({ children }) {
     }
   };
 
+  // Load prescriptions on mount so the app shows the latest queue and history immediately.
   useEffect(() => {
     // Use the reload function to fetch data on mount
     reloadPrescriptions();
   }, []);
 
-  // Reload prescriptions from server and update state
+  // Reload prescriptions from server and update state so both tabs stay in sync from one call.
   async function reloadPrescriptions() {
     const header = getAuthHeader();
     if (!header) {
@@ -174,6 +192,7 @@ export function PrescriptionProvider({ children }) {
     }
   }
 
+  // Lookup helper to find a pending prescription by patient id for quick dispense actions.
   const getPendingByPid = (pid) => pendingPrescriptions.find((p) => p.pid === pid);
 
   const submitDispense = async (pid, billedAmount = 0) => {

@@ -5,10 +5,6 @@ import NurseLayout from "../component/layout/NurseLayout";
 export default function NurseNotifications() {
   const [notifications, setNotifications] = useState([]);
 
-  useEffect(() => {
-    fetchNotifications();
-  }, []);
-
   // WHY: Retrieves real-time alerts (Critical or System) to ensure the nurse is aware of patient issues immediately.
   const fetchNotifications = async () => {
     try {
@@ -30,6 +26,10 @@ export default function NurseNotifications() {
       console.error("Error fetching notifications:", error);
     }
   };
+
+  useEffect(() => {
+    fetchNotifications();
+  }, []);
 
   const [filter, setFilter] = useState("all");
 
@@ -53,7 +53,7 @@ export default function NurseNotifications() {
       const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
 
       const response = await axios.put(`${API_BASE_URL}/api/nurse/notifications/${id}/read`, {}, { headers });
-      
+
       setNotifications(prev => prev.map(n =>
         n.id === id ? { ...n, isRead: response.data.isRead } : n
       ));

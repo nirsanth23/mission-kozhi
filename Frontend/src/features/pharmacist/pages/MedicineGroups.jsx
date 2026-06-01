@@ -1,6 +1,18 @@
 import React, { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { Search, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Eye, Pencil, Trash2 } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { 
+  Search, 
+  Filter, 
+  Plus, 
+  ChevronLeft, 
+  ChevronRight, 
+  Eye, 
+  Pencil, 
+  Trash2, 
+  FolderHeart,
+  Download,
+  Inbox
+} from "lucide-react";
 import { useMedicineGroups } from "../context/MedicineGroupContext";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
@@ -9,24 +21,16 @@ import PharmacistButton from "../components/PharmacistButton.jsx";
 export default function MedicineGroups() {
   const { groups, deleteGroup } = useMedicineGroups();
   const { medicines } = useMedicines();
-
+  const navigate = useNavigate();
 
   const [deleteTarget, setDeleteTarget] = useState(null);
-
-  const totalCount = groups.length;
-  const totalLabel = String(totalCount).padStart(2, "0");
-
-  const columns = useMemo(() => [
-    { key: "name", label: "Group Name", width: "2.2fr" },
-    { key: "count", label: "No of Medicines", width: "1.2fr" },
-    { key: "action", label: "Action", width: "1.2fr", align: "center" },
-  ], []);
-
   const [query, setQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const [rowsPerPage, setRowsPerPage] = useState(10);
 
+  const totalCount = groups.length;
 
+  // Filter Pipeline matching input queries
   const filteredRows = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return groups;
@@ -35,17 +39,18 @@ export default function MedicineGroups() {
     );
   }, [groups, query]);
 
+  // Reset pagination to page 1 upon searching
   React.useEffect(() => {
     setCurrentPage(1);
   }, [query]);
 
-  const totalPages = Math.ceil(filteredRows.length / itemsPerPage) || 1;
+  const totalPages = Math.ceil(filteredRows.length / rowsPerPage) || 1;
   const paginatedRows = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return filteredRows.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredRows, currentPage]);
+    const startIndex = (currentPage - 1) * rowsPerPage;
+    return filteredRows.slice(startIndex, startIndex + rowsPerPage);
+  }, [filteredRows, currentPage, rowsPerPage]);
 
-  // Count how many medicines are in each group here so we don't have to recalculate it for every single row in the table.
+  // Compute lookup dictionary to count group capacity efficiently
   const medicineCountByGroup = useMemo(() => {
     const counts = {};
     medicines.forEach((m) => {
@@ -56,136 +61,188 @@ export default function MedicineGroups() {
     return counts;
   }, [medicines]);
 
-
-
   return (
-    <div>
-      <div className="flex items-start justify-between gap-6">
+    <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+      
+      {/* HEADER SECTION */}
+      <div className="flex justify-between items-start mb-8">
         <div>
-          <h1 className="text-3xl font-extrabold text-slate-900">
-            <Link to="/inventory" className="text-slate-400 font-extrabold hover:opacity-80">Inventory</Link>
-            <span className="text-slate-400 font-extrabold"> &nbsp;›&nbsp; </span>
-            Medicine Groups <span className="text-slate-900">({totalLabel})</span>
-          </h1>
+          <h1 className="text-3xl font-extrabold text-[#0F2E6B] tracking-tight">Medicine Groups</h1>
+          <p className="text-slate-500 mt-1 font-medium text-sm">
+            Categorization and therapeutic partitioning of clinical inventory.
+          </p>
         </div>
-        <Link
-          to="/medicine-groups/new"
-          className="rounded-xl bg-[#53B4E4] px-6 py-3 text-sm font-semibold text-white shadow-card hover:opacity-90"
-        >
-          + Add New Group
-        </Link>
-      </div>
-
-      <div className="mt-6 flex items-center gap-6">
-        <div className="relative w-[420px]">
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search Medicine Groups.."
-            className="w-full rounded-lg border border-slate-300 bg-[#F1F5F9] px-4 py-3 pr-12 text-sm outline-none focus:border-[#53B4E4]"
-          />
-          <Search size={18} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-700" />
-        </div>
-      </div>
-
-      <div className="mt-8 rounded-2xl bg-white shadow-card">
-        <div className="px-10 py-6">
-          <div
-
-            className="grid text-sm font-bold text-slate-800"
-            style={{ gridTemplateColumns: columns.map((c) => c.width).join(" ") }}
+        <div className="flex gap-3">
+          <button className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2 rounded-lg font-bold text-slate-700 text-xs shadow-sm hover:bg-slate-50 transition-colors">
+            <Download size={16} /> Export CSV
+          </button>
+          <Link
+            to="/medicine-groups/new"
+            className="flex items-center gap-2 bg-[#0F2E6B] px-4 py-2 rounded-lg font-bold text-white text-xs hover:bg-[#0A1F4D] shadow-md shadow-blue-900/10 transition-colors"
           >
-            {columns.map((c) => (
-              <div key={c.key} className={c.align === "center" ? "text-center" : ""}>
-                {c.label}
-              </div>
-            ))}
+            <Plus size={16} /> Add New Group
+          </Link>
+        </div>
+      </div>
+
+      {/* FILTER & TOOLBAR CARD MODULE */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-2 text-xs font-bold text-[#0F2E6B] bg-blue-50/50 border border-blue-100 px-3 py-1.5 rounded-lg">
+          <span>Active Sub-categories:</span>
+          <span className="bg-[#0F2E6B] text-white rounded px-1.5 py-0.5 font-black">{String(totalCount).padStart(2, "0")}</span>
+        </div>
+
+        {/* Search Field Box wrapper */}
+        <div className="flex items-center gap-2 max-w-md w-full">
+          <div className="relative flex-1 group">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-[#0F2E6B] transition-colors" size={16} />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search therapeutic categories..."
+              className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-[#0F2E6B]/10 focus:border-[#0F2E6B] transition-all"
+            />
           </div>
-        </div>
-
-        <div className="px-10 pb-6">
-          {paginatedRows.map((g, idx) => {
-            const displayName = g.groupName || g.name;
-            const count = medicineCountByGroup[displayName] ?? 0;
-            return (
-              <div
-                key={`${displayName}-${idx}`}
-                className="grid items-center py-5 text-sm text-slate-700 border-t border-slate-100"
-                style={{ gridTemplateColumns: columns.map((c) => c.width).join(" ") }}
-              >
-                <div className="font-medium text-slate-800">{displayName}</div>
-                <div className="font-medium text-slate-800">
-                  {String(count).padStart(2, "0")}
-                </div>
-                <div className="flex items-center justify-center gap-6">
-                  <Link
-                    to={`/medicine-groups/${encodeURIComponent(displayName)}`}
-                    className="text-[#1E40AF] hover:opacity-80"
-                  >
-                    <Eye size={18} />
-                  </Link>
-                  <Link
-                    to={`/medicine-groups/${g.id}/edit`}
-                    className="text-[#F59E0B] hover:opacity-80"
-                  >
-                    <Pencil size={18} />
-                  </Link>
-                  <PharmacistButton
-                    type="button"
-                    onClick={() => setDeleteTarget({ id: g.id, name: displayName })}
-                    variant="transparent"
-                    size="iconSm"
-                    className="text-[#DC2626] hover:opacity-80"
-                  >
-                    <Trash2 size={18} />
-                  </PharmacistButton>
-                </div>
-              </div>
-            );
-          })}
-          {filteredRows.length === 0 && (
-            <div className="py-8 text-center text-sm text-slate-500">No medicine groups found.</div>
-          )}
+          <button className="flex items-center gap-1.5 border border-slate-200 px-3 py-2 rounded-lg text-xs font-bold text-slate-600 bg-white shadow-sm hover:bg-slate-50">
+            <Filter size={14} /> Filter View
+          </button>
         </div>
       </div>
 
-      <div className="mt-6 flex items-center justify-between">
-        <p className="text-sm text-slate-700">
-          Showing {filteredRows.length > 0 ? ((currentPage - 1) * itemsPerPage) + 1 : 0} to {Math.min(currentPage * itemsPerPage, filteredRows.length)} of {filteredRows.length} results
-        </p>
-        <div className="flex items-center gap-3">
-          <PharmacistButton
-            variant="iconSolid"
-            size="squareMd"
-            // p - previous page 
-            onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-            disabled={currentPage === 1}
-            className={currentPage === 1 ? "opacity-50 cursor-not-allowed" : ""}
-          >
-            <ChevronLeft size={18} />
-          </PharmacistButton>
-          <div className="flex items-center gap-2 rounded-lg bg-white shadow-card px-4 py-2">
-            <span className="text-sm font-semibold text-slate-700">
-              Page {String(currentPage).padStart(2, '0')} of {String(totalPages).padStart(2, '0')}
+      {/* MEDICINE GROUPS LIST DATA SHEET TABLE */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+        <table className="w-full text-xs text-left">
+          <thead className="bg-slate-50/50 text-slate-400 font-bold tracking-wider border-b border-slate-100 uppercase text-[10px]">
+            <tr>
+              <th className="px-8 py-4 w-7/12">Group Name</th>
+              <th className="px-6 py-4 w-3/12">No. of Associated Medicines</th>
+              <th className="px-8 py-4 text-center w-2/12">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-50 font-bold text-slate-700">
+            {paginatedRows.length === 0 ? (
+              <tr>
+                <td colSpan={3} className="py-20 text-center">
+                  <div className="flex flex-col items-center justify-center">
+                    <Inbox size={40} className="text-slate-300 mb-2" />
+                    <p className="text-sm font-bold text-slate-800">No Groups Found</p>
+                    <p className="text-slate-400 text-xs font-normal mt-0.5">Try altering your search keywords.</p>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              paginatedRows.map((g, idx) => {
+                const displayName = g.groupName || g.name;
+                const count = medicineCountByGroup[displayName] ?? 0;
+                
+                return (
+                  <tr key={`${displayName}-${idx}`} className="hover:bg-slate-50/50 transition-colors">
+                    <td className="px-8 py-4">
+                      <div className="flex items-center gap-3">
+                        <span className="text-slate-900 font-bold text-sm">{displayName}</span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <span className={`text-[11px] font-black px-2.5 py-0.5 rounded ${
+                        count === 0 ? 'bg-slate-100 text-slate-400' : 'bg-blue-50 text-blue-700'
+                      }`}>
+                        {String(count).padStart(2, "0")} SKUs
+                      </span>
+                    </td>
+                    <td className="px-8 py-4">
+                      <div className="flex items-center justify-center gap-4">
+                        <Link
+                          to={`/medicine-groups/${encodeURIComponent(displayName)}`}
+                          className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                          title="View Details"
+                        >
+                          <Eye size={16} />
+                        </Link>
+                        <Link
+                          to={`/medicine-groups/${g.id}/edit`}
+                          className="p-1.5 text-slate-400 hover:text-orange-500 hover:bg-orange-50 rounded-lg transition-colors"
+                          title="Edit"
+                        >
+                          <Pencil size={16} />
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget({ id: g.id, name: displayName })}
+                          className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                          title="Delete Group"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+
+        {/* COMPREHENSIVE PAGINATION FOOTER BLOCK */}
+        {filteredRows.length > 0 && (
+          <div className="px-8 py-4 flex flex-col sm:flex-row justify-between items-center bg-slate-50/30 gap-4 border-t border-slate-50">
+            <span className="text-[11px] font-bold text-slate-400 uppercase">
+              Showing {((currentPage - 1) * rowsPerPage) + 1} to {Math.min(currentPage * rowsPerPage, filteredRows.length)} of {filteredRows.length} categories
             </span>
+            
+            <div className="flex items-center gap-6">
+              <div className="flex items-center gap-1">
+                <button
+                  disabled={currentPage === 1}
+                  onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                  className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+                >
+                  <ChevronLeft size={14} />
+                </button>
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                  <button
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${
+                      currentPage === page 
+                        ? "bg-[#0F2E6B] text-white" 
+                        : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"
+                    }`}
+                  >
+                    {page}
+                  </button>
+                ))}
+                <button
+                  disabled={currentPage === totalPages}
+                  onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                  className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+                >
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
+                <span>Rows per page:</span>
+                <select
+                  value={rowsPerPage}
+                  onChange={(e) => { setRowsPerPage(Number(e.target.value)); setCurrentPage(1); }}
+                  className="bg-white border border-slate-200 rounded px-1.5 py-1 outline-none text-slate-700 shadow-sm"
+                >
+                  <option value={5}>5</option>
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                </select>
+              </div>
+            </div>
           </div>
-          <PharmacistButton
-            variant="iconSolid"
-            size="squareMd"
-            onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-            disabled={currentPage === totalPages}
-            className={currentPage === totalPages ? "opacity-50 cursor-not-allowed" : ""}
-          >
-            <ChevronRight size={18} />
-          </PharmacistButton>
-        </div>
+        )}
       </div>
 
+      {/* CONFIRM SYSTEM DISPATCH DELETE MODAL */}
       <ConfirmDeleteModal
         open={!!deleteTarget}
         title="Delete Medicine Group"
         message={`Are you sure you want to delete the group "${deleteTarget?.name}"? This action cannot be undone.`}
-        // Close the delete popup after trying to delete, even if it failed.
         onConfirm={async () => {
           try {
             await deleteGroup(deleteTarget.id);

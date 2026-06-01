@@ -1,17 +1,18 @@
 import React, { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useMedicines } from "../context/MedicineContext.jsx";
-import { Search, Eye, ChevronDown, AlertTriangle } from "lucide-react";
+import { Search, Filter, Eye, ChevronDown, ChevronLeft, ChevronRight, AlertTriangle, Download, Inbox, Layers } from "lucide-react";
 import PharmacistButton from "../components/PharmacistButton.jsx";
 import usePagination from "../hooks/usePagination.js";
-import PaginationControls from "../components/PaginationControls.jsx";
 import { SHORTAGE_THRESHOLD } from "../utils/inventoryMetrics.js";
 
 export default function LowStockMedicines() {
     const { medicines } = useMedicines();
+    const navigate = useNavigate();
 
     const [query, setQuery] = useState("");
     const [expand, setExpand] = useState(null);
+    const [rowsPerPage, setRowsPerPage] = useState(10);
 
     const lowStockMedicines = useMemo(() => {
         return medicines
@@ -33,165 +34,218 @@ export default function LowStockMedicines() {
         );
     }, [lowStockMedicines, query]);
 
-    const { currentPage, setCurrentPage, itemsPerPage, totalPages, paginatedItems: paginatedRows } = usePagination(rows, 1, 10);
+    const { currentPage, setCurrentPage, totalPages, paginatedItems: paginatedRows } = usePagination(rows, 1, rowsPerPage);
 
-    const columns = [
-        { key: "name", label: "Medicine Name", width: "2fr" },
-        { key: "id", label: "Medicine ID", width: "1fr" },
-        { key: "group", label: "Group", width: "1.4fr" },
-        { key: "lowStock", label: "Low Stock Qty", width: "1fr" },
-        { key: "activeStock", label: "Active Qty", width: "1fr" },
-        { key: "batches", label: "Stock Batches", width: "1fr", align: "center" },
-        { key: "action", label: "Action", width: "0.8fr", align: "center" },
-    ];
-
-    const gridCols = columns.map((c) => c.width).join(" ");
+    const totalAlertUnits = useMemo(() => {
+        return lowStockMedicines.reduce((a, m) => a + (m.activeStock ?? 0), 0);
+    }, [lowStockMedicines]);
 
     return (
-        <div>
-            <div className="flex items-start justify-between gap-6">
+        <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+            
+            {/* HEADER SECTION */}
+            <div className="flex justify-between items-start mb-8">
                 <div>
-                    <h1 className="text-3xl font-extrabold text-slate-900">
-                        <Link to="/inventory" className="text-slate-400 font-extrabold hover:opacity-80">Inventory</Link>
-                        <span className="text-slate-400 font-extrabold"> &nbsp;›&nbsp; </span>
-                        Low Stocks{" "}
-                        <span className="text-slate-900">({lowStockMedicines.length})</span>
-                    </h1>
+                    <h1 className="text-3xl font-extrabold text-[#0F2E6B] tracking-tight">Low Stock Shortages</h1>
+                    <p className="text-slate-500 mt-1 font-medium text-sm">
+                        Critical inventory monitoring for active stock items dropping below threshold limits.
+                    </p>
+                </div>
+                <div className="flex gap-3">
+                    <button className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2 rounded-lg font-bold text-slate-700 text-xs shadow-sm hover:bg-slate-50 transition-colors">
+                        <Download size={16} /> Export CSV
+                    </button>
+                </div>
+            </div>
+
+            {/* QUICK ALERTS & FILTERS TOOLBAR */}
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex items-center gap-2 text-xs font-bold text-orange-700 bg-orange-50 border border-orange-100 px-3 py-1.5 rounded-lg">
+                        <AlertTriangle size={14} />
+                        <span>Shortage SKUs:</span>
+                        <span className="bg-orange-600 text-white rounded px-1.5 py-0.5 font-black">
+                            {String(lowStockMedicines.length).padStart(2, "0")}
+                        </span>
+                    </div>
+                    {lowStockMedicines.length > 0 && (
+                        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                            {totalAlertUnits} Total Units Left Across Restock Stream
+                        </span>
+                    )}
                 </div>
 
-                {lowStockMedicines.length > 0 && (
-                    <div className="flex items-center gap-2 rounded-xl bg-yellow-50 border border-yellow-200 px-5 py-3">
-                        <AlertTriangle size={16} className="text-yellow-600" />
-                        <span className="text-sm font-semibold text-yellow-700">
-                            {lowStockMedicines.reduce((a, m) => a + (m.activeStock ?? 0), 0)} units available across{" "}
-                            {lowStockMedicines.length} medicine{lowStockMedicines.length !== 1 ? "s" : ""}
+                <div className="flex items-center gap-2 max-w-md w-full">
+                    <div className="relative flex-1 group">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-[#0F2E6B] transition-colors" size={16} />
+                        <input
+                          type="text"
+                          value={query}
+                          onChange={(e) => { setQuery(e.target.value); setCurrentPage(1); }}
+                          placeholder="Search shortages by name, ID or group..."
+                          className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-[#0F2E6B]/10 focus:border-[#0F2E6B] transition-all"
+                        />
+                    </div>
+                    <button className="flex items-center gap-1.5 border border-slate-200 px-3 py-2 rounded-lg text-xs font-bold text-slate-600 bg-white shadow-sm hover:bg-slate-50">
+                        <Filter size={14} /> Filter View
+                    </button>
+                </div>
+            </div>
+
+            {/* DATA TABLE SHEET */}
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                <table className="w-full text-xs text-left">
+                    <thead className="bg-slate-50/50 text-slate-400 font-bold tracking-wider border-b border-slate-100 uppercase text-[10px]">
+                        <tr>
+                            <th className="px-8 py-4 w-4/12">Medicine Name</th>
+                            <th className="px-4 py-4 w-1/12">ID Reference</th>
+                            <th className="px-4 py-4 w-2/12">Therapeutic Group</th>
+                            <th className="px-4 py-4 w-1.5/12">Low Stock Qty</th>
+                            <th className="px-4 py-4 w-1.5/12">Expired Qty</th>
+                            <th className="px-4 py-4 text-center w-1.5/12">Active Batches</th>
+                            <th className="px-8 py-4 text-right w-0.5/12">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-50 font-bold text-slate-700">
+                        {paginatedRows.length === 0 ? (
+                            <tr>
+                                <td colSpan={7} className="py-20 text-center">
+                                    <div className="flex flex-col items-center justify-center">
+                                        <Inbox size={40} className="text-slate-300 mb-2" />
+                                        <p className="text-sm font-bold text-slate-800">No Low Stock Shortages</p>
+                                        <p className="text-slate-400 text-xs font-normal mt-0.5">All matching active stocks are currently above limits.</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        ) : (
+                            paginatedRows.map((m) => (
+                                <React.Fragment key={m.id}>
+                                    <tr className={`hover:bg-slate-50/30 transition-colors ${expand === m.id ? 'bg-orange-50/20' : ''}`}>
+                                        <td className="px-8 py-4">
+                                            <div className="flex items-center gap-3">
+                                                <span className="text-slate-900 font-extrabold text-sm">{m.name}</span>
+                                            </div>
+                                        </td>
+                                        <td className="px-4 py-4 text-slate-400 font-mono">#{m.id}</td>
+                                        <td className="px-4 py-4 text-slate-500 font-medium">{m.group || "—"}</td>
+                                        <td className="px-4 py-4">
+                                            <span className="bg-orange-50 text-orange-600 border border-orange-100 text-[11px] font-black px-2.5 py-0.5 rounded">
+                                                {m.activeStock ?? 0} 
+                                            </span>
+                                        </td>
+                                        <td className="px-4 py-4">
+                                            <span className={`text-[11px] font-black px-2.5 py-0.5 rounded ${
+                                                (m.expiredStock ?? 0) > 0 ? 'bg-red-50 text-red-600 border border-red-100' : 'bg-slate-100 text-slate-400'
+                                            }`}>
+                                                {m.expiredStock ?? 0} 
+                                            </span>
+                                        </td>
+                                        <td className="px-4 py-4 text-center">
+                                            <button
+                                                type="button"
+                                                onClick={() => setExpand(expand === m.id ? null : m.id)}
+                                                className="inline-flex items-center gap-1.5 border border-slate-200 bg-white shadow-sm px-3 py-1 rounded text-[11px] font-bold text-slate-600 hover:bg-slate-50 transition-all"
+                                            >
+                                                <span>{m.lowStockBatches.length} Batch{m.lowStockBatches.length !== 1 ? "es" : ""}</span>
+                                                <ChevronDown size={12} className={`transition-transform duration-200 ${expand === m.id ? "rotate-180 text-orange-600" : ""}`} />
+                                            </button>
+                                        </td>
+                                        <td className="px-8 py-4 text-right">
+                                            <Link
+                                                to={`/medicines/${m.id}`}
+                                                className="inline-block p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                                                title="View Details"
+                                            >
+                                                <Eye size={16} />
+                                            </Link>
+                                        </td>
+                                    </tr>
+                                    
+                                    {/* EXPANDED INNER BATCH MATRIX INSIGHTS */}
+                                    {expand === m.id && (
+                                        <tr>
+                                            <td colSpan={7} className="px-8 py-3 bg-orange-50/10 border-t border-b border-orange-100/40">
+                                                <div className="rounded-xl border border-orange-200/50 bg-white overflow-hidden shadow-sm">
+                                                    <div className="grid grid-cols-4 bg-slate-50/80 px-6 py-2.5 text-[10px] font-black text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                                                        <div>Batch reference</div>
+                                                        <div>Batch Balance</div>
+                                                        <div>Manufacturing Date</div>
+                                                        <div>Expiry Date</div>
+                                                    </div>
+                                                    <div className="divide-y divide-slate-50">
+                                                        {m.lowStockBatches.map((batch, idx) => (
+                                                            <div key={batch.id} className="grid grid-cols-4 px-6 py-3 text-xs text-slate-600 font-bold">
+                                                                <div className="font-extrabold text-slate-800">Batch Line {String(idx + 1).padStart(2, "0")}</div>
+                                                                <div>{batch.quantity} Units</div>
+                                                                <div className="text-slate-400 font-medium">{batch.manufacturingDate || "—"}</div>
+                                                                <div className="text-orange-600 font-black">{batch.expiryDate || "—"}</div>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    )}
+                                </React.Fragment>
+                            ))
+                        )}
+                    </tbody>
+                </table>
+
+                {/* PAGINATION PANEL CONTROLS */}
+                {rows.length > 0 && (
+                    <div className="px-8 py-4 flex flex-col sm:flex-row justify-between items-center bg-slate-50/30 gap-4 border-t border-slate-50">
+                        <span className="text-[11px] font-bold text-slate-400 uppercase">
+                            Showing {((currentPage - 1) * rowsPerPage) + 1} to {Math.min(currentPage * rowsPerPage, rows.length)} of {rows.length} shortages
                         </span>
+                        
+                        <div className="flex items-center gap-6">
+                            <div className="flex items-center gap-1">
+                                <button
+                                    disabled={currentPage === 1}
+                                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                                    className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+                                >
+                                    <ChevronLeft size={14} />
+                                </button>
+                                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                                    <button
+                                        key={page}
+                                        onClick={() => setCurrentPage(page)}
+                                        className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${
+                                            currentPage === page 
+                                                ? "bg-[#0F2E6B] text-white" 
+                                                : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"
+                                        }`}
+                                    >
+                                        {page}
+                                    </button>
+                                ))}
+                                <button
+                                    disabled={currentPage === totalPages}
+                                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                                    className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+                                >
+                                    <ChevronRight size={14} />
+                                </button>
+                            </div>
+
+                            <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
+                                <span>Rows per page:</span>
+                                <select
+                                    value={rowsPerPage}
+                                    onChange={(e) => { setRowsPerPage(Number(e.target.value)); setCurrentPage(1); }}
+                                    className="bg-white border border-slate-200 rounded px-1.5 py-1 outline-none text-slate-700 shadow-sm"
+                                >
+                                    <option value={5}>5</option>
+                                    <option value={10}>10</option>
+                                    <option value={25}>25</option>
+                                </select>
+                            </div>
+                        </div>
                     </div>
                 )}
             </div>
-
-            <div className="mt-6">
-                <div className="relative w-[320px]">
-                    <input
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                        placeholder="Search by name, ID or group"
-                        className="w-full rounded-lg border border-slate-300 bg-[#F1F5F9] px-4 py-3 pr-12 text-sm outline-none focus:border-[#53B4E4]"
-                    />
-                    <Search size={18} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-700" />
-                </div>
-            </div>
-
-            <div className="mt-6 rounded-2xl bg-white shadow-card">
-                <div className="px-10 py-6">
-                    <div
-                        className="grid text-sm font-bold text-slate-800"
-                        style={{ gridTemplateColumns: gridCols }}
-                    >
-                        {columns.map((c) => (
-                            <div key={c.key} className={c.align === "center" ? "text-center" : ""}>
-                                {c.label}
-                            </div>
-                        ))}
-                    </div>
-                </div>
-
-                <div className="px-10 pb-6">
-                    {rows.length === 0 && (
-                        <div className="py-16 text-center">
-                            <p className="text-sm font-semibold text-slate-500">
-                                {query ? "No matching low stock medicines found." : "No low stock medicines found!"}
-                            </p>
-                        </div>
-                    )}
-
-                    {paginatedRows.map((m) => (
-                        <React.Fragment key={m.id}>
-                            <div
-                                className="grid items-center py-5 text-sm text-slate-700 border-t border-slate-100"
-                                style={{ gridTemplateColumns: gridCols }}
-                            >
-                                <div className="font-medium text-slate-800">{m.name}</div>
-                                <div>{m.id}</div>
-                                <div>{m.group || "-"}</div>
-
-                                <div>
-                                    <span className="inline-flex items-center rounded-full bg-yellow-100 px-3 py-1 text-xs font-semibold text-yellow-700">
-                                        {m.activeStock ?? 0}
-                                    </span>
-                                </div>
-
-                                <div>
-                                    <span
-                                        className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${(m.expiredStock ?? 0) > 0
-                                            ? "bg-red-100 text-red-600"
-                                            : "bg-green-100 text-green-700"
-                                            }`}
-                                    >
-                                        {m.expiredStock ?? 0}
-                                    </span>
-                                </div>
-
-                                <div className="flex justify-center">
-                                    <PharmacistButton
-                                        type="button"
-                                        onClick={() => setExpand(expand === m.id ? null : m.id)}
-                                        variant="outline"
-                                        size="sm"
-                                        className="border-yellow-200 bg-yellow-50 px-3 py-1.5 text-xs text-yellow-700 hover:bg-yellow-100"
-                                    >
-                                        {m.lowStockBatches.length} batch{m.lowStockBatches.length !== 1 ? "es" : ""}
-                                        <ChevronDown
-                                            size={14}
-                                            className={`transition-transform duration-200 ${expand === m.id ? "rotate-180" : ""}`}
-                                        />
-                                    </PharmacistButton>
-                                </div>
-
-                                <div className="flex justify-center">
-                                    <Link
-                                        to={`/medicines/${m.id}`}
-                                        className="text-[#1E40AF] hover:opacity-80"
-                                        title="View Medicine"
-                                    >
-                                        <Eye size={17} />
-                                    </Link>
-                                </div>
-                            </div>
-
-                            {expand === m.id && (
-                                <div className="mb-4 ml-6 rounded-xl border border-yellow-100 bg-yellow-50 overflow-hidden">
-                                    <div className="grid grid-cols-4 px-6 py-3 text-xs font-bold text-slate-600 border-b border-yellow-100">
-                                        <div>Batch</div>
-                                        <div>Quantity</div>
-                                        <div>Mfg. Date</div>
-                                        <div>Expiry Date</div>
-                                    </div>
-
-                                    {m.lowStockBatches.map((batch, idx) => (
-                                        <div
-                                            key={batch.id}
-                                            className="grid grid-cols-4 px-6 py-3 text-xs text-slate-700 border-b border-yellow-100 last:border-0"
-                                        >
-                                            <div className="font-semibold text-slate-800">Batch {idx + 1}</div>
-                                            <div>{batch.quantity}</div>
-                                            <div>{batch.manufacturingDate || "-"}</div>
-                                            <div className="font-semibold text-yellow-700">{batch.expiryDate || "-"}</div>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </React.Fragment>
-                    ))}
-                </div>
-            </div>
-
-            <PaginationControls
-                currentPage={currentPage}
-                totalPages={totalPages}
-                onPrev={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-                onNext={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
-            />
         </div>
     );
 }

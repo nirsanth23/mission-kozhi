@@ -7,7 +7,7 @@ const getAuthHeader = () => {
   try {
     const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
     return session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-  } catch (e) {
+  } catch {
     return {};
   }
 };

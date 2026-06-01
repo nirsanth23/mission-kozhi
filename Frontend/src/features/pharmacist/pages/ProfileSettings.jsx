@@ -4,6 +4,7 @@ import PharmacistButton from "../components/PharmacistButton.jsx";
 
 export default function ProfileSettings() {
   return (
+    // Keep this screen ready for profile editing flow without changing navigation context.
     <div className="p-6">
       {/* Breadcrumb Header */}
       <div className="flex items-center gap-2 mb-8">
@@ -74,14 +75,14 @@ export default function ProfileSettings() {
             <div className="relative w-40 h-40 rounded-full border-4 border-blue-50 flex items-center justify-center bg-white mb-6">
               <div className="w-32 h-32 rounded-full bg-blue-50 flex items-center justify-center overflow-hidden">
                 {/* SVG Placeholder matching your screenshot */}
-                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#3498DB" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#0F2E6B" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                   <circle cx="12" cy="7" r="4" />
                 </svg>
               </div>
             </div>
             
-            <PharmacistButton variant="primary" className="bg-[#5dade2] font-bold hover:bg-primary">
+            <PharmacistButton variant="primary" className="bg-[#0F2E6B] font-bold hover:bg-primary">
               <Pencil size={16} />
               Change Profile
             </PharmacistButton>
@@ -90,7 +91,7 @@ export default function ProfileSettings() {
 
         {/* Action Button */}
         <div className="mt-10 flex justify-end">
-          <PharmacistButton variant="primary" size="lg" className="bg-[#5dade2] font-extrabold shadow-lg hover:bg-primary transition-all">
+          <PharmacistButton variant="primary" size="lg" className="bg-[#0F2E6B] font-extrabold shadow-lg hover:bg-primary transition-all">
             Save Details
           </PharmacistButton>
         </div>

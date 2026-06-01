@@ -15,10 +15,6 @@ export default function NurseDailyNotes() {
   const [viewModal, setViewModal] = useState({ open: false, content: "" });
   const [history, setHistory] = useState([]);
 
-  useEffect(() => {
-    fetchNotes();
-  }, []);
-
   // WHY: We fetch notes globally to show a history of all nursing activities recorded in the unit.
   const fetchNotes = async () => {
     try {
@@ -42,6 +38,10 @@ export default function NurseDailyNotes() {
       console.error("Error fetching daily notes:", error);
     }
   };
+
+  useEffect(() => {
+    fetchNotes();
+  }, []);
 
   // --- Toolbar Logic ---
   const applyStyle = (command, value = null) => {

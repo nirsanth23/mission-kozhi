@@ -1,10 +1,11 @@
 import React from "react";
 
 const BASE_CLASSES =
+  // Centralize baseline styles so variant updates stay consistent across pharmacist screens.
   "inline-flex items-center justify-center gap-2 font-semibold transition duration-150 disabled:cursor-not-allowed disabled:opacity-60";
 
 const VARIANT_CLASSES = {
-  primary: "bg-[#53B4E4] text-white shadow-card hover:opacity-90",
+  primary: "bg-[#0F2E6B] text-white shadow-card hover:opacity-90",
   success: "bg-[#10B981] text-white shadow-card hover:opacity-90",
   danger: "bg-[#E14B4B] text-white shadow-card hover:opacity-90",
   outline: "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50",

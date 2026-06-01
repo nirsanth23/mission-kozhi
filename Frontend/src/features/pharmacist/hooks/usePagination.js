@@ -5,6 +5,7 @@ export default function usePagination(items = [], initialPage = 1, initialPerPag
   const [itemsPerPage, setItemsPerPage] = useState(initialPerPage);
 
   useEffect(() => {
+    // Reset to first page so filters never leave users on an empty page.
     setCurrentPage(1);
   }, [items]);
 

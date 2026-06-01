@@ -66,6 +66,7 @@ export default function useReadNotifications(
   }, []);
 
   useEffect(() => {
+    // Guard async callbacks so state is not touched after this hook unmounts.
     let mounted = true;
 
     // Prime local state once so the first render reflects stored read preferences quickly.
@@ -75,6 +76,7 @@ export default function useReadNotifications(
     });
 
     const syncReadNotifications = () => {
+      // Re-sync when another pharmacist view updates read status.
       loadReadNotificationIds().catch((error) => {
         console.warn("Failed to sync pharmacist read notifications", error);
       });
@@ -95,8 +97,10 @@ export default function useReadNotifications(
   }, [loadReadNotificationIds]);
 
   useEffect(() => {
+    // Remove stale ids when notification data changes so unread counts stay accurate.
     const cleaned = keepOnlyValidReadNotifications(notifications, readNotificationIds);
     const next = autoMarkAll
+      // Support screens that intentionally treat incoming notifications as seen.
       ? markAllNotificationsAsRead(notifications, cleaned)
       : cleaned;
 

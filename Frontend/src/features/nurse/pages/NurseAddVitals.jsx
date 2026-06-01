@@ -1,4 +1,4 @@
-import { useMemo, useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import { 
@@ -59,14 +59,6 @@ export default function NurseAddVitals() {
   const [notes, setNotes] = useState("");
   const [vitalsHistory, setVitalsHistory] = useState([]);
 
-  // WHY: useEffect triggers data fetching as soon as the component loads
-  useEffect(() => {
-    if (id) {
-      fetchPatientInfo();
-      fetchVitalsHistory();
-    }
-  }, [id]);
-
   // WHY: This function fetches previous vitals to help the nurse identify trends (e.g., rising fever)
   const fetchVitalsHistory = async () => {
     try {
@@ -102,6 +94,14 @@ export default function NurseAddVitals() {
       setPatientData(prev => ({ ...prev, name: "Walk-in Patient" }));
     }
   };
+
+  // WHY: useEffect triggers data fetching as soon as the component loads
+  useEffect(() => {
+    if (id) {
+      fetchPatientInfo();
+      fetchVitalsHistory();
+    }
+  }, [id]);
 
   const handleCheckChange = (key) => {
     setClinicalChecks(prev => ({ ...prev, [key]: !prev[key] }));

@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from "react";
+// Group provider centralizes medicine group data so forms and selectors use the same source of truth.
 import axios from "axios";
 
 const MedicineGroupContext = createContext(null);
@@ -8,15 +9,9 @@ const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env && impor
   : 'http://localhost:8081';
 const GROUPS_API_URL = `${API_BASE.replace(/\/$/, '')}/medicine-groups`;
 
-const API_BASE_CANDIDATES = [
-  API_BASE,
-  'http://localhost:8080',
-  'http://localhost:8082',
-  'http://localhost:8081',
-  ''
-].filter((value, index, array) => value !== undefined && value !== null && array.indexOf(value) === index);
+const API_BASE_CANDIDATES = [''];
 
-const GROUPS_PATH_CANDIDATES = ['/medicine-groups', '/api/medicine-groups'];
+const GROUPS_PATH_CANDIDATES = ['/api/medicine-groups'];
 
 const buildUrl = (base, path) => `${(base || '').replace(/\/$/, '')}${path}`;
 
@@ -36,9 +31,10 @@ const isRetryableApiError = (error) => {
     return true;
   }
 
-  return status === 404;
+  return status === 404 || status === 403 || status === 401;
 };
 
+// Robust request helper that cycles through candidate paths to tolerate different dev/prod host setups.
 const requestPharmacistGroupApi = async (pathCandidates, requestFn) => {
   let lastError;
 
@@ -63,6 +59,7 @@ const requestPharmacistGroupApi = async (pathCandidates, requestFn) => {
 export function MedicineGroupProvider({ children }) {
   const [groups, setGroups] = useState([]);
 
+  // Fetch groups once so the provider offers a populated list for UI controls like dropdowns.
   useEffect(() => {
     const fetchGroups = async () => {
       try {

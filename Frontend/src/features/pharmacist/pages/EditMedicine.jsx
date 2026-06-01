@@ -1,236 +1,387 @@
-import React, { useState, useMemo } from "react";
-import { useNavigate, useParams, Link } from "react-router-dom";
-import { ChevronDown } from "lucide-react";
+import React, { useState, useMemo, useEffect } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { useMedicines } from "../context/MedicineContext.jsx";
-import PharmacistButton from "../components/PharmacistButton.jsx";
-import { isValidPriceInput, parseValidatedPrice } from "../utils/medicinePriceValidation.js";
-import { isValidStockInput, parseValidatedStock } from "../utils/medicineStockValidation.js";
+import { 
+  Pill,
+  DollarSign, 
+  Activity,
+  Truck
+} from "lucide-react";
 
 export default function EditMedicine() {
   const { medicineId } = useParams();
   const navigate = useNavigate();
-  const { medicines, groups, updateMedicine } = useMedicines();
+  const { medicines, groups, suppliers, updateMedicine, updateStock, getMedicine } = useMedicines();
+  const [remoteMedicine, setRemoteMedicine] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
 
-  // Resolve the medicine once so the form loads the current item without re-lookups on every render.
-  const medicine = useMemo(
-      () => medicines.find((m) => String(m.id) === String(medicineId)),
-      [medicines, medicineId]
+  const cachedMedicine = useMemo(
+    () => medicines.find((m) => String(m.id) === String(medicineId)),
+    [medicines, medicineId]
   );
 
-  // Load the medicine into the form so edits start with the current database values.
-  const [form, setForm] = useState(
-      medicine || {
-        name: "",
-        group: "",
-        manufacturer: "",
-        dosageForm: "",
-        strength: "",
-        stock: "",
-        price: "",
-        manufacturingDate: "",
-        expiryDate: "",
-        howToUse: "",
-        sideEffects: "",
+  // Fetch the medicine from backend on mount
+  useEffect(() => {
+    let active = true;
+
+    const loadMedicine = async () => {
+      if (!medicineId) {
+        setIsLoading(false);
+        return;
       }
-  );
 
-  // Clear stale errors while typing so the user sees fresh feedback for each field change.
-  const update = (key) => (e) => {
+      setIsLoading(true);
+      setError("");
+
+      try {
+        const data = await getMedicine(medicineId);
+        if (active) {
+          setRemoteMedicine(data);
+        }
+      } catch (requestError) {
+        if (active) {
+          setRemoteMedicine(null);
+          setError(requestError?.response?.status === 404 ? "Medicine not found" : "Unable to load medicine details.");
+        }
+      } finally {
+        if (active) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    loadMedicine();
+
+    return () => {
+      active = false;
+    };
+  }, [medicineId, getMedicine]);
+
+  const medicine = remoteMedicine ?? cachedMedicine;
+  const firstBatch = Array.isArray(medicine?.stockBatches) && medicine.stockBatches.length > 0 ? medicine.stockBatches[0] : null;
+  const [form, setForm] = useState(medicine || {});
+
+  // Sync form state upon data initialization
+  useEffect(() => {
+    if (medicine) {
+      setForm({
+        ...medicine,
+        stock: medicine.activeStock ?? medicine.stock ?? "",
+        expiryDate: medicine.expiryDate || firstBatch?.expiryDate || "",
+        manufacturingDate: medicine.manufacturingDate || firstBatch?.manufacturingDate || "",
+        vendorBatchId: medicine.vendorBatchId || firstBatch?.vendorBatchId || "",
+        supplier: medicine.manufacturer || "",
+        specialInstructions: medicine.howToUse || "",
+        storage: medicine.storage || {
+          refrigerated: false,
+          controlled: false,
+          flammable: false
+        }
+      });
+    }
+  }, [medicine, firstBatch]);
+
+  const update = (key, value) => {
     setError("");
-    const nextValue = e.target.value;
-
-    // Validate price input so the form prevents bad data before submission.
-    if (key === "price" && !isValidPriceInput(nextValue)) {
-      setError("Price must be a positive number with up to 2 decimals.");
-      return;
-    }
-
-    // Validate stock input so the form rejects non-numeric quantities early.
-    if (key === "stock" && !isValidStockInput(nextValue)) {
-      setError("Quantity in number must be a whole number.");
-      return;
-    }
-
-    // Merge the field change so other form values stay intact.
-    setForm((p) => ({ ...p, [key]: nextValue }));
+    setForm(p => ({ ...p, [key]: value }));
   };
 
-  // Validate and submit the form so updates are saved with normalized data.
-  const onSubmit = async (e) => {
+  const handleStorageChange = (key) => (e) => {
+    setForm(p => ({
+      ...p,
+      storage: { ...p.storage, [key]: e.target.checked }
+    }));
+  };
+
+  const handleSave = async (e) => {
     e.preventDefault();
     setError("");
+    setIsSaving(true);
 
-    // Validate price so only valid numbers reach the backend.
-    const priceResult = parseValidatedPrice(form.price);
-    if (!priceResult.valid) {
-      setError(priceResult.message);
-      return;
-    }
+    try {
+      const updatedMedicine = await updateMedicine(form.id, {
+        ...form,
+        name: form.name.trim(),
+        group: form.group,
+        price: Number(form.price ?? 0),
+        contractPrice: form.contractPrice === "" ? null : Number(form.contractPrice),
+        manufacturer: form.supplier || "",
+        howToUse: form.specialInstructions?.trim() || "",
+      });
 
-    // Validate stock so edits use clean integer values.
-    const stockResult = parseValidatedStock(form.stock, {
-      fieldLabel: "Quantity in number",
-      allowZero: true,
-    });
-    if (!stockResult.valid) {
-      setError(stockResult.message);
-      return;
+      if (firstBatch?.id) {
+        await updateStock(form.id, firstBatch.id, {
+          quantity: Number(form.stock ?? 0),
+          manufacturingDate: form.manufacturingDate,
+          expiryDate: form.expiryDate,
+          vendorBatchId: form.vendorBatchId || firstBatch.vendorBatchId,
+        });
+      }
+
+      navigate(`/medicines/${updatedMedicine?.id || form.id}`);
+    } catch (saveError) {
+      setIsSaving(false);
+      setError(saveError?.response?.data?.message || "Failed to save medicine changes.");
     }
-    
-    await updateMedicine(form.id, {
-      ...form,
-      stock: stockResult.value,
-      price: priceResult.value,
-      lastUpdated: new Date().toLocaleDateString("en-GB", {
-        day: "2-digit",
-        month: "long",
-        year: "numeric",
-      }),
-    });
-    // Return to the medicine detail page so the user confirms the changes immediately.
-    navigate(`/medicines/${form.id}`);
   };
 
-  if (!medicine) return <div>Medicine not found</div>;
+  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all font-semibold text-slate-800";
+  const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
 
-  const labelCls = "text-sm font-semibold text-slate-800";
-  const inputCls =
-      "w-full rounded-md border border-slate-300 bg-[#E8F0F7] px-4 py-3 text-sm outline-none focus:border-[#53B4E4]";
-  const textareaCls =
-      "w-full rounded-md border border-slate-300 bg-[#E8F0F7] px-4 py-3 text-sm outline-none focus:border-[#53B4E4] resize-none";
+  if (isLoading && !medicine) {
+    return <div className="p-10 pt-24 text-slate-500 italic bg-[#F2F4F7] min-h-screen">Loading record parameter grids...</div>;
+  }
+
+  if (!medicine) {
+    return (
+      <div className="bg-[#F2F4F7] min-h-screen flex items-center justify-center p-6">
+        <div className="bg-white p-10 rounded-2xl shadow-sm text-center max-w-sm border border-slate-100">
+          <h2 className="text-xl font-extrabold text-[#0F2E6B]">{error || "Medicine Record Not Found"}</h2>
+          <button onClick={() => navigate(-1)} className="mt-4 text-xs font-bold text-blue-600 underline">Return Back</button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-      <div>
-        <h1 className="text-3xl font-extrabold text-slate-900">
-          <Link to="/inventory" className="text-slate-400 hover:opacity-80">Inventory</Link>
-          <span className="text-slate-400"> &nbsp;›&nbsp; </span>
-          <Link to="/medicines" className="text-slate-400 hover:opacity-80">Medicines</Link>
-          <span className="text-slate-400"> &nbsp;›&nbsp; </span>
-          Edit Medicine
-        </h1>
+    <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+      {/* HEADER SECTION */}
+      <div className="max-w-7xl mx-auto flex justify-between items-start mb-6">
+        <div>
+          <h1 className="text-2xl font-extrabold text-[#0F2E6B] tracking-tight">Edit Medicine Record</h1>
+          <p className="text-slate-500 text-xs font-medium">Update parameters and therapeutic classifications for {medicine.name}.</p>
+        </div>
+        <div className="flex gap-3">
+          <button 
+            type="button"
+            onClick={() => navigate(-1)} 
+            disabled={isSaving}
+            className="px-6 py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-50 transition-all disabled:opacity-50 shadow-sm"
+          >
+            Cancel
+          </button>
+          <button 
+            type="button"
+            onClick={handleSave}
+            disabled={isSaving}
+            className="px-6 py-2 bg-[#0F2E6B] text-white rounded-lg text-xs font-bold shadow-lg shadow-blue-900/20 hover:bg-[#1a3a7a] transition-all disabled:opacity-50"
+          >
+            {isSaving ? "Saving..." : "Update Record"}
+          </button>
+        </div>
+      </div>
 
-        {error && (
-          // Display errors near the form so validation issues are easy to spot and fix.
-          <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
-            {error}
-          </div>
-        )}
+      {error && (
+        <div className="max-w-7xl mx-auto mb-6 rounded-xl border border-red-100 bg-red-50 px-5 py-3.5 text-xs font-bold text-red-600 shadow-sm">
+          <span>⚠️ {error}</span>
+        </div>
+      )}
 
-        {/* Keep the edit form compact and direct so the user updates fields without extra steps. */}
-        <form onSubmit={onSubmit} className="mt-10">
-
-          {/* Row 1 - Name & Group: core medicine identity fields. */}
-          <div className="grid grid-cols-12 gap-10">
-            <div className="col-span-12 xl:col-span-6">
-              <label className={labelCls}>Medicine Name</label>
-              <input value={form.name} onChange={update("name")} className={`${inputCls} mt-3`} />
+      {/* CORE INPUT SECTION BLUEPRINT */}
+      <form onSubmit={handleSave} className="max-w-7xl mx-auto grid grid-cols-12 gap-8">
+        
+        {/* EDIT WORKSPACE LEFT CANVAS (8 Columns) */}
+        <div className="col-span-8 space-y-6">
+          
+          {/* Section 1: Basic Info */}
+          <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><Pill size={18}/></div>
+              <h2 className="text-base font-extrabold text-[#0F2E6B]">Medicine Specifications</h2>
             </div>
 
-            <div className="col-span-12 xl:col-span-6">
-              <label className={labelCls}>Medicine Group</label>
-              <div className="relative mt-3">
-                <select
-                    value={form.group || ""}
-                    onChange={update("group")}
-                    className={`${inputCls} appearance-none pr-10`}
-                >
-                  <option value="">- Select Group -</option>
-                  {groups.map((g) => (
+            <div className="space-y-6">
+              <div>
+                <label className={labelCls}>Medicine Full Name</label>
+                <input 
+                  value={form.name || ""} 
+                  onChange={(e) => update("name", e.target.value)} 
+                  className={inputCls} 
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-6">
+                <div>
+                  <label className={labelCls}>Medicine ID</label>
+                  <input className={`${inputCls} bg-slate-100 text-slate-400 font-bold`} value={form.sku || form.id || ""} readOnly disabled />
+                </div>
+                <div>
+                  <label className={labelCls}>Category</label>
+                  <select 
+                    className={inputCls} 
+                    value={form.group || ""} 
+                    onChange={(e) => update("group", e.target.value)}
+                  >
+                    <option value="">Select Classification</option>
+                    {groups && groups.map(g => (
                       <option key={g.id} value={g.groupName}>{g.groupName}</option>
-                  ))}
-                </select>
-                <ChevronDown size={18} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-700" />
+                    ))}
+                  </select>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Row 2 - Manufacturer, Dosage Form, Strength: describe the formulation. */}
-          <div className="mt-8 grid grid-cols-12 gap-10">
-            <div className="col-span-12 xl:col-span-4">
-              <label className={labelCls}>Manufacturer</label>
-              <input value={form.manufacturer || ""} onChange={update("manufacturer")} className={`${inputCls} mt-3`} />
+          {/* Section 2: Inventory & Pricing */}
+          <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="p-2 bg-orange-50 text-orange-600 rounded-lg"><DollarSign size={18}/></div>
+              <h2 className="text-base font-extrabold text-[#0F2E6B]">Inventory & Pricing</h2>
             </div>
-            <div className="col-span-12 xl:col-span-4">
-              <label className={labelCls}>Dosage Form</label>
-              <input value={form.dosageForm || ""} onChange={update("dosageForm")} className={`${inputCls} mt-3`} placeholder="e.g. Tablet, Syrup" />
-            </div>
-            <div className="col-span-12 xl:col-span-4">
-              <label className={labelCls}>Strength</label>
-              <input value={form.strength || ""} onChange={update("strength")} className={`${inputCls} mt-3`} placeholder="e.g. 500mg" />
-            </div>
-          </div>
 
-          {/* Row 3 - Stock & Price: inventory and revenue fields. */}
-          <div className="mt-8 grid grid-cols-12 gap-10">
-            <div className="col-span-12 xl:col-span-6">
-              <label className={labelCls}>Quantity in Number</label>
-              <input
-                type="number"
-                min="0"
-                step="1"
-                inputMode="numeric"
-                value={form.stock}
-                onChange={update("stock")}
-                className={`${inputCls} mt-3`}
-                placeholder="e.g. 100"
-              />
-            </div>
-            <div className="col-span-12 xl:col-span-6">
-              <label className={labelCls}>Price</label>
-              <input
-                type="number"
-                min="0.01"
-                step="0.01"
-                inputMode="decimal"
-                value={form.price}
-                onChange={update("price")}
-                className={`${inputCls} mt-3`}
-                placeholder="e.g. 150.00"
-              />
-            </div>
-          </div>
-
-          {/* Row 4 - Manufacturing Date & Expiry Date: batch traceability dates. */}
-          <div className="mt-8 grid grid-cols-12 gap-10">
-            <div className="col-span-12 xl:col-span-6">
-              <label className={labelCls}>Manufacturing Date</label>
-              <input
+            <div className="grid grid-cols-3 gap-6">
+              {/* CURRENT TOTAL STOCK ROW (Changed to readOnly context view matching request) */}
+              <div>
+                <label className={labelCls}>Current Stock Level</label>
+                <div className="relative">
+                  <input 
+                    type="number"
+                    value={form.stock || ""} 
+                    className="w-full rounded-lg border border-slate-200 bg-slate-100/75 px-4 py-2.5 text-sm outline-none font-bold text-slate-400 cursor-not-allowed select-none" 
+                    readOnly
+                    disabled
+                  />
+                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[9px] font-black text-slate-400 uppercase tracking-wider">units</span>
+                </div>
+              </div>
+              <div>
+                <label className={labelCls}>Unit Price (LKR)</label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-semibold">LKR</span>
+                  <input 
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={form.price || ""} 
+                    onChange={(e) => update("price", e.target.value)}
+                    className={`${inputCls} pl-14`} 
+                  />
+                </div>
+              </div>
+              <div>
+                <label className={labelCls}>Manufacture Date</label>
+                <input
                   type="date"
+                  className={inputCls}
                   value={form.manufacturingDate || ""}
-                  onChange={update("manufacturingDate")}
-                  className={`${inputCls} mt-3`}
-              />
+                  onChange={(e) => update("manufacturingDate", e.target.value)}
+                />
+              </div>
             </div>
-            <div className="col-span-12 xl:col-span-6">
+            <div className="mt-6">
               <label className={labelCls}>Expiry Date</label>
               <input
-                  type="date"
-                  value={form.expiryDate || ""}
-                  onChange={update("expiryDate")}
-                  className={`${inputCls} mt-3`}
+                type="date"
+                className={inputCls}
+                value={form.expiryDate || ""}
+                onChange={(e) => update("expiryDate", e.target.value)}
               />
             </div>
           </div>
 
-          {/* How to Use */}
-          <div className="mt-8">
-            <label className={labelCls}>How to Use</label>
-            <textarea rows={4} value={form.howToUse || ""} onChange={update("howToUse")} className={`${textareaCls} mt-3`} />
-          </div>
+          {/* Section 3: Storage Requirements */}
+          <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="p-2 bg-pink-50 text-pink-600 rounded-lg"><Activity size={18}/></div>
+              <h2 className="text-base font-extrabold text-[#0F2E6B]">Storage Requirements</h2>
+            </div>
 
-          {/* Side Effects */}
-          <div className="mt-8">
-            <label className={labelCls}>Side Effects</label>
-            <textarea rows={4} value={form.sideEffects || ""} onChange={update("sideEffects")} className={`${textareaCls} mt-3`} />
-          </div>
+            <div className="grid grid-cols-2 gap-6 mb-6">
+              <div>
+                <label className={labelCls}>Dosage Form</label>
+                <input 
+                  value={form.dosageForm || ""} 
+                  onChange={(e) => update("dosageForm", e.target.value)}
+                  placeholder="e.g. Tablet, Capsule, Syrup"
+                  className={inputCls} 
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Special Instructions</label>
+                <textarea 
+                  rows={4} 
+                  className={`${inputCls} resize-none text-xs leading-relaxed`}
+                  value={form.specialInstructions || ""}
+                  onChange={(e) => update("specialInstructions", e.target.value)}
+                  placeholder="Additional storage or handling notes..."
+                />
+              </div>
+            </div>
 
-          <div className="mt-10 flex justify-end">
-            <PharmacistButton type="submit" variant="primary" size="lg">
-              Save Changes
-            </PharmacistButton>
+            <div className="flex flex-wrap gap-6 pt-2">
+              <Checkbox label="Refrigerated (2°C - 8°C)" checked={form.storage?.refrigerated || false} onChange={handleStorageChange('refrigerated')} />
+              <Checkbox label="Controlled Substance" checked={form.storage?.controlled || false} onChange={handleStorageChange('controlled')} />
+              <Checkbox label="Flammable Material" checked={form.storage?.flammable || false} onChange={handleStorageChange('flammable')} />
+            </div>
           </div>
-        </form>
-      </div>
+        </div>
+
+        {/* SIDEBAR LOGISTICS RIGHT COLUMN (4 Columns) */}
+        <div className="col-span-4">
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 space-y-4">
+            <div className="flex items-center gap-2 mb-2 pb-2 border-b border-slate-50">
+              <Truck size={16} className="text-slate-500" />
+              <h3 className="text-xs font-black text-[#0F2E6B] uppercase tracking-wider">Supplier Information</h3>
+            </div>
+            
+            <div>
+              <label className={labelCls}>Preferred Vendor</label>
+              <select 
+                className={inputCls} 
+                value={form.supplier || ""} 
+                onChange={(e) => update("supplier", e.target.value)}
+              >
+                <option value="">Select Supplier</option>
+                {suppliers && suppliers.map(s => (
+                  <option key={s.id} value={s.name}>{s.name}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className={labelCls}>Vendor Batch ID</label>
+              <input 
+                className={`${inputCls} bg-slate-100 text-slate-500 font-bold`} 
+                value={form.vendorBatchId || ""} 
+                readOnly 
+                disabled 
+              />
+            </div>
+
+            <div>
+              <label className={labelCls}>Contract Price (LKR)</label>
+              <div className="relative">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-semibold">LKR</span>
+                <input 
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.contractPrice || ""} 
+                  onChange={(e) => update("contractPrice", e.target.value)}
+                  className={`${inputCls} pl-14`} 
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </form>
+    </div>
+  );
+}
+
+function Checkbox({ label, checked, onChange }) {
+  return (
+    <label className="flex items-center gap-3 cursor-pointer group select-none">
+      <input 
+        type="checkbox" 
+        checked={checked} 
+        onChange={onChange}
+        className="w-4.5 h-4.5 rounded border-slate-300 text-[#0F2E6B] focus:ring-[#0F2E6B]" 
+      />
+      <span className="text-xs font-bold text-slate-600 group-hover:text-[#0F2E6B] transition-colors">{label}</span>
+    </label>
   );
 }

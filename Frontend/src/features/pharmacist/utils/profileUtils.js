@@ -1,6 +1,7 @@
 export const PHARMACIST_PROFILE_SYNC_EVENT = "hms_pharmacist_profile_sync";
 
 export function getPharmacistSession() {
+  // Guard bad browser storage values so profile UI can recover without crashing.
   try {
     const raw =
       localStorage.getItem("hms_session") ||

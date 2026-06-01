@@ -1,8 +1,10 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { getNurseProfile } from '../api/nurseProfileApi';
 
+// Provide nurse profile data so nurse UI components can render user-specific details consistently.
 const NurseProfileContext = createContext();
 
+// Consumer hook ensures components access the provider safely.
 export const useNurseProfile = () => {
   const context = useContext(NurseProfileContext);
   if (!context) {
@@ -20,6 +22,7 @@ export const NurseProfileProvider = ({ children }) => {
   });
   const [loading, setLoading] = useState(true);
 
+  // Load profile from backend and fall back to session data so the UI remains useful offline.
   useEffect(() => {
     const fetchProfile = async () => {
       try {
@@ -55,6 +58,7 @@ export const NurseProfileProvider = ({ children }) => {
     fetchProfile();
   }, []);
 
+  // Allow local profile updates so UI can reflect edits before persisting externally.
   const updateProfile = (newProfile) => {
     setProfile(prev => ({ ...prev, ...newProfile }));
   };

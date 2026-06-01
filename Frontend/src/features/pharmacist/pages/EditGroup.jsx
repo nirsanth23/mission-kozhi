@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMedicineGroups } from "../context/MedicineGroupContext";
+import { FolderPlus, Save, X } from "lucide-react";
 import PharmacistButton from "../components/PharmacistButton.jsx";
 
 export default function EditGroup() {
@@ -17,13 +18,13 @@ export default function EditGroup() {
     const [description, setDescription] = useState(group?.description || "");
 
     if (!group) {
-        return <div className="p-10 text-slate-500">Loading...</div>;
+        return <div className="p-10 text-slate-500 italic">Loading configuration metrics...</div>;
     }
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (!groupName.trim()) {
-            alert("Please fill required fields");
+            alert("Please satisfy all mandatory definition fields.");
             return;
         }
         try {
@@ -34,67 +35,72 @@ export default function EditGroup() {
             navigate("/medicine-groups");
         } catch (error) {
             console.error(error);
-            alert("Failed to update medicine group.");
         }
     };
 
+    const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all font-semibold text-slate-800";
+    const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
+
     return (
-        <div>
-            {/* Header */}
-            <div>
-                <h1 className="text-3xl font-extrabold text-slate-900">
-                    <Link to="/inventory" className="text-slate-400 font-extrabold hover:opacity-80">Inventory</Link>
-                    <span className="text-slate-400 font-extrabold"> &nbsp;›&nbsp; </span>
-                    <Link to="/medicine-groups" className="text-slate-400 hover:opacity-80">
-                        Medicine Groups
-                    </Link>
-                    <span className="text-slate-400 font-extrabold"> &nbsp;›&nbsp; </span>
-                    Edit Group
-                </h1>
+        <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+            
+            {/* AMENDMENT HEADER ACTIONS SECTION */}
+            <div className="max-w-3xl mx-auto flex justify-between items-start mb-6">
+                <div>
+                    <h1 className="text-2xl font-extrabold text-[#0F2E6B] tracking-tight">Amend Group Record</h1>
+                    <p className="text-slate-500 text-xs font-medium">Update category criteria and classification rules for {group.groupName}.</p>
+                </div>
             </div>
 
-            {/* Form */}
-            <form onSubmit={handleSubmit} className="mt-10 max-w-5xl">
-                {/* Group Name */}
+            {/* CENTRAL INPUT PROFILE FORM SHEET */}
+            <form onSubmit={handleSubmit} className="max-w-3xl mx-auto bg-white p-8 rounded-2xl shadow-sm border border-slate-100 space-y-6">
+                <div className="flex items-center gap-3 mb-2">
+                    <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><FolderPlus size={18}/></div>
+                    <h2 className="text-sm font-extrabold text-[#0F2E6B]">Category Architecture Parameters</h2>
+                </div>
+
+                {/* Group Name input cell */}
                 <div>
-                    <label className="text-sm font-semibold text-slate-800">
-                        Medicine Group <span className="text-red-500">*</span>
+                    <label className={labelCls}>
+                        Therapeutic Group Name <span className="text-red-500">*</span>
                     </label>
                     <input
                         value={groupName}
                         onChange={(e) => setGroupName(e.target.value)}
-                        className="mt-3 w-full rounded-md border border-slate-300 bg-slate-100 px-4 py-3 outline-none focus:border-[#53B4E4]"
+                        placeholder="e.g. Analgesics, Cardiovascular Agents"
+                        className={inputCls}
                     />
                 </div>
 
-                {/* Description */}
-                <div className="mt-10">
-                    <label className="text-sm font-semibold text-slate-800">
-                        Group Description
+                {/* Description textarea box */}
+                <div>
+                    <label className={labelCls}>
+                        Detailed Classification Scope
                     </label>
                     <textarea
                         value={description}
                         onChange={(e) => setDescription(e.target.value)}
-                        rows="6"
-                        className="mt-3 w-full rounded-md border border-slate-300 bg-slate-100 px-4 py-3 outline-none focus:border-[#53B4E4]"
+                        rows="5"
+                        placeholder="Define indications, formulation matching rules, or storage boundaries concerning this therapeutic cluster segment..."
+                        className={inputCls + " resize-none text-xs leading-relaxed"}
                     />
                 </div>
 
-                {/* Buttons */}
-                <div className="mt-12 flex justify-end gap-4">
-                    <Link
-                        to="/medicine-groups"
-                        className="rounded-xl border border-slate-300 px-8 py-3 text-sm font-semibold text-slate-600 hover:opacity-80"
+                {/* FORM CONTROLS FOOTER ROW */}
+                <div className="pt-4 border-t border-slate-50 flex justify-end gap-3">
+                    <button
+                        type="button"
+                        onClick={() => navigate(-1)}
+                        className="px-5 py-2.5 bg-white border border-slate-200 text-slate-500 rounded-xl text-xs font-bold hover:bg-slate-50 transition-all flex items-center gap-1.5"
                     >
-                        Cancel
-                    </Link>
-                    <PharmacistButton
+                        <X size={14}/> Discard
+                    </button>
+                    <button
                         type="submit"
-                        variant="primary"
-                        size="lg"
+                        className="px-6 py-2.5 bg-[#0F2E6B] text-white rounded-xl text-xs font-bold shadow-lg shadow-blue-900/10 hover:bg-[#153b82] transition-all flex items-center gap-1.5"
                     >
-                        Save Changes
-                    </PharmacistButton>
+                        <Save size={14}/> Commit Updates
+                    </button>
                 </div>
             </form>
         </div>

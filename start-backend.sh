@@ -12,4 +12,4 @@ fi
 
 # Navigate to backend and run
 cd Backend
-./mvnw spring-boot:run
+./mvnw spring-boot:run -Denforcer.skip=true

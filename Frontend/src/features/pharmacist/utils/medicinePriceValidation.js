@@ -1,3 +1,4 @@
+// Match billing input constraints early so invalid values never reach payload creation.
 const PRICE_INPUT_PATTERN = /^\d*(?:\.\d{0,2})?$/;
 
 export function isValidPriceInput(value) {

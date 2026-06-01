@@ -1,4 +1,5 @@
 export const parseDispensedDate = (entry) => {
+  // Prefer backend timestamp first so displayed times stay precise after dispensing.
   if (entry?.dispensedAt) {
     const parsed = new Date(entry.dispensedAt);
     if (!Number.isNaN(parsed.getTime())) {

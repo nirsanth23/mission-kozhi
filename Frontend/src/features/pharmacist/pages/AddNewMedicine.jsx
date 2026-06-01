@@ -1,55 +1,119 @@
-import React, { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import { ChevronDown } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Plus, Save, X, Pill, DollarSign, Activity, Truck, Info } from "lucide-react";
 import { useMedicines } from "../context/MedicineContext.jsx";
-import PharmacistButton from "../components/PharmacistButton.jsx";
-import { isValidPriceInput, parseValidatedPrice } from "../utils/medicinePriceValidation.js";
-import { isValidStockInput, parseValidatedStock } from "../utils/medicineStockValidation.js";
+import { parseValidatedPrice, isValidPriceInput } from "../utils/medicinePriceValidation.js";
+import { parseValidatedStock, isValidStockInput } from "../utils/medicineStockValidation.js";
+
+const generateCode = (prefix) => {
+  const now = new Date();
+  const stamp = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+    String(now.getHours()).padStart(2, "0"),
+    String(now.getMinutes()).padStart(2, "0"),
+    String(now.getSeconds()).padStart(2, "0"),
+  ].join("");
+  const random = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `${prefix}-${stamp}-${random}`;
+};
 
 export default function AddNewMedicine() {
   const navigate = useNavigate();
-  const { createMedicine, groups, medicines } = useMedicines();
+  const { createMedicine, groups, suppliers, medicines } = useMedicines();
   const [error, setError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
 
   const [form, setForm] = useState({
     name: "",
     group: "",
-    manufacturer: "",
-    dosageForm: "",
-    strength: "",
+    sku: "",
+    vendorBatchId: "",
+    contractPrice: "",
+    manufactureDate: "",
     stock: "",
     price: "",
-    manufacturingDate: "",
     expiryDate: "",
-    howToUse: "",
-    sideEffects: "",
+    specialInstructions: "",
+    supplier: "",
+    storage: {
+      refrigerated: false,
+      controlled: false,
+      flammable: false
+    }
   });
 
-  // clear stale errors while typing so users see feedback tied to their latest input.
   const update = (key) => (e) => {
     setError("");
+    const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
 
-    const nextValue = e.target.value;
-    if (key === "price" && !isValidPriceInput(nextValue)) {
+    if (key === "price" && !isValidPriceInput(value)) {
       setError("Price must be a positive number with up to 2 decimals.");
       return;
     }
 
-    if (key === "stock" && !isValidStockInput(nextValue)) {
-      setError("Initial stock quantity must be a whole number.");
+    if (key === "stock" && !isValidStockInput(value)) {
+      setError("Stock must be a whole number.");
       return;
     }
-    // p - previous state 
-    setForm((p) => ({ ...p, [key]: nextValue }));
+
+    setForm((p) => ({ ...p, [key]: value }));
   };
 
-  // gate submission with client-side validation first so users get fast, friendly feedback.
+  const handleStorageChange = (key) => (e) => {
+    setForm(p => ({
+      ...p,
+      storage: { ...p.storage, [key]: e.target.checked }
+    }));
+  };
+
+  const nextSku = useMemo(() => {
+    const nextNumber = medicines.length + 1;
+    return `SKU-${nextNumber}`;
+  }, [medicines]);
+
+  const nextVendorBatchId = useMemo(() => {
+    const batchNumbers = medicines.flatMap((medicine) =>
+      (medicine?.stockBatches || [])
+        .map((batch) => Number(String(batch?.vendorBatchId || "").replace(/^VB-/, "")))
+        .filter(Number.isFinite)
+    );
+    const nextNumber = batchNumbers.length > 0 ? Math.max(...batchNumbers) + 1 : 1;
+    return `VB-${nextNumber}`;
+  }, [medicines]);
+
+  useEffect(() => {
+    setForm((current) => ({
+      ...current,
+      sku: current.sku || nextSku,
+      vendorBatchId: current.vendorBatchId || nextVendorBatchId,
+    }));
+  }, [nextSku, nextVendorBatchId]);
+
+  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all";
+  const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
+
   const onSubmit = async (e) => {
     e.preventDefault();
     setError("");
 
-    if (!form.name || !form.stock || !form.price || !form.expiryDate || !form.sideEffects) {
-      setError("Please fill all required (*) fields.");
+    if (!form.name.trim()) {
+      setError("Medicine name is required.");
+      return;
+    }
+
+    if (!form.group.trim()) {
+      setError("Category is required.");
+      return;
+    }
+
+    const stockResult = parseValidatedStock(form.stock, {
+      fieldLabel: "Stock",
+      allowZero: true,
+    });
+    if (!stockResult.valid) {
+      setError(stockResult.message);
       return;
     }
 
@@ -59,211 +123,270 @@ export default function AddNewMedicine() {
       return;
     }
 
-    const stockResult = parseValidatedStock(form.stock, { fieldLabel: "Initial stock quantity" });
-    if (!stockResult.valid) {
-      setError(stockResult.message);
-      return;
-    }
-
-    // Check if the medicine already exists locally so we can show an error right away, without waiting for the backend API.
-    const duplicate = medicines.find(
-      (m) => m.name.toLowerCase() === form.name.trim().toLowerCase()
-    );
-    if (duplicate) {
-      setError(`"${duplicate.name}" already exists. To add more stock, use Add Stock instead.`);
-      return;
-    }
+    const payload = {
+      name: form.name.trim(),
+      group: form.group,
+      price: priceResult.value,
+      stock: stockResult.value,
+      expiryDate: form.expiryDate,
+      manufacturingDate: form.manufactureDate,
+      contractPrice: form.contractPrice,
+      lastUpdated: new Date().toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "long",
+        year: "numeric",
+      }),
+      howToUse: form.specialInstructions?.trim() || "",
+      sideEffects: "",
+      manufacturer: form.supplier || "",
+      dosageForm: form.dosageForm?.trim() || "",
+      strength: "",
+    };
 
     try {
-      // send normalized values so backend receives clean data and list rendering stays consistent.
-      await createMedicine({
-        name: form.name.trim(),
-        group: form.group,
-        manufacturer: form.manufacturer.trim(),
-        dosageForm: form.dosageForm.trim(),
-        strength: form.strength.trim(),
-        stock: stockResult.value,
-        price: priceResult.value,
-        manufacturingDate: form.manufacturingDate,
-        expiryDate: form.expiryDate,
-        howToUse: form.howToUse.trim(),
-        sideEffects: form.sideEffects.trim(),
-        lastUpdated: new Date().toLocaleDateString("en-GB", {
-          day: "2-digit", month: "long", year: "numeric",
-        }),
-      });
-      // return to medicines list right after save so users can confirm the new record immediately.
-      navigate("/medicines");
+      setIsSaving(true);
+      const created = await createMedicine(payload);
+      navigate(`/medicines/${created.id}`);
     } catch (err) {
-      // map known backend conflicts to actionable guidance and keep generic fallback for unknown failures.
-      if (err.response?.status === 409) {
-        setError(`"${form.name.trim()}" already exists. To add more stock, use Add Stock instead.`);
-      } else {
-        setError("Something went wrong. Please try again.");
-      }
+      const apiMessage = err?.response?.data?.message || err?.response?.data?.error;
+      setError(apiMessage || "Failed to add medicine. Please try again.");
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  const labelCls = "text-sm font-semibold text-slate-800";
-  const reqStar = <span className="text-red-500"> *</span>;
-  const inputCls = "w-full rounded-md border border-slate-300 bg-[#E8F0F7] px-4 py-3 text-sm outline-none focus:border-[#53B4E4]";
-  const textareaCls = "w-full rounded-md border border-slate-300 bg-[#E8F0F7] px-4 py-3 text-sm outline-none focus:border-[#53B4E4] resize-none";
-
-  // Find the duplicate medicine so we can give the user a direct link to add stock to it.
-  const duplicateMedicine = medicines.find(
-    (m) => m.name.toLowerCase() === form.name.trim().toLowerCase()
-  );
-
   return (
-    <div>
-      <h1 className="text-3xl font-extrabold text-slate-900">
-        <Link to="/inventory" className="text-slate-400 hover:opacity-80">Inventory</Link>
-        <span className="text-slate-400"> &nbsp;›&nbsp; </span>
-        <Link to="/medicines" className="text-slate-400 hover:opacity-80">Medicines</Link>
-        <span className="text-slate-400"> &nbsp;›&nbsp; </span>
-        Add New Medicine
-      </h1>
+    <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+      <form onSubmit={onSubmit} className="max-w-7xl mx-auto grid grid-cols-12 gap-8">
+        {error && (
+          <div className="col-span-12 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
+            {error}
+          </div>
+        )}
+        
+        {/* MAIN FORM AREA (Left 8 Columns) */}
+        <div className="col-span-8 space-y-6">
+          
+          {/* Section 1: Basic Info */}
+          <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><Pill size={20}/></div>
+              <h2 className="text-lg font-extrabold text-[#0F2E6B]">Add Medicine</h2>
+            </div>
 
+            <div className="space-y-6">
+              <div>
+                <label className={labelCls}>Medicine Full Name</label>
+                <input 
+                  placeholder="e.g. Amoxicillin Clavulanate 500mg/125mg" 
+                  className={inputCls}
+                  value={form.name}
+                  onChange={update("name")}
+                />
+              </div>
 
-      {error && (
-        // keep the message near the form top so users understand issues before scrolling through fields.
-        <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
-          {error}
-          {duplicateMedicine && (
-            <Link
-              to={`/medicines/${duplicateMedicine.id}/add-stock`}
-              className="ml-2 font-semibold underline hover:opacity-80"
-            >
-              Go to Add Stock →
-            </Link>
-          )}
-        </div>
-      )}
-
-      {/* centralize submission at form level so Enter key and button click follow the same validation path. */}
-      <form onSubmit={onSubmit} className="mt-8">
-
-
-        <div className="grid grid-cols-12 gap-10">
-          <div className="col-span-12 xl:col-span-6">
-            <label className={labelCls}>Medicine Name{reqStar}</label>
-            <div className="mt-3">
-              <input value={form.name} onChange={update("name")} className={inputCls} />
+              <div className="grid grid-cols-2 gap-6">
+                <div>
+                  <label className={labelCls}>Medicine ID</label>
+                  <input className={`${inputCls} bg-slate-100 text-slate-700 font-semibold`} value={form.sku || nextSku} readOnly />
+                </div>
+                <div>
+                  <label className={labelCls}>Category</label>
+                  <select className={inputCls} value={form.group} onChange={update("group")}>
+                    <option value="">Select Classification</option>
+                    {groups.map(g => <option key={g.id} value={g.groupName}>{g.groupName}</option>)}
+                  </select>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="col-span-12 xl:col-span-6">
-            <label className={labelCls}>Medicine Group</label>
-            <div className="mt-3 relative">
-              <select
-                value={form.group}
-                onChange={update("group")}
-                className={[inputCls, "appearance-none pr-10"].join(" ")}
+          {/* Section 2: Inventory & Pricing */}
+          <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="p-2 bg-orange-50 text-orange-600 rounded-lg"><DollarSign size={20}/></div>
+              <h2 className="text-lg font-extrabold text-[#0F2E6B]">Inventory & Pricing</h2>
+            </div>
+
+            <div className="grid grid-cols-3 gap-6">
+              <div>
+                <label className={labelCls}>Stock Level (Units)</label>
+                <input
+                  type="number"
+                  placeholder="0"
+                  className={inputCls}
+                  value={form.stock}
+                  onChange={update("stock")}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Unit Price (LKR)</label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">
+                    LKR
+                  </span>
+                  <input
+                    type="number"
+                    placeholder="0.00"
+                    className={inputCls + " pl-16"}
+                    value={form.price}
+                    onChange={update("price")}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className={labelCls}>Manufacture Date</label>
+                <input
+                  type="date"
+                  className={inputCls}
+                  value={form.manufactureDate}
+                  onChange={update("manufactureDate")}
+                />
+              </div>
+            </div>
+            <div className="mt-6">
+              <label className={labelCls}>Expiry Date</label>
+              <input type="date" className={inputCls} value={form.expiryDate} onChange={update("expiryDate")} />
+            </div>
+          </div>
+
+          {/* Section 3: Storage */}
+          <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="p-2 bg-pink-50 text-pink-600 rounded-lg"><Activity size={20}/></div>
+              <h2 className="text-lg font-extrabold text-[#0F2E6B]">Storage Requirements</h2>
+            </div>
+
+            <div className="grid grid-cols-2 gap-6 mb-6">
+              <div>
+                <label className={labelCls}>Dosage Form</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Tablet, Capsule, Syrup"
+                  className={inputCls}
+                  value={form.dosageForm || ""}
+                  onChange={update("dosageForm")}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Special Instructions</label>
+                <textarea 
+                  rows={4} 
+                  placeholder="Additional storage or handling notes..." 
+                  className={inputCls + " resize-none"}
+                  value={form.specialInstructions}
+                  onChange={update("specialInstructions")}
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-6">
+              <Checkbox label="Refrigerated (2°C - 8°C)" checked={form.storage.refrigerated} onChange={handleStorageChange('refrigerated')} />
+              <Checkbox label="Controlled Substance" checked={form.storage.controlled} onChange={handleStorageChange('controlled')} />
+              <Checkbox label="Flammable Material" checked={form.storage.flammable} onChange={handleStorageChange('flammable')} />
+            </div>
+          </div>
+        </div>
+
+        {/* SIDEBAR (Right 4 Columns) */}
+        <div className="col-span-4 space-y-6">
+          
+          {/* Supplier Info */}
+          <div className="bg-slate-100/50 p-6 rounded-2xl border border-slate-200">
+            <div className="flex items-center gap-2 mb-4">
+              <Truck size={18} className="text-slate-600" />
+              <h3 className="font-bold text-slate-800">Supplier Information</h3>
+            </div>
+            
+            <div className="space-y-4">
+              <div>
+                <label className={labelCls}>Preferred Vendor</label>
+                <select 
+                  className={inputCls} 
+                  value={form.supplier || ""} 
+                  onChange={update("supplier")}
+                >
+                  <option value="">Select Supplier</option>
+                  {suppliers.map(s => (
+                    <option key={s.id} value={s.name}>
+                      {s.name} ({s.category})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Vendor Batch ID</label>
+                <input className={`${inputCls} bg-slate-100 text-slate-700 font-semibold`} value={form.vendorBatchId || nextVendorBatchId} readOnly />
+              </div>
+              <div>
+                <label className={labelCls}>Contract Price (LKR)</label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">
+                    LKR
+                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    className={inputCls + " pl-16"}
+                    value={form.contractPrice}
+                    onChange={update("contractPrice")}
+                  />
+                </div>
+              </div>
+              <button 
+                type="button" 
+                onClick={() => navigate("/inventory/suppliers/new")}
+                className="w-full py-2 border-2 border-dashed border-slate-300 rounded-lg text-slate-500 text-xs font-bold hover:bg-slate-50 transition-all flex items-center justify-center gap-2"
               >
-                <option value="">- Select Group -</option>
-                {groups.map((g) => (
-                  <option key={g.id} value={g.groupName}>{g.groupName}</option>
-                ))}
-              </select>
-              <ChevronDown size={18} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-700" />
+                <Plus size={14} /> ADD NEW SUPPLIER
+              </button>
             </div>
           </div>
-        </div>
 
-
-        <div className="mt-8 grid grid-cols-12 gap-10">
-          <div className="col-span-12 xl:col-span-4">
-            <label className={labelCls}>Manufacturer</label>
-            <div className="mt-3">
-              <input value={form.manufacturer} onChange={update("manufacturer")} className={inputCls} />
-            </div>
+          {/* Safety Alert */}
+          <div className="bg-orange-50 p-4 rounded-xl border border-orange-100 flex gap-3">
+            <Info size={20} className="text-orange-600 shrink-0 mt-1" />
+            <p className="text-[11px] leading-relaxed text-orange-800 font-medium">
+              <span className="font-bold">Safety Protocol:</span> Once saved, this medicine will be visible to all pharmacists for dispensing. Please verify the Dosage Form matches the clinical name.
+            </p>
           </div>
-          <div className="col-span-12 xl:col-span-4">
-            <label className={labelCls}>Dosage Form</label>
-            <div className="mt-3">
-              <input value={form.dosageForm} onChange={update("dosageForm")} className={inputCls} placeholder="e.g. Tablet, Syrup" />
-            </div>
+
+          {/* Action Buttons */}
+          <div className="space-y-3">
+            <button
+              type="submit"
+              disabled={isSaving}
+              className="w-full bg-[#0F2E6B] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#1a3a7a] transition-all shadow-lg shadow-blue-900/10 disabled:opacity-60"
+            >
+              <Save size={18} /> {isSaving ? "Saving..." : "Save Medicine"}
+            </button>
+            <button 
+              type="button"
+              onClick={() => navigate("/inventory")}
+              className="w-full bg-white text-slate-500 py-3 rounded-xl font-bold flex items-center justify-center gap-2 border border-slate-200 hover:bg-slate-50 transition-all"
+            >
+              <X size={18} /> Discard
+            </button>
           </div>
-          <div className="col-span-12 xl:col-span-4">
-            <label className={labelCls}>Strength</label>
-            <div className="mt-3">
-              <input value={form.strength} onChange={update("strength")} className={inputCls} placeholder="e.g. 500mg" />
-            </div>
-          </div>
-        </div>
 
-
-        <div className="mt-8 grid grid-cols-12 gap-10">
-          <div className="col-span-12 xl:col-span-6">
-            <label className={labelCls}>Initial Stock Quantity{reqStar}</label>
-            <div className="mt-3">
-              <input
-                type="number"
-                min="1"
-                step="1"
-                inputMode="numeric"
-                value={form.stock}
-                onChange={update("stock")}
-                className={inputCls}
-                placeholder="e.g. 100"
-              />
-            </div>
-          </div>
-          <div className="col-span-12 xl:col-span-6">
-            <label className={labelCls}>Price{reqStar}</label>
-            <div className="mt-3">
-              <input
-                type="number"
-                min="0.01"
-                step="0.01"
-                inputMode="decimal"
-                value={form.price}
-                onChange={update("price")}
-                className={inputCls}
-                placeholder="e.g. 150.00"
-              />
-            </div>
-          </div>
-        </div>
-
-
-        <div className="mt-8 grid grid-cols-12 gap-10">
-          <div className="col-span-12 xl:col-span-6">
-            <label className={labelCls}>Manufacturing Date</label>
-            <div className="mt-3">
-              <input type="date" value={form.manufacturingDate} onChange={update("manufacturingDate")} className={inputCls} />
-            </div>
-          </div>
-          <div className="col-span-12 xl:col-span-6">
-            <label className={labelCls}>Expiry Date{reqStar}</label>
-            <div className="mt-3">
-              <input type="date" value={form.expiryDate} onChange={update("expiryDate")} className={inputCls} />
-            </div>
-          </div>
-        </div>
-
-
-        <div className="mt-8">
-          <label className={labelCls}>How to Use</label>
-          <div className="mt-3">
-            <textarea rows={6} value={form.howToUse} onChange={update("howToUse")} className={textareaCls} />
-          </div>
-        </div>
-
-
-        <div className="mt-8">
-          <label className={labelCls}>Side Effects{reqStar}</label>
-          <div className="mt-3">
-            <textarea rows={6} value={form.sideEffects} onChange={update("sideEffects")} className={textareaCls} />
-          </div>
-        </div>
-
-        <div className="mt-10 flex justify-end">
-          <PharmacistButton type="submit" variant="primary" size="lg">
-            Save Details
-          </PharmacistButton>
         </div>
       </form>
     </div>
+  );
+}
+
+function Checkbox({ label, checked, onChange }) {
+  return (
+    <label className="flex items-center gap-3 cursor-pointer group">
+      <input 
+        type="checkbox" 
+        checked={checked} 
+        onChange={onChange}
+        className="w-5 h-5 rounded border-slate-300 text-[#0F2E6B] focus:ring-[#0F2E6B]" 
+      />
+      <span className="text-sm font-semibold text-slate-600 group-hover:text-[#0F2E6B] transition-colors">{label}</span>
+    </label>
   );
 }

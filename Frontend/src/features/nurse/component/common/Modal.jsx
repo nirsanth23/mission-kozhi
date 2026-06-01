@@ -9,7 +9,7 @@ const Modal = ({ isOpen, onClose, title, children }) => {
         <div className="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
           <div className="sm:flex sm:items-start">
             <div className="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left w-full">
-              <h3 className="text-xl font-bold leading-6 text-gray-900 mb-4 font-[Poppins]">
+              <h3 className="text-xl font-bold leading-6 text-gray-900 mb-4">
                 {title}
               </h3>
               <div className="mt-2 w-full">

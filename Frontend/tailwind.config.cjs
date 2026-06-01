@@ -5,7 +5,32 @@ module.exports = {
     './src/**/*.{js,jsx,ts,tsx}'
   ],
   theme: {
-    extend: {},
+    extend: {
+      colors: {
+        primary: {
+          DEFAULT: '#061E8A',
+          dark: '#04155f',
+          light: '#2742b0',
+        },
+        secondary: '#10b981',
+        accent: '#f59e0b',
+        danger: '#ef4444',
+        warning: '#f97316',
+        bg: {
+          main: '#f1f5f9',
+          card: '#ffffff',
+          sidebar: '#1e293b',
+          'sidebar-hover': '#334155',
+        },
+        text: {
+          primary: '#0f172a',
+          secondary: '#64748b',
+          light: '#94a3b8',
+          sidebar: '#cbd5e1',
+        },
+        border: '#e2e8f0',
+      }
+    },
   },
   plugins: [],
 };

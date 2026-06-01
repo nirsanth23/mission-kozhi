@@ -123,7 +123,7 @@ export default function ReportDetails() {
 
   // Group transactions by day and sum revenue to build a 7-day sales trend for the graph.
   // Show the last 7 days only so the trend is clear and recent (not cluttered with old data).
-  const chartData = useMemo(() => {
+    const chartData = useMemo(() => {
     // Group sales by date (YYYY-MM-DD) and accumulate revenue for each day.
     // This groups multiple transactions on the same day into one chart point.
     const byDate = new Map();
@@ -250,7 +250,7 @@ export default function ReportDetails() {
   };
 
   return (
-    <div className="p-8 bg-[#F8FAFC] min-h-screen">
+    <div className="p-8 bg-[#E6E8EB80] min-h-screen">
 
       {/* Page Header: Show report title and last update timestamp so users know when data was refreshed.
           Also include a download button to let the pharmacist export filtered data as PDF. */}
@@ -288,7 +288,7 @@ export default function ReportDetails() {
             <h2 className="text-2xl font-bold mt-4">{formatBillAmount(lastDayRevenue)}</h2>
             <p className="text-xs text-slate-400 mt-1">Last Day</p>
           </div>
-          <Wallet className="text-[#53B4E4]" size={28} />
+          <Wallet className="text-[#061E8A]" size={28} />
         </div>
 
         <div className="bg-white rounded-2xl shadow-md p-6 flex justify-between">
@@ -297,7 +297,7 @@ export default function ReportDetails() {
             <h2 className="text-2xl font-bold mt-4">{lastDayCustomers}</h2>
             <p className="text-xs text-slate-400 mt-1">Last Day</p>
           </div>
-          <Users className="text-[#53B4E4]" size={28} />
+          <Users className="text-[#061E8A]" size={28} />
         </div>
       </div>
 
@@ -307,7 +307,7 @@ export default function ReportDetails() {
         <div>
           <label className="text-sm font-medium text-slate-700">Date Range</label>
           {/* Note: This date range selector is currently a static display. Future enhancement to add dynamic filtering. */}
-          <select className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-sky-200 focus:border-sky-300">
+          <select className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-[#061E8A]/20 focus:border-[#061E8A]">
             <option>Last Week</option>
             <option>Last Month</option>
             <option>Last Year</option>
@@ -320,7 +320,7 @@ export default function ReportDetails() {
           <select
             value={selectedMedicine}
             onChange={(e) => setSelectedMedicine(e.target.value)}
-            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-sky-200 focus:border-sky-300"
+            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-[#061E8A]/20 focus:border-[#061E8A]"
           >
             <option value="">- Select Medicine -</option>
             {medicineOptions.map((medicineName) => (
@@ -335,7 +335,7 @@ export default function ReportDetails() {
           <select
             value={selectedPatientId}
             onChange={(e) => setSelectedPatientId(e.target.value)}
-            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-sky-200 focus:border-sky-300"
+            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-[#061E8A]/20 focus:border-[#061E8A]"
           >
             <option value="">- Select Patient ID -</option>
             {patientIdOptions.map((patientId) => (
@@ -350,7 +350,7 @@ export default function ReportDetails() {
           <select
             value={selectedDoctorId}
             onChange={(e) => setSelectedDoctorId(e.target.value)}
-            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-sky-200 focus:border-sky-300"
+            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-[#061E8A]/20 focus:border-[#061E8A]"
           >
             <option value="">- Select Doctor ID -</option>
             {doctorIdOptions.map((doctorId) => (
@@ -378,7 +378,7 @@ export default function ReportDetails() {
               <Line
                 type="monotone"
                 dataKey="value"
-                stroke="#53B4E4"
+                stroke="#061E8A"
                 strokeWidth={3}
               />
             </LineChart>
@@ -410,7 +410,7 @@ export default function ReportDetails() {
                 <div className="text-right">
                   <Link
                     to={`/pharmacist/transactions/${t.id}`}
-                    className="text-[#53B4E4] font-semibold hover:opacity-80"
+                    className="text-[#061E8A] font-semibold hover:opacity-80"
                   >
                     View Detail »
                   </Link>
@@ -421,7 +421,7 @@ export default function ReportDetails() {
 
           {/* Footer: Link to view all transactions (unfiltered) so the pharmacist can explore beyond the current report view. */}
           <div className="pt-4 mt-4 border-t border-slate-100 text-right">
-            <Link to="/pharmacist/transactions" className="text-xs font-semibold text-[#53B4E4] hover:opacity-80">
+            <Link to="/pharmacist/transactions" className="text-xs font-semibold text-[#061E8A] hover:opacity-80">
               {/* Navigate to full transactions page for complete history without report filters. */}
               View All
             </Link>

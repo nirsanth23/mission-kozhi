@@ -9,6 +9,7 @@ import {
 } from "../utils/profileUtils";
 
 export default function usePharmacistProfile() {
+  // Start with a safe profile shape so settings screens can render before API data arrives.
   const [profile, setProfile] = useState({
     fullName: resolveSessionFullName(),
     avatar: null,
@@ -24,6 +25,7 @@ export default function usePharmacistProfile() {
       const data = await getPharmacistProfileSettings();
       if (!data) return null;
 
+      // Keep mapped profile values consistent so all pharmacist components read the same structure.
       const normalized = {
         fullName: data.fullName?.trim() || resolveSessionFullName(),
         avatar: data.profilePicture || null,
@@ -41,12 +43,14 @@ export default function usePharmacistProfile() {
     }
   }, []);
 
+  // Save merged profile updates so partial edits do not wipe existing fields.
   const updateProfile = useCallback(
     async (updates = {}) => {
       try {
         const payload = { ...profile, ...updates };
         await updatePharmacistProfile(payload);
         setProfile(payload);
+        // Broadcast profile updates so header/avatar widgets refresh across open views.
         window.dispatchEvent(new Event(PHARMACIST_PROFILE_SYNC_EVENT));
         return payload;
       } catch (error) {
@@ -60,6 +64,7 @@ export default function usePharmacistProfile() {
   useEffect(() => {
     let mounted = true;
 
+    // Hydrate profile once on load so forms show the latest server state.
     const load = async () => {
       const loaded = await refreshProfile();
       if (!mounted || !loaded) return;
@@ -67,6 +72,7 @@ export default function usePharmacistProfile() {
 
     load();
 
+    // Keep profile state synced when other components signal a profile change.
     const syncProfile = async () => {
       await refreshProfile();
     };

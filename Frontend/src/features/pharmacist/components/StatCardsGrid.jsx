@@ -6,6 +6,7 @@ export default function StatCardsGrid({ cards, className = "", gapClassName = "g
   return (
     <div className={`grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 ${gapClassName} ${className}`.trim()}>
       {cards.map((card) => {
+        // Keep card behavior flexible so one grid can power multiple pharmacist dashboards.
         const Icon = card.icon;
         const showChevron = card.showChevron !== false;
 
