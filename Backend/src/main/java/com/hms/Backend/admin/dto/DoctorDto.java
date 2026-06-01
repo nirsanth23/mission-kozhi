@@ -20,5 +20,16 @@ public class DoctorDto {
   @NotBlank(message = "Phone is required")
   private String phone;
 
+  @NotBlank(message = "NIC is required")
+  private String nic;
+
+  private String email;
+  private String qualifications;
+  private String bio;
+  private String profilePic;
+  private String scheduleGuidelines;
   private String status = "Available";
+
+
+
 }

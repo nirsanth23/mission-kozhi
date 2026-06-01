@@ -1,6 +1,11 @@
 package com.hms.Backend.admin.model;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 import lombok.Data;
 
 @Entity
@@ -36,12 +41,31 @@ public class Pharmacist {
   @Column(name = "license_number", nullable = false, unique = true)
   private String licenseNumber;
 
-  @Column(name = "profile_pic")
+  // Store profile images as data URLs or long URLs; use TEXT to avoid truncation of base64 payloads.
+  @Column(name = "profile_pic", columnDefinition = "TEXT")
   private String profilePic;
 
-  @Column(name = "license_pic")
-  private String licensePic;
+  @Column(name = "nic_image", length = 500)
+  private String nicImage;
 
   @Column(nullable = false)
   private String status = "Available";
+
+  @Column(name = "notif_stock_alerts", nullable = false)
+  private Boolean notifStockAlerts = true;
+
+  @Column(name = "notif_prescription_queue", nullable = false)
+  private Boolean notifPrescriptionQueue = true;
+
+  @Column(name = "notif_sound", nullable = false)
+  private Boolean notifSound = false;
+
+  @Column(name = "session_timeout", nullable = false)
+  private Integer sessionTimeout = 30;
+
+  @Column(name = "two_factor", nullable = false)
+  private Boolean twoFactor = false;
+
+  @Column(name = "read_notification_ids", length = 4000)
+  private String readNotificationIds;
 }

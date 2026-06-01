@@ -1,21 +1,35 @@
 package com.hms.Backend.admin.repository;
 
-import com.hms.Backend.admin.model.Pharmacist;
+import java.util.Optional;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
-import java.util.Optional;
+import com.hms.Backend.admin.model.Pharmacist;
 
 @Repository
 public interface PharmacistRepository extends JpaRepository<Pharmacist, Long> {
 
+  // Find the most recently assigned pharmacist ID
   @Query(value = "SELECT pharmacist_id FROM pharmacists ORDER BY id DESC LIMIT 1", nativeQuery = true)
   String findLastPharmacistId();
 
+  // Check if an email is already in use
   boolean existsByEmail(String email);
 
+  // Check if a NIC is already in use
   boolean existsByNic(String nic);
 
+  // Check if a phone number is already in use
   boolean existsByPhone(String phone);
+
+  // Find pharmacist by custom ID
+  Optional<Pharmacist> findByPharmacistId(String pharmacistId);
+
+  // Find pharmacist by email address
+  Optional<Pharmacist> findByEmailIgnoreCase(String email);
+
+  // Find the very first pharmacist record
+  Optional<Pharmacist> findTopByOrderByIdAsc();
 }

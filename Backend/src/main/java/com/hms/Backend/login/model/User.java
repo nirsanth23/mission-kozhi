@@ -1,10 +1,15 @@
 package com.hms.Backend.login.model;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 import lombok.Data;
-
+//User table database
 @Entity
-@Table(name = "users")
+@Table(name = "users", schema = "public")
 @Data
 public class User {
 
@@ -26,4 +31,10 @@ public class User {
 
     @Column(nullable = false)
     private boolean enabled = true;
+
+    @Column(nullable = true)
+    private Boolean firstLogin = true;
+
+    @Column(name = "last_login_at")
+    private java.time.LocalDateTime lastLoginAt;
 }

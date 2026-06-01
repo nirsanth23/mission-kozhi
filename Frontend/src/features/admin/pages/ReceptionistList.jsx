@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { Search, Filter, Loader2, ChevronLeft, ChevronRight, ChevronDown, Plus } from "lucide-react";
 import { getAllReceptionists } from "../../../services/adminService";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 
 const ITEMS_PER_PAGE = 7;
 
 const ReceptionistList = () => {
+  // State variables for component data
   const [receptionists, setReceptionists] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -13,6 +14,7 @@ const ReceptionistList = () => {
   const [page, setPage] = useState(1);
   const navigate = useNavigate();
 
+  // Fetch receptionist data from the backend
   const fetchReceptionists = useCallback(async (q = "") => {
     setLoading(true);
     setError("");
@@ -27,25 +29,29 @@ const ReceptionistList = () => {
     }
   }, []);
 
+  // Initial data load
   useEffect(() => { fetchReceptionists(); }, [fetchReceptionists]);
 
+  // Debounce the search input
   useEffect(() => {
     const t = setTimeout(() => fetchReceptionists(search), 350);
     return () => clearTimeout(t);
   }, [search, fetchReceptionists]);
 
+  // Calculate total pages and current page data
   const totalPages = Math.max(1, Math.ceil(receptionists.length / ITEMS_PER_PAGE));
   const paginated = receptionists.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
 
   return (
     <div className="flex flex-col h-full -mt-2">
+      {/* Page Header section */}
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">List Receptionists</h1>
           <p className="text-sm text-gray-500 mt-1">Showing all registered receptionists</p>
         </div>
         <button
-          onClick={() => navigate("/admin/add-user")}
+          onClick={() => navigate("/admin/add-user?role=Receptionist")}
           className="flex items-center gap-2 bg-[#4FC3F7] hover:bg-sky-400 text-white px-4 py-2 rounded-md font-medium transition-colors"
         >
           <Plus size={18} />
@@ -53,7 +59,9 @@ const ReceptionistList = () => {
         </button>
       </div>
 
+      {/* Main Content Card */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 flex flex-col flex-1 overflow-hidden">
+        {/* Card Header */}
         <div className="p-5 border-b border-gray-50 flex items-center justify-between">
           <h2 className="text-xl font-semibold text-gray-800">Receptionists</h2>
           <div className="flex items-center gap-4">
@@ -73,6 +81,7 @@ const ReceptionistList = () => {
           </div>
         </div>
 
+        {/* Table section */}
         <div className="flex-1 overflow-auto">
           {loading ? (
             <div className="flex items-center justify-center h-40 text-gray-400">
@@ -86,20 +95,27 @@ const ReceptionistList = () => {
             <table className="w-full text-left border-collapse min-w-[800px]">
               <thead>
                 <tr className="bg-[#F8FAFC]">
-                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm">Name</th>
-                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm">Receptionist ID</th>
-                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm">NIC</th>
-                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm">Phone Number</th>
-                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm text-center">Status</th>
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm whitespace-nowrap">Name</th>
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm whitespace-nowrap">HMS ID</th>
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm whitespace-nowrap">NIC</th>
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm whitespace-nowrap">Phone Number</th>
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm text-center whitespace-nowrap">Status</th>
                 </tr>
               </thead>
               <tbody>
                 {paginated.map((r) => (
                   <tr key={r.id} className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
-                    <td className="py-4 px-6 text-sm text-gray-700 font-medium">{r.name}</td>
-                    <td className="py-4 px-6 text-sm text-gray-600">{r.receptionistId}</td>
-                    <td className="py-4 px-6 text-sm text-gray-600">{r.nic}</td>
-                    <td className="py-4 px-6 text-sm text-gray-600">{r.phoneCode} {r.phone}</td>
+                    <td className="py-4 px-6 text-sm font-medium whitespace-nowrap">
+                      <Link
+                        to={`/admin/management/user/${r.id}?role=Receptionist&name=${encodeURIComponent(r.name)}`}
+                        className="text-gray-700 hover:text-[#4FC3F7] transition-colors font-semibold"
+                      >
+                        {r.name}
+                      </Link>
+                    </td>
+                    <td className="py-4 px-6 text-sm text-gray-600 whitespace-nowrap">{r.receptionistId}</td>
+                    <td className="py-4 px-6 text-sm text-gray-600 whitespace-nowrap">{r.nic}</td>
+                    <td className="py-4 px-6 text-sm text-gray-600 whitespace-nowrap">{r.phoneCode} {r.phone}</td>
                     <td className="py-4 px-6 text-sm text-center">
                       <span className={`inline-block px-6 py-1.5 rounded-md text-white font-medium text-xs w-28 text-center ${r.status === "Available" ? "bg-[#4FC3F7]" : "bg-[#EF5350]"}`}>
                         {r.status}
@@ -112,6 +128,7 @@ const ReceptionistList = () => {
           )}
         </div>
 
+        {/* Pagination controls */}
         <div className="p-4 border-t border-gray-100 flex justify-end items-center gap-2">
           <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="p-1 border border-gray-200 rounded text-gray-500 hover:bg-gray-50 disabled:opacity-40"><ChevronLeft size={16} /></button>
           <div className="flex items-center border border-gray-200 rounded px-3 py-1 bg-white text-sm text-gray-700 gap-1">

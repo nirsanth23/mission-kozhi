@@ -15,13 +15,11 @@ public class NurseService {
 
   private final NurseRepository nurseRepository;
 
+  // Get all nurses or search by name/id
   public List<NurseDto> getAllNurses(String search) {
     List<Nurse> nurses;
 
-    // We haven't added a custom search method to NurseRepository yet,
-    // so we will just fetch all and filter in memory for now, or fetch all if no
-    // search.
-    // Over time, a custom @Query or derived query should be added safely.
+    // Fetch all nurses and filter by search term in memory
     nurses = nurseRepository.findAll();
 
     if (search != null && !search.isBlank()) {
@@ -35,6 +33,7 @@ public class NurseService {
     return nurses.stream().map(this::toDto).collect(Collectors.toList());
   }
 
+  // Map Nurse entity to DTO
   private NurseDto toDto(Nurse nurse) {
     NurseDto dto = new NurseDto();
     dto.setId(nurse.getId());

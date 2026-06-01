@@ -41,4 +41,7 @@ public class Nurse {
 
   @Column(nullable = false)
   private String status = "Available";
+
+  @Column(name = "ward_number")
+  private String wardNumber;
 }

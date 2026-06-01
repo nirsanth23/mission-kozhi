@@ -15,6 +15,7 @@ public class LabTechnicianService {
 
   private final LabTechnicianRepository labTechnicianRepository;
 
+  // Get all lab technicians or search by name/id
   public List<LabTechnicianDto> getAllLabTechnicians(String search) {
     List<LabTechnician> labTechnicians = labTechnicianRepository.findAll();
 
@@ -29,6 +30,7 @@ public class LabTechnicianService {
     return labTechnicians.stream().map(this::toDto).collect(Collectors.toList());
   }
 
+  // Map LabTechnician entity to DTO
   private LabTechnicianDto toDto(LabTechnician labTech) {
     LabTechnicianDto dto = new LabTechnicianDto();
     dto.setId(labTech.getId());
@@ -41,7 +43,7 @@ public class LabTechnicianService {
     dto.setDob(labTech.getDob());
     dto.setAssignedLab(labTech.getAssignedLab());
     dto.setProfilePic(labTech.getProfilePic());
-    dto.setLicensePic(labTech.getLicensePic());
+    dto.setNicImage(labTech.getNicImage());
     dto.setStatus(labTech.getStatus());
     return dto;
   }

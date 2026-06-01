@@ -16,8 +16,6 @@ public class OtpService {
   private JavaMailSender mailSender;
 
   // Temporary memory storage for OTPs: map of Email -> OTP Code
-  // In a production app, this would be in Redis or the Database with an
-  // expiration time
   private final Map<String, String> otpStorage = new ConcurrentHashMap<>();
 
   public void generateAndSendOtp(String email) {
@@ -36,7 +34,7 @@ public class OtpService {
 
     mailSender.send(message);
   }
-
+  //Verify otp
   public boolean verifyOtp(String email, String otp) {
     String savedOtp = otpStorage.get(email);
 

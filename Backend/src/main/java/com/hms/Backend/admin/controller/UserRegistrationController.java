@@ -11,12 +11,12 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/admin/users")
-@CrossOrigin(origins = { "http://localhost:5173", "http://localhost:5174" })
 public class UserRegistrationController {
 
   @Autowired
   private UserRegistrationService registrationService;
 
+  // Register a new user
   @PostMapping("/register")
   public ResponseEntity<?> registerUser(@RequestBody UserRegistrationRequest request) {
     try {
@@ -32,4 +32,39 @@ public class UserRegistrationController {
       return ResponseEntity.internalServerError().body(response);
     }
   }
+
+  // Fetch user profile by ID and role
+  @GetMapping("/{id}")
+  public ResponseEntity<?> getUserProfile(@PathVariable Long id, @RequestParam String role) {
+    try {
+      Map<String, Object> profile = registrationService.getUserProfile(id, role);
+      return ResponseEntity.ok(profile);
+    } catch (IllegalArgumentException e) {
+      Map<String, String> response = new HashMap<>();
+      response.put("error", e.getMessage());
+      return ResponseEntity.badRequest().body(response);
+    } catch (Exception e) {
+      Map<String, String> response = new HashMap<>();
+      response.put("error", "Failed to fetch user profile: " + e.getMessage());
+      return ResponseEntity.internalServerError().body(response);
+    }
+  }
+
+  // Update user profile fields
+  @PutMapping("/{id}")
+  public ResponseEntity<?> updateUserProfile(@PathVariable Long id, @RequestBody com.hms.Backend.admin.dto.UserProfileUpdateRequest request) {
+    try {
+      Map<String, Object> result = registrationService.updateUserProfile(id, request);
+      return ResponseEntity.ok(result);
+    } catch (IllegalArgumentException e) {
+      Map<String, String> response = new HashMap<>();
+      response.put("error", e.getMessage());
+      return ResponseEntity.badRequest().body(response);
+    } catch (Exception e) {
+      Map<String, String> response = new HashMap<>();
+      response.put("error", "Failed to update user profile: " + e.getMessage());
+      return ResponseEntity.internalServerError().body(response);
+    }
+  }
 }
+

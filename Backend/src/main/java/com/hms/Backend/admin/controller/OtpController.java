@@ -11,7 +11,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/admin/otp")
-@CrossOrigin(origins = { "http://localhost:5173", "http://localhost:5174" })
 public class OtpController {
 
   @Autowired
@@ -22,6 +21,7 @@ public class OtpController {
 
   @PostMapping("/send")
   public ResponseEntity<?> sendOtp(@RequestBody OtpRequest request) {
+    //check if already email exist
     try {
       validationService.validateEmailNotTaken(request.getEmail());
       otpService.generateAndSendOtp(request.getEmail());
@@ -55,3 +55,4 @@ public class OtpController {
     }
   }
 }
+

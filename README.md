@@ -1,16 +1,53 @@
-# React + Vite
+# Hospital Management System (HMS)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A comprehensive digital solution for modern healthcare facilities, designed to streamline clinical workflows, administrative management, and patient care.
 
-Currently, two official plugins are available:
+## 🏥 Project Overview
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+This system provides a full-stack integrated environment for:
+*   **Admin Management:** Ward & Room configuration, Staff Duty Scheduling, and Reporting.
+*   **Nurse Portal:** Patient vital monitoring, shift-based assignments, and clinical notes.
+*   **Doctor Portal:** Appointment management and prescription handling.
+*   **Receptionist & Laboratory:** Patient registration and diagnostic test tracking.
 
-## React Compiler
+## 🚀 Architecture
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+The project is divided into two main modules:
 
-## Expanding the ESLint configuration
+### 1. Backend (`/Backend`)
+*   **Framework:** Spring Boot (Java)
+*   **Persistence:** JPA / Hibernate
+*   **Database:** SQLite / MySQL (configurable)
+*   **Security:** JWT-based authentication
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+### 2. Frontend (`/Frontend`)
+*   **Framework:** React 19 + Vite
+*   **Styling:** Vanilla CSS + TailwindCSS
+*   **Icons:** Lucide-React
+*   **State Management:** React Hooks
+
+## 🛠️ Getting Started
+
+### Prerequisites
+*   Java JDK 17+
+*   Node.js 18+
+*   Maven
+
+### Running the Backend
+1. Navigate to `/Backend`
+2. Run `./mvnw spring-boot:run`
+
+### Running the Frontend
+1. Navigate to `/Frontend`
+2. Run `npm install`
+3. Run `npm run dev`
+
+## 📂 Project Structure
+
+*   `Backend/`: Core API and business logic.
+*   `Frontend/`: User interface and client-side logic.
+*   `Backend/`: Core API and business logic.
+*   `Frontend/`: User interface and client-side logic.
+
+---
+*Developed with focus on Clean Code, Maintainability, and Premium Aesthetics.*

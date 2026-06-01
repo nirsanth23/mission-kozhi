@@ -9,4 +9,5 @@ import java.util.List;
 @Repository
 public interface BedRepository extends JpaRepository<Bed, Long> {
     List<Bed> findByWardUnit(String wardUnit);
+    java.util.Optional<Bed> findByWardUnitAndBedNumber(String wardUnit, int bedNumber);
 }

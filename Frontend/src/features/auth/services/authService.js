@@ -1,54 +1,52 @@
 // src/services/authService.js
 
-const API_URL = "http://localhost:8080/api/auth";
+const API_URL = "/api/auth";
+const USER_API_URL = "/api/user";
+
 
 export const ROLE_HOME = {
   LAB_TECHNICIAN: "/lab/dashboard",
-  DOCTOR: "/doctor/dashboard",
+  DOCTOR: "/doctor",
   NURSE: "/nurse",
-  RECEPTIONIST: "/reception/dashboard",
-  PHARMACIST: "/pharmacy/dashboard",
+  RECEPTIONIST: "/receptionist",
+  PHARMACIST: "/pharmacist",
   ADMIN: "/admin",
+  ROLE_ADMIN: "/admin",
 };
 
 export async function login(username, password, remember) {
-  // --- MOCK CREDENTIALS FOR UI DEVELOPMENT ---
+  // Hardcoded admin login for priority access
   if (username === "admin" && password === "admin") {
-    const session = {
-      token: "mock-admin-token",
-      username: "admin",
-      role: "ADMIN",
-      fullName: "System Administrator",
+    const session = { token: "mock-admin-token", username: "admin", role: "ADMIN", fullName: "System Admin" };
+    const storage = remember ? localStorage : sessionStorage;
+    storage.setItem("hms_session", JSON.stringify(session));
+    return { ok: true, session };
+  }
+
+  // Mock credentials for testing different roles
+  const mocks = {
+    "nurse1": { role: "NURSE", name: "Nurse Jenny (Mock)", token: "mock-nurse-token" },
+    "doc1": { role: "DOCTOR", name: "Doctor Mock", token: "mock-doctor-token" },
+    "lab1": { role: "LAB_TECHNICIAN", name: "Lab Tech Mock", token: "mock-lab-token" },
+    "phr1": { role: "PHARMACIST", name: "Pharmacist Mock", token: "mock-pharmacist-token" },
+    "pharmacist1": { role: "PHARMACIST", name: "Pharmacist Mock", token: "mock-pharmacist-token" },
+    "rec1": { role: "RECEPTIONIST", name: "Receptionist Mock", token: "mock-reception-token" },
+    "receptionist1": { role: "RECEPTIONIST", name: "Receptionist Mock", token: "mock-reception-token" },
+  };
+
+  if (mocks[username] && password === "1234") {
+    const session = { 
+      token: mocks[username].token, 
+      username: username, 
+      role: mocks[username].role, 
+      fullName: mocks[username].name 
     };
     const storage = remember ? localStorage : sessionStorage;
     storage.setItem("hms_session", JSON.stringify(session));
     return { ok: true, session };
   }
 
-  if (username === "lab1" && password === "1234") {
-    const session = {
-      token: "mock-lab-token",
-      username: "lab1",
-      role: "LAB_TECHNICIAN",
-      fullName: "Lab Tech 1",
-    };
-    const storage = remember ? localStorage : sessionStorage;
-    storage.setItem("hms_session", JSON.stringify(session));
-    return { ok: true, session };
-  }
-
-  if (username === "nurse1" && password === "1234") {
-    const session = {
-      token: "mock-nurse-token",
-      username: "nurse1",
-      role: "NURSE",
-      fullName: "Nurse Nightingale",
-    };
-    const storage = remember ? localStorage : sessionStorage;
-    storage.setItem("hms_session", JSON.stringify(session));
-    return { ok: true, session };
-  }
-  // -------------------------------------------
+  // Attempt actual backend login if mocks do not match
 
   try {
     const res = await fetch(`${API_URL}/login`, {
@@ -60,7 +58,8 @@ export async function login(username, password, remember) {
     const data = await res.json();
 
     if (!res.ok) {
-      return { ok: false, message: data.message || "Login failed" };
+        // Return error if backend login fails
+        return { ok: false, message: data.message || "Login failed" };
     }
 
     const session = {
@@ -75,18 +74,73 @@ export async function login(username, password, remember) {
 
     return { ok: true, session };
   } catch (err) {
-    // Log for debugging; avoid unused variable ESLint error
     console.error(err);
-    return { ok: false, message: "Cannot connect to server. Is the backend running?" };
+    return { ok: false, message: "Cannot connect to server. Check backend." };
   }
 }
 
+// Retrieve active user session from storage
 export function getSession() {
   const raw = localStorage.getItem("hms_session") || sessionStorage.getItem("hms_session");
   return raw ? JSON.parse(raw) : null;
 }
 
+// Clear user session data
 export function logout() {
   localStorage.removeItem("hms_session");
   sessionStorage.removeItem("hms_session");
+}
+
+// Change user password via backend API
+export async function changePassword(currentPassword, newPassword) {
+  const session = getSession();
+  if (!session?.token) throw new Error("Not authenticated");
+
+  const res = await fetch(`${USER_API_URL}/change-password`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${session.token}`,
+    },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || data.message || "Failed to change password");
+  }
+
+  return data;
+}
+
+// Fetch security policy settings
+export async function getSecurityPolicy() {
+  const session = getSession();
+  if (!session?.token) throw new Error("Not authenticated");
+
+  const res = await fetch(`/api/admin/security/policy`, {
+    headers: { Authorization: `Bearer ${session.token}` },
+  });
+
+  if (!res.ok) throw new Error("Failed to fetch security policy");
+  return await res.json();
+}
+
+// Update security policy settings
+export async function updateSecurityPolicy(policy) {
+  const session = getSession();
+  if (!session?.token) throw new Error("Not authenticated");
+
+  const res = await fetch(`/api/admin/security/policy`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${session.token}`,
+    },
+    body: JSON.stringify(policy),
+  });
+
+  if (!res.ok) throw new Error("Failed to update security policy");
+  return await res.json();
+
 }

@@ -1,17 +1,36 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import axios from "axios";
 import NurseLayout from "../component/layout/NurseLayout";
 import Modal from "../component/common/Modal";
 
 export default function NurseEmergencyBeds() {
-  const [beds, setBeds] = useState([
-    { id: "G-24-101", status: "available" },
-    { id: "G-24-102", status: "occupied", patient: "Jane Doe", nurse: "Dr. Perera", admission: "2024-03-08" },
-    { id: "G-24-103", status: "occupied", patient: "Antony", nurse: "Dr. Perera", admission: "2024-03-10" },
-    { id: "G-24-104", status: "occupied", patient: "Mark", nurse: "Dr. Perera", admission: "2024-03-12" },
-    { id: "G-24-105", status: "reserved" },
-    { id: "G-24-106", status: "cleaning" },
-    ...Array.from({ length: 44 }, (_, i) => ({ id: `EXT-${107 + i}`, status: "available" }))
-  ]);
+  const [beds, setBeds] = useState([]);
+
+  // WHY: We fetch all beds to give the nurse a complete overview of the emergency unit's capacity at a glance.
+  const fetchBeds = async () => {
+    try {
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+
+      const response = await axios.get(`${API_BASE_URL}/api/nurse/beds`, { headers });
+      const mappedBeds = response.data.map(b => ({
+        id: b.id,
+        bedId: `${b.wardUnit}-${b.bedNumber}`,
+        status: (b.status || "Available").toLowerCase(),
+        patient: b.patientName || null,
+        nurse: null,
+        admission: null,
+      }));
+      setBeds(mappedBeds);
+    } catch (error) {
+      console.error("Error fetching emergency beds:", error);
+    }
+  };
+
+  useEffect(() => {
+    fetchBeds();
+  }, []);
 
   const [selectedBed, setSelectedBed] = useState(null);
   const [activeFilter, setActiveFilter] = useState("all");
@@ -36,9 +55,22 @@ export default function NurseEmergencyBeds() {
     return beds.filter(b => b.status === activeFilter);
   }, [beds, activeFilter]);
 
-  const updateBedStatus = (id, newStatus) => {
-    setBeds(prev => prev.map(b => b.id === id ? { ...b, status: newStatus } : b));
-    setSelectedBed(null);
+  const updateBedStatus = async (id, newStatus) => {
+    try {
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+
+      // WHY: Updating status to "Cleaning" or "Available" immediately informs the reception and doctors that a room is ready.
+      const dbStatus = newStatus.charAt(0).toUpperCase() + newStatus.slice(1);
+      await axios.put(`${API_BASE_URL}/api/nurse/beds/${id}/status`, { status: dbStatus }, { headers });
+
+      setBeds(prev => prev.map(b => b.id === id ? { ...b, status: newStatus } : b));
+      setSelectedBed(null);
+    } catch (error) {
+      console.error("Error updating bed status:", error);
+      alert("Failed to update bed status!");
+    }
   };
 
   function statusPillClass(status) {
@@ -53,13 +85,13 @@ export default function NurseEmergencyBeds() {
   }
 
   return (
-    <NurseLayout title="Emergency Beds">
+    <NurseLayout title="Emergency Rooms">
 
       {/* Compact Summary Row */}
       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 mb-6">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
-            { label: "Total Beds", value: summary.total, filter: "all", color: "text-labBlue", bg: "bg-blue-50" },
+            { label: "Total Rooms", value: summary.total, filter: "all", color: "text-labBlue", bg: "bg-blue-50" },
             { label: "Available", value: summary.available, filter: "available", color: "text-[#2EB67D]", bg: "bg-green-50" },
             { label: "Occupied", value: summary.occupied, filter: "occupied", color: "text-[#D73F3F]", bg: "bg-red-50" },
             { label: "Reserved", value: summary.reserved, filter: "reserved", color: "text-[#2D6CDF]", bg: "bg-blue-50" },
@@ -87,11 +119,11 @@ export default function NurseEmergencyBeds() {
       {/* Bed Grid Table */}
       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden flex flex-col h-[calc(100vh-300px)]">
         <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
-          <div className=" font-semibold text-[16px] text-gray-800">
-            {activeFilter === "all" ? "All Emergency Beds" : `Filtered: ${activeFilter}`}
+          <div className="font-[Poppins] font-semibold text-[16px] text-gray-800">
+            {activeFilter === "all" ? "All Emergency Rooms" : `Filtered: ${activeFilter}`}
           </div>
           <span className="text-xs text-gray-400 font-medium bg-gray-100 px-3 py-1 rounded-full">
-            {filteredBeds.length} beds
+            {filteredBeds.length} rooms
           </span>
         </div>
 
@@ -104,7 +136,7 @@ export default function NurseEmergencyBeds() {
                 className="border border-gray-200 rounded-xl overflow-hidden cursor-pointer hover:border-labBlue hover:shadow-md transition-all bg-white group"
               >
                 <div className={`${getStatusBg(bed.status)} text-white px-2 py-2 text-center font-bold text-xs`}>
-                  {bed.id}
+                  {bed.bedId}
                 </div>
                 <div className="py-2 text-center">
                   <span className={`text-xs font-medium capitalize ${getStatusText(bed.status)}`}>{bed.status}</span>
@@ -117,8 +149,8 @@ export default function NurseEmergencyBeds() {
 
       {/* Action Modal */}
       <Modal
-        open={!!selectedBed}
-        title={`Bed — ${selectedBed?.id}`}
+        isOpen={!!selectedBed}
+        title={`Room — ${selectedBed?.bedId}`}
         onClose={() => setSelectedBed(null)}
       >
         {selectedBed && (

@@ -6,14 +6,17 @@ import {
   Activity,
   FileText,
   ArrowRightLeft,
-  ClipboardList,
   AlertTriangle,
   Bell,
   Settings,
+  Stethoscope,
+  Calendar
 } from "lucide-react";
 import { NavLink } from "react-router-dom";
+import { useNurseProfile } from "../context/NurseProfileContext";
 
 const Sidebar = () => {
+  const { profile, loading } = useNurseProfile();
   const dayName = "Monday";
   const day = "03";
   const month = "Dec";
@@ -21,13 +24,12 @@ const Sidebar = () => {
 
   const menuItems = [
     { icon: Home, label: "Dashboard", path: "/nurse" },
-    { icon: UserPlus, label: "Admissions", path: "/nurse/admissions" },
-    { icon: Bed, label: "Bed & Ward Management", path: "/nurse/beds" },
+    { icon: Stethoscope, label: "Patient Services", path: "/nurse/inpatient-services" },
+    { icon: Calendar, label: "My Duty Schedule", path: "/nurse/schedule" },
+    { icon: Bed, label: "Room & Ward Management", path: "/nurse/beds" },
     { icon: Activity, label: "Vitals & Monitoring", path: "/nurse/vitals" },
     { icon: FileText, label: "Daily Nursing Notes", path: "/nurse/daily-notes" },
-    { icon: ArrowRightLeft, label: "Patient Transfer", path: "/nurse/patient-transfer" },
-    { icon: ClipboardList, label: "Inventory Requests", path: "/nurse/inventory" },
-    { icon: AlertTriangle, label: "Emergency Beds", path: "/nurse/emergency-beds" },
+    { icon: AlertTriangle, label: "Emergency Rooms", path: "/nurse/emergency-beds" },
     { icon: Bell, label: "Notifications", path: "/nurse/notifications" },
     { icon: Settings, label: "Settings", path: "/nurse/settings" },
   ];
@@ -37,15 +39,23 @@ const Sidebar = () => {
       {/* Profile Section */}
       <div className="p-6">
         <div className="flex flex-col items-center">
-          <div className="w-30 h-30 rounded-full overflow-hidden mb-3">
-            <img
-              src="https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=200&h=200&fit=crop"
-              alt="Profile"
-              className="w-full h-full object-cover"
-            />
+          <div className="w-30 h-30 rounded-full overflow-hidden mb-3 bg-gray-200">
+            {profile.imageUrl ? (
+              <img
+                src={profile.imageUrl}
+                alt="Profile"
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-gray-500 font-bold text-xl uppercase">
+                {profile.name?.charAt(0) || "N"}
+              </div>
+            )}
           </div>
 
-          <h3 className="text-base font-semibold text-gray-900">Nirukshith Premkumar</h3>
+          <h3 className="text-base font-semibold text-gray-900">
+            {loading ? "Loading..." : profile.name}
+          </h3>
         </div>
 
         <div className="mt-4 pt-4 pb-4 border-t border-b border-[#333333] text-left">

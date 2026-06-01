@@ -12,12 +12,11 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
-@CrossOrigin(origins = "http://localhost:5173") // your Vite dev port
 @RequiredArgsConstructor
 public class AuthController {
 
     private final AuthService authService;
-
+    //Catch the incoming JSON and maps it to LoginRequest DTO
     @PostMapping("/login")
     public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
         try {

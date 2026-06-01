@@ -6,6 +6,11 @@ import LabTests from "./pages/LabTests";
 import SampleCollection from "./pages/SampleCollection";
 import TestProcessing from "./pages/TestProcessing";
 import UploadReport from "./pages/UploadReport";
+import TestDetails from "./pages/TestDetails";
+import LabSettings from "./pages/LabSettings";
+import LabAvailability from "./pages/LabAvailability";
+import LabInventory from "./pages/LabInventory";
+import LabReports from "./pages/LabReports";
 
 // Small local auth guard for the lab feature routes (frontend-only)
 function RequireAuth({ children }) {
@@ -66,15 +71,61 @@ export default function LabRoutes() {
 				}
 			/>
 
-			{/* placeholder inventory route (keeps parity with Sidebar) */}
+			<Route
+				path="/lab/upload/:itemId"
+				element={
+					<RequireAuth>
+						<UploadReport />
+					</RequireAuth>
+				}
+			/>
+
 			<Route
 				path="/lab/inventory"
 				element={
 					<RequireAuth>
-						<div className="p-6">Inventory page coming soon</div>
+						<LabInventory />
+					</RequireAuth>
+				}
+			/>
+
+
+			<Route
+				path="/lab/requests/:id"
+				element={
+					<RequireAuth>
+						<TestDetails />
+					</RequireAuth>
+				}
+			/>
+
+			<Route
+				path="/lab/settings"
+				element={
+					<RequireAuth>
+						<LabSettings />
+					</RequireAuth>
+				}
+			/>
+
+			<Route
+				path="/lab/availability"
+				element={
+					<RequireAuth>
+						<LabAvailability />
+					</RequireAuth>
+				}
+			/>
+
+			<Route
+				path="/lab/reports-archive"
+				element={
+					<RequireAuth>
+						<LabReports />
 					</RequireAuth>
 				}
 			/>
 		</>
 	);
 }
+

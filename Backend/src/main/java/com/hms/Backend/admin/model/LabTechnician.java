@@ -36,11 +36,11 @@ public class LabTechnician {
   @Column(nullable = false)
   private String assignedLab;
 
-  @Column(name = "profile_pic")
+  @Column(name = "profile_pic", columnDefinition = "TEXT")
   private String profilePic;
 
-  @Column(name = "license_pic")
-  private String licensePic;
+  @Column(name = "nic_image", columnDefinition = "TEXT")
+  private String nicImage;
 
   @Column(nullable = false)
   private String status = "Available";

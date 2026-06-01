@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { Download, Search, X } from "lucide-react";
+import { Download, Search } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { getAllReports } from "../../../services/adminService";
 
 const AdminReportsList = () => {
@@ -7,11 +8,12 @@ const AdminReportsList = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [typeFilter, setTypeFilter] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
-  const [viewingReport, setViewingReport] = useState(null);
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [usingApi, setUsingApi] = useState(false);
   const itemsPerPage = 7;
 
+  // WHY: Fetches the list of all system-generated reports from the Backend service.
   const fetchReports = async () => {
     try {
       const response = await getAllReports();
@@ -28,7 +30,7 @@ const AdminReportsList = () => {
 
   useEffect(() => { fetchReports(); }, []);
 
-  // Filter by search + type
+  // WHY: Implements real-time filtering based on the search box and the Report Type dropdown (Financial/Operational).
   const filteredReports = reports.filter((report) => {
     const matchesSearch =
       searchTerm === "" ||
@@ -111,7 +113,7 @@ const AdminReportsList = () => {
                   <td className="px-6 py-4 text-[14px] text-gray-800 font-medium">{report.reportName}</td>
                   <td className="px-6 py-4">
                     <span className={`inline-block px-3 py-1 rounded-full text-[12px] font-medium text-white
-                      ${report.reportType === "Financial" ? "bg-green-500" : 
+                      ${report.reportType === "Financial" ? "bg-green-500" :
                         report.reportType === "Operational" ? "bg-blue-500" : "bg-purple-500"}`}>
                       {report.reportType}
                     </span>
@@ -120,9 +122,9 @@ const AdminReportsList = () => {
                   <td className="px-6 py-4 text-[14px] text-gray-600">{report.generatedBy}</td>
                   <td className="px-6 py-4 text-center">
                     <button
-                      onClick={() => setViewingReport(report)}
+                      onClick={() => navigate(`/admin/reports/${report.id}`)}
                       className="text-[#4FC3F7] hover:text-[#39B0E6] transition-colors inline-flex p-2 rounded-lg hover:bg-[#e0f7fa]"
-                      title="Download Report"
+                      title="View Report Details"
                     >
                       <Download size={18} />
                     </button>
@@ -159,31 +161,6 @@ const AdminReportsList = () => {
         )}
       </div>
 
-      {/* Download Modal */}
-      {viewingReport && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl w-full max-w-sm p-6 shadow-2xl">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-[18px] font-semibold text-gray-900">Download Report</h3>
-              <button onClick={() => setViewingReport(null)} className="text-gray-400 hover:text-gray-600 transition-colors">
-                <X size={20} />
-              </button>
-            </div>
-            
-            <p className="text-[14px] text-gray-600 mb-6 text-center mt-4">
-              Downloading <strong>{viewingReport.reportName}</strong>...<br/>
-              (Simulated automation action)
-            </p>
-
-            <button
-              onClick={() => setViewingReport(null)}
-              className="w-full px-4 py-2 bg-[#4FC3F7] text-white rounded-[10px] text-[14px] font-medium hover:bg-[#39B0E6] transition-colors"
-            >
-              Done
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

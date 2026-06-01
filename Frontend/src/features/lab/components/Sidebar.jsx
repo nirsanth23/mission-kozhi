@@ -1,93 +1,166 @@
-import React from "react";
-import { NavLink } from "react-router-dom";
-import { Home, ClipboardList, Droplet, TestTube, FileText, Package } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { NavLink, useNavigate } from "react-router-dom";
+import { 
+  Home, 
+  ClipboardPlus, 
+  Droplet, 
+  TestTube, 
+  FileText, 
+  FileStack, 
+  Microscope, 
+  Package, 
+  Settings, 
+  HelpCircle,
+  LogOut,
+  ChevronDown
+} from "lucide-react";
+import { getLabProfile } from "../services/labService";
 
 const Sidebar = () => {
-  const currentDate = new Date(2025, 11, 3); // December 3, 2025
-  const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const dayName = dayNames[currentDate.getDay()];
-  const day = currentDate.getDate().toString().padStart(2, "0");
-  const month = monthNames[currentDate.getMonth()];
-  const year = currentDate.getFullYear();
+  const navigate = useNavigate();
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [profile, setProfile] = useState({
+    name: "Loading...",
+    profilePic: null
+  });
 
-  // ✅ UPDATED: all lab routes are under /lab/...
+  const fetchProfile = async () => {
+    try {
+      const data = await getLabProfile();
+      setProfile(data);
+    } catch (error) {
+      console.error("Error fetching profile for sidebar:", error);
+    }
+  };
+
+  useEffect(() => {
+    fetchProfile();
+    window.addEventListener('labProfileUpdated', fetchProfile);
+    return () => window.removeEventListener('labProfileUpdated', fetchProfile);
+  }, []);
+
   const menuItems = [
     { icon: Home, label: "Dashboard", path: "/lab/dashboard" },
-    { icon: ClipboardList, label: "Test Orders", path: "/lab/tests" },
+    { icon: ClipboardPlus, label: "Test Orders", path: "/lab/tests" },
     { icon: Droplet, label: "Sample Collection", path: "/lab/sample-collection" },
     { icon: TestTube, label: "Test Processing", path: "/lab/test-processing" },
     { icon: FileText, label: "Report Entry", path: "/lab/upload" },
-
-    // Option 1: keep it but you MUST add a route in App.jsx
+    { icon: FileStack, label: "Reports Archive", path: "/lab/reports-archive" },
+    { icon: Microscope, label: "Lab Services", path: "/lab/availability" },
     { icon: Package, label: "Inventory", path: "/lab/inventory" },
   ];
 
+  const handleLogout = () => {
+    localStorage.removeItem("hms_session");
+    sessionStorage.removeItem("hms_session");
+    navigate("/login");
+  };
+
   return (
-    <aside className="relative min-h-screen w-72 bg-[#F9F9F9] shadow-xl">
-      {/* Profile Section */}
-      <div className="p-6">
-        <div className="flex flex-col items-center">
-          <div className="mb-3 h-30 w-30 overflow-hidden rounded-full">
-            <img
-              src="https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop"
-              alt="Nirukshith Premkumar"
-              className="h-full w-full object-cover"
-            />
-          </div>
-
-          <h3 className="text-base font-semibold text-gray-900">Nirukshith Premkumar</h3>
-          <p className="text-sm text-gray-600">Pathology Lab</p>
+    <aside className="h-full w-64 bg-[#061E8A] flex flex-col pt-8 pb-6 no-print overflow-hidden shadow-2xl font-['Poppins',sans-serif]">
+      {/* Menu Section */}
+      <nav className="flex-1">
+        <div className="px-10 mb-4">
+          <span className="text-[11px] font-bold uppercase tracking-widest text-white/40">Main Menu</span>
         </div>
-
-        <div className="mt-4 border-y border-[#333333] pb-4 pt-4 text-left">
-          <p className="text-sm text-gray-600">{dayName}</p>
-          <p className="text-2xl font-bold text-gray-900">
-            {day} {month}
-          </p>
-          <p className="text-sm text-gray-600">{year}</p>
-        </div>
-      </div>
-
-      {/* Menu */}
-      <nav>
-        <ul className="space-y-0">
+        <ul className="space-y-0.5">
           {menuItems.map((item) => {
             const Icon = item.icon;
-
             return (
-              <li key={item.label}>
+              <li key={item.label} className="pl-4">
                 <NavLink
                   to={item.path}
                   className={({ isActive }) =>
-                    `
-                    relative flex cursor-pointer items-center gap-4 rounded-xl px-4 py-2.5 transition-all
-                    ${isActive ? "text-primary font-medium" : "text-gray-900"}
-                    hover:text-primary
-                  `
+                    `flex items-center gap-4 py-2.5 px-6 transition-all duration-300
+                    ${isActive 
+                      ? "bg-white text-[#061E8A] rounded-l-[12px] font-bold shadow-lg" 
+                      : "text-white/80 hover:text-white hover:bg-white/10 rounded-l-[12px]"}`
                   }
                 >
-                  {({ isActive }) => (
-                    <>
-                      {isActive && <span className="absolute left-0 h-8 w-1 rounded-r bg-[#2aa7ff]" />}
-
-                      <Icon className={isActive ? "text-[#2aa7ff]" : "text-gray-700"} size={20} />
-
-                      <span
-                        className={
-                          isActive ? "font-semibold text-[#2aa7ff]" : "font-medium text-gray-900"
-                        }
-                      >
-                        {item.label}
-                      </span>
-                    </>
-                  )}
+                  <Icon size={20} />
+                  <span className="text-[14px]">{item.label}</span>
                 </NavLink>
               </li>
             );
           })}
         </ul>
       </nav>
+
+      {/* Bottom Profile Section */}
+      <div className="mt-auto px-4 relative">
+        {/* Dropdown Menu */}
+        {isDropdownOpen && (
+          <div className="absolute bottom-16 left-4 right-4 bg-[#04135e] border border-white/10 rounded-2xl p-2 shadow-2xl z-50 mb-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
+            <button
+              onClick={() => {
+                setIsDropdownOpen(false);
+                navigate("/lab/settings");
+              }}
+              className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-white/80 hover:text-white hover:bg-white/5 rounded-xl transition-all"
+            >
+              <Settings size={18} />
+              <span>Settings</span>
+            </button>
+            <button
+              onClick={() => {
+                setIsDropdownOpen(false);
+                navigate("/lab/support");
+              }}
+              className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-white/80 hover:text-white hover:bg-white/5 rounded-xl transition-all"
+            >
+              <HelpCircle size={18} />
+              <span>Support</span>
+            </button>
+            <div className="h-[1px] bg-white/10 my-1.5 mx-2" />
+            <button
+              onClick={() => {
+                setIsDropdownOpen(false);
+                handleLogout();
+              }}
+              className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-xl transition-all"
+            >
+              <LogOut size={18} />
+              <span>Logout</span>
+            </button>
+          </div>
+        )}
+
+        {/* Profile Card */}
+        <div 
+          onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+          className={`flex items-center justify-between p-3 rounded-2xl cursor-pointer transition-all duration-300 select-none group border
+            ${isDropdownOpen 
+              ? "bg-black/35 border-white/10 shadow-inner" 
+              : "bg-black/20 hover:bg-black/30 border-white/5 shadow-md"
+            }`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            {/* Avatar with emerald ring */}
+            <div className="h-10 w-10 rounded-full p-[2px] bg-emerald-400 flex-shrink-0 flex items-center justify-center overflow-hidden">
+              <img
+                src={profile.profilePic || "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop"}
+                alt="Profile"
+                className="h-full w-full object-cover rounded-full"
+              />
+            </div>
+            {/* Text details */}
+            <div className="flex flex-col min-w-0 leading-tight">
+              <span className="text-sm font-bold text-white tracking-tight truncate">
+                {profile.name}
+              </span>
+              <span className="text-[10px] font-semibold text-white/50 uppercase tracking-widest mt-0.5 truncate">
+                Lab Tech
+              </span>
+            </div>
+          </div>
+          {/* Chevron */}
+          <ChevronDown 
+            size={18} 
+            className={`text-white/60 group-hover:text-white transition-transform duration-300 flex-shrink-0 ml-2
+              ${isDropdownOpen ? "rotate-180" : ""}`}
+          />
+        </div>
+      </div>
     </aside>
   );
 };

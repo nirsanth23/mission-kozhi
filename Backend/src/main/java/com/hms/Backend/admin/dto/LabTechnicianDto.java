@@ -11,9 +11,12 @@ public class LabTechnicianDto {
   private String phoneCode;
   private String phone;
   private String email;
+  private String fullName;
+  private String phoneNumber;
+  private String emailAddress;
   private String dob;
   private String assignedLab;
   private String profilePic;
-  private String licensePic;
+  private String nicImage;
   private String status = "Available";
 }

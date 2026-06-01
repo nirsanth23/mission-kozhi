@@ -1,6 +1,231 @@
-export const getLabTests = () => {
-  return [
-    { id: 1, testName: "Blood Test", patient: "John", status: "Pending" },
-    { id: 2, testName: "Urine Test", patient: "Anna", status: "Completed" }
-  ];
+import axios from "axios";
+
+const API_BASE = "/api/lab";
+
+const getAuthHeaders = () => {
+    try {
+        const sessionString = localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session');
+        const session = JSON.parse(sessionString);
+        if (session?.token) {
+            return { Authorization: `Bearer ${session.token}` };
+        }
+    } catch (e) {
+        console.error("Auth header error:", e);
+    }
+    return {};
+};
+
+// Fetch lab technician profile
+export const getLabProfile = async () => {
+    const response = await axios.get(`${API_BASE}/profile`, { headers: getAuthHeaders() });
+    return response.data;
+};
+
+// Update lab technician profile
+export const updateLabProfile = async (profileData) => {
+    const response = await axios.put(`${API_BASE}/profile`, profileData, { headers: getAuthHeaders() });
+    return response.data;
+};
+
+// Fetch lab test requests
+export const getLabRequests = async (status = null) => {
+    const response = await axios.get(`${API_BASE}/requests`, {
+        params: { status },
+        headers: getAuthHeaders()
+    });
+    return response.data;
+};
+
+// Fetch dashboard statistics
+export const getLabDashboardStats = async () => {
+    const response = await axios.get(`${API_BASE}/dashboard`, { headers: getAuthHeaders() });
+    return response.data;
+};
+
+// Fetch active tests assigned to current technician
+export const getMyActiveTests = async () => {
+    const response = await axios.get(`${API_BASE}/my-active-tests`, { headers: getAuthHeaders() });
+    return response.data;
+};
+
+// Take ownership of a test request
+export const takeTest = async (id) => {
+    const response = await axios.post(`${API_BASE}/requests/${id}/take`, null, { headers: getAuthHeaders() });
+    return response.data;
+};
+
+// Mark test sample as collected
+export const collectSample = async (id) => {
+    const response = await axios.post(`${API_BASE}/requests/${id}/collect-sample`, null, {
+        headers: getAuthHeaders()
+    });
+    return response.data;
+};
+
+// Mark test as processing or sent to machine
+export const sendToMachine = async (id) => {
+    const response = await axios.post(`${API_BASE}/requests/${id}/send-to-machine`, null, {
+        headers: getAuthHeaders()
+    });
+    return response.data;
+};
+
+// Submit lab test result data
+export const submitLabResult = async (id, resultData, file = null) => {
+    const formData = new FormData();
+
+    if (resultData) {
+        formData.append('result', new Blob([JSON.stringify(resultData)], { type: 'application/json' }));
+    }
+
+    if (file) {
+        formData.append('file', file);
+    }
+
+    const response = await axios.post(`${API_BASE}/requests/${id}/submit-result`, formData, {
+        headers: {
+            ...getAuthHeaders(),
+            'Content-Type': 'multipart/form-data'
+        }
+    });
+    return response.data;
+};
+
+// Fetch details for a specific test
+export const getTestDetails = async (id) => {
+    const response = await axios.get(`${API_BASE}/requests/${id}`, { headers: getAuthHeaders() });
+    return response.data;
+};
+
+// Fetch full lab report by request ID
+export const getLabReport = async (requestId) => {
+    const response = await axios.get(`${API_BASE}/reports/${requestId}`, { headers: getAuthHeaders() });
+    return response.data;
+};
+
+// Fetch lab availability schedule
+export const getAvailability = async () => {
+    const response = await axios.get(`${API_BASE}/availability`, { headers: getAuthHeaders() });
+    return response.data;
+};
+
+// Toggle technician availability status
+export const toggleAvailability = async (id) => {
+    const response = await axios.patch(`${API_BASE}/availability/${id}/toggle`, null, { headers: getAuthHeaders() });
+    return response.data;
+};
+
+// Get expected result template format
+export const getResultTemplate = async (itemId) => {
+    const response = await axios.get(`${API_BASE}/requests/${itemId}/result-template`, { headers: getAuthHeaders() });
+    return response.data;
+};
+
+// Get individual item report
+export const getReportByItem = async (itemId) => {
+    const response = await axios.get(`${API_BASE}/reports/item/${itemId}`, { headers: getAuthHeaders() });
+    return response.data;
+};
+
+// Fetch and manage lab inventory items
+export const getInventoryItems = () =>
+    axios.get(`${API_BASE}/inventory/items`,
+        { headers: getAuthHeaders() });
+
+export const getInventoryItem = (itemId) =>
+    axios.get(`${API_BASE}/inventory/items/${itemId}`,
+        { headers: getAuthHeaders() });
+
+export const addInventoryItem = (data) =>
+    axios.post(`${API_BASE}/inventory/items`, data,
+        { headers: getAuthHeaders() });
+
+export const addStock = (itemId, data) =>
+    axios.post(
+        `${API_BASE}/inventory/items/${itemId}/add-stock`,
+        data, { headers: getAuthHeaders() });
+
+export const logWastage = (itemId, data) =>
+    axios.post(
+        `${API_BASE}/inventory/items/${itemId}/wastage`,
+        data, { headers: getAuthHeaders() });
+
+export const adjustStock = (itemId, data) =>
+    axios.post(
+        `${API_BASE}/inventory/items/${itemId}/adjust`,
+        data, { headers: getAuthHeaders() });
+
+export const updateInventoryItem = (itemId, data) =>
+    axios.patch(
+        `${API_BASE}/inventory/items/${itemId}`, data,
+        { headers: getAuthHeaders() });
+
+// Inventory stock alerts management
+export const getInventoryAlerts = () =>
+    axios.get(`${API_BASE}/inventory/alerts`,
+        { headers: getAuthHeaders() });
+
+export const acknowledgeAlert = (alertId) =>
+    axios.post(
+        `${API_BASE}/inventory/alerts/${alertId}/acknowledge`,
+        {}, { headers: getAuthHeaders() });
+
+// Reagent configuration endpoints
+export const getReagentConfigs = () =>
+    axios.get(`${API_BASE}/inventory/reagent-configs`,
+        { headers: getAuthHeaders() });
+
+export const addReagentConfig = (data) =>
+    axios.post(`${API_BASE}/inventory/reagent-configs`,
+        data, { headers: getAuthHeaders() });
+
+export const updateReagentConfig = (configId, data) =>
+    axios.put(
+        `${API_BASE}/inventory/reagent-configs/${configId}`,
+        data, { headers: getAuthHeaders() });
+
+export const deleteReagentConfig = (configId) =>
+    axios.delete(`${API_BASE}/inventory/reagent-configs/${configId}`,
+        { headers: getAuthHeaders() });
+
+// Generate and fetch lab reports
+export const getConsumptionReport = (from, to) =>
+    axios.get(`${API_BASE}/inventory/reports/consumption`,
+        {
+            params: { fromDate: from, toDate: to },
+            headers: getAuthHeaders()
+        });
+
+export const getLowStockReport = () =>
+    axios.get(`${API_BASE}/inventory/reports/low-stock`,
+        { headers: getAuthHeaders() });
+
+export const getExpiryReport = () =>
+    axios.get(`${API_BASE}/inventory/reports/expiry`,
+        { headers: getAuthHeaders() });
+
+export const getItemHistory = (itemId) =>
+    axios.get(
+        `${API_BASE}/inventory/items/${itemId}/history`,
+        { headers: getAuthHeaders() });
+export const generateInventoryPdf = async (data) => {
+    const response = await axios.post(`${API_BASE}/inventory/generate-pdf`, data, {
+        headers: getAuthHeaders()
+    });
+    return response.data;
+};
+
+export const getMyReports = (params) =>
+    axios.get(`${API_BASE}/my-reports`, {
+        params,
+        headers: getAuthHeaders()
+    });
+
+// Download generated file blob
+export const downloadFile = async (url) => {
+    const response = await axios.get(url, {
+        headers: getAuthHeaders(),
+        responseType: 'blob'
+    });
+    return response.data;
 };

@@ -1,13 +1,42 @@
 import React, { useState } from "react";
 import { UserPlus, Upload, Calendar as CalendarIcon, X, CheckCircle2, Loader2 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+
+import Swal from 'sweetalert2';
+
 import * as adminService from "../../../services/adminService";
 
 const AddUserRole = () => {
-  const navigate = useNavigate();
-  const [role, setRole] = useState("Doctor");
-  const [profilePic, setProfilePic] = useState(null);
-  const [licensePic, setLicensePic] = useState(null);
+  const navigate = useNavigate(); // Hook for navigation
+  const [searchParams] = useSearchParams(); // Hook to read URL query parameters
+  const roleFromUrl = searchParams.get("role") || "Doctor";
+  const [role, setRole] = useState(roleFromUrl); // Currently selected user role
+  const [profilePreview, setProfilePreview] = useState(null); // Local URL for profile picture preview
+  const [licensePreview, setLicensePreview] = useState(null); // Local URL for license/NIC preview
+  const [uploading, setUploading] = useState({ profile: false, license: false, nic: false }); // Tracks file upload status
+
+
+  // Premium Hospital-Themed Alert Mixin
+  const HospitalAlert = Swal.mixin({
+    width: '320px',
+    padding: '1.5rem',
+    color: '#0f172a',
+    borderRadius: '12px',
+    confirmButtonColor: '#4fc3f7',
+    confirmButtonText: 'Continue',
+    customClass: {
+      popup: 'shadow-2xl border border-gray-100',
+      title: 'text-xl font-bold tracking-tight',
+      htmlContainer: 'text-sm text-gray-500 font-medium'
+    },
+    buttonsStyling: true,
+    showClass: {
+      popup: 'animate__animated animate__fadeIn animate__faster'
+    },
+    hideClass: {
+      popup: 'animate__animated animate__fadeOut animate__faster'
+    }
+  });
 
   // Common fields
   const [formData, setFormData] = useState({
@@ -17,22 +46,28 @@ const AddUserRole = () => {
     phoneCode: "+94",
     phone: "",
     email: "",
+    profilePic: "",
+    licensePic: "",
+    nicImage: "",
     // Doctor specific fields
     specialization: "General Medicine",
     licenseNumber: "",
     // Lab Tech specific fields
     lab: "Hematology Lab",
+    // Ward specific fields (for Nurse and Doctor)
+    ward: "General Ward",
   });
 
-  const [errors, setErrors] = useState({});
-  const [loading, setLoading] = useState(false);
-  const [otpState, setOtpState] = useState({
+  const [errors, setErrors] = useState({}); // Stores form validation errors
+  const [loading, setLoading] = useState(false); // Tracks global loading state
+  const [otpState, setOtpState] = useState({ // Tracks OTP verification workflow
     sent: false,
     verified: false,
     code: "",
     verifying: false
   });
 
+  // List of available laboratories
   const labs = [
     "Hematology Lab",
     "Biochemistry Lab",
@@ -41,21 +76,46 @@ const AddUserRole = () => {
     "Immunology Lab",
   ];
 
-  const specializations = [
-    "General Medicine",
-    "Cardiology",
-    "Neurology",
-    "Pediatrics",
-    "Orthopedics",
-    "Dermatology",
-    "Oncology",
-    "Psychiatry",
+  const [specializations, setSpecializations] = useState([]); // List of available medical specializations
+  
+  // Fetch specializations from the server on component mount
+  React.useEffect(() => {
+    const fetchMetadata = async () => {
+      try {
+        const res = await adminService.getSpecializations();
+        setSpecializations(res.data);
+        if (res.data.length > 0 && !formData.specialization) {
+          setFormData(prev => ({ ...prev, specialization: res.data[0] }));
+        }
+      } catch (err) {
+        console.error("Failed to fetch specializations", err);
+        // Fallback
+        setSpecializations([
+          "General Medicine", "Cardiology", "Neurology", "Pediatrics",
+          "Orthopedics", "Dermatology", "Oncology", "Psychiatry"
+        ]);
+      }
+    };
+    fetchMetadata();
+  }, []);
+
+  
+  // List of available hospital wards
+  const wards = [
+    "General Ward",
+    "ICU",
+    "Emergency",
+    "Pediatrics Ward",
+    "Maternity Ward",
+    "Surgical Ward",
+    "Isolation Ward",
   ];
 
+  // Handles text input changes and input formatting
   const handleInputChange = (e) => {
     const { name, value } = e.target;
 
-    // For phone number, only allow exactly 9 digits and strip non-numbers
+    //Allwoing only 9 numbers to type and wont allow text
     if (name === "phone") {
       const numbersOnly = value.replace(/\D/g, '').slice(0, 9);
       setFormData((prev) => ({ ...prev, [name]: numbersOnly }));
@@ -69,15 +129,40 @@ const AddUserRole = () => {
     }
   };
 
-  const handleFileChange = (e, type) => {
+  // Handles file selection, generates local previews, and uploads to server
+  const handleFileChange = async (e, type) => {
     const file = e.target.files[0];
-    if (file) {
-      const url = URL.createObjectURL(file);
-      if (type === "profile") setProfilePic(url);
-      if (type === "license") setLicensePic(url);
+    if (!file) return;
+
+    // 1. Show local preview immediately
+    const previewUrl = URL.createObjectURL(file);
+    if (type === "profile") setProfilePreview(previewUrl);
+    else setLicensePreview(previewUrl);
+
+    // 2. Upload to server
+    setUploading(prev => ({ ...prev, [type]: true }));
+    try {
+      const result = await adminService.uploadFile(file, type);
+      setFormData(prev => ({
+        ...prev,
+        [type === "profile" ? "profilePic" : "nicImage"]: result.url
+      }));
+    } catch (err) {
+      console.error("Upload failed", err);
+
+      HospitalAlert.fire({
+        icon: 'error',
+        title: 'Upload Error',
+        text: 'File size too large or invalid format',
+        confirmButtonText: 'Try Again'
+      });
+
+    } finally {
+      setUploading(prev => ({ ...prev, [type]: false }));
     }
   };
 
+  // Validates form fields
   const validateForm = () => {
     const newErrors = {};
 
@@ -103,6 +188,7 @@ const AddUserRole = () => {
     return Object.keys(newErrors).length === 0;
   };
 
+  // Initiates OTP sending process to the user's email
   const handleSendOtp = async () => {
     // 1. Email Validation just for the OTP send step
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -115,22 +201,41 @@ const AddUserRole = () => {
     try {
       await adminService.sendOtp(formData.email);
       setOtpState(prev => ({ ...prev, sent: true }));
-      alert(`OTP sent to ${formData.email}. Please check your inbox.`);
+
+      HospitalAlert.fire({
+        icon: 'success',
+        title: 'OTP Sent',
+        text: 'Check your email for code',
+        timer: 3000,
+        showConfirmButton: false
+      });
+
     } catch (err) {
       console.error("Failed to send OTP", err);
       if (err.response?.data?.error) {
         setErrors((prev) => ({ ...prev, email: err.response.data.error }));
       } else {
-        alert("Failed to send OTP. Make sure your application.properties has the right Gmail app password.");
+
+        HospitalAlert.fire({
+          icon: 'error',
+          title: 'System Error',
+          text: 'Failed to connect to mail server'
+        });
+
       }
     } finally {
       setLoading(false);
     }
   };
 
+  // Verifies the entered OTP code against the server
   const handleVerifyOtp = async () => {
     if (!otpState.code || otpState.code.length !== 6) {
-      alert("Please enter the 6-digit OTP code");
+      HospitalAlert.fire({
+        icon: 'warning',
+        title: 'Incomplete',
+        text: 'Please enter the full 6-digit code'
+      });
       return;
     }
 
@@ -142,28 +247,41 @@ const AddUserRole = () => {
       }
     } catch (err) {
       console.error("OTP verification failed", err);
-      alert("Invalid OTP code. Please try again.");
+      HospitalAlert.fire({
+        icon: 'error',
+        title: 'Invalid Code',
+        text: 'Verification failed'
+      });
     } finally {
       setOtpState(prev => ({ ...prev, verifying: false }));
     }
   };
 
+  // Handles the final form submission to register the new user
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (!validateForm()) return;
     if (!otpState.verified) {
-      alert("Please verify your email address using the OTP before registering.");
+      HospitalAlert.fire({
+        icon: 'info',
+        title: 'Verification',
+        text: 'Verify your email to continue'
+      });
       return;
     }
 
     setLoading(true);
     try {
       const payload = { role, ...formData };
-
       const response = await adminService.registerUser(payload);
 
-      alert(`${response.message}\nUser ID: ${response.generatedId}`);
+      HospitalAlert.fire({
+        icon: 'success',
+        title: 'Staff Registered',
+        html: `<div class="mt-2"><p class="font-bold text-gray-900">${response.message}</p><p class="mt-4 text-[13px] bg-gray-50 p-3 rounded-xl border border-gray-100 font-mono text-[#4fc3f7]">ID: ${response.generatedId}</p></div>`,
+        confirmButtonText: 'Done'
+      });
 
       // After success, navigate to the respective management page
       if (role === "Doctor") navigate("/admin/management/doctors");
@@ -174,9 +292,17 @@ const AddUserRole = () => {
     } catch (err) {
       console.error("Failed to register user", err);
       if (err.response?.data?.error) {
-        alert(`Registration Failed: ${err.response.data.error}`);
+        HospitalAlert.fire({
+          icon: 'error',
+          title: 'Registration Failed',
+          text: err.response.data.error
+        });
       } else {
-        alert("Failed to register user. Please try again.");
+        HospitalAlert.fire({
+          icon: 'error',
+          title: 'Error',
+          text: 'Unknown error occurred'
+        });
       }
     } finally {
       setLoading(false);
@@ -223,29 +349,46 @@ const AddUserRole = () => {
             <div>
               <label className="block text-[14px] font-semibold text-gray-900 mb-2">Profile Picture</label>
               <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-[12px] hover:border-[#4FC3F7] transition-colors relative group">
-                {profilePic ? (
+                {profilePreview ? (
                   <div className="relative w-full aspect-square rounded-lg overflow-hidden">
-                    <img src={profilePic} alt="Profile" className="w-full h-full object-cover" />
+                    {uploading.profile && (
+                      <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-10">
+                        <Loader2 className="animate-spin text-white" size={24} />
+                      </div>
+                    )}
+                    <img src={profilePreview} alt="Profile" className="w-full h-full object-cover" />
                     <button
                       type="button"
-                      onClick={() => setProfilePic(null)}
-                      className="absolute top-2 right-2 p-1.5 bg-red-500 text-white rounded-full hover:bg-red-600 shadow-sm"
+                      onClick={() => {
+                        setProfilePreview(null);
+                        setFormData(prev => ({ ...prev, profilePic: "" }));
+                      }}
+                      className="absolute top-2 right-2 p-1.5 bg-red-500 text-white rounded-full hover:bg-red-600 shadow-sm z-20"
                     >
                       <X size={14} />
                     </button>
                   </div>
                 ) : (
                   <div className="space-y-2 text-center">
-                    <div className="mx-auto h-12 w-12 text-gray-400 flex items-center justify-center bg-gray-50 rounded-full">
-                      <UserPlus size={24} />
-                    </div>
-                    <div className="flex text-[13px] text-gray-600 justify-center">
-                      <label htmlFor="profile-upload" className="relative cursor-pointer bg-white rounded-md font-medium text-[#4FC3F7] hover:text-[#39B0E6] focus-within:outline-none">
-                        <span>Upload a file</span>
-                        <input id="profile-upload" name="profile-upload" type="file" accept="image/*" className="sr-only" onChange={(e) => handleFileChange(e, "profile")} />
-                      </label>
-                    </div>
-                    <p className="text-[11px] text-gray-500">PNG, JPG up to 5MB</p>
+                    {uploading.profile ? (
+                      <div className="py-4">
+                        <Loader2 className="animate-spin text-[#4FC3F7] mx-auto mb-2" size={24} />
+                        <p className="text-[12px] text-gray-500">Uploading...</p>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="mx-auto h-12 w-12 text-gray-400 flex items-center justify-center bg-gray-50 rounded-full">
+                          <UserPlus size={24} />
+                        </div>
+                        <div className="flex text-[13px] text-gray-600 justify-center">
+                          <label htmlFor="profile-upload" className="relative cursor-pointer bg-white rounded-md font-medium text-[#4FC3F7] hover:text-[#39B0E6] focus-within:outline-none">
+                            <span>Upload a file</span>
+                            <input id="profile-upload" name="profile-upload" type="file" accept="image/*" className="sr-only" onChange={(e) => handleFileChange(e, "profile")} />
+                          </label>
+                        </div>
+                        <p className="text-[11px] text-gray-500">PNG, JPG up to 10MB</p>
+                      </>
+                    )}
                   </div>
                 )}
               </div>
@@ -255,32 +398,49 @@ const AddUserRole = () => {
             {["Doctor", "Nurse", "Pharmacist", "Lab Technician", "Receptionist"].includes(role) && (
               <div>
                 <label className="block text-[14px] font-semibold text-gray-900 mb-2">
-                  {role === "Nurse" ? "Nurse NIC Image" : role === "Receptionist" ? "NIC Image" : `${role} License/Certificate ID`}
+                  {role === "Nurse" || role === "Receptionist" ? "NIC Image" : `${role} License or NIC Image`}
                 </label>
                 <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-[12px] hover:border-[#4FC3F7] transition-colors relative">
-                  {licensePic ? (
+                  {licensePreview ? (
                     <div className="relative w-full h-32 rounded-lg overflow-hidden bg-gray-50 flex items-center justify-center">
-                      <img src={licensePic} alt="License" className="max-h-full max-w-full object-contain" />
+                      {(uploading.license || uploading.nic) && (
+                        <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-10">
+                          <Loader2 className="animate-spin text-white" size={24} />
+                        </div>
+                      )}
+                      <img src={licensePreview} alt="License" className="max-h-full max-w-full object-contain" />
                       <button
                         type="button"
-                        onClick={() => setLicensePic(null)}
-                        className="absolute top-2 right-2 p-1.5 bg-red-500 text-white rounded-full hover:bg-red-600 shadow-sm"
+                        onClick={() => {
+                          setLicensePreview(null);
+                          setFormData(prev => ({ ...prev, nicImage: "" }));
+                        }}
+                        className="absolute top-2 right-2 p-1.5 bg-red-500 text-white rounded-full hover:bg-red-600 shadow-sm z-20"
                       >
                         <X size={14} />
                       </button>
                     </div>
                   ) : (
                     <div className="space-y-2 text-center">
-                      <div className="mx-auto h-12 w-12 text-gray-400 flex items-center justify-center bg-gray-50 rounded-full">
-                        <Upload size={20} />
-                      </div>
-                      <div className="flex text-[13px] text-gray-600 justify-center">
-                        <label htmlFor="license-upload" className="relative cursor-pointer bg-white rounded-md font-medium text-[#4FC3F7] hover:text-[#39B0E6] focus-within:outline-none">
-                          <span>Upload document</span>
-                          <input id="license-upload" name="license-upload" type="file" accept="image/*,.pdf" className="sr-only" onChange={(e) => handleFileChange(e, "license")} />
-                        </label>
-                      </div>
-                      <p className="text-[11px] text-gray-500">Image or PDF</p>
+                      {(uploading.license || uploading.nic) ? (
+                        <div className="py-4">
+                          <Loader2 className="animate-spin text-[#4FC3F7] mx-auto mb-2" size={24} />
+                          <p className="text-[12px] text-gray-500">Uploading...</p>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="mx-auto h-12 w-12 text-gray-400 flex items-center justify-center bg-gray-50 rounded-full">
+                            <Upload size={20} />
+                          </div>
+                          <div className="flex text-[13px] text-gray-600 justify-center">
+                            <label htmlFor="license-upload" className="relative cursor-pointer bg-white rounded-md font-medium text-[#4FC3F7] hover:text-[#39B0E6] focus-within:outline-none">
+                              <span>Upload document</span>
+                              <input id="license-upload" name="license-upload" type="file" accept="image/*,.pdf" className="sr-only" onChange={(e) => handleFileChange(e, (role === "Nurse" || role === "Receptionist") ? "nic" : "license")} />
+                            </label>
+                          </div>
+                          <p className="text-[11px] text-gray-500">Image or PDF</p>
+                        </>
+                      )}
                     </div>
                   )}
                 </div>
@@ -322,7 +482,7 @@ const AddUserRole = () => {
               </div>
 
               <div>
-                <label className="block text-[13px] font-medium text-gray-700 mb-1">Date of Birth *</label>
+                <label className="block text-[10px] font-medium text-gray-700 mb-1">Date of Birth *</label>
                 <div className="relative">
                   <input
                     type="date"
@@ -330,9 +490,8 @@ const AddUserRole = () => {
                     value={formData.dob}
                     onChange={handleInputChange}
                     required
-                    className="w-full pl-4 pr-10 py-2.5 border border-gray-300 rounded-[10px] text-[14px] focus:outline-none focus:ring-2 focus:ring-[#4FC3F7]"
+                    className="w-full pl-5 pr-10 py-2.5 border border-gray-300 rounded-[10px] text-[14px] focus:outline-none focus:ring-2 focus:ring-[#4FC3F7]"
                   />
-                  <CalendarIcon size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                 </div>
               </div>
 
@@ -343,7 +502,7 @@ const AddUserRole = () => {
                     name="phoneCode"
                     value={formData.phoneCode}
                     onChange={handleInputChange}
-                    className="w-[90px] px-2 py-2.5 border border-gray-300 rounded-[10px] text-[14px] bg-white focus:outline-none focus:ring-2 focus:ring-[#4FC3F7]"
+                    className="w-[60px] px-2 py-2.5 border border-gray-300 rounded-[10px] text-[14px] bg-white focus:outline-none focus:ring-2 focus:ring-[#4FC3F7]"
                   >
                     <option value="+94">+94</option>
                     <option value="+1">+1</option>
@@ -357,7 +516,7 @@ const AddUserRole = () => {
                     onChange={handleInputChange}
                     required
                     placeholder="771234567"
-                    className={`flex-1 px-4 py-2.5 border rounded-[10px] text-[14px] focus:outline-none focus:ring-2 ${errors.phone ? "border-red-500 focus:ring-red-200" : "border-gray-300 focus:ring-[#4FC3F7]"
+                    className={` w-full flex-1 px-4 py-2.5 border rounded-[10px] text-[14px] focus:outline-none focus:ring-2 ${errors.phone ? "border-red-500 focus:ring-red-200" : "border-gray-300 focus:ring-[#4FC3F7]"
                       }`}
                   />
                 </div>
@@ -462,6 +621,51 @@ const AddUserRole = () => {
                       className="w-full px-4 py-2.5 border border-gray-300 rounded-[10px] text-[14px] focus:outline-none focus:ring-2 focus:ring-[#4FC3F7]"
                     />
                   </div>
+
+                  <div>
+                    <label className="block text-[13px] font-medium text-gray-700 mb-1">Assigned Ward *</label>
+                    <div className="relative">
+                      <select
+                        name="ward"
+                        value={formData.ward}
+                        onChange={handleInputChange}
+                        className="w-full px-4 py-2.5 border border-gray-300 rounded-[10px] text-[14px] appearance-none focus:outline-none focus:ring-2 focus:ring-[#4FC3F7] bg-white"
+                      >
+                        {wards.map(w => (
+                          <option key={w} value={w}>{w}</option>
+                        ))}
+                      </select>
+                      <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-gray-500">
+                        <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" /></svg>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {role === "Nurse" && (
+              <>
+                <h2 className="text-[16px] font-semibold text-gray-900 border-b border-gray-100 pb-2 mt-8 pt-4">Professional Details</h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <div>
+                    <label className="block text-[13px] font-medium text-gray-700 mb-1">Assigned Ward *</label>
+                    <div className="relative">
+                      <select
+                        name="ward"
+                        value={formData.ward}
+                        onChange={handleInputChange}
+                        className="w-full px-4 py-2.5 border border-gray-300 rounded-[10px] text-[14px] appearance-none focus:outline-none focus:ring-2 focus:ring-[#4FC3F7] bg-white"
+                      >
+                        {wards.map(w => (
+                          <option key={w} value={w}>{w}</option>
+                        ))}
+                      </select>
+                      <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-gray-500">
+                        <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" /></svg>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </>
             )}
@@ -522,9 +726,10 @@ const AddUserRole = () => {
               </button>
               <button
                 type="submit"
-                className="px-8 py-2.5 bg-[#4FC3F7] text-white rounded-[10px] text-[14px] font-medium shadow-sm hover:bg-[#39B0E6] hover:shadow-md transition-all active:scale-[0.98]"
+                disabled={loading || uploading.profile || uploading.license || uploading.nic}
+                className="px-8 py-2.5 bg-[#4FC3F7] text-white rounded-[10px] text-[14px] font-medium shadow-sm hover:bg-[#39B0E6] hover:shadow-md transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Register {role}
+                {loading ? <Loader2 size={16} className="animate-spin" /> : `Register ${role}`}
               </button>
             </div>
 

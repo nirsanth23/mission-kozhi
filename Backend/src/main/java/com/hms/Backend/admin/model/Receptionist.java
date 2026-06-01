@@ -1,10 +1,15 @@
 package com.hms.Backend.admin.model;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 import lombok.Data;
 
 @Entity
-@Table(name = "receptionists")
+@Table(name = "receptionists", schema = "public")
 @Data
 public class Receptionist {
 
@@ -33,10 +38,10 @@ public class Receptionist {
   @Column(nullable = false, unique = true)
   private String email;
 
-  @Column(name = "profile_pic")
+  @Column(name = "profile_pic", length = 500)
   private String profilePic;
 
-  @Column(name = "nic_image")
+  @Column(name = "nic_image", length = 500)
   private String nicImage;
 
   @Column(nullable = false)

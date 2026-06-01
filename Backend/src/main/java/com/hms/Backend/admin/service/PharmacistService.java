@@ -15,6 +15,7 @@ public class PharmacistService {
 
   private final PharmacistRepository pharmacistRepository;
 
+  // Get all pharmacists or search by name/id
   public List<PharmacistDto> getAllPharmacists(String search) {
     List<Pharmacist> pharmacists = pharmacistRepository.findAll();
 
@@ -29,6 +30,7 @@ public class PharmacistService {
     return pharmacists.stream().map(this::toDto).collect(Collectors.toList());
   }
 
+  // Map Pharmacist entity to DTO
   private PharmacistDto toDto(Pharmacist pharmacist) {
     PharmacistDto dto = new PharmacistDto();
     dto.setId(pharmacist.getId());
@@ -41,7 +43,7 @@ public class PharmacistService {
     dto.setDob(pharmacist.getDob());
     dto.setLicenseNumber(pharmacist.getLicenseNumber());
     dto.setProfilePic(pharmacist.getProfilePic());
-    dto.setLicensePic(pharmacist.getLicensePic());
+    dto.setNicImage(pharmacist.getNicImage());
     dto.setStatus(pharmacist.getStatus());
     return dto;
   }

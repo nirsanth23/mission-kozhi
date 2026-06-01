@@ -1,0 +1,47 @@
+/* Additional App-specific styles */
+
+.app-container {
+  min-height: 100vh;
+  background-color: #f9fafb;
+}
+
+/* Smooth transitions for interactive elements */
+button,
+.calendar-day {
+  transition-property: background-color, border-color, color, fill, stroke, transform;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 150ms;
+}
+
+/* Custom scrollbar for tables */
+.table-container::-webkit-scrollbar {
+  height: 6px;
+}
+
+.table-container::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 10px;
+}
+
+.table-container::-webkit-scrollbar-thumb {
+  background: #888;
+  border-radius: 10px;
+}
+
+.table-container::-webkit-scrollbar-thumb:hover {
+  background: #555;
+}
+
+/* Calendar hover effects */
+.calendar-day:hover {
+  transform: scale(1.05);
+}
+
+/* Button hover effects */
+button {
+  cursor: pointer;
+}
+
+button:active {
+  transform: scale(0.98);
+}

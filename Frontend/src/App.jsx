@@ -1,34 +1,35 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-
+import { Routes, Route, Navigate } from "react-router-dom";
 import Login from "./features/auth/pages/Login";
 
 // Feature routes
 import LabRoutes from "./features/lab/routes";
 import AdminRoutes from "./features/admin/routes";
 import NurseRoutes from "./features/nurse/routes";
+import DoctorRoutes from "./features/doctor/routes.jsx";
+import ReceptionistLayout from "./features/receiptionist/routes.jsx";
+import PharmacistRoutes from "./features/pharmacist/Routes.jsx";
 
 function App() {
-  return (
-    <BrowserRouter>
-      <Routes>
+    return (
+        <Routes>
+            {/* Default */}
+            <Route path="/" element={<Navigate to="/login" replace />} />
 
-        {/* Default */}
-        <Route path="/" element={<Navigate to="/login" replace />} />
+            {/* Login */}
+            <Route path="/login" element={<Login />} />
 
-        {/* Login */}
-        <Route path="/login" element={<Login />} />
-        {/* LAB ROUTES (moved to feature file) */}
-        {LabRoutes()}
-        {AdminRoutes()}
-        {NurseRoutes()}
+            {/* Feature Routes */}
+            {LabRoutes()}
+            {AdminRoutes()}
+            {NurseRoutes()}
+            {DoctorRoutes()}
+            <Route path="/receptionist/*" element={<ReceptionistLayout />} />
+            {PharmacistRoutes()}
 
-
-        {/* Fallback */}
-        <Route path="*" element={<Navigate to="/login" replace />} />
-
-      </Routes>
-    </BrowserRouter>
-  );
+            {/* Fallback */}
+            <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+    );
 }
 
 export default App;
