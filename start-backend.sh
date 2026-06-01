@@ -3,7 +3,9 @@
 
 # Load environment variables from .env
 if [ -f .env ]; then
-    export $(grep -v '^#' .env | xargs)
+    set -a
+    source .env
+    set +a
     echo "✅ Environment variables loaded from .env"
 else
     echo "❌ Error: .env file not found in root directory"

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import PatientNavbar from "../components/Navbar";
 import PatientSidebar from "../components/Sidebar";
+import LabResultsView from "../components/LabResultsView";
 import { getSession } from "../../auth/services/authService";
 
 export default function PatientDashboard() {
@@ -105,12 +106,14 @@ export default function PatientDashboard() {
         {/* Content Panel Area */}
         <main className="flex-1 bg-[#f4f7fc] p-6 overflow-y-auto h-[calc(100vh-64px)] flex flex-col gap-6">
           
-          {/* Breadcrumbs / Page Title */}
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">
-              Dashboard
-            </span>
-          </div>
+          {activeSidebarItem === "Dashboard" && (
+            <>
+              {/* Breadcrumbs / Page Title */}
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">
+                  Dashboard
+                </span>
+              </div>
 
           {/* Top Banner Row: Welcome message + Right Stats Grid */}
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-stretch">
@@ -409,6 +412,12 @@ export default function PatientDashboard() {
               </button>
             </div>
           </div>
+            </>
+          )}
+
+          {activeSidebarItem === "Lab Results" && (
+            <LabResultsView patient={patient} />
+          )}
 
         </main>
       </div>
