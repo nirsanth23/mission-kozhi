@@ -40,6 +40,7 @@ public class SecurityConfig {
                         ).permitAll()
                         .requestMatchers(
                             "/api/auth/**",
+                            "/api/patient-portal/**",
                             "/api/lab/reports/file/**", "/api/lab/inventory/reports/file/**",
                             "/uploads/**"
                         ).permitAll()

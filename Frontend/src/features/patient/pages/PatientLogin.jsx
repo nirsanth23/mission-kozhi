@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { 
   User, 
   Lock, 
@@ -14,16 +14,17 @@ import {
   Quote,
   Star,
   AlertCircle,
-  AlertTriangle
+  AlertTriangle,
+  Link2
 } from "lucide-react";
 import bgImage from "../../../assets/login-bg.png";
 import docImage from "../../../assets/doc.jpg";
 import logoImage from "../../../assets/healing_nest_logo.png";
-import { login, ROLE_HOME } from "../../auth/services/authService";
 
 
 export default function PatientLogin() {
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [emailOrId, setEmailOrId] = useState("");
   const [password, setPassword] = useState("");
@@ -34,6 +35,15 @@ export default function PatientLogin() {
   const [generalError, setGeneralError] = useState("");
   const [warningMessage, setWarningMessage] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // Check for timeout messages from useInactivityTimer
+  useEffect(() => {
+    if (location.state?.message) {
+      setGeneralError(location.state.message);
+      // Clean up state so it doesn't show on reload
+      window.history.replaceState({}, document.title);
+    }
+  }, [location.state]);
 
 
   // Slideshow State
@@ -55,62 +65,46 @@ export default function PatientLogin() {
     setWarningMessage("");
 
     let hasError = false;
-
-    if (!emailOrId.trim()) {
-      setEmailError("Email is required");
-      hasError = true;
-    }
-    
-    if (!password) {
-      setPasswordError("Password is required");
-      hasError = true;
-    }
-
-    if (hasError) {
-      return;
-    }
+    if (!emailOrId.trim()) { setEmailError("Email is required"); hasError = true; }
+    if (!password) { setPasswordError("Password is required"); hasError = true; }
+    if (hasError) return;
 
     setLoading(true);
+    try {
+      const res = await fetch("/api/patient-portal/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: emailOrId.trim(), password }),
+      });
 
-    // Mock patient login verification or authService call
-    // If the email is patient1 or email matches standard format, we can authenticate as PATIENT.
-    // Let's first try authService login:
-    const result = await login(emailOrId, password, remember);
-    
-    if (result.ok) {
-      setLoading(false);
-      // Ensure the role is PATIENT
-      if (result.session.role !== "PATIENT") {
-        // If they entered another role's credentials, we still navigate them to their appropriate dashboard,
-        // or restrict it to patient. Let's redirect to their correct portal.
-        const destination = ROLE_HOME[result.session.role] || "/login";
-        navigate(destination, { replace: true });
-      } else {
-        navigate("/patient/dashboard", { replace: true });
-      }
-    } else {
-      // If it failed, let's support registering and logging in dynamic patient mock accounts on the fly:
-      // If patient accounts are stored in localStorage, let's check there!
-      const registeredPatients = JSON.parse(localStorage.getItem("hms_registered_patients") || "[]");
-      const matched = registeredPatients.find(p => p.email === emailOrId || p.patientId === emailOrId);
-      
-      if (matched && matched.password === password) {
+      const data = await res.json().catch(() => ({}));
+
+      if (res.ok) {
+        // Store session in hms_session format (same as rest of app)
         const session = {
-          token: "mock-patient-token-" + matched.patientId,
-          username: matched.email,
-          role: "PATIENT",
-          fullName: matched.fullName,
-          patientId: matched.patientId
+          token: data.token,
+          role: data.role,           // "PATIENT"
+          fullName: data.fullName,
+          username: data.email,
+          email: data.email,
+          patientId: data.patientId,
+          profilePic: data.profilePic,
         };
         const storage = remember ? localStorage : sessionStorage;
         storage.setItem("hms_session", JSON.stringify(session));
-        setLoading(false);
         navigate("/patient/dashboard", { replace: true });
+      } else if (res.status === 401) {
+        setGeneralError(data.message || "Invalid email or password");
+        if (data.message && data.message.toLowerCase().includes("verify")) {
+          setWarningMessage("Please check your inbox and verify your email before logging in.");
+        }
       } else {
-        setLoading(false);
-        setGeneralError("Invalid email or password");
-        setWarningMessage("Warning: 1 attempt left before account lock");
+        setGeneralError("Login failed. Please try again.");
       }
+    } catch {
+      setGeneralError("A network error occurred. Please try again.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -494,7 +488,7 @@ export default function PatientLogin() {
                 </label>
                 <button
                   type="button"
-                  onClick={() => alert("Please contact support at support@healingnestcare.com to reset your patient password.")}
+                  onClick={() => navigate("/patient/forgot-password")}
                   className="text-xs font-semibold text-[#0a1e56] hover:text-sky-600 hover:underline transition-colors cursor-pointer"
                 >
                   Forgot Password?
@@ -575,7 +569,7 @@ export default function PatientLogin() {
             <span className="relative px-4 text-xs font-bold text-slate-400 bg-white">OR</span>
           </div>
 
-          <div className="text-center space-y-4">
+          <div className="text-center space-y-3">
             <p className="text-xs font-semibold text-slate-400">
               New to Clinical Curator Health Systems?
             </p>
@@ -586,6 +580,16 @@ export default function PatientLogin() {
             >
               <UserPlus className="h-5 w-5" />
               <span>Register as a New Patient</span>
+            </button>
+
+            {/* Method 3 path — for patients already in the hospital system without a portal account */}
+            <button
+              type="button"
+              onClick={() => navigate("/patient/link-account")}
+              className="w-full py-3 border border-slate-200 text-slate-500 bg-white rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 hover:bg-slate-50 hover:text-slate-700 hover:border-slate-300 transition-all duration-200 cursor-pointer"
+            >
+              <Link2 className="h-4 w-4" />
+              <span>Already a hospital patient? Link your account</span>
             </button>
           </div>
 

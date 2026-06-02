@@ -15,5 +15,8 @@ public interface PatientRegistrationRepository extends JpaRepository<PatientRegi
 
     @Query(value = "SELECT * FROM patient_registration WHERE patient_id LIKE 'HMS%' ORDER BY CAST(SUBSTRING(patient_id, 4) AS INTEGER) DESC LIMIT 1", nativeQuery = true)
     Optional<PatientRegistration> findLastPatientByNumericId();
+
+    // Used by Method 3 (link-account) to match an existing patient record
+    Optional<PatientRegistration> findByMobileNumberAndNameIgnoreCase(String mobileNumber, String name);
 }
 
