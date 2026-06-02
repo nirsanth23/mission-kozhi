@@ -1,9 +1,9 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, Search, MessageSquare } from "lucide-react";
+import { Bell, Search, MessageSquare, User } from "lucide-react";
 import logoImage from "../../../assets/healing_nest_logo.png";
 
-export default function PatientNavbar({ patientName = "Anjali Perera" }) {
+export default function PatientNavbar({ patientName = "Anjali Perera", profilePic }) {
   const navigate = useNavigate();
 
   return (
@@ -58,12 +58,16 @@ export default function PatientNavbar({ patientName = "Anjali Perera" }) {
 
           {/* Profile Section */}
           <div className="flex items-center cursor-pointer group" onClick={() => navigate('/patient/dashboard')}>
-            <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-[#0F2E6B]/10 group-hover:border-[#0F2E6B]/30 transition-all shadow-sm">
-              <img
-                src="https://images.unsplash.com/photo-1594824813573-246434de83fb?auto=format&fit=crop&q=80&w=100"
-                alt={patientName}
-                className="h-full w-full object-cover"
-              />
+            <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-[#0F2E6B]/10 group-hover:border-[#0F2E6B]/30 transition-all shadow-sm flex items-center justify-center bg-slate-100 text-slate-400">
+              {(!profilePic || profilePic === "DEFAULT") ? (
+                <User className="w-5 h-5" />
+              ) : (
+                <img
+                  src={profilePic}
+                  alt={patientName}
+                  className="h-full w-full object-cover"
+                />
+              )}
             </div>
           </div>
         </div>

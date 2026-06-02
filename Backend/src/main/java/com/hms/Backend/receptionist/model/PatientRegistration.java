@@ -39,6 +39,9 @@ public class PatientRegistration {
     private String emergencyName;
     private String emergencyRelationship;
 
+    @Column(columnDefinition = "TEXT")
+    private String profilePic;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
