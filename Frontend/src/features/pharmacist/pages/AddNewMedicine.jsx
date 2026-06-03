@@ -131,11 +131,7 @@ export default function AddNewMedicine() {
       expiryDate: form.expiryDate,
       manufacturingDate: form.manufactureDate,
       contractPrice: form.contractPrice,
-      lastUpdated: new Date().toLocaleDateString("en-GB", {
-        day: "2-digit",
-        month: "long",
-        year: "numeric",
-      }),
+      lastUpdated: new Date().toISOString(),
       howToUse: form.specialInstructions?.trim() || "",
       sideEffects: "",
       manufacturer: form.supplier || "",

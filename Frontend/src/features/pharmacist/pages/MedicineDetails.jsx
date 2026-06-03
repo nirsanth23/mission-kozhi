@@ -134,11 +134,7 @@ export default function MedicineDetails() {
                 manufacturingDate: batchForm.manufacturingDate,
                 expiryDate: batchForm.expiryDate,
                 vendorBatchId: batchForm.vendorBatchId,
-                lastUpdated: new Date().toLocaleDateString("en-GB", {
-                    day: "2-digit",
-                    month: "long",
-                    year: "numeric",
-                }),
+                lastUpdated: new Date().toISOString(),
             });
             setRemoteMedicine(updated);
             setEditingBatch(null);
@@ -235,7 +231,7 @@ export default function MedicineDetails() {
                     label="AVG. DAILY USAGE" 
                     value="142" 
                     unit="units" 
-                    subtext={medicine.lastUpdated ? `Last restock ${medicine.lastUpdated}` : "Synced from backend"} 
+                    subtext={medicine.lastUpdated ? `Last restock ${formatDate(medicine.lastUpdated)}` : "Synced from backend"} 
                     icon={<Calendar className="text-slate-300" />}
                 />
                 <StatCard 
