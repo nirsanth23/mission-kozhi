@@ -567,7 +567,7 @@ export default function AppointmentScheduling() {
         </div>
         {/* Right Column - Summary */}
         <div className="col-span-12 lg:col-span-4">
-          <div className="bg-white rounded-xl border border-[#F3F4F6] p-6 sticky top-8">
+          <div className="bg-white rounded-xl border border-[#F3F4F6] p-6 sticky top-8 h-fit">
              <div className="flex items-center gap-4 mb-6">
               <div className="w-10 h-10 bg-[#F0F4FF] rounded-full flex items-center justify-center">
                 <FileText size={20} className="text-[#061E8A]" />
@@ -575,7 +575,7 @@ export default function AppointmentScheduling() {
               <h2 className="text-[18px] font-semibold text-gray-900 font-['Inter',sans-serif]">Appointment Summary</h2>
             </div>
 
-            <div className="space-y-4 mb-8">
+            <div className="space-y-3 mb-0">
               {/* Patient */}
               <div className="flex items-center gap-4 h-[50px]">
                 {selectedPatient ? (
@@ -684,18 +684,22 @@ export default function AppointmentScheduling() {
                  <button className="text-[10px] font-semibold text-[#061E8A] hover:underline">View Fee Details</button>
               </div>
 
-              <div className="mt-10">
-                <label className="text-[11px] font-bold text-gray-300 uppercase tracking-widest mb-3 flex items-center gap-2">
-                  <FileText size={14} /> Notes (Optional)
+              <div className="pt-5">
+                <label className="text-[10px] font-bold text-[#9CA3AF] uppercase mb-[10px] flex items-center gap-2 leading-[15px] tracking-[0px] font-['Inter',sans-serif]">
+                  <FileText size={14} /> NOTES (OPTIONAL)
                 </label>
-                <textarea 
-                  className="w-full bg-[#F9FAFB] border border-gray-50 rounded-[20px] p-5 text-[13px] outline-none focus:border-[#061E8A]/10 transition placeholder:text-gray-300"
-                  rows="4"
-                  placeholder="Patient experiencing symptoms..."
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value.slice(0, 250))}
-                ></textarea>
-                <p className="text-right text-[11px] text-gray-200 mt-2 font-bold">{notes.length}/250</p>
+                <div className="relative">
+                  <textarea 
+                    className="w-full bg-[#F9FAFB] border border-gray-50 rounded-[20px] pt-4 px-5 pb-8 text-[13px] outline-none focus:border-[#061E8A]/10 transition placeholder:text-gray-300 resize-none font-['Inter',sans-serif]"
+                    rows="4"
+                    placeholder="Patient experiencing symptoms..."
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value.slice(0, 250))}
+                  ></textarea>
+                  <span className="absolute bottom-[16px] right-[20px] text-[9px] font-normal leading-[13.5px] tracking-[0px] text-[#9CA3AF] font-['Inter',sans-serif]">
+                    {notes.length}/250
+                  </span>
+                </div>
               </div>
             </div>
           </div>

@@ -14,6 +14,8 @@ import Messages from "./pages/Messages";
 import SelfService from "./pages/SelfService";
 import Ambulance from "./pages/Ambulance";
 import Notifications from "./pages/Notifications";
+import VisitorInquiries from "./pages/VisitorInquiries";
+import PatientCheckIn from "./pages/PatientCheckIn";
 
 import GeneralFee from "./pages/Payments/GeneralFee";
 import LabServices from "./pages/Payments/LabServices";
@@ -49,6 +51,8 @@ function ReceptionistLayout() {
             <Route path="payments/lab-services" element={<LabServices />} />
             <Route path="appointments/new" element={<NewAppointment />} />
             <Route path="inpatient/new" element={<NewInpatient />} />
+            <Route path="visitor-inquiries" element={<VisitorInquiries />} />
+            <Route path="patient-checkin" element={<PatientCheckIn />} />
           </Routes>
         </div>
       </div>

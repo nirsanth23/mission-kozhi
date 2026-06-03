@@ -58,6 +58,25 @@ public class PatientAppointmentController {
         return new ResponseEntity<>(updated, HttpStatus.OK);
     }
 
+    // Mark full check-in: sets arrived=true and status="Checked In"
+    @PatchMapping("/{id}/checkin")
+    public ResponseEntity<PatientAppointment> checkInPatient(@PathVariable Long id) {
+        PatientAppointment updated = appointmentService.checkInPatient(id);
+        return new ResponseEntity<>(updated, HttpStatus.OK);
+    }
+
+    // Get today's appointments filtered server-side
+    @GetMapping("/today")
+    public ResponseEntity<List<PatientAppointment>> getTodayAppointments() {
+        String today = java.time.LocalDate.now().toString();
+        List<PatientAppointment> all = appointmentService.getAllAppointments();
+        List<PatientAppointment> todayList = all.stream()
+            .filter(a -> today.equals(a.getAppointmentDate()))
+            .sorted(java.util.Comparator.comparing(a -> a.getAppointmentTime() != null ? a.getAppointmentTime() : ""))
+            .collect(java.util.stream.Collectors.toList());
+        return ResponseEntity.ok(todayList);
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteAppointment(@PathVariable Long id) {
         appointmentService.deleteAppointment(id);
