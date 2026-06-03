@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { getAuthHeaders } from "../services/receptionistService";
 import { useNavigate } from "react-router-dom";
 import { ChevronDown, Calendar } from "lucide-react";
 
@@ -41,7 +42,9 @@ export default function NewInpatient() {
   useEffect(() => {
     const fetchWards = async () => {
       try {
-        const response = await fetch("/api/admin/wards");
+        const response = await fetch("/api/admin/wards", {
+          headers: getAuthHeaders()
+        });
         if (response.ok) {
           const data = await response.json();
           setWards(data);
@@ -58,7 +61,9 @@ export default function NewInpatient() {
   useEffect(() => {
     const fetchDoctors = async () => {
       try {
-        const response = await fetch("/api/doctors");
+        const response = await fetch("/api/doctors", {
+          headers: getAuthHeaders()
+        });
         if (response.ok) {
           const data = await response.json();
           setDoctors(data);
@@ -89,7 +94,9 @@ export default function NewInpatient() {
       }
       try {
         // Fetch all beds and filter by wardUnit (which corresponds to ward name)
-        const response = await fetch("/api/admin/beds");
+        const response = await fetch("/api/admin/beds", {
+          headers: getAuthHeaders()
+        });
         if (response.ok) {
           const data = await response.json();
           // Filter beds by ward unit and only show Available ones
@@ -120,7 +127,9 @@ export default function NewInpatient() {
     }
     setPatientError("");
     try {
-      const response = await fetch(`/api/patients/${form.patientId}`);
+      const response = await fetch(`/api/patients/${form.patientId}`, {
+        headers: getAuthHeaders()
+      });
       if (response.ok) {
         const patientData = await response.json();
         setForm((prev) => ({ ...prev, patientName: patientData.name }));
@@ -177,6 +186,7 @@ export default function NewInpatient() {
       const response = await fetch("/api/inpatient", {
         method: "POST",
         headers: {
+          ...getAuthHeaders(),
           "Content-Type": "application/json",
         },
         body: JSON.stringify(newRow),

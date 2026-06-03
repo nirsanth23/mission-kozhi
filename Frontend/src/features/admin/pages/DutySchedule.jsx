@@ -69,7 +69,7 @@ const getWeekDays = (offset = 0) => {
       // Index 0 (Mon) -> 1
       // Index 5 (Sat) -> 6
       // Index 6 (Sun) -> 0
-      logicalIndex: i,
+      logicalIndex: (i + 1) % 7,
     });
   }
   
@@ -86,8 +86,13 @@ const toDateKey = (date) => {
 
 const getWeekStartKey = (offset = 0) => {
   const days = getWeekDays(offset);
-  // WHY: We use the first day of the week (Monday) as a unique key to identify the entire week's schedule.
-  return toDateKey(days[0].fullDate);
+  // For backwards compatibility and system consistency, 
+  // we use the Sunday that STARTS the week (the day before Monday).
+  // In our Monday-start list, Monday is at index 0.
+  const monday = days[0].fullDate;
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() - 1);
+  return toDateKey(sunday);
 };
 
 const formatTimeTo12Hour = (value) => {
@@ -137,15 +142,11 @@ const getScheduledStaffCount = (section) => {
   return uniqueStaffIds.size;
 };
 
-
-import DutyScheduleHeader from "../components/duty/DutyScheduleHeader";
-
 export default function DutySchedule() {
   const [selectedStaff, setSelectedStaff] = useState(getInitialSelectedStaff);
   const [staffByType, setStaffByType] = useState({});
   const [isDirectoryLoading, setIsDirectoryLoading] = useState(true);
   const [openDropdown, setOpenDropdown] = useState(false);
-  const [openMainCategoryDropdown, setOpenMainCategoryDropdown] = useState(false);
   const [weekOffset, setWeekOffset] = useState(0);
   const [sections, setSections] = useState([]);
   const [isScheduleLoading, setIsScheduleLoading] = useState(true);
@@ -166,18 +167,19 @@ export default function DutySchedule() {
   const [editShiftRoom, setEditShiftRoom] = useState("");
   const [addWardModal, setAddWardModal] = useState(false);
   const [newWardName, setNewWardName] = useState("");
-  const [newWardNumber, setNewWardNumber] = useState(""); // WHY: These states track the current filter selection (Role, Category, Specialization)
-  const [staffRole, setStaffRole] = useState(getInitialSelectedStaff);
+  const [newWardNumber, setNewWardNumber] = useState("");
   const [mainCategory, setMainCategory] = useState(getInitialMainCategory);
   const [opdType, setOpdType] = useState(getInitialOpdType);
+  const [openMainCategoryDropdown, setOpenMainCategoryDropdown] = useState(false);
+  const [showOpdSubMenu, setShowOpdSubMenu] = useState(false);
   const [selectedDoctor, setSelectedDoctor] = useState(getInitialSelectedDoctor);
   const [isDoctorDropdownOpen, setIsDoctorDropdownOpen] = useState(false);
   const doctorDropdownRef = useRef(null);
-  const [activeRoomsBySection, setActiveRoomsBySection] = useState({}); 
-  const [editRoomModal, setEditRoomModal] = useState(null); 
+  const [activeRoomsBySection, setActiveRoomsBySection] = useState({}); // { sectionIndex: roomName }
+  const [editRoomModal, setEditRoomModal] = useState(null); // { sectionIndex, roomName }
   const [newRoomNameInput, setNewRoomNameInput] = useState("");
-  const [saveStatus, setSaveStatus] = useState(null); 
-  const [assignMultipleModal, setAssignMultipleModal] = useState(null); 
+  const [_saveStatus, setSaveStatus] = useState(null); // null | 'saving' | 'saved' | 'error'
+  const [assignMultipleModal, setAssignMultipleModal] = useState(null); // { sectionIndex, dayIndex }
   const [selectedShiftForAssign, setSelectedShiftForAssign] = useState("ALL");
   const [multipleStaffInput, setMultipleStaffInput] = useState("");
   const [overrides, setOverrides] = useState({});
@@ -200,7 +202,7 @@ export default function DutySchedule() {
 
   const weekStartKey = useMemo(() => getWeekStartKey(weekOffset), [weekOffset]);
   const availableStaffTypes = useMemo(() => 
-    Object.keys(staffByType).filter(type => type === "Nurses" || type === "Lab Technicians" || type === "Doctors" || type === "Receptionists"), 
+    Object.keys(staffByType).filter(type => type === "Nurses" || type === "Lab Technicians" || type === "Doctors"), 
     [staffByType]
   );
   const skipNextAutoSaveRef = useRef(true);
@@ -471,8 +473,7 @@ export default function DutySchedule() {
           onClick={() => {
             setAddShiftModal({ sectionIndex });
             setNewShiftLabel("");
-            setNewShiftFrom("09:00");
-            setNewShiftTo("17:00");
+            setNewShiftTime("");
           }}
           className="w-full py-3 text-center text-sm font-semibold text-[#53B4E4] hover:bg-[#53B4E4]/5 transition-colors cursor-pointer border-t border-slate-100"
         >
@@ -482,7 +483,7 @@ export default function DutySchedule() {
     </div>
   );
 
-  useEffect(() => {
+    useEffect(() => {
     const handleOutsideClick = (event) => {
       if (
         doctorDropdownRef.current &&
@@ -562,6 +563,7 @@ export default function DutySchedule() {
   }, []);
   
   const getCategoryParams = () => {
+    if (selectedStaff !== "Nurses") return "";
     return `&mainCategory=${encodeURIComponent(mainCategory)}&opdType=${encodeURIComponent(opdType)}`;
   };
 
@@ -1077,7 +1079,7 @@ export default function DutySchedule() {
       setAssignMultipleModal(null);
     };
 
-  return (
+    return (
     <div className="w-[calc(100%+3rem)] min-h-full bg-[#F9F9F9] -mx-6 -my-6 px-6 py-6">
       
       {/* Header */}
@@ -1094,27 +1096,169 @@ export default function DutySchedule() {
       <div className="mt-4 px-6 pb-6 space-y-5">
         
         {/* Navigation and Actions Row */}
-        <DutyScheduleHeader 
-          selectedStaff={selectedStaff}
-          availableStaffTypes={availableStaffTypes}
-          setSelectedStaff={setSelectedStaff}
-          openDropdown={openDropdown}
-          setOpenDropdown={setOpenDropdown}
-          mainCategory={mainCategory}
-          openMainCategoryDropdown={openMainCategoryDropdown}
-          setOpenMainCategoryDropdown={setOpenMainCategoryDropdown}
-          setMainCategory={setMainCategory}
-          weekRangeLabel={weekRangeLabel}
-          setWeekOffset={setWeekOffset}
-          saveStatus={saveStatus}
-          isNurseDoctorOPD={isNurseDoctorOPD}
-          doctorGroups={doctorGroups}
-          selectedDoctor={selectedDoctor}
-          setSelectedDoctor={setSelectedDoctor}
-          isDoctorDropdownOpen={isDoctorDropdownOpen}
-          setIsDoctorDropdownOpen={setIsDoctorDropdownOpen}
-          doctorDropdownRef={doctorDropdownRef}
-        />
+        <div className="flex flex-col gap-2">
+          {/* Main Controls Row: Navigation (Left) and Actions (Right) */}
+          <div className="flex items-center justify-between">
+            {/* Navigation Group */}
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setWeekOffset((prev) => prev - 1)}
+                  className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 cursor-pointer"
+                  aria-label="Previous week"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                <div className="text-sm font-semibold text-slate-500 min-w-[180px] text-center">{weekRangeLabel}</div>
+                <button
+                  type="button"
+                  onClick={() => setWeekOffset((prev) => prev + 1)}
+                  className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 cursor-pointer"
+                  aria-label="Next week"
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setWeekOffset(0)}
+                className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                Today
+              </button>
+            </div>
+
+            {/* Actions Group: Add Ward, Category, Support Staff */}
+            <div className="flex items-end gap-3 -mt-8">
+              {!isNurseDoctorOPD && !isNurseIPD && !isLabTech && !isDoctor && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddWardModal(true);
+                    setNewWardName("");
+                    setNewWardNumber("");
+                  }}
+                  className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:opacity-90 cursor-pointer mb-0.5"
+                  style={{ backgroundColor: "#53B4E4" }}
+                >
+                  <Plus size={16} />
+                  {`Add ${dynamicSectionEntityLabel}`}
+                </button>
+              )}
+
+
+              {selectedStaff === "Nurses" && (
+                <div className="relative w-[240px]">
+                  <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 ml-1">Category</span>
+                  <div
+                    onClick={() => {
+                      setOpenMainCategoryDropdown(!openMainCategoryDropdown);
+                      setShowOpdSubMenu(false);
+                      setOpenDropdown(false);
+                    }}
+                    className="flex items-center gap-2 border border-gray-300 rounded-md bg-[#E6EDF5] px-3 py-2 cursor-pointer"
+                  >
+                    <Check size={14} className="flex-shrink-0" />
+                    <span className="truncate">
+                      {mainCategory === "Outpatient (OPD)" ? `OPD - ${opdType}` : mainCategory}
+                    </span>
+                  </div>
+                  
+                  {openMainCategoryDropdown && (
+                    <div className="absolute z-30 w-full mt-1 bg-[#E6EDF5] border border-gray-300 rounded-md shadow-lg overflow-hidden">
+                      <div
+                        onClick={() => {
+                          setMainCategory("Inpatient (IPD)");
+                          setOpenMainCategoryDropdown(false);
+                        }}
+                        className={`flex items-center gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer ${mainCategory === "Inpatient (IPD)" ? 'bg-blue-50 text-blue-600 font-semibold' : ''}`}
+                      >
+                        {mainCategory === "Inpatient (IPD)" ? <Check size={14} /> : <span className="w-[14px]" />}
+                        Inpatient (IPD)
+                      </div>
+                      
+                      <div
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setShowOpdSubMenu(!showOpdSubMenu);
+                        }}
+                        className={`flex items-center justify-between gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer ${mainCategory === "Outpatient (OPD)" ? 'bg-blue-50 text-blue-600 font-semibold' : ''}`}
+                      >
+                        <div className="flex items-center gap-2">
+                          {mainCategory === "Outpatient (OPD)" ? <Check size={14} /> : <span className="w-[14px]" />}
+                          Outpatient (OPD)
+                        </div>
+                        <ChevronRight size={14} className={`transition-transform ${showOpdSubMenu ? 'rotate-90' : ''}`} />
+                      </div>
+                      
+                      {showOpdSubMenu && (
+                        <div className="bg-white/50 border-t border-gray-200">
+                          {["Doctor Consultation", "Nurse Service"].map((type) => (
+                            <div
+                              key={type}
+                              onClick={() => {
+                                setMainCategory("Outpatient (OPD)");
+                                setOpdType(type);
+                                setOpenMainCategoryDropdown(false);
+                                setShowOpdSubMenu(false);
+                              }}
+                              className={`flex items-center gap-2 pl-8 pr-3 py-2 hover:bg-gray-200 cursor-pointer text-sm ${opdType === type && mainCategory === "Outpatient (OPD)" ? 'font-semibold text-blue-600' : ''}`}
+                            >
+                              {opdType === type && mainCategory === "Outpatient (OPD)" ? <Check size={12} /> : <span className="w-[12px]" />}
+                              {type}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="relative w-[200px]">
+                <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 ml-1">Support Staff</span>
+                <div
+                  onClick={() => {
+                    setOpenDropdown(!openDropdown);
+                    setOpenMainCategoryDropdown(false);
+                    setShowOpdSubMenu(false);
+                  }}
+                  className="flex items-center gap-2 border border-gray-300 rounded-md bg-[#E6EDF5] px-3 py-2 cursor-pointer"
+                >
+                  <Check size={14} className="flex-shrink-0" />
+                  <span className="truncate">
+                    {selectedStaff || "Select"}
+                  </span>
+                </div>
+
+                {openDropdown && (
+                  <div className="absolute z-30 w-full mt-1 bg-[#E6EDF5] border border-gray-300 rounded-md shadow-lg">
+                    {availableStaffTypes.map((staff) => (
+                      <div
+                        key={staff}
+                        onClick={() => {
+                          setSelectedStaff(staff);
+                          setEditingSectionIndex(null);
+                          setOpenDropdown(false);
+                        }}
+                        className={`flex items-center gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer whitespace-nowrap ${selectedStaff === staff ? 'bg-blue-50 text-blue-600 font-semibold' : ''}`}
+                      >
+                        {selectedStaff === staff ? (
+                          <Check size={14} />
+                        ) : (
+                          <span className="w-[14px]" />
+                        )}
+                        {staff}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+          </div>
+        </div>
 
         {/* Main Content Area */}
         {isDirectoryLoading ? (
@@ -1298,489 +1442,368 @@ export default function DutySchedule() {
         )}
       </div>
 
-      {/* Confirm Delete Modal */}
-      {confirmModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
-          <div className="bg-white rounded-2xl shadow-2xl p-6 w-[80%] max-w-[400px] border border-slate-200">
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">
-              {confirmModal.title || "Confirm Delete"}
-            </h3>
-            <p className="text-sm text-gray-600 mb-6">{confirmModal.message}</p>
-            <div className="flex gap-3 justify-end">
-              <button
-                type="button"
-                onClick={() => setConfirmModal(null)}
-                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer text-sm font-medium"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={confirmModal.onConfirm}
-                className="px-4 py-2 text-white rounded-md cursor-pointer text-sm font-medium"
-                style={{ backgroundColor: confirmModal.confirmColor || '#C40E0E' }}
-              >
-                {confirmModal.confirmText || "Delete"}
-              </button>
-            </div>
-          </div>
+      {/* Save Status Floating Indicator */}
+      {_saveStatus && (
+        <div className="fixed bottom-8 right-8 z-[100] flex items-center gap-2 rounded-full bg-white px-4 py-2 shadow-2xl border border-slate-100 animate-in slide-in-from-bottom-4 fade-in duration-300">
+          {_saveStatus === 'saving' ? (
+            <>
+              <div className="h-4 w-4 animate-spin rounded-full border-2 border-slate-200 border-t-blue-500" />
+              <span className="text-sm font-semibold text-slate-600">Auto-saving...</span>
+            </>
+          ) : _saveStatus === 'saved' ? (
+            <>
+              <div className="flex h-5 w-5 items-center justify-center rounded-full bg-green-500 text-white">
+                <Check size={12} strokeWidth={3} />
+              </div>
+              <span className="text-sm font-semibold text-slate-600">Changes saved</span>
+            </>
+          ) : (
+             <>
+              <div className="flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-white">
+                <X size={12} strokeWidth={3} />
+              </div>
+              <span className="text-sm font-semibold text-slate-600">Save failed</span>
+            </>
+          )}
         </div>
       )}
 
-      {/* Add Ward Modal */}
-      {addWardModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
-          <div className="bg-white rounded-2xl shadow-2xl p-6 w-[80%] max-w-[400px] border border-slate-200">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">{`Add ${dynamicSectionEntityLabel}`}</h3>
 
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-2">{dynamicSectionNameLabel}</label>
-              <input
-                type="text"
-                value={newWardName}
-                onChange={(e) => setNewWardName(e.target.value)}
-                className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-
-            {!isDirectShiftView && mainCategory !== "Inpatient (IPD)" && (
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">{`${dynamicSectionEntityLabel} Number`}</label>
-                <input
-                  type="text"
-                  value={newWardNumber}
-                  onChange={(e) => setNewWardNumber(e.target.value)}
-                  className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
+      {/* Modal Overlay */}
+      {(addStaffModal || addShiftModal || confirmModal || editShiftModal || addWardModal || editRoomModal || assignMultipleModal) && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] transition-all p-4">
+          
+          {/* Add Staff Modal */}
+          {addStaffModal && (
+            <div className="w-full max-w-sm rounded-[24px] bg-white p-6 shadow-2xl animate-in zoom-in-95 duration-200">
+              <h3 className="mb-4 text-lg font-bold text-slate-800">Assign Staff Member</h3>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Select Staff</label>
+                  <select
+                    value={newStaffId}
+                    onChange={(e) => setNewStaffId(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-[#53B4E4] transition-all"
+                  >
+                    <option value="">Select Member...</option>
+                    {(staffByType[selectedStaff] || []).map((staff) => {
+                      const sId = typeof staff === "object" ? staff.id : staff;
+                      return (
+                        <option key={sId} value={sId}>
+                          {sId}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+                {!isNurseDoctorOPD && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Shift Type</label>
+                    <select
+                      value={selectedShift}
+                      onChange={(e) => setSelectedShift(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-[#53B4E4] transition-all"
+                    >
+                      <option value="">Choose shift...</option>
+                      {(sections[addStaffModal.sectionIndex]?.shifts || []).map((s) => (
+                        <option key={s.label} value={s.label}>{s.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
-            )}
-
-            <div className="flex gap-3 justify-end mt-6">
-              <button
-                type="button"
-                onClick={() => {
-                  setAddWardModal(false);
-                  setNewWardName("");
-                  setNewWardNumber("");
-                }}
-                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleAddWard}
-                className="px-4 py-2 text-white rounded-md cursor-pointer"
-                style={{ backgroundColor: "#53B4E4" }}
-              >
-                {`Add ${dynamicSectionEntityLabel}`}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Add Shift Row Modal */}
-      {addShiftModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
-          <div className="bg-white rounded-2xl shadow-2xl p-6 w-[80%] max-w-[400px] border border-slate-200">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">
-              Add Shift Row ({getSectionShortLabel(sections[addShiftModal.sectionIndex].title)})
-            </h3>
-
-            {!isDirectShiftView && (
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-2">Room No</label>
-                <input
-                  type="text"
-                  value={newShiftRoom}
-                  onChange={(e) => setNewShiftRoom(e.target.value)}
-                  className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
+              <div className="mt-6 flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setAddStaffModal(null)}
+                  className="flex-1 rounded-xl bg-slate-100 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveStaff}
+                  className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white shadow-md hover:opacity-90 cursor-pointer"
+                  style={{ backgroundColor: "#53B4E4" }}
+                >
+                  Add Staff
+                </button>
               </div>
-            )}
+            </div>
+          )}
 
-            {(!activeRoomsBySection[addShiftModal.sectionIndex] && !isDirectShiftView) ? null : (
-              <>
-                <div className="mb-4">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Shift Label</label>
+          {/* Add Shift Modal */}
+          {addShiftModal && (
+            <div className="w-full max-w-sm rounded-[24px] bg-white p-6 shadow-2xl animate-in zoom-in-95 duration-200">
+              <h3 className="mb-4 text-lg font-bold text-slate-800">Add Shift Row</h3>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 ml-1">Shift Label</label>
                   <input
                     type="text"
                     value={newShiftLabel}
                     onChange={(e) => setNewShiftLabel(e.target.value)}
-                    className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder="e.g. Morning, Night"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-blue-500 transition-all font-medium"
                   />
                 </div>
-
-                <div className="mb-6 flex gap-4">
-                  <div className="flex-1">
-                    <label className="block text-sm font-medium text-gray-700 mb-2">From</label>
+                <div className="grid grid-cols-2 gap-3">
+                   <div>
+                    <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 ml-1">From</label>
                     <input
                       type="time"
                       value={newShiftFrom}
                       onChange={(e) => setNewShiftFrom(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-blue-500 transition-all font-medium"
                     />
                   </div>
-                  <div className="flex-1">
-                    <label className="block text-sm font-medium text-gray-700 mb-2">To</label>
+                   <div>
+                    <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 ml-1">To</label>
                     <input
                       type="time"
                       value={newShiftTo}
                       onChange={(e) => setNewShiftTo(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-blue-500 transition-all font-medium"
                     />
                   </div>
                 </div>
-              </>
-            )}
-
-            <div className="flex gap-3 justify-end">
-              <button
-                type="button"
-                onClick={() => {
-                  setAddShiftModal(null);
-                  setNewShiftLabel("");
-                  setNewShiftFrom("09:00");
-                  setNewShiftTo("17:00");
-                }}
-                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleAddShiftRow}
-                className="px-4 py-2 text-white rounded-md cursor-pointer"
-                style={{ backgroundColor: "#53B4E4" }}
-              >
-                Add Shift
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Edit Shift Row Modal */}
-      {editShiftModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
-          <div className="bg-white rounded-2xl shadow-2xl p-6 w-[80%] max-w-[400px] border border-slate-200">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">
-              Edit Shift Row ({getSectionShortLabel(sections[editShiftModal.sectionIndex].title)})
-            </h3>
-
-            {!isDirectShiftView && (
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-2">Room No</label>
-                <input
-                  type="text"
-                  value={editShiftRoom}
-                  onChange={(e) => setEditShiftRoom(e.target.value)}
-                  className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
+                {!isDirectShiftView && (
+                   <div>
+                    <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 ml-1">Room / Unit</label>
+                    <input
+                      type="text"
+                      value={newShiftRoom}
+                      onChange={(e) => setNewShiftRoom(e.target.value)}
+                      placeholder="Room 101, Lab A"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-blue-500 transition-all font-medium"
+                    />
+                  </div>
+                )}
               </div>
-            )}
-
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-2">Shift Label</label>
-              <input
-                type="text"
-                value={editShiftLabel}
-                onChange={(e) => setEditShiftLabel(e.target.value)}
-                className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-
-            <div className="mb-6 flex gap-4">
-              <div className="flex-1">
-                <label className="block text-sm font-medium text-gray-700 mb-2">From</label>
-                <input
-                  type="time"
-                  value={editShiftFrom}
-                  onChange={(e) => setEditShiftFrom(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <div className="flex-1">
-                <label className="block text-sm font-medium text-gray-700 mb-2">To</label>
-                <input
-                  type="time"
-                  value={editShiftTo}
-                  onChange={(e) => setEditShiftTo(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
+              <div className="mt-6 flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setAddShiftModal(null)}
+                  className="flex-1 rounded-xl bg-slate-100 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddShiftRow}
+                  className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white shadow-md hover:opacity-90 cursor-pointer"
+                  style={{ backgroundColor: "#53B4E4" }}
+                >
+                  Create Row
+                </button>
               </div>
             </div>
+          )}
 
-            <div className="flex gap-3 justify-end">
-              <button
-                type="button"
-                onClick={() => {
-                  setEditShiftModal(null);
-                  setEditShiftLabel("");
-                  setEditShiftFrom("09:00");
-                  setEditShiftTo("17:00");
-                }}
-                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveEditedShift}
-                className="px-4 py-2 text-white rounded-md cursor-pointer"
-                style={{ backgroundColor: "#53B4E4" }}
-              >
-                Save Changes
-              </button>
+          {/* Confirm Modal */}
+          {confirmModal && (
+            <div className="w-full max-w-sm rounded-[24px] bg-white p-6 shadow-2xl animate-in zoom-in-95 duration-200">
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-600">
+                <Trash2 size={24} />
+              </div>
+              <h3 className="mb-2 text-lg font-bold text-slate-800">Are you sure?</h3>
+              <p className="text-sm font-medium text-slate-500 leading-relaxed">
+                {confirmModal.message}
+              </p>
+              <div className="mt-6 flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setConfirmModal(null)}
+                  className="flex-1 rounded-xl bg-slate-100 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200 cursor-pointer"
+                >
+                  Keep It
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmModal.onConfirm}
+                  className="flex-1 rounded-xl bg-red-500 py-2.5 text-sm font-semibold text-white shadow-md hover:bg-red-600 cursor-pointer"
+                >
+                  Yes, Delete
+                </button>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          )}
 
-      {/* Add Staff Modal */}
-      {addStaffModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
-          <div className="bg-white rounded-2xl shadow-2xl p-6 w-[80%] max-w-[400px] border border-slate-200">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">
-              Add Staff Member ({getSectionShortLabel(sections[addStaffModal.sectionIndex].title)})
-              {isNurseDoctorOPD && selectedShift && (
-                <div className="text-sm font-medium text-blue-500 mt-1">
-                  Shift: {selectedShift} ({
-                    (addStaffModal.shiftIndex !== -1 
-                      ? sections[addStaffModal.sectionIndex].shifts[addStaffModal.shiftIndex] 
-                      : sections[addStaffModal.sectionIndex].shifts.find(s => s.label === selectedShift)
-                    )?.time
-                  })
+          {/* Edit Shift Modal */}
+          {editShiftModal && (
+            <div className="w-full max-w-sm rounded-[24px] bg-white p-6 shadow-2xl animate-in zoom-in-95 duration-200">
+              <h3 className="mb-4 text-lg font-bold text-slate-800">Edit Shift Settings</h3>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 ml-1">Name</label>
+                  <input
+                    type="text"
+                    value={editShiftLabel}
+                    onChange={(e) => setEditShiftLabel(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-[#E4A812] transition-all font-medium"
+                  />
                 </div>
-              )}
-            </h3>
-            
-            {!isNurseDoctorOPD && (
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-2">Select Shift</label>
-                <select
-                  value={selectedShift}
-                  onChange={(e) => setSelectedShift(e.target.value)}
-                  className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">-- Select Shift --</option>
-                  {sections[addStaffModal.sectionIndex].shifts.map((shift) => (
-                    <option key={shift.label} value={shift.label}>
-                      {shift.label} ({shift.time})
-                    </option>
-                  ))}
-                </select>
+                <div className="grid grid-cols-2 gap-3">
+                   <div>
+                    <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 ml-1">From</label>
+                    <input
+                      type="time"
+                      value={editShiftFrom}
+                      onChange={(e) => setEditShiftFrom(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-[#E4A812] transition-all font-medium"
+                    />
+                  </div>
+                   <div>
+                    <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 ml-1">To</label>
+                    <input
+                      type="time"
+                      value={editShiftTo}
+                      onChange={(e) => setEditShiftTo(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-[#E4A812] transition-all font-medium"
+                    />
+                  </div>
+                </div>
+                {!isDirectShiftView && (
+                   <div>
+                    <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 ml-1">Room</label>
+                    <input
+                      type="text"
+                      value={editShiftRoom}
+                      onChange={(e) => setEditShiftRoom(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-[#E4A812] transition-all font-medium"
+                    />
+                  </div>
+                )}
               </div>
-            )}
-
-            <div className="mb-6">
-              <label className="block text-sm font-medium text-gray-700 mb-2">Staff ID</label>
-              <select
-                value={newStaffId}
-                onChange={(e) => setNewStaffId(e.target.value)}
-                className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                size={8}
-              >
-                <option value="">-- Select Staff ID --</option>
-                {(staffByType[selectedStaff] || [])
-                  .filter(staff => {
-                    // Fallback for strings during backend reload
-                    if (typeof staff !== "object" || staff === null) return true;
-
-                    const currentSectionTitle = sections[addStaffModal.sectionIndex]?.title;
-                    if (selectedStaff === "Lab Technicians") return staff.assignment === currentSectionTitle;
-                    if (selectedStaff === "Nurses") {
-                      // Show all nurses regardless of their current assignment as requested
-                      return true;
-                    }
-                    return true;
-                  })
-                  .map((staff) => {
-                    const id = typeof staff === "object" ? staff.id : staff;
-                    return (
-                      <option key={id} value={id}>
-                        {id}
-                      </option>
-                    );
-                  })}
-              </select>
-            </div>
-
-            <div className="flex gap-3 justify-end">
-              <button
-                type="button"
-                onClick={() => {
-                  setAddStaffModal(null);
-                  setNewStaffId("");
-                  setSelectedShift("");
-                }}
-                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleSaveStaff();
-                }}
-                className="px-4 py-2 text-white rounded-md cursor-pointer"
-                style={{ backgroundColor: "#53B4E4" }}
-              >
-                Save
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {/* Edit Room Name Modal */}
-      {editRoomModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
-          <div className="bg-white rounded-2xl shadow-2xl p-6 w-[80%] max-w-[400px] border border-slate-200">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Edit Room No</h3>
-            <div className="mb-6">
-              <label className="block text-sm font-medium text-gray-700 mb-2">New Room No</label>
-              <input
-                type="text"
-                value={newRoomNameInput}
-                onChange={(e) => setNewRoomNameInput(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <div className="flex gap-3 justify-end">
-              <button
-                type="button"
-                onClick={() => setEditRoomModal(null)}
-                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  const { sectionIndex, roomName: oldRoomName } = editRoomModal;
-                  const newName = newRoomNameInput.trim();
-                  if (!newName) return;
-
-                  try {
-                    const encodedStaff = encodeURIComponent(selectedStaff);
-                    const encodedSection = encodeURIComponent(sections[sectionIndex].title);
-                    const res = await fetch(`${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}/rooms?sectionTitle=${encodedSection}&oldRoomName=${encodeURIComponent(oldRoomName)}&newRoomName=${encodeURIComponent(newName)}${getCategoryParams()}`, {
-                      method: "PUT"
-                    });
-
-                    if (res.ok) {
-                      setSections((prev) => {
-                        const updated = JSON.parse(JSON.stringify(prev));
-                        updated[sectionIndex].title = newName;
-                        return updated;
-                      });
-                      // Also update active room if it was this one
-                      if (activeRoomsBySection[sectionIndex] === oldRoomName) {
-                        setActiveRoomsBySection(prev => ({ ...prev, [sectionIndex]: newName }));
-                      }
-                      setEditRoomModal(null);
-                    }
-                  } catch (err) {
-                    console.error("Failed to rename section:", err);
-                  }
-                }}
-                className="px-4 py-2 text-white rounded-md cursor-pointer"
-                style={{ backgroundColor: "#53B4E4" }}
-              >
-                Update
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Assign Multiple Modal */}
-      {assignMultipleModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
-          <div className="bg-white rounded-2xl shadow-2xl p-6 w-[80%] max-w-[400px] border border-slate-200">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">
-              Assign Staff for Day ({visibleDays.find(d => d.logicalIndex === assignMultipleModal.dayIndex)?.day} {visibleDays.find(d => d.logicalIndex === assignMultipleModal.dayIndex)?.date})
-            </h3>
-            
-            {!isNurseIPD && (
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-2">Target Shift</label>
-                <select
-                  value={selectedShiftForAssign}
-                  onChange={(e) => setSelectedShiftForAssign(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+              <div className="mt-6 flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setEditShiftModal(null)}
+                  className="flex-1 rounded-xl bg-slate-100 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200 cursor-pointer"
                 >
-                  <option value="ALL">All Shifts for the Day</option>
-                  {sections[assignMultipleModal.sectionIndex]?.shifts.map(shift => (
-                    <option key={shift.label} value={shift.label}>
-                      {shift.label} ({shift.time})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            <p className="text-xs text-slate-500 mb-4 italic">
-              {isNurseIPD || selectedShiftForAssign === "ALL" 
-                ? `Select a ${selectedStaff.replace(/s$/, '')} to assign to ALL shifts for this day.`
-                : `Select a ${selectedStaff.replace(/s$/, '')} to assign to the "${selectedShiftForAssign}" shift.`}
-            </p>
-
-            <div className="mb-6">
-              <label className="block text-sm font-medium text-gray-700 mb-2">Registered {selectedStaff}</label>
-              <div className="border border-slate-200 rounded-lg overflow-hidden">
-                <select
-                  className="w-full border-none focus:ring-0 text-sm"
-                  size={8}
-                  value={multipleStaffInput}
-                  onChange={(e) => setMultipleStaffInput(e.target.value)}
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveEditedShift}
+                  className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white shadow-md hover:opacity-90 cursor-pointer"
+                  style={{ backgroundColor: "#E4A812" }}
                 >
-                  {filteredStaffForAssign.length === 0 && (
-                    <option disabled className="p-3 text-slate-400 italic">No registered {selectedStaff} found for this area</option>
-                  )}
-                  {filteredStaffForAssign.map((staff) => {
-                    const id = typeof staff === "object" ? staff.id : staff;
-                    return (
-                      <option 
-                        key={id} 
-                        value={id}
-                        className="p-3 text-slate-800 font-medium checked:bg-blue-100 selection:bg-blue-100"
-                      >
-                        {id}
-                      </option>
-                    );
-                  })}
-                </select>
+                  Save Changes
+                </button>
               </div>
             </div>
+          )}
 
-            <div className="flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setAssignMultipleModal(null)}
-                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer text-sm font-medium"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (multipleStaffInput) {
-                    handleAssignMultiple(multipleStaffInput);
-                    setMultipleStaffInput("");
-                  }
-                }}
-                disabled={!multipleStaffInput}
-                className={`px-4 py-2 rounded-md text-white text-sm font-medium transition-all ${!multipleStaffInput ? 'bg-slate-300 cursor-not-allowed' : 'bg-[#53B4E4] cursor-pointer hover:opacity-90 shadow-sm'}`}
-              >
-                Save
-              </button>
+          {/* Add Ward Modal */}
+          {addWardModal && (
+            <div className="w-full max-w-sm rounded-[24px] bg-white p-6 shadow-2xl animate-in zoom-in-95 duration-200">
+              <h3 className="mb-4 text-lg font-bold text-slate-800">{`Add New ${dynamicSectionEntityLabel}`}</h3>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 ml-1">{dynamicSectionNameLabel}</label>
+                  <input
+                    type="text"
+                    value={newWardName}
+                    onChange={(e) => setNewWardName(e.target.value)}
+                    placeholder={`e.g. ICU, General ${dynamicSectionEntityLabel}`}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-blue-500 transition-all font-medium"
+                  />
+                </div>
+                {mainCategory !== "Inpatient (IPD)" && !isLabTech && !isDoctor && (
+                   <div>
+                    <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 ml-1">{`${dynamicSectionEntityLabel} Number`}</label>
+                    <input
+                      type="text"
+                      value={newWardNumber}
+                      onChange={(e) => setNewWardNumber(e.target.value)}
+                      placeholder="e.g. 1, 2"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-blue-500 transition-all font-medium"
+                    />
+                  </div>
+                )}
+              </div>
+              <div className="mt-6 flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setAddWardModal(false)}
+                  className="flex-1 rounded-xl bg-slate-100 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddWard}
+                  className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white shadow-md hover:opacity-90 cursor-pointer"
+                  style={{ backgroundColor: "#53B4E4" }}
+                >
+                  Add {dynamicSectionEntityLabel}
+                </button>
+              </div>
             </div>
-          </div>
+          )}
+
+           {/* Assign Multiple Staff Modal */}
+           {assignMultipleModal && (
+            <div className="w-full max-w-sm rounded-[24px] bg-white p-6 shadow-2xl animate-in zoom-in-95 duration-200">
+              <h3 className="mb-4 text-lg font-bold text-slate-800">Assign Support Staff</h3>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Staff Member</label>
+                  <select
+                    value={multipleStaffInput}
+                    onChange={(e) => setMultipleStaffInput(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-[#53B4E4] transition-all"
+                  >
+                    <option value="">Select Member...</option>
+                    {filteredStaffForAssign.map((staff) => {
+                      const sId = typeof staff === "object" ? staff.id : staff;
+                      return <option key={sId} value={sId}>{sId}</option>;
+                    })}
+                  </select>
+                </div>
+                
+                {selectedStaff !== "Doctors" && !isNurseIPD && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Assign To</label>
+                    <select
+                      value={selectedShiftForAssign}
+                      onChange={(e) => setSelectedShiftForAssign(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-[#53B4E4] transition-all"
+                    >
+                      <option value="ALL">All Available Shifts</option>
+                      {(sections[assignMultipleModal.sectionIndex]?.shifts || []).map((s) => (
+                        <option key={s.label} value={s.label}>{s.label}</option>
+                      ))}
+                    </select>
+                    <p className="mt-1.5 text-[10px] text-slate-400 font-medium px-1">
+                      * This will only assign to shifts active on this day.
+                    </p>
+                  </div>
+                )}
+              </div>
+              <div className="mt-6 flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setAssignMultipleModal(null)}
+                  className="flex-1 rounded-xl bg-slate-100 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAssignMultiple(multipleStaffInput)}
+                  className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white shadow-md hover:opacity-90 cursor-pointer"
+                  style={{ backgroundColor: "#53B4E4" }}
+                >
+                  Confirm
+                </button>
+              </div>
+            </div>
+          )}
+
         </div>
       )}
     </div>
   );
-};
+}

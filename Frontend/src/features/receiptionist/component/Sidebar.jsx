@@ -1,198 +1,92 @@
 import React, { useState, useEffect } from "react";
+import { NavLink, useNavigate } from "react-router-dom";
 import {
-  Home,
-  UserPlus,
-  Calendar,
-  Stethoscope,
-  Users,
+  LayoutGrid,
+  CalendarDays,
+  CirclePlus,
+  User,
   CreditCard,
-  Settings,
+  MessageSquare,
+  Search,
+  Ambulance,
+  Bell,
   ChevronDown,
-  AlertCircle,
-  Activity,
-  User
+  Settings,
+  LogOut,
 } from "lucide-react";
-import { NavLink } from "react-router-dom";
+import { logout } from "../../auth/services/authService";
+import { useRef } from "react";
 import { getReceptionistProfile } from "../services/receptionistService";
 
 const Sidebar = () => {
-  const currentDate = new Date();
-  const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  
-  const dayName = dayNames[currentDate.getDay()];
-  const day = currentDate.getDate().toString().padStart(2, "0");
-  const month = monthNames[currentDate.getMonth()];
-  const year = currentDate.getFullYear();
+  const navigate = useNavigate();
 
-  // Profile State
-  const [profile, setProfile] = useState({
-    name: "Loading...",
-    profilePic: null
-  });
+  const [profile, setProfile] = useState({ name: "Loading...", profilePic: null });
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const dropdownRef = useRef(null);
 
   const fetchProfile = async () => {
     try {
       const data = await getReceptionistProfile();
-      setProfile({
-        name: data.name || "Receptionist",
-        profilePic: data.profilePic
-      });
+      setProfile({ name: data.name || "Receptionist", profilePic: data.profilePic });
     } catch (error) {
       console.error("Error fetching receptionist profile in sidebar:", error);
-      // Fallback or handle error
     }
   };
 
   useEffect(() => {
     fetchProfile();
-
-    // Listen for profile update event from Settings page
-    window.addEventListener('receptionistProfileUpdated', fetchProfile);
-    return () => {
-      window.removeEventListener('receptionistProfileUpdated', fetchProfile);
-    };
+    window.addEventListener("receptionistProfileUpdated", fetchProfile);
+    return () => window.removeEventListener("receptionistProfileUpdated", fetchProfile);
   }, []);
 
-  const menuItems = [
-    { icon: Home, label: "Dashboard", path: "/receptionist" },
-    { icon: UserPlus, label: "Registration", path: "/receptionist/registration" },
-    { icon: Calendar, label: "Appointments", path: "/receptionist/appointments" },
-    { icon: Stethoscope, label: "Doctors schedule", path: "/receptionist/doctors-schedule" },
-    { icon: Users, label: "Inpatient", path: "/receptionist/inpatient" },
-    { icon: CreditCard, label: "Payments", path: "/payments", hasDropdown: true },
-    { icon: Settings, label: "Settings", path: "/receptionist/settings" },
-  ];
+  useEffect(() => {
+    const handleOutsideClick = (e) => {
+      if (isDropdownOpen && dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setIsDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [isDropdownOpen]);
 
-  const [paymentsOpen, setPaymentsOpen] = useState(false);
-  const paymentSubItems = [
-    { label: "General Fee", path: "/receptionist/payments/general-fee" },
-    { label: "Lab & Extra Services", path: "/receptionist/payments/lab-services" },
+  const menuItems = [
+    { icon: LayoutGrid, label: "Dashboard", path: "/receptionist" },
+    { icon: CalendarDays, label: "Appointment scheduling", path: "/receptionist/appointments", indent: true },
+    { icon: CirclePlus, label: "Patient Registration", path: "/receptionist/registration", indent: true },
+    { icon: User, label: "Doctor availability", path: "/receptionist/doctors-schedule", indent: true },
+    { icon: CreditCard, label: "Billing", path: "/receptionist/payments/general-fee", indent: true },
+    { icon: MessageSquare, label: "Messages", path: "/receptionist/messages" },
+    { icon: Search, label: "Self-Service", path: "/receptionist/self-service" },
+    { icon: Ambulance, label: "Ambulance", path: "/receptionist/ambulance" },
+    { icon: Bell, label: "Notifications", path: "/receptionist/notifications" },
   ];
 
   return (
-    <aside className="w-72 bg-[#F9F9F9] min-h-full shadow-xl relative overflow-y-hidden hover:overflow-y-auto">
-      {/* Profile Section */}
-      <div className="p-4">
-        <div className="flex flex-col items-center">
-          <div className="w-28 h-28 rounded-full overflow-hidden mb-2 bg-gray-100 flex items-center justify-center">
-            {profile.profilePic ? (
-              <img
-                src={profile.profilePic}
-                alt={profile.name}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <User size={48} className="text-gray-400" />
-            )}
-          </div>
-
-          <h3 className="text-base font-semibold text-gray-900">{profile.name}</h3>
-          <p className="text-sm text-gray-600">Receptionist</p>
+    <aside className="h-full w-64 bg-[#061E8A] flex flex-col pt-8 pb-6 no-print overflow-hidden shadow-2xl font-['Poppins',sans-serif]">
+      <nav className="flex-1">
+        <div className="px-10 mb-4">
+          <span className="text-[12px] font-bold uppercase tracking-[1.2px] text-white/60">MAIN MENU</span>
         </div>
 
-        <div className="mt-2 pt-2 pb-2 border-t border-b border-[#333333] text-left">
-          <p className="text-sm text-gray-600">{dayName}</p>
-          <p className="text-2xl font-bold text-gray-900">
-            {day} {month}
-          </p>
-          <p className="text-sm text-gray-600">{year}</p>
-        </div>
-      </div>
-
-      {/* Menu */}
-      <nav className="-mt-2 text-left">
-        <ul className="space-y-0">
+        <ul className="space-y-0.5">
           {menuItems.map((item) => {
             const Icon = item.icon;
-            const isPayments = item.label === "Payments";
-
-            // Payments item: toggle dropdown (no navigation)
-            if (isPayments) {
-              return (
-                <li key={item.label}>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentsOpen((v) => !v)}
-                    className={`
-                      relative flex items-center gap-4 px-4 py-2 rounded-xl transition-all cursor-pointer
-                      w-full text-left text-gray-900 hover:text-primary
-                    `}
-                  >
-                    <Icon className="text-[#53B4E4]" size={20} />
-                    <span className="font-medium">{item.label}</span>
-
-                    <span className="ml-auto">
-                      <ChevronDown
-                        className={`text-gray-400 transition-transform ${paymentsOpen ? "rotate-180" : ""
-                          }`}
-                        size={18}
-                      />
-                    </span>
-                  </button>
-
-                  {paymentsOpen && (
-                    <div className="ml-12 mt-1 space-y-3 pb-1">
-                      {paymentSubItems.map((sub) => (
-                        <NavLink
-                          key={sub.label}
-                          to={sub.path}
-                          className={({ isActive }) =>
-                            `flex items-center gap-2 text-sm cursor-pointer transition ${isActive ? "text-[#53B4E4] font-medium" : "text-gray-900"
-                            }`
-                          }
-                        >
-                          {({ isActive }) => (
-                            <>
-                              {isActive && (
-                                <span className="absolute left-0 h-10 w-1.5 rounded-r bg-[#53B4E4]" />
-                              )}
-
-                              {/* Arrow */}
-                              <span className={isActive ? "text-[#53B4E4]" : "text-gray-700"}>▶</span>
-
-                              {/* Label */}
-                              <span>{sub.label}</span>
-                            </>
-                          )}
-                        </NavLink>
-                      ))}
-
-                    </div>
-                  )}
-                </li>
-              );
-            }
-
-            // Normal item: navigate + active styles
             return (
-              <li key={item.label}>
+              <li key={`${item.label}-${item.path}`} className={item.indent ? "pl-6" : "pl-4"}>
                 <NavLink
                   to={item.path}
                   end={item.path === "/receptionist"}
-                  className={({ isActive }) =>
-                    `
-                    relative flex items-center gap-4 px-4 py-2 rounded-xl transition-all cursor-pointer
-                    ${isActive ? "text-primary font-medium" : "text-gray-900"}
-                    hover:text-primary
-                  `
-                  }
+                    className={({ isActive }) =>
+                      isActive
+                        ? `flex items-center gap-3.5 px-5 py-2.5 w-full bg-white text-[#061E8A] rounded-l-[12px] cursor-pointer font-semibold`
+                        : `flex items-center gap-3.5 py-2.5 px-5 w-full text-white/80 rounded-none hover:text-white hover:bg-white/10 hover:rounded-l-[12px] hover:shadow-lg cursor-pointer`
+                    }
                 >
                   {({ isActive }) => (
                     <>
-                      {/* Active left bar */}
-                      {isActive && (
-                        <span className="absolute left-0 h-10 w-1.5 rounded-r bg-[#53B4E4]" />
-                      )}
-
-                      {/* Icon */}
-                      <Icon
-                        className={isActive ? "text-[#53B4E4]" : "text-[#53B4E4]"}
-                        size={20}
-                      />
-
-                      {/* Label */}
-                      <span className={isActive ? "text-[#53B4E4]" : "font-medium"}>
+                        <Icon className={isActive ? "text-[#061E8A]" : "text-white"} size={18} strokeWidth={2.2} />
+                        <span className={`${isActive ? "text-[#061E8A] font-semibold" : "text-white/95 font-normal"} text-[13px] leading-[19.5px] tracking-[-0.32px]`}>
                         {item.label}
                       </span>
                     </>
@@ -203,6 +97,63 @@ const Sidebar = () => {
           })}
         </ul>
       </nav>
+
+      <div className="mt-auto px-4 relative" ref={dropdownRef}>
+        {/* Dropdown Menu (toggle with chevron) */}
+        {isDropdownOpen && (
+          <div className="absolute bottom-20 left-4 right-4 bg-[#04135e] border border-white/10 rounded-2xl p-2 shadow-2xl z-50 mb-2">
+            <button
+              onClick={() => {
+                setIsDropdownOpen(false);
+                navigate("/receptionist/settings");
+              }}
+              className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-white/80 hover:text-white hover:bg-white/5 rounded-xl transition-all"
+            >
+              <Settings size={18} />
+              <span>Settings</span>
+            </button>
+            <div className="h-[1px] bg-white/10 my-1.5 mx-2" />
+            <button
+              onClick={() => {
+                setIsDropdownOpen(false);
+                logout();
+                navigate("/login");
+              }}
+              className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-xl transition-all"
+            >
+              <LogOut size={18} />
+              <span>Logout</span>
+            </button>
+          </div>
+        )}
+
+        <div
+          onClick={() => setIsDropdownOpen((s) => !s)}
+          className={`flex items-center justify-between p-3 rounded-2xl cursor-pointer transition-all duration-300 select-none group border bg-black/20 hover:bg-black/30 border-white/5 shadow-md`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-10 w-10 rounded-full p-[2px] bg-emerald-400 flex-shrink-0 flex items-center justify-center overflow-hidden">
+              <img
+                src={profile.profilePic || "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop"}
+                alt="Profile"
+                className="h-full w-full object-cover rounded-full"
+              />
+            </div>
+            <div className="flex flex-col min-w-0 leading-tight">
+              <span className="text-sm font-bold text-white tracking-tight truncate">{profile.name}</span>
+              <span className="text-[10px] font-semibold text-white/50 uppercase tracking-widest mt-0.5 truncate">Receptionist</span>
+            </div>
+          </div>
+          <ChevronDown
+            size={18}
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsDropdownOpen((s) => !s);
+            }}
+            className={`text-white/60 group-hover:text-white transition-transform duration-300 flex-shrink-0 ml-2 ${isDropdownOpen ? "rotate-180" : ""}`}
+          />
+        </div>
+      </div>
     </aside>
   );
 };

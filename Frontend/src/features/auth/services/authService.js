@@ -12,6 +12,7 @@ export const ROLE_HOME = {
   PHARMACIST: "/pharmacist",
   ADMIN: "/admin",
   ROLE_ADMIN: "/admin",
+  PATIENT: "/patient/dashboard",
 };
 
 export async function login(username, password, remember) {
@@ -32,6 +33,7 @@ export async function login(username, password, remember) {
     "pharmacist1": { role: "PHARMACIST", name: "Pharmacist Mock", token: "mock-pharmacist-token" },
     "rec1": { role: "RECEPTIONIST", name: "Receptionist Mock", token: "mock-reception-token" },
     "receptionist1": { role: "RECEPTIONIST", name: "Receptionist Mock", token: "mock-reception-token" },
+    "patient1": { role: "PATIENT", name: "Sarah Jenkins (Mock)", token: "mock-patient-token" },
   };
 
   if (mocks[username] && password === "1234") {

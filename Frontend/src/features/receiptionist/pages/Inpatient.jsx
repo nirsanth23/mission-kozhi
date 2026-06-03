@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { getAuthHeaders } from "../services/receptionistService";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   Search,
@@ -117,8 +118,8 @@ export default function Inpatient() {
         const patientId = selectedFeePatient.id;
         
         const [visitsRes, servicesRes] = await Promise.all([
-          fetch(`/api/nurse/inpatient/visits/patient/${patientId}`),
-          fetch(`/api/nurse/inpatient/services/patient/${patientId}`)
+          fetch(`/api/nurse/inpatient/visits/patient/${patientId}`, { headers: getAuthHeaders() }),
+          fetch(`/api/nurse/inpatient/services/patient/${patientId}`, { headers: getAuthHeaders() })
         ]);
         
         if (visitsRes.ok) {
@@ -227,7 +228,9 @@ export default function Inpatient() {
     const fetchWards = async () => {
       setLoadingWards(true);
       try {
-        const response = await fetch("/api/admin/wards");
+        const response = await fetch("/api/admin/wards", {
+          headers: getAuthHeaders()
+        });
         if (response.ok) {
           const data = await response.json();
           setWards(data);
@@ -244,7 +247,9 @@ export default function Inpatient() {
   useEffect(() => {
     const fetchOtherPricing = async () => {
       try {
-        const response = await fetch("/api/admin/service-other-pricing");
+        const response = await fetch("/api/admin/service-other-pricing", {
+          headers: getAuthHeaders()
+        });
         if (response.ok) {
           const data = await response.json();
           setOtherPricing(data || []);
@@ -259,7 +264,9 @@ export default function Inpatient() {
   useEffect(() => {
     const fetchDoctors = async () => {
       try {
-        const response = await fetch("/api/doctors");
+        const response = await fetch("/api/doctors", {
+          headers: getAuthHeaders()
+        });
         if (response.ok) {
           const data = await response.json();
           setDoctors(data);
@@ -288,7 +295,9 @@ export default function Inpatient() {
         return;
       }
       try {
-        const response = await fetch("/api/admin/beds");
+        const response = await fetch("/api/admin/beds", {
+          headers: getAuthHeaders()
+        });
         if (response.ok) {
           const data = await response.json();
           // Filter beds by ward unit. 
@@ -311,7 +320,9 @@ export default function Inpatient() {
   // Fetch the list of all inpatients from the database.
   const fetchInpatients = async () => {
     try {
-      const response = await fetch("/api/inpatient");
+      const response = await fetch("/api/inpatient", {
+        headers: getAuthHeaders()
+      });
       if (!response.ok) throw new Error("Failed to fetch");
       const data = await response.json();
       
@@ -405,7 +416,10 @@ export default function Inpatient() {
         };
         const response = await fetch(`/api/inpatient/${editingRow.uid}`, {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            ...getAuthHeaders(),
+            "Content-Type": "application/json",
+          },
           body: JSON.stringify(payload),
         });
         if (!response.ok) throw new Error("Failed to update");
@@ -476,6 +490,7 @@ export default function Inpatient() {
         try {
           const response = await fetch(`/api/inpatient/${row.uid}`, {
             method: "DELETE",
+            headers: getAuthHeaders()
           });
           if (!response.ok) throw new Error("Failed to delete");
           

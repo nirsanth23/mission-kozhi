@@ -19,12 +19,15 @@ import {
   Calendar,
   LockKeyhole,
   Clock,
-  UserCheck
+  UserCheck,
+  AlertCircle,
+  AlertTriangle
 } from "lucide-react";
 import bgImage from "../../../assets/login-bg.png";
 import docImage from "../../../assets/doc.jpg";
 import logoImage from "../../../assets/healing_nest_logo.png";
 import { login, ROLE_HOME } from "../services/authService";
+
 
 export default function Login() {
   const navigate = useNavigate();
@@ -34,12 +37,17 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
   const [showPw, setShowPw] = useState(false);
-  const [error, setError] = useState("");
+  const [usernameError, setUsernameError] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [generalError, setGeneralError] = useState("");
+  const [warningMessage, setWarningMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
   // Custom Dropdown State
   const [selectedRole, setSelectedRole] = useState(null);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+
+
 
   // Slideshow State
   const [activeSlide, setActiveSlide] = useState(0);
@@ -75,15 +83,29 @@ export default function Login() {
   const handleRoleSelect = (role) => {
     setSelectedRole(role);
     setIsDropdownOpen(false);
-    setError("");
+    setGeneralError("");
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError("");
+    setUsernameError("");
+    setPasswordError("");
+    setGeneralError("");
+    setWarningMessage("");
 
-    if (!username.trim() || !password) {
-      setError("Please enter username and password.");
+    let hasError = false;
+
+    if (!username.trim()) {
+      setUsernameError("Email or Username is required");
+      hasError = true;
+    }
+    
+    if (!password) {
+      setPasswordError("Password is required");
+      hasError = true;
+    }
+
+    if (hasError) {
       return;
     }
 
@@ -92,13 +114,13 @@ export default function Login() {
     setLoading(false);
 
     if (!result.ok) {
-      setError(result.message);
+      setGeneralError(result.message);
       return;
     }
 
     const destination = ROLE_HOME[result.session.role];
     if (!destination) {
-      setError("Unknown role. Contact administrator.");
+      setGeneralError("Unknown role. Contact administrator.");
       return;
     }
 
@@ -347,6 +369,24 @@ export default function Login() {
             </div>
           </div>
 
+          {/* Banners */}
+          {(generalError || warningMessage) && (
+            <div className="space-y-3 mb-6">
+              {generalError && (
+                <div className="flex items-center gap-2 rounded-xl bg-red-50/50 border border-red-200 px-4 py-3 text-sm text-red-600 font-semibold animate-fade-in-up">
+                  <AlertCircle className="h-4.5 w-4.5 flex-shrink-0" />
+                  <span>{generalError}</span>
+                </div>
+              )}
+              {warningMessage && (
+                <div className="flex items-center gap-2 rounded-xl bg-orange-50/50 border border-orange-200 px-4 py-3 text-sm text-orange-600 font-semibold animate-fade-in-up">
+                  <AlertTriangle className="h-4.5 w-4.5 flex-shrink-0" />
+                  <span>{warningMessage}</span>
+                </div>
+              )}
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* Custom Dropdown Role Selector */}
             <div className="relative" ref={dropdownRef}>
@@ -427,7 +467,7 @@ export default function Login() {
               <label className="text-slate-600 font-semibold text-xs tracking-wider uppercase mb-1.5 block">
                 Email / Username
               </label>
-              <div className="flex items-center gap-3 rounded-xl border border-slate-200 hover:border-slate-300 focus-within:border-sky-500 focus-within:ring-4 focus-within:ring-sky-500/10 px-4 py-3.5 bg-slate-50/50 focus-within:bg-white transition-all duration-200">
+              <div className={`flex items-center gap-3 rounded-xl border ${usernameError ? 'border-red-400 focus-within:border-red-500 focus-within:ring-red-500/10' : 'border-slate-200 hover:border-slate-300 focus-within:border-sky-500 focus-within:ring-sky-500/10'} focus-within:ring-4 px-4 py-3.5 bg-slate-50/50 focus-within:bg-white transition-all duration-200`}>
                 <User className="h-5 w-5 text-slate-400 flex-shrink-0" />
                 <input
                   className="w-full bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400 font-medium"
@@ -435,11 +475,15 @@ export default function Login() {
                   value={username}
                   onChange={(e) => {
                     setUsername(e.target.value);
-                    setError("");
+                    setUsernameError("");
+                    setGeneralError("");
                   }}
                   autoComplete="username"
                 />
               </div>
+              {usernameError && (
+                <p className="text-red-500 text-sm font-semibold mt-1.5">{usernameError}</p>
+              )}
             </div>
 
             {/* Password field */}
@@ -456,7 +500,7 @@ export default function Login() {
                   Forgot Password?
                 </button>
               </div>
-              <div className="flex items-center gap-3 rounded-xl border border-slate-200 hover:border-slate-300 focus-within:border-sky-500 focus-within:ring-4 focus-within:ring-sky-500/10 px-4 py-3.5 bg-slate-50/50 focus-within:bg-white transition-all duration-200">
+              <div className={`flex items-center gap-3 rounded-xl border ${passwordError ? 'border-red-400 focus-within:border-red-500 focus-within:ring-red-500/10' : 'border-slate-200 hover:border-slate-300 focus-within:border-sky-500 focus-within:ring-sky-500/10'} focus-within:ring-4 px-4 py-3.5 bg-slate-50/50 focus-within:bg-white transition-all duration-200`}>
                 <Lock className="h-5 w-5 text-slate-400 flex-shrink-0" />
                 <input
                   className="w-full bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400 font-medium"
@@ -465,7 +509,8 @@ export default function Login() {
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
-                    setError("");
+                    setPasswordError("");
+                    setGeneralError("");
                   }}
                   autoComplete="current-password"
                 />
@@ -478,10 +523,13 @@ export default function Login() {
                   {showPw ? <EyeOff className="h-4.5 w-4.5" /> : <Eye className="h-4.5 w-4.5" />}
                 </button>
               </div>
+              {passwordError && (
+                <p className="text-red-500 text-sm font-semibold mt-1.5">{passwordError}</p>
+              )}
             </div>
 
             {/* Remember me */}
-            <div className="flex items-center">
+            <div className="flex items-center justify-between">
               <label className="flex items-center gap-2.5 text-sm text-slate-600 font-medium cursor-pointer group">
                 <input
                   type="checkbox"
@@ -491,15 +539,15 @@ export default function Login() {
                 />
                 <span className="group-hover:text-slate-800 transition-colors">Remember me</span>
               </label>
-            </div>
 
-            {/* Error Message */}
-            {error && (
-              <div className="rounded-xl bg-rose-50 border border-rose-100 px-4 py-3 text-sm text-rose-600 font-semibold flex items-center gap-2 animate-fade-in-up">
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-500 flex-shrink-0" />
-                {error}
-              </div>
-            )}
+              <button
+                type="button"
+                onClick={() => navigate("/patient/login")}
+                className="text-xs font-semibold text-slate-400 hover:text-sky-600 hover:underline transition-colors cursor-pointer"
+              >
+                Patient Portal Login
+              </button>
+            </div>
 
             {/* Submit Button */}
             <button
