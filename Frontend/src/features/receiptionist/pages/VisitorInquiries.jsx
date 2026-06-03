@@ -418,7 +418,7 @@ export default function VisitorInquiries() {
                 {saving ? "Saving..." : "Save Inquiry"}
               </button>
               <button className="vi-btn-generate" onClick={handleGeneratePass} disabled={generating}>
-                <IdCard size={16} />
+                <IdCard width={12} height={16} />
                 {generating ? "Generating..." : "Generate Pass"}
               </button>
             </div>

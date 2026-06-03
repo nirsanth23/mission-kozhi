@@ -7,7 +7,7 @@ import Sidebar from "./component/Sidebar";
 import Dashboard from "./pages/Dashboard";
 import Registration from "./pages/Registration";
 import AppointmentScheduling from "./pages/AppointmentScheduling";  
-import DoctorsSchedule from "./pages/DoctorsSchedule"; 
+import DoctorAvailability from "./pages/DoctorAvailability"; 
 import Inpatient from "./pages/Inpatient"; 
 import Settings from "./pages/Settings"; 
 import Messages from "./pages/Messages";
@@ -40,7 +40,7 @@ function ReceptionistLayout() {
             <Route index element={<Dashboard />} />
             <Route path="registration" element={<Registration />} />
             <Route path="appointments" element={<AppointmentScheduling />} />
-            <Route path="doctors-schedule" element={<DoctorsSchedule />} />
+            <Route path="doctors-schedule" element={<DoctorAvailability />} />
             <Route path="inpatient" element={<Inpatient />} />
             <Route path="settings" element={<Settings />} />
             <Route path="messages" element={<Messages />} />

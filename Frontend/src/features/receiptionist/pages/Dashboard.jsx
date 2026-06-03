@@ -291,10 +291,23 @@ export default function Dashboard() {
                       <td className="px-6 py-5 text-sm text-gray-500 font-['Inter',sans-serif]">{row.department}</td>
                       <td className="px-6 py-5 text-sm text-gray-500 font-['Inter',sans-serif]">{row.purpose}</td>
                       <td className="px-6 py-5">
-                        <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide font-['Inter',sans-serif]
-                          ${row.status === 'Checked In' ? 'bg-[#E1F7ED] text-[#22C55E]' : 
-                            row.status === 'Scheduled' ? 'bg-[#D9E2FF] text-[#061E8A]' : 
-                            'bg-[#FFF0E6] text-[#FF7A00]'}`}>
+                        <span style={{
+                            fontFamily: "'Inter', sans-serif",
+                            fontWeight: 700,
+                            fontSize: '10px',
+                            lineHeight: '20px',
+                            letterSpacing: '0px',
+                            padding: '0px 8px',
+                            borderRadius: '6px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            height: '20px',
+                            ...(row.status === 'Checked In'
+                              ? { background: '#E1F7ED', color: '#22C55E' }
+                              : row.status === 'Scheduled'
+                              ? { background: '#DBEAFE', color: '#061E8A' }
+                              : { background: '#FFF0E6', color: '#FF7A00' })
+                          }}>
                           {row.status}
                         </span>
                       </td>

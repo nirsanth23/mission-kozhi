@@ -160,7 +160,7 @@ export default function PatientCheckIn() {
 
   const getStatusStyle = (status, arrived) => {
     if (status === "Scheduled" && arrived) {
-      return { bg: "#DBEAFE", color: "#1D4ED8", label: "ARRIVED" };
+      return { bg: "#DCFCE7", color: "#15803D", label: "APPOINTMENT CONFIRMED" };
     }
     return STATUS_STYLE[status] || { bg: "#F3F4F6", color: "#6B7280", label: status?.toUpperCase() || "—" };
   };
@@ -170,7 +170,7 @@ export default function PatientCheckIn() {
 
       {/* ── Header ── */}
       <div className="ci-header">
-        <div>
+        <div className="ci-header-left">
           <p className="ci-breadcrumb">Dashboard</p>
           <h1 className="ci-title">Patient Check-In</h1>
           <p className="ci-subtitle">Verify patient arrivals and issue queue tokens for their appointments.</p>
@@ -220,7 +220,7 @@ export default function PatientCheckIn() {
                     "Scan or enter QR / Barcode value"
                   }
                   value={searchVal}
-                  onChange={e => { setSearchVal(e.target.value); setNotFound(false); }}
+                  onChange={e => { setSearchVal(e.target.value.toUpperCase()); setNotFound(false); }}
                   onKeyDown={e => e.key === "Enter" && handleVerify()}
                 />
               </div>
@@ -259,7 +259,16 @@ export default function PatientCheckIn() {
                     <h3 className="ci-patient-name">{found.patientName}</h3>
                     <span
                       className="ci-status-badge"
-                      style={{ background: getStatusStyle(found.status, found.arrived).bg, color: getStatusStyle(found.status, found.arrived).color }}
+                      style={{
+                        background: getStatusStyle(found.status, found.arrived).bg,
+                        color: getStatusStyle(found.status, found.arrived).color,
+                        fontFamily: "'Inter', sans-serif",
+                        fontWeight: 700,
+                        fontSize: '10px',
+                        lineHeight: '15px',
+                        letterSpacing: '0px',
+                        textTransform: 'uppercase',
+                      }}
                     >
                       {getStatusStyle(found.status, found.arrived).label}
                     </span>
@@ -358,7 +367,9 @@ export default function PatientCheckIn() {
                   ) : pageRows.length === 0 ? (
                     <tr><td colSpan={6} className="ci-empty">No arrivals today.</td></tr>
                   ) : pageRows.map((r, i) => {
-                    const st = getStatusStyle(r.status, r.arrived);
+                    const st = (r.status === "Scheduled" && r.arrived)
+                      ? { bg: "#DBEAFE", color: "#061E8A", label: "ARRIVED" }
+                      : getStatusStyle(r.status, r.arrived);
                     return (
                       <tr key={i} className="ci-tr" onClick={() => setFound({
                         dbId: r.dbId, appointmentId: r.appointmentId,
@@ -491,7 +502,7 @@ export default function PatientCheckIn() {
         .ci-page {
           background: #F8FAFC;
           min-height: 100vh;
-          padding: 32px;
+          padding: 32px 64px;
           font-family: 'Inter', sans-serif;
         }
 
@@ -501,6 +512,9 @@ export default function PatientCheckIn() {
           justify-content: space-between;
           align-items: flex-start;
           margin-bottom: 20px;
+        }
+        .ci-header-left {
+          margin-left: -32px;
         }
         .ci-breadcrumb { color: #061E8A; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
         .ci-title { font-size: 28px; font-weight: 800; color: #061E8A; margin: 0 0 6px; line-height: 1.2; }
@@ -553,40 +567,50 @@ export default function PatientCheckIn() {
         .ci-tabs {
           display: flex;
           border: 1px solid #E2E8F0;
-          border-radius: 10px;
+          border-radius: 8px;
           background: #fff;
-          padding: 4px;
+          overflow: hidden;
           margin-bottom: 14px;
         }
         .ci-tab {
           flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px;
-          padding: 10px 14px; border-radius: 8px; border: none; background: transparent;
+          padding: 12px 32px; border: none; background: transparent;
           font-size: 13px; font-weight: 600; color: #6B7280; cursor: pointer;
           transition: all 0.2s; font-family: 'Inter', sans-serif;
+          border-top: 0px solid transparent;
+          border-right: 1px solid transparent;
+          border-bottom: 2px solid transparent;
+          border-left: 0px solid transparent;
+        }
+        .ci-tab:not(.ci-tab-active):not(:last-child) {
+          border-right: 1px solid #E2E8F0;
         }
         .ci-tab-active {
           color: #061E8A;
-          border: 1.5px solid #061E8A;
-          background: #fff;
-          box-shadow: 0 1px 4px rgba(6,30,138,0.08);
+          background: #F0F4FF;
+          border-top: 0px solid #061E8A;
+          border-right: 1px solid #061E8A;
+          border-bottom: 2px solid #061E8A;
+          border-left: 0px solid #061E8A;
         }
 
         /* Search */
         .ci-search-row { display: flex; gap: 12px; }
         .ci-search-wrap {
           flex: 1; display: flex; align-items: center; gap: 10px;
-          border: 1.5px solid #D1D5DB; border-radius: 10px; padding: 0 16px; height: 46px;
+          border: 1.5px solid #D1D5DB; border-radius: 8px; padding: 0 16px; height: 46px;
           background: #fff; transition: border-color 0.2s;
         }
         .ci-search-wrap:focus-within { border-color: #061E8A; box-shadow: 0 0 0 3px rgba(6,30,138,0.07); }
         .ci-search-input {
           flex: 1; border: none; outline: none; font-size: 13.5px;
           color: #111827; background: transparent; font-family: 'Inter', sans-serif;
+          text-transform: uppercase;
         }
-        .ci-search-input::placeholder { color: #9CA3AF; }
+        .ci-search-input::placeholder { color: #9CA3AF; text-transform: none; }
         .ci-verify-btn {
           display: flex; align-items: center; gap: 8px;
-          padding: 0 22px; height: 46px; border: none; border-radius: 10px;
+          padding: 0 22px; height: 46px; border: none; border-radius: 8px;
           background: #061E8A; color: #fff; font-size: 13.5px; font-weight: 700;
           cursor: pointer; font-family: 'Inter', sans-serif;
           transition: opacity 0.2s; white-space: nowrap;
@@ -720,10 +744,12 @@ export default function PatientCheckIn() {
         .ci-table-wrap { overflow-x: auto; }
         .ci-table { width: 100%; border-collapse: collapse; }
         .ci-th {
-          background: transparent; color: #6B7280; text-align: left;
-          padding: 12px 16px; font-size: 11px; font-weight: 700;
-          text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap;
-          border-bottom: 1.5px solid #F1F5F9;
+          background: #F9FAFB; color: #6B7280; text-align: left;
+          padding: 0 16px; font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 700;
+          text-transform: uppercase; letter-spacing: 0px; white-space: nowrap;
+          border-bottom: 1px solid #E5E7EB;
+          height: 49.5px;
+          vertical-align: middle;
         }
         .ci-tr { border-bottom: 1px solid #F3F4F6; cursor: pointer; transition: background 0.15s; }
         .ci-tr:hover { background: #F8F9FD; }
@@ -731,8 +757,10 @@ export default function PatientCheckIn() {
         .ci-td-bold { font-weight: 700; color: #111827; }
         .ci-empty { padding: 28px; text-align: center; color: #9CA3AF; font-size: 13px; font-style: italic; }
         .ci-status-pill {
-          display: inline-block; padding: 3px 10px; border-radius: 20px;
-          font-size: 10px; font-weight: 700; letter-spacing: 0.05em;
+          display: inline-flex; align-items: center;
+          padding: 0px 8px; border-radius: 4px; height: 16px;
+          font-family: 'Inter', sans-serif; font-size: 10px;
+          font-weight: 700; line-height: 16px; letter-spacing: 0px;
         }
 
         /* Pagination */
@@ -829,7 +857,7 @@ export default function PatientCheckIn() {
           display: flex; align-items: center; justify-content: center; gap: 8px;
           width: 100%; padding: 12px; border: none; border-radius: 10px;
           background: #061E8A; color: #fff; font-size: 13.5px; font-weight: 700;
-          cursor: pointer; font-family: 'Inter', sans-serif; margin-bottom: 8px;
+          cursor: pointer; font-family: 'Inter', sans-serif; margin-top: 18px; margin-bottom: 8px;
           box-shadow: 0 4px 12px rgba(6,30,138,0.2); transition: opacity 0.2s;
         }
         .ci-print-btn:hover { opacity: 0.88; }
@@ -868,6 +896,7 @@ export default function PatientCheckIn() {
         @media (max-width: 640px) {
           .ci-page { padding: 20px 16px; }
           .ci-header { flex-direction: column; gap: 12px; }
+          .ci-header-left { margin-left: 0; }
           .ci-search-row { flex-direction: column; }
           .ci-patient-row { flex-direction: column; }
           .ci-patient-left { border-right: none; padding-right: 0; }
