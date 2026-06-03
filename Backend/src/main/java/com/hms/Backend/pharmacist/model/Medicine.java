@@ -1,8 +1,7 @@
 package com.hms.Backend.pharmacist.model;
 
-import lombok.Getter;
-import lombok.Setter;
-
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import jakarta.persistence.CascadeType;
@@ -14,13 +13,15 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
-import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Entity
 @Table(name = "medicine", schema = "public")
 @Getter
 @Setter
+@NoArgsConstructor
 public class Medicine {
 
     @Id
@@ -41,11 +42,13 @@ public class Medicine {
 
     private String strength;
 
-    private String price;
+    @Column(precision = 10, scale = 2)
+    private BigDecimal price;
 
-    private String contractPrice;
+    @Column(precision = 10, scale = 2)
+    private BigDecimal contractPrice;
 
-    private String lastUpdated;
+    private LocalDateTime lastUpdated;
 
     @Column(columnDefinition = "TEXT")
     private String howToUse;
@@ -53,29 +56,6 @@ public class Medicine {
     @Column(columnDefinition = "TEXT")
     private String sideEffects;
 
-    // Cascade keeps batch records in sync with medicine lifecycle to avoid orphan stock rows.
     @OneToMany(mappedBy = "medicine", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<MedicineStock> stockBatches;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 }

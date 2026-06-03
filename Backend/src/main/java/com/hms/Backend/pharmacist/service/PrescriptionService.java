@@ -16,6 +16,8 @@ import com.hms.Backend.pharmacist.model.Prescription;
 import com.hms.Backend.pharmacist.repository.PrescriptionRepository;
 import com.hms.Backend.receptionist.repository.PatientRegistrationRepository;
 import com.hms.Backend.receptionist.model.PatientRegistration;
+import com.hms.Backend.admin.repository.DoctorRepository;
+import com.hms.Backend.doctor.repository.DoctorPatientRepository;
 
 @Service
 public class PrescriptionService {
@@ -26,6 +28,12 @@ public class PrescriptionService {
     @Autowired
     private PatientRegistrationRepository patientRegistrationRepository;
 
+    @Autowired
+    private DoctorRepository doctorRepository;
+
+    @Autowired
+    private DoctorPatientRepository doctorPatientRepository;
+
     // Return a flat DTO graph to avoid exposing JPA entities and lazy-loading behavior to API clients.
     public PrescriptionDto toDto(Prescription p) {
         PrescriptionDto dto = new PrescriptionDto();
@@ -34,11 +42,33 @@ public class PrescriptionService {
         dto.setDoctorName(p.getDoctorName());
         dto.setPatientCode(p.getPatientCode());
         dto.setPatientName(p.getPatientName());
-        // Populate patient age from registration data if available (receptionist filled)
+        // Populate patient age and demographics from registration data if available (receptionist filled)
         if (p.getPatientCode() != null) {
             patientRegistrationRepository.findByPatientId(p.getPatientCode())
-                .map(PatientRegistration::getAge)
-                .ifPresent(dto::setPatientAge);
+                .ifPresentOrElse(pr -> {
+                    dto.setPatientAge(pr.getAge());
+                    dto.setPatientPhone(pr.getMobileNumber());
+                    dto.setPatientGender(pr.getGender());
+                }, () -> {
+                    doctorPatientRepository.findByPatientCode(p.getPatientCode())
+                        .ifPresent(dp -> {
+                            if (dp.getDateOfBirth() != null) {
+                                dto.setPatientAge(java.time.Period.between(dp.getDateOfBirth(), java.time.LocalDate.now()).getYears());
+                            }
+                            dto.setPatientPhone(dp.getMobileNumber());
+                            dto.setPatientGender("-");
+                        });
+                });
+        }
+        // Populate doctor contact/qualifications from doctors registry if available
+        if (p.getDoctorCode() != null) {
+            doctorRepository.findByDoctorId(p.getDoctorCode())
+                .or(() -> doctorRepository.findByEmailIgnoreCase(p.getDoctorCode()))
+                .ifPresent(dr -> {
+                    dto.setDoctorPhone(dr.getPhone());
+                    dto.setDoctorSpecialization(dr.getSpecialization());
+                    dto.setDoctorQualifications(dr.getQualifications());
+                });
         }
         dto.setStatus(p.getStatus());
         dto.setNotes(p.getNotes());

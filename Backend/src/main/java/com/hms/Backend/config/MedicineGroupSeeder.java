@@ -59,9 +59,9 @@ public class MedicineGroupSeeder implements CommandLineRunner {
             m1.setManufacturer("GSK");
             m1.setDosageForm("Capsule");
             m1.setStrength("500mg");
-            m1.setPrice("12.50");
-            m1.setContractPrice("10.00");
-            m1.setLastUpdated("2026-06-01T12:00:00");
+            m1.setPrice(new java.math.BigDecimal("12.50"));
+            m1.setContractPrice(new java.math.BigDecimal("10.00"));
+            m1.setLastUpdated(java.time.LocalDateTime.parse("2026-06-01T12:00:00"));
             m1.setHowToUse("Take with food every 8 hours.");
             m1.setSideEffects("Nausea, diarrhea.");
             medicineRepository.save(m1);
@@ -73,9 +73,9 @@ public class MedicineGroupSeeder implements CommandLineRunner {
             m2.setManufacturer("Panadol");
             m2.setDosageForm("Tablet");
             m2.setStrength("500mg");
-            m2.setPrice("3.20");
-            m2.setContractPrice("2.50");
-            m2.setLastUpdated("2026-06-01T12:00:00");
+            m2.setPrice(new java.math.BigDecimal("3.20"));
+            m2.setContractPrice(new java.math.BigDecimal("2.50"));
+            m2.setLastUpdated(java.time.LocalDateTime.parse("2026-06-01T12:00:00"));
             m2.setHowToUse("Take 1-2 tablets every 4-6 hours as needed.");
             m2.setSideEffects("Liver damage if overdosed.");
             medicineRepository.save(m2);
@@ -87,9 +87,9 @@ public class MedicineGroupSeeder implements CommandLineRunner {
             m3.setManufacturer("Zyrtec");
             m3.setDosageForm("Tablet");
             m3.setStrength("10mg");
-            m3.setPrice("8.00");
-            m3.setContractPrice("6.00");
-            m3.setLastUpdated("2026-06-01T12:00:00");
+            m3.setPrice(new java.math.BigDecimal("8.00"));
+            m3.setContractPrice(new java.math.BigDecimal("6.00"));
+            m3.setLastUpdated(java.time.LocalDateTime.parse("2026-06-01T12:00:00"));
             m3.setHowToUse("Take 1 tablet daily before bed.");
             m3.setSideEffects("Drowsiness.");
             medicineRepository.save(m3);
