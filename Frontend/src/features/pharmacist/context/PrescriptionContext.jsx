@@ -118,6 +118,11 @@ function mapPrescription(p) {
       mealTime: it.mealTime,
       duration: `M:${it.morningDose} A:${it.afternoonDose} N:${it.nightDose} — ${it.mealTime}`,
       status: "Pending",
+      unitPrice: Number(it.unitPrice ?? 0),
+      lineTotal: Number(it.lineTotal ?? 0),
+      strength: it.strength || "",
+      dosageForm: it.dosageForm || "",
+      expiryDate: it.expiryDate || "",
     })),
   };
 }
@@ -159,6 +164,11 @@ function mapHistory(p) {
       mealTime: it.mealTime,
       duration: `M:${it.morningDose} A:${it.afternoonDose} N:${it.nightDose} — ${it.mealTime}`,
       status: "Finished",
+      unitPrice: Number(it.unitPrice ?? 0),
+      lineTotal: Number(it.lineTotal ?? 0),
+      strength: it.strength || "",
+      dosageForm: it.dosageForm || "",
+      expiryDate: it.expiryDate || "",
     })),
   };
 }

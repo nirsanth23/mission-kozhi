@@ -126,7 +126,7 @@ public class MedicineService {
         medicine.setContractPrice(payload.getContractPrice() != null ? new java.math.BigDecimal(payload.getContractPrice()) : null);
         medicine.setHowToUse(payload.getHowToUse());
         medicine.setSideEffects(payload.getSideEffects());
-        medicine.setLastUpdated(payload.getLastUpdated() != null ? java.time.LocalDateTime.parse(payload.getLastUpdated()) : null);
+        medicine.setLastUpdated(java.time.LocalDateTime.now());
         Medicine saved = medicineRepository.save(medicine);
 
         MedicineStock batch = new MedicineStock();
@@ -160,8 +160,7 @@ public class MedicineService {
         MedicineStock savedBatch = medicineStockRepository.save(batch);
         savedBatch.setVendorBatchId("VB-" + savedBatch.getId());
         medicineStockRepository.save(savedBatch);
-
-        medicine.setLastUpdated(payload.get("lastUpdated") != null ? java.time.LocalDateTime.parse((String) payload.get("lastUpdated")) : null);
+        medicine.setLastUpdated(java.time.LocalDateTime.now());
         medicineRepository.save(medicine);
 
         return toDto(medicineRepository.findById(medicineId).get());
@@ -192,11 +191,8 @@ public class MedicineService {
         }
 
         medicineStockRepository.save(batch);
-
-        if (payload.containsKey("lastUpdated") && payload.get("lastUpdated") != null) {
-            medicine.setLastUpdated(java.time.LocalDateTime.parse((String) payload.get("lastUpdated")));
-            medicineRepository.save(medicine);
-        }
+        medicine.setLastUpdated(java.time.LocalDateTime.now());
+        medicineRepository.save(medicine);
 
         return toDto(medicineRepository.findById(medicineId).get());
     }
@@ -237,7 +233,7 @@ public class MedicineService {
         );
         existing.setHowToUse(payload.getHowToUse());
         existing.setSideEffects(payload.getSideEffects());
-        existing.setLastUpdated(payload.getLastUpdated() != null ? java.time.LocalDateTime.parse(payload.getLastUpdated()) : null);
+        existing.setLastUpdated(java.time.LocalDateTime.now());
 
         return toDto(medicineRepository.save(existing));
     }

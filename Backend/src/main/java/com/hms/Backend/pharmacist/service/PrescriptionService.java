@@ -3,6 +3,7 @@ package com.hms.Backend.pharmacist.service;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -33,6 +34,9 @@ public class PrescriptionService {
 
     @Autowired
     private DoctorPatientRepository doctorPatientRepository;
+
+    @Autowired
+    private com.hms.Backend.pharmacist.repository.MedicineRepository medicineRepository;
 
     // Return a flat DTO graph to avoid exposing JPA entities and lazy-loading behavior to API clients.
     public PrescriptionDto toDto(Prescription p) {
@@ -72,23 +76,61 @@ public class PrescriptionService {
         }
         dto.setStatus(p.getStatus());
         dto.setNotes(p.getNotes());
-        dto.setBilledAmount(p.getBilledAmount());
         dto.setSentToPharmacyAt(p.getSentToPharmacyAt());
         dto.setUpdatedAt(p.getUpdatedAt());
-        dto.setItems(
-                p.getItems().stream().map(item -> {
-                    PrescriptionItemDto itemDto = new PrescriptionItemDto();
-                    itemDto.setId(item.getId());
-                    itemDto.setMedicineCode(item.getMedicineCode());
-                    itemDto.setMedicineName(item.getMedicineName());
-                    itemDto.setQuantity(item.getQuantity());
-                    itemDto.setMealTime(item.getMealTime());
-                    itemDto.setMorningDose(item.getMorningDose());
-                    itemDto.setAfternoonDose(item.getAfternoonDose());
-                    itemDto.setNightDose(item.getNightDose());
-                    return itemDto;
-                }).toList()
-        );
+
+        List<PrescriptionItemDto> itemDtos = p.getItems().stream().map(item -> {
+            PrescriptionItemDto itemDto = new PrescriptionItemDto();
+            itemDto.setId(item.getId());
+            itemDto.setMedicineCode(item.getMedicineCode());
+            itemDto.setMedicineName(item.getMedicineName());
+            itemDto.setQuantity(item.getQuantity());
+            itemDto.setMealTime(item.getMealTime());
+            itemDto.setMorningDose(item.getMorningDose());
+            itemDto.setAfternoonDose(item.getAfternoonDose());
+            itemDto.setNightDose(item.getNightDose());
+
+            BigDecimal unitPrice = BigDecimal.ZERO;
+            String strength = "";
+            String dosageForm = "";
+            String expiryDate = "";
+            if (item.getMedicineName() != null) {
+                Optional<com.hms.Backend.pharmacist.model.Medicine> medOpt = medicineRepository.findByNameIgnoreCase(item.getMedicineName().trim());
+                if (medOpt.isPresent()) {
+                    com.hms.Backend.pharmacist.model.Medicine med = medOpt.get();
+                    unitPrice = med.getPrice() != null ? med.getPrice() : BigDecimal.ZERO;
+                    strength = med.getStrength();
+                    dosageForm = med.getDosageForm();
+                    expiryDate = (med.getStockBatches() != null && !med.getStockBatches().isEmpty()) 
+                        ? med.getStockBatches().get(0).getExpiryDate() 
+                        : "";
+                }
+            }
+            itemDto.setUnitPrice(unitPrice);
+            double qty = parseQuantity(item.getQuantity());
+            BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(qty)).setScale(2, java.math.RoundingMode.HALF_UP);
+            itemDto.setLineTotal(lineTotal);
+            itemDto.setStrength(strength);
+            itemDto.setDosageForm(dosageForm);
+            itemDto.setExpiryDate(expiryDate);
+            return itemDto;
+        }).toList();
+
+        dto.setItems(itemDtos);
+
+        BigDecimal dbBilledAmount = p.getBilledAmount();
+        if (dbBilledAmount != null) {
+            dto.setBilledAmount(dbBilledAmount);
+        } else {
+            BigDecimal computedBilledAmount = BigDecimal.ZERO;
+            for (PrescriptionItemDto itemDto : itemDtos) {
+                if (itemDto.getLineTotal() != null) {
+                    computedBilledAmount = computedBilledAmount.add(itemDto.getLineTotal());
+                }
+            }
+            dto.setBilledAmount(computedBilledAmount.setScale(2, java.math.RoundingMode.HALF_UP));
+        }
+
         return dto;
     }
 
@@ -171,5 +213,20 @@ public class PrescriptionService {
         } catch (NumberFormatException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid billedAmount value");
         }
+    }
+
+    private double parseQuantity(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return 0.0;
+        }
+        try {
+            java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("[0-9]+(?:\\.[0-9]+)?").matcher(value);
+            if (matcher.find()) {
+                return Double.parseDouble(matcher.group());
+            }
+        } catch (Exception e) {
+            // Ignore
+        }
+        return 0.0;
     }
 }

@@ -1,22 +1,20 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams, Link } from "react-router-dom";
-import { 
-  ArrowLeft, 
-  User, 
-  Stethoscope, 
-  Hash, 
-  Calendar, 
-  Clock, 
-  AlertTriangle, 
-  Printer, 
+import {
+  ArrowLeft,
+  User,
+  Stethoscope,
+  Hash,
+  Calendar,
+  Clock,
+  AlertTriangle,
+  Printer,
   CheckCircle,
   FileText,
   Info,
   ShieldCheck
 } from "lucide-react";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
-import { useMedicines } from "../context/MedicineContext.jsx";
-import { calculatePrescriptionBill, formatBillAmount } from "../utils/prescriptionBilling.js";
 import { resolvePrescriptionDetailsData } from "../utils/prescriptionViewModels.js";
 
 const formatDosageInstructions = (item) => {
@@ -24,11 +22,11 @@ const formatDosageInstructions = (item) => {
   if (item.morningDose && item.morningDose !== "0") doses.push(`${item.morningDose} in the morning`);
   if (item.afternoonDose && item.afternoonDose !== "0") doses.push(`${item.afternoonDose} in the afternoon`);
   if (item.nightDose && item.nightDose !== "0") doses.push(`${item.nightDose} at night`);
-  
+
   if (doses.length === 0) {
     return "As directed by physician";
   }
-  
+
   let base = doses.join(", ");
   if (item.mealTime) {
     base += ` (${item.mealTime})`;
@@ -53,8 +51,7 @@ export default function PrescriptionDetails() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { getPendingByPid, patientHistory, submitDispense } = usePrescription();
-  const { medicines } = useMedicines();
-  
+
   const source = searchParams.get("source");
   const historyIdParam = searchParams.get("id");
   const historyId = historyIdParam ? Number(historyIdParam) : null;
@@ -71,31 +68,43 @@ export default function PrescriptionDetails() {
     [pid, source, historyId, getPendingByPid, patientHistory]
   );
 
-  const bill = useMemo(
-    () => calculatePrescriptionBill(data?.items, medicines),
-    [data?.items, medicines]
-  );
+  const subtotal = useMemo(() => {
+    if (!data?.items) return 0;
+    return data.items.reduce((sum, item) => sum + (item.lineTotal || 0), 0);
+  }, [data?.items]);
 
-  // Dynamic clinical warning check based on prescription contents
   const hasAmoxicillin = useMemo(() => {
-    if (!bill.lineItems) return false;
-    return bill.lineItems.some(item => 
-      item.medicine.toLowerCase().includes("amoxicillin")
+    if (!data?.items) return false;
+    return data.items.some(item =>
+      item.medicine && item.medicine.toLowerCase().includes("amoxicillin")
     );
-  }, [bill.lineItems]);
+  }, [data?.items]);
 
-  // Real-time backend billing synchronization
   const displayTotal = useMemo(() => {
-    return isDispensed ? (data.billedAmount || 0) : (bill.total || 0);
-  }, [isDispensed, data.billedAmount, bill.total]);
+    if (isDispensed) {
+      return data?.billedAmount || 0;
+    }
+    return subtotal * 1.05;
+  }, [isDispensed, data?.billedAmount, subtotal]);
 
   const displaySubtotal = useMemo(() => {
-    return displayTotal / 1.05;
-  }, [displayTotal]);
+    if (isDispensed) {
+      return displayTotal / 1.05;
+    }
+    return subtotal;
+  }, [isDispensed, displayTotal, subtotal]);
 
   const displayTax = useMemo(() => {
     return displayTotal - displaySubtotal;
   }, [displayTotal, displaySubtotal]);
+
+  const bill = useMemo(() => {
+    if (!data?.items) return { lineItems: [], total: 0 };
+    return {
+      lineItems: data.items,
+      total: displayTotal
+    };
+  }, [data, displayTotal]);
 
   if (!data) {
     return (
@@ -119,7 +128,7 @@ export default function PrescriptionDetails() {
   return (
     <div className="bg-slate-50 min-h-screen p-4 md:p-8 pt-24">
       <div className="max-w-7xl mx-auto space-y-6">
-        
+
         {/* Breadcrumb Header Nav */}
         <div className="text-xs font-bold text-slate-400 flex items-center gap-2">
           <Link to="/prescriptions" className="hover:text-slate-600 transition-colors">Prescriptions</Link>
@@ -132,17 +141,16 @@ export default function PrescriptionDetails() {
           <div>
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-black text-[#0F2E6B] tracking-tight">Prescription Overview</h1>
-              <span className={`text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded-full border ${
-                isDispensed 
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-200/50" 
-                  : "bg-amber-50 text-amber-700 border-amber-200/50"
-              }`}>
+              <span className={`text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded-full border ${isDispensed
+                ? "bg-emerald-50 text-emerald-700 border-emerald-200/50"
+                : "bg-amber-50 text-amber-700 border-amber-200/50"
+                }`}>
                 {isDispensed ? "Dispensed" : "Active"}
               </span>
             </div>
             <p className="text-slate-500 text-xs font-medium mt-1">Prescribed on {data.date || "Today"}</p>
           </div>
-          
+
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 w-full lg:w-auto divide-x divide-slate-100 border-t lg:border-t-0 pt-4 lg:pt-0">
             <div className="px-3"><span className={labelCls}>RX ID</span><span className="text-xs font-black text-blue-700">RX-{data.dbId}</span></div>
             <div className="px-3">
@@ -158,10 +166,10 @@ export default function PrescriptionDetails() {
 
         {/* Master Column Blueprint */}
         <div className="grid grid-cols-12 gap-6 items-start">
-          
+
           {/* LEFT 8-COLUMNS MAIN GRID CANVAS: Patient/Doctor Demographic Split */}
           <div className="col-span-12 lg:col-span-8 space-y-6">
-            
+
             {/* Patient & Doctor Demographic Split Card Row */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Patient Block */}
@@ -241,7 +249,7 @@ export default function PrescriptionDetails() {
 
           {/* RIGHT 4-COLUMNS SYSTEM SIDEBAR TRACK: Timeline & Billing */}
           <div className="col-span-12 lg:col-span-4 space-y-6">
-            
+
             {/* Node Timeline Tracking Module */}
             <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-[0_4px_20px_-4px_rgba(15,46,107,0.04)]">
               <h3 className="text-xs font-black text-[#0F2E6B] uppercase tracking-wider mb-5 flex items-center gap-1.5">
@@ -293,10 +301,6 @@ export default function PrescriptionDetails() {
                 <span className="text-xs font-extrabold text-slate-800">Total Amount</span>
                 <span className="text-2xl font-black text-blue-700">Rs {displayTotal.toFixed(2)}</span>
               </div>
-              <div className="bg-slate-50 px-3 py-2 rounded-xl border border-slate-100/50 flex justify-between items-center mt-4 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                <span>Paid Amount</span>
-                <span className="text-slate-600 font-extrabold">Rs {displayTotal.toFixed(2)}</span>
-              </div>
             </div>
 
           </div>
@@ -346,24 +350,24 @@ export default function PrescriptionDetails() {
 
         {/* BOTTOM GLOBAL FORM DISPATCH FOOTER ROW */}
         <div className="flex flex-col sm:flex-row justify-between items-center bg-white border border-slate-100 rounded-2xl p-4 gap-4 shadow-[0_4px_20px_-4px_rgba(15,46,107,0.04)]">
-          <button 
-            type="button" 
+          <button
+            type="button"
             onClick={() => window.print()}
             className="w-full sm:w-auto flex items-center justify-center gap-2 border border-slate-200 px-5 py-2.5 bg-white rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 hover:-translate-y-0.5 transition-all duration-200 shadow-sm"
           >
             <Printer size={16} /> Print Prescription
           </button>
-          
+
           <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-            <button 
-              type="button" 
+            <button
+              type="button"
               onClick={() => navigate(-1)}
               className="w-full sm:w-auto px-5 py-2.5 bg-slate-50 text-slate-500 rounded-xl text-xs font-bold hover:bg-slate-100 hover:-translate-y-0.5 transition-all duration-200"
             >
               Cancel
             </button>
             {!isDispensed && (
-              <button 
+              <button
                 type="button"
                 onClick={handleSubmit}
                 className="w-full sm:w-auto px-6 py-2.5 bg-gradient-to-r from-blue-700 to-indigo-800 text-white rounded-xl text-xs font-bold shadow-[0_4px_14px_rgba(29,78,216,0.2)] hover:shadow-[0_6px_20px_rgba(29,78,216,0.3)] hover:-translate-y-0.5 transition-all duration-200"
@@ -383,10 +387,9 @@ export default function PrescriptionDetails() {
 function TimelineStep({ title, desc, completed, current }) {
   return (
     <div className="flex gap-4 relative z-10">
-      <div className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border-2 bg-white ${
-        completed ? 'border-emerald-500 text-emerald-500' : 
+      <div className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border-2 bg-white ${completed ? 'border-emerald-500 text-emerald-500' :
         current ? 'border-blue-600 text-blue-600 shadow-sm' : 'border-slate-200'
-      }`}>
+        }`}>
         {completed && <CheckCircle size={12} fill="currentColor" className="text-white" />}
         {current && <div className="w-1.5 h-1.5 rounded-full bg-blue-600" />}
       </div>
