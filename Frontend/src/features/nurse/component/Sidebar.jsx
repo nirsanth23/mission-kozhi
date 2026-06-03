@@ -1,13 +1,12 @@
 import React, { useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useNavigate, useLocation } from "react-router-dom";
 import {
-  Home,
-  UserPlus,
-  Bed,
-  Stethoscope,
+  LayoutGrid,
   Calendar,
-  Package,
+  Bed,
   FileText,
+  Stethoscope,
+  Package,
   Settings,
   HelpCircle,
   LogOut,
@@ -18,26 +17,17 @@ import { logout } from "../../auth/services/authService";
 
 const Sidebar = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { profile, loading } = useNurseProfile();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
-  const currentDate = new Date();
-  const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  
-  const dayName = dayNames[currentDate.getDay()];
-  const day = currentDate.getDate().toString().padStart(2, "0");
-  const month = monthNames[currentDate.getMonth()];
-  const year = currentDate.getFullYear();
-
   const menuItems = [
-    { icon: Home, label: "Dashboard", path: "/nurse" },
-    { icon: Calendar, label: "OT Schedule", path: "/nurse/ot-schedule" },
-    { icon: UserPlus, label: "Patients Admission", path: "/nurse/admissions" },
-    { icon: FileText, label: "Discharge Checklist", path: "/nurse/discharge-management" },
-    { icon: Bed, label: "Ward & Bed Layout", path: "/nurse/beds" },
-    { icon: Stethoscope, label: "Physicians", path: "/nurse/physicians" },
-    { icon: Package, label: "Inventory Status", path: "/nurse/inventory" },
+    { icon: LayoutGrid, label: "DASHBOARD", path: "/nurse" },
+    { icon: Calendar, label: "OPERATION THETER SCHEDULE", path: "/nurse/ot-schedule" },
+    { icon: Bed, label: "PATIENTS ADMISSION", path: "/nurse/admissions" },
+    { icon: FileText, label: "PATIENTS DISCHARGE", path: "/nurse/beds", extraPaths: ["/nurse/discharge-management"] },
+    { icon: Stethoscope, label: "PHYSICIANS", path: "/nurse/physicians" },
+    { icon: Package, label: "INVENTORY", path: "/nurse/inventory" },
   ];
 
   const handleLogout = () => {
@@ -47,38 +37,33 @@ const Sidebar = () => {
 
   return (
     <aside className="h-full w-64 bg-[#061E8A] flex flex-col pt-8 pb-6 no-print overflow-hidden shadow-2xl font-['Poppins',sans-serif]">
-      {/* Date / Shift Banner */}
-      <div className="px-6 mb-8 text-white/80 border-b border-white/10 pb-6">
-        <p className="text-[10px] font-black uppercase tracking-widest text-white/40">Today's Duty</p>
-        <div className="mt-2 flex items-baseline gap-2">
-          <span className="text-3xl font-black text-white">{day}</span>
-          <span className="text-sm font-bold">{month} {year}</span>
-        </div>
-        <p className="text-xs text-white/60 font-semibold mt-1">{dayName} — Day Shift</p>
-      </div>
-
       {/* Menu Section */}
       <nav className="flex-1 overflow-y-auto">
         <div className="px-6 mb-4">
-          <span className="text-[10px] font-black uppercase tracking-widest text-white/40">Clinical Menu</span>
+          <span className="text-[10px] font-black uppercase tracking-widest text-white/40">MAIN OPERATIONS</span>
         </div>
         <ul className="space-y-1">
           {menuItems.map((item) => {
             const Icon = item.icon;
+            const isPathActive = location.pathname === item.path || 
+              (item.extraPaths && item.extraPaths.some(p => location.pathname.startsWith(p)));
+            
             return (
               <li key={item.label} className="pl-4">
                 <NavLink
                   to={item.path}
-                  end={item.path === "/nurse"}
-                  className={({ isActive }) =>
-                    `flex items-center gap-4 py-3 px-6 transition-all duration-300
-                    ${isActive 
-                      ? "bg-white text-[#061E8A] rounded-l-[12px] font-bold shadow-lg" 
-                      : "text-white/80 hover:text-white hover:bg-white/10 rounded-l-[12px]"}`
-                  }
+                  onClick={(e) => {
+                    // Prevent default NavLink behavior for active styling since we compute it manually
+                    e.preventDefault();
+                    navigate(item.path);
+                  }}
+                  className={`flex items-center gap-4 py-3.5 px-6 transition-all duration-300 rounded-l-[12px]
+                    ${isPathActive 
+                      ? "bg-white text-[#061E8A] font-bold shadow-lg" 
+                      : "text-white/80 hover:text-white hover:bg-white/10"}`}
                 >
                   <Icon size={18} />
-                  <span className="text-xs font-semibold">{item.label}</span>
+                  <span className="text-[11px] font-bold tracking-wider">{item.label}</span>
                 </NavLink>
               </li>
             );

@@ -321,3 +321,24 @@ CREATE TABLE IF NOT EXISTS public.discharge_checklists (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS public.nurse_inventory (
+    id BIGSERIAL PRIMARY KEY,
+    item_name VARCHAR(255) NOT NULL,
+    category VARCHAR(255) NOT NULL,
+    current_stock INTEGER NOT NULL,
+    reorder_level INTEGER NOT NULL,
+    location VARCHAR(255) NOT NULL,
+    last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    status VARCHAR(255) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.nurse_supply_requests (
+    id BIGSERIAL PRIMARY KEY,
+    request_id VARCHAR(255) NOT NULL,
+    requested_by VARCHAR(255) NOT NULL,
+    item_name VARCHAR(255) NOT NULL,
+    status VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+

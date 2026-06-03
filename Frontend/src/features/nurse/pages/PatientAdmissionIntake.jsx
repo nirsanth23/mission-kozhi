@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronDown, Calendar, ShieldAlert } from "lucide-react";
+import { ChevronDown, Calendar, ShieldAlert, Check } from "lucide-react";
 import NurseLayout from "../component/layout/NurseLayout";
 import axios from "axios";
 
@@ -26,6 +26,13 @@ export default function PatientAdmissionIntake() {
     doctorName: "",
     admissionDate: new Date().toISOString().split("T")[0],
     diagnosis: "",
+  });
+
+  const [checklist, setChecklist] = useState({
+    vitals: true,
+    allergy: false,
+    meds: false,
+    infection: false
   });
 
   const [patientError, setPatientError] = useState("");
@@ -333,16 +340,32 @@ export default function PatientAdmissionIntake() {
               <h3 className="font-bold text-gray-800 text-sm border-b pb-2 mb-1 flex items-center gap-2">
                 📋 Admission Checklist
               </h3>
-              <div className="space-y-3">
-                <ChecklistItem label="Initial Vitals Logged" checked={true} />
-                <ChecklistItem label="Allergy Verification" checked={false} />
-                <ChecklistItem label="Medication Reconciliation" checked={false} />
-                <ChecklistItem label="Infection Control Screen" checked={false} />
+              <div className="space-y-3 text-left">
+                <ChecklistItem 
+                  label="Initial Vitals Logged" 
+                  checked={checklist.vitals} 
+                  onChange={() => setChecklist(p => ({ ...p, vitals: !p.vitals }))} 
+                />
+                <ChecklistItem 
+                  label="Allergy Verification" 
+                  checked={checklist.allergy} 
+                  onChange={() => setChecklist(p => ({ ...p, allergy: !p.allergy }))} 
+                />
+                <ChecklistItem 
+                  label="Medication Reconciliation" 
+                  checked={checklist.meds} 
+                  onChange={() => setChecklist(p => ({ ...p, meds: !p.meds }))} 
+                />
+                <ChecklistItem 
+                  label="Infection Control Screen" 
+                  checked={checklist.infection} 
+                  onChange={() => setChecklist(p => ({ ...p, infection: !p.infection }))} 
+                />
               </div>
             </div>
 
             {/* Critical Protocols Widget */}
-            <div className="bg-red-50 border border-red-100 rounded-2xl p-6 shadow-sm space-y-4 text-red-950">
+            <div className="bg-red-50 border border-red-100 rounded-2xl p-6 shadow-sm space-y-4 text-red-950 text-left">
               <div className="flex items-center gap-2 font-bold text-red-700 text-sm">
                 <ShieldAlert size={18} />
                 Critical Protocols
@@ -350,13 +373,16 @@ export default function PatientAdmissionIntake() {
               <p className="text-xs leading-relaxed">
                 Ensure Fall Risk assessment is completed within 2 hours of arrival for all patients over 65.
               </p>
-              <button className="w-full py-2 bg-red-700 hover:bg-red-800 text-white rounded-xl text-xs font-bold shadow-sm active:scale-95 transition">
+              <button 
+                type="button"
+                className="w-full py-2 bg-red-700 hover:bg-red-800 text-white rounded-xl text-xs font-bold shadow-sm active:scale-95 transition"
+              >
                 Open Protocol Manual
               </button>
             </div>
 
             {/* Primary Care Team */}
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm space-y-4">
+            <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm space-y-4 text-left">
               <h3 className="font-bold text-gray-800 text-sm border-b pb-2 mb-1">
                 👥 Primary Care Team
               </h3>
@@ -372,16 +398,19 @@ export default function PatientAdmissionIntake() {
   );
 }
 
-function ChecklistItem({ label, checked }) {
+function ChecklistItem({ label, checked, onChange }) {
   return (
-    <label className="flex items-center gap-3 cursor-pointer p-1">
+    <div 
+      onClick={onChange}
+      className="flex items-center gap-3 cursor-pointer p-1"
+    >
       <div className={`w-5 h-5 rounded-md border flex items-center justify-center transition ${
         checked ? 'bg-blue-900 border-blue-900 text-white' : 'border-gray-300'
       }`}>
         {checked && <Check size={14} strokeWidth={3} />}
       </div>
-      <span className="text-xs font-semibold text-gray-700">{label}</span>
-    </label>
+      <span className="text-xs font-semibold text-gray-700 select-none">{label}</span>
+    </div>
   );
 }
 
@@ -398,3 +427,4 @@ function TeamMember({ name, role, initial }) {
     </div>
   );
 }
+

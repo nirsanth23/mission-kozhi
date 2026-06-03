@@ -236,16 +236,16 @@ export default function NurseBedWard() {
               const isOccupied = status === "occupied";
               const isVacant = status === "available" || status === "vacant";
               const isMaintenance = status === "maintenance" || status === "cleaning";
-              const isReserved = status === "reserved";
+              const isReserved = status === "reserved" || status === "retained";
 
               return (
                 <div 
                   key={bed.id} 
-                  className={`bg-white rounded-2xl border p-5 relative shadow-[0_4px_25px_rgb(0,0,0,0.01)] transition-all ${
+                  className={`bg-white rounded-2xl border p-5 relative shadow-[0_4px_25px_rgb(0,0,0,0.01)] transition-all flex flex-col justify-between min-h-[220px] ${
                     isOccupied ? 'border-red-100 hover:border-red-200' :
-                    isReserved ? 'border-blue-100 hover:border-blue-200' :
+                    isReserved ? 'border-blue-100 hover:border-blue-200 bg-blue-50/5' :
                     isMaintenance ? 'border-amber-100 hover:border-amber-200 bg-amber-50/10' :
-                    'border-gray-100 hover:border-gray-200'
+                    'border-gray-100 hover:border-gray-200 hover:shadow-md'
                   }`}
                 >
                   {/* Card Header */}
@@ -304,33 +304,40 @@ export default function NurseBedWard() {
                   </div>
 
                   {/* Card Content */}
-                  <div className="mt-4 min-h-[90px] flex flex-col justify-between">
+                  <div className="mt-4 flex-1 flex flex-col justify-between">
                     {isOccupied ? (
-                      <div>
+                      <div className="text-left">
                         <h4 className="font-black text-gray-900 text-sm">{bed.patientName}</h4>
                         <p className="text-[11px] text-gray-400 mt-1">Attending: {bed.doctorName || "—"}</p>
                         <p className="text-[10px] text-gray-400 font-bold mt-2">Admitted: {bed.admissionDate || "—"}</p>
+                        
+                        <div className="mt-4 pt-3 border-t border-gray-50 flex justify-between items-center">
+                          <span className="text-[10px] font-bold text-gray-400 uppercase">Vital Check</span>
+                          <span className="inline-flex px-2 py-0.5 rounded-full text-[9px] font-bold bg-green-50 text-green-700">Stable</span>
+                        </div>
                       </div>
                     ) : isReserved ? (
-                      <div>
-                        <h4 className="font-black text-gray-900 text-sm">Emily Davis</h4>
-                        <p className="text-[11px] text-blue-900 font-bold mt-1.5 uppercase tracking-wide">Reserved For: Pre-op</p>
+                      <div className="text-left">
+                        <h4 className="font-black text-gray-950 text-sm">{bed.patientName || "Emily Davis"}</h4>
+                        <p className="text-[11px] text-blue-900 font-bold mt-1.5 uppercase tracking-wide">Reserved For: Pre-op / Obs</p>
                         <p className="text-[10px] text-gray-400 font-bold mt-2">Admit Date: 30-Oct-2026</p>
                       </div>
                     ) : isMaintenance ? (
-                      <div className="space-y-1">
+                      <div className="space-y-1 text-left">
                         <p className="text-xs text-amber-700 font-bold">Under Sanitization</p>
                         <p className="text-[10px] text-gray-500 font-semibold leading-relaxed">Under routine sanitation & sterilization.</p>
-                        <p className="text-[10px] text-amber-700 font-bold mt-2">EST. READY: 6:00 PM</p>
+                        <p className="text-[10px] text-amber-700 font-bold mt-3">EST. READY: 6:00 PM</p>
                       </div>
                     ) : (
-                      <div className="flex flex-col items-center justify-center py-3">
-                        <p className="text-xs text-gray-400 font-bold uppercase tracking-wider mb-2">Vacant</p>
+                      <div className="flex flex-col items-center justify-center py-4">
+                        <div className="w-8 h-8 rounded-full bg-green-50 flex items-center justify-center text-green-600 mb-2">
+                          <Plus size={16} />
+                        </div>
                         <button 
                           onClick={() => navigate("/nurse/admissions/intake")}
                           className="px-4 py-1.5 bg-blue-900 text-white rounded-lg text-[10px] font-bold shadow-sm hover:bg-blue-800 transition"
                         >
-                          + Assign Patient
+                          Assign Patient
                         </button>
                       </div>
                     )}
@@ -355,7 +362,7 @@ export default function NurseBedWard() {
             </div>
 
             {/* Form */}
-            <form onSubmit={executeTransfer} className="p-6 space-y-4">
+            <form onSubmit={executeTransfer} className="p-6 space-y-4 text-left">
               {/* Patient Info Header */}
               <div className="bg-[#F4F7FC] border border-gray-100 rounded-xl p-4 flex gap-4 text-xs font-semibold text-gray-700">
                 <div className="flex-1">
@@ -424,7 +431,7 @@ export default function NurseBedWard() {
                   rows={3}
                   value={transferForm.reason}
                   onChange={(e) => setTransferForm(p => ({ ...p, reason: e.target.value }))}
-                  className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2 outline-none resize-none"
+                  className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2 outline-none resize-none text-sm"
                 />
               </div>
 
@@ -472,6 +479,12 @@ export default function NurseBedWard() {
                 </div>
               </div>
 
+              {/* Warning note footer */}
+              <div className="bg-amber-50 border border-amber-100 rounded-xl p-3.5 flex gap-2.5 text-amber-800 text-[11px] leading-relaxed">
+                <AlertCircle size={16} className="text-amber-600 flex-shrink-0 mt-0.5" />
+                <span><strong>Note:</strong> Transferring a patient requires doctor's clearance and will update the billing rates and active room assignment. Make sure clinical handover is completed.</span>
+              </div>
+
               {/* Action Buttons */}
               <div className="flex gap-4 pt-4 border-t border-gray-100 justify-end">
                 <button 
@@ -493,5 +506,7 @@ export default function NurseBedWard() {
         </div>
       )}
     </NurseLayout>
+
   );
 }
+

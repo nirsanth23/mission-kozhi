@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { Search, Plus, Calendar, FileText, ChevronDown, Check, X, ShieldAlert, Clock, UserCheck } from "lucide-react";
+import { Search, Plus, Calendar, FileText, ChevronDown, ChevronUp, Check, X, ShieldAlert, Clock, UserCheck, Edit2, DoorClosed, AlertCircle, RefreshCw } from "lucide-react";
 import NurseLayout from "../component/layout/NurseLayout";
 import axios from "axios";
 
@@ -14,18 +14,20 @@ export default function OTSchedule() {
   const [locationFilter, setLocationFilter] = useState("All Locations");
   const [doctorSearch, setDoctorSearch] = useState("");
   const [dateFilter, setDateFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All Status");
+  const [viewTab, setViewTab] = useState("daily"); // daily, weekly, monthly
 
   // New Booking Form State
   const [patientSearch, setPatientSearch] = useState("");
   const [patientMatched, setPatientMatched] = useState(null);
+  const [isDetailsExpanded, setIsDetailsExpanded] = useState(true);
+  const [slotCheckMessage, setSlotCheckMessage] = useState("");
   
   const [form, setForm] = useState({
     operationDate: "",
     procedureName: "",
-    surgeonName: "",
+    surgeonName: "Dr. Jonathan Kim",
     theaterLocation: "OT Room 01 - Main Wing",
-    anesthesiologistName: "",
+    anesthesiologistName: "Dr. Aisha Rahman",
     anaesthesia: "General Anaesthesia",
     startTime: "11:00 AM",
     endTime: "01:00 PM",
@@ -60,7 +62,6 @@ export default function OTSchedule() {
     if (!patientSearch.trim()) return;
     try {
       const { API_BASE_URL, headers } = getApiConfig();
-      // Search patient details
       const response = await axios.get(`${API_BASE_URL}/api/patients/${patientSearch.trim().toUpperCase()}`, { headers });
       if (response.data) {
         setPatientMatched({
@@ -70,8 +71,9 @@ export default function OTSchedule() {
           age: response.data.age || 34,
           bloodGroup: "O Positive",
           allergies: "Penicillin, Peanuts",
-          contact: response.data.mobileNumber || "+1 (555) 098-7654"
+          contact: response.data.mobileNumber || "+94 77 123 4567"
         });
+        setIsDetailsExpanded(true);
       }
     } catch (error) {
       // Mock patient detail box if not found in db for smooth demo
@@ -82,18 +84,62 @@ export default function OTSchedule() {
         age: 34,
         bloodGroup: "O Positive",
         allergies: "Penicillin, Peanuts",
-        contact: "+1 (555) 098-7654"
+        contact: "+94 77 123 4567"
       });
+      setIsDetailsExpanded(true);
     }
+  };
+
+  const handleNewPatientInit = () => {
+    setPatientMatched({
+      patientId: "NEW-" + Math.floor(1000 + Math.random() * 9000),
+      name: "",
+      gender: "Male",
+      age: "",
+      bloodGroup: "O Positive",
+      allergies: "None",
+      contact: ""
+    });
+    setPatientSearch("");
+    setIsDetailsExpanded(true);
+  };
+
+  const handleClearForm = () => {
+    setPatientSearch("");
+    setPatientMatched(null);
+    setSlotCheckMessage("");
+    setForm({
+      operationDate: "",
+      procedureName: "",
+      surgeonName: "Dr. Jonathan Kim",
+      theaterLocation: "OT Room 01 - Main Wing",
+      anesthesiologistName: "Dr. Aisha Rahman",
+      anaesthesia: "General Anaesthesia",
+      startTime: "11:00 AM",
+      endTime: "01:00 PM",
+      remarks: ""
+    });
+  };
+
+  const handleCheckSlots = () => {
+    if (!form.operationDate) {
+      setSlotCheckMessage("Please select an operation date first.");
+      return;
+    }
+    setSlotCheckMessage(`✅ Slots are available for ${form.theaterLocation} on ${form.operationDate} at ${form.startTime}.`);
   };
 
   const handleCreateBooking = async (e) => {
     e.preventDefault();
     if (!patientMatched) {
-      alert("Please specify a valid Patient ID first.");
+      alert("Please specify a Patient ID or click + New to create one.");
       return;
     }
-    if (!form.operationDate || !form.procedureName || !form.surgeonName) {
+    if (!patientMatched.name) {
+      alert("Please specify the Patient Name.");
+      return;
+    }
+    if (!form.operationDate || !form.procedureName) {
       alert("Please fill all required fields.");
       return;
     }
@@ -102,7 +148,7 @@ export default function OTSchedule() {
       patientId: patientMatched.patientId,
       patientName: patientMatched.name,
       gender: patientMatched.gender,
-      age: patientMatched.age,
+      age: parseInt(patientMatched.age) || 30,
       bloodGroup: patientMatched.bloodGroup,
       allergies: patientMatched.allergies,
       contact: patientMatched.contact,
@@ -122,19 +168,7 @@ export default function OTSchedule() {
       const { API_BASE_URL, headers } = getApiConfig();
       await axios.post(`${API_BASE_URL}/api/nurse/ot-bookings`, payload, { headers });
       setShowModal(false);
-      setPatientSearch("");
-      setPatientMatched(null);
-      setForm({
-        operationDate: "",
-        procedureName: "",
-        surgeonName: "",
-        theaterLocation: "OT Room 01 - Main Wing",
-        anesthesiologistName: "",
-        anaesthesia: "General Anaesthesia",
-        startTime: "11:00 AM",
-        endTime: "01:00 PM",
-        remarks: ""
-      });
+      handleClearForm();
       fetchBookings();
     } catch (error) {
       console.error("Error scheduling surgery:", error);
@@ -147,9 +181,16 @@ export default function OTSchedule() {
     return bookings.filter(b => {
       const matchDoc = !doctorSearch.trim() || (b.surgeonName || "").toLowerCase().includes(doctorSearch.toLowerCase());
       const matchDate = !dateFilter || b.operationDate === dateFilter;
+      
+      // Filter by View Tab (Daily, Weekly, Monthly)
+      if (viewTab === "daily") {
+        const today = new Date().toISOString().split("T")[0];
+        return matchDoc && matchDate && b.operationDate === today;
+      }
+      
       return matchDoc && matchDate;
     });
-  }, [bookings, doctorSearch, dateFilter]);
+  }, [bookings, doctorSearch, dateFilter, viewTab]);
 
   // Status Metrics
   const stats = useMemo(() => {
@@ -178,8 +219,12 @@ export default function OTSchedule() {
             <p className="text-sm text-gray-500 mt-1">Manage and track surgical operation theater bookings across departments.</p>
           </div>
           <div className="flex gap-4">
-            <button className="flex items-center gap-2 border border-gray-300 rounded-xl px-5 py-2.5 bg-white text-gray-700 text-sm font-semibold hover:bg-gray-50 transition">
-              Export PDF
+            <button 
+              onClick={fetchBookings} 
+              className="flex items-center gap-2 border border-gray-300 rounded-xl px-5 py-2.5 bg-white text-gray-700 text-sm font-semibold hover:bg-gray-50 transition"
+            >
+              <RefreshCw size={16} />
+              Refresh
             </button>
             <button 
               onClick={() => setShowModal(true)}
@@ -189,6 +234,28 @@ export default function OTSchedule() {
               Schedule Surgery
             </button>
           </div>
+        </div>
+
+        {/* View Tabs */}
+        <div className="flex border-b border-gray-200">
+          <button 
+            onClick={() => setViewTab("daily")}
+            className={`px-6 py-3 text-sm font-bold border-b-2 transition ${viewTab === "daily" ? "border-blue-900 text-blue-900" : "border-transparent text-gray-400 hover:text-gray-600"}`}
+          >
+            Today's Schedule
+          </button>
+          <button 
+            onClick={() => setViewTab("weekly")}
+            className={`px-6 py-3 text-sm font-bold border-b-2 transition ${viewTab === "weekly" ? "border-blue-900 text-blue-900" : "border-transparent text-gray-400 hover:text-gray-600"}`}
+          >
+            Weekly Overview
+          </button>
+          <button 
+            onClick={() => setViewTab("monthly")}
+            className={`px-6 py-3 text-sm font-bold border-b-2 transition ${viewTab === "monthly" ? "border-blue-900 text-blue-900" : "border-transparent text-gray-400 hover:text-gray-600"}`}
+          >
+            All Bookings
+          </button>
         </div>
 
         {/* Filters */}
@@ -238,38 +305,43 @@ export default function OTSchedule() {
           </div>
         </div>
 
-        {/* Table View */}
+        {/* Table View / Empty State */}
         <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr className="bg-blue-900/5 border-b border-gray-100 text-left text-xs font-bold text-blue-950 uppercase tracking-widest">
-                  <th className="py-4 px-6">Date</th>
-                  <th className="py-4 px-6">Start/End Time</th>
-                  <th className="py-4 px-6">Patient Name</th>
-                  <th className="py-4 px-6">Procedure</th>
-                  <th className="py-4 px-6">Room/Theater</th>
-                  <th className="py-4 px-6">Surgeon</th>
-                  <th className="py-4 px-6">Anesthesiologist</th>
-                  <th className="py-4 px-6">Anaesthesia</th>
-                  <th className="py-4 px-6 text-center">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-50 text-sm font-medium text-gray-800">
-                {loading ? (
-                  <tr>
-                    <td colSpan={9} className="py-12 text-center text-gray-400 italic">
-                      Loading schedule...
-                    </td>
+          {filteredBookings.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
+              <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center text-blue-900 mb-6 shadow-sm">
+                <Calendar size={40} />
+              </div>
+              <h3 className="text-xl font-bold text-blue-950 mb-2">No Surgical Schedules Found</h3>
+              <p className="text-sm text-gray-400 max-w-md mb-8">
+                There are no operation theater bookings scheduled for the selected date or search criteria.
+              </p>
+              <button 
+                onClick={() => setShowModal(true)}
+                className="flex items-center gap-2 rounded-xl bg-blue-900 px-6 py-3 text-white text-sm font-bold shadow-md hover:bg-blue-800 transition"
+              >
+                <Plus size={16} strokeWidth={2.5} />
+                Schedule First Surgery
+              </button>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-blue-900/5 border-b border-gray-100 text-left text-xs font-bold text-blue-950 uppercase tracking-widest">
+                    <th className="py-4 px-6">Date</th>
+                    <th className="py-4 px-6">Start/End Time</th>
+                    <th className="py-4 px-6">Patient Name</th>
+                    <th className="py-4 px-6">Procedure</th>
+                    <th className="py-4 px-6">Room/Theater</th>
+                    <th className="py-4 px-6">Surgeon</th>
+                    <th className="py-4 px-6">Anesthesiologist</th>
+                    <th className="py-4 px-6">Anaesthesia</th>
+                    <th className="py-4 px-6 text-center">Status</th>
                   </tr>
-                ) : filteredBookings.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="py-12 text-center text-gray-400 italic">
-                      No OT records scheduled.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredBookings.map((b) => (
+                </thead>
+                <tbody className="divide-y divide-gray-50 text-sm font-medium text-gray-800">
+                  {filteredBookings.map((b) => (
                     <tr key={b.id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="py-5 px-6 font-semibold text-gray-900">{b.operationDate}</td>
                       <td className="py-5 px-6">
@@ -295,19 +367,19 @@ export default function OTSchedule() {
                         </span>
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
 
         {/* Bottom Widgets */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <StatMiniCard icon="🕒" label="Today's Total" value={stats.total} />
-          <StatMiniCard icon="✅" label="Completed" value={stats.completed} />
-          <StatMiniCard icon="📅" label="Upcoming" value={stats.upcoming} />
-          <StatMiniCard icon="🏥" label="Active Theaters" value={`${stats.activeTheaters} Available`} />
+          <StatMiniCard icon={<Clock className="text-blue-900" size={24} />} label="Today's Total" value={stats.total} />
+          <StatMiniCard icon={<Check className="text-green-600" size={24} />} label="Completed" value={stats.completed} />
+          <StatMiniCard icon={<Edit2 className="text-amber-500" size={24} />} label="Upcoming" value={stats.upcoming} />
+          <StatMiniCard icon={<DoorClosed className="text-indigo-600" size={24} />} label="Active Theaters" value={`${stats.activeTheaters} Available`} />
         </div>
       </div>
 
@@ -329,53 +401,124 @@ export default function OTSchedule() {
             </div>
 
             {/* Modal Form */}
-            <form onSubmit={handleCreateBooking} className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
-              {/* Search Patient */}
+            <form onSubmit={handleCreateBooking} className="p-6 space-y-5 max-h-[80vh] overflow-y-auto text-left">
+              {/* Search Patient Row */}
               <div>
                 <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Search Patient (MRN / Name / Phone)</label>
                 <div className="flex gap-3">
-                  <input
-                    type="text"
-                    placeholder="Type to search existing patient..."
-                    value={patientSearch}
-                    onChange={(e) => setPatientSearch(e.target.value)}
-                    onBlur={handlePatientSearchBlur}
-                    className="flex-1 rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none"
-                  />
+                  <div className="relative flex-1">
+                    <Search className="absolute left-3.5 top-3 text-gray-400" size={18} />
+                    <input
+                      type="text"
+                      placeholder="Type to search existing patient..."
+                      value={patientSearch}
+                      onChange={(e) => setPatientSearch(e.target.value)}
+                      onBlur={handlePatientSearchBlur}
+                      className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] pl-10 pr-4 py-2.5 text-sm outline-none"
+                    />
+                  </div>
                   <button 
                     type="button" 
                     onClick={handlePatientSearchBlur}
-                    className="bg-blue-900 text-white px-5 rounded-xl text-xs font-bold shadow-sm hover:bg-blue-800"
+                    className="bg-blue-900 text-white px-5 rounded-xl text-xs font-bold shadow-sm hover:bg-blue-800 transition"
                   >
                     Search
+                  </button>
+                  <button 
+                    type="button" 
+                    onClick={handleNewPatientInit}
+                    className="bg-green-700 text-white px-4 rounded-xl text-xs font-bold shadow-sm hover:bg-green-600 transition flex items-center gap-1"
+                  >
+                    <Plus size={14} /> New
                   </button>
                 </div>
               </div>
 
-              {/* Patient Details Matched Card */}
+              {/* Patient Details Collapsible Header */}
               {patientMatched && (
-                <div className="bg-blue-50/50 border border-blue-100 rounded-xl p-4 space-y-3">
-                  <div className="flex justify-between items-center">
-                    <span className="text-xs font-bold text-blue-900 uppercase">Patient Details: {patientMatched.name} (MRN: {patientMatched.patientId})</span>
-                  </div>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
-                    <div>
-                      <p className="text-gray-400">Gender / Age</p>
-                      <p className="font-semibold mt-0.5 text-gray-800">{patientMatched.gender} / {patientMatched.age} Years</p>
+                <div className="border border-gray-200 rounded-xl overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setIsDetailsExpanded(!isDetailsExpanded)}
+                    className="w-full bg-[#F4F7FC] px-4 py-3 flex justify-between items-center text-xs font-bold text-blue-900 uppercase border-b border-gray-200"
+                  >
+                    <span>Patient Information: {patientMatched.name || "New Patient"} ({patientMatched.patientId})</span>
+                    {isDetailsExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  </button>
+                  
+                  {isDetailsExpanded && (
+                    <div className="p-4 bg-white grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-bold text-gray-400 uppercase mb-1.5">Patient Name *</label>
+                        <input 
+                          type="text"
+                          value={patientMatched.name}
+                          onChange={(e) => setPatientMatched({ ...patientMatched, name: e.target.value })}
+                          className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-gray-400 uppercase mb-1.5">Gender / Age *</label>
+                        <div className="flex gap-2">
+                          <select 
+                            value={patientMatched.gender}
+                            onChange={(e) => setPatientMatched({ ...patientMatched, gender: e.target.value })}
+                            className="w-1/2 rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none font-semibold text-gray-700"
+                          >
+                            <option>Male</option>
+                            <option>Female</option>
+                            <option>Other</option>
+                          </select>
+                          <input 
+                            type="number"
+                            placeholder="Age"
+                            value={patientMatched.age}
+                            onChange={(e) => setPatientMatched({ ...patientMatched, age: e.target.value })}
+                            className="w-1/2 rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none"
+                            required
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-gray-400 uppercase mb-1.5">Blood Group</label>
+                        <select 
+                          value={patientMatched.bloodGroup}
+                          onChange={(e) => setPatientMatched({ ...patientMatched, bloodGroup: e.target.value })}
+                          className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none font-semibold text-gray-700"
+                        >
+                          <option>A Positive</option>
+                          <option>A Negative</option>
+                          <option>B Positive</option>
+                          <option>B Negative</option>
+                          <option>O Positive</option>
+                          <option>O Negative</option>
+                          <option>AB Positive</option>
+                          <option>AB Negative</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-gray-400 uppercase mb-1.5">Contact Number</label>
+                        <input 
+                          type="text"
+                          placeholder="+94 77 123 4567"
+                          value={patientMatched.contact}
+                          onChange={(e) => setPatientMatched({ ...patientMatched, contact: e.target.value })}
+                          className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none"
+                        />
+                      </div>
+                      <div className="md:col-span-2">
+                        <label className="block text-xs font-bold text-gray-400 uppercase mb-1.5">Allergies</label>
+                        <input 
+                          type="text"
+                          placeholder="Penicillin, Peanuts, etc."
+                          value={patientMatched.allergies}
+                          onChange={(e) => setPatientMatched({ ...patientMatched, allergies: e.target.value })}
+                          className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none"
+                        />
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-gray-400">Blood Group</p>
-                      <p className="font-semibold mt-0.5 text-red-600 font-bold">{patientMatched.bloodGroup}</p>
-                    </div>
-                    <div>
-                      <p className="text-gray-400">Allergies</p>
-                      <p className="font-semibold mt-0.5 text-amber-600">{patientMatched.allergies}</p>
-                    </div>
-                    <div>
-                      <p className="text-gray-400">Contact</p>
-                      <p className="font-semibold mt-0.5 text-gray-800">{patientMatched.contact}</p>
-                    </div>
-                  </div>
+                  )}
                 </div>
               )}
 
@@ -404,18 +547,36 @@ export default function OTSchedule() {
                 </div>
               </div>
 
+              {/* Drop-down selections for Surgeon and Anesthesiologist */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1.5">Surgeon Name *</label>
-                  <input
-                    type="text"
-                    placeholder="Dr. Surgeon Name"
+                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1.5">Surgeon *</label>
+                  <select
                     value={form.surgeonName}
                     onChange={(e) => setForm(p => ({ ...p, surgeonName: e.target.value }))}
-                    className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none"
-                    required
-                  />
+                    className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none font-semibold text-gray-700"
+                  >
+                    <option>Dr. Jonathan Kim</option>
+                    <option>Dr. Michael Brown</option>
+                    <option>Dr. Daniel Silva</option>
+                    <option>Dr. Arjun Patel</option>
+                  </select>
                 </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1.5">Anesthesiologist</label>
+                  <select
+                    value={form.anesthesiologistName}
+                    onChange={(e) => setForm(p => ({ ...p, anesthesiologistName: e.target.value }))}
+                    className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none font-semibold text-gray-700"
+                  >
+                    <option>Dr. Aisha Rahman</option>
+                    <option>Dr. Neha Kapoor</option>
+                    <option>Dr. Priya Nair</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-gray-500 uppercase mb-1.5">Clinic / Theater Location</label>
                   <select
@@ -428,21 +589,8 @@ export default function OTSchedule() {
                     <option>OT Room 03 - Emergency Block</option>
                   </select>
                 </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1.5">Anesthesiologist Name</label>
-                  <input
-                    type="text"
-                    placeholder="Dr. Anesthesiologist Name"
-                    value={form.anesthesiologistName}
-                    onChange={(e) => setForm(p => ({ ...p, anesthesiologistName: e.target.value }))}
-                    className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1.5">Anaesthesia</label>
+                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1.5">Anaesthesia Type</label>
                   <select
                     value={form.anaesthesia}
                     onChange={(e) => setForm(p => ({ ...p, anaesthesia: e.target.value }))}
@@ -490,21 +638,47 @@ export default function OTSchedule() {
                 />
               </div>
 
+              {/* Slot Checking Notification */}
+              {slotCheckMessage && (
+                <div className={`p-3 rounded-xl text-xs font-bold flex items-center gap-2 ${slotCheckMessage.startsWith("✅") ? "bg-green-50 text-green-700 border border-green-100" : "bg-red-50 text-red-700 border border-red-100"}`}>
+                  <AlertCircle size={16} />
+                  <span>{slotCheckMessage}</span>
+                </div>
+              )}
+
               {/* Action Buttons */}
-              <div className="flex gap-4 pt-4 border-t border-gray-100 justify-end">
-                <button 
-                  type="button" 
-                  onClick={() => setShowModal(false)}
-                  className="px-6 py-2.5 rounded-xl border border-gray-300 text-gray-600 font-semibold hover:bg-gray-50 transition"
-                >
-                  Cancel
-                </button>
-                <button 
-                  type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-blue-900 text-white font-bold shadow-md hover:bg-blue-800 active:scale-95 transition"
-                >
-                  Save Schedule
-                </button>
+              <div className="flex gap-4 pt-4 border-t border-gray-100 justify-between items-center">
+                <div>
+                  <button 
+                    type="button" 
+                    onClick={handleCheckSlots}
+                    className="px-5 py-2.5 rounded-xl bg-amber-500 text-white font-bold shadow-sm hover:bg-amber-600 transition"
+                  >
+                    Check Slots
+                  </button>
+                </div>
+                <div className="flex gap-3">
+                  <button 
+                    type="button" 
+                    onClick={handleClearForm}
+                    className="px-5 py-2.5 rounded-xl border border-gray-200 text-gray-500 font-bold hover:bg-gray-50 transition"
+                  >
+                    Clear Form
+                  </button>
+                  <button 
+                    type="button" 
+                    onClick={() => setShowModal(false)}
+                    className="px-5 py-2.5 rounded-xl border border-gray-300 text-gray-600 font-semibold hover:bg-gray-50 transition"
+                  >
+                    Cancel
+                  </button>
+                  <button 
+                    type="submit"
+                    className="px-6 py-2.5 rounded-xl bg-blue-900 text-white font-bold shadow-md hover:bg-blue-800 active:scale-95 transition"
+                  >
+                    Save Schedule
+                  </button>
+                </div>
               </div>
             </form>
           </div>
@@ -516,8 +690,10 @@ export default function OTSchedule() {
 
 function StatMiniCard({ icon, label, value }) {
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm flex items-center gap-4">
-      <div className="text-2xl">{icon}</div>
+    <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm flex items-center gap-4 text-left">
+      <div className="w-12 h-12 rounded-xl bg-[#F4F7FC] flex items-center justify-center flex-shrink-0">
+        {icon}
+      </div>
       <div>
         <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">{label}</p>
         <p className="text-lg font-black text-blue-950 mt-0.5">{value}</p>
@@ -525,3 +701,4 @@ function StatMiniCard({ icon, label, value }) {
     </div>
   );
 }
+

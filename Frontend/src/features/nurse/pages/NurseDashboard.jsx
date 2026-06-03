@@ -100,20 +100,7 @@ export default function NurseDashboard() {
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 px-6 py-4">
-        {/* Header Breadcrumb */}
-        <div className="text-xs font-semibold text-blue-600 uppercase tracking-widest">
-          patient discharge
-        </div>
-
-        {/* Dashboard Title */}
-        <div className="flex justify-between items-center">
-          <div>
-            <h1 className="text-3xl font-black text-gray-900">Nurse Dashboard</h1>
-            <p className="text-sm text-gray-500 mt-1">Real-time clinical management and patient care tracking.</p>
-          </div>
-        </div>
-
+      <div className="flex flex-col gap-6 px-6 py-4 mt-2">
         {/* Top Census Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Ward Census Card */}
@@ -122,7 +109,7 @@ export default function NurseDashboard() {
               <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Ward Census</p>
               <div className="flex items-baseline gap-2 mt-2">
                 <span className="text-[34px] font-black text-blue-950">{census.occupied}</span>
-                <span className="text-sm text-gray-400 font-bold">/ {census.total} Beds occupied ({census.pct}%)</span>
+                <span className="text-xs text-gray-400 font-bold">/ {census.total} Beds occupied ({census.pct}%)</span>
               </div>
             </div>
             <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden mt-4">
@@ -140,9 +127,14 @@ export default function NurseDashboard() {
               <h3 className="font-bold text-gray-800 mt-2 text-base">Morning Shift A</h3>
               <p className="text-xs text-gray-400 mt-1">Next scheduled: 11:30 AM</p>
             </div>
-            <div className="flex items-center justify-between text-xs font-semibold text-gray-700 mt-2">
-              <span>Progress</span>
-              <span>14/18 Patients</span>
+            <div>
+              <div className="flex items-center justify-between text-xs font-semibold text-gray-700 mb-1.5">
+                <span>Progress</span>
+                <span className="font-bold">14/18 Patients</span>
+              </div>
+              <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+                <div className="bg-blue-900 h-full rounded-full" style={{ width: `${Math.round((14/18)*100)}%` }}></div>
+              </div>
             </div>
           </div>
 

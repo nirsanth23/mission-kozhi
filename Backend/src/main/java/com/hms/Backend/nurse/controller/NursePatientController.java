@@ -78,6 +78,12 @@ public class NursePatientController {
     private DischargeChecklistRepository dischargeChecklistRepository;
 
     @Autowired
+    private NurseInventoryRepository nurseInventoryRepository;
+
+    @Autowired
+    private NurseSupplyRequestRepository nurseSupplyRequestRepository;
+
+    @Autowired
     private com.hms.Backend.receptionist.service.InpatientService inpatientService;
 
     // ======= BED ENDPOINTS (for Nurse portal) =======
@@ -389,5 +395,73 @@ public class NursePatientController {
         }
 
         return ResponseEntity.ok(saved);
+    }
+
+    // ======= INVENTORY ENDPOINTS =======
+    @GetMapping("/inventory")
+    public ResponseEntity<List<NurseInventoryItem>> getInventoryItems() {
+        return ResponseEntity.ok(nurseInventoryRepository.findAll());
+    }
+
+    @GetMapping("/inventory/supply-requests")
+    public ResponseEntity<List<NurseSupplyRequest>> getSupplyRequests() {
+        return ResponseEntity.ok(nurseSupplyRequestRepository.findAllByOrderByCreatedAtDesc());
+    }
+
+    // ======= PHYSICIANS ENDPOINTS (Mocked for Nurse Portal alignment) =======
+    @GetMapping("/physicians-directory")
+    public ResponseEntity<List<Map<String, Object>>> getPhysiciansDirectory() {
+        return ResponseEntity.ok(List.of(
+            Map.of(
+                "name", "Dr. Jonathan Kim",
+                "specialty", "Cardiology",
+                "department", "Cardiology",
+                "status", "Available",
+                "wardRoom", "Ward 3A Room 312",
+                "contact", "0777857485"
+            ),
+            Map.of(
+                "name", "Dr. Jonathan Kim",
+                "specialty", "Cardiology",
+                "department", "Cardiology",
+                "status", "Available",
+                "wardRoom", "Ward 3A Room 312",
+                "contact", "0777857485"
+            ),
+            Map.of(
+                "name", "Dr. Jonathan Kim",
+                "specialty", "Cardiology",
+                "department", "Cardiology",
+                "status", "Available",
+                "wardRoom", "Ward 3A Room 312",
+                "contact", "0777857485"
+            ),
+            Map.of(
+                "name", "Dr. Jonathan Kim",
+                "specialty", "Cardiology",
+                "department", "Cardiology",
+                "status", "Available",
+                "wardRoom", "Ward 3A Room 312",
+                "contact", "0777857485"
+            )
+        ));
+    }
+
+    @GetMapping("/physicians/on-call")
+    public ResponseEntity<List<Map<String, Object>>> getOnCallDoctors() {
+        return ResponseEntity.ok(List.of(
+            Map.of("name", "Dr. Michael Brown", "specialty", "Cardiology", "status", "ON CALL"),
+            Map.of("name", "Dr. Aisha Rahman", "specialty", "Intensivist", "status", "ON CALL"),
+            Map.of("name", "Dr. Daniel Silva", "specialty", "General Medicine", "status", "ON DUTY"),
+            Map.of("name", "Dr. Neha Kapoor", "specialty", "Pediatrics", "status", "ON CALL")
+        ));
+    }
+
+    @GetMapping("/physicians/communications")
+    public ResponseEntity<List<Map<String, Object>>> getRecentCommunications() {
+        return ResponseEntity.ok(List.of(
+            Map.of("doctor", "Dr. Priya Nair", "time", "10:45 AM", "message", "ICU bed 4 patient status updated. Continue monitoring vitals."),
+            Map.of("doctor", "Dr. Arjun Patel", "time", "09:32 AM", "message", "Please review lab results for Room 418 and advise.")
+        ));
     }
 }
