@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { 
   Search, Calendar, User, Clock, CheckCircle, ChevronLeft, 
   ChevronRight, ArrowRight, UserPlus, LogIn, Printer, HelpCircle,
-  Stethoscope, Activity, AlertCircle, Info, ChevronDown, Check, X,
+  Stethoscope, Heart, AlertCircle, Info, ChevronDown, Check, X,
   MapPin, Phone, Hash, DollarSign, FileText, RefreshCw, Save
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -280,21 +280,22 @@ export default function AppointmentScheduling() {
       <div className="grid grid-cols-5 gap-4 mb-10 items-start">
         {/* 1. Patient Lookup */}
         <div className="space-y-4">
-          <label className="text-[14px] font-bold text-[#374151] font-['Inter',sans-serif]">1. Patient Lookup</label>
+          <label className="text-[14px] font-semibold text-[#374151] font-['Inter',sans-serif]">1. Patient Lookup</label>
           <div className="relative">
-            <div className={`flex items-center gap-3 bg-white border ${showPatientResults ? 'border-[#061E8A]/20' : 'border-gray-100'} rounded-2xl px-4 shadow-sm transition h-[72px]`}>
-              <Search size={20} className="text-gray-300" />
-              <input 
-                type="text" 
+            <div className={`flex items-center gap-2 bg-white border ${showPatientResults ? 'border-[#061E8A]/20' : 'border-gray-200'} rounded-lg p-[10px] shadow-sm transition h-[62px]`}>
+              <Search size={22} className="text-gray-400 shrink-0 self-center" />
+              <textarea 
                 placeholder="MRN, Name or Phone number"
-                className="flex-1 text-[14px] outline-none bg-transparent text-[#6B7280] placeholder:text-[#6B7280] font-['Inter',sans-serif] font-normal"
+                className="flex-1 text-[14px] outline-none bg-transparent text-[#6B7280] placeholder:text-[#6B7280] font-['Inter',sans-serif] font-normal resize-none leading-[17px] h-[34px] overflow-hidden py-[1px]"
                 value={patientSearch}
                 onChange={(e) => {
-                  setPatientSearch(e.target.value);
+                  const val = e.target.value.replace(/\n/g, '');
+                  setPatientSearch(val);
                   setShowPatientResults(true);
                   if (selectedPatient) setSelectedPatient(null);
                 }}
                 onFocus={() => setShowPatientResults(true)}
+                rows={2}
               />
             </div>
 
@@ -340,12 +341,16 @@ export default function AppointmentScheduling() {
         </div>
 
         <div className="space-y-4">
-          <label className="text-[14px] font-bold text-[#374151] font-['Inter',sans-serif]">2. Department</label>
+          <label className="text-[14px] font-semibold text-[#374151] font-['Inter',sans-serif]">2. Department</label>
           <div className="relative">
-            <div className="w-full h-[72px] bg-white border border-gray-100 rounded-2xl px-14 flex items-center shadow-sm hover:border-[#061E8A]/20 transition cursor-pointer relative">
-              <p className="flex-1 text-[14px] font-bold text-gray-700 font-['Inter',sans-serif]">
+            <div className="w-full h-[62px] bg-white border border-gray-200 rounded-lg p-[10px] flex items-center gap-2 shadow-sm hover:border-[#061E8A]/20 transition cursor-pointer relative">
+              <div className="w-9 h-9 rounded-full bg-[#E1F7ED] flex items-center justify-center text-[#22C55E] shrink-0">
+                <Heart size={18} className="text-[#22C55E]" />
+              </div>
+              <p className="flex-1 text-[14px] font-semibold text-gray-700 font-['Inter',sans-serif] leading-tight truncate">
                 {selectedDept}
               </p>
+              <ChevronDown size={18} className="text-gray-300 pointer-events-none shrink-0" />
               <select 
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                 value={selectedDept}
@@ -354,57 +359,58 @@ export default function AppointmentScheduling() {
                 {departments.map(d => <option key={d} value={d}>{d}</option>)}
               </select>
             </div>
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[#E1F7ED] flex items-center justify-center text-[#22C55E]">
-              <Activity size={18} />
-            </div>
-            <ChevronDown size={18} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-300 pointer-events-none" />
           </div>
         </div>
 
         {/* 3. Doctor */}
         <div className="space-y-4">
-          <label className="text-[14px] font-bold text-[#374151] font-['Inter',sans-serif]">3. Doctor</label>
+          <label className="text-[14px] font-semibold text-[#374151] font-['Inter',sans-serif]">3. Doctor</label>
           <div className="relative">
-            <div className="flex items-center gap-3 h-[72px] bg-white border border-gray-100 rounded-2xl px-3 shadow-sm hover:border-[#061E8A]/20 transition cursor-pointer relative">
-              <div className="w-11 h-11 bg-[#2EB67D]/10 rounded-full overflow-hidden flex items-center justify-center ring-1 ring-gray-50 shrink-0">
+            <div className="flex items-center gap-2 h-[62px] bg-white border border-gray-200 rounded-lg p-[10px] shadow-sm hover:border-[#061E8A]/20 transition cursor-pointer relative">
+              <div className="w-9 h-9 bg-[#2EB67D]/10 rounded-full overflow-hidden flex items-center justify-center ring-1 ring-gray-50 shrink-0">
                 <img 
-                  src={selectedDoctor?.image || "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&q=80&w=100"} 
+                  src={selectedDoctor?.profilePic || selectedDoctor?.image || "https://api.dicebear.com/7.x/avataaars/svg?seed=" + encodeURIComponent(selectedDoctor?.name || "doctor") + "&radius=50"} 
                   alt="" 
                   className="w-full h-full object-cover" 
                 />
               </div>
               <div className="flex-1 overflow-hidden leading-tight">
                 <p className="text-[14px] font-bold text-gray-900 truncate font-['Inter',sans-serif]">
-                  {selectedDoctor?.name || "Dr. Nimal Perera"}
+                  {selectedDoctor?.name ? (selectedDoctor.name.startsWith("Dr.") ? selectedDoctor.name : `Dr. ${selectedDoctor.name}`) : "Dr. Nimal Perera"}
                 </p>
-                <p className="text-[11px] text-gray-400 font-bold opacity-70">
+                <p className="text-[9px] text-[#9CA3AF] font-normal leading-[20px] truncate">
                   {selectedDoctor?.specialization ? `Consultant ${selectedDoctor.specialization}` : "Consultant Cardiologist"}
                 </p>
-                {/* Hidden select for real functionality */}
-                <select 
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                  value={selectedDoctor?.id || ""}
-                  onChange={(e) => setSelectedDoctor(doctors.find(d => d.id === Number(e.target.value)))}
-                >
-                  {filteredDoctors.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-                </select>
               </div>
-              <ChevronDown size={18} className="text-gray-300 pointer-events-none" />
+              <ChevronDown size={18} className="text-gray-300 pointer-events-none shrink-0" />
+              {/* Hidden select for real functionality */}
+              <select 
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                value={selectedDoctor?.id || ""}
+                onChange={(e) => setSelectedDoctor(doctors.find(d => d.id === Number(e.target.value)))}
+              >
+                {filteredDoctors.map(d => (
+                  <option key={d.id} value={d.id}>
+                    {d.name.startsWith("Dr.") ? d.name : `Dr. ${d.name}`}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
         </div>
 
         {/* 4. Consultation Type */}
         <div className="space-y-4">
-          <label className="text-[14px] font-bold text-[#374151] font-['Inter',sans-serif]">4. Consultation Type</label>
+          <label className="text-[14px] font-semibold text-[#374151] font-['Inter',sans-serif]">4. Consultation Type</label>
           <div className="relative">
-            <div className="flex items-center gap-3 h-[72px] bg-white border border-gray-100 rounded-2xl px-3 shadow-sm hover:border-[#061E8A]/20 transition cursor-pointer relative">
-               <div className="w-9 h-9 rounded-full bg-[#F0F4FF] flex items-center justify-center text-[#061E8A]">
+            <div className="flex items-center gap-2 h-[62px] bg-white border border-gray-200 rounded-lg p-[10px] shadow-sm hover:border-[#061E8A]/20 transition cursor-pointer relative">
+               <div className="w-9 h-9 rounded-full bg-[#F0F4FF] flex items-center justify-center text-[#061E8A] shrink-0">
                 <User size={18} />
               </div>
-              <p className="flex-1 text-[14px] font-bold text-gray-700 font-['Inter',sans-serif]">
+              <p className="flex-1 text-[14px] font-semibold text-[#374151] font-['Inter',sans-serif] leading-tight">
                 {consultationType}
               </p>
+              <ChevronDown size={18} className="text-gray-300 pointer-events-none shrink-0" />
               <select 
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                 value={consultationType}
@@ -414,27 +420,36 @@ export default function AppointmentScheduling() {
                 <option>Follow-up</option>
                 <option>Procedure</option>
               </select>
-              <ChevronDown size={18} className="text-gray-300 pointer-events-none" />
             </div>
           </div>
         </div>
 
         {/* 5. Priority */}
         <div className="space-y-4">
-          <label className="text-[14px] font-bold text-[#374151] font-['Inter',sans-serif]">5. Priority</label>
-          <div className="flex gap-2.5">
+          <label className="text-[14px] font-semibold text-[#374151] font-['Inter',sans-serif]">5. Priority</label>
+          <div className="flex gap-2 h-[62px] items-start">
             {[
-              { label: "Low", styles: "text-gray-900 bg-white border-gray-100" },
-              { label: "Normal", styles: "text-white bg-[#061E8A] border-[#061E8A]" },
-              { label: "High", styles: "text-[#EF4444] bg-[#FEE2E2]/30 border-[#FEE2E2]" }
+              { 
+                label: "Low", 
+                activeStyles: "bg-[#F1F5F9] border-[#CBD5E1] text-[#0F172A]", 
+                inactiveStyles: "bg-white border-[#E2E8F0] text-[#1F2937]" 
+              },
+              { 
+                label: "Normal", 
+                activeStyles: "bg-[#061E8A] border-[#061E8A] text-white", 
+                inactiveStyles: "bg-white border-[#E2E8F0] text-[#1F2937]" 
+              },
+              { 
+                label: "High", 
+                activeStyles: "bg-[#EF4444] border-[#EF4444] text-white", 
+                inactiveStyles: "bg-[#FEF2F2] border-[#FECACA] text-[#EF4444]" 
+              }
             ].map(p => (
               <button
                 key={p.label}
                 onClick={() => setPriority(p.label)}
-                className={`flex-1 h-[46px] rounded-xl text-[14px] font-bold transition border
-                  ${priority === p.label 
-                    ? p.styles 
-                    : 'bg-white text-gray-400 border-gray-100 hover:border-gray-200'}`}
+                className={`flex-1 h-[34px] rounded-lg text-[12px] font-semibold transition border cursor-pointer
+                  ${priority === p.label ? p.activeStyles : p.inactiveStyles}`}
               >
                 {p.label}
               </button>
@@ -448,7 +463,7 @@ export default function AppointmentScheduling() {
         <div className="col-span-12 lg:col-span-8">
           <div className="bg-white rounded-[32px] shadow-sm border border-gray-100 p-10">
             <div className="flex justify-between items-center mb-10">
-              <h2 className="text-[14px] font-bold text-[#374151] leading-[20px] font-['Inter',sans-serif]">6. Select Date & Time</h2>
+              <h2 className="text-[14px] font-semibold text-[#374151] leading-[20px] font-['Inter',sans-serif]">6. Select Date & Time</h2>
               <span className="text-[11px] text-gray-400 uppercase font-bold tracking-widest leading-none">Time Zone: Asia/Kolkata (IST)</span>
             </div>
 
@@ -550,95 +565,123 @@ export default function AppointmentScheduling() {
             </div>
           </div>
         </div>
-
         {/* Right Column - Summary */}
         <div className="col-span-12 lg:col-span-4">
-          <div className="bg-white rounded-[32px] shadow-sm border border-gray-100 p-8 sticky top-8">
-             <div className="flex items-center gap-4 mb-10">
-              <div className="w-12 h-12 bg-[#F0F4FF] rounded-2xl flex items-center justify-center">
-                <FileText size={22} className="text-[#061E8A]" />
+          <div className="bg-white rounded-xl border border-[#F3F4F6] p-6 sticky top-8">
+             <div className="flex items-center gap-4 mb-6">
+              <div className="w-10 h-10 bg-[#F0F4FF] rounded-full flex items-center justify-center">
+                <FileText size={20} className="text-[#061E8A]" />
               </div>
-              <h2 className="text-xl font-bold text-gray-900">Appointment Summary</h2>
+              <h2 className="text-[18px] font-semibold text-gray-900 font-['Inter',sans-serif]">Appointment Summary</h2>
             </div>
 
-            <div className="space-y-7 mb-10">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center overflow-hidden grayscale opacity-40 ring-1 ring-gray-100">
-                   <User size={24} className="text-gray-400" />
-                </div>
-                <div>
-                  <p className="text-[11px] font-bold text-gray-300 uppercase tracking-wider mb-0.5">Patient</p>
-                  <p className="text-[15px] font-bold text-[#061E8A]">{selectedPatient?.name || "No patient selected"}</p>
-                  {selectedPatient && <p className="text-[11px] text-gray-400 font-bold uppercase mt-0.5">MRN: {selectedPatient.patientId}</p>}
-                </div>
-              </div>
-
-               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-[#F0F4FF] rounded-full flex items-center justify-center overflow-hidden ring-1 ring-gray-50">
-                   <User size={24} className="text-[#061E8A]" />
-                </div>
-                <div>
-                  <p className="text-[11px] font-bold text-gray-300 uppercase tracking-wider mb-0.5">Doctor</p>
-                  <p className="text-[15px] font-bold text-[#061E8A]">{selectedDoctor?.name || "No doctor selected"}</p>
-                  <p className="text-[11px] text-gray-400 font-bold uppercase mt-0.5">Consultant {selectedDoctor?.specialization || "Cardiologist"}</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 bg-white border border-gray-100 rounded-2xl flex items-center justify-center shadow-sm">
-                  <Stethoscope size={20} className="text-[#061E8A]" />
-                </div>
-                <div>
-                  <p className="text-[11px] font-bold text-gray-300 uppercase tracking-wider mb-0.5">Department</p>
-                  <p className="text-[15px] font-bold text-gray-900">{selectedDept}</p>
+            <div className="space-y-4 mb-8">
+              {/* Patient */}
+              <div className="flex items-center gap-4 h-[50px]">
+                {selectedPatient ? (
+                  <div className="w-10 h-10 rounded-full overflow-hidden flex items-center justify-center shrink-0">
+                    <img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=100" alt="" className="w-full h-full object-cover" />
+                  </div>
+                ) : (
+                  <div className="w-10 h-10 bg-gray-50 rounded-full flex items-center justify-center overflow-hidden shrink-0">
+                    <User size={20} className="text-gray-400" />
+                  </div>
+                )}
+                <div className="flex-1 min-w-0">
+                  <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Inter',sans-serif]">Patient</p>
+                  <p className="text-[14px] font-bold text-[#061E8A] font-['Inter',sans-serif] leading-tight truncate">{selectedPatient?.name || "No patient selected"}</p>
+                  {selectedPatient && (
+                    <p className="text-[10px] text-[#6B7280] font-normal leading-[15px] font-['Inter',sans-serif] truncate">
+                      MRN: {selectedPatient.patientId} • {selectedPatient.gender}, {selectedPatient.age} Y
+                    </p>
+                  )}
                 </div>
               </div>
 
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 bg-white border border-gray-100 rounded-2xl flex items-center justify-center shadow-sm">
-                  <Calendar size={20} className="text-[#061E8A]" />
+              {/* Doctor */}
+              <div className="flex items-center gap-4 h-[50px]">
+                <div className="w-10 h-10 rounded-full overflow-hidden flex items-center justify-center shrink-0">
+                  <img 
+                    src={selectedDoctor?.profilePic || selectedDoctor?.image || "https://api.dicebear.com/7.x/avataaars/svg?seed=" + encodeURIComponent(selectedDoctor?.name || "doctor") + "&radius=50"} 
+                    alt="" 
+                    className="w-full h-full object-cover" 
+                  />
                 </div>
-                <div>
-                  <p className="text-[11px] font-bold text-gray-300 uppercase tracking-wider mb-0.5">Date & Time</p>
-                  <p className="text-[15px] font-bold text-gray-900 leading-snug">{selectedDate.toLocaleDateString('default', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
-                  <p className="text-[15px] font-bold text-[#061E8A] mt-0.5">{selectedTime || "--:-- --"}</p>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Inter',sans-serif]">Doctor</p>
+                  <p className="text-[14px] font-bold text-[#061E8A] font-['Inter',sans-serif] leading-tight truncate">
+                    {selectedDoctor?.name ? (selectedDoctor.name.startsWith("Dr.") ? selectedDoctor.name : `Dr. ${selectedDoctor.name}`) : "No doctor selected"}
+                  </p>
+                  <p className="text-[10px] text-[#6B7280] font-normal leading-[15px] font-['Inter',sans-serif] truncate">
+                    {selectedDoctor?.specialization ? `Consultant ${selectedDoctor.specialization}` : "Consultant Cardiologist"}
+                  </p>
                 </div>
               </div>
 
-               <div className="flex items-start gap-4">
-                <div className="w-12 h-12 bg-white border border-gray-100 rounded-2xl flex items-center justify-center shadow-sm">
-                  <LogIn size={20} className="text-[#061E8A]" />
+              {/* Department */}
+              <div className="flex items-center gap-4 h-[50px]">
+                <div className="w-10 h-10 rounded-full bg-[#E1F7ED] flex items-center justify-center text-[#22C55E] shrink-0">
+                  <Heart size={18} className="text-[#22C55E]" />
                 </div>
-                <div>
-                  <p className="text-[11px] font-bold text-gray-300 uppercase tracking-wider mb-0.5">Consultation Type</p>
-                  <p className="text-[15px] font-bold text-[#061E8A]">{consultationType}</p>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Inter',sans-serif]">Department</p>
+                  <p className="text-[14px] font-bold text-[#061E8A] font-['Inter',sans-serif] leading-tight truncate">{selectedDept}</p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 bg-white border border-gray-100 rounded-2xl flex items-center justify-center shadow-sm">
-                  <AlertCircle size={20} className="text-[#FF7A00]" />
+              {/* Date & Time */}
+              <div className="flex items-center gap-4 h-[50px]">
+                <div className="w-10 h-10 rounded-full bg-[#F0F4FF] flex items-center justify-center text-[#061E8A] shrink-0">
+                  <Calendar size={18} className="text-[#061E8A]" />
                 </div>
-                <div>
-                  <p className="text-[11px] font-bold text-gray-300 uppercase tracking-wider mb-0.5">Priority</p>
-                  <div className="flex items-center gap-2 mt-0.5">
-                    <div className="w-2 h-2 bg-[#061E8A] rounded-full"></div>
-                    <p className="text-[15px] font-bold text-gray-900">{priority}</p>
+                <div className="flex-1 min-w-0 leading-tight">
+                  <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Inter',sans-serif]">Date & Time</p>
+                  <p className="text-[14px] font-bold text-[#061E8A] font-['Inter',sans-serif] leading-tight truncate">
+                    {selectedDate.toLocaleDateString('default', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                  </p>
+                  <p className="text-[10px] text-[#6B7280] font-normal leading-[15px] font-['Inter',sans-serif] truncate">{selectedTime || "--:-- --"}</p>
+                </div>
+              </div>
+
+              {/* Consultation Type */}
+              <div className="flex items-center gap-4 h-[50px]">
+                <div className="w-10 h-10 rounded-full bg-[#F0F4FF] flex items-center justify-center text-[#061E8A] shrink-0">
+                  <User size={18} className="text-[#061E8A]" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Inter',sans-serif]">Consultation Type</p>
+                  <p className="text-[14px] font-bold text-[#061E8A] font-['Inter',sans-serif] leading-tight truncate">{consultationType}</p>
+                </div>
+              </div>
+
+              {/* Priority */}
+              <div className="flex items-center gap-4 h-[50px]">
+                <div className="w-10 h-10 rounded-full bg-[#FEE2E2] flex items-center justify-center text-[#EF4444] shrink-0">
+                  <AlertCircle size={18} className="text-[#EF4444]" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Inter',sans-serif]">Priority</p>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <div className={`w-2 h-2 rounded-full ${
+                      priority === 'High' ? 'bg-[#EF4444]' : priority === 'Normal' ? 'bg-[#061E8A]' : 'bg-gray-400'
+                    }`}></div>
+                    <p className="text-[14px] font-bold text-gray-900 font-['Inter',sans-serif] leading-none">{priority}</p>
                   </div>
                 </div>
               </div>
 
-              <div className="pt-8 border-t border-gray-100 flex justify-between items-center">
+              {/* Consultation Fee */}
+              <div className="pt-4 border-t border-gray-100 flex justify-between items-center h-[50px]">
                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-gray-50 rounded-2xl flex items-center justify-center">
-                      <DollarSign size={20} className="text-gray-400" />
+                    <div className="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center text-gray-400 shrink-0">
+                       <DollarSign size={18} className="text-gray-400" />
                     </div>
                     <div>
-                      <p className="text-[11px] font-bold text-gray-300 uppercase tracking-wider mb-0.5">Consultation Fee</p>
-                      <p className="text-[20px] font-bold text-[#061E8A] tracking-tight">LKR {currentFee}</p>
+                      <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Inter',sans-serif]">Consultation Fee</p>
+                      <p className="text-[16px] font-bold text-[#061E8A] tracking-tight font-['Inter',sans-serif]">LKR {currentFee}</p>
                     </div>
                  </div>
-                 <button className="text-[11px] font-extrabold text-[#061E8A] hover:underline uppercase tracking-widest">Details</button>
+                 <button className="text-[10px] font-semibold text-[#061E8A] hover:underline">View Fee Details</button>
               </div>
 
               <div className="mt-10">
