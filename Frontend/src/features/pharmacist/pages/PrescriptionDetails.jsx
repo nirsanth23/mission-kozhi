@@ -53,7 +53,6 @@ export default function PrescriptionDetails() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { getPendingByPid, patientHistory, submitDispense } = usePrescription();
-  const { medicines } = useMedicines();
 
   const [patientDetails, setPatientDetails] = useState(null);
   const [doctorDetails, setDoctorDetails] = useState(null);
