@@ -11,14 +11,42 @@ import {
   Printer,
   CheckCircle,
   FileText,
-  Info
+  Info,
+  ShieldCheck
 } from "lucide-react";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
-import { useMedicines } from "../context/MedicineContext.jsx";
-import { calculatePrescriptionBill, formatBillAmount } from "../utils/prescriptionBilling.js";
 import { resolvePrescriptionDetailsData } from "../utils/prescriptionViewModels.js";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+
+const formatDosageInstructions = (item) => {
+  const doses = [];
+  if (item.morningDose && item.morningDose !== "0") doses.push(`${item.morningDose} in the morning`);
+  if (item.afternoonDose && item.afternoonDose !== "0") doses.push(`${item.afternoonDose} in the afternoon`);
+  if (item.nightDose && item.nightDose !== "0") doses.push(`${item.nightDose} at night`);
+
+  if (doses.length === 0) {
+    return "As directed by physician";
+  }
+
+  let base = doses.join(", ");
+  if (item.mealTime) {
+    base += ` (${item.mealTime})`;
+  }
+  return base;
+};
+
+const formatDateTime = (isoString) => {
+  if (!isoString) return "-";
+  try {
+    return new Date(isoString).toLocaleString("en-GB", {
+      day: "2-digit", month: "short", year: "numeric",
+      hour: "2-digit", minute: "2-digit", hour12: true
+    });
+  } catch (e) {
+    return "-";
+  }
+};
 
 export default function PrescriptionDetails() {
   const { pid } = useParams();
@@ -46,10 +74,43 @@ export default function PrescriptionDetails() {
     [pid, source, historyId, getPendingByPid, patientHistory]
   );
 
-  const bill = useMemo(
-    () => calculatePrescriptionBill(data?.items, medicines),
-    [data?.items, medicines]
-  );
+  const subtotal = useMemo(() => {
+    if (!data?.items) return 0;
+    return data.items.reduce((sum, item) => sum + (item.lineTotal || 0), 0);
+  }, [data?.items]);
+
+  const hasAmoxicillin = useMemo(() => {
+    if (!data?.items) return false;
+    return data.items.some(item =>
+      item.medicine && item.medicine.toLowerCase().includes("amoxicillin")
+    );
+  }, [data?.items]);
+
+  const displayTotal = useMemo(() => {
+    if (isDispensed) {
+      return data?.billedAmount || 0;
+    }
+    return subtotal * 1.05;
+  }, [isDispensed, data?.billedAmount, subtotal]);
+
+  const displaySubtotal = useMemo(() => {
+    if (isDispensed) {
+      return displayTotal / 1.05;
+    }
+    return subtotal;
+  }, [isDispensed, displayTotal, subtotal]);
+
+  const displayTax = useMemo(() => {
+    return displayTotal - displaySubtotal;
+  }, [displayTotal, displaySubtotal]);
+
+  const bill = useMemo(() => {
+    if (!data?.items) return { lineItems: [], total: 0 };
+    return {
+      lineItems: data.items,
+      total: displayTotal
+    };
+  }, [data, displayTotal]);
 
   const [isVerified, setIsVerified] = useState(false);
   const [isPaid, setIsPaid] = useState(false);
@@ -122,7 +183,7 @@ export default function PrescriptionDetails() {
 
   if (!data) {
     return (
-      <div className="min-h-screen bg-[#F2F4F7] flex items-center justify-center p-6">
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <div className="bg-white p-10 rounded-[32px] shadow-xl border border-slate-100 text-center max-w-md">
           <h2 className="text-2xl font-black text-slate-900">Prescription Not Found</h2>
           <button onClick={() => navigate(-1)} className="mt-6 font-bold text-[#0F2E6B] underline">Go Back</button>
@@ -377,14 +438,14 @@ export default function PrescriptionDetails() {
       <div className="max-w-7xl mx-auto">
 
         {/* Breadcrumb Header Nav */}
-        <div className="text-xs font-bold text-slate-400 mb-4 flex items-center gap-2">
-          <Link to="/prescriptions" className="hover:text-slate-600">prescription</Link>
+        <div className="text-xs font-bold text-slate-400 flex items-center gap-2">
+          <Link to="/prescriptions" className="hover:text-slate-600 transition-colors">Prescriptions</Link>
           <span>/</span>
           <span className="text-[#0F2E6B]">Prescription Details</span>
         </div>
 
         {/* Prescription Metadata Sub-header Bar */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 bg-white p-6 rounded-2xl border border-slate-100 shadow-[0_4px_20px_-4px_rgba(15,46,107,0.04)]">
           <div>
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-extrabold text-[#0F2E6B]">Prescription Details</h1>
@@ -395,7 +456,7 @@ export default function PrescriptionDetails() {
                 {isDispensed ? "Dispensed" : "Pending"}
               </span>
             </div>
-            <p className="text-slate-500 text-xs font-medium mt-0.5">Overview for Monday, Oct 23rd • Shift: Morning (Inpatient)</p>
+            <p className="text-slate-500 text-xs font-medium mt-1">Prescribed on {data.date || "Today"}</p>
           </div>
 
           <div className="bg-white px-6 py-3 rounded-xl shadow-sm border border-slate-100 grid grid-cols-4 gap-8">
@@ -421,7 +482,7 @@ export default function PrescriptionDetails() {
           <div className="col-span-12 lg:col-span-8 space-y-6">
 
             {/* Patient & Doctor Demographic Split Card Row */}
-            <div className="grid grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Patient Block */}
               <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
                 <div className="flex justify-between items-start mb-4">
@@ -498,10 +559,19 @@ export default function PrescriptionDetails() {
                 <h4 className="text-xs font-extrabold text-[#0F2E6B] uppercase tracking-wider mb-4 flex items-center gap-1.5">
                   <Info size={14} /> Dosage Instructions
                 </h4>
-                <ul className="space-y-3 text-xs text-slate-600 font-medium">
-                  <li className="flex items-start gap-2">✔ <span>Take medicines exactly as prescribed by your doctor.</span></li>
-                  <li className="flex items-start gap-2">✔ <span>Do not skip doses and complete the full course.</span></li>
-                  <li className="flex items-start gap-2">✔ <span>Store in a cool, dry place away from direct sunlight.</span></li>
+                <ul className="space-y-3 text-xs text-slate-500 font-semibold">
+                  <li className="flex items-start gap-2">
+                    <span className="text-emerald-500">✔</span>
+                    <span>Take medicines exactly as prescribed by your doctor.</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-emerald-500">✔</span>
+                    <span>Do not skip doses and complete the full course.</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-emerald-500">✔</span>
+                    <span>Store in a cool, dry place away from direct sunlight.</span>
+                  </li>
                 </ul>
               </div>
 
@@ -517,7 +587,7 @@ export default function PrescriptionDetails() {
 
           </div>
 
-          {/* RIGHT 4-COLUMNS SYSTEM SIDEBAR TRACK */}
+          {/* RIGHT 4-COLUMNS SYSTEM SIDEBAR TRACK: Timeline & Billing */}
           <div className="col-span-12 lg:col-span-4 space-y-6">
 
             {/* Dispensing Checklist Module */}
@@ -612,12 +682,53 @@ export default function PrescriptionDetails() {
                   <span className="font-bold text-slate-800">₹ {(bill.total * 0.05).toFixed(2)}</span>
                 </div>
               </div>
-              <div className="pt-3 flex justify-between items-baseline">
+              <div className="pt-4 flex justify-between items-baseline">
                 <span className="text-xs font-extrabold text-slate-800">Total Amount</span>
                 <span className="text-xl font-black text-blue-700">₹ {(bill.total * 1.05).toFixed(2)}</span>
               </div>
             </div>
 
+          </div>
+
+          {/* FULL-WIDTH MEDICINE ITEMS DATA TABLE */}
+          <div className="col-span-12 mt-6">
+            <div className="bg-white rounded-2xl border border-slate-100 shadow-[0_4px_20px_-4px_rgba(15,46,107,0.04)] overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+                <h3 className="text-xs font-black text-[#0F2E6B] uppercase tracking-wider flex items-center gap-1.5">
+                  <FileText size={14} className="text-blue-600" /> Prescribed Medications
+                </h3>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-slate-50/30 text-slate-400 font-bold uppercase tracking-wider border-b border-slate-100 text-[10px]">
+                    <tr>
+                      <th className="px-6 py-4 text-[11px]">Medicine</th>
+                      <th className="px-4 py-4 text-[11px]">Expiry Date</th>
+                      <th className="px-4 py-4 text-[11px]">Form</th>
+                      <th className="px-6 py-4 text-[11px]">Dosage Instructions</th>
+                      <th className="px-4 py-4 text-[11px]">Qty</th>
+                      <th className="px-4 py-4 text-[11px]">Schedule Code</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-slate-600 font-semibold">
+                    {bill.lineItems.map((item, idx) => (
+                      <tr key={idx} className="hover:bg-slate-50/50 hover:translate-x-0.5 transition-all duration-150">
+                        <td className="px-6 py-4 font-bold text-slate-900 text-sm">{item.medicine}</td>
+                        <td className="px-4 py-4 text-slate-500 font-medium text-xs">{item.expiryDate || "-"}</td>
+                        <td className="px-4 py-4 text-slate-500 font-medium text-xs">{item.dosageForm || "-"}</td>
+                        <td className="px-6 py-4 text-slate-500 font-medium leading-relaxed text-xs">
+                          {formatDosageInstructions(item)}
+                        </td>
+                        <td className="px-4 py-4 font-bold text-slate-900">
+                          <span className="bg-slate-100 px-2.5 py-1 rounded text-xs">{item.qty}</span>
+                        </td>
+                        <td className="px-4 py-4 text-slate-500 font-mono text-xs">{item.duration || "-"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
 
         </div>
@@ -676,8 +787,8 @@ function TimelineStep({ title, desc, completed, current }) {
         {current && <div className="w-1.5 h-1.5 rounded-full bg-blue-600" />}
       </div>
       <div>
-        <p className={`text-xs font-extrabold ${current ? 'text-blue-700' : 'text-slate-800'}`}>{title}</p>
-        <p className="text-[10px] text-slate-400 font-medium mt-0.5">{desc}</p>
+        <p className={`text-xs font-bold ${current ? 'text-blue-700' : 'text-slate-800'}`}>{title}</p>
+        <p className="text-[10px] text-slate-400 font-semibold mt-0.5">{desc}</p>
       </div>
     </div>
   );

@@ -23,11 +23,11 @@ public class PrescriptionDto {
     private LocalDateTime updatedAt;
     private List<PrescriptionItemDto> items;
 
-
-
-
-
-
+    private String patientPhone;
+    private String patientGender;
+    private String doctorPhone;
+    private String doctorSpecialization;
+    private String doctorQualifications;
 
 
 

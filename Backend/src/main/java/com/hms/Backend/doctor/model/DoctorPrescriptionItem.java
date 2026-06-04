@@ -50,28 +50,4 @@ public class DoctorPrescriptionItem {
 
     public DoctorPrescriptionItem() {
     }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 }

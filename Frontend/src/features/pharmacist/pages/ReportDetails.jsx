@@ -4,6 +4,7 @@ import {
   Users,
   Wallet,
   Download,
+  ChevronRight,
 } from "lucide-react";
 import PharmacistButton from "../components/PharmacistButton.jsx";
 import { jsPDF } from "jspdf";
@@ -250,182 +251,232 @@ export default function ReportDetails() {
   };
 
   return (
-    <div className="p-8 bg-[#E6E8EB80] min-h-screen">
+    <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24" style={{ fontFamily: "'Poppins', sans-serif" }}>
+      <div className="max-w-7xl mx-auto">
 
-      {/* Page Header: Show report title and last update timestamp so users know when data was refreshed.
-          Also include a download button to let the pharmacist export filtered data as PDF. */}
-      <div className="flex justify-between items-start">
-        <div>
-          <h1 className="text-3xl font-extrabold text-slate-900">
-            Report Details
-          </h1>
-          <p className="mt-2 text-sm text-slate-600">
-            Last Updated on {lastUpdated}
-          </p>
-        </div>
-
-        <div>
-          {/* Download button: Disabled when no data matches the filters so users don't accidentally
-              try to export empty reports. */}
-          <PharmacistButton
-            variant="primary"
-            className="shadow-md"
-            onClick={handleDownloadReport}
-            disabled={filteredHistory.length === 0}
-          >
-            <Download size={18} />
-            Download Report
-          </PharmacistButton>
-        </div>
-      </div>
-
-      {/* Summary Stat Cards: Display key metrics (revenue & customers) at a glance so the pharmacist
-          sees yesterday's business performance instantly without scrolling. */}
-      <div className="grid grid-cols-2 gap-6 mt-8 max-w-3xl">
-        <div className="bg-white rounded-2xl shadow-md p-6 flex justify-between">
-          <div>
-            <p className="text-sm text-slate-500 font-medium">Total Revenue</p>
-            <h2 className="text-2xl font-bold mt-4">{formatBillAmount(lastDayRevenue)}</h2>
-            <p className="text-xs text-slate-400 mt-1">Last Day</p>
-          </div>
-          <Wallet className="text-[#061E8A]" size={28} />
-        </div>
-
-        <div className="bg-white rounded-2xl shadow-md p-6 flex justify-between">
-          <div>
-            <p className="text-sm text-slate-500 font-medium">Total Customers</p>
-            <h2 className="text-2xl font-bold mt-4">{lastDayCustomers}</h2>
-            <p className="text-xs text-slate-400 mt-1">Last Day</p>
-          </div>
-          <Users className="text-[#061E8A]" size={28} />
-        </div>
-      </div>
-
-      {/* Filter Controls: Allow the pharmacist to narrow down reports by medicine, patient, or doctor
-          so they can focus on specific business segments or investigate particular transactions. */}
-      <div className="grid grid-cols-4 gap-8 mt-10">
-        <div>
-          <label className="text-sm font-medium text-slate-700">Date Range</label>
-          {/* Note: This date range selector is currently a static display. Future enhancement to add dynamic filtering. */}
-          <select className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-[#061E8A]/20 focus:border-[#061E8A]">
-            <option>Last Week</option>
-            <option>Last Month</option>
-            <option>Last Year</option>
-          </select>
-        </div>
-
-        <div>
-          <label className="text-sm font-medium text-slate-700">Medicine Name</label>
-          {/* Filter by specific medicine to see only prescriptions containing that medicine in the report. */}
-          <select
-            value={selectedMedicine}
-            onChange={(e) => setSelectedMedicine(e.target.value)}
-            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-[#061E8A]/20 focus:border-[#061E8A]"
-          >
-            <option value="">- Select Medicine -</option>
-            {medicineOptions.map((medicineName) => (
-              <option key={medicineName} value={medicineName}>{medicineName}</option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label className="text-sm font-medium text-slate-700">Patient ID</label>
-          {/* Filter by specific patient to see only that patient's prescription history and transactions. */}
-          <select
-            value={selectedPatientId}
-            onChange={(e) => setSelectedPatientId(e.target.value)}
-            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-[#061E8A]/20 focus:border-[#061E8A]"
-          >
-            <option value="">- Select Patient ID -</option>
-            {patientIdOptions.map((patientId) => (
-              <option key={patientId} value={patientId}>{patientId}</option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label className="text-sm font-medium text-slate-700">Doctor ID</label>
-          {/* Filter by specific doctor to analyze which doctors' prescriptions are being dispensed most. */}
-          <select
-            value={selectedDoctorId}
-            onChange={(e) => setSelectedDoctorId(e.target.value)}
-            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-[#061E8A]/20 focus:border-[#061E8A]"
-          >
-            <option value="">- Select Doctor ID -</option>
-            {doctorIdOptions.map((doctorId) => (
-              <option key={doctorId} value={doctorId}>{doctorId}</option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {/* Graph + Table: Side-by-side visualization and raw data so the pharmacist can see
-          sales trends (graph) while also reviewing individual transactions (table). */}
-      <div className="grid grid-cols-2 gap-8 mt-12">
-
-        {/* Sales Line Graph: Show 7-day revenue trend so the pharmacist can spot busy days
-            and identify seasonal patterns to optimize staffing or inventory planning. */}
-        <div className="bg-white rounded-2xl shadow-md p-6">
-          <h3 className="font-semibold text-slate-800 mb-6">Sales Made</h3>
-
-          <ResponsiveContainer width="100%" height={260}>
-            <LineChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="name" />
-              <YAxis />
-              <Tooltip />
-              <Line
-                type="monotone"
-                dataKey="value"
-                stroke="#061E8A"
-                strokeWidth={3}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-
-        {/* Transactions Table: Display recent dispensed prescriptions with quick links so the pharmacist
-            can verify which medicines were sold and drill into specific transaction details if needed. */}
-        <div className="bg-white rounded-2xl shadow-md p-6">
-          <div className="grid grid-cols-3 font-semibold text-slate-700 pb-4 border-b">
-            <div>Transaction ID</div>
-            <div>Date & Time</div>
-            <div className="text-right">Action</div>
+        {/* Navigation Breadcrumbs & Header */}
+        <div className="mb-8 flex items-center justify-between">
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-400">
+              <Link to="/inventory" className="hover:text-[#0F2E6B] transition-colors">Inventory</Link>
+              <span>/</span>
+              <span className="text-slate-600">Report Details</span>
+            </div>
+            <h1 className="text-3xl font-extrabold text-[#0F2E6B] tracking-tight">
+              Report Details
+            </h1>
+            <p className="text-slate-500 font-medium text-xs">
+              Last Updated on {lastUpdated}
+            </p>
           </div>
 
-          {/* List scrollable so table stays compact even with dozens of recent transactions. */}
-          <div className="mt-4 space-y-4 max-h-[260px] overflow-y-auto">
-            {transactions.length === 0 && (
-              <p className="text-sm text-slate-500">No dispensed prescriptions found.</p>
-            )}
-            {transactions.map((t) => (
-              <div
-                key={t.key}
-                className="grid grid-cols-3 text-sm text-slate-700"
+          <div className="flex gap-3">
+            <PharmacistButton
+              variant="primary"
+              className="shadow-lg shadow-blue-900/10 flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold"
+              onClick={handleDownloadReport}
+              disabled={filteredHistory.length === 0}
+            >
+              <Download size={18} />
+              Download Report
+            </PharmacistButton>
+          </div>
+        </div>
+
+        {/* Summary Stat Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 max-w-4xl">
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 border-l-4 border-l-[#0F2E6B] flex justify-between items-center min-h-[120px]">
+            <div>
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-2">Total Revenue</p>
+              <h2 className="text-3xl font-black text-[#0F2E6B] leading-none">{formatBillAmount(lastDayRevenue)}</h2>
+              <p className="text-[10px] text-slate-400 mt-2 font-bold">Last Day</p>
+            </div>
+            <div className="p-3 bg-blue-50 text-[#0F2E6B] rounded-xl">
+              <Wallet size={24} />
+            </div>
+          </div>
+
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 border-l-4 border-l-[#0F2E6B] flex justify-between items-center min-h-[120px]">
+            <div>
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-2">Total Customers</p>
+              <h2 className="text-3xl font-black text-[#0F2E6B] leading-none">{lastDayCustomers}</h2>
+              <p className="text-[10px] text-slate-400 mt-2 font-bold">Last Day</p>
+            </div>
+            <div className="p-3 bg-blue-50 text-[#0F2E6B] rounded-xl">
+              <Users size={24} />
+            </div>
+          </div>
+        </div>
+
+        {/* Filter Controls */}
+        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 mb-8">
+          <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4">Filter Reports</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
+            <div>
+              <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Date Range</label>
+              <select className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all">
+                <option>Last Week</option>
+                <option>Last Month</option>
+                <option>Last Year</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Medicine Name</label>
+              <select
+                value={selectedMedicine}
+                onChange={(e) => setSelectedMedicine(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
               >
-                {/* Display transaction ID, dispensed date/time, and a link to view full prescription details. */}
-                <div>{t.id}</div>
-                <div>{t.date}</div>
-                <div className="text-right">
-                  <Link
-                    to={`/pharmacist/transactions/${t.id}`}
-                    className="text-[#061E8A] font-semibold hover:opacity-80"
-                  >
-                    View Detail »
-                  </Link>
-                </div>
+                <option value="">- All Medicines -</option>
+                {medicineOptions.map((medicineName) => (
+                  <option key={medicineName} value={medicineName}>{medicineName}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Patient ID</label>
+              <select
+                value={selectedPatientId}
+                onChange={(e) => setSelectedPatientId(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+              >
+                <option value="">- All Patients -</option>
+                {patientIdOptions.map((patientId) => (
+                  <option key={patientId} value={patientId}>{patientId}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Doctor ID</label>
+              <select
+                value={selectedDoctorId}
+                onChange={(e) => setSelectedDoctorId(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+              >
+                <option value="">- All Doctors -</option>
+                {doctorIdOptions.map((doctorId) => (
+                  <option key={doctorId} value={doctorId}>{doctorId}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Graph + Table Section */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          
+          {/* Sales Line Graph */}
+          <div className="lg:col-span-6 bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col justify-between">
+            <div>
+              <div className="flex justify-between items-center mb-6">
+                <h3 className="font-extrabold text-[#0F2E6B] text-sm">7-Day Sales Trend</h3>
+                <span className="text-[10px] font-black bg-blue-50 text-[#0F2E6B] px-2 py-0.5 rounded border border-blue-100">REVENUE (RS)</span>
               </div>
-            ))}
+              <div className="w-full">
+                <ResponsiveContainer width="100%" height={260}>
+                  <LineChart data={chartData}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
+                    <XAxis 
+                      dataKey="name" 
+                      axisLine={false} 
+                      tickLine={false} 
+                      tick={{ fill: "#94A3B8", fontSize: 10, fontWeight: "600" }} 
+                    />
+                    <YAxis 
+                      axisLine={false} 
+                      tickLine={false} 
+                      tick={{ fill: "#94A3B8", fontSize: 10, fontWeight: "600" }} 
+                    />
+                    <Tooltip 
+                      contentStyle={{ 
+                        backgroundColor: "#FFFFFF", 
+                        borderColor: "#E2E8F0", 
+                        borderRadius: "8px", 
+                        fontSize: "12px", 
+                        fontWeight: "600",
+                        boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)"
+                      }} 
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="value"
+                      stroke="#0F2E6B"
+                      strokeWidth={3}
+                      activeDot={{ r: 6, fill: "#0F2E6B", stroke: "#FFFFFF", strokeWidth: 2 }}
+                      dot={{ r: 3, fill: "#0F2E6B" }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
           </div>
 
-          {/* Footer: Link to view all transactions (unfiltered) so the pharmacist can explore beyond the current report view. */}
-          <div className="pt-4 mt-4 border-t border-slate-100 text-right">
-            <Link to="/pharmacist/transactions" className="text-xs font-semibold text-[#061E8A] hover:opacity-80">
-              {/* Navigate to full transactions page for complete history without report filters. */}
-              View All
-            </Link>
+          {/* Transactions Table */}
+          <div className="lg:col-span-6 bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden flex flex-col justify-between">
+            <div>
+              <div className="px-6 py-5 flex justify-between items-center border-b border-slate-100 bg-slate-50/20">
+                <h2 className="text-sm font-extrabold text-[#0F2E6B]">
+                  Dispensed Transactions
+                </h2>
+                <span className="bg-slate-50 text-slate-500 text-[10px] font-black px-2 py-0.5 rounded border border-slate-100">
+                  {transactions.length} ITEMS
+                </span>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-slate-50/50 text-slate-400 font-bold tracking-wider border-b border-slate-100 uppercase text-[10px]">
+                    <tr>
+                      <th className="px-6 py-4">TRANSACTION ID</th>
+                      <th className="px-4 py-4">DATE & TIME</th>
+                      <th className="px-6 py-4 text-right">ACTION</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-50 font-bold text-slate-700">
+                    {transactions.length === 0 ? (
+                      <tr>
+                        <td colSpan={3} className="py-20 text-center font-semibold text-slate-400">
+                          No dispensed transactions found matching criteria.
+                        </td>
+                      </tr>
+                    ) : (
+                      transactions.map((t) => (
+                        <tr key={t.key} className="hover:bg-slate-50/50 transition-colors">
+                          <td className="px-6 py-4 text-[#0F2E6B] font-extrabold">
+                            {t.id}
+                          </td>
+                          <td className="px-4 py-4 font-semibold text-slate-500">
+                            {t.date}
+                          </td>
+                          <td className="px-6 py-4 text-right">
+                            <Link
+                              to={`/pharmacist/transactions/${t.id}`}
+                              className="inline-flex items-center gap-1 text-[#0F2E6B] font-extrabold hover:underline"
+                            >
+                              View Detail <ChevronRight size={14} />
+                            </Link>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="p-3 bg-slate-50/50 border-t border-slate-50 flex justify-end">
+              <Link 
+                to="/pharmacist/transactions" 
+                className="text-xs font-extrabold text-[#0F2E6B] hover:underline"
+              >
+                View All Transactions ↗
+              </Link>
+            </div>
           </div>
+
         </div>
 
       </div>

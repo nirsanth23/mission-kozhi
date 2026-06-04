@@ -23,39 +23,23 @@ public class DoctorNotification {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, length = 150)
+    @Column(name = "title", nullable = false, length = 150)
     private String title;
 
-    @Column(nullable = false, length = 1000)
+    @Column(name = "message", nullable = false, length = 1000)
     private String message;
 
-    @Column(nullable = false, length = 30)
+    @Column(name = "type", nullable = false, length = 30)
     private String type;
 
-    @Column(nullable = false)
+    @Column(name = "is_read", nullable = false)
     private Boolean read;
 
-    @Column(nullable = false)
+    @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
     public DoctorNotification() {
     }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     @PrePersist
     public void initializeCreatedAt() {

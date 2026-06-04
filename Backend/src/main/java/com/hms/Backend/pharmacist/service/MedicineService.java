@@ -9,6 +9,7 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.hms.Backend.pharmacist.dto.MedicineDto;
@@ -19,6 +20,7 @@ import com.hms.Backend.pharmacist.repository.MedicineRepository;
 import com.hms.Backend.pharmacist.repository.MedicineStockRepository;
 
 @Service
+@Transactional
 public class MedicineService {
 
     @Autowired
@@ -70,14 +72,14 @@ public class MedicineService {
         res.setManufacturer(m.getManufacturer());
         res.setDosageForm(m.getDosageForm());
         res.setStrength(m.getStrength());
-        res.setPrice(m.getPrice());
-        res.setContractPrice(m.getContractPrice());
+        res.setPrice(m.getPrice() != null ? m.getPrice().toString() : null);
+        res.setContractPrice(m.getContractPrice() != null ? m.getContractPrice().toString() : null);
         res.setManufacturingDate(
             m.getStockBatches() != null && !m.getStockBatches().isEmpty()
                 ? m.getStockBatches().get(0).getManufacturingDate()
                 : null
         );
-        res.setLastUpdated(m.getLastUpdated());
+        res.setLastUpdated(m.getLastUpdated() != null ? m.getLastUpdated().toString() : null);
         res.setHowToUse(m.getHowToUse());
         res.setSideEffects(m.getSideEffects());
         res.setStock(totalStock);
@@ -121,8 +123,8 @@ public class MedicineService {
         medicine.setManufacturer(payload.getManufacturer());
         medicine.setDosageForm(payload.getDosageForm());
         medicine.setStrength(payload.getStrength());
-        medicine.setPrice(payload.getPrice());
-        medicine.setContractPrice(payload.getContractPrice());
+        medicine.setPrice(payload.getPrice() != null ? new java.math.BigDecimal(payload.getPrice()) : null);
+        medicine.setContractPrice(payload.getContractPrice() != null ? new java.math.BigDecimal(payload.getContractPrice()) : null);
         medicine.setHowToUse(payload.getHowToUse());
         medicine.setSideEffects(payload.getSideEffects());
         medicine.setLastUpdated(payload.getLastUpdated() != null ? payload.getLastUpdated() : LocalDateTime.now());
@@ -246,7 +248,7 @@ public class MedicineService {
         existing.setManufacturer(payload.getManufacturer());
         existing.setDosageForm(payload.getDosageForm());
         existing.setStrength(payload.getStrength());
-        existing.setPrice(payload.getPrice());
+        existing.setPrice(payload.getPrice() != null ? new java.math.BigDecimal(payload.getPrice()) : null);
         existing.setContractPrice(
             payload.getContractPrice() == null
                 ? existing.getContractPrice()

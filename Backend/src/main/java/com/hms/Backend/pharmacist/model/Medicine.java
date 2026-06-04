@@ -56,7 +56,6 @@ public class Medicine {
     @Column(columnDefinition = "TEXT")
     private String sideEffects;
 
-    // Cascade keeps batch records in sync with medicine lifecycle to avoid orphan stock rows.
     @OneToMany(mappedBy = "medicine", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<MedicineStock> stockBatches;
 }

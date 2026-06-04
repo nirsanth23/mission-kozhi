@@ -34,7 +34,7 @@ public class DoctorPrescription {
     @Column(length = 150)
     private String doctorName;
 
-    @Column(unique = true, length = 120)
+    @Column(name = "client_request_id", unique = true, length = 120)
     private String clientRequestId;
 
     @Column(length = 60)
@@ -63,36 +63,6 @@ public class DoctorPrescription {
 
     public DoctorPrescription() {
     }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     public void setItems(List<DoctorPrescriptionItem> items) {
         this.items.clear();

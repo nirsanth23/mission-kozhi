@@ -6,7 +6,7 @@ import Sidebar from "./component/Sidebar";
 
 import Dashboard from "./pages/Dashboard";
 import Registration from "./pages/Registration";
-import Appointments from "./pages/Appointments";  
+import AppointmentScheduling from "./pages/AppointmentScheduling";  
 import DoctorsSchedule from "./pages/DoctorsSchedule"; 
 import Inpatient from "./pages/Inpatient"; 
 import Settings from "./pages/Settings"; 
@@ -23,7 +23,7 @@ import NewInpatient from "./pages/NewInpatient";
 
 function ReceptionistLayout() {
   return (
-    <div className="h-screen bg-gray-50 overflow-hidden flex flex-col">
+    <div className="h-screen bg-[#F8FAFC] overflow-hidden flex flex-col">
       {/* Navbar (fixed) */}
       <Navbar />
 
@@ -33,11 +33,11 @@ function ReceptionistLayout() {
         <Sidebar />
 
         {/* Main Content (own scroll) */}
-        <div className="flex-1 overflow-y-auto p-4">
+        <div className="flex-1 overflow-y-auto p-0">
           <Routes>
             <Route index element={<Dashboard />} />
             <Route path="registration" element={<Registration />} />
-            <Route path="appointments" element={<Appointments />} />
+            <Route path="appointments" element={<AppointmentScheduling />} />
             <Route path="doctors-schedule" element={<DoctorsSchedule />} />
             <Route path="inpatient" element={<Inpatient />} />
             <Route path="settings" element={<Settings />} />

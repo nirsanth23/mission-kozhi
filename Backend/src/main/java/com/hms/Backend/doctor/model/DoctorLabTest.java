@@ -18,10 +18,10 @@ public class DoctorLabTest {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 40)
+    @Column(name = "test_code", nullable = false, unique = true, length = 40)
     private String testCode;
 
-    @Column(nullable = false, length = 180)
+    @Column(name = "test_name", nullable = false, length = 180)
     private String testName;
 
     @Enumerated(EnumType.STRING)
@@ -36,13 +36,13 @@ public class DoctorLabTest {
     @Column(name = "result_type", nullable = false)
     private ResultType resultType;
 
-    @Column(nullable = false)
+    @Column(name = "active", nullable = false)
     private Boolean active = true;
 
-    @Column(nullable = false)
+    @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
-    @Column(nullable = false)
+    @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
     @PrePersist
