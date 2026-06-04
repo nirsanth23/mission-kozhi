@@ -25,6 +25,7 @@ public class DoctorAvailabilityDto {
     private Integer unavailableSlots;
     private String unavailableSlotsRange;
     private String nextAvailableTime;
+    private String nextAvailableDate;
     private Integer todaysAppointments;
     private String status; // "Available", "Fully Booked", "On Leave", "Unavailable"
     private String notes;

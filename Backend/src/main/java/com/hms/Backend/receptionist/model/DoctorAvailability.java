@@ -39,6 +39,9 @@ public class DoctorAvailability {
     @Column(name = "next_available_time")
     private String nextAvailableTime;
 
+    @Column(name = "next_available_date")
+    private String nextAvailableDate;
+
     @Column(name = "todays_appointments")
     private Integer todaysAppointments = 0;
 

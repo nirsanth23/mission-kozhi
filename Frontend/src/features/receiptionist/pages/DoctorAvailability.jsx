@@ -2,7 +2,8 @@ import React, { useState, useEffect } from "react";
 import { 
   Calendar, RefreshCw, Search, Users, Clock, Moon, 
   ChevronLeft, ChevronRight, Bell, FileText, CalendarCheck, 
-  MapPin, CheckCircle, HelpCircle, Edit, Save, X
+  MapPin, CheckCircle, HelpCircle, Edit, Save, X, BarChart2,
+  User, Info, ChevronDown
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
@@ -24,7 +25,7 @@ export default function DoctorAvailability() {
   };
 
   const [selectedDate, setSelectedDate] = useState(getTodayString);
-  const [location, setLocation] = useState("MG Road, Bangalore");
+  const [location, setLocation] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   
   // Data States
@@ -127,7 +128,7 @@ export default function DoctorAvailability() {
     setSelectedDept("All Departments");
     setSelectedSpec("All Specializations");
     setSelectedDate(getTodayString());
-    setLocation("MG Road, Bangalore");
+    setLocation("");
     setSearchQuery("");
   };
 
@@ -257,124 +258,139 @@ export default function DoctorAvailability() {
       </div>
 
       {/* Main Grid */}
-      <div className="grid grid-cols-12 gap-8">
+      <div className="flex flex-col lg:flex-row gap-8">
         
         {/* Left Column (Filters and Table) */}
-        <div className="col-span-12 lg:col-span-8 space-y-6">
+        <div className="flex-1 min-w-0 space-y-6">
           
           {/* Filters Card */}
-          <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+          <div className="bg-white rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[#E2E8F0] p-6 mb-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 mb-6">
               
               {/* Department */}
               <div>
-                <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2 ml-1">Department</label>
-                <select
-                  value={selectedDept}
-                  onChange={(e) => setSelectedDept(e.target.value)}
-                  className="w-full h-11 rounded-xl border border-gray-200 bg-white px-3 text-sm focus:border-[#061E8A] transition outline-none font-semibold text-gray-700"
-                >
-                  {departments.map((dept, idx) => (
-                    <option key={idx} value={dept}>{dept}</option>
-                  ))}
-                </select>
+                <label className="block text-[11px] font-bold text-[#64748B] tracking-[0.55px] uppercase leading-[16.5px] mb-2 font-['Inter',sans-serif]">Department</label>
+                <div className="relative">
+                  <select
+                    value={selectedDept}
+                    onChange={(e) => setSelectedDept(e.target.value)}
+                    className="w-full h-[42px] rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-3 pr-10 text-[14px] font-normal leading-[20px] text-[#1E293B] focus:border-[#061E8A] transition outline-none cursor-pointer font-['Inter',sans-serif] appearance-none"
+                  >
+                    {departments.map((dept, idx) => (
+                      <option key={idx} value={dept}>{dept}</option>
+                    ))}
+                  </select>
+                  <span className="absolute inset-y-0 right-4 flex items-center pointer-events-none text-[#64748B]">
+                    <ChevronDown size={16} />
+                  </span>
+                </div>
               </div>
 
               {/* Date */}
               <div>
-                <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2 ml-1">Date</label>
+                <label className="block text-[11px] font-bold text-[#64748B] tracking-[0.55px] uppercase leading-[16.5px] mb-2 font-['Inter',sans-serif]">Date</label>
                 <input
                   type="date"
                   value={selectedDate}
                   onChange={(e) => setSelectedDate(e.target.value)}
-                  className="w-full h-11 rounded-xl border border-gray-200 bg-white px-3 text-sm focus:border-[#061E8A] transition outline-none font-semibold text-gray-700"
+                  className="w-full h-[42px] rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[14px] font-normal leading-[20px] text-[#1E293B] focus:border-[#061E8A] transition outline-none cursor-pointer font-['Inter',sans-serif]"
                 />
               </div>
 
               {/* Specialization */}
               <div>
-                <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2 ml-1">Specialization</label>
-                <select
-                  value={selectedSpec}
-                  onChange={(e) => setSelectedSpec(e.target.value)}
-                  className="w-full h-11 rounded-xl border border-gray-200 bg-white px-3 text-sm focus:border-[#061E8A] transition outline-none font-semibold text-gray-700"
-                >
-                  {specializations.map((spec, idx) => (
-                    <option key={idx} value={spec}>{spec}</option>
-                  ))}
-                </select>
+                <label className="block text-[11px] font-bold text-[#64748B] tracking-[0.55px] uppercase leading-[16.5px] mb-2 font-['Inter',sans-serif]">Specialization</label>
+                <div className="relative">
+                  <select
+                    value={selectedSpec}
+                    onChange={(e) => setSelectedSpec(e.target.value)}
+                    className="w-full h-[42px] rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-3 pr-10 text-[14px] font-normal leading-[20px] text-[#1E293B] focus:border-[#061E8A] transition outline-none cursor-pointer font-['Inter',sans-serif] appearance-none"
+                  >
+                    {specializations.map((spec, idx) => (
+                      <option key={idx} value={spec}>{spec}</option>
+                    ))}
+                  </select>
+                  <span className="absolute inset-y-0 right-4 flex items-center pointer-events-none text-[#64748B]">
+                    <ChevronDown size={16} />
+                  </span>
+                </div>
               </div>
 
               {/* Branch / Location */}
               <div>
-                <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2 ml-1">Branch / Location</label>
-                <div className="relative">
-                  <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
-                    <MapPin size={16} />
-                  </span>
-                  <input
-                    type="text"
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    className="w-full h-11 rounded-xl border border-gray-200 bg-white pl-9 pr-3 text-sm focus:border-[#061E8A] transition outline-none font-semibold text-gray-700"
-                    placeholder="Location"
-                  />
-                </div>
+                <label className="block text-[11px] font-bold text-[#64748B] tracking-[0.55px] uppercase leading-[16.5px] mb-2 font-['Inter',sans-serif]">Branch / Location</label>
+                <input
+                  type="text"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  className="w-full h-[42px] rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[14px] font-normal leading-[20px] text-[#1E293B] focus:border-[#061E8A] transition outline-none font-['Inter',sans-serif]"
+                  placeholder="Location"
+                />
               </div>
 
             </div>
 
-            <div className="flex justify-end gap-3 pt-2">
-              <button
-                onClick={handleClearFilters}
-                className="h-11 px-6 rounded-xl border border-gray-200 text-sm font-bold text-gray-600 hover:bg-gray-50 transition cursor-pointer"
-              >
-                Clear
-              </button>
+            <div className="flex justify-end gap-3">
               <button
                 onClick={handleApplyFilters}
-                className="h-11 px-8 rounded-xl bg-[#061E8A] text-sm font-bold text-white shadow-lg shadow-[#061E8A]/10 hover:opacity-90 transition cursor-pointer"
+                className="h-[50px] px-8 rounded-lg bg-[#061E8A] text-[14px] font-semibold text-white leading-5 transition cursor-pointer hover:opacity-90 font-['Inter',sans-serif]"
               >
                 Apply Filters
+              </button>
+              <button
+                onClick={handleClearFilters}
+                className="h-[50px] px-8 rounded-lg border border-[#E2E8F0] bg-white text-[14px] font-semibold text-[#334155] leading-5 transition cursor-pointer hover:bg-gray-50 font-['Inter',sans-serif]"
+              >
+                Clear
               </button>
             </div>
           </div>
 
-          {/* Doctors List Card */}
-          <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
+          {/* Table Header Controls */}
+          <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-4">
+            <span className="text-sm font-medium text-slate-500 font-['Inter',sans-serif]">
+              Showing <span className="text-slate-950 font-bold">{doctorsList.length} of {doctorsList.length}</span> doctors
+            </span>
             
-            {/* Table Header Controls */}
-            <div className="p-6 flex flex-col sm:flex-row justify-between items-center bg-white gap-4">
-              <span className="text-sm font-semibold text-gray-700">
-                Showing <span className="text-gray-900 font-bold">{doctorsList.length}</span> of {doctorsList.length} doctors
+            <div className="relative w-[288px]">
+              <input
+                type="text"
+                placeholder="Search doctor by name or specialty..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full h-[34px] rounded-lg border border-[#E2E8F0] bg-white pl-3 pr-10 text-[12px] font-normal text-[#1E293B] placeholder-[#6B7280] shadow-[0_1px_2px_rgba(0,0,0,0.05)] focus:border-[#061E8A] transition outline-none font-['Inter',sans-serif]"
+              />
+              <span className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400">
+                <Search size={16} />
               </span>
-              
-              <div className="relative w-full sm:w-72">
-                <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
-                  <Search size={16} />
-                </span>
-                <input
-                  type="text"
-                  placeholder="Search doctor by name or specialty..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full h-10 rounded-xl border border-gray-200 pl-9 pr-4 text-xs font-semibold text-gray-700 focus:border-[#061E8A] transition outline-none"
-                />
-              </div>
             </div>
+          </div>
 
+          {/* Doctors List Card */}
+          <div className="bg-white rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[#E2E8F0] overflow-hidden">
+            
             {/* Availability Table */}
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#061E8A] text-white text-xs font-bold uppercase tracking-wider">
-                    <th className="px-6 py-4">Doctor</th>
-                    <th className="px-6 py-4">Consultation Room</th>
-                    <th className="px-6 py-4">Available Slots</th>
-                    <th className="px-6 py-4">Unavailable Slots</th>
-                    <th className="px-6 py-4">Next Available</th>
-                    <th className="px-6 py-4 text-center">Today's Appts.</th>
-                    <th className="px-6 py-4 text-right">Actions</th>
+                  <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#64748B] text-[11px] font-bold uppercase tracking-wider font-['Inter',sans-serif] h-[58px]">
+                    <th className="px-6 py-3">Doctor</th>
+                    <th className="px-6 py-3">Consultation Room</th>
+                    <th className="px-6 py-3 text-center">
+                      <div className="flex items-center justify-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-[#22C55E]" />
+                        <span>Available Slots</span>
+                      </div>
+                    </th>
+                    <th className="px-6 py-3 text-center">
+                      <div className="flex items-center justify-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-[#EF4444]" />
+                        <span>Unavailable Slots</span>
+                      </div>
+                    </th>
+                    <th className="px-6 py-3 text-center">Next Available</th>
+                    <th className="px-6 py-3 text-center">Today's Appts.</th>
+                    <th className="px-6 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -392,7 +408,7 @@ export default function DoctorAvailability() {
                         {/* Doctor profile card */}
                         <td className="px-6 py-5">
                           <div className="flex items-center gap-3">
-                            <div className="w-12 h-12 rounded-xl bg-gray-100 overflow-hidden border border-gray-100 flex-shrink-0">
+                            <div className="w-12 h-12 rounded-full bg-gray-100 overflow-hidden border border-gray-100 flex-shrink-0">
                               {doc.profilePic ? (
                                 <img src={doc.profilePic} alt={doc.name} className="w-full h-full object-cover" />
                               ) : (
@@ -403,51 +419,58 @@ export default function DoctorAvailability() {
                             </div>
                             <div>
                               <div className="flex items-center gap-1.5">
-                                <span className="text-sm font-bold text-gray-900 leading-tight">Dr. {doc.name}</span>
-                                <CheckCircle size={14} className="text-[#061E8A] fill-[#D9E2FF]/40" />
+                                <span className="text-sm font-bold text-[#061E8A] leading-[20px] font-['Inter',sans-serif]">Dr. {doc.name}</span>
+                                <CheckCircle className="w-[9.2px] h-[9.2px] text-[#061E8A] flex-shrink-0" />
                               </div>
-                              <p className="text-xs font-semibold text-gray-500 mt-0.5">{doc.specialization}</p>
-                              <p className="text-[10px] text-gray-400 font-medium">{doc.qualifications}</p>
+                              <p className="text-[11px] font-medium text-[#64748B] leading-[16.5px] mt-0.5 font-['Inter',sans-serif]">{doc.specialization}</p>
+                              <p className="text-[10px] font-normal text-[#94A3B8] leading-[15px] mt-0.5 font-['Inter',sans-serif]">{doc.qualifications}</p>
                             </div>
                           </div>
                         </td>
 
                         {/* Consultation Room */}
                         <td className="px-6 py-5">
-                          <p className="text-sm font-semibold text-gray-700">{doc.roomNumber}</p>
-                          <p className="text-xs text-gray-400 font-medium">{doc.wardUnit}</p>
+                          <p className="text-[12px] font-semibold text-[#334155] leading-[16px] font-['Inter',sans-serif]">{doc.roomNumber}</p>
+                          <div className="flex items-center gap-1 mt-0.5">
+                            <MapPin className="w-3 h-3 text-[#64748B] flex-shrink-0" />
+                            <span className="text-[10px] font-normal text-[#64748B] leading-[15px] font-['Inter',sans-serif]">{doc.wardUnit}</span>
+                          </div>
                         </td>
 
                         {/* Available Slots */}
-                        <td className="px-6 py-5">
-                          <span className="text-sm font-bold text-emerald-600 block">{doc.availableSlots}</span>
-                          <span className="text-[10px] text-gray-400 font-semibold">({doc.availableSlotsRange})</span>
+                        <td className="px-6 py-5 text-center">
+                          <span className="text-[18px] font-bold text-[#16A34A] leading-[28px] block font-['Inter',sans-serif]">{doc.availableSlots}</span>
+                          {Number(doc.availableSlots) > 0 && doc.availableSlotsRange && (
+                            <span className="text-[9px] font-medium text-[#94A3B8] leading-[13.5px] block font-['Inter',sans-serif] whitespace-nowrap">({doc.availableSlotsRange})</span>
+                          )}
                         </td>
 
                         {/* Unavailable Slots */}
-                        <td className="px-6 py-5">
-                          <span className="text-sm font-bold text-red-500 block">{doc.unavailableSlots}</span>
-                          <span className="text-[10px] text-gray-400 font-semibold">({doc.unavailableSlotsRange})</span>
+                        <td className="px-6 py-5 text-center">
+                          <span className="text-[18px] font-bold text-[#EF4444] leading-[28px] block font-['Inter',sans-serif]">{doc.unavailableSlots}</span>
+                          {Number(doc.unavailableSlots) > 0 && doc.unavailableSlotsRange && (
+                            <span className="text-[9px] font-medium text-[#94A3B8] leading-[13.5px] block font-['Inter',sans-serif] whitespace-nowrap">({doc.unavailableSlotsRange})</span>
+                          )}
                         </td>
 
                         {/* Next Available Slot */}
-                        <td className="px-6 py-5">
-                          <span className="text-sm font-bold text-[#061E8A] block">{doc.nextAvailableTime}</span>
-                          <span className="text-[10px] text-gray-400 font-semibold">Today</span>
+                        <td className="px-6 py-5 text-center">
+                          <span className="text-[12px] font-bold text-[#061E8A] leading-[16px] block font-['Inter',sans-serif]">{doc.nextAvailableTime}</span>
+                          <span className="text-[10px] font-normal text-[#94A3B8] leading-[15px] block font-['Inter',sans-serif]">{doc.nextAvailableDate || "Today"}</span>
                         </td>
 
                         {/* Today's Appointments Count */}
                         <td className="px-6 py-5 text-center">
-                          <span className="text-sm font-bold text-gray-700">{doc.todaysAppointments}</span>
+                          <span className="text-[18px] font-bold text-[#334155] leading-[28px] block font-['Inter',sans-serif]">{doc.todaysAppointments}</span>
                         </td>
 
                         {/* Actions */}
                         <td className="px-6 py-5 text-right">
-                          <div className="flex items-center justify-end gap-2">
+                          <div className="flex flex-col gap-1.5 items-end justify-center">
                             <button
                               onClick={() => navigate("/receptionist/appointments/new")}
                               disabled={doc.status !== "Available"}
-                              className={`h-9 px-4 rounded-xl text-xs font-bold text-white shadow-sm transition cursor-pointer flex items-center justify-center
+                              className={`w-[112px] h-[27px] rounded text-[10px] font-bold text-white shadow-sm transition cursor-pointer flex items-center justify-center
                                 ${doc.status === "Available" 
                                   ? 'bg-[#061E8A] hover:bg-[#051870]' 
                                   : 'bg-gray-300 cursor-not-allowed opacity-50'}`}
@@ -456,27 +479,17 @@ export default function DoctorAvailability() {
                             </button>
                             <button
                               onClick={() => openScheduleModal(doc)}
-                              className="w-9 h-9 rounded-xl border border-gray-200 flex items-center justify-center text-gray-600 bg-white hover:bg-gray-50 transition cursor-pointer"
-                              title="View Weekly Schedule"
+                              className="w-[112px] h-[25px] rounded border border-[#BFDBFE] bg-white text-[#061E8A] hover:bg-gray-50 flex items-center justify-start pl-[14px] gap-[6px] transition cursor-pointer text-[10px] font-bold leading-[15px] font-['Inter',sans-serif] whitespace-nowrap"
                             >
-                              <CalendarCheck size={16} />
+                              <CalendarCheck size={12} className="text-[#061E8A] flex-shrink-0" />
+                              <span>View Schedule</span>
                             </button>
                             <button
                               onClick={() => handleNotifyPatient(doc)}
-                              className="w-9 h-9 rounded-xl border border-gray-200 flex items-center justify-center text-gray-600 bg-white hover:bg-gray-50 transition cursor-pointer"
-                              title="Notify Waiting Patients"
+                              className="w-[112px] h-[25px] rounded border border-[#BFDBFE] bg-white text-[#061E8A] hover:bg-gray-50 flex items-center justify-start pl-[14px] gap-[6px] transition cursor-pointer text-[10px] font-bold leading-[15px] font-['Inter',sans-serif]"
                             >
-                              <Bell size={16} />
-                            </button>
-                            <button
-                              onClick={() => openNotesModal(doc)}
-                              className={`w-9 h-9 rounded-xl border flex items-center justify-center transition cursor-pointer
-                                ${doc.notes 
-                                  ? 'bg-[#D9E2FF]/30 border-[#061E8A]/30 text-[#061E8A]' 
-                                  : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'}`}
-                              title="Availability Notes"
-                            >
-                              <Edit size={16} />
+                              <Bell size={12} className="text-[#061E8A] flex-shrink-0" />
+                              <span>Notify Patient</span>
                             </button>
                           </div>
                         </td>
@@ -495,16 +508,16 @@ export default function DoctorAvailability() {
             </div>
 
             {/* Pagination Controls */}
-            {totalPages > 1 && (
-              <div className="p-4 border-t border-gray-100 flex justify-between items-center bg-white">
-                <span className="text-xs text-gray-400">
-                  Showing {indexOfFirstItem + 1} to {Math.min(indexOfLastItem, doctorsList.length)} of {doctorsList.length} doctors
+            {doctorsList.length > 0 && (
+              <div className="py-4 px-6 border-t border-[#E2E8F0] flex justify-between items-center bg-[#F8FAFC] h-[65px]">
+                <span className="text-xs text-[#64748B] font-['Inter',sans-serif] leading-4">
+                  Showing <span className="font-bold">{indexOfFirstItem + 1} to {Math.min(indexOfLastItem, doctorsList.length)}</span> of {doctorsList.length} doctors
                 </span>
                 <div className="flex gap-1">
                   <button
                     onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
                     disabled={currentPage === 1}
-                    className="w-8 h-8 rounded-[6px] border border-gray-200 flex items-center justify-center text-gray-400 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition bg-white"
+                    className="w-8 h-8 rounded border border-[#E2E8F0] flex items-center justify-center text-[#64748B] hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition bg-white"
                   >
                     <ChevronLeft size={16} />
                   </button>
@@ -512,10 +525,10 @@ export default function DoctorAvailability() {
                     <button
                       key={idx}
                       onClick={() => setCurrentPage(idx + 1)}
-                      className={`w-8 h-8 rounded-[6px] border flex items-center justify-center text-sm font-bold transition
+                      className={`w-8 h-8 rounded border flex items-center justify-center text-xs transition
                         ${currentPage === idx + 1 
-                          ? 'bg-[#061E8A] text-white border-[#061E8A]' 
-                          : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'}`}
+                          ? 'bg-[#061E8A] text-white border-[#061E8A] font-bold' 
+                          : 'bg-white text-[#64748B] border-[#E2E8F0] hover:bg-gray-50 font-normal'}`}
                     >
                       {idx + 1}
                     </button>
@@ -523,7 +536,7 @@ export default function DoctorAvailability() {
                   <button
                     onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
                     disabled={currentPage === totalPages}
-                    className="w-8 h-8 rounded-[6px] border border-gray-200 flex items-center justify-center text-gray-400 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition bg-white"
+                    className="w-8 h-8 rounded border border-[#E2E8F0] flex items-center justify-center text-[#64748B] hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition bg-white"
                   >
                     <ChevronRight size={16} />
                   </button>
@@ -536,59 +549,86 @@ export default function DoctorAvailability() {
         </div>
 
         {/* Right Column (Sidebar Widgets) */}
-        <div className="col-span-12 lg:col-span-4 space-y-6">
+        <div className="w-full lg:w-[270px] flex-shrink-0 space-y-6">
           
           {/* Availability Overview Grid */}
-          <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6">
-            <h2 className="text-xs font-bold text-[#061E8A] uppercase tracking-wider mb-4">Availability Overview</h2>
+          <div className="bg-white rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[#E2E8F0] p-4 w-full">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-[15px] font-bold text-[#0f172a] font-['Inter',sans-serif]">Availability Overview</h2>
+              <Info size={16} className="text-[#64748B]" />
+            </div>
             
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-2">
               
               {/* Available Doctors Card */}
-              <div className="bg-[#E1F7ED] p-4 rounded-2xl flex flex-col justify-between h-[105px] border-l-4 border-emerald-500">
+              <div className="bg-[#F8FAFC]/50 border border-[#F1F5F9] p-2 rounded-lg flex flex-col justify-between h-[106px] w-full">
                 <div className="flex justify-between items-start">
-                  <span className="text-[10px] font-bold text-emerald-800 tracking-wide uppercase">Available Docs</span>
-                  <Users size={16} className="text-emerald-700" />
+                  <span className="text-2xl font-bold text-[#16A34A] leading-8 font-['Inter',sans-serif]">
+                    {stats.availableDoctors}
+                  </span>
+                  <Users size={16} className="text-[#16A34A]" />
                 </div>
-                <div>
-                  <span className="text-3xl font-extrabold text-emerald-900 block">{stats.availableDoctors}</span>
-                  <span className="text-[10px] font-bold text-emerald-600">{stats.availableDoctorsPct}%</span>
+                <div className="flex flex-col gap-1">
+                  <span className="text-[9px] font-bold text-[#64748B] tracking-[0.25px] uppercase leading-[11px] font-['Inter',sans-serif]">
+                    AVAILABLE DOCTORS
+                  </span>
+                  <span className="text-[9px] font-bold text-[#16A34A] leading-[13px] font-['Inter',sans-serif]">
+                    {stats.availableDoctorsPct}%
+                  </span>
                 </div>
               </div>
 
               {/* Fully Booked Card */}
-              <div className="bg-[#FFF0E6] p-4 rounded-2xl flex flex-col justify-between h-[105px] border-l-4 border-[#FF7A00]">
+              <div className="bg-[#F8FAFC]/50 border border-[#F1F5F9] p-2 rounded-lg flex flex-col justify-between h-[106px] w-full">
                 <div className="flex justify-between items-start">
-                  <span className="text-[10px] font-bold text-[#FF7A00] tracking-wide uppercase">Fully Booked</span>
-                  <CalendarCheck size={16} className="text-[#FF7A00]" />
+                  <span className="text-2xl font-bold text-[#FB923C] leading-8 font-['Inter',sans-serif]">
+                    {stats.fullyBooked}
+                  </span>
+                  <CalendarCheck size={16} className="text-[#FB923C]" />
                 </div>
-                <div>
-                  <span className="text-3xl font-extrabold text-gray-900 block">{stats.fullyBooked}</span>
-                  <span className="text-[10px] font-bold text-[#FF7A00]">{stats.fullyBookedPct}%</span>
+                <div className="flex flex-col gap-1">
+                  <span className="text-[9px] font-bold text-[#64748B] tracking-[0.25px] uppercase leading-[11px] font-['Inter',sans-serif]">
+                    FULLY BOOKED
+                  </span>
+                  <span className="text-[9px] font-bold text-[#FB923C] leading-[13px] font-['Inter',sans-serif]">
+                    {stats.fullyBookedPct}%
+                  </span>
                 </div>
               </div>
 
               {/* On Leave Card */}
-              <div className="bg-[#F3E8FF] p-4 rounded-2xl flex flex-col justify-between h-[105px] border-l-4 border-purple-500">
+              <div className="bg-[#F8FAFC]/50 border border-[#F1F5F9] p-2 rounded-lg flex flex-col justify-between h-[106px] w-full">
                 <div className="flex justify-between items-start">
-                  <span className="text-[10px] font-bold text-purple-800 tracking-wide uppercase">On Leave</span>
-                  <Moon size={16} className="text-purple-700" />
+                  <span className="text-2xl font-bold text-[#9333EA] leading-8 font-['Inter',sans-serif]">
+                    {stats.onLeave}
+                  </span>
+                  <User size={16} className="text-[#9333EA]" />
                 </div>
-                <div>
-                  <span className="text-3xl font-extrabold text-purple-950 block">{stats.onLeave}</span>
-                  <span className="text-[10px] font-bold text-purple-600">{stats.onLeavePct}%</span>
+                <div className="flex flex-col gap-1">
+                  <span className="text-[9px] font-bold text-[#64748B] tracking-[0.25px] uppercase leading-[11px] font-['Inter',sans-serif]">
+                    ON LEAVE
+                  </span>
+                  <span className="text-[9px] font-bold text-[#9333EA] leading-[13px] font-['Inter',sans-serif]">
+                    {stats.onLeavePct}%
+                  </span>
                 </div>
               </div>
 
               {/* Open Slots Card */}
-              <div className="bg-[#E0F2FE] p-4 rounded-2xl flex flex-col justify-between h-[105px] border-l-4 border-[#0284C7]">
+              <div className="bg-[#F8FAFC]/50 border border-[#F1F5F9] p-2 rounded-lg flex flex-col justify-between h-[106px] w-full">
                 <div className="flex justify-between items-start">
-                  <span className="text-[10px] font-bold text-[#0284C7] tracking-wide uppercase">Open Slots</span>
-                  <Clock size={16} className="text-[#0284C7]" />
+                  <span className="text-2xl font-bold text-[#061E8A] leading-8 font-['Inter',sans-serif]">
+                    {stats.openSlots}
+                  </span>
+                  <Clock size={16} className="text-[#061E8A]" />
                 </div>
-                <div>
-                  <span className="text-3xl font-extrabold text-sky-950 block">{stats.openSlots}</span>
-                  <span className="text-[10px] font-bold text-[#0284C7]">Today</span>
+                <div className="flex flex-col gap-1">
+                  <span className="text-[9px] font-bold text-[#64748B] tracking-[0.25px] uppercase leading-[11px] font-['Inter',sans-serif]">
+                    OPEN SLOTS
+                  </span>
+                  <span className="text-[9px] font-bold text-[#061E8A] leading-[13px] font-['Inter',sans-serif]">
+                    Today
+                  </span>
                 </div>
               </div>
 
@@ -596,23 +636,23 @@ export default function DoctorAvailability() {
           </div>
 
           {/* Availability Summary */}
-          <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6">
-            <h2 className="text-xs font-bold text-[#061E8A] uppercase tracking-wider mb-4">Availability Summary</h2>
-            <div className="space-y-4">
+          <div className="bg-white rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[#E2E8F0] p-4">
+            <h2 className="text-[15px] font-bold text-[#0f172a] mb-4 font-['Inter',sans-serif]">Availability Summary</h2>
+            <div className="space-y-2">
               {[
-                { label: "Available", value: stats.availableDoctors, pct: stats.availableDoctorsPct, color: "bg-emerald-500" },
-                { label: "Fully Booked", value: stats.fullyBooked, pct: stats.fullyBookedPct, color: "bg-[#FF7A00]" },
-                { label: "On Leave", value: stats.onLeave, pct: stats.onLeavePct, color: "bg-purple-500" },
-                { label: "Unavailable", value: stats.unavailable, pct: stats.unavailablePct, color: "bg-gray-400" }
+                { label: "Available", value: stats.availableDoctors, pct: stats.availableDoctorsPct, color: "bg-[#22C55E]" },
+                { label: "Fully Booked", value: stats.fullyBooked, pct: stats.fullyBookedPct, color: "bg-[#FB923C]" },
+                { label: "On Leave", value: stats.onLeave, pct: stats.onLeavePct, color: "bg-[#9333EA]" },
+                { label: "Unavailable", value: stats.unavailable, pct: stats.unavailablePct, color: "bg-[#CBD5E1]" }
               ].map((item, idx) => (
-                <div key={idx} className="flex items-center justify-between">
+                <div key={idx} className="flex items-center justify-between h-[30px]">
                   <div className="flex items-center gap-2">
-                    <div className={`w-2.5 h-2.5 rounded-full ${item.color}`} />
-                    <span className="text-sm font-semibold text-gray-700">{item.label}</span>
+                    <div className={`w-2 h-2 rounded-full ${item.color}`} />
+                    <span className="text-[10px] font-medium text-[#64748B]">{item.label}</span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-gray-800">{item.value}</span>
-                    <span className="text-xs text-gray-400">({item.pct}%)</span>
+                  <div className="flex flex-col items-end text-right leading-[15px]">
+                    <span className="text-[10px] font-bold text-[#334155]">{item.value}</span>
+                    <span className="text-[10px] font-bold text-[#334155]">({item.pct}%)</span>
                   </div>
                 </div>
               ))}
@@ -620,79 +660,106 @@ export default function DoctorAvailability() {
           </div>
 
           {/* Open Slots by Time */}
-          <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6">
-            <h2 className="text-xs font-bold text-[#061E8A] uppercase tracking-wider mb-4">Open Slots by Time</h2>
+          <div className="bg-white rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[#E2E8F0] p-4">
+            <h2 className="text-[15px] font-bold text-[#0f172a] mb-4 font-['Inter',sans-serif]">Open Slots by Time</h2>
             <div className="space-y-4">
               
               {/* Morning */}
               <div>
-                <div className="flex justify-between items-center text-xs font-semibold text-gray-700 mb-1">
-                  <span>Morning (8AM - 12PM)</span>
-                  <span className="font-bold">{stats.openSlotsMorning}</span>
+                <div className="flex justify-between items-center text-[10px] font-medium text-[#64748B] mb-1">
+                  <span>Morning (6AM - 12PM)</span>
+                  <span className="text-[14px] font-bold text-[#061E8A]">{stats.openSlotsMorning}</span>
                 </div>
-                <div className="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
-                  <div className="bg-[#061E8A] h-full rounded-full" style={{ width: `${Math.min(100, stats.openSlotsMorning * 5)}%` }} />
+                <div className="w-full bg-[#F1F5F9] h-2 rounded-full overflow-hidden">
+                  <div className="bg-[#061E8A] h-full rounded-full" style={{ width: `${Math.min(100, (stats.openSlotsMorning * 100) / 15)}%` }} />
                 </div>
               </div>
 
               {/* Afternoon */}
               <div>
-                <div className="flex justify-between items-center text-xs font-semibold text-gray-700 mb-1">
+                <div className="flex justify-between items-center text-[10px] font-medium text-[#64748B] mb-1">
                   <span>Afternoon (12PM - 6PM)</span>
-                  <span className="font-bold">{stats.openSlotsAfternoon}</span>
+                  <span className="text-[14px] font-bold text-[#061E8A]">{stats.openSlotsAfternoon}</span>
                 </div>
-                <div className="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
-                  <div className="bg-[#061E8A] h-full rounded-full" style={{ width: `${Math.min(100, stats.openSlotsAfternoon * 5)}%` }} />
+                <div className="w-full bg-[#F1F5F9] h-2 rounded-full overflow-hidden">
+                  <div className="bg-[#061E8A] h-full rounded-full" style={{ width: `${Math.min(100, (stats.openSlotsAfternoon * 100) / 15)}%` }} />
                 </div>
               </div>
 
               {/* Evening */}
               <div>
-                <div className="flex justify-between items-center text-xs font-semibold text-gray-700 mb-1">
+                <div className="flex justify-between items-center text-[10px] font-medium text-[#64748B] mb-1">
                   <span>Evening (6PM - 10PM)</span>
-                  <span className="font-bold">{stats.openSlotsEvening}</span>
+                  <span className="text-[14px] font-bold text-[#061E8A]">{stats.openSlotsEvening}</span>
                 </div>
-                <div className="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
-                  <div className="bg-[#061E8A] h-full rounded-full" style={{ width: `${Math.min(100, stats.openSlotsEvening * 5)}%` }} />
+                <div className="w-full bg-[#F1F5F9] h-2 rounded-full overflow-hidden">
+                  <div className="bg-[#061E8A] h-full rounded-full" style={{ width: `${Math.min(100, (stats.openSlotsEvening * 100) / 15)}%` }} />
                 </div>
+              </div>
+
+              {/* Scale */}
+              <div className="flex justify-between text-[#94A3B8] text-[9px] font-bold mt-2 px-1">
+                <span>0</span>
+                <span>5</span>
+                <span>10</span>
+                <span>15</span>
               </div>
 
             </div>
           </div>
 
           {/* Quick Actions Widget */}
-          <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6">
-            <h2 className="text-xs font-bold text-[#061E8A] uppercase tracking-wider mb-4">Quick Actions</h2>
-            <div className="grid grid-cols-2 gap-3">
+          <div className="bg-white rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[#E2E8F0] p-4">
+            <h2 className="text-[15px] font-bold text-[#0f172a] mb-4 font-['Inter',sans-serif]">Quick Actions</h2>
+            <div className="grid grid-cols-4 gap-1">
               <button
                 onClick={() => navigate("/receptionist/appointments/new")}
-                className="flex flex-col items-center justify-center p-4 rounded-2xl bg-[#F9FAFB] hover:bg-[#F0F4FF] transition border border-gray-100 text-gray-700 gap-2 border-none cursor-pointer"
+                className="flex flex-col items-center group cursor-pointer border-none bg-transparent"
               >
-                <CalendarCheck size={20} className="text-[#061E8A]" />
-                <span className="text-[10px] font-bold text-center leading-tight">Book Appointment</span>
+                <div className="w-10 h-10 rounded-xl bg-[#F0F4FF] group-hover:bg-[#E0E7FF] flex items-center justify-center transition mb-2">
+                  <CalendarCheck size={18} className="text-[#061E8A]" />
+                </div>
+                <span className="text-[9px] font-bold text-gray-700 text-center leading-[11px] tracking-tight">
+                  Book<br />Appointment
+                </span>
               </button>
+
               <button
                 onClick={() => {
                   if (doctorsList.length > 0) openScheduleModal(doctorsList[0]);
                 }}
-                className="flex flex-col items-center justify-center p-4 rounded-2xl bg-[#F9FAFB] hover:bg-[#F0F4FF] transition border border-gray-100 text-gray-700 gap-2 border-none cursor-pointer"
+                className="flex flex-col items-center group cursor-pointer border-none bg-transparent"
               >
-                <Users size={20} className="text-[#061E8A]" />
-                <span className="text-[10px] font-bold text-center leading-tight">View All Schedules</span>
+                <div className="w-10 h-10 rounded-xl bg-[#F0F4FF] group-hover:bg-[#E0E7FF] flex items-center justify-center transition mb-2">
+                  <BarChart2 size={18} className="text-[#061E8A]" />
+                </div>
+                <span className="text-[9px] font-bold text-gray-700 text-center leading-[11px] tracking-tight">
+                  View All<br />Schedules
+                </span>
               </button>
+
               <button
                 onClick={() => Swal.fire("Leave Calendar", "Doctor Leave Calendar will be loaded soon.", "info")}
-                className="flex flex-col items-center justify-center p-4 rounded-2xl bg-[#F9FAFB] hover:bg-[#F0F4FF] transition border border-gray-100 text-gray-700 gap-2 border-none cursor-pointer"
+                className="flex flex-col items-center group cursor-pointer border-none bg-transparent"
               >
-                <Calendar size={20} className="text-[#061E8A]" />
-                <span className="text-[10px] font-bold text-center leading-tight">Leave Calendar</span>
+                <div className="w-10 h-10 rounded-xl bg-[#F0F4FF] group-hover:bg-[#E0E7FF] flex items-center justify-center transition mb-2">
+                  <Clock size={18} className="text-[#061E8A]" />
+                </div>
+                <span className="text-[9px] font-bold text-gray-700 text-center leading-[11px] tracking-tight">
+                  Doctor<br />Leave<br />Calendar
+                </span>
               </button>
+
               <button
                 onClick={() => window.print()}
-                className="flex flex-col items-center justify-center p-4 rounded-2xl bg-[#F9FAFB] hover:bg-[#F0F4FF] transition border border-gray-100 text-gray-700 gap-2 border-none cursor-pointer"
+                className="flex flex-col items-center group cursor-pointer border-none bg-transparent"
               >
-                <FileText size={20} className="text-[#061E8A]" />
-                <span className="text-[10px] font-bold text-center leading-tight">Export Report</span>
+                <div className="w-10 h-10 rounded-xl bg-[#F0F4FF] group-hover:bg-[#E0E7FF] flex items-center justify-center transition mb-2">
+                  <FileText size={18} className="text-[#061E8A]" />
+                </div>
+                <span className="text-[9px] font-bold text-gray-700 text-center leading-[11px] tracking-tight">
+                  Export<br />Report
+                </span>
               </button>
             </div>
           </div>

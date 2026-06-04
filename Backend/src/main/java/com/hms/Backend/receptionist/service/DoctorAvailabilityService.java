@@ -213,14 +213,57 @@ public class DoctorAvailabilityService {
                 unavailableSlotsRange = "None";
             }
 
-            // Set next available time
+            // Set next available time and date
+            String nextAvailableDateVal = "Today";
             if (!futureAvailableSlots.isEmpty()) {
                 nextAvailableTime = futureAvailableSlots.get(0);
+                nextAvailableDateVal = "Today";
             } else if (availableSlots > 0 && !isToday) {
                 // If future date, just return first active slot start time
                 nextAvailableTime = activeTimeRanges.get(0).split(" - ")[0];
+                nextAvailableDateVal = date.format(java.time.format.DateTimeFormatter.ofPattern("MMM dd"));
             } else {
-                nextAvailableTime = "Tomorrow";
+                // Find next duty day starting from tomorrow
+                boolean foundNext = false;
+                if (configOpt.isPresent()) {
+                    AdminDoctorFeeConfig config = configOpt.get();
+                    for (int i = 1; i <= 14; i++) {
+                        LocalDate futureDate = date.plusDays(i);
+                        String futureDayOfWeek = futureDate.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH);
+                        
+                        Optional<AdminDoctorDutyDay> dutyDayOpt = config.getDutyDays().stream()
+                                .filter(d -> d.getDayOfWeek().equalsIgnoreCase(futureDayOfWeek))
+                                .findFirst();
+                                
+                        if (dutyDayOpt.isPresent()) {
+                            AdminDoctorDutyDay dutyDay = dutyDayOpt.get();
+                            if (dutyDay.isActive() && !dutyDay.isOffDuty() && !dutyDay.getSlots().isEmpty()) {
+                                List<AdminDoctorSlotOverride> futureOverrides = overrideRepository
+                                        .findByDoctorNameIgnoreCaseAndSpecializationIgnoreCaseAndOverrideDate(doc.getName(), doc.getSpecialization(), futureDate);
+                                        
+                                for (AdminDoctorDutySlot slot : dutyDay.getSlots()) {
+                                    if (slot.getActive() == null || slot.getActive()) {
+                                        boolean isSlotOverriddenOff = futureOverrides.stream()
+                                                .anyMatch(o -> o.getStartTime().equals(slot.getStartTime()) && o.getEndTime().equals(slot.getEndTime()) && o.getIsOff());
+                                        if (!isSlotOverriddenOff) {
+                                            nextAvailableTime = (i == 1) ? "Tomorrow" : futureDate.format(java.time.format.DateTimeFormatter.ofPattern("MMM dd"));
+                                            nextAvailableDateVal = slot.getStartTime();
+                                            foundNext = true;
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (foundNext) {
+                            break;
+                        }
+                    }
+                }
+                if (!foundNext) {
+                    nextAvailableTime = "N/A";
+                    nextAvailableDateVal = "N/A";
+                }
             }
 
             totalOpenSlots += availableSlots;
@@ -235,6 +278,7 @@ public class DoctorAvailabilityService {
             dbRecord.setAvailableSlots(availableSlots);
             dbRecord.setUnavailableSlots(unavailableSlots);
             dbRecord.setNextAvailableTime(nextAvailableTime);
+            dbRecord.setNextAvailableDate(nextAvailableDateVal);
             dbRecord.setTodaysAppointments(appointmentsCount);
             availabilityRepository.save(dbRecord);
 
@@ -254,6 +298,7 @@ public class DoctorAvailabilityService {
                     .unavailableSlots(unavailableSlots)
                     .unavailableSlotsRange(unavailableSlotsRange)
                     .nextAvailableTime(nextAvailableTime)
+                    .nextAvailableDate(dbRecord.getNextAvailableDate())
                     .todaysAppointments(appointmentsCount)
                     .status(status)
                     .notes(dbRecord.getNotes())
@@ -322,7 +367,7 @@ public class DoctorAvailabilityService {
     }
 
     private boolean isMorning(String normalizedTime) {
-        return normalizedTime.compareTo("08:00") >= 0 && normalizedTime.compareTo("12:00") < 0;
+        return normalizedTime.compareTo("06:00") >= 0 && normalizedTime.compareTo("12:00") < 0;
     }
 
     private boolean isAfternoon(String normalizedTime) {
