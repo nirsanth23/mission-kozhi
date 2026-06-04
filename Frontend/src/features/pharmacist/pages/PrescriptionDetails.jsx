@@ -17,6 +17,8 @@ import { usePrescription } from "../context/PrescriptionContext.jsx";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import { calculatePrescriptionBill, formatBillAmount } from "../utils/prescriptionBilling.js";
 import { resolvePrescriptionDetailsData } from "../utils/prescriptionViewModels.js";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 
 export default function PrescriptionDetails() {
   const { pid } = useParams();
@@ -24,6 +26,9 @@ export default function PrescriptionDetails() {
   const navigate = useNavigate();
   const { getPendingByPid, patientHistory, submitDispense } = usePrescription();
   const { medicines } = useMedicines();
+
+  const [patientDetails, setPatientDetails] = useState(null);
+  const [doctorDetails, setDoctorDetails] = useState(null);
 
   const source = searchParams.get("source");
   const historyIdParam = searchParams.get("id");
@@ -50,11 +55,70 @@ export default function PrescriptionDetails() {
   const [isPaid, setIsPaid] = useState(false);
 
   useEffect(() => {
+    if (!data) return;
+
+    const getAuthHeader = () => {
+      try {
+        const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+        return session?.token ? { Authorization: `Bearer ${session.token}` } : null;
+      } catch (e) {
+        return null;
+      }
+    };
+
+    const fetchDetails = async () => {
+      const headers = getAuthHeader();
+      if (!headers) return;
+
+      // Fetch Patient Details
+      if (data.pid) {
+        try {
+          const res = await fetch(`/api/patients/${data.pid}`, { headers });
+          if (res.ok) {
+            const pData = await res.json();
+            setPatientDetails(pData);
+          }
+        } catch (e) {
+          console.error("Error fetching patient details:", e);
+        }
+      }
+
+      // Fetch Doctor Details
+      if (data.doctorId) {
+        try {
+          const res = await fetch(`/api/doctors`, { headers });
+          if (res.ok) {
+            const docs = await res.json();
+            const matchingDoc = docs.find((d) => d.doctorId === data.doctorId || d.name === data.doctorName);
+            if (matchingDoc) {
+              setDoctorDetails(matchingDoc);
+            }
+          }
+        } catch (e) {
+          console.error("Error fetching doctor details:", e);
+        }
+      }
+    };
+
+    fetchDetails();
+  }, [data]);
+
+  useEffect(() => {
     if (isDispensed) {
       setIsVerified(true);
       setIsPaid(true);
     }
   }, [isDispensed]);
+
+  const getInitials = (name) => {
+    if (!name) return "";
+    return name
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2);
+  };
 
   if (!data) {
     return (
@@ -70,6 +134,239 @@ export default function PrescriptionDetails() {
   const handleSubmit = async () => {
     await submitDispense(data.pid, bill.total * 1.05);
     navigate("/prescriptions?tab=finished");
+  };
+
+  const handlePrintPDF = () => {
+    const doc = new jsPDF({ unit: "pt", format: "a4" });
+
+    // --- HEADER ---
+    // Top primary accent bar
+    doc.setFillColor(15, 46, 107); // #0F2E6B
+    doc.rect(0, 0, 595, 15, "F");
+
+    // Hospital Name & Contact Info
+    doc.setFont("Helvetica", "bold");
+    doc.setFontSize(20);
+    doc.setTextColor(15, 46, 107);
+    doc.text("HEALING NEST HOSPITAL", 40, 45);
+
+    doc.setFont("Helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(100, 116, 139); // Slate-500
+    doc.text("123 Healthcare Boulevard, Sector 4, Wellness City", 40, 58);
+    doc.text("Phone: +91 98765 43210 | Email: contact@healingnest.com", 40, 70);
+
+    // Document Title (Right-aligned)
+    doc.setFont("Helvetica", "bold");
+    doc.setFontSize(14);
+    doc.setTextColor(15, 46, 107);
+    doc.text("PRESCRIPTION RECEIPT", 555, 45, { align: "right" });
+
+    doc.setFont("Helvetica", "bold");
+    doc.setFontSize(9.5);
+    doc.setTextColor(29, 78, 216); // Blue-700
+    doc.text(`RX ID: RX-${data.dbId || data.pid || "-"}`, 555, 58, { align: "right" });
+
+    doc.setFont("Helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(100, 116, 139);
+    const currentDate = new Date().toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    doc.text(`Date: ${currentDate}`, 555, 70, { align: "right" });
+
+    // Divider Line
+    doc.setDrawColor(226, 232, 240); // Slate-200
+    doc.setLineWidth(1);
+    doc.line(40, 80, 555, 80);
+
+    // --- PATIENT & PRESCRIBER DETAILS ---
+    // Column 1: Patient Details
+    doc.setFont("Helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(15, 46, 107);
+    doc.text("PATIENT DETAILS", 40, 100);
+    doc.line(40, 103, 130, 103); // mini underline
+
+    const patientInfo = [
+      { label: "Name:", val: data.patientName || patientDetails?.name || "-" },
+      { label: "Patient ID:", val: data.pid || patientDetails?.patientId || "-" },
+      { label: "Gender:", val: patientDetails?.gender || "Not Provided" },
+      { label: "Contact:", val: patientDetails?.mobileNumber || "Not Provided" },
+      { label: "Allergies:", val: data.allergies || "No known allergies" },
+    ];
+
+    let patientY = 118;
+    patientInfo.forEach((info) => {
+      doc.setFont("Helvetica", "bold");
+      doc.setFontSize(8.5);
+      doc.setTextColor(148, 163, 184); // Slate-400
+      doc.text(info.label, 40, patientY);
+
+      doc.setFont("Helvetica", "normal");
+      if (info.label === "Allergies:" && data.allergies && data.allergies.toLowerCase() !== "none") {
+        doc.setTextColor(220, 38, 38); // Red-600 for active allergies
+      } else {
+        doc.setTextColor(51, 65, 85); // Slate-700
+      }
+      doc.setFontSize(9);
+      doc.text(String(info.val), 100, patientY);
+      patientY += 14;
+    });
+
+    // Column 2: Prescriber Details
+    doc.setFont("Helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(15, 46, 107);
+    doc.text("PRESCRIBER DETAILS", 320, 100);
+    doc.line(320, 103, 430, 103); // mini underline
+
+    const docInfo = [
+      { label: "Physician:", val: data.doctorName || doctorDetails?.name || "-" },
+      { label: "Qualifications:", val: doctorDetails?.qualifications || "Not Provided" },
+      { label: "Designation:", val: doctorDetails?.specialization || "Not Provided" },
+      { label: "Contact:", val: doctorDetails?.phone || "Not Provided" },
+      { label: "Status:", val: isDispensed ? "Dispensed" : "Pending" },
+    ];
+
+    let docY = 118;
+    docInfo.forEach((info) => {
+      doc.setFont("Helvetica", "bold");
+      doc.setFontSize(8.5);
+      doc.setTextColor(148, 163, 184); // Slate-400
+      doc.text(info.label, 320, docY);
+
+      doc.setFont("Helvetica", "normal");
+      if (info.label === "Status:") {
+        const [r, g, b] = isDispensed ? [16, 185, 129] : [245, 158, 11];
+        doc.setTextColor(r, g, b); // Green vs Amber
+      } else {
+        doc.setTextColor(51, 65, 85); // Slate-700
+      }
+      doc.setFontSize(9);
+      doc.text(String(info.val), 395, docY);
+      docY += 14;
+    });
+
+    // Divider Line before table
+    doc.line(40, 195, 555, 195);
+
+    // --- MEDICINES TABLE ---
+    autoTable(doc, {
+      startY: 205,
+      head: [["Medicine", "Form", "Qty", "Duration", "Unit Price (₹)", "Total (₹)"]],
+      body: (bill.lineItems || []).map((item) => [
+        item.medicine || "-",
+        item.dosageForm || "Capsule",
+        item.qty || "-",
+        item.duration || "-",
+        `₹ ${Number(item.unitPrice || 0).toFixed(2)}`,
+        `₹ ${Number(item.lineTotal || 0).toFixed(2)}`,
+      ]),
+      styles: {
+        fontSize: 8.5,
+        cellPadding: 5,
+        font: "Helvetica",
+      },
+      headStyles: {
+        fillColor: [15, 46, 107], // #0F2E6B
+        textColor: [255, 255, 255],
+        fontStyle: "bold",
+      },
+      columnStyles: {
+        4: { halign: "right" },
+        5: { halign: "right" },
+      },
+      theme: "striped",
+      margin: { left: 40, right: 40 },
+    });
+
+    const finalY = doc.lastAutoTable.finalY;
+
+    // --- PRICING SUMMARY & NOTES ---
+    const summaryY = finalY + 25;
+
+    // Additional Notes (Left side)
+    doc.setFont("Helvetica", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(15, 46, 107);
+    doc.text("Dosage Instructions & Notes:", 40, summaryY);
+
+    doc.setFont("Helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(100, 116, 139);
+
+    const notesText = data.notes || "No additional notes provided.";
+    const splitNotes = doc.splitTextToSize(notesText, 260);
+    doc.text(splitNotes, 40, summaryY + 12);
+
+    const notesHeight = splitNotes.length * 9.5;
+    const instructions = [
+      "• Take medicines exactly as prescribed by your doctor.",
+      "• Do not skip doses and complete the full course.",
+      "• Store in a cool, dry place away from direct sunlight."
+    ];
+    doc.text(instructions, 40, summaryY + 15 + notesHeight + 5);
+
+    // Pricing Summary (Right side)
+    doc.setFont("Helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(100, 116, 139);
+    doc.text("Subtotal:", 380, summaryY);
+    doc.text("Tax (CGST 5%):", 380, summaryY + 15);
+
+    doc.setFont("Helvetica", "bold");
+    doc.setFontSize(10.5);
+    doc.setTextColor(15, 46, 107);
+    doc.text("Grand Total:", 380, summaryY + 35);
+
+    // Pricing Values (Right-aligned)
+    doc.setFont("Helvetica", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(51, 65, 85);
+    doc.text(`₹ ${bill.total.toFixed(2)}`, 555, summaryY, { align: "right" });
+    doc.text(`₹ ${(bill.total * 0.05).toFixed(2)}`, 555, summaryY + 15, { align: "right" });
+
+    doc.setFontSize(10.5);
+    doc.setTextColor(29, 78, 216);
+    doc.text(`₹ ${(bill.total * 1.05).toFixed(2)}`, 555, summaryY + 35, { align: "right" });
+
+    // --- SIGNATURES ---
+    let sigY = Math.max(summaryY + 15 + notesHeight + 5 + 40, summaryY + 85);
+    if (sigY + 40 > 800) {
+      doc.addPage();
+      sigY = 60;
+    }
+
+    doc.setDrawColor(203, 213, 225); // Slate-300
+    doc.setLineWidth(0.75);
+    doc.line(40, sigY, 180, sigY);
+    doc.line(415, sigY, 555, sigY);
+
+    doc.setFont("Helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(100, 116, 139);
+    doc.text("Doctor's Signature", 110, sigY + 12, { align: "center" });
+    doc.text("Pharmacist's Signature", 485, sigY + 12, { align: "center" });
+
+    // --- PAGE FOOTER & NUMBERS ---
+    const pageCount = doc.internal.getNumberOfPages();
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      doc.setFont("Helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(148, 163, 184); // Slate-400
+      doc.text("Healing Nest Hospital • Automated Prescription & Invoice Receipt", 40, 820);
+      doc.text(`Page ${i} of ${pageCount}`, 555, 820, { align: "right" });
+    }
+
+    // Save File
+    const fileName = `prescription-receipt-RX-${data.dbId || data.pid || "unknown"}.pdf`;
+    doc.save(fileName);
   };
 
   const labelCls = "text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-0.5";
@@ -131,15 +428,16 @@ export default function PrescriptionDetails() {
                   <h3 className="text-xs font-extrabold text-[#0F2E6B] uppercase tracking-wider flex items-center gap-1.5">
                     <User size={14} /> Patient Details
                   </h3>
-                  <button type="button" className="text-[10px] font-bold text-blue-600 hover:underline">View Full Profile</button>
                 </div>
                 <div className="flex gap-4">
-                  <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center font-bold text-slate-500 shrink-0 border border-slate-200">AS</div>
+                  <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center font-bold text-slate-500 shrink-0 border border-slate-200">
+                    {getInitials(data.patientName || patientDetails?.name) || "AS"}
+                  </div>
                   <div className="grid grid-cols-2 gap-y-3 gap-x-4 w-full">
-                    <div><span className={labelCls}>Name</span><span className="text-xs font-extrabold text-slate-800">{data.patientName || "Anita Sharma"}</span></div>
-                    <div><span className={labelCls}>Contact</span><span className={valCls}>+91 98765 43210</span></div>
-                    <div><span className={labelCls}>Patient ID</span><span className={valCls}>PAT-10345</span></div>
-                    <div><span className={labelCls}>Blood Group</span><span className="text-xs font-extrabold text-red-600">B+</span></div>
+                    <div><span className={labelCls}>Name</span><span className="text-xs font-extrabold text-slate-800">{data.patientName || patientDetails?.name || "-"}</span></div>
+                    <div><span className={labelCls}>Contact</span><span className={valCls}>{patientDetails?.mobileNumber || "Not Provided"}</span></div>
+                    <div><span className={labelCls}>Patient ID</span><span className={valCls}>{data.pid || patientDetails?.patientId || "-"}</span></div>
+                    <div><span className={labelCls}>Gender</span><span className="text-xs font-extrabold text-slate-800">{patientDetails?.gender || "Not Provided"}</span></div>
                   </div>
                 </div>
               </div>
@@ -150,15 +448,16 @@ export default function PrescriptionDetails() {
                   <h3 className="text-xs font-extrabold text-[#0F2E6B] uppercase tracking-wider flex items-center gap-1.5">
                     <Stethoscope size={14} /> Doctor Details
                   </h3>
-                  <button type="button" className="text-[10px] font-bold text-blue-600 hover:underline">View Doctor Profile</button>
                 </div>
                 <div className="flex gap-4">
-                  <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center font-bold text-slate-500 shrink-0 border border-slate-200">PN</div>
+                  <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center font-bold text-slate-500 shrink-0 border border-slate-200">
+                    {getInitials(data.doctorName || doctorDetails?.name) || "PN"}
+                  </div>
                   <div className="grid grid-cols-2 gap-y-3 gap-x-4 w-full">
-                    <div><span className={labelCls}>Physician</span><span className="text-xs font-extrabold text-slate-800">{data.doctorName || "Dr. Priya Nair"}</span></div>
-                    <div><span className={labelCls}>Contact</span><span className={valCls}>+91 87654 32109</span></div>
-                    <div><span className={labelCls}>Designation</span><span className={valCls}>MBBS, MD (General)</span></div>
-                    <div><span className={labelCls}>Clinic Location</span><span className={valCls}>City Clinic, Bangalore</span></div>
+                    <div><span className={labelCls}>Name</span><span className="text-xs font-extrabold text-slate-800">{data.doctorName || doctorDetails?.name || "-"}</span></div>
+                    <div><span className={labelCls}>Contact</span><span className={valCls}>{doctorDetails?.phone || "Not Provided"}</span></div>
+                    <div><span className={labelCls}>Designation</span><span className={valCls}>{doctorDetails?.specialization || "Not Provided"}</span></div>
+                    <div><span className={labelCls}>Qualifications</span><span className={valCls}>{doctorDetails?.qualifications || "Not Provided"}</span></div>
                   </div>
                 </div>
               </div>
@@ -327,31 +626,38 @@ export default function PrescriptionDetails() {
         <div className="mt-8 flex flex-col sm:flex-row justify-between items-center bg-white border border-slate-100 rounded-2xl p-4 gap-4 shadow-sm">
           <button
             type="button"
+            onClick={handlePrintPDF}
             className="flex items-center gap-2 border border-slate-200 px-4 py-2 bg-white rounded-xl text-xs font-bold text-slate-600 shadow-sm hover:bg-slate-50 transition-all"
           >
             <Printer size={16} /> Print Prescription
           </button>
-
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              className="px-5 py-2.5 bg-slate-50 text-slate-500 rounded-xl text-xs font-bold hover:bg-slate-100 transition-all"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleSubmit}
-              disabled={!isVerified || !isPaid || isDispensed}
-              className={`px-6 py-2.5 text-white rounded-xl text-xs font-bold shadow-lg transition-all ${(!isVerified || !isPaid || isDispensed)
-                ? 'bg-slate-300 shadow-none cursor-not-allowed text-slate-500'
-                : 'bg-[#0F2E6B] shadow-blue-900/10 hover:bg-[#153b82]'
-                }`}
-            >
-              {isDispensed ? "Dispensed" : "Proceed to Dispense →"}
-            </button>
-          </div>
+          {isDispensed ? (
+            <div className="flex items-center gap-2 px-4 py-2 bg-emerald-50 border border-emerald-100 rounded-xl text-xs font-bold text-emerald-600 shadow-sm animate-fade-in-up">
+              <CheckCircle size={16} className="text-emerald-500" />
+              Dispensed Successfully
+            </div>
+          ) : (
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                className="px-5 py-2.5 bg-slate-50 text-slate-500 rounded-xl text-xs font-bold hover:bg-slate-100 transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSubmit}
+                disabled={!isVerified || !isPaid}
+                className={`px-6 py-2.5 text-white rounded-xl text-xs font-bold shadow-lg transition-all ${(!isVerified || !isPaid)
+                  ? 'bg-slate-300 shadow-none cursor-not-allowed text-slate-500'
+                  : 'bg-[#0F2E6B] shadow-blue-900/10 hover:bg-[#153b82]'
+                  }`}
+              >
+                Proceed to Dispense →
+              </button>
+            </div>
+          )}
         </div>
 
       </div>
