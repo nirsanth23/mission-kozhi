@@ -17,31 +17,31 @@ public class DoctorLabRequest {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, length = 60)
+    @Column(name = "doctor_code", nullable = false, length = 60)
     private String doctorCode;
 
-    @Column(nullable = false, length = 180)
+    @Column(name = "doctor_name", nullable = false, length = 180)
     private String doctorName;
 
-    @Column(nullable = false, length = 60)
+    @Column(name = "patient_code", nullable = false, length = 60)
     private String patientCode;
 
-    @Column(nullable = false, length = 180)
+    @Column(name = "patient_name", nullable = false, length = 180)
     private String patientName;
 
-    @Column(nullable = false, length = 40)
+    @Column(name = "status", nullable = false, length = 40)
     private String status;
 
-    @Column(unique = true, length = 120)
+    @Column(name = "client_request_id", unique = true, length = 120)
     private String clientRequestId;
 
-    @Column(length = 2000)
+    @Column(name = "notes", length = 2000)
     private String notes;
 
-    @Column(nullable = false)
+    @Column(name = "sent_to_lab_at", nullable = false)
     private LocalDateTime sentToLabAt;
 
-    @Column(nullable = false)
+    @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
     @Column(name = "visit_id")

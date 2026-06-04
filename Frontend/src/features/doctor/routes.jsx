@@ -15,6 +15,9 @@ import Surgeries from './pages/Surgeries';
 import Settings from './pages/Settings';
 import NotificationsPage from './pages/Notifications';
 import Consultation from './pages/Consultation';
+import ActivePatientRoster from './pages/ActivePatientRoster';
+import PatientRosterDetail from './pages/PatientRosterDetail';
+import Telemedicine from './pages/Telemedicine';
 
 function DoctorRoutes() {
   return (
@@ -24,8 +27,11 @@ function DoctorRoutes() {
         <Route path="appointments" element={<Appointments />} />
         <Route path="surgeries" element={<Surgeries />} />
         <Route path="patients" element={<Patients />} />
+        <Route path="roster" element={<ActivePatientRoster />} />
+        <Route path="roster/:patientId" element={<PatientRosterDetail />} />
 
         <Route path="ward" element={<Ward />} />
+        <Route path="telemedicine" element={<Telemedicine />} />
         <Route path="settings" element={<Settings />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="patients/:id" element={<PatientDetails />} />

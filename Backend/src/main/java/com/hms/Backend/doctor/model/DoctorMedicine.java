@@ -24,39 +24,23 @@ public class DoctorMedicine {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 40)
+    @Column(name = "medicine_code", nullable = false, unique = true, length = 40)
     private String medicineCode;
 
-    @Column(nullable = false, length = 180)
+    @Column(name = "medicine_name", nullable = false, length = 180)
     private String medicineName;
 
-    @Column(nullable = false, length = 40)
+    @Column(name = "unit", nullable = false, length = 40)
     private String unit;
 
-    @Column(nullable = false)
+    @Column(name = "active", nullable = false)
     private Boolean active;
 
-    @Column(nullable = false)
+    @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
     public DoctorMedicine() {
     }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     @PrePersist
     @PreUpdate

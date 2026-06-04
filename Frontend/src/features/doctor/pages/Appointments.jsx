@@ -1,11 +1,118 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Play, Calendar as CalendarIcon, MoreVertical, XCircle, RotateCcw, Eye, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Play, Calendar as CalendarIcon, MoreVertical, XCircle, RotateCcw, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
 import { getAppointmentsForDate, getDoctorAppointments, getTodaysRemainingAppointments, updateDoctorAppointment } from '../api/appointmentsApi';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 
 // Displays the daily schedule and allows the doctor to start, complete, or cancel patient sessions.
 
+// ==========================================
+// SIDEBAR CALENDAR WIDGET
+// ==========================================
+const CalendarWidget = ({ selectedDate, setSelectedDate }) => {
+  const today = new Date();
+  const [currentDate, setCurrentDate] = useState(
+    new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1)
+  );
+
+  const daysOfWeek = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  const year = currentDate.getFullYear();
+  const month = currentDate.getMonth();
+  
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const firstDayOfMonth = new Date(year, month, 1).getDay();
+
+  const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+  const isViewingCurrentMonth =
+    year === today.getFullYear() && month === today.getMonth();
+
+  const changeMonth = (offset) => {
+    const next = new Date(year, month + offset, 1);
+    setCurrentDate(next);
+  };
+
+  const handlePrevMonth = () => changeMonth(-1);
+  const handleNextMonth = () => changeMonth(1);
+
+  const handleToday = () => {
+    setCurrentDate(new Date(today.getFullYear(), today.getMonth(), 1));
+    setSelectedDate(today);
+  };
+
+  const blanks = Array.from({ length: firstDayOfMonth }, (_, i) => (
+    <div key={`blank-${i}`} className="w-8 h-8"></div>
+  ));
+
+  const days = Array.from({ length: daysInMonth }, (_, i) => {
+    const day = i + 1;
+    const isSelected = 
+      day === selectedDate.getDate() &&
+      month === selectedDate.getMonth() &&
+      year === selectedDate.getFullYear();
+    const isToday =
+      day === today.getDate() &&
+      month === today.getMonth() &&
+      year === today.getFullYear();
+
+    return (
+      <button
+        key={day}
+        type="button"
+        onClick={() => setSelectedDate(new Date(year, month, day))}
+        className={`w-8 h-8 flex items-center justify-center rounded-full text-sm font-medium transition-all duration-200 outline-none
+          ${isSelected ? 'bg-[#061E8A] text-white font-bold' : 
+            isToday ? 'text-[#4DA3D4] font-bold border border-[#4DA3D4]' : 
+            'text-gray-800 hover:bg-gray-100'}`}
+      >
+        {day}
+      </button>
+    );
+  });
+
+  return (
+    <div className="bg-white rounded-[1.5rem] p-5 shadow flex flex-col h-full">
+      <div className="flex justify-between items-center mb-4 px-1">
+        <button type="button" className="flex items-center gap-1 hover:opacity-80 transition-opacity outline-none bg-transparent">
+          <h3 className="text-[14px] font-bold text-gray-900">{monthNames[month]} {year}</h3>
+          <ChevronRight size={14} className="text-[#4DA3D4]" strokeWidth={3} />
+        </button>
+        <div className="flex gap-3">
+          <button
+            onClick={handleToday}
+            type="button"
+            className="text-[11px] font-semibold text-[#4DA3D4] hover:text-blue-600 transition-colors outline-none bg-transparent"
+            disabled={isViewingCurrentMonth && selectedDate.getDate() === today.getDate()}
+          >
+            Today
+          </button>
+          <button onClick={handlePrevMonth} type="button" className="text-[#4DA3D4] hover:text-blue-600 transition-colors outline-none bg-transparent">
+            <ChevronLeft size={18} strokeWidth={3} />
+          </button>
+          <button onClick={handleNextMonth} type="button" className="text-[#4DA3D4] hover:text-blue-600 transition-colors outline-none bg-transparent">
+            <ChevronRight size={18} strokeWidth={3} />
+          </button>
+        </div>
+      </div>
+
+      <div className="w-full flex-1">
+        <div className="grid grid-cols-7 mb-2 text-center">
+          {daysOfWeek.map((day) => (
+            <div key={day} className="text-[9px] font-bold text-gray-400 tracking-wider">{day}</div>
+          ))}
+        </div>
+        <div className="grid grid-cols-7 gap-y-2 place-items-center">
+          {blanks}
+          {days}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ==========================================
+// APPOINTMENTS MAIN COMPONENT
+// ==========================================
 const Appointments = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -19,7 +126,7 @@ const Appointments = () => {
         if (!Number.isNaN(parsed.getTime())) return parsed;
       }
     } catch (e) {
-      // ignore and fallback to today
+      // ignore
     }
     return new Date();
   };
@@ -32,10 +139,15 @@ const Appointments = () => {
   const [appointmentsError, setAppointmentsError] = useState('');
   const [doctorCode, setDoctorCode] = useState('');
   const [loadingDoctor, setLoadingDoctor] = useState(true);
-  const dateInputRef = useRef(null);
 
   const [activeMenu, setActiveMenu] = useState(null);
-  const [activeView, setActiveView] = useState('remaining');
+  const [scheduleTab, setScheduleTab] = useState('Day');
+
+  // Time slot form states
+  const [consultationDuration, setConsultationDuration] = useState('30 Minutes');
+  const [gapBetweenSlots, setGapBetweenSlots] = useState('5 Minutes');
+  const [maxDailyLimit, setMaxDailyLimit] = useState(24);
+  const [showFormAlert, setShowFormAlert] = useState(false);
 
   useEffect(() => {
     const now = new Date();
@@ -69,9 +181,7 @@ const Appointments = () => {
   }, []);
 
   useEffect(() => {
-    if (loadingDoctor) {
-      return;
-    }
+    if (loadingDoctor) return;
 
     const loadAppointments = async () => {
       try {
@@ -79,7 +189,6 @@ const Appointments = () => {
         setAppointmentsError('');
         const data = await getDoctorAppointments(doctorCode);
         setAppointments(data);
-        setActiveView((currentView) => currentView === 'completed' ? 'completed' : 'remaining');
       } catch (loadError) {
         setAppointments([]);
         setAppointmentsError('Failed to load appointments.');
@@ -91,20 +200,7 @@ const Appointments = () => {
     loadAppointments();
   }, [doctorCode, loadingDoctor]);
 
-  const todayLabel = today.toLocaleDateString('en-GB', {
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric'
-  });
-
-  const toDateInputValue = (value) => {
-    const year = value.getFullYear();
-    const month = String(value.getMonth() + 1).padStart(2, '0');
-    const day = String(value.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
-
-  // keep the selected date reflected in the URL so reloads preserve it
+  // keep selected date in URL query param
   useEffect(() => {
     try {
       const params = new URLSearchParams(location.search);
@@ -118,7 +214,7 @@ const Appointments = () => {
     }
   }, [selectedDate, location.pathname, navigate]);
 
-  // respond to external URL changes (back/forward) and update selectedDate
+  // listen to URL parameters changes
   useEffect(() => {
     try {
       const params = new URLSearchParams(location.search);
@@ -134,23 +230,17 @@ const Appointments = () => {
     }
   }, [location.search]);
 
-  const selectedDateInputValue = toDateInputValue(selectedDate);
-  const selectedDateLabel = selectedDate.toLocaleDateString('en-GB', {
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric'
-  });
-  const selectedDatePickerValue = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, '0')}-${String(selectedDate.getDate()).padStart(2, '0')}`;
   const isSelectedDateToday =
     selectedDate.getFullYear() === today.getFullYear() &&
     selectedDate.getMonth() === today.getMonth() &&
     selectedDate.getDate() === today.getDate();
+
   const selectedDateAppointments = useMemo(
     () => getAppointmentsForDate(appointments, selectedDate),
     [appointments, selectedDate]
   );
 
-  const sortedSelectedDateAppointments = useMemo(
+  const sortedAppointments = useMemo(
     () => [...selectedDateAppointments].sort((left, right) => {
       const leftTime = new Date(left?.appointmentDateTime || 0).getTime();
       const rightTime = new Date(right?.appointmentDateTime || 0).getTime();
@@ -159,49 +249,23 @@ const Appointments = () => {
     [selectedDateAppointments]
   );
 
-  const normalizeStatus = (value) => String(value || '').trim().toLowerCase();
-  const isCompletedAppointment = (appointment) => normalizeStatus(appointment?.status || appointment?.type) === 'completed';
-
-  const completedAppointments = useMemo(
-    () => selectedDateAppointments.filter((appointment) => isCompletedAppointment(appointment)),
-    [selectedDateAppointments]
-  );
-
-  const remainingAppointments = useMemo(
-    () => getTodaysRemainingAppointments(selectedDateAppointments, selectedDate),
-    [selectedDateAppointments, selectedDate]
-  );
-
-  const counts = useMemo(() => ({
-    total: selectedDateAppointments.length,
-    completed: completedAppointments.length,
-    remaining: remainingAppointments.length
-  }), [selectedDateAppointments.length, completedAppointments.length, remainingAppointments.length]);
-
-  // ================= HANDLERS =================
-
   const resolvePatientRouteId = (appointment) => {
     if (appointment?.patientId !== null && appointment?.patientId !== undefined) {
       return String(appointment.patientId);
     }
-
     if (appointment?.patientCode) {
       return String(appointment.patientCode);
     }
-
     const codeDigits = String(appointment?.patientCode || '').replace(/\D/g, '');
     if (codeDigits) {
       return codeDigits;
     }
-
     return '';
   };
-  
+
   const handleStartSession = (appointment) => {
     const patientRouteId = resolvePatientRouteId(appointment);
-    if (!patientRouteId) {
-      return;
-    }
+    if (!patientRouteId) return;
 
     setAppointments((prev) => prev.map((item) => (
       item.id === appointment.id
@@ -210,7 +274,7 @@ const Appointments = () => {
     )));
 
     updateDoctorAppointment(appointment.id, { status: 'ongoing' }).catch((error) => {
-      console.error('Failed to update appointment status to ongoing:', error);
+      console.error('Failed to update status:', error);
     });
 
     localStorage.setItem('ongoingConsultation', JSON.stringify({
@@ -224,13 +288,7 @@ const Appointments = () => {
       state: {
         fromLabel: 'Appointments',
         fromPath: '/doctor/appointments',
-        appointmentId: appointment.id,
-        consultationActivity: {
-          prescriptionsHaveItems: false,
-          testsHaveItems: false,
-          notesHaveContent: false,
-          referralHasBeenSent: false
-        }
+        appointmentId: appointment.id
       }
     });
   };
@@ -240,361 +298,348 @@ const Appointments = () => {
     setActiveMenu(null);
   };
 
-  // change the selected date by N days (used by prev/next buttons)
   const changeSelectedDateBy = (days) => {
     try {
       const next = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate() + days);
       setSelectedDate(next);
       setActiveMenu(null);
-      setActiveView('remaining');
     } catch (e) {
-      // ignore invalid date changes
+      // ignore
     }
   };
 
   const handlePrevDate = () => changeSelectedDateBy(-1);
   const handleNextDate = () => changeSelectedDateBy(1);
 
-  const renderStatusBadge = (status) => {
-    const normalizedStatus = normalizeStatus(status);
-    const isCompleted = normalizedStatus === 'completed';
-    const isOngoing = normalizedStatus === 'ongoing';
-
-    return (
-      <span className={`px-3 py-1 rounded-md text-[11px] font-bold uppercase ${isCompleted ? 'bg-[#E6F7EA] text-[#3BB54A]' : isOngoing ? 'bg-[#FFF4E5] text-[#FF9800]' : 'bg-gray-100 text-gray-600'}`}>
-        {status || 'Scheduled'}
-      </span>
-    );
+  const getInitials = (name) => {
+    if (!name) return '??';
+    const parts = name.trim().split(/\s+/);
+    if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   };
 
-  const renderRemainingTable = () => (
-    <table className="w-full text-left border-collapse">
-      <thead className="sticky top-0 bg-white z-10">
-        <tr className="bg-[#F4F5F7] text-gray-800 text-[13px] font-bold tracking-wide">
-          <th className="py-4 px-6 rounded-l-xl">Time</th>
-          <th className="py-4 px-6">Patient Name</th>
-          <th className="py-4 px-6">Type</th>
-          <th className="py-4 px-6 text-center rounded-r-xl">Action</th>
-        </tr>
-      </thead>
-      <tbody>
-        {loadingAppointments || loadingDoctor ? (
-          <tr>
-            <td colSpan="4" className="text-center py-12 text-gray-400 italic">Loading appointments...</td>
-          </tr>
-        ) : appointmentsError ? (
-          <tr>
-            <td colSpan="4" className="text-center py-12 text-[#D84B4B] italic">{appointmentsError}</td>
-          </tr>
-        ) : remainingAppointments.length === 0 ? (
-          <tr>
-            <td colSpan="4" className="text-center py-12 text-gray-400 italic">No remaining appointments yet.</td>
-          </tr>
-        ) : (
-          remainingAppointments.map((app) => (
-            <tr key={app.id} className="text-[13px] text-gray-600 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors">
-              <td className="py-5 px-6 font-bold text-[#4DA3D4]">{app.time}</td>
-              <td className="py-5 px-6 font-medium text-gray-800">{app.name}</td>
-              <td className="py-5 px-6">
-                {renderStatusBadge(app.type)}
-              </td>
-              <td className="py-5 px-6 relative">
-                <div className="flex justify-center items-center gap-4">
-                  {isSelectedDateToday ? (
-                    normalizeStatus(app.type) === 'ongoing' || normalizeStatus(app.status) === 'ongoing' ? (
-                      <span className="px-3 py-1.5 rounded-lg bg-[#FFF4E5] text-[#FF9800] font-bold text-[11px] uppercase tracking-wide">
-                        Ongoing
-                      </span>
-                    ) : (
-                      <button 
-                        onClick={() => handleStartSession(app)}
-                        className="flex items-center gap-2 bg-[#53B4E4] hover:bg-[#53B4E4] text-white px-4 py-1.5 rounded-lg font-bold text-[11px] transition-all"
-                      >
-                        <Play size={12} fill="currentColor" />
-                        Start
-                      </button>
-                    )
-                  ) : (
-                    <span className="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-500 font-bold text-[11px] uppercase tracking-wide">
-                      View only
-                    </span>
-                  )}
-                  <div className="relative">
-                    <button 
-                      onClick={() => setActiveMenu(activeMenu === app.id ? null : app.id)}
-                      className="text-gray-400 hover:text-gray-600 p-1"
-                    >
-                      <MoreVertical size={18} />
-                    </button>
+  const normalizeStatus = (value) => String(value || '').trim().toLowerCase();
 
-                    {activeMenu === app.id && (
-                      <div className="absolute right-0 mt-2 w-40 bg-white rounded-xl shadow-xl border border-gray-100 z-50 py-2">
-                        <button 
-                          onClick={() => setActiveMenu(null)}
-                          className="w-full text-left px-4 py-2 text-[12px] font-bold text-gray-700 hover:bg-gray-50 flex items-center gap-2"
-                        >
-                          <RotateCcw size={14} className="text-[#4DA3D4]" /> Reschedule
-                        </button>
-                        <button 
-                          onClick={() => handleCancel(app.id)}
-                          className="w-full text-left px-4 py-2 text-[12px] font-bold text-[#D84B4B] hover:bg-red-50 flex items-center gap-2"
-                        >
-                          <XCircle size={14} /> Cancel
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </td>
-            </tr>
-          ))
-        )}
-      </tbody>
-    </table>
-  );
+  const getBadgeStyle = (status) => {
+    const s = normalizeStatus(status);
+    if (s.includes('confirm') || s.includes('complete') || s.includes('scheduled')) {
+      return 'bg-[#ECFDF5] text-[#059669]';
+    } else if (s.includes('wait') || s.includes('pend') || s.includes('ongoing')) {
+      return 'bg-gray-100 text-gray-600';
+    } else {
+      return 'bg-[#FEF2F2] text-[#DC2626]';
+    }
+  };
 
-  const renderCompletedTable = () => (
-    <table className="w-full text-left border-collapse">
-      <thead className="sticky top-0 bg-white z-10">
-        <tr className="bg-[#F4F5F7] text-gray-800 text-[13px] font-bold tracking-wide">
-          <th className="py-4 px-6 rounded-l-xl whitespace-nowrap">Patient ID</th>
-          <th className="py-4 px-6 whitespace-nowrap">Patient Name</th>
-          <th className="py-4 px-6 whitespace-nowrap">Mobile Number</th>
-          <th className="py-4 px-6 whitespace-nowrap">Time</th>
-          <th className="py-4 px-6 whitespace-nowrap">Status</th>
-          <th className="py-4 px-6 text-center rounded-r-xl whitespace-nowrap">Activity</th>
-        </tr>
-      </thead>
-      <tbody>
-        {loadingAppointments || loadingDoctor ? (
-          <tr>
-            <td colSpan="6" className="text-center py-12 text-gray-400 italic">Loading completed appointments...</td>
-          </tr>
-        ) : appointmentsError ? (
-          <tr>
-            <td colSpan="6" className="text-center py-12 text-[#D84B4B] italic">{appointmentsError}</td>
-          </tr>
-        ) : completedAppointments.length === 0 ? (
-          <tr>
-            <td colSpan="6" className="text-center py-12 text-gray-400 italic">No completed appointments yet.</td>
-          </tr>
-        ) : (
-          completedAppointments.map((app) => {
-            const patientRouteId = resolvePatientRouteId(app);
-            return (
-              <tr 
-                key={app.id} 
-                className="text-[13px] text-gray-600 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors"
-              >
-                <td className="py-4 px-6 font-medium text-gray-800">{app.patientCode}</td>
-                <td className="py-4 px-6">{app.patientName}</td>
-                <td className="py-4 px-6">{app.patientMobileNumber}</td>
-                <td className="py-4 px-6">{app.time}</td>
-                <td className="py-4 px-6">{renderStatusBadge(app.statusLabel || app.status)}</td>
-                <td className="py-4 px-6 flex justify-center items-center">
-                  <button 
-                    onClick={() => navigate(`/doctor/patients/${patientRouteId}`, {
-                      state: {
-                        fromLabel: 'Completed Appointments',
-                        fromPath: '/doctor/appointments'
-                      }
-                    })}
-                    className="text-[#53B4E4] hover:text-[#53B4E4] transition-colors p-1"
-                    title="View Patient Details"
-                    disabled={!patientRouteId}
-                  >
-                    <Eye size={20} strokeWidth={2.5} />
-                  </button>
-                </td>
-              </tr>
-            );
-          })
-        )}
-      </tbody>
-    </table>
-  );
+  const getStatusLabel = (status) => {
+    const s = normalizeStatus(status);
+    if (s.includes('confirm') || s.includes('complete') || s.includes('scheduled')) {
+      return 'CONFIRMED';
+    } else if (s.includes('wait') || s.includes('pend') || s.includes('ongoing')) {
+      return 'WAITING';
+    } else {
+      return 'CRITICAL';
+    }
+  };
 
-  const renderSelectedDateTable = () => (
-    <table className="w-full text-left border-collapse">
-      <thead className="sticky top-0 bg-white z-10">
-        <tr className="bg-[#F4F5F7] text-gray-800 text-[13px] font-bold tracking-wide">
-          <th className="py-4 px-6 rounded-l-xl whitespace-nowrap">Patient ID</th>
-          <th className="py-4 px-6 whitespace-nowrap">Patient Name</th>
-          <th className="py-4 px-6 whitespace-nowrap">Mobile Number</th>
-          <th className="py-4 px-6 whitespace-nowrap">Time</th>
-          <th className="py-4 px-6 whitespace-nowrap">Status</th>
-          <th className="py-4 px-6 text-center rounded-r-xl whitespace-nowrap">Activity</th>
-        </tr>
-      </thead>
-      <tbody>
-        {loadingAppointments || loadingDoctor ? (
-          <tr>
-            <td colSpan="6" className="text-center py-12 text-gray-400 italic">Loading appointments...</td>
-          </tr>
-        ) : appointmentsError ? (
-          <tr>
-            <td colSpan="6" className="text-center py-12 text-[#D84B4B] italic">{appointmentsError}</td>
-          </tr>
-        ) : sortedSelectedDateAppointments.length === 0 ? (
-          <tr>
-            <td colSpan="6" className="text-center py-12 text-gray-400 italic">No appointments for this date.</td>
-          </tr>
-        ) : (
-          sortedSelectedDateAppointments.map((app) => {
-            const patientRouteId = resolvePatientRouteId(app);
-            return (
-              <tr
-                key={app.id}
-                className="text-[13px] text-gray-600 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors"
-              >
-                <td className="py-4 px-6 font-medium text-gray-800">{app.patientCode}</td>
-                <td className="py-4 px-6">{app.patientName}</td>
-                <td className="py-4 px-6">{app.patientMobileNumber}</td>
-                <td className="py-4 px-6 font-bold text-[#4DA3D4] whitespace-nowrap">{app.time}</td>
-                <td className="py-4 px-6">{renderStatusBadge(app.statusLabel || app.status)}</td>
-                <td className="py-4 px-6 flex justify-center items-center">
-                  <button
-                    onClick={() => navigate(`/doctor/patients/${patientRouteId}`, {
-                      state: {
-                        fromLabel: 'Appointments',
-                        fromPath: '/doctor/appointments'
-                      }
-                    })}
-                    className="text-[#53B4E4] hover:text-[#53B4E4] transition-colors p-1"
-                    title="View Patient Details"
-                    disabled={!patientRouteId}
-                  >
-                    <Eye size={20} strokeWidth={2.5} />
-                  </button>
-                </td>
-              </tr>
-            );
-          })
-        )}
-      </tbody>
-    </table>
-  );
+  const handleApplyChanges = (e) => {
+    e.preventDefault();
+    setShowFormAlert(true);
+    setTimeout(() => setShowFormAlert(false), 3000);
+  };
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-8 overflow-hidden">
-      
-      {/* ================= HEADER ================= */}
-      <div className="flex justify-between items-center shrink-0">
-        <h1 className="text-[24px] font-bold text-gray-900 tracking-tight">
-          Appointments
-        </h1>
-        <div className="flex items-center gap-4">
+    <>
+      {/* ================= MAIN GRID ================= */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        {/* ================= LEFT COLUMN ================= */}
+        <div className="lg:col-span-8 flex flex-col gap-6">
+          <div>
+            <h1 className="text-[24px] font-bold text-gray-900 tracking-tight">Appointment & Scheduling</h1>
+            <p className="text-sm text-gray-500 mt-1">
+              Manage hospital consultations and specialist availability for {selectedDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}.
+            </p>
+          </div>
 
-          <div className="flex items-center gap-2 bg-white px-3 py-2 rounded-xl shadow-sm border border-gray-100">
-            <button
-              type="button"
-              onClick={handlePrevDate}
-              aria-label="Previous day"
-              className="text-gray-500 hover:text-gray-700 p-2 rounded-md"
-            >
-              <ChevronLeft size={18} />
+          {/* ================= TAB BAR & DATE SWITCHER ================= */}
+          <div className="flex items-center justify-between bg-white rounded-[1.25rem] p-3 shadow-sm border border-gray-100">
+            <div className="flex bg-gray-100 p-1 rounded-xl">
+              {['Day', 'Week', 'Month'].map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setScheduleTab(tab)}
+                  className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all outline-none bg-transparent
+                    ${scheduleTab === tab ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-500 hover:text-gray-800'}`}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-3">
+              <button 
+                onClick={handlePrevDate} 
+                className="text-gray-400 hover:text-gray-600 outline-none bg-transparent p-1"
+                aria-label="Previous day"
+              >
+                <ChevronLeft size={20} strokeWidth={2.5} />
+              </button>
+              <span className="font-bold text-gray-800 text-[14px]">
+                {selectedDate.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}
+              </span>
+              <button 
+                onClick={handleNextDate} 
+                className="text-gray-400 hover:text-gray-600 outline-none bg-transparent p-1"
+                aria-label="Next day"
+              >
+                <ChevronRight size={20} strokeWidth={2.5} />
+              </button>
+            </div>
+
+            <button className="bg-[#061E8A] hover:opacity-95 text-white px-5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 shadow-sm outline-none transition-all">
+              <span>+</span> New Appointment
             </button>
+          </div>
 
-            <CalendarIcon size={18} className="text-[#4DA3D4]" />
+          {/* ================= SCHEDULE LIST CARD ================= */}
+          <div className="bg-white rounded-[1.5rem] p-5 shadow border border-gray-100 flex flex-col gap-4">
+            {loadingAppointments || loadingDoctor ? (
+              <div className="text-center py-12 text-gray-400 italic">Loading appointments...</div>
+            ) : appointmentsError ? (
+              <div className="text-center py-12 text-[#D84B4B] italic">{appointmentsError}</div>
+            ) : sortedAppointments.length === 0 ? (
+              <div className="text-center py-12 text-gray-400 italic">No appointments scheduled for this date.</div>
+            ) : (
+              sortedAppointments.map((app) => {
+                const patientRouteId = resolvePatientRouteId(app);
+                const isEmergency = app.isEmergency || normalizeStatus(app.notes || app.type || '').includes('emergency') || normalizeStatus(app.name || '').includes('emergency');
 
-            <button
-              type="button"
-              onClick={() => {
-                if (dateInputRef.current?.showPicker) {
-                  dateInputRef.current.showPicker();
-                  return;
-                }
+                return (
+                  <div key={app.id} className="flex items-center justify-between py-4 px-6 border border-gray-100 rounded-2xl bg-white hover:shadow-sm transition-all">
+                    <div className="flex items-center gap-6 flex-1">
+                      <div className="w-20 text-center shrink-0">
+                        <div className="text-sm font-extrabold text-[#061E8A]">{app.time}</div>
+                      </div>
 
-                dateInputRef.current?.click();
-              }}
-              className="text-[13px] font-bold text-gray-700 outline-none bg-transparent whitespace-nowrap"
-            >
-              {selectedDateLabel}
-            </button>
+                      <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-100 flex items-center justify-center border border-gray-200 shrink-0">
+                        {isEmergency ? (
+                          <div className="w-full h-full bg-[#FEF2F2] flex items-center justify-center text-lg font-bold">
+                            🚨
+                          </div>
+                        ) : (
+                          <div className="w-full h-full bg-[#EAF6FF] text-[#4DA3D4] font-bold flex items-center justify-center text-sm">
+                            {getInitials(app.name || app.patientName)}
+                          </div>
+                        )}
+                      </div>
 
-            <button
-              type="button"
-              onClick={handleNextDate}
-              aria-label="Next day"
-              className="text-gray-500 hover:text-gray-700 p-2 rounded-md"
-            >
-              <ChevronRight size={18} />
-            </button>
+                      <div>
+                        <h4 className="font-bold text-gray-800 text-[14px]">{app.name || app.patientName}</h4>
+                        <p className="text-[11px] text-gray-400 font-bold uppercase tracking-wider mt-0.5">
+                          {app.type || 'Consultation'} • {app.notes || 'General Checkup'}
+                        </p>
+                      </div>
+                    </div>
 
-            <input
-              ref={dateInputRef}
-              type="date"
-              value={selectedDatePickerValue}
-              onChange={(event) => {
-                const nextDate = new Date(`${event.target.value}T00:00:00`);
-                if (!Number.isNaN(nextDate.getTime())) {
-                  setSelectedDate(nextDate);
-                  setActiveMenu(null);
-                  setActiveView('remaining');
-                }
-              }}
-              aria-label="Select appointment date"
-              className="sr-only"
-            />
+                    <div className="flex items-center gap-4">
+                      <div className={`text-[10px] px-3 py-1 rounded-full font-bold uppercase tracking-wider ${getBadgeStyle(app.status || app.type)}`}>
+                        {getStatusLabel(app.status || app.type)}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {isSelectedDateToday ? (
+                          normalizeStatus(app.type) === 'ongoing' || normalizeStatus(app.status) === 'ongoing' ? (
+                            <span className="px-3 py-1.5 rounded-lg bg-[#FFF4E5] text-[#FF9800] font-bold text-[11px] uppercase tracking-wide">
+                              Ongoing
+                            </span>
+                          ) : (
+                            <button 
+                              onClick={() => handleStartSession(app)}
+                              className="flex items-center gap-2 bg-[#061E8A] hover:opacity-90 text-white px-4 py-1.5 rounded-lg font-bold text-[11px] transition-all shadow-sm outline-none"
+                            >
+                              <Play size={10} fill="currentColor" />
+                              Start
+                            </button>
+                          )
+                        ) : (
+                          <span className="px-3 py-1.5 rounded-lg bg-gray-50 text-gray-400 font-bold text-[11px] uppercase tracking-wide">
+                            View only
+                          </span>
+                        )}
+
+                        <div className="relative">
+                          <button 
+                            onClick={() => setActiveMenu(activeMenu === app.id ? null : app.id)}
+                            className="text-gray-400 hover:text-gray-600 p-1 outline-none bg-transparent"
+                            aria-label="Appointment Actions"
+                          >
+                            <MoreVertical size={18} />
+                          </button>
+
+                          {activeMenu === app.id && (
+                            <div className="absolute right-0 mt-2 w-40 bg-white rounded-xl shadow-xl border border-gray-150 z-50 py-2">
+                              <button 
+                                onClick={() => setActiveMenu(null)}
+                                className="w-full text-left px-4 py-2 text-[12px] font-bold text-gray-700 hover:bg-gray-50 flex items-center gap-2 outline-none bg-transparent"
+                              >
+                                <RotateCcw size={14} className="text-[#4DA3D4]" /> Reschedule
+                              </button>
+                              <button 
+                                onClick={() => handleCancel(app.id)}
+                                className="w-full text-left px-4 py-2 text-[12px] font-bold text-[#D84B4B] hover:bg-red-50 flex items-center gap-2 outline-none bg-transparent"
+                              >
+                                <XCircle size={14} /> Cancel
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* ================= TIME SLOT MANAGEMENT ================= */}
+          <div className="bg-white rounded-[1.5rem] p-6 shadow border border-gray-100">
+            <div className="flex items-center justify-between mb-5 border-b border-gray-100 pb-3">
+              <div className="flex items-center gap-2">
+                <Clock className="text-[#061E8A] w-5 h-5" />
+                <h4 className="text-[15px] font-bold text-gray-800">Time Slot Management</h4>
+              </div>
+              <button 
+                type="button" 
+                onClick={() => {
+                  setConsultationDuration('30 Minutes');
+                  setGapBetweenSlots('5 Minutes');
+                  setMaxDailyLimit(24);
+                }}
+                className="text-xs text-[#061E8A] font-bold hover:underline bg-transparent outline-none border-none cursor-pointer"
+              >
+                Reset Defaults
+              </button>
+            </div>
+
+            <form onSubmit={handleApplyChanges} className="flex flex-col gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="duration-select" className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Consultation Duration</label>
+                  <select 
+                    id="duration-select"
+                    value={consultationDuration}
+                    onChange={(e) => setConsultationDuration(e.target.value)}
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-[13px] text-gray-700 font-medium focus:outline-none focus:ring-1 focus:ring-[#061E8A]"
+                  >
+                    <option>15 Minutes</option>
+                    <option>30 Minutes</option>
+                    <option>45 Minutes</option>
+                    <option>60 Minutes</option>
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="gap-select" className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Gap Between slots</label>
+                  <select 
+                    id="gap-select"
+                    value={gapBetweenSlots}
+                    onChange={(e) => setGapBetweenSlots(e.target.value)}
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-[13px] text-gray-700 font-medium focus:outline-none focus:ring-1 focus:ring-[#061E8A]"
+                  >
+                    <option>5 Minutes</option>
+                    <option>10 Minutes</option>
+                    <option>15 Minutes</option>
+                    <option>20 Minutes</option>
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="limit-input" className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Max Daily Limit</label>
+                  <input 
+                    id="limit-input"
+                    type="number"
+                    value={maxDailyLimit}
+                    onChange={(e) => setMaxDailyLimit(Number(e.target.value))}
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-[13px] text-gray-700 font-medium focus:outline-none focus:ring-1 focus:ring-[#061E8A]"
+                  />
+                </div>
+              </div>
+
+              {showFormAlert && (
+                <div className="text-xs bg-[#ECFDF5] text-[#059669] font-bold p-3 rounded-lg">
+                  Settings updated successfully!
+                </div>
+              )}
+
+              <div className="flex justify-end mt-2">
+                <button 
+                  type="submit"
+                  className="bg-[#061E8A] hover:opacity-90 text-white px-6 py-2.5 rounded-xl font-bold text-xs transition-all shadow-sm outline-none"
+                >
+                  Apply Changes
+                </button>
+              </div>
+            </form>
           </div>
         </div>
-      </div>
 
-      {isSelectedDateToday ? (
-        <>
-          {/* ================= SUMMARY CARDS ================= */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 shrink-0">
-            <button
-              type="button"
-              onClick={() => setActiveView('remaining')}
-              className={`text-left bg-white rounded-[1.5rem] p-6 shadow-[4px_0_20px_rgba(0,0,0,0.05)] border-l-4 border-[#4DA3D4] transition-all ${activeView === 'remaining' ? 'ring-2 ring-[#4DA3D4]/20' : ''}`}
-            >
-              <p className="text-gray-500 text-[13px] font-medium">Total Appointments</p>
-              <p className="text-[28px] font-extrabold text-gray-900">{counts.total}</p>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('completed')}
-              className={`text-left bg-white rounded-[1.5rem] p-6 shadow-[4px_0_20px_rgba(0,0,0,0.05)] border-l-4 border-[#3BB54A] transition-all ${activeView === 'completed' ? 'ring-2 ring-[#3BB54A]/20' : ''}`}
-            >
-              <p className="text-gray-500 text-[13px] font-medium">Completed</p>
-              <p className="text-[28px] font-extrabold text-gray-900">{counts.completed}</p>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('remaining')}
-              className={`text-left bg-white rounded-[1.5rem] p-6 shadow-[4px_0_20px_rgba(0,0,0,0.05)] border-l-4 border-[#DF8686] transition-all ${activeView === 'remaining' ? 'ring-2 ring-[#DF8686]/20' : ''}`}
-            >
-              <p className="text-gray-500 text-[13px] font-medium">Remaining</p>
-              <p className="text-[28px] font-extrabold text-gray-900">{counts.remaining}</p>
-            </button>
+        {/* ================= RIGHT COLUMN (SIDEBAR) ================= */}
+        <div className="lg:col-span-4 flex flex-col gap-4">
+          
+          {/* Calendar */}
+          <div className="h-[320px]">
+            <CalendarWidget selectedDate={selectedDate} setSelectedDate={setSelectedDate} />
           </div>
 
-          {/* ================= TABLE ================= */}
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
-            <h2 className="text-[18px] font-semibold text-gray-900 tracking-tight">
-              {activeView === 'completed' ? 'Completed Appointments' : "Today's Schedule"}
-            </h2>
-            <div className="bg-white rounded-[2rem] p-6 shadow-[4px_0_20px_rgba(0,0,0,0.05)] flex h-full min-h-0 flex-col">
-              <div className="flex-1 overflow-y-auto pr-2">
-                {activeView === 'completed' ? renderCompletedTable() : renderRemainingTable()}
+          {/* Availability */}
+          <div className="bg-[#061E8A] text-white rounded-[1.5rem] p-6 shadow flex flex-col gap-4">
+            <div>
+              <h4 className="font-bold text-[16px]">Doctor Availability</h4>
+              <p className="text-[12px] text-gray-300 mt-1 leading-relaxed">
+                Adjust your personal consultation windows and recurring breaks.
+              </p>
+            </div>
+            
+            <button 
+              type="button"
+              className="w-full bg-white hover:bg-gray-50 text-[#061E8A] py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-sm border-none outline-none"
+            >
+              <CalendarIcon size={16} />
+              <span>Manage Schedule</span>
+            </button>
+
+            <div className="border-t border-white/10 pt-3 flex items-center justify-center">
+              <span className="text-[10px] uppercase font-bold tracking-widest text-gray-300 flex items-center gap-1.5">
+                Status: <span className="text-white">ON DUTY</span>
+                <span className="w-2 h-2 rounded-full bg-[#10B981] inline-block animate-pulse"></span>
+              </span>
+            </div>
+          </div>
+
+          {/* Upcoming Next */}
+          <div className="bg-white rounded-[1.5rem] p-5 shadow border border-gray-100 flex flex-col gap-3">
+            <h4 className="text-[12px] font-bold text-gray-900 uppercase tracking-wider mb-2">Upcoming Next</h4>
+            <div className="flex flex-col gap-3">
+              <div className="flex gap-3">
+                <div className="w-2 h-2 rounded-full bg-[#061E8A] mt-1.5 shrink-0"></div>
+                <div>
+                  <h5 className="font-semibold text-gray-800 text-[13px]">Maternity Ward Meeting</h5>
+                  <p className="text-[10px] text-gray-400 mt-0.5">02:30 PM • Conference Room B</p>
+                </div>
+              </div>
+              <div className="flex gap-3">
+                <div className="w-2 h-2 rounded-full bg-gray-300 mt-1.5 shrink-0"></div>
+                <div>
+                  <h5 className="font-semibold text-gray-800 text-[13px]">System Maintenance</h5>
+                  <p className="text-[10px] text-gray-400 mt-0.5">05:00 PM • Cloud Infrastructure</p>
+                </div>
               </div>
             </div>
           </div>
-        </>
-      ) : (
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
-          <h2 className="text-[18px] font-semibold text-gray-900 tracking-tight">
-            Appointments for {selectedDateLabel}
-          </h2>
-          <div className="bg-white rounded-[2rem] p-6 shadow-[4px_0_20px_rgba(0,0,0,0.05)] flex h-full min-h-0 flex-col">
-            <div className="flex-1 overflow-y-auto pr-2">
-              {renderSelectedDateTable()}
-            </div>
-          </div>
+
         </div>
-      )}
-    </div>
+      </div>
+    </>
   );
 };
 

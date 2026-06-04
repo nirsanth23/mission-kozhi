@@ -7,7 +7,9 @@ import java.time.LocalDateTime;
 import java.math.BigDecimal;
 
 @Entity
-@Table(name = "observations")
+@Table(name = "observations", indexes = {
+    @Index(name = "idx_observation_visit", columnList = "visit_id")
+})
 @Data
 @NoArgsConstructor
 public class Observation {
@@ -17,19 +19,19 @@ public class Observation {
     @Column(name = "observation_id")
     private Long observationId;
 
-    @Column(nullable = false)
+    @Column(name = "visit_id", nullable = false)
     private Long visitId;
 
-    @Column(length = 20)
+    @Column(name = "blood_pressure", length = 20)
     private String bloodPressure;
 
     @Column(name = "heart_rate")
     private Integer heartRate;
 
-    @Column(precision = 5, scale = 2)
+    @Column(name = "temperature", precision = 5, scale = 2)
     private BigDecimal temperature;
 
-    @Column(precision = 7, scale = 2)
+    @Column(name = "weight", precision = 7, scale = 2)
     private BigDecimal weight;
 
     @Column(name = "respiratory_rate")
@@ -41,13 +43,13 @@ public class Observation {
     @Column(name = "glucose")
     private Integer glucose;
 
-    @Column(length = 500)
+    @Column(name = "notes", length = 500)
     private String notes;
 
     @Column(name = "recorded_at", nullable = false)
     private LocalDateTime recordedAt;
 
-    @Column(nullable = false, updatable = false)
+    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
     @PrePersist
