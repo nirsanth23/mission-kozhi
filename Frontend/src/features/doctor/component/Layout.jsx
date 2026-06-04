@@ -1,44 +1,117 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, LogOut, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { formatDoctorDisplayName } from '../utils/doctorName';
+import healingNestLogo from '../../../assets/healing_nest_logo.png';
 
-// The overarching layout template that provides the navigation sidebar, top menu, and ongoing session trackers.
+// The overarching layout template that provides the navigation sidebar and top menu.
 
 const DashboardIcon = ({ className }) => (
   <svg
-    width="25"
-    height="28"
-    viewBox="0 0 25 28"
+    width="22"
+    height="22"
+    viewBox="20 8.75 18 18"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
     className={className}
     aria-hidden="true"
   >
     <path
-      d="M8.75 26.25V13.75H16.25V26.25M1.25 10L12.5 1.25L23.75 10V23.75C23.75 24.413 23.4866 25.0489 23.0178 25.5178C22.5489 25.9866 21.913 26.25 21.25 26.25H3.75C3.08696 26.25 2.45107 25.9866 1.98223 25.5178C1.51339 25.0489 1.25 24.413 1.25 23.75V10Z"
-      stroke="#53B4E4"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      d="M30 14.75V8.75H38V14.75H30ZM20 18.75V8.75H28V18.75H20ZM30 26.75V16.75H38V26.75H30ZM20 26.75V20.75H28V26.75H20ZM22 16.75H26V10.75H22V16.75ZM32 24.75H36V18.75H32V24.75ZM32 12.75H36V10.75H32V12.75ZM22 24.75H26V22.75H22V24.75Z"
+      fill="currentColor"
     />
   </svg>
 );
 
-const AppointmentsIcon = ({ className }) => (
+const CalendarIcon = ({ className }) => (
   <svg
-    width="26"
-    height="26"
-    viewBox="0 0 26 26"
+    width="22"
+    height="22"
+    viewBox="28 64 18 20"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
     className={className}
     aria-hidden="true"
   >
     <path
-      d="M12.6667 5.66667V12.6667L17.3333 15M24.3333 12.6667C24.3333 19.11 19.11 24.3333 12.6667 24.3333C6.22334 24.3333 1 19.11 1 12.6667C1 6.22334 6.22334 1 12.6667 1C19.11 1 24.3333 6.22334 24.3333 12.6667Z"
-      stroke="#53B4E4"
+      d="M30 84C29.45 84 28.9792 83.8042 28.5875 83.4125C28.1958 83.0208 28 82.55 28 82V68C28 67.45 28.1958 66.9792 28.5875 66.5875C28.9792 66.1958 29.45 66 30 66H31V64H33V66H41V64H43V66H44C44.55 66 45.0208 66.1958 45.4125 66.5875C45.8042 66.9792 46 67.45 46 68V82C46 82.55 45.8042 83.0208 45.4125 83.4125C45.0208 83.8042 44.55 84 44 84H30ZM30 82H44V72H30V82ZM30 70H44V68H30V70ZM30 70V68V70ZM37 76C36.7167 76 36.4792 75.9042 36.2875 75.7125C36.0958 75.5208 36 75.2833 36 75C36 74.7167 36.0958 74.4792 36.2875 74.2875C36.4792 74.0958 36.7167 74 37 74C37.2833 74 37.5208 74.0958 37.7125 74.2875C37.9042 74.4792 38 74.7167 38 75C38 75.2833 37.9042 75.5208 37.7125 75.7125C37.5208 75.9042 37.2833 76 37 76ZM33 76C32.7167 76 32.4792 75.9042 32.2875 75.7125C32.0958 75.5208 32 75.2833 32 75C32 74.7167 32.0958 74.4792 32.2875 74.2875C32.4792 74.0958 32.7167 74 33 74C33.2833 74 33.5208 74.0958 33.7125 74.2875C33.9042 74.4792 34 74.7167 34 75C34 75.2833 33.9042 75.5208 33.7125 75.7125C33.5208 75.9042 33.2833 76 33 76ZM41 76C40.7167 76 40.4792 75.9042 40.2875 75.7125C40.0958 75.5208 40 75.2833 40 75C40 74.7167 40.0958 74.4792 40.2875 74.2875C40.4792 74.0958 40.7167 74 41 74C41.2833 74 41.5208 74.0958 41.7125 74.2875C41.9042 74.4792 42 74.7167 42 75C42 75.2833 41.9042 75.5208 41.7125 75.7125C41.5208 75.9042 41.2833 80 41 80ZM37 80C36.7167 80 36.4792 79.9042 36.2875 79.7125C36.0958 79.5208 36 79.2833 36 79C36 78.7167 36.0958 78.4792 36.2875 78.2875C36.4792 78.0958 36.7167 78 37 78C37.2833 78 37.5208 78.0958 37.7125 78.2875C37.9042 78.4792 38 78.7167 38 79C38 79.2833 37.9042 79.5208 37.7125 79.7125C37.5208 79.9042 37.2833 80 37 80ZM33 80C32.7167 80 32.4792 79.9042 32.2875 79.7125C32.0958 79.5208 32 79.2833 32 79C32 78.7167 32.0958 78.4792 32.2875 78.2875C32.4792 78.0958 32.7167 78 33 78C33.2833 78 33.5208 78.0958 33.7125 78.2875C33.9042 78.4792 34 78.7167 34 79C34 79.2833 33.9042 79.5208 33.7125 79.7125C33.5208 79.9042 33.2833 80 33 80ZM41 80C40.7167 80 40.4792 79.9042 40.2875 79.7125C40.0958 79.5208 40 79.2833 40 79C40 78.7167 40.0958 78.4792 40.2875 78.2875C40.4792 78.0958 40.7167 78 41 78C41.2833 78 41.5208 78.0958 41.7125 78.2875C41.9042 78.4792 42 78.7167 42 79C42 79.2833 41.9042 79.5208 41.7125 79.7125C41.5208 79.9042 41.2833 80 41 80Z"
+      fill="currentColor"
+    />
+  </svg>
+);
+
+const RosterIcon = ({ className }) => (
+  <svg
+    width="22"
+    height="22"
+    viewBox="31 112 19 16"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    aria-hidden="true"
+  >
+    <path
+      d="M41.875 121.125C41.2917 120.542 41 119.833 41 119C41 118.167 41.2917 117.458 41.875 116.875C42.4583 116.292 43.1667 116 44 116C44.8333 116 45.5417 116.292 46.125 116.875C46.7083 117.458 47 118.167 47 119C47 119.833 46.7083 120.542 46.125 121.125C45.5417 121.708 44.8333 122 44 122C43.1667 122 42.4583 121.708 41.875 121.125ZM38 128V126.1C38 125.75 38.0833 125.417 38.25 125.1C38.4167 124.783 38.65 124.533 38.95 124.35C39.7 123.9 40.496 123.563 41.338 123.338C42.18 123.113 43.0673 123.001 44 123C44.9327 122.999 45.8203 123.112 46.663 123.338C47.5057 123.564 48.3013 123.901 49.05 124.35C49.35 124.533 49.5833 124.783 49.75 125.1C49.9167 125.417 50 125.75 50 126.1V128H38ZM31 122V120H39V122H31ZM31 114V112H43V114H31ZM39.1 118H31V116H40C39.7667 116.283 39.5793 116.592 39.438 116.925C39.2967 117.258 39.184 117.617 39.1 118Z"
+      fill="currentColor"
+    />
+  </svg>
+);
+
+const PatientsIcon = ({ className }) => (
+  <svg
+    width="22"
+    height="22"
+    viewBox="28 156 20 20"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    aria-hidden="true"
+  >
+    <path
+      d="M37 171H39V167H43V165H39V161H37V165H33V167H37V171ZM38 176C36.6167 176 35.3167 175.737 34.1 175.212C32.8833 174.688 31.825 173.975 30.925 173.075C30.025 172.175 29.3125 171.117 28.7875 169.9C28.2625 168.683 28 167.383 28 166C28 164.617 28.2625 163.317 28.7875 162.1C29.3125 160.883 30.025 159.825 30.925 158.925C31.825 158.025 32.8833 157.312 34.1 156.788C35.3167 156.263 36.6167 156 38 156C39.3833 156 40.6833 156.263 41.9 156.788C43.1167 157.312 44.175 158.025 45.075 158.925C45.975 159.825 46.6875 160.883 47.2125 162.1C47.7375 163.317 48 164.617 48 166C48 167.383 47.7375 168.683 47.2125 169.9C46.6875 171.117 45.975 172.175 45.075 173.075C44.175 173.975 43.1167 174.688 41.9 175.212C40.6833 175.737 39.3833 176 38 176ZM38 174C40.2333 174 42.125 173.225 43.675 171.675C45.225 170.125 46 168.233 46 166C46 163.767 45.225 161.875 43.675 160.325C42.125 158.775 40.2333 158 38 158C35.7667 158 33.875 158.775 32.325 160.325C30.775 161.875 30 163.767 30 166C30 168.233 30.775 170.125 32.325 171.675C33.875 173.225 35.7667 174 38 174Z"
+      fill="currentColor"
+    />
+  </svg>
+);
+
+const ReportsIcon = ({ className }) => (
+  <svg
+    width="22"
+    height="22"
+    viewBox="30 202 20 20"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    aria-hidden="true"
+  >
+    <path
+      d="M32 222H48C49.1 222 50 221.1 50 220V208C50 206.9 49.1 206 48 206H45V204C45 202.9 44.1 202 43 202H37C35.9 202 35 202.9 35 204V206H32C30.9 206 30 206.9 30 208V220C30 221.1 30.9 222 32 222ZM44 215H41V218H39V215H36V213H39V210H41V213H44V215ZM37 204H43V206H37V204Z"
+      fill="currentColor"
+    />
+  </svg>
+);
+
+const RxIcon = ({ className }) => (
+  <svg
+    width="22"
+    height="22"
+    viewBox="31 249 18 22"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    aria-hidden="true"
+  >
+    <path
+      d="M37 253H35C34.4696 253 33.9609 253.211 33.5858 253.586C33.2107 253.961 33 254.47 33 255V267C33 267.53 33.2107 268.039 33.5858 268.414C33.9609 268.789 34.4696 269 35 269H45C45.5304 269 46.0391 268.789 46.4142 268.414C46.7893 268.039 47 267.53 47 267V255C47 254.47 46.7893 253.961 46.4142 253.586C46.0391 253.211 45.5304 253 45 253H43"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M38 262H42M40 260V264M37 253C37 252.47 37.2107 251.961 37.5858 251.586C37.9609 251.211 38.4696 251 39 251H41C41.5304 251 42.0391 251.211 42.4142 251.586C42.7893 251.961 43 252.47 43 253C43 253.53 42.7893 254.039 42.4142 254.414C42.0391 254.789 41.5304 255 41 255H39C38.4696 255 37.9609 254.789 37.5858 254.414C37.2107 254.039 37 253.53 37 253Z"
+      stroke="currentColor"
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -46,83 +119,93 @@ const AppointmentsIcon = ({ className }) => (
   </svg>
 );
 
-const PatientsIcon = ({ className }) => (
+const OTIcon = ({ className }) => (
   <svg
-    width="23"
-    height="25"
-    viewBox="0 0 23 25"
+    width="22"
+    height="22"
+    viewBox="32 300 16 16"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
     className={className}
     aria-hidden="true"
   >
     <path
-      d="M21.25 23.75V21.25C21.25 19.9239 20.7232 18.6521 19.7855 17.7145C18.8479 16.7768 17.5761 16.25 16.25 16.25H6.25C4.92392 16.25 3.65215 16.7768 2.71447 17.7145C1.77678 18.6521 1.25 19.9239 1.25 21.25V23.75M16.25 6.25C16.25 9.01142 14.0114 11.25 11.25 11.25C8.48858 11.25 6.25 9.01142 6.25 6.25C6.25 3.48858 8.48858 1.25 11.25 1.25C14.0114 1.25 16.25 3.48858 16.25 6.25Z"
-      stroke="#53B4E4"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      d="M46 310H42V314H38V310H34V306H38V302H42V306H46"
+      fill="currentColor"
     />
   </svg>
 );
 
-const SurgeryIcon = ({ className }) => (
+const BloodIcon = ({ className }) => (
   <svg
-    width="30"
-    height="30"
-    viewBox="0 0 30 30"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    className={className}
-    aria-hidden="true"
-  >
-    <path d="M11 14C9.67392 14 8.40215 13.4732 7.46447 12.5355C6.52678 11.5979 6 10.3261 6 9V5C6 4.73478 6.10536 4.48043 6.29289 4.29289C6.48043 4.10536 6.73478 4 7 4H8C8.26522 4 8.51957 3.89464 8.70711 3.70711C8.89464 3.51957 9 3.26522 9 3C9 2.73478 8.89464 2.48043 8.70711 2.29289C8.51957 2.10536 8.26522 2 8 2H7C6.20435 2 5.44129 2.31607 4.87868 2.87868C4.31607 3.44129 4 4.20435 4 5V9C4.00129 10.1297 4.27677 11.2423 4.8028 12.2421C5.32883 13.2419 6.08968 14.0991 7.02 14.74C7.91473 15.5273 8.64022 16.4881 9.15247 17.5642C9.66472 18.6402 9.95306 19.8091 10 21C10 22.8565 10.7375 24.637 12.0503 25.9497C13.363 27.2625 15.1435 28 17 28C18.8565 28 20.637 27.2625 21.9497 25.9497C23.2625 24.637 24 22.8565 24 21V19.86C24.9427 19.6166 25.7642 19.0378 26.3106 18.232C26.857 17.4262 27.0908 16.4488 26.9681 15.483C26.8454 14.5172 26.3747 13.6293 25.6442 12.9857C24.9137 12.3421 23.9736 11.987 23 11.987C22.0264 11.987 21.0863 12.3421 20.3558 12.9857C19.6253 13.6293 19.1546 14.5172 19.0319 15.483C18.9092 16.4488 19.143 17.4262 19.6894 18.232C20.2358 19.0378 21.0573 19.6166 22 19.86V21C22 22.3261 21.4732 23.5979 20.5355 24.5355C19.5979 25.4732 18.3261 26 17 26C15.6739 26 14.4021 25.4732 13.4645 24.5355C12.5268 23.5979 12 22.3261 12 21C12.0495 19.8077 12.3409 18.6379 12.8567 17.5617C13.3724 16.4855 14.1016 15.5255 15 14.74C15.9266 14.0968 16.6836 13.2387 17.2061 12.239C17.7285 11.2394 18.001 10.128 18 9V5C18 4.20435 17.6839 3.44129 17.1213 2.87868C16.5587 2.31607 15.7956 2 15 2H14C13.7348 2 13.4804 2.10536 13.2929 2.29289C13.1054 2.48043 13 2.73478 13 3C13 3.26522 13.1054 3.51957 13.2929 3.70711C13.4804 3.89464 13.7348 4 14 4H15C15.2652 4 15.5196 4.10536 15.7071 4.29289C15.8946 4.48043 16 4.73478 16 5V9C16 9.65661 15.8707 10.3068 15.6194 10.9134C15.3681 11.52 14.9998 12.0712 14.5355 12.5355C14.0712 12.9998 13.52 13.3681 12.9134 13.6194C12.3068 13.8707 11.6566 14 11 14ZM23 18C22.4696 18 21.9609 17.7893 21.5858 17.4142C21.2107 17.0391 21 16.5304 21 16C21 15.4696 21.2107 14.9609 21.5858 14.5858C21.9609 14.2107 22.4696 14 23 14C23.5304 14 24.0391 14.2107 24.4142 14.5858C24.7893 14.9609 25 15.4696 25 16C25 16.5304 24.7893 17.0391 24.4142 17.4142C24.0391 17.7893 23.5304 18 23 18Z" fill="#53B4E4"/>
-  </svg>
-);
-
-const WardIcon = ({ className }) => (
-  <svg
-    width="28"
-    height="25"
-    viewBox="0 0 28 25"
+    width="22"
+    height="22"
+    viewBox="29 345 13 16"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
     className={className}
     aria-hidden="true"
   >
     <path
-      d="M26.25 12.5H21.25L17.5 23.75L10 1.25L6.25 12.5H1.25"
-      stroke="#53B4E4"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      d="M39.2 352.35L35.5 347.25L31.8 352.35C31.3 353.05 31 353.95 31 354.85C31 357.25 33 359.25 35.5 359.25C38 359.25 40 357.25 40 354.85C40 353.95 39.7 353.05 39.2 352.35ZM38 355.25H36V357.25H35V355.25H33V354.25H35V352.25H36V354.25H38V355.25Z"
+      fill="currentColor"
     />
   </svg>
 );
 
-const SettingsIcon = ({ className }) => (
+const VideoIcon = ({ className }) => (
   <svg
-    width="30"
-    height="30"
-    viewBox="0 0 30 30"
+    width="22"
+    height="22"
+    viewBox="0 0 24 24"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
     className={className}
     aria-hidden="true"
   >
     <path
-      d="M15 18.75C17.0711 18.75 18.75 17.0711 18.75 15C18.75 12.9289 17.0711 11.25 15 11.25C12.9289 11.25 11.25 12.9289 11.25 15C11.25 17.0711 12.9289 18.75 15 18.75Z"
-      stroke="#53B4E4"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M4 3C3.73478 3 3.48043 3.10536 3.29289 3.29289C3.10536 3.48043 3 3.73478 3 4V17C3 17.2652 3.10536 17.5196 3.29289 17.7071C3.48043 17.8946 3.73478 18 4 18H11.5V20H8V21H16V20H12.5V18H20C20.2652 18 20.5196 17.8946 20.7071 17.7071C20.8946 17.5196 21 17.2652 21 17V4C21 3.73478 20.8946 3.48043 20.7071 3.29289C20.5196 3.10536 20.2652 3 20 3H4ZM19.5 17V5H4.5V17H6V15.69C6 14.679 7.2035 13.379 8.61 12.827C8.614 13.034 8.6335 13.606 8.662 13.833C8.6925 14.078 8.7345 14.322 8.78 14.5225C8.79 14.5658 8.80033 14.6075 8.811 14.6475C8.62491 14.7611 8.48109 14.9325 8.40147 15.1355C8.32185 15.3385 8.31079 15.562 8.36998 15.7718C8.42917 15.9817 8.55537 16.1664 8.72932 16.2979C8.90328 16.4294 9.11545 16.5003 9.3335 16.5C9.58742 16.5 9.83182 16.4033 10.0171 16.2297C10.2024 16.0561 10.3147 15.8185 10.3313 15.5651C10.3478 15.3118 10.2673 15.0616 10.1062 14.8653C9.94503 14.6691 9.71526 14.5415 9.4635 14.5085C9.45129 14.4638 9.44012 14.4188 9.43 14.3735C9.39 14.199 9.352 13.978 9.3235 13.7505C9.2765 13.3735 9.253 12.979 9.2815 12.599C9.41017 12.5623 9.5385 12.5293 9.6665 12.5C9.796 12.4705 9.8835 12.695 9.9475 12.859C9.9675 12.909 9.9845 12.9535 10 12.983C10.6525 12.983 11.3265 12.987 12 12.9915C12.6735 12.9955 13.3475 13 14 13C14.019 12.9635 14.039 12.9115 14.061 12.8545C14.126 12.6845 14.208 12.4715 14.3335 12.5C14.5125 12.5407 14.6912 12.5888 14.8695 12.6445C14.8695 12.7735 14.871 12.9048 14.874 13.0385C14.8825 13.5225 14.891 14.027 14.772 14.5H14.3335C14.2716 14.5001 14.2109 14.5175 14.1582 14.55C14.1055 14.5826 14.0628 14.6292 14.035 14.6845L13.702 15.351C13.6795 15.3975 13.6675 15.4484 13.667 15.5V16.1665C13.667 16.351 13.816 16.5 14 16.5H14.6665V15.8335H14.3335V15.5785L14.5395 15.1665H15.4605L15.6665 15.5785V15.8335H15.3335V16.5H16C16.0438 16.5 16.0872 16.4914 16.1276 16.4746C16.1681 16.4579 16.2049 16.4333 16.2358 16.4023C16.2668 16.3714 16.2914 16.3346 16.3081 16.2941C16.3249 16.2537 16.3335 16.2103 16.3335 16.1665V15.5C16.333 15.4484 16.321 15.3975 16.2985 15.351L15.965 14.684C15.9371 14.6287 15.8944 14.5823 15.8417 14.5498C15.7891 14.5173 15.7284 14.5001 15.6665 14.5H15.455C15.561 13.97 15.568 13.437 15.5675 12.899C16.8965 13.461 18 14.722 18 15.69V17H19.5ZM9.3335 15.8385C9.37762 15.8382 9.42125 15.8293 9.4619 15.8121C9.50254 15.7949 9.53939 15.7699 9.57033 15.7384C9.60127 15.707 9.6257 15.6697 9.6422 15.6288C9.6587 15.5879 9.66696 15.5441 9.6665 15.5C9.66696 15.4559 9.6587 15.4121 9.6422 15.3712C9.6257 15.3303 9.60127 15.293 9.57033 15.2616C9.53939 15.2301 9.50254 15.2051 9.4619 15.1879C9.42125 15.1707 9.37762 15.1618 9.3335 15.1615C9.28934 15.1617 9.24565 15.1706 9.20495 15.1878C9.16425 15.2049 9.12734 15.2299 9.09634 15.2614C9.06535 15.2928 9.04088 15.3301 9.02435 15.3711C9.00781 15.412 8.99954 15.4558 9 15.5C9 15.6915 9.154 15.8385 9.3335 15.8385ZM12 4.5C12.1326 4.5 12.2598 4.44732 12.3536 4.35355C12.4473 4.25979 12.5 4.13261 12.5 4C12.5 3.86739 12.4473 3.74021 12.3536 3.64645C12.2598 3.55268 12.1326 3.5 12 3.5C11.8674 3.5 11.7402 3.55268 11.6464 3.64645C11.5527 3.74021 11.5 3.86739 11.5 4C11.5 4.13261 11.5527 4.25979 11.6464 4.35355C11.7402 4.44732 11.8674 4.5 12 4.5Z"
+      fill="currentColor"
     />
     <path
-      d="M24.25 18.75C24.0836 19.127 24.034 19.5452 24.1075 19.9507C24.181 20.3562 24.3743 20.7304 24.6625 21.025L24.7375 21.1C24.9699 21.3322 25.1543 21.6079 25.2801 21.9114C25.406 22.2149 25.4707 22.5402 25.4707 22.8688C25.4707 23.1973 25.406 23.5226 25.2801 23.8261C25.1543 24.1296 24.9699 24.4053 24.7375 24.6375C24.5053 24.8699 24.2296 25.0543 23.9261 25.1801C23.6226 25.306 23.2973 25.3707 22.9688 25.3707C22.6402 25.3707 22.3149 25.306 22.0114 25.1801C21.7079 25.0543 21.4322 24.8699 21.2 24.6375L21.125 24.5625C20.8304 24.2743 20.4562 24.081 20.0507 24.0075C19.6452 23.934 19.227 23.9836 18.85 24.15C18.4803 24.3085 18.165 24.5716 17.9429 24.9069C17.7208 25.2423 17.6016 25.6353 17.6 26.0375V26.25C17.6 26.913 17.3366 27.5489 16.8678 28.0178C16.3989 28.4866 15.763 28.75 15.1 28.75C14.437 28.75 13.8011 28.4866 13.3322 28.0178C12.8634 27.5489 12.6 26.913 12.6 26.25V26.1375C12.5903 25.7238 12.4564 25.3225 12.2156 24.9859C11.9749 24.6493 11.6384 24.3929 11.25 24.25C10.873 24.0836 10.4548 24.034 10.0493 24.1075C9.64377 24.181 9.2696 24.3743 8.975 24.6625L8.9 24.7375C8.66782 24.9699 8.3921 25.1543 8.0886 25.2801C7.78511 25.406 7.45979 25.4707 7.13125 25.4707C6.80271 25.4707 6.47739 25.406 6.1739 25.2801C5.8704 25.1543 5.59468 24.9699 5.3625 24.7375C5.13006 24.5053 4.94566 24.2296 4.81985 23.9261C4.69404 23.6226 4.62928 23.2973 4.62928 22.9688C4.62928 22.6402 4.69404 22.3149 4.81985 22.0114C4.94566 21.7079 5.13006 21.4322 5.3625 21.2L5.4375 21.125C5.72567 20.8304 5.91898 20.4562 5.99251 20.0507C6.06603 19.6452 6.01639 19.227 5.85 18.85C5.69155 18.4803 5.42844 18.165 5.09308 17.9429C4.75772 17.7208 4.36473 17.6016 3.9625 17.6H3.75C3.08696 17.6 2.45107 17.3366 1.98223 16.8678C1.51339 16.3989 1.25 15.763 1.25 15.1C1.25 14.437 1.51339 13.8011 1.98223 13.3322C2.45107 12.8634 3.08696 12.6 3.75 12.6H3.8625C4.27624 12.5903 4.67751 12.4564 5.01412 12.2156C5.35074 11.9749 5.60714 11.6384 5.75 11.25C5.91639 10.873 5.96603 10.4548 5.89251 10.0493C5.81898 9.64377 5.62567 9.2696 5.3375 8.975L5.2625 8.9C5.03006 8.66782 4.84566 8.3921 4.71985 8.0886C4.59404 7.78511 4.52928 7.45979 4.52928 7.13125C4.52928 6.80271 4.59404 6.47739 4.71985 6.1739C4.84566 5.8704 5.03006 5.59468 5.2625 5.3625C5.49468 5.13006 5.7704 4.94566 6.0739 4.81985C6.37739 4.69404 6.70271 4.62928 7.03125 4.62928C7.35979 4.62928 7.68511 4.69404 7.9886 4.81985C8.2921 4.94566 8.56782 5.13006 8.8 5.3625L8.875 5.4375C9.1696 5.72567 9.54377 5.91898 9.94926 5.99251C10.3548 6.06603 10.773 6.01639 11.15 5.85H11.25C11.6197 5.69155 11.935 5.42844 12.1571 5.09308C12.3792 4.75772 12.4984 4.36473 12.5 3.9625V3.75C12.5 3.08696 12.7634 2.45107 13.2322 1.98223C13.7011 1.51339 14.337 1.25 15 1.25C15.663 1.25 16.2989 1.51339 16.7678 1.98223C17.2366 2.45107 17.5 3.08696 17.5 3.75V3.8625C17.5016 4.26473 17.6208 4.65772 17.8429 4.99308C18.065 5.32844 18.3803 5.59155 18.75 5.75C19.127 5.91639 19.5452 5.96603 19.9507 5.89251C20.3562 5.81898 20.7304 5.62567 21.025 5.3375L21.1 5.2625C21.3322 5.03006 21.6079 4.84566 21.9114 4.71985C22.2149 4.59404 22.5402 4.52928 22.8688 4.52928C23.1973 4.52928 23.5226 4.59404 23.8261 4.71985C24.1296 4.84566 24.4053 5.03006 24.6375 5.2625C24.8699 5.49468 25.0543 5.7704 25.1801 6.0739C25.306 6.37739 25.3707 6.70271 25.3707 7.03125C25.3707 7.35979 25.306 7.68511 25.1801 7.9886C25.0543 8.2921 24.8699 8.56782 24.6375 8.8L24.5625 8.875C24.2743 9.1696 24.081 9.54377 24.0075 9.94926C23.934 10.3548 23.9836 10.773 24.15 11.15V11.25C24.3085 11.6197 24.5716 11.935 24.9069 12.1571C25.2423 12.3792 25.6353 12.4984 26.0375 12.5H26.25C26.913 12.5 27.5489 12.7634 28.0178 13.2322C28.4866 13.7011 28.75 14.337 28.75 15C28.75 15.663 28.4866 16.2989 28.0178 16.7678C27.5489 17.2366 26.913 17.5 26.25 17.5H26.1375C25.7353 17.5016 25.3423 17.6208 25.0069 17.8429C24.6716 18.065 24.4085 18.3803 24.25 18.75Z"
-      stroke="#53B4E4"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      d="M15 9C15 9.79565 14.6839 10.5587 14.1213 11.1213C13.5587 11.6839 12.7956 12 12 12C11.2044 12 10.4413 11.6839 9.87868 11.1213C9.31607 10.5587 9 9.79565 9 9C9 8.20435 9.31607 7.44129 9.87868 6.87868C10.4413 6.31607 11.2044 6 12 6C12.7956 6 13.5587 6.31607 14.1213 6.87868C14.6839 7.44129 15 8.20435 15 9Z"
+      fill="currentColor"
+    />
+  </svg>
+);
+
+const DietIcon = ({ className }) => (
+  <svg
+    width="22"
+    height="22"
+    viewBox="28 435 16 20"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    aria-hidden="true"
+  >
+    <path
+      d="M41.0312 438.258H42V453.25H30V438.258H30.9844V437.25H31.9844V438.258H34V437.25H35V438.258H37.0156V437.25H38.0156V438.258H40.0312V437.25H41.0312V438.258ZM41 452.25V439.258H31V452.25H41ZM39 441.258V442.258H33V441.258H39ZM33 450.266V449.266H39V450.266H33ZM33 446.258V445.258H39V446.258H33"
+      fill="currentColor"
+    />
+  </svg>
+);
+
+const ProfileIcon = ({ className }) => (
+  <svg
+    width="22"
+    height="22"
+    viewBox="26 478 18 21"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    aria-hidden="true"
+  >
+    <path
+      d="M35 488.75C36.0609 488.75 37.0783 488.329 37.8284 487.578C38.5786 486.828 39 485.811 39 484.75C39 483.689 38.5786 482.672 37.8284 481.922C37.0783 481.171 36.0609 480.75 35 480.75C33.9391 480.75 32.9217 481.171 32.1716 481.922C31.4214 482.672 31 483.689 31 484.75C31 485.811 31.4214 486.828 32.1716 487.578C32.9217 488.329 33.9391 488.75 35 488.75ZM32 490.475C29.6875 491.153 28 493.291 28 495.822C28 496.334 28.4156 496.75 28.9281 496.75H41.0719C41.5844 496.75 42 496.334 42 495.822C42 493.291 40.3125 491.153 38 490.475V492.062C38.8625 492.284 39.5 493.069 39.5 494V495.25C39.5 495.525 39.275 495.75 39 495.75H38.5C38.225 495.75 38 495.525 38 495.25C38 494.975 38.225 494.75 38.5 494.75V494C38.5 493.447 38.0531 493 37.5 493C36.9469 493 36.5 493.447 36.5 494V494.75C36.775 494.75 37 494.975 37 495.25C37 495.525 36.775 495.75 36.5 495.75H36C35.725 495.75 35.5 495.525 35.5 495.25V494C35.5 493.069 36.1375 492.284 37 492.062V490.278C36.8125 490.259 36.6219 490.25 36.4281 490.25H33.5719C33.3781 490.25 33.1875 490.259 33 490.278V492.322C33.7219 492.537 34.25 493.206 34.25 494C34.25 494.966 33.4656 495.75 32.5 495.75C31.5344 495.75 30.75 494.966 30.75 494C30.75 493.206 31.2781 492.537 32 492.322V490.475ZM32.5 494.75C32.6989 494.75 32.8897 494.671 33.0303 494.53C33.171 494.39 33.25 494.199 33.25 494C33.25 493.801 33.171 493.61 33.0303 493.47C32.8897 493.329 32.6989 493.25 32.5 493.25C32.3011 493.25 32.1103 493.329 31.9697 493.47C31.829 493.61 31.75 493.801 31.75 494C31.75 494.199 31.829 494.39 31.9697 494.53C32.1103 494.671 32.3011 494.75 32.5 494.75Z"
+      fill="currentColor"
     />
   </svg>
 );
@@ -130,30 +213,10 @@ const SettingsIcon = ({ className }) => (
 const Layout = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const [today, setToday] = useState(new Date());
   const [doctor, setDoctor] = useState(null);
   const [loadingDoctor, setLoadingDoctor] = useState(true);
-  
-  const [showNotifications, setShowNotifications] = useState(false);
-  const notificationRef = useRef(null);
-  const [ongoingConsultation, setOngoingConsultation] = useState(null);
-
-  useEffect(() => {
-    const checkOngoing = () => {
-      try {
-        const data = localStorage.getItem('ongoingConsultation');
-        setOngoingConsultation(data ? JSON.parse(data) : null);
-      } catch (e) {
-        setOngoingConsultation(null);
-      }
-    };
-
-    checkOngoing();
-    window.addEventListener('consultationStatusChanged', checkOngoing);
-    return () => window.removeEventListener('consultationStatusChanged', checkOngoing);
-  }, []);
-
-  const notifications = [];
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const profileMenuRef = useRef(null);
 
   const loadDoctorProfile = async () => {
     try {
@@ -172,48 +235,22 @@ const Layout = () => {
   }, []);
 
   useEffect(() => {
-    // Listen for profile updates from Settings page
     const handleProfileUpdate = () => {
-      console.log('Profile update event received, reloading...');
       loadDoctorProfile();
     };
-    
     window.addEventListener('doctorProfileUpdated', handleProfileUpdate);
     return () => window.removeEventListener('doctorProfileUpdated', handleProfileUpdate);
   }, []);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (notificationRef.current && !notificationRef.current.contains(event.target)) {
-        setShowNotifications(false);
+      if (profileMenuRef.current && !profileMenuRef.current.contains(event.target)) {
+        setShowProfileMenu(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
-
-  useEffect(() => {
-    // Keep the sidebar date accurate by refreshing at local midnight.
-    const now = new Date();
-    const nextMidnight = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() + 1,
-      0,
-      0,
-      1
-    );
-    const timeoutMs = nextMidnight.getTime() - now.getTime();
-
-    const timer = setTimeout(() => setToday(new Date()), timeoutMs);
-    return () => clearTimeout(timer);
-  }, [today]);
-
-  const weekday = today.toLocaleDateString('en-US', { weekday: 'long' });
-  const day = String(today.getDate()).padStart(2, '0');
-  const month = today.toLocaleDateString('en-US', { month: 'short' });
-  const dayMonth = `${day} ${month}`;
-  const year = today.getFullYear();
 
   const handleLogout = () => {
     navigate('/login');
@@ -221,165 +258,125 @@ const Layout = () => {
 
   const navItems = [
     { name: 'Dashboard', icon: DashboardIcon, path: '/doctor' },
-    { name: 'Appointments', icon: AppointmentsIcon, path: '/doctor/appointments' },
-    { name: 'Patients', icon: PatientsIcon, path: '/doctor/patients' },
-    { name: 'Surgery', icon: SurgeryIcon, path: '/doctor/surgeries' },
-    { name: 'Ward', icon: WardIcon, path: '/doctor/ward' },
-    { name: 'Settings', icon: SettingsIcon, path: '/doctor/settings' },
+    { name: 'Appointment scheduling', icon: CalendarIcon, path: '/doctor/appointments' },
+    { name: 'Active Patient Roster', icon: RosterIcon, path: '/doctor/roster' },
+    { name: 'My Patients', icon: PatientsIcon, path: '/doctor/patients' },
+    { name: 'Medical Reports', icon: ReportsIcon, path: '/doctor/reports' },
+    { name: 'Prescriptions', icon: RxIcon, path: '/doctor/prescriptions' },
+    { name: 'Operation Theatre', icon: OTIcon, path: '/doctor/ot' },
+    { name: 'Blood Bank', icon: BloodIcon, path: '/doctor/blood-bank' },
+    { name: 'Telemedicine', icon: VideoIcon, path: '/doctor/telemedicine' },
+    { name: 'Dietary', icon: DietIcon, path: '/doctor/dietary' },
+    { name: 'Doctor profile', icon: ProfileIcon, path: '/doctor/profile' },
   ];
 
   return (
     <div className="flex flex-col h-screen w-full bg-[#F9F9F9]">
       
       {/* TOPBAR */}
-      <header className="h-[62px] bg-[#F9F9F9] border-b border-gray-200 flex items-center justify-between px-6 shrink-0 z-30">
-        <div className="flex items-center gap-3">
-          <div className="flex gap-1.5">
-            <div className="w-3.5 h-3.5 rounded-full bg-[#355B85]"></div>
-            <div className="w-3.5 h-3.5 rounded-full bg-[#4DA3D4]"></div>
+      <header className="h-[75px] bg-white border-b border-gray-200/80 flex items-center justify-between px-6 shrink-0 z-30">
+        <div className="flex items-center gap-3 flex-1">
+          <div className="flex items-center pl-1">
+            <img src={healingNestLogo} alt="HealingNestCare" className="h-[62px] object-contain cursor-pointer" onClick={() => navigate('/doctor')} />
           </div>
-          <span className="font-extrabold text-[16px] tracking-tight text-gray-900 mt-0.5">Doctor Portal</span>
-        </div>
-
-        <div className="flex items-center gap-4 relative" ref={notificationRef}>
-          {ongoingConsultation && location.pathname !== `/doctor/patients/${ongoingConsultation.patientId}/consultation` && (
-            <button 
-              onClick={() => navigate(`/doctor/patients/${ongoingConsultation.patientId}/consultation`, {
-                state: { 
-                  fromLabel: 'Appointments', 
-                  fromPath: '/doctor/appointments',
-                  appointmentId: ongoingConsultation.appointmentId 
-                }
-              })}
-              className="hidden md:flex bg-[#FFF4E5] hover:bg-[#FFE0B2] text-[#FF9800] border border-[#FFB74D] px-4 py-1.5 rounded-full font-bold text-[12px] items-center gap-2 transition-colors mr-2 shadow-sm"
-              title={`Return to consultation for ${ongoingConsultation.patientName}`}
+          
+          <div className="flex-1 max-w-[700px] relative ml-[120px]">
+            <svg 
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4"
+              fill="none" 
+              stroke="currentColor" 
+              viewBox="0 0 24 24" 
+              xmlns="http://www.w3.org/2000/svg"
             >
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF9800] opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#F57C00]"></span>
-              </span>
-              Ongoing Consultation
-            </button>
-          )}
-
-          <button 
-            onClick={() => setShowNotifications(!showNotifications)}
-            className={`transition-colors outline-none relative p-2 rounded-full ${showNotifications ? 'bg-gray-100 text-[#4DA3D4]' : 'text-gray-600 hover:text-[#4DA3D4]'}`}
-          >
-            <Bell size={22} strokeWidth={2} />
-            {notifications.length > 0 && (
-              <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
-            )}
-          </button>
-
-          {showNotifications && (
-            <div className="absolute top-[55px] right-24 w-[320px] bg-white rounded-2xl shadow-2xl border border-gray-100 z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
-              <div className="p-4 border-b border-gray-50 flex justify-between items-center bg-gray-50/50">
-                <span className="font-bold text-[14px] text-gray-900">Notifications</span>
-              </div>
-              <div className="max-h-[300px] overflow-y-auto">
-                {notifications.length === 0 ? (
-                  <p className="p-4 text-[12px] text-gray-500">No notifications yet.</p>
-                ) : (
-                  notifications.map((notif) => (
-                    <div key={notif.id} className="p-4 border-b border-gray-50 hover:bg-gray-50 transition-colors flex gap-3">
-                      <div className="mt-1">
-                        {notif.type === 'success' ? <CheckCircle2 size={16} className="text-green-500" /> : 
-                         notif.type === 'alert' ? <AlertCircle size={16} className="text-red-500" /> : 
-                         <Clock size={16} className="text-blue-500" />}
-                      </div>
-                      <div>
-                        <p className="font-bold text-[13px] text-gray-800 leading-tight">{notif.title}</p>
-                        <p className="text-[11px] text-gray-500 mt-0.5">{notif.message}</p>
-                        <p className="text-[10px] text-gray-400 mt-1">{notif.time}</p>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-              <div className="p-3 text-center border-t border-gray-50">
-                <button 
-                  onClick={() => { setShowNotifications(false); navigate('/doctor/notifications'); }}
-                  className="text-[12px] font-bold text-[#4DA3D4] hover:text-[#3b8bb8] transition-colors"
-                >
-                  View All Notifications
-                </button>
-              </div>
-            </div>
-          )}
-
-          <button onClick={handleLogout} className="flex items-center gap-2 text-gray-900 hover:text-red-600 transition-colors font-bold text-[15px] outline-none">
-            <LogOut size={22} strokeWidth={2.5} />
-            <span>Logout</span>
-          </button>
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+            </svg>
+            <input 
+              type="text" 
+              placeholder="Search patients, appointments, doctors..." 
+              className="w-full h-[42px] rounded-lg bg-[#F5F6F8] pl-10 pr-4 text-[13px] text-gray-800 placeholder-gray-400 outline-none focus:ring-1 focus:ring-[#4DA3D4]/40" 
+            />
+          </div>
         </div>
       </header>
 
       <div className="flex flex-1 overflow-hidden">
         {/* SIDEBAR */}
-        <aside className="w-[240px] bg-[#F9F9F9] shadow-[4px_0_20px_rgba(0,0,0,0.05)] flex flex-col shrink-0 z-10">
-          
-          {/* DOCTOR PROFILE SECTION - CENTER ALIGNED */}
-          <div className="flex flex-col items-center pt-8 pb-6 px-4"> 
-            {loadingDoctor ? (
-              <div className="text-gray-500 text-[12px]">Loading profile...</div>
-            ) : doctor ? (
-              <>
-                <div className="w-[110px] h-[110px] rounded-full overflow-hidden bg-gray-100 mb-3 shadow-sm border-2 border-white ring-2 ring-gray-100">
-                  <img 
-                    src={doctor.profilePicture 
-                      ? (doctor.profilePicture.startsWith('http') ? doctor.profilePicture : `/uploads/${doctor.profilePicture}?t=${Date.now()}`) 
-                      : "https://randomuser.me/api/portraits/men/32.jpg"} 
-                    alt="Doctor" 
-                    className="w-full h-full object-cover" 
-                  />
-                </div>
-                <h2 className="font-extrabold text-[14px] text-gray-900 text-center leading-tight">
-                  {formatDoctorDisplayName(doctor.fullName, 'Dr. Unnamed')}
-                </h2>
-                <p className="text-gray-500 text-[12px] font-medium mt-1">{doctor.specialization || 'Specialist'}</p>
-              </>
-            ) : (
-              <div className="text-gray-500 text-[12px]">Profile unavailable</div>
-            )}
+        <aside className="w-[251px] bg-[#061E8A] text-white flex flex-col shrink-0 z-10">
+          <div className="px-6 pt-6 pb-2">
+            <div className="text-[10px] uppercase text-white/50 font-bold tracking-widest">Main Menu</div>
           </div>
 
-          {/* DATE SECTION - LEFT ALIGNED (PX-8 matches nav items) */}
-          <div className="px-8">
-            <div className="w-full h-px bg-[#333333] mx-[-8px]"></div>
-            <div className="py-2">
-              <p className="text-gray-500 text-[14px] font-medium leading-none whitespace-nowrap tracking-normal">{weekday}</p>
-              <p
-                className="text-gray-900 text-[30px] font-semibold leading-none whitespace-nowrap tracking-normal"
-                style={{ fontFamily: 'Poppins, sans-serif' }}
-              >
-                {dayMonth}
-              </p>
-              <p className="text-gray-500 text-[16px] font-medium leading-none whitespace-nowrap tracking-normal">{year}</p>
-            </div>
-            <div className="w-full h-px bg-[#333333] mx-[-8px]"></div>
-          </div>
-
-          <div className="mb-4"></div>
-
-          <nav className="flex flex-col gap-1 px-4 pb-8 relative">
+          <nav className="flex flex-col gap-1.5 pl-2 pr-0 pb-8 mt-2">
             {navItems.map((item) => {
               const isActive = item.path === '/doctor'
                 ? location.pathname === '/doctor' || location.pathname === '/doctor/'
                 : location.pathname.startsWith(item.path);
               return (
-                <Link 
-                  key={item.name} 
+                <Link
+                  key={item.name}
                   to={item.path}
-                  className={`relative flex items-center gap-4 px-4 py-3 rounded-xl transition-all font-medium text-[16px] ${isActive ? 'text-[#53B4E4]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
+                  className={`flex items-center gap-3.5 py-2.5 transition-all text-[13.5px] font-semibold ${
+                    isActive 
+                      ? 'bg-white text-[#061E8A] pl-6 rounded-l-lg' 
+                      : 'text-white/80 hover:bg-white/5 hover:text-white pl-4 mr-2 rounded-lg'
+                  }`}
                 >
-                  {isActive && <div className="absolute left-[-16px] top-1/2 -translate-y-1/2 w-[6px] h-[44px] bg-[#53B4E4] rounded-r-md"></div>}
-                  <item.icon />
-                  {item.name}
+                  <item.icon className={`w-5 h-5 ${isActive ? 'text-[#061E8A]' : 'text-white/80'}`} />
+                  <span className="truncate">{item.name}</span>
                 </Link>
               );
             })}
           </nav>
+
+          {/* PROFILE SECTION */}
+          <div className="mt-auto px-3 pb-6 relative" ref={profileMenuRef}>
+            <button 
+              onClick={() => setShowProfileMenu(!showProfileMenu)}
+              className="w-full flex items-center justify-between p-2 rounded-xl hover:bg-white/5 transition-colors text-left outline-none"
+            >
+              {loadingDoctor ? (
+                <div className="text-white/50 text-xs">Loading profile...</div>
+              ) : doctor ? (
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full overflow-hidden bg-white/10 border border-white/20">
+                    <img
+                      src={doctor.profilePicture
+                        ? (doctor.profilePicture.startsWith('http') ? doctor.profilePicture : `/uploads/${doctor.profilePicture}?t=${Date.now()}`)
+                        : "https://randomuser.me/api/portraits/women/65.jpg"}
+                      alt="Doctor"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div>
+                    <div className="font-semibold text-white text-[13px] leading-tight">
+                      {doctor.fullName || 'Anjali Perera'}
+                    </div>
+                    <div className="text-white/60 text-[11px] mt-0.5">Doctor</div>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-white/80 text-sm">Profile unavailable</div>
+              )}
+              <ChevronLeft size={16} className={`text-white/60 transition-transform ${showProfileMenu ? 'rotate-90' : '-rotate-90'}`} />
+            </button>
+
+            {showProfileMenu && (
+              <div className="absolute bottom-[65px] left-3 right-3 bg-white rounded-xl shadow-xl border border-gray-100 z-50 overflow-hidden py-1">
+                <button 
+                  onClick={() => { setShowProfileMenu(false); navigate('/doctor/profile'); }}
+                  className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors font-medium"
+                >
+                  My Profile
+                </button>
+                <button 
+                  onClick={handleLogout}
+                  className="w-full text-left px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors font-bold"
+                >
+                  Logout
+                </button>
+              </div>
+            )}
+          </div>
         </aside>
 
         <main className="flex-1 overflow-y-auto p-8 bg-[#F9F9F9]">

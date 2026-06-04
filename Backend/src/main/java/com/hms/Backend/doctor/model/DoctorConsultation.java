@@ -27,38 +27,20 @@ public class DoctorConsultation {
     @Column(name = "visit_id", nullable = false, unique = true)
     private Long visitId;
 
-    @Column(nullable = false, length = 60)
+    @Column(name = "patient_code", nullable = false, length = 60)
     private String patientCode;
 
-    @Column(nullable = false, length = 60)
+    @Column(name = "doctor_code", nullable = false, length = 60)
     private String doctorCode;
 
-    @Column(length = 4000)
+    @Column(name = "diagnosis", length = 4000)
     private String diagnosis;
 
-    @Column(nullable = false, updatable = false)
+    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    @Column(nullable = false)
+    @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     @PrePersist
     public void onCreate() {

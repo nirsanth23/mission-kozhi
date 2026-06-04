@@ -6,7 +6,9 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "patients_visits")
+@Table(name = "patients_visits", indexes = {
+    @Index(name = "idx_patient_visit", columnList = "patient_code, visit_date")
+})
 @Data
 @NoArgsConstructor
 public class PatientVisit {
@@ -16,25 +18,25 @@ public class PatientVisit {
     @Column(name = "visit_id")
     private Long visitId;
 
-    @Column(nullable = false, length = 60)
+    @Column(name = "patient_code", nullable = false, length = 60)
     private String patientCode;
 
-    @Column(nullable = false, length = 60)
+    @Column(name = "doctor_code", nullable = false, length = 60)
     private String doctorCode;
 
     @Column(name = "visit_date", nullable = false)
     private LocalDateTime visitDate;
 
-    @Column(nullable = false, length = 60)
+    @Column(name = "visit_type", nullable = false, length = 60)
     private String visitType;
 
-    @Column(nullable = false, length = 40)
+    @Column(name = "status", nullable = false, length = 40)
     private String status;
 
-    @Column(length = 2000)
+    @Column(name = "notes", length = 2000)
     private String notes;
 
-    @Column(nullable = false, updatable = false)
+    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
     @PrePersist

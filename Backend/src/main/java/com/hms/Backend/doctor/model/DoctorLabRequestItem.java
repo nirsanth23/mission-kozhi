@@ -28,16 +28,16 @@ public class DoctorLabRequestItem {
     @JoinColumn(name = "request_id", nullable = false)
     private DoctorLabRequest request;
 
-    @Column(nullable = false, length = 40)
+    @Column(name = "test_code", nullable = false, length = 40)
     private String testCode;
 
-    @Column(nullable = false, length = 180)
+    @Column(name = "test_name", nullable = false, length = 180)
     private String testName;
 
-    @Column(nullable = false, length = 50)
+    @Column(name = "status", nullable = false, length = 50)
     private String status = "PENDING"; // PENDING, SENT_TO_LAB, IN_PROGRESS, SAMPLE_COLLECTED, PROCESSING, COMPLETED
 
-    @Column(nullable = false)
+    @Column(name = "emergency", nullable = false)
     private Boolean emergency = false;
 
     @Column(name = "requested_before", length = 80)
@@ -55,15 +55,15 @@ public class DoctorLabRequestItem {
     @Column(name = "completed_at")
     private LocalDateTime completedAt;
 
-    @Column(length = 2000)
+    @Column(name = "result_value", length = 2000)
     private String resultValue;
 
-    @Column(length = 40)
+    @Column(name = "result_type", length = 40)
     private String resultType;
 
-    @Column(unique = true, length = 120)
+    @Column(name = "barcode", unique = true, length = 120)
     private String barcode;
 
-    @Column(length = 40)
+    @Column(name = "sample_status", length = 40)
     private String sampleStatus; 
 }
