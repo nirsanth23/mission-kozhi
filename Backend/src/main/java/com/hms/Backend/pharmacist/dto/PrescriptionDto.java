@@ -15,6 +15,7 @@ public class PrescriptionDto {
     private String patientCode;
     private String patientName;
     private Integer patientAge;
+    private String allergies;
     private String status;
     private String notes;
     private BigDecimal billedAmount;

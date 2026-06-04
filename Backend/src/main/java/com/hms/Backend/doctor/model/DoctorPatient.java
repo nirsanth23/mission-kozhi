@@ -43,7 +43,10 @@ public class DoctorPatient {
     @Column(name = "admitted_on")
     private LocalDate admittedOn;
 
-    @Column(name = "updated_at", nullable = false)
+    @Column(length = 500)
+    private String allergies;
+
+    @Column(nullable = false)
     private LocalDateTime updatedAt;
 
     public DoctorPatient() {

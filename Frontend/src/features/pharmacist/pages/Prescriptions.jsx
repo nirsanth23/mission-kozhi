@@ -1,16 +1,13 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import {
   Inbox,
   ChevronLeft,
   ChevronRight,
-  Download,
   Search,
   Filter,
-  X,
   AlertCircle,
-  TrendingUp,
-  FileText
+  TrendingUp
 } from "lucide-react";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
 import { useMedicines } from "../context/MedicineContext.jsx";
@@ -30,6 +27,19 @@ function formatOverviewDate(reference = new Date()) {
   });
 }
 
+function getRowDate(row) {
+  const val = row.dispensedAt || row.queuedAt;
+  if (val) {
+    const parsed = new Date(val);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
+  if (row.dt && row.dt !== '-') {
+    const parsed = new Date(row.dt);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
+  return new Date(0);
+}
+
 export default function Prescriptions() {
   const { pendingPrescriptions, patientHistory } = usePrescription();
   const { medicines } = useMedicines();
@@ -37,16 +47,26 @@ export default function Prescriptions() {
 
   // Internal Filter & Search States
   const [searchTerm, setSearchTerm] = useState("");
+
+  // Ensure default tab is pending on initial mount
+  useEffect(() => {
+    if (!searchParams.get("tab")) {
+      setTab("pending");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const [selectedPriority, setSelectedPriority] = useState("");
   const [selectedDoctor, setSelectedDoctor] = useState("");
   const [selectedPayment, setSelectedPayment] = useState("");
-  const [dateRange, setDateRange] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
 
   // Status Tab selection configuration
-  const activeTab = searchParams.get("tab") || "all";
-  
+  const activeTab = searchParams.get("tab") || "pending";
+
   const setTab = (tab) => {
     if (tab === "all") {
       setSearchParams({});
@@ -58,18 +78,25 @@ export default function Prescriptions() {
 
   // Resolve all datasets into standard view-models
   const allPendingRows = useMemo(
-    () => getPrescriptionRows("pending", pendingPrescriptions, patientHistory, medicines),
+    () => {
+      const rows = getPrescriptionRows("pending", pendingPrescriptions, patientHistory, medicines);
+      return rows.slice().sort((a, b) => getRowDate(b) - getRowDate(a));
+    },
     [pendingPrescriptions, patientHistory, medicines]
   );
 
   const allFinishedRows = useMemo(
-    () => getPrescriptionRows("finished", pendingPrescriptions, patientHistory, medicines),
+    () => {
+      const rows = getPrescriptionRows("finished", pendingPrescriptions, patientHistory, medicines);
+      return rows.slice().sort((a, b) => getRowDate(b) - getRowDate(a));
+    },
     [pendingPrescriptions, patientHistory, medicines]
   );
 
   // Combine both arrays to compute dynamic totals and handle the "All" view option
   const allCombinedRows = useMemo(() => {
-    return [...allPendingRows, ...allFinishedRows];
+    const combined = [...allPendingRows, ...allFinishedRows];
+    return combined.sort((a, b) => getRowDate(b) - getRowDate(a));
   }, [allPendingRows, allFinishedRows]);
 
   // Map backend stats dynamically into the dashboard metric card logic
@@ -86,6 +113,33 @@ export default function Prescriptions() {
     () => allCombinedRows.filter((row) => normalizeStatus(row.status).includes("HOLD")).length,
     [allCombinedRows]
   );
+
+  const uniquePatientsCount = useMemo(
+    () => new Set(allCombinedRows.map((row) => row.pid).filter(Boolean)).size,
+    [allCombinedRows]
+  );
+
+  const pendingStatCount = useMemo(
+    () => allPendingRows.filter((row) => row.priority === "STAT").length,
+    [allPendingRows]
+  );
+
+  const pendingUrgentCount = useMemo(
+    () => allPendingRows.filter((row) => row.priority === "URGENT").length,
+    [allPendingRows]
+  );
+
+  const totalBilledAmount = useMemo(
+    () => patientHistory.reduce((sum, entry) => sum + (entry.billedAmount || 0), 0),
+    [patientHistory]
+  );
+
+  const shiftLabel = useMemo(() => {
+    const hour = new Date().getHours();
+    if (hour < 12) return "Morning";
+    if (hour < 17) return "Afternoon";
+    return "Night";
+  }, []);
 
   // Filter Pipeline matching configuration inputs
   const filteredRows = useMemo(() => {
@@ -104,10 +158,20 @@ export default function Prescriptions() {
 
       const matchPriority = !selectedPriority || row.priority === selectedPriority;
       const matchDoctor = !selectedDoctor || row.doctor === selectedDoctor;
+      const matchPayment = !selectedPayment || row.paymentType === selectedPayment;
+      const matchStartDate = !startDate || new Date(row.dt) >= new Date(startDate);
+      const matchEndDate = !endDate || new Date(row.dt) <= new Date(endDate);
 
-      return matchSearch && matchPriority && matchDoctor;
+      return (
+        matchSearch &&
+        matchPriority &&
+        matchDoctor &&
+        matchPayment &&
+        matchStartDate &&
+        matchEndDate
+      );
     });
-  }, [activeTab, allCombinedRows, allPendingRows, allFinishedRows, searchTerm, selectedPriority, selectedDoctor]);
+  }, [activeTab, allCombinedRows, allPendingRows, allFinishedRows, searchTerm, selectedPriority, selectedDoctor, selectedPayment, startDate, endDate]);
 
   // Slicing pagination windows
   const totalPages = Math.ceil(filteredRows.length / rowsPerPage) || 1;
@@ -121,7 +185,8 @@ export default function Prescriptions() {
     setSelectedPriority("");
     setSelectedDoctor("");
     setSelectedPayment("");
-    setDateRange("");
+    setStartDate("");
+    setEndDate("");
     setCurrentPage(1);
   };
 
@@ -132,8 +197,8 @@ export default function Prescriptions() {
   }, [allCombinedRows]);
 
   const activeFilterCount = useMemo(
-    () => [searchTerm, selectedPriority, selectedDoctor, selectedPayment, dateRange].filter(Boolean).length,
-    [searchTerm, selectedPriority, selectedDoctor, selectedPayment, dateRange]
+    () => [searchTerm, selectedPriority, selectedDoctor, selectedPayment, startDate, endDate].filter(Boolean).length,
+    [searchTerm, selectedPriority, selectedDoctor, selectedPayment, startDate, endDate]
   );
 
   return (
@@ -143,47 +208,49 @@ export default function Prescriptions() {
         <div>
           <h1 className="text-3xl font-extrabold text-[#0F2E6B]">Prescription list</h1>
           <p className="text-slate-500 mt-1 font-medium text-sm">
-            Overview for {formatOverviewDate()} • <span className="text-slate-400">Shift: Morning (Inpatient)</span>
+            Overview for {formatOverviewDate()} • <span className="text-slate-400">Shift: {shiftLabel} (Inpatient)</span>
           </p>
         </div>
       </div>
 
-      {/* TOP STAT CARDS (Reuses Dashboard styling as requested) */}
+      {/* TOP STAT CARDS */}
       <div className="grid grid-cols-4 gap-6 mb-8">
         <StatCard
           title="TOTAL PRESCRIPTIONS"
           value={totalCount}
-          trend="+2.4% vs last week"
+          trend={`${uniquePatientsCount} unique patients`}
         />
         <StatCard
           title="PENDING"
           value={pendingCount}
-          trend="Requires immediate order"
+          trend={pendingStatCount > 0 || pendingUrgentCount > 0
+            ? `${pendingStatCount} STAT • ${pendingUrgentCount} URGENT`
+            : "No urgent prescriptions pending"
+          }
           isAlert={pendingCount > 0}
-          textColor="#BA1A1A"
+          textColor="text-orange-600"
         />
         <StatCard
           title="DISPENSED"
           value={finishedCount}
-          trend="Audit scheduled for Friday"
-          textColor="#9F4200"
+          trend={`Total value: Rs. ${totalBilledAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`}
         />
         <StatCard
           title="CANCELLED"
           value={cancelledCount}
-          trend="88% of daily target"
+          trend={`${onHoldCount} prescriptions on hold`}
           isBlueBorder
         />
       </div>
 
       {/* SEARCH, TAB FILTER, AND SELECTION CONTROLS WINDOW */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 mb-6">
-        
+
         {/* ROW 1: View Selection Tabs + Search Box */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4 mb-4">
-          <div className="flex flex-wrap gap-2 text-xs font-bold">
-            <FilterTab label="All" count={totalCount} active={activeTab === "all"} onClick={() => setTab("all")} />
-            <FilterTab label="Pending" count={pendingCount} active={activeTab === "pending"} onClick={() => setTab("pending")} colorClass="bg-blue-50 text-blue-600" />
+          {/* Segmented Control Pill Container for Status Tabs */}
+          <div className="flex items-center bg-slate-100/80 p-1 rounded-xl self-start">
+            <FilterTab label="Pending" count={pendingCount} active={activeTab === "pending"} onClick={() => setTab("pending")} />
             <FilterTab label="Dispensed" count={finishedCount} active={activeTab === "finished"} onClick={() => setTab("finished")} />
             <FilterTab label="Cancelled" count={cancelledCount} active={activeTab === "cancelled"} onClick={() => setTab("cancelled")} />
             <FilterTab label="On Hold" count={onHoldCount} active={activeTab === "onhold"} onClick={() => setTab("onhold")} />
@@ -200,70 +267,115 @@ export default function Prescriptions() {
                 className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-[#0F2E6B]/10 focus:border-[#0F2E6B] transition-all"
               />
             </div>
-            <button className="flex items-center gap-1.5 border border-slate-200 px-3 py-2 rounded-lg text-xs font-bold text-slate-600 bg-white">
-              <Filter size={14} /> Filters <span className="h-4 w-4 bg-[#0F2E6B] text-white text-[9px] rounded-full flex items-center justify-center">{activeFilterCount}</span>
-            </button>
           </div>
         </div>
 
-        {/* ROW 2: Advanced Dropdown Filter Bar */}
-        <div className="grid grid-cols-12 gap-4 items-end">
-          <div className="col-span-3">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1 block">Date Range</label>
-            <input
-              type="text"
-              placeholder={formatOverviewDate()}
-              value={dateRange}
-              onChange={(e) => setDateRange(e.target.value)}
-              className="w-full bg-white border border-slate-200 rounded-lg py-2 px-3 text-xs outline-none focus:border-[#0F2E6B]"
-            />
-          </div>
-          <div className="col-span-3">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1 block">Priority</label>
-            <select
-              value={selectedPriority}
-              onChange={(e) => { setSelectedPriority(e.target.value); setCurrentPage(1); }}
-              className="w-full bg-white border border-slate-200 rounded-lg py-2 px-3 text-xs outline-none focus:border-[#0F2E6B]"
-            >
-              <option value="">All Priorities</option>
-              <option value="STAT">STAT</option>
-              <option value="URGENT">URGENT</option>
-              <option value="ROUTINE">ROUTINE</option>
-            </select>
-          </div>
-          <div className="col-span-3">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1 block">Doctor</label>
-            <select
-              value={selectedDoctor}
-              onChange={(e) => { setSelectedDoctor(e.target.value); setCurrentPage(1); }}
-              className="w-full bg-white border border-slate-200 rounded-lg py-2 px-3 text-xs outline-none focus:border-[#0F2E6B]"
-            >
-              <option value="">All Doctors</option>
-              {uniqueDoctors.map((doc) => (
-                <option key={doc} value={doc}>{doc}</option>
-              ))}
-            </select>
-          </div>
-          <div className="col-span-2">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1 block">Payment Type</label>
-            <select
-              value={selectedPayment}
-              onChange={(e) => setSelectedPayment(e.target.value)}
-              className="w-full bg-white border border-slate-200 rounded-lg py-2 px-3 text-xs outline-none focus:border-[#0F2E6B]"
-            >
-              <option value="">All Types</option>
-              <option value="Insurance">Insurance</option>
-              <option value="Cash">Cash</option>
-            </select>
-          </div>
-          <div className="col-span-1">
-            <button
-              type="button"
-              onClick={clearAllFilters}
-              className="w-full bg-[#0F2E6B] text-white text-xs font-bold py-2 rounded-lg text-center hover:bg-opacity-90 transition-all whitespace-nowrap"
-            >
-              Clear Filters
-            </button>
+        {/* ROW 2: Filter Bar */}
+        <div className="bg-white border border-slate-200/60 rounded-2xl px-6 py-5">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+
+            {/* Date Range */}
+            <div className="col-span-12 md:col-span-4 flex flex-col gap-1.5">
+              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">
+                Date Range
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-lg h-[38px] px-3 text-[13px] font-medium text-slate-700 outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+                />
+                <span className="text-slate-300 text-sm font-medium flex-shrink-0">—</span>
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-lg h-[38px] px-3 text-[13px] font-medium text-slate-700 outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+                />
+              </div>
+            </div>
+
+            {/* Priority */}
+            <div className="col-span-12 sm:col-span-4 md:col-span-2 flex flex-col gap-1.5">
+              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">
+                Priority
+              </label>
+              <div className="relative">
+                <select
+                  value={selectedPriority}
+                  onChange={(e) => { setSelectedPriority(e.target.value); setCurrentPage(1); }}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg h-[38px] px-3 pr-9 text-[13px] font-medium text-slate-700 outline-none focus:border-[#0F2E6B] focus:bg-white cursor-pointer transition-all appearance-none"
+                >
+                  <option value="">All Priorities</option>
+                  <option value="STAT">STAT</option>
+                  <option value="URGENT">URGENT</option>
+                  <option value="ROUTINE">ROUTINE</option>
+                </select>
+                <svg className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+                </svg>
+              </div>
+            </div>
+
+            {/* Doctor */}
+            <div className="col-span-12 sm:col-span-4 md:col-span-2 flex flex-col gap-1.5">
+              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">
+                Doctor
+              </label>
+              <div className="relative">
+                <select
+                  value={selectedDoctor}
+                  onChange={(e) => { setSelectedDoctor(e.target.value); setCurrentPage(1); }}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg h-[38px] px-3 pr-9 text-[13px] font-medium text-slate-700 outline-none focus:border-[#0F2E6B] focus:bg-white cursor-pointer transition-all appearance-none"
+                >
+                  <option value="">All Doctors</option>
+                  {uniqueDoctors.map((doc) => (
+                    <option key={doc} value={doc}>{doc}</option>
+                  ))}
+                </select>
+                <svg className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+                </svg>
+              </div>
+            </div>
+
+            {/* Payment Type */}
+            <div className="col-span-12 sm:col-span-4 md:col-span-2 flex flex-col gap-1.5">
+              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">
+                Payment Type
+              </label>
+              <div className="relative">
+                <select
+                  value={selectedPayment}
+                  onChange={(e) => setSelectedPayment(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg h-[38px] px-3 pr-9 text-[13px] font-medium text-slate-700 outline-none focus:border-[#0F2E6B] focus:bg-white cursor-pointer transition-all appearance-none"
+                >
+                  <option value="">All Types</option>
+                  <option value="Insurance">Insurance</option>
+                  <option value="Cash">Cash</option>
+                </select>
+                <svg className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+                </svg>
+              </div>
+            </div>
+
+            {/* Clear Button — aligned to bottom and pushed to the right */}
+            <div className="col-span-12 md:col-span-2 flex flex-col gap-1.5 items-start md:items-end">
+              <label className="text-[10px] invisible">Clear</label>
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="h-[38px] px-4 bg-transparent border border-slate-200 rounded-lg text-[12px] font-medium text-slate-500 hover:text-rose-500 hover:border-rose-200 hover:bg-rose-50 transition-all flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+                Clear filters
+              </button>
+            </div>
+
           </div>
         </div>
       </div>
@@ -275,7 +387,6 @@ export default function Prescriptions() {
             <tr>
               <th className="px-8 py-3.5">RX ID</th>
               <th className="px-4 py-3.5">Patient Name</th>
-              <th className="px-4 py-3.5">Doctor</th>
               <th className="px-4 py-3.5">Date / Time</th>
               <th className="px-4 py-3.5">Items</th>
               <th className="px-4 py-3.5">Priority</th>
@@ -286,7 +397,7 @@ export default function Prescriptions() {
           <tbody className="divide-y divide-slate-50 font-bold text-slate-700">
             {paginatedRows.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-20 text-center">
+                <td colSpan={7} className="py-20 text-center">
                   <div className="flex flex-col items-center justify-center">
                     <Inbox size={40} className="text-slate-300 mb-2" />
                     <p className="text-sm font-bold text-slate-800">All caught up!</p>
@@ -296,14 +407,23 @@ export default function Prescriptions() {
               </tr>
             ) : (
               paginatedRows.map((row, index) => {
-                const priorityStyles = 
+                const priorityStyles =
                   row.priority === "STAT" ? "bg-red-50 text-red-600 border border-red-100" :
-                  row.priority === "URGENT" ? "bg-orange-50 text-orange-600 border border-orange-100" :
-                  "bg-blue-50 text-blue-600 border border-blue-100";
+                    row.priority === "URGENT" ? "bg-orange-50 text-orange-600 border border-orange-100" :
+                      "bg-blue-50 text-blue-600 border border-blue-100";
 
                 const isRowPending = !patientHistory.some(h => String(h.pid) === String(row.pid));
                 const statusLabel = isRowPending ? "Pending" : "Dispensed";
                 const statusStyles = isRowPending ? "bg-orange-50 text-orange-600" : "bg-emerald-50 text-emerald-600";
+
+                const formattedDate = row.dt && row.dt !== '-'
+                  ? row.dt
+                  : (row.dispensedAt
+                    ? new Date(row.dispensedAt).toLocaleString("en-GB", {
+                      day: "2-digit", month: "short", year: "numeric",
+                      hour: "2-digit", minute: "2-digit", hour12: false
+                    })
+                    : row.date || "-");
 
                 return (
                   <tr key={`${row.pid}-${index}`} className="hover:bg-slate-50/80 transition-colors">
@@ -313,9 +433,10 @@ export default function Prescriptions() {
                       </Link>
                     </td>
                     <td className="px-4 py-4 text-slate-800">{row.patientName}</td>
-                    <td className="px-4 py-4 text-slate-500 font-medium">{row.doctor}</td>
-                    <td className="px-4 py-4 text-slate-500 font-medium">{row.dt}</td>
-                    <td className="px-4 py-4 text-slate-600">{row.medication?.split(",").length || 1}</td>
+                    <td className="px-4 py-4 text-slate-500 font-medium">{formattedDate}</td>
+                    <td className="px-4 py-4 text-slate-600 font-semibold">
+                      {row.items?.length || 0}
+                    </td>
                     <td className="px-4 py-4">
                       <span className={`text-[9px] font-extrabold px-2 py-0.5 rounded uppercase ${priorityStyles}`}>
                         {row.priority || "Routine"}
@@ -344,7 +465,7 @@ export default function Prescriptions() {
             <span className="text-[11px] font-bold text-slate-400 uppercase">
               Showing {((currentPage - 1) * rowsPerPage) + 1} to {Math.min(currentPage * rowsPerPage, filteredRows.length)} of {filteredRows.length} prescriptions
             </span>
-            
+
             <div className="flex items-center gap-6">
               <div className="flex items-center gap-1 text-xs">
                 <button
@@ -358,11 +479,10 @@ export default function Prescriptions() {
                   <button
                     key={page}
                     onClick={() => setCurrentPage(page)}
-                    className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${
-                      currentPage === page 
-                        ? "bg-[#0F2E6B] text-white" 
-                        : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
-                    }`}
+                    className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${currentPage === page
+                      ? "bg-[#0F2E6B] text-white"
+                      : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+                      }`}
                   >
                     {page}
                   </button>
@@ -415,20 +535,22 @@ export default function Prescriptions() {
   );
 }
 
-// Subcomponent implementations used to preserve performance and structure
-function FilterTab({ label, count, active, onClick, colorClass }) {
+// Cleaned and horizontally leveled FilterTab subcomponent
+function FilterTab({ label, count, active, onClick }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`px-3 py-1.5 rounded-lg flex items-center gap-2 transition-all border ${
-        active 
-          ? "bg-white text-[#0F2E6B] border-slate-200 shadow-sm" 
-          : "text-slate-400 bg-transparent border-transparent hover:text-slate-600"
-      }`}
+      className={`px-4 py-2 text-xs font-bold rounded-lg flex items-center justify-center gap-2 transition-all border border-transparent ${active
+        ? "bg-white text-[#0F2E6B] shadow-sm border-slate-200/40"
+        : "text-slate-500 hover:text-slate-800 bg-transparent"
+        }`}
     >
       <span>{label}</span>
-      <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-extrabold ${active ? (colorClass || 'bg-slate-100 text-slate-600') : 'bg-slate-100 text-slate-400'}`}>
+      <span
+        className={`text-[10px] px-1.5 py-0.5 rounded-md font-extrabold ${active ? "bg-blue-50 text-blue-600" : "bg-slate-200/60 text-slate-600"
+          }`}
+      >
         {count}
       </span>
     </button>
@@ -438,16 +560,14 @@ function FilterTab({ label, count, active, onClick, colorClass }) {
 function StatCard({ title, value, trend, isAlert, isBlueBorder, textColor }) {
   return (
     <div
-      className={`bg-white p-6 rounded-2xl shadow-sm border-l-4 transition-all ${
-        isBlueBorder ? 'border-blue-900' : 'border-transparent'
-      }`}
+      className={`bg-white p-6 rounded-2xl shadow-sm border-l-4 transition-all ${isBlueBorder ? 'border-blue-900' : 'border-transparent'
+        }`}
     >
       <p className="text-[10px] font-extrabold text-slate-400 mb-2 text-left">{title}</p>
       <p className="text-3xl font-extrabold text-left" style={{ color: textColor || (isAlert ? '#EF4444' : '#0F2E6B') }}>
         {value}
       </p>
       <p className="text-[11px] mt-2 font-bold text-left" style={{ color: textColor || (isAlert ? '#EF4444' : '#64748B') }}>
-        {isAlert ? <AlertCircle size={12} className="inline mr-1" /> : <TrendingUp size={12} className="inline mr-1" />}
         {trend}
       </p>
     </div>

@@ -1,5 +1,7 @@
 package com.hms.Backend.pharmacist.dto;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import lombok.Data;
@@ -15,10 +17,10 @@ public class MedicineDto {
     private String manufacturer;
     private String dosageForm;
     private String strength;
-    private String price;
-    private String contractPrice;
+    private BigDecimal price;
+    private BigDecimal contractPrice;
     private String manufacturingDate;
-    private String lastUpdated;
+    private LocalDateTime lastUpdated;
     private String howToUse;
     private String sideEffects;
     private Integer stock;
@@ -28,3 +30,4 @@ public class MedicineDto {
     private Integer activeStock;
     private List<MedicineStockDto> stockBatches;
 }
+

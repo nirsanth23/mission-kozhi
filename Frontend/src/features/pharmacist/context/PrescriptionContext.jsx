@@ -106,6 +106,7 @@ function mapPrescription(p) {
     doctorSpecialization: p.doctorSpecialization || "",
     doctorQualifications: p.doctorQualifications || "",
     age: p.patientAge ?? p.age ?? "-",
+    allergies: p.allergies,
     tokenNo: p.id,
     notes: p.notes,
     billedAmount: Number(p.billedAmount ?? 0),
@@ -155,6 +156,8 @@ function mapHistory(p) {
         ? new Date(dispensedAt).toLocaleDateString("en-GB")
         : "-",
     age: p.patientAge ?? p.age ?? "-",
+    allergies: p.allergies,
+    notes: p.notes,
     items: (p.items || []).map((it) => ({
       medicine: it.medicineName,
       qty: it.quantity,
@@ -264,6 +267,7 @@ export function PrescriptionProvider({ children }) {
         doctorQualifications: found.doctorQualifications || "",
         billedAmount: Number(billedAmount.toFixed(2)),
         age: found.age,
+        allergies: found.allergies,
         dispensedAt: nowIso,
         prescribedDate: found.date,
         date: nowDate,

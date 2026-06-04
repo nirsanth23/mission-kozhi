@@ -46,6 +46,12 @@ public class PrescriptionService {
         dto.setDoctorName(p.getDoctorName());
         dto.setPatientCode(p.getPatientCode());
         dto.setPatientName(p.getPatientName());
+        // Populate patient age and allergies from registration data if available (receptionist filled)
+        if (p.getPatientCode() != null) {
+            patientRegistrationRepository.findByPatientId(p.getPatientCode())
+                .ifPresent(reg -> {
+                    dto.setPatientAge(reg.getAge());
+                    dto.setAllergies(reg.getAllergies());
         // Populate patient age and demographics from registration data if available (receptionist filled)
         if (p.getPatientCode() != null) {
             patientRegistrationRepository.findByPatientId(p.getPatientCode())
