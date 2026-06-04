@@ -40,6 +40,8 @@ ALTER TABLE IF EXISTS public.doctor_prescriptions DROP COLUMN IF EXISTS patient_
 
 ALTER TABLE IF EXISTS public.doctor_profiles ADD COLUMN IF NOT EXISTS ward_number VARCHAR(255);
 
+ALTER TABLE IF EXISTS public.patient_details ADD COLUMN IF NOT EXISTS allergies VARCHAR(500);
+
 CREATE TABLE IF NOT EXISTS public.patient_details (
                                                id BIGSERIAL PRIMARY KEY,
                                                patient_code VARCHAR(50) NOT NULL UNIQUE,
@@ -48,6 +50,7 @@ CREATE TABLE IF NOT EXISTS public.patient_details (
     mobile_number VARCHAR(30),
     date_of_birth DATE,
     admitted_on DATE,
+    allergies VARCHAR(500),
     updated_at TIMESTAMP NOT NULL
     );
 
@@ -59,13 +62,21 @@ INSERT INTO public.patient_details (
     mobile_number,
     date_of_birth,
     admitted_on,
+    allergies,
     updated_at
 )
 VALUES
-    ('P001', 'Amaya Silva', '199812345678', '+94 71 234 5678', DATE '1998-03-21', CURRENT_DATE - 5, NOW()),
-    ('P002', 'Nimal Perera', '200112345679', '+94 77 345 6789', DATE '2001-07-14', CURRENT_DATE - 2, NOW()),
-    ('P003', 'Kavindi Fernando', '199512345670', '+94 70 456 7890', DATE '1995-11-03', CURRENT_DATE - 1, NOW())
-ON CONFLICT (patient_code) DO NOTHING;
+    ('P001', 'Amaya Silva', '199812345678', '+94 71 234 5678', DATE '1998-03-21', CURRENT_DATE - 5, 'Penicillin, Pollen', NOW()),
+    ('P002', 'Nimal Perera', '200112345679', '+94 77 345 6789', DATE '2001-07-14', CURRENT_DATE - 2, 'Aspirin', NOW()),
+    ('P003', 'Kavindi Fernando', '199512345670', '+94 70 456 7890', DATE '1995-11-03', CURRENT_DATE - 1, 'None', NOW())
+ON CONFLICT (patient_code) DO UPDATE SET
+    nic = EXCLUDED.nic,
+    name = EXCLUDED.name,
+    mobile_number = EXCLUDED.mobile_number,
+    date_of_birth = EXCLUDED.date_of_birth,
+    admitted_on = EXCLUDED.admitted_on,
+    allergies = EXCLUDED.allergies,
+    updated_at = EXCLUDED.updated_at;
 
 CREATE TABLE IF NOT EXISTS public.doctor_patients (
                                                id BIGSERIAL PRIMARY KEY,
@@ -75,6 +86,7 @@ CREATE TABLE IF NOT EXISTS public.doctor_patients (
     mobile_number VARCHAR(30),
     date_of_birth DATE,
     admitted_on DATE,
+    allergies VARCHAR(500),
     updated_at TIMESTAMP NOT NULL
     );
 
@@ -85,6 +97,7 @@ INSERT INTO public.patient_details (
     mobile_number,
     date_of_birth,
     admitted_on,
+    allergies,
     updated_at
 )
 SELECT
@@ -94,6 +107,7 @@ SELECT
     mobile_number,
     date_of_birth,
     admitted_on,
+    allergies,
     updated_at
 FROM public.doctor_patients
     ON CONFLICT (patient_code) DO NOTHING;
@@ -105,6 +119,7 @@ INSERT INTO public.patient_details (
     mobile_number,
     date_of_birth,
     admitted_on,
+    allergies,
     updated_at
 )
 VALUES (
@@ -114,6 +129,7 @@ VALUES (
     '+94 71 555 1122',
     DATE '2000-06-15',
     CURRENT_DATE,
+    'None',
     NOW()
 )
 ON CONFLICT (patient_code) DO UPDATE SET
@@ -122,7 +138,49 @@ ON CONFLICT (patient_code) DO UPDATE SET
     mobile_number = EXCLUDED.mobile_number,
     date_of_birth = EXCLUDED.date_of_birth,
     admitted_on = EXCLUDED.admitted_on,
+    allergies = EXCLUDED.allergies,
     updated_at = EXCLUDED.updated_at;
+
+-- Ensure patient_registration table exists and has allergies column, and seed mock patients
+CREATE TABLE IF NOT EXISTS public.patient_registration (
+    nic VARCHAR(30) PRIMARY KEY,
+    patient_id VARCHAR(50) UNIQUE,
+    name VARCHAR(150),
+    email VARCHAR(100),
+    mobile_number VARCHAR(30),
+    address VARCHAR(255),
+    gender VARCHAR(20),
+    age INTEGER,
+    allergies VARCHAR(500),
+    emergency_contact VARCHAR(30),
+    emergency_name VARCHAR(150),
+    emergency_relationship VARCHAR(150),
+    profile_pic TEXT,
+    created_at TIMESTAMP
+);
+
+INSERT INTO public.patient_registration (
+    nic,
+    patient_id,
+    name,
+    email,
+    mobile_number,
+    address,
+    gender,
+    age,
+    allergies,
+    emergency_contact,
+    emergency_name,
+    emergency_relationship,
+    created_at
+)
+VALUES
+    ('199812345678', 'P001', 'Amaya Silva', 'amaya@example.com', '+94 71 234 5678', '123 Main St, Colombo', 'Female', 28, 'Penicillin, Pollen', '+94 71 111 2222', 'Siri Silva', 'Father', NOW()),
+    ('200112345679', 'P002', 'Nimal Perera', 'nimal@example.com', '+94 77 345 6789', '456 Galle Rd, Kandy', 'Male', 25, 'Aspirin', '+94 77 333 4444', 'Kanthi Perera', 'Mother', NOW()),
+    ('199512345670', 'P003', 'Kavindi Fernando', 'kavindi@example.com', '+94 70 456 7890', '789 Kandy Rd, Galle', 'Female', 31, 'None', '+94 70 555 6666', 'Sunil Fernando', 'Spouse', NOW())
+ON CONFLICT (nic) DO UPDATE SET
+    allergies = EXCLUDED.allergies,
+    patient_id = EXCLUDED.patient_id;
 
 
 -- Nurse Inpatient Services Tables

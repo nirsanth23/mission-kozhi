@@ -1,6 +1,7 @@
 package com.hms.Backend.pharmacist.service;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -124,7 +125,7 @@ public class MedicineService {
         medicine.setContractPrice(payload.getContractPrice());
         medicine.setHowToUse(payload.getHowToUse());
         medicine.setSideEffects(payload.getSideEffects());
-        medicine.setLastUpdated(payload.getLastUpdated());
+        medicine.setLastUpdated(payload.getLastUpdated() != null ? payload.getLastUpdated() : LocalDateTime.now());
         Medicine saved = medicineRepository.save(medicine);
 
         MedicineStock batch = new MedicineStock();
@@ -159,7 +160,16 @@ public class MedicineService {
         savedBatch.setVendorBatchId("VB-" + savedBatch.getId());
         medicineStockRepository.save(savedBatch);
 
-        medicine.setLastUpdated((String) payload.get("lastUpdated"));
+        Object lastUpdatedVal = payload.get("lastUpdated");
+        if (lastUpdatedVal instanceof String && !((String) lastUpdatedVal).isEmpty()) {
+            try {
+                medicine.setLastUpdated(LocalDateTime.parse((String) lastUpdatedVal));
+            } catch (Exception e) {
+                medicine.setLastUpdated(LocalDateTime.now());
+            }
+        } else {
+            medicine.setLastUpdated(LocalDateTime.now());
+        }
         medicineRepository.save(medicine);
 
         return toDto(medicineRepository.findById(medicineId).get());
@@ -192,7 +202,16 @@ public class MedicineService {
         medicineStockRepository.save(batch);
 
         if (payload.containsKey("lastUpdated") && payload.get("lastUpdated") != null) {
-            medicine.setLastUpdated((String) payload.get("lastUpdated"));
+            String luVal = (String) payload.get("lastUpdated");
+            if (!luVal.isEmpty()) {
+                try {
+                    medicine.setLastUpdated(LocalDateTime.parse(luVal));
+                } catch (Exception e) {
+                    medicine.setLastUpdated(LocalDateTime.now());
+                }
+            } else {
+                medicine.setLastUpdated(LocalDateTime.now());
+            }
             medicineRepository.save(medicine);
         }
 
@@ -229,13 +248,13 @@ public class MedicineService {
         existing.setStrength(payload.getStrength());
         existing.setPrice(payload.getPrice());
         existing.setContractPrice(
-            payload.getContractPrice() == null || payload.getContractPrice().trim().isEmpty()
+            payload.getContractPrice() == null
                 ? existing.getContractPrice()
-                : payload.getContractPrice().trim()
+                : payload.getContractPrice()
         );
         existing.setHowToUse(payload.getHowToUse());
         existing.setSideEffects(payload.getSideEffects());
-        existing.setLastUpdated(payload.getLastUpdated());
+        existing.setLastUpdated(payload.getLastUpdated() != null ? payload.getLastUpdated() : LocalDateTime.now());
 
         return toDto(medicineRepository.save(existing));
     }

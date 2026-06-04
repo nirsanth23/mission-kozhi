@@ -41,6 +41,9 @@ public class DoctorPatient {
 
     private LocalDate admittedOn;
 
+    @Column(length = 500)
+    private String allergies;
+
     @Column(nullable = false)
     private LocalDateTime updatedAt;
 

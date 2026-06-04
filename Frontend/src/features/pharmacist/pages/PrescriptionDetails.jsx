@@ -1,14 +1,14 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import { useNavigate, useParams, useSearchParams, Link } from "react-router-dom";
-import { 
-  ArrowLeft, 
-  User, 
-  Stethoscope, 
-  Hash, 
-  Calendar, 
-  Clock, 
-  AlertTriangle, 
-  Printer, 
+import {
+  ArrowLeft,
+  User,
+  Stethoscope,
+  Hash,
+  Calendar,
+  Clock,
+  AlertTriangle,
+  Printer,
   CheckCircle,
   FileText,
   Info
@@ -24,7 +24,7 @@ export default function PrescriptionDetails() {
   const navigate = useNavigate();
   const { getPendingByPid, patientHistory, submitDispense } = usePrescription();
   const { medicines } = useMedicines();
-  
+
   const source = searchParams.get("source");
   const historyIdParam = searchParams.get("id");
   const historyId = historyIdParam ? Number(historyIdParam) : null;
@@ -46,6 +46,16 @@ export default function PrescriptionDetails() {
     [data?.items, medicines]
   );
 
+  const [isVerified, setIsVerified] = useState(false);
+  const [isPaid, setIsPaid] = useState(false);
+
+  useEffect(() => {
+    if (isDispensed) {
+      setIsVerified(true);
+      setIsPaid(true);
+    }
+  }, [isDispensed]);
+
   if (!data) {
     return (
       <div className="min-h-screen bg-[#F2F4F7] flex items-center justify-center p-6">
@@ -58,7 +68,7 @@ export default function PrescriptionDetails() {
   }
 
   const handleSubmit = async () => {
-    await submitDispense(data.pid, bill.total);
+    await submitDispense(data.pid, bill.total * 1.05);
     navigate("/prescriptions?tab=finished");
   };
 
@@ -68,7 +78,7 @@ export default function PrescriptionDetails() {
   return (
     <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
       <div className="max-w-7xl mx-auto">
-        
+
         {/* Breadcrumb Header Nav */}
         <div className="text-xs font-bold text-slate-400 mb-4 flex items-center gap-2">
           <Link to="/prescriptions" className="hover:text-slate-600">prescription</Link>
@@ -81,16 +91,27 @@ export default function PrescriptionDetails() {
           <div>
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-extrabold text-[#0F2E6B]">Prescription Details</h1>
-              <span className="bg-emerald-50 text-emerald-600 text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded border border-emerald-100">
-                {isDispensed ? "Dispensed" : "Active"}
+              <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded border ${isDispensed
+                ? 'bg-emerald-50 text-emerald-600 border-emerald-100'
+                : 'bg-amber-50 text-amber-600 border-amber-100'
+                }`}>
+                {isDispensed ? "Dispensed" : "Pending"}
               </span>
             </div>
             <p className="text-slate-500 text-xs font-medium mt-0.5">Overview for Monday, Oct 23rd • Shift: Morning (Inpatient)</p>
           </div>
-          
+
           <div className="bg-white px-6 py-3 rounded-xl shadow-sm border border-slate-100 grid grid-cols-4 gap-8">
-            <div><span className={labelCls}>RX ID</span><span className="text-xs font-extrabold text-blue-700">RX-{data.pid}</span></div>
-            <div><span className={labelCls}>STATUS</span><span className="text-xs font-extrabold text-emerald-600">Dispensed</span></div>
+            <div>
+              <span className={labelCls}>RX ID</span>
+              <span className="text-xs font-extrabold text-blue-700">RX-{data.dbId || data.pid}</span>
+            </div>
+            <div>
+              <span className={labelCls}>STATUS</span>
+              <span className={`text-xs font-extrabold ${isDispensed ? 'text-emerald-600' : 'text-amber-600'}`}>
+                {isDispensed ? "Dispensed" : "Pending"}
+              </span>
+            </div>
             <div><span className={labelCls}>ISSUE DATE</span><span className={valCls}>Today, 10 May 2024</span></div>
             <div><span className={labelCls}>PRESCRIPTION TYPE</span><span className="text-xs font-extrabold text-slate-800">New Prescription</span></div>
           </div>
@@ -98,17 +119,17 @@ export default function PrescriptionDetails() {
 
         {/* Master Column Blueprint */}
         <div className="grid grid-cols-12 gap-6 items-start">
-          
+
           {/* LEFT 8-COLUMNS MAIN GRID CANVAS */}
           <div className="col-span-12 lg:col-span-8 space-y-6">
-            
+
             {/* Patient & Doctor Demographic Split Card Row */}
             <div className="grid grid-cols-2 gap-6">
               {/* Patient Block */}
               <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
                 <div className="flex justify-between items-start mb-4">
                   <h3 className="text-xs font-extrabold text-[#0F2E6B] uppercase tracking-wider flex items-center gap-1.5">
-                    <User size={14}/> Patient Details
+                    <User size={14} /> Patient Details
                   </h3>
                   <button type="button" className="text-[10px] font-bold text-blue-600 hover:underline">View Full Profile</button>
                 </div>
@@ -127,7 +148,7 @@ export default function PrescriptionDetails() {
               <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
                 <div className="flex justify-between items-start mb-4">
                   <h3 className="text-xs font-extrabold text-[#0F2E6B] uppercase tracking-wider flex items-center gap-1.5">
-                    <Stethoscope size={14}/> Doctor Details
+                    <Stethoscope size={14} /> Doctor Details
                   </h3>
                   <button type="button" className="text-[10px] font-bold text-blue-600 hover:underline">View Doctor Profile</button>
                 </div>
@@ -147,35 +168,25 @@ export default function PrescriptionDetails() {
             <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
               <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/40">
                 <h3 className="text-xs font-extrabold text-[#0F2E6B] uppercase tracking-wider flex items-center gap-1.5">
-                  <FileText size={14}/> Medicine List
+                  <FileText size={14} /> Medicine List
                 </h3>
               </div>
               <table className="w-full text-xs text-left">
                 <thead className="bg-slate-50/50 text-slate-400 font-bold uppercase tracking-wider border-b border-slate-100">
                   <tr>
                     <th className="px-6 py-3">Medicine</th>
-                    <th className="px-4 py-3">Strength</th>
                     <th className="px-4 py-3">Form</th>
-                    <th className="px-4 py-3">Dosage Instructions</th>
                     <th className="px-4 py-3">Qty</th>
                     <th className="px-4 py-3">Duration</th>
-                    <th className="px-6 py-3 text-center">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50 text-slate-700 font-bold">
                   {bill.lineItems.map((item, idx) => (
                     <tr key={idx} className="hover:bg-slate-50/50 transition-colors">
                       <td className="px-6 py-4 text-slate-900">{item.medicine}</td>
-                      <td className="px-4 py-4 text-slate-500 font-medium">{item.strength || "500mg"}</td>
                       <td className="px-4 py-4 text-slate-500 font-medium">{item.dosageForm || "Capsule"}</td>
-                      <td className="px-4 py-4 text-slate-500 font-normal leading-relaxed max-w-[180px]">
-                        1 capsule three times daily after meals.
-                      </td>
                       <td className="px-4 py-4 text-slate-900">{item.qty}</td>
                       <td className="px-4 py-4 text-slate-600">{item.duration || "4 Days"}</td>
-                      <td className="px-6 py-4 text-center">
-                        <button type="button" className="text-slate-300 hover:text-slate-500 font-black">•••</button>
-                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -186,7 +197,7 @@ export default function PrescriptionDetails() {
             <div className="grid grid-cols-2 gap-6">
               <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
                 <h4 className="text-xs font-extrabold text-[#0F2E6B] uppercase tracking-wider mb-4 flex items-center gap-1.5">
-                  <Info size={14}/> Dosage Instructions
+                  <Info size={14} /> Dosage Instructions
                 </h4>
                 <ul className="space-y-3 text-xs text-slate-600 font-medium">
                   <li className="flex items-start gap-2">✔ <span>Take medicines exactly as prescribed by your doctor.</span></li>
@@ -197,10 +208,10 @@ export default function PrescriptionDetails() {
 
               <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
                 <h4 className="text-xs font-extrabold text-[#0F2E6B] uppercase tracking-wider mb-4 flex items-center gap-1.5">
-                  <FileText size={14}/> Additional Notes
+                  <FileText size={14} /> Additional Notes
                 </h4>
                 <p className="text-xs text-slate-600 font-medium leading-relaxed bg-slate-50 p-3 rounded-lg border border-slate-100">
-                  Monitor blood sugar levels regularly. Report any unusual symptoms such as nausea or dizziness. Maintain a balanced diet and regular exercise.
+                  {data.notes || "No additional notes provided."}
                 </p>
               </div>
             </div>
@@ -209,50 +220,102 @@ export default function PrescriptionDetails() {
 
           {/* RIGHT 4-COLUMNS SYSTEM SIDEBAR TRACK */}
           <div className="col-span-12 lg:col-span-4 space-y-6">
-            
-            {/* Node Timeline Tracking Module */}
+
+            {/* Dispensing Checklist Module */}
             <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
               <h3 className="text-xs font-black text-[#0F2E6B] uppercase tracking-wider mb-5 flex items-center gap-1.5">
-                <Clock size={14}/> Status Timeline
+                <Clock size={14} /> Dispensing Checklist
               </h3>
-              <div className="space-y-5 relative before:absolute before:bottom-2 before:top-2 before:left-2 before:w-0.5 before:bg-slate-100">
-                <TimelineStep title="Prescription Created" desc="10 May 2024, 10:00 AM" completed />
-                <TimelineStep title="Verified by Pharmacist" desc="10 May 2024, 10:15 AM" completed />
-                <TimelineStep title="Dispensed" desc="10 May 2024, 10:20 AM" current />
+              <div className="space-y-2">
+
+                {/* 1. Prescription Created */}
+                <div className="flex gap-3 items-center p-1">
+                  <input
+                    type="checkbox"
+                    checked={true}
+                    onChange={() => { }}
+                    onClick={(e) => e.preventDefault()}
+                    className="w-4 h-4 text-emerald-600 accent-emerald-600 bg-white border-slate-300 rounded cursor-default focus:ring-emerald-500"
+                  />
+                  <div>
+                    <p className="text-xs font-bold text-slate-800">Prescription Created</p>
+                    <p className="text-[10px] text-slate-400 font-medium">10 May 2024, 10:00 AM</p>
+                  </div>
+                </div>
+
+                {/* 2. Verified by Pharmacist */}
+                <div className="flex gap-3 items-center p-1">
+                  <input
+                    type="checkbox"
+                    id="verify-rx"
+                    checked={isVerified}
+                    disabled={isDispensed}
+                    onChange={(e) => setIsVerified(e.target.checked)}
+                    className="w-4 h-4 text-emerald-600 accent-emerald-600 bg-white border-slate-400 rounded focus:ring-emerald-500 cursor-pointer disabled:cursor-not-allowed"
+                  />
+                  <label htmlFor="verify-rx" className="cursor-pointer disabled:cursor-not-allowed">
+                    <p className={`text-xs font-bold ${isVerified ? 'text-emerald-700' : 'text-slate-800'}`}>{isVerified ? "Prescription Verified" : "Verify prescription details"}</p>
+                  </label>
+                </div>
+
+                {/* 3. Bill Paid */}
+                <div className="flex gap-3 items-center p-1">
+                  <input
+                    type="checkbox"
+                    id="pay-bill"
+                    checked={isPaid}
+                    disabled={isDispensed}
+                    onChange={(e) => setIsPaid(e.target.checked)}
+                    className="w-4 h-4 text-emerald-600 accent-emerald-600 bg-white border-slate-400 rounded focus:ring-emerald-500 cursor-pointer disabled:cursor-not-allowed"
+                  />
+                  <label htmlFor="pay-bill" className="cursor-pointer disabled:cursor-not-allowed">
+                    <p className={`text-xs font-bold ${isPaid ? 'text-emerald-700' : 'text-slate-800'}`}>{isPaid ? "Bill Paid" : "Mark bill as paid"}</p>
+                  </label>
+                </div>
+
               </div>
             </div>
 
             {/* Context Clinical Alert Warning Window */}
-            <div className="bg-red-50 p-5 rounded-2xl border border-red-100 space-y-4">
-              <div className="flex gap-3">
-                <AlertTriangle className="text-red-500 shrink-0" size={18} />
-                <div>
-                  <h4 className="text-xs font-black text-red-700 uppercase tracking-wider">Warnings & Alerts</h4>
-                  <p className="text-[11px] font-medium text-red-600 mt-1 leading-relaxed">
-                    <span className="font-bold">Drug Interaction Detected:</span> Amoxicillin may interact with Methotrexate. <button className="underline font-bold">View Details</button>
-                  </p>
+            {(() => {
+              const hasAllergies = data.allergies && data.allergies.trim().toLowerCase() !== "none" && data.allergies.trim() !== "";
+              return (
+                <div className={`p-5 rounded-2xl border space-y-3 ${hasAllergies ? "bg-red-50 border-red-100" : "bg-emerald-50 border-emerald-100"}`}>
+                  <div className="flex gap-3 items-start">
+                    {hasAllergies
+                      ? <AlertTriangle className="text-red-500 shrink-0 mt-0.5" size={16} />
+                      : <CheckCircle className="text-emerald-500 shrink-0 mt-0.5" size={16} />}
+                    <div>
+                      <h4 className={`text-xs font-black uppercase tracking-wider ${hasAllergies ? "text-red-700" : "text-emerald-700"}`}>
+                        Allergy Status
+                      </h4>
+                      <p className={`text-[11px] font-semibold mt-1 leading-relaxed ${hasAllergies ? "text-red-600" : "text-emerald-600"}`}>
+                        {hasAllergies
+                          ? `Patient is allergic to ${data.allergies}.`
+                          : "No known allergies recorded."}
+                      </p>
+                    </div>
+                  </div>
                 </div>
-              </div>
-              <div className="bg-white/60 p-3 rounded-xl border border-red-200/40 text-[11px] text-slate-600 font-medium">
-                <span className="font-extrabold text-slate-700 block mb-0.5 uppercase tracking-wide text-[9px]">Allergies</span>
-                Patient is allergic to Penicillin.
-              </div>
-            </div>
+              );
+            })()}
 
             {/* Invoiced Accounting Summary Panel Box */}
             <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
               <h3 className="text-xs font-black text-[#0F2E6B] uppercase tracking-wider mb-4">Prescription Summary</h3>
               <div className="space-y-2 text-xs font-medium text-slate-600 pb-3 border-b border-slate-100">
-                <div className="flex justify-between"><span>Subtotal (3 Items)</span><span className="font-bold text-slate-800">₹ 285.00</span></div>
-                <div className="flex justify-between"><span>Tax (CGST 5%)</span><span className="font-bold text-slate-800">₹ 34.20</span></div>
+                <div className="flex justify-between">
+                  <span>Subtotal ({bill.lineItems.length} {bill.lineItems.length === 1 ? 'Item' : 'Items'})</span>
+                  <span className="font-bold text-slate-800">₹ {bill.total.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Tax (CGST 5%)</span>
+                  <span className="font-bold text-slate-800">₹ {(bill.total * 0.05).toFixed(2)}</span>
+                </div>
               </div>
               <div className="pt-3 flex justify-between items-baseline">
                 <span className="text-xs font-extrabold text-slate-800">Total Amount</span>
-                <span className="text-xl font-black text-blue-700">₹ 319.20</span>
-              </div>
-              <div className="bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-100 flex justify-between items-center mt-3 text-[10px] font-bold text-slate-400 uppercase">
-                <span>Paid Amount</span>
-                <span className="text-slate-600">₹ 319.20</span>
+                <span className="text-xl font-black text-blue-700">₹ {(bill.total * 1.05).toFixed(2)}</span>
               </div>
             </div>
 
@@ -262,27 +325,31 @@ export default function PrescriptionDetails() {
 
         {/* BOTTOM GLOBAL FORM DISPATCH FOOTER ROW */}
         <div className="mt-8 flex flex-col sm:flex-row justify-between items-center bg-white border border-slate-100 rounded-2xl p-4 gap-4 shadow-sm">
-          <button 
-            type="button" 
+          <button
+            type="button"
             className="flex items-center gap-2 border border-slate-200 px-4 py-2 bg-white rounded-xl text-xs font-bold text-slate-600 shadow-sm hover:bg-slate-50 transition-all"
           >
             <Printer size={16} /> Print Prescription
           </button>
-          
+
           <div className="flex gap-3">
-            <button 
-              type="button" 
+            <button
+              type="button"
               onClick={() => navigate(-1)}
               className="px-5 py-2.5 bg-slate-50 text-slate-500 rounded-xl text-xs font-bold hover:bg-slate-100 transition-all"
             >
               Cancel
             </button>
-            <button 
+            <button
               type="button"
               onClick={handleSubmit}
-              className="px-6 py-2.5 bg-[#0F2E6B] text-white rounded-xl text-xs font-bold shadow-lg shadow-blue-900/10 hover:bg-[#153b82] transition-all"
+              disabled={!isVerified || !isPaid || isDispensed}
+              className={`px-6 py-2.5 text-white rounded-xl text-xs font-bold shadow-lg transition-all ${(!isVerified || !isPaid || isDispensed)
+                ? 'bg-slate-300 shadow-none cursor-not-allowed text-slate-500'
+                : 'bg-[#0F2E6B] shadow-blue-900/10 hover:bg-[#153b82]'
+                }`}
             >
-              Proceed to Dispense →
+              {isDispensed ? "Dispensed" : "Proceed to Dispense →"}
             </button>
           </div>
         </div>
@@ -296,10 +363,9 @@ export default function PrescriptionDetails() {
 function TimelineStep({ title, desc, completed, current }) {
   return (
     <div className="flex gap-4 relative z-10">
-      <div className={`w-4.5 h-4.5 rounded-full flex items-center justify-center shrink-0 border-2 bg-white ${
-        completed ? 'border-emerald-500 text-emerald-500' : 
+      <div className={`w-4.5 h-4.5 rounded-full flex items-center justify-center shrink-0 border-2 bg-white ${completed ? 'border-emerald-500 text-emerald-500' :
         current ? 'border-blue-600 text-blue-600 shadow-sm' : 'border-slate-200'
-      }`}>
+        }`}>
         {completed && <CheckCircle size={10} fill="currentColor" className="text-white" />}
         {current && <div className="w-1.5 h-1.5 rounded-full bg-blue-600" />}
       </div>

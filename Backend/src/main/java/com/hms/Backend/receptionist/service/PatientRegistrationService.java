@@ -89,6 +89,7 @@ public class PatientRegistrationService {
             existing.setAddress(updatedDetails.getAddress());
             existing.setGender(updatedDetails.getGender());
             existing.setAge(updatedDetails.getAge());
+            existing.setAllergies(updatedDetails.getAllergies());
             existing.setEmergencyContact(updatedDetails.getEmergencyContact());
             existing.setEmergencyName(updatedDetails.getEmergencyName());
             existing.setEmergencyRelationship(updatedDetails.getEmergencyRelationship());

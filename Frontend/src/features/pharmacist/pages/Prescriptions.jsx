@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import {
   Inbox,
@@ -37,6 +37,14 @@ export default function Prescriptions() {
 
   // Internal Filter & Search States
   const [searchTerm, setSearchTerm] = useState("");
+
+  // Ensure default tab is pending on initial mount
+  useEffect(() => {
+    if (!searchParams.get("tab")) {
+      setTab("pending");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [selectedPriority, setSelectedPriority] = useState("");
   const [selectedDoctor, setSelectedDoctor] = useState("");
   const [selectedPayment, setSelectedPayment] = useState("");
@@ -45,8 +53,8 @@ export default function Prescriptions() {
   const [currentPage, setCurrentPage] = useState(1);
 
   // Status Tab selection configuration
-  const activeTab = searchParams.get("tab") || "all";
-  
+  const activeTab = searchParams.get("tab") || "pending";
+
   const setTab = (tab) => {
     if (tab === "all") {
       setSearchParams({});
@@ -58,18 +66,25 @@ export default function Prescriptions() {
 
   // Resolve all datasets into standard view-models
   const allPendingRows = useMemo(
-    () => getPrescriptionRows("pending", pendingPrescriptions, patientHistory, medicines),
+    () => {
+      const rows = getPrescriptionRows("pending", pendingPrescriptions, patientHistory, medicines);
+      return rows.slice().sort((a, b) => new Date(b.dt) - new Date(a.dt));
+    },
     [pendingPrescriptions, patientHistory, medicines]
   );
 
   const allFinishedRows = useMemo(
-    () => getPrescriptionRows("finished", pendingPrescriptions, patientHistory, medicines),
+    () => {
+      const rows = getPrescriptionRows("finished", pendingPrescriptions, patientHistory, medicines);
+      return rows.slice().sort((a, b) => new Date(b.dt) - new Date(a.dt));
+    },
     [pendingPrescriptions, patientHistory, medicines]
   );
 
   // Combine both arrays to compute dynamic totals and handle the "All" view option
   const allCombinedRows = useMemo(() => {
-    return [...allPendingRows, ...allFinishedRows];
+    const combined = [...allPendingRows, ...allFinishedRows];
+    return combined.sort((a, b) => new Date(b.dt) - new Date(a.dt));
   }, [allPendingRows, allFinishedRows]);
 
   // Map backend stats dynamically into the dashboard metric card logic
@@ -178,11 +193,10 @@ export default function Prescriptions() {
 
       {/* SEARCH, TAB FILTER, AND SELECTION CONTROLS WINDOW */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 mb-6">
-        
+
         {/* ROW 1: View Selection Tabs + Search Box */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4 mb-4">
           <div className="flex flex-wrap gap-2 text-xs font-bold">
-            <FilterTab label="All" count={totalCount} active={activeTab === "all"} onClick={() => setTab("all")} />
             <FilterTab label="Pending" count={pendingCount} active={activeTab === "pending"} onClick={() => setTab("pending")} colorClass="bg-blue-50 text-blue-600" />
             <FilterTab label="Dispensed" count={finishedCount} active={activeTab === "finished"} onClick={() => setTab("finished")} />
             <FilterTab label="Cancelled" count={cancelledCount} active={activeTab === "cancelled"} onClick={() => setTab("cancelled")} />
@@ -296,10 +310,10 @@ export default function Prescriptions() {
               </tr>
             ) : (
               paginatedRows.map((row, index) => {
-                const priorityStyles = 
+                const priorityStyles =
                   row.priority === "STAT" ? "bg-red-50 text-red-600 border border-red-100" :
-                  row.priority === "URGENT" ? "bg-orange-50 text-orange-600 border border-orange-100" :
-                  "bg-blue-50 text-blue-600 border border-blue-100";
+                    row.priority === "URGENT" ? "bg-orange-50 text-orange-600 border border-orange-100" :
+                      "bg-blue-50 text-blue-600 border border-blue-100";
 
                 const isRowPending = !patientHistory.some(h => String(h.pid) === String(row.pid));
                 const statusLabel = isRowPending ? "Pending" : "Dispensed";
@@ -344,7 +358,7 @@ export default function Prescriptions() {
             <span className="text-[11px] font-bold text-slate-400 uppercase">
               Showing {((currentPage - 1) * rowsPerPage) + 1} to {Math.min(currentPage * rowsPerPage, filteredRows.length)} of {filteredRows.length} prescriptions
             </span>
-            
+
             <div className="flex items-center gap-6">
               <div className="flex items-center gap-1 text-xs">
                 <button
@@ -358,11 +372,10 @@ export default function Prescriptions() {
                   <button
                     key={page}
                     onClick={() => setCurrentPage(page)}
-                    className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${
-                      currentPage === page 
-                        ? "bg-[#0F2E6B] text-white" 
-                        : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
-                    }`}
+                    className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${currentPage === page
+                      ? "bg-[#0F2E6B] text-white"
+                      : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+                      }`}
                   >
                     {page}
                   </button>
@@ -421,11 +434,10 @@ function FilterTab({ label, count, active, onClick, colorClass }) {
     <button
       type="button"
       onClick={onClick}
-      className={`px-3 py-1.5 rounded-lg flex items-center gap-2 transition-all border ${
-        active 
-          ? "bg-white text-[#0F2E6B] border-slate-200 shadow-sm" 
-          : "text-slate-400 bg-transparent border-transparent hover:text-slate-600"
-      }`}
+      className={`px-3 py-1.5 rounded-lg flex items-center gap-2 transition-all border ${active
+        ? "bg-white text-[#0F2E6B] border-slate-200 shadow-sm"
+        : "text-slate-400 bg-transparent border-transparent hover:text-slate-600"
+        }`}
     >
       <span>{label}</span>
       <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-extrabold ${active ? (colorClass || 'bg-slate-100 text-slate-600') : 'bg-slate-100 text-slate-400'}`}>
@@ -438,9 +450,8 @@ function FilterTab({ label, count, active, onClick, colorClass }) {
 function StatCard({ title, value, trend, isAlert, isBlueBorder, textColor }) {
   return (
     <div
-      className={`bg-white p-6 rounded-2xl shadow-sm border-l-4 transition-all ${
-        isBlueBorder ? 'border-blue-900' : 'border-transparent'
-      }`}
+      className={`bg-white p-6 rounded-2xl shadow-sm border-l-4 transition-all ${isBlueBorder ? 'border-blue-900' : 'border-transparent'
+        }`}
     >
       <p className="text-[10px] font-extrabold text-slate-400 mb-2 text-left">{title}</p>
       <p className="text-3xl font-extrabold text-left" style={{ color: textColor || (isAlert ? '#EF4444' : '#0F2E6B') }}>

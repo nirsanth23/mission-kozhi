@@ -35,6 +35,7 @@ const Prescribe = () => {
   const [morning, setMorning] = useState('0');
   const [afternoon, setAfternoon] = useState('0');
   const [night, setNight] = useState('0');
+  const [notes, setNotes] = useState('');
 
   // Dropdown States for Medicine
   const [showDropdown, setShowDropdown] = useState(false);
@@ -226,6 +227,7 @@ const Prescribe = () => {
         patientName: patient.name,
         doctorName: doctor.fullName,
         visitId,
+        notes: notes.trim() || null,
         items: prescriptions.map((item) => ({
           medicineCode: item.medicineCode,
           medicineName: item.medicineName,
@@ -403,6 +405,16 @@ const Prescribe = () => {
             </table>
           </div>
           
+          <div className="mt-4 pt-4 border-t border-gray-50 shrink-0 flex flex-col gap-2">
+            <label className="text-gray-700 text-[14px] font-bold">Additional Notes</label>
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Add any specific instructions or notes for the pharmacist..."
+              className="w-full bg-[#E3EBF3] rounded-md px-4 py-2.5 text-[14px] outline-none shadow-[inset_0_0_0_0.2px_#1D242E] resize-none h-20"
+            />
+          </div>
+          
           <div className="flex justify-end pt-4 mt-2 border-t border-gray-50 shrink-0">
             <button
               onClick={handleSend}
@@ -421,7 +433,7 @@ const Prescribe = () => {
           <div className="bg-white rounded-[2rem] shadow-2xl flex flex-col items-center justify-center w-[450px] py-12 px-8 transform transition-all animate-in fade-in zoom-in duration-200">
             <h2 className="text-[#00C853] text-[32px] font-extrabold tracking-tight mb-2">Success!</h2>
             <p className="text-gray-500 text-[15px] mb-8 text-center leading-tight">Prescription sent to<br/>the pharmacy successfully</p>
-            <button onClick={() => { setShowSuccessModal(false); setPrescriptions([]); resetForm(); navigate(`/doctor/patients/${id}/consultation`, { state: { ...breadcrumbState, visitId, consultationActivity: { ...breadcrumbState.consultationActivity, prescriptionsHaveItems: true } } }); }} className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white w-[200px] py-3 rounded-xl font-bold text-[15px] transition-colors shadow-sm outline-none">
+            <button onClick={() => { setShowSuccessModal(false); setPrescriptions([]); resetForm(); setNotes(''); navigate(`/doctor/patients/${id}/consultation`, { state: { ...breadcrumbState, visitId, consultationActivity: { ...breadcrumbState.consultationActivity, prescriptionsHaveItems: true } } }); }} className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white w-[200px] py-3 rounded-xl font-bold text-[15px] transition-colors shadow-sm outline-none">
               Done
             </button>
           </div>

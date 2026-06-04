@@ -35,6 +35,7 @@ public class PatientRegistration {
     private String address;
     private String gender;
     private Integer age;
+    private String allergies;
     private String emergencyContact;
     private String emergencyName;
     private String emergencyRelationship;

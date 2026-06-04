@@ -18,6 +18,7 @@ export default function Registration() {
     address: "",
     gender: "",
     age: "",
+    allergies: "",
     emergency: "",
     emergencyName: "",
     emergencyRelationship: "",
@@ -92,6 +93,7 @@ export default function Registration() {
       address: "",
       gender: "",
       age: "",
+      allergies: "",
       emergency: "",
       emergencyName: "",
       emergencyRelationship: "",
@@ -151,6 +153,7 @@ export default function Registration() {
         address: form.address,
         gender: form.gender,
         age: parseInt(form.age, 10),
+        allergies: form.allergies,
         emergencyContact: form.emergency,
         emergencyName: form.emergencyName,
         emergencyRelationship: form.emergencyRelationship
@@ -178,6 +181,7 @@ export default function Registration() {
           address: "",
           gender: "",
           age: "",
+          allergies: "",
           emergency: "",
           emergencyName: "",
           emergencyRelationship: "",
@@ -227,8 +231,8 @@ export default function Registration() {
             <button
               onClick={() => setActiveTab("register")}
               className={`px-5 py-2 text-sm font-bold rounded-lg transition-all ${activeTab === "register"
-                  ? "bg-[#53B4E4] text-white shadow-md cursor-default"
-                  : "text-gray-500 hover:bg-gray-50 cursor-pointer"
+                ? "bg-[#53B4E4] text-white shadow-md cursor-default"
+                : "text-gray-500 hover:bg-gray-50 cursor-pointer"
                 }`}
             >
               New Registration
@@ -236,8 +240,8 @@ export default function Registration() {
             <button
               onClick={() => setActiveTab("list")}
               className={`px-5 py-2 text-sm font-bold rounded-lg transition-all ${activeTab === "list"
-                  ? "bg-[#53B4E4] text-white shadow-md cursor-default"
-                  : "text-gray-500 hover:bg-gray-50 cursor-pointer"
+                ? "bg-[#53B4E4] text-white shadow-md cursor-default"
+                : "text-gray-500 hover:bg-gray-50 cursor-pointer"
                 }`}
             >
               Patient List
@@ -353,6 +357,16 @@ export default function Registration() {
                   value={form.address}
                   onChange={handleChange}
                   className={`${inputBase} ${inputBorder("address")}`}
+                />
+              </Field>
+
+              <Field label="Allergies" error={errors.allergies}>
+                <input
+                  name="allergies"
+                  value={form.allergies}
+                  onChange={handleChange}
+                  placeholder="e.g. Penicillin, Aspirin"
+                  className={`${inputBase} ${inputBorder("allergies")}`}
                 />
               </Field>
 
@@ -497,6 +511,7 @@ export default function Registration() {
                     <DetailRow label="Name" value={existingPatient.name} />
                     <DetailRow label="Email" value={existingPatient.email} />
                     <DetailRow label="Address" value={existingPatient.address} />
+                    <DetailRow label="Allergies" value={existingPatient.allergies} />
                     <DetailRow label="Mobile Number" value={existingPatient.mobileNumber} />
                     <DetailRow label="Gender" value={existingPatient.gender} />
                     <DetailRow label="Age" value={existingPatient.age} />
