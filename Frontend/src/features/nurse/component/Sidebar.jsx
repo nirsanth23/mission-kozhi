@@ -1,34 +1,57 @@
 import React, { useState } from "react";
-import { NavLink, useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation, NavLink } from "react-router-dom";
 import {
   LayoutGrid,
   Calendar,
-  Bed,
-  FileText,
-  Stethoscope,
-  Package,
+  UserPlus,
+  ClipboardCheck,
+  BedDouble,
+  Clock,
+  Layers,
   Settings,
   HelpCircle,
   LogOut,
-  ChevronDown
+  ChevronDown,
+  Scissors,
+  Users,
+  Package
 } from "lucide-react";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import { logout } from "../../auth/services/authService";
 
-const Sidebar = () => {
+/**
+ * Sidebar with 3 variants:
+ *   "full"      — Standard 7-item navigation (default)
+ *   "minimal"   — Only "MAIN OPERATIONS" header, no menu items
+ *   "alternate" — Different sidebar labels for modal overlay pages
+ */
+const Sidebar = ({ variant = "full" }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { profile, loading } = useNurseProfile();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
-  const menuItems = [
-    { icon: LayoutGrid, label: "DASHBOARD", path: "/nurse" },
-    { icon: Calendar, label: "OPERATION THETER SCHEDULE", path: "/nurse/ot-schedule" },
-    { icon: Bed, label: "PATIENTS ADMISSION", path: "/nurse/admissions" },
-    { icon: FileText, label: "PATIENTS DISCHARGE", path: "/nurse/beds", extraPaths: ["/nurse/discharge-management"] },
-    { icon: Stethoscope, label: "PHYSICIANS", path: "/nurse/physicians" },
+  // Full sidebar menu items — matches Figma exactly
+  const fullMenuItems = [
+    { icon: LayoutGrid, label: "Dashboard", path: "/nurse" },
+    { icon: Calendar, label: "Ward Overview", path: "/nurse/ot-schedule" },
+    { icon: UserPlus, label: "Patient Admissions", path: "/nurse/admissions" },
+    { icon: ClipboardCheck, label: "Patient Discharge", path: "/nurse/discharge-management" },
+    { icon: BedDouble, label: "Bed Management", path: "/nurse/beds" },
+    { icon: Clock, label: "Shift Assignments", path: "/nurse/physicians" },
+    { icon: Layers, label: "Ward Management", path: "/nurse/inventory" },
+  ];
+
+  // Alternate sidebar menu items — for Bed Transfer modal background
+  const alternateMenuItems = [
+    { icon: Scissors, label: "OPERATION THEATER SCHEDULE", path: "/nurse/ot-schedule" },
+    { icon: UserPlus, label: "PATIENTS ADMISSION", path: "/nurse/admissions" },
+    { icon: ClipboardCheck, label: "PATIENTS DISCHARGE", path: "/nurse/discharge-management" },
+    { icon: Users, label: "PHYSICIANS", path: "/nurse/physicians" },
     { icon: Package, label: "INVENTORY", path: "/nurse/inventory" },
   ];
+
+  const menuItems = variant === "alternate" ? alternateMenuItems : fullMenuItems;
 
   const handleLogout = () => {
     logout();
@@ -36,39 +59,41 @@ const Sidebar = () => {
   };
 
   return (
-    <aside className="h-full w-64 bg-[#061E8A] flex flex-col pt-8 pb-6 no-print overflow-hidden shadow-2xl font-['Poppins',sans-serif]">
+    <aside className="h-full w-64 bg-gradient-to-b from-[#061E8A] to-[#041B83] flex flex-col pt-8 pb-6 no-print overflow-hidden shadow-2xl font-['Poppins',sans-serif]">
       {/* Menu Section */}
       <nav className="flex-1 overflow-y-auto">
-        <div className="px-6 mb-4">
+        <div className="px-6 mb-4 text-left">
           <span className="text-[10px] font-black uppercase tracking-widest text-white/40">MAIN OPERATIONS</span>
         </div>
-        <ul className="space-y-1">
-          {menuItems.map((item) => {
-            const Icon = item.icon;
-            const isPathActive = location.pathname === item.path || 
-              (item.extraPaths && item.extraPaths.some(p => location.pathname.startsWith(p)));
-            
-            return (
-              <li key={item.label} className="pl-4">
-                <NavLink
-                  to={item.path}
-                  onClick={(e) => {
-                    // Prevent default NavLink behavior for active styling since we compute it manually
-                    e.preventDefault();
-                    navigate(item.path);
-                  }}
-                  className={`flex items-center gap-4 py-3.5 px-6 transition-all duration-300 rounded-l-[12px]
-                    ${isPathActive 
-                      ? "bg-white text-[#061E8A] font-bold shadow-lg" 
-                      : "text-white/80 hover:text-white hover:bg-white/10"}`}
-                >
-                  <Icon size={18} />
-                  <span className="text-[11px] font-bold tracking-wider">{item.label}</span>
-                </NavLink>
-              </li>
-            );
-          })}
-        </ul>
+
+        {/* Only render menu items for "full" and "alternate" variants */}
+        {variant !== "minimal" && (
+          <ul className="space-y-1">
+            {menuItems.map((item) => {
+              const Icon = item.icon;
+              const isPathActive = location.pathname === item.path;
+              
+              return (
+                <li key={item.label} className="pl-4">
+                  <NavLink
+                    to={item.path}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate(item.path);
+                    }}
+                    className={`flex items-center gap-4 py-3.5 px-6 transition-all duration-300 rounded-l-[12px]
+                      ${isPathActive 
+                        ? "bg-white text-[#061E8A] font-bold shadow-lg" 
+                        : "text-white/80 hover:text-white hover:bg-white/10"}`}
+                  >
+                    <Icon size={18} className={isPathActive ? "text-[#061E8A]" : "text-white/80"} />
+                    <span className="text-[11px] font-bold tracking-wider">{item.label}</span>
+                  </NavLink>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </nav>
 
       {/* Bottom Profile Section */}
@@ -81,7 +106,7 @@ const Sidebar = () => {
                 setIsDropdownOpen(false);
                 navigate("/nurse/settings");
               }}
-              className="flex items-center gap-3 w-full px-4 py-2.5 text-xs text-white/80 hover:text-white hover:bg-white/5 rounded-xl transition-all font-semibold"
+              className="flex items-center gap-3 w-full px-4 py-2.5 text-xs text-white/80 hover:text-white hover:bg-white/5 rounded-xl transition-all font-semibold text-left"
             >
               <Settings size={16} />
               <span>Settings</span>
@@ -91,7 +116,7 @@ const Sidebar = () => {
                 setIsDropdownOpen(false);
                 navigate("/nurse/support");
               }}
-              className="flex items-center gap-3 w-full px-4 py-2.5 text-xs text-white/80 hover:text-white hover:bg-white/5 rounded-xl transition-all font-semibold"
+              className="flex items-center gap-3 w-full px-4 py-2.5 text-xs text-white/80 hover:text-white hover:bg-white/5 rounded-xl transition-all font-semibold text-left"
             >
               <HelpCircle size={16} />
               <span>Support</span>
@@ -102,7 +127,7 @@ const Sidebar = () => {
                 setIsDropdownOpen(false);
                 handleLogout();
               }}
-              className="flex items-center gap-3 w-full px-4 py-2.5 text-xs text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-xl transition-all font-bold"
+              className="flex items-center gap-3 w-full px-4 py-2.5 text-xs text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-xl transition-all font-bold text-left"
             >
               <LogOut size={16} />
               <span>Logout</span>
@@ -120,8 +145,8 @@ const Sidebar = () => {
             }`}
         >
           <div className="flex items-center gap-3 min-w-0">
-            {/* Avatar with emerald ring */}
-            <div className="h-9 w-9 rounded-full p-[2px] bg-emerald-400 flex-shrink-0 flex items-center justify-center overflow-hidden">
+            {/* Avatar */}
+            <div className="h-9 w-9 rounded-full flex-shrink-0 flex items-center justify-center overflow-hidden">
               <img
                 src={profile.imageUrl || "https://images.unsplash.com/photo-1594824813573-246434e33963?w=200&h=200&fit=crop"}
                 alt="Profile"
@@ -134,7 +159,7 @@ const Sidebar = () => {
                 {loading || !profile.name ? "Anjali Perera" : profile.name}
               </span>
               <span className="text-[9px] font-semibold text-white/50 uppercase tracking-widest mt-0.5 truncate">
-                Nurse (Ward {loading || !profile.wardNumber ? "3A" : profile.wardNumber})
+                Nurse
               </span>
             </div>
           </div>
@@ -149,6 +174,5 @@ const Sidebar = () => {
     </aside>
   );
 };
-
 
 export default Sidebar;

@@ -53,9 +53,6 @@ const Navbar = () => {
             className="object-contain" 
             style={{ width: "110px", height: "62px" }} 
           />
-          <span className="hidden md:inline-block text-xs font-black uppercase tracking-widest text-blue-900 bg-blue-50 px-2.5 py-1 rounded-md">
-            Nurse Portal
-          </span>
         </div>
 
         {/* Center Search Bar */}
@@ -67,7 +64,7 @@ const Navbar = () => {
             />
             <input
               type="text"
-              placeholder="Search patients, ward status, prescriptions..."
+              placeholder="Search records..."
               className="w-full bg-[#F3F7FA] border-none rounded-full py-2.5 pl-12 pr-4 text-sm focus:ring-2 focus:ring-blue-900/10 transition-all outline-none text-gray-700 font-semibold"
             />
           </div>
@@ -129,24 +126,10 @@ const Navbar = () => {
                 </>
               )}
             </div>
-
-            {/* Message Square (Dummy Counter) */}
-            <button className="relative p-2.5 hover:bg-gray-100 rounded-full transition-colors group">
-              <MessageSquare size={20} className="text-gray-600 group-hover:text-blue-900" />
-              <span className="absolute top-1.5 right-1.5 bg-blue-500 text-white text-[9px] font-black rounded-full w-4 h-4 flex items-center justify-center border-2 border-white">
-                2
-              </span>
-            </button>
           </div>
 
-          <div className="h-[24px] w-[1px] bg-gray-200"></div>
-
-          {/* Profile Quick Details */}
+          {/* Profile Quick Details - Avatar Only */}
           <div className="flex items-center gap-3">
-            <div className="hidden lg:flex flex-col text-right leading-none">
-              <span className="text-xs font-bold text-gray-900">{loading || !profile.name ? "Anjali Perera" : profile.name}</span>
-              <span className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider mt-1">Ward {loading || !profile.wardNumber ? "3A" : profile.wardNumber}</span>
-            </div>
             <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-blue-900/10 shadow-sm bg-gray-50 flex items-center justify-center">
               <img
                 src={profile.imageUrl || "https://images.unsplash.com/photo-1594824813573-246434e33963?w=200&h=200&fit=crop"}

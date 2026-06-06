@@ -1,14 +1,11 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { 
-  AlertCircle, 
-  CheckCircle2, 
-  Clock, 
-  Plus, 
-  X, 
   AlertTriangle,
-  UserCheck,
-  CheckCircle
+  CheckCheck,
+  MoreVertical,
+  ChevronRight,
+  ClipboardList
 } from "lucide-react";
 import axios from "axios";
 import NurseLayout from "../component/layout/NurseLayout";
@@ -26,7 +23,7 @@ export default function NurseDashboard() {
     { id: 1, time: "10:45 AM", title: "Wound Dressing", subtitle: "Room 402 - Richardson, E.", completed: false },
     { id: 2, time: "11:15 AM", title: "IV Bag Change", subtitle: "Room 405 - Hernandez, J.", completed: false },
     { id: 3, time: "12:00 PM", title: "Vitals Check", subtitle: "All Assigned Patients", completed: false },
-    { id: 4, time: "12:30 PM", title: "Discharge Paperwork", subtitle: "Room 410 - Bennett, J.", completed: false }
+    { id: 4, time: "12:30 PM", title: "Discharge Paperwork", subtitle: "Room 410 - Bennett, G.", completed: false }
   ]);
   const [showTaskModal, setShowTaskModal] = useState(false);
   const [newTask, setNewTask] = useState({ time: "", title: "", subtitle: "" });
@@ -43,12 +40,8 @@ export default function NurseDashboard() {
     setLoading(true);
     try {
       const { API_BASE_URL, headers, nurseId } = getApiConfig();
-      
-      // Fetch all beds (Ward Census)
       const bedsResponse = await axios.get(`${API_BASE_URL}/api/nurse/beds`, { headers });
       setBeds(bedsResponse.data);
-
-      // Fetch assigned patients (My Load)
       const patientsResponse = await axios.get(`${API_BASE_URL}/api/nurse/patients?nurseId=${nurseId}`, { headers });
       setPatients(patientsResponse.data);
     } catch (error) {
@@ -64,17 +57,24 @@ export default function NurseDashboard() {
 
   // Compute Census Stats
   const census = useMemo(() => {
-    const total = beds.length || 25; // fallback
-    const occupied = beds.filter(b => (b.status || "").toLowerCase() === "occupied").length || 22; // fallback
+    const total = beds.length || 25;
+    const occupied = beds.filter(b => (b.status || "").toLowerCase() === "occupied").length || 22;
     const pct = Math.round((occupied / total) * 100);
     return { total, occupied, pct };
   }, [beds]);
 
-  // Urgent alerts
+  // Urgent alerts — Figma exact
   const [alerts, setAlerts] = useState([
-    { id: 1, room: "Room 402", patient: "Elena Richardson", type: "Critical Vitals", message: "Abnormal Vitals Detected: Tachycardia (112 BPM), BP 145/92. Immediate review required.", critical: true, minutesAgo: "2 MIN AGO" },
-    { id: 2, room: "Room 415", patient: "Marcus Thorne", type: "STAT Labs", message: "New STAT Lab Results available: Potassium 5.8 mEq/L (Critical High). Notify attending.", critical: false, minutesAgo: "15 MIN AGO" }
+    { id: 1, room: "Room 402", patient: "Elena Richardson", message: "Abnormal Vitals Detected: Tachycardia (112 BPM), BP 145/92. Immediate review required.", critical: true, minutesAgo: "2 MIN AGO", actions: ["Acknowledge", "View Chart"] },
+    { id: 2, room: "Room 402", patient: "Elena Richardson", message: "Abnormal Vitals Detected: Tachycardia (112 BPM), BP 145/92. Immediate review required.", critical: true, minutesAgo: "2 MIN AGO", actions: ["Acknowledge", "View Chart"] },
+    { id: 3, room: "Room 415", patient: "Marcus Thorne", message: "New STAT Lab Results available: Potassium 5.8 mEq/L (Critical High). Notify attending.", critical: false, minutesAgo: "15 MIN AGO", actions: ["Notify Doctor", "View Labs"] }
   ]);
+
+  const defaultPatients = [
+    { patientId: 1, bed: "408-A", patientName: "Grace Higgins", diagnosis: "POST-OP RECOVERY", imageUrl: "https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=100&h=100&fit=crop" },
+    { patientId: 2, bed: "412-B", patientName: "Thomas Wu", diagnosis: "OBSERVATION", imageUrl: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&h=100&fit=crop" },
+    { patientId: 3, bed: "412-B", patientName: "Thomas Wu", diagnosis: "OBSERVATION", imageUrl: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop" }
+  ];
 
   const handleAcknowledgeAlert = (id) => {
     setAlerts(prev => prev.filter(a => a.id !== id));
@@ -100,32 +100,33 @@ export default function NurseDashboard() {
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 px-6 py-4 mt-2">
-        {/* Top Census Cards */}
+      <div className="flex flex-col gap-6 px-2 py-4">
+        {/* ─── Top Row: 3 Stat Cards ─── */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Ward Census Card */}
-          <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex flex-col justify-between h-[150px]">
+          {/* Ward Census */}
+          <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex flex-col justify-between min-h-[150px]">
             <div>
-              <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Ward Census</p>
+              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">WARD CENSUS</p>
               <div className="flex items-baseline gap-2 mt-2">
-                <span className="text-[34px] font-black text-blue-950">{census.occupied}</span>
-                <span className="text-xs text-gray-400 font-bold">/ {census.total} Beds occupied ({census.pct}%)</span>
+                <span className="text-[44px] font-black text-[#041B83] leading-none">{census.occupied}</span>
+                <span className="text-[20px] text-gray-400 font-bold">/ {census.total}</span>
               </div>
+              <p className="text-xs text-gray-400 font-semibold mt-1">Beds occupied ({census.pct}%)</p>
             </div>
             <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden mt-4">
-              <div className="bg-blue-900 h-full rounded-full" style={{ width: `${census.pct}%` }}></div>
+              <div className="bg-[#041B83] h-full rounded-full transition-all duration-500" style={{ width: `${census.pct}%` }} />
             </div>
           </div>
 
-          {/* Medication Rounds Card */}
-          <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex flex-col justify-between h-[150px]">
+          {/* Medication Rounds */}
+          <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex flex-col justify-between min-h-[150px]">
             <div>
               <div className="flex justify-between items-start">
-                <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Medication Rounds</p>
-                <span className="bg-blue-50 text-blue-800 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md">In Progress</span>
+                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">MEDICATION ROUNDS</p>
+                <span className="bg-blue-50 text-[#061E8A] text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded-md">IN PROGRESS</span>
               </div>
               <h3 className="font-bold text-gray-800 mt-2 text-base">Morning Shift A</h3>
-              <p className="text-xs text-gray-400 mt-1">Next scheduled: 11:30 AM</p>
+              <p className="text-xs text-gray-400 mt-1">Next scheduled: <span className="text-[#061E8A] font-bold">11:30 AM</span></p>
             </div>
             <div>
               <div className="flex items-center justify-between text-xs font-semibold text-gray-700 mb-1.5">
@@ -133,69 +134,71 @@ export default function NurseDashboard() {
                 <span className="font-bold">14/18 Patients</span>
               </div>
               <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
-                <div className="bg-blue-900 h-full rounded-full" style={{ width: `${Math.round((14/18)*100)}%` }}></div>
+                <div className="bg-[#061E8A] h-full rounded-full" style={{ width: `${Math.round((14/18)*100)}%` }} />
               </div>
             </div>
           </div>
 
-          {/* My Assignments Card */}
-          <div className="bg-blue-900 text-white rounded-2xl p-6 shadow-sm flex flex-col justify-between h-[150px]">
+          {/* My Assignments — Dark blue gradient card */}
+          <div className="bg-gradient-to-br from-[#061E8A] to-[#041B83] text-white rounded-2xl p-6 shadow-sm flex flex-col justify-between min-h-[150px]">
             <div>
-              <p className="text-xs font-semibold text-white/60 uppercase tracking-wider">My Assignments</p>
-              <div className="text-[44px] font-black leading-none mt-2">06</div>
+              <p className="text-[10px] font-bold text-white/60 uppercase tracking-widest">MY ASSIGNMENTS</p>
+              <div className="text-[56px] font-black leading-none mt-1">06</div>
             </div>
-            <p className="text-xs font-semibold text-white/80">High-acuity patients assigned to your load</p>
+            <p className="text-xs font-semibold text-white/80">High-acuity patients assigned</p>
           </div>
         </div>
 
-        {/* Dashboard Split: Alerts & Tasks */}
+        {/* ─── Middle Section: Alerts + Tasks (8:4) ─── */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Column: Urgent Alerts */}
-          <div className="lg:col-span-8 space-y-5">
+          {/* Left: Urgent Patient Alerts */}
+          <div className="lg:col-span-8 space-y-4">
             <div className="flex justify-between items-center">
-              <h2 className="text-lg font-black text-gray-900 flex items-center gap-2">
-                🚨 Urgent Patient Alerts
-              </h2>
+              <h2 className="text-lg font-black text-gray-900">Urgent Patient Alerts</h2>
               {alerts.length > 0 && (
                 <button 
                   onClick={() => setAlerts([])}
-                  className="text-xs font-bold text-blue-900 hover:underline"
+                  className="text-xs font-bold text-[#061E8A] hover:underline flex items-center gap-1"
                 >
-                  Clear All
+                  Clear All <CheckCheck size={14} />
                 </button>
               )}
             </div>
 
             <div className="space-y-4">
               {alerts.map(a => (
-                <div key={a.id} className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm flex items-start gap-4">
-                  <div className={`p-2.5 rounded-xl ${a.critical ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-600'}`}>
-                    <AlertCircle size={22} />
+                <div key={a.id} className={`bg-white rounded-2xl border border-gray-100 p-5 shadow-sm flex items-start gap-4 border-l-[4px] ${
+                  a.critical ? 'border-l-[#93000A]' : 'border-l-[#D97706]'
+                }`}>
+                  {/* Icon */}
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
+                    a.critical ? 'bg-[#FEE2E2]' : 'bg-[#FEF3C7]'
+                  }`}>
+                    {a.critical 
+                      ? <AlertTriangle size={20} className="text-[#93000A]" />
+                      : <ClipboardList size={20} className="text-[#D97706]" />
+                    }
                   </div>
-                  <div className="flex-1 space-y-3">
+
+                  {/* Content */}
+                  <div className="flex-1 space-y-2.5">
                     <div className="flex justify-between items-center">
-                      <h4 className="font-bold text-gray-900 text-sm">
-                        {a.room} - {a.patient}
-                      </h4>
-                      <span className="text-[10px] text-gray-400 font-bold">{a.minutesAgo}</span>
+                      <h4 className="font-bold text-gray-900 text-sm">{a.room} - {a.patient}</h4>
+                      <span className="text-[10px] text-gray-400 font-bold uppercase">{a.minutesAgo}</span>
                     </div>
-                    <p className="text-xs text-gray-600 leading-relaxed font-semibold">
-                      {a.message}
-                    </p>
-                    <div className="flex gap-3 pt-2">
+                    <p className="text-xs text-gray-500 leading-relaxed">{a.message}</p>
+                    <div className="flex gap-3 pt-1">
                       <button 
                         onClick={() => handleAcknowledgeAlert(a.id)}
-                        className={`px-4 py-1.5 rounded-lg text-xs font-bold shadow-sm transition active:scale-95 ${
-                          a.critical ? 'bg-red-600 text-white hover:bg-red-700' : 'bg-amber-500 text-white hover:bg-amber-600'
-                        }`}
+                        className="px-5 py-2 rounded-lg text-xs font-bold text-white shadow-sm transition active:scale-95 bg-[#93000A] hover:bg-[#7a0008]"
                       >
-                        {a.critical ? 'Acknowledge' : 'Notify Doctor'}
+                        {a.actions[0]}
                       </button>
                       <button 
                         onClick={() => navigate("/nurse/beds")}
-                        className="px-4 py-1.5 rounded-lg text-xs font-bold border border-gray-200 text-gray-700 hover:bg-gray-50 transition"
+                        className="px-5 py-2 rounded-lg text-xs font-bold bg-[#E5E7EB] text-[#374151] hover:bg-gray-300 transition"
                       >
-                        {a.critical ? 'View Chart' : 'View Labs'}
+                        {a.actions[1]}
                       </button>
                     </div>
                   </div>
@@ -210,80 +213,80 @@ export default function NurseDashboard() {
             </div>
           </div>
 
-          {/* Right Column: Tasks Timeline */}
-          <div className="lg:col-span-4 space-y-5">
-            <h2 className="text-lg font-black text-gray-900">📅 Upcoming Tasks</h2>
+          {/* Right: Upcoming Tasks */}
+          <div className="lg:col-span-4 space-y-4">
+            <h2 className="text-lg font-black text-gray-900">Upcoming Tasks</h2>
             
-            <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm space-y-5">
-              <div className="space-y-4">
-                {tasks.map(t => (
-                  <div key={t.id} className="flex gap-3 items-start">
-                    <div className="flex flex-col items-center">
-                      <div className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center transition ${
-                        t.completed ? 'bg-blue-900 border-blue-900 text-white' : 'border-gray-300 bg-white'
-                      }`} onClick={() => toggleTaskCompleted(t.id)}>
-                        {t.completed && <Check size={10} strokeWidth={4} />}
-                      </div>
-                      <div className="w-0.5 h-12 bg-gray-100 my-1"></div>
+            <div className="bg-[#ECEFF4] rounded-2xl p-5 shadow-sm space-y-5">
+              <div className="relative border-l-2 border-gray-300 ml-3 pl-6 space-y-6">
+                {tasks.map((t, idx) => (
+                  <div key={t.id} className="relative">
+                    {/* Timeline dot */}
+                    <div className={`absolute -left-[31px] top-1 w-3 h-3 rounded-full border-2 border-[#ECEFF4] ${
+                      idx === 0 ? 'bg-[#061E8A]' : 'bg-gray-300'
+                    }`} />
+                    
+                    <div className="flex justify-between items-start">
+                      <span className="text-[10px] font-bold text-[#061E8A]">{t.time}</span>
+                      <button className="text-gray-400 hover:text-gray-600">
+                        <MoreVertical size={16} />
+                      </button>
                     </div>
-                    <div className="flex-1">
-                      <div className="flex justify-between items-baseline">
-                        <span className="text-[11px] font-black text-blue-900">{t.time}</span>
-                        {t.title === "Wound Dressing" && !t.completed && (
-                          <button 
-                            onClick={() => toggleTaskCompleted(t.id)}
-                            className="text-[10px] font-black text-blue-800 hover:underline"
-                          >
-                            Mark Complete
-                          </button>
-                        )}
-                      </div>
-                      <p className={`text-xs font-bold mt-0.5 ${t.completed ? 'text-gray-400 line-through' : 'text-gray-900'}`}>{t.title}</p>
-                      <p className="text-[10px] text-gray-400 font-semibold mt-0.5">{t.subtitle}</p>
-                    </div>
+                    
+                    <p className={`text-xs font-bold mt-0.5 ${t.completed ? 'text-gray-400 line-through' : 'text-gray-900'}`}>{t.title}</p>
+                    <p className="text-[10px] text-gray-500 font-medium mt-0.5">{t.subtitle}</p>
+                    
+                    {idx === 0 && !t.completed && (
+                      <button 
+                        onClick={() => toggleTaskCompleted(t.id)}
+                        className="w-full mt-2.5 py-1.5 bg-white border border-gray-200 text-[#061E8A] rounded-lg text-[10px] font-bold shadow-sm hover:bg-gray-50 transition uppercase tracking-wider text-center"
+                      >
+                        MARK COMPLETE
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
 
               <button 
                 onClick={() => setShowTaskModal(true)}
-                className="w-full py-2.5 rounded-xl bg-blue-900 text-white text-xs font-bold shadow-sm hover:bg-blue-800 active:scale-95 transition"
+                className="w-full py-3 rounded-xl bg-[#061E8A] text-white text-xs font-bold shadow-md hover:bg-[#041B83] active:scale-95 transition uppercase tracking-wider"
               >
-                + Add Custom Task
+                + ADD CUSTOM TASK
               </button>
             </div>
           </div>
         </div>
 
-        {/* Patient Census My Load */}
+        {/* ─── Bottom: Patient Census (My Load) ─── */}
         <div className="space-y-4">
-          <h2 className="text-lg font-black text-gray-900">👤 Patient Census (My Load)</h2>
+          <h2 className="text-lg font-black text-gray-900">Patient Census (My Load)</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {loading ? (
               <p className="text-sm text-gray-400 italic col-span-3">Loading assigned patients...</p>
-            ) : patients.length === 0 ? (
-              <p className="text-sm text-gray-400 italic col-span-3">No patients currently assigned to your shift.</p>
-            ) : (
-              patients.map(p => (
-                <div 
-                  key={p.patientId} 
-                  onClick={() => navigate("/nurse/admissions")}
-                  className="bg-white rounded-2xl border border-gray-100 p-4 shadow-sm hover:shadow-md hover:border-blue-100 transition cursor-pointer flex justify-between items-center"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-blue-50 text-blue-800 flex items-center justify-center font-bold text-sm">
-                      {p.patientName?.charAt(0) || "P"}
-                    </div>
-                    <div>
-                      <p className="text-xs text-gray-400 font-bold">Room {p.bed || p.room || "—"}</p>
-                      <p className="font-bold text-gray-900 text-sm mt-0.5">{p.patientName}</p>
-                      <p className="text-[10px] text-gray-500 font-semibold mt-0.5">{p.diagnosis || "Post-Op Recovery"}</p>
-                    </div>
+            ) : (patients.length > 0 ? patients : defaultPatients).map((p, idx) => (
+              <div 
+                key={p.patientId || idx} 
+                onClick={() => navigate("/nurse/admissions")}
+                className="bg-white rounded-2xl border border-gray-100 p-4 shadow-sm hover:shadow-md hover:border-blue-100 transition cursor-pointer flex justify-between items-center"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full overflow-hidden border border-gray-100 bg-gray-50 flex items-center justify-center flex-shrink-0">
+                    <img
+                      src={p.imageUrl || (idx === 0 ? "https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=100&h=100&fit=crop" : idx === 1 ? "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&h=100&fit=crop" : "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop")}
+                      alt={p.patientName}
+                      className="h-full w-full object-cover"
+                    />
                   </div>
-                  <span className="text-gray-400 text-lg">›</span>
+                  <div>
+                    <p className="text-[10px] text-[#061E8A] font-bold">Room {p.bed || p.room || "—"}</p>
+                    <p className="font-bold text-gray-900 text-sm mt-0.5">{p.patientName}</p>
+                    <p className="text-[9px] text-gray-400 font-bold uppercase tracking-wider mt-0.5">{p.diagnosis || "POST-OP RECOVERY"}</p>
+                  </div>
                 </div>
-              ))
-            )}
+                <ChevronRight size={18} className="text-gray-400 ml-2 flex-shrink-0" />
+              </div>
+            ))}
           </div>
         </div>
       </div>
@@ -291,11 +294,11 @@ export default function NurseDashboard() {
       {/* Add Custom Task Modal */}
       {showTaskModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-sm w-full shadow-2xl p-6 space-y-4 animate-in zoom-in-95 duration-200">
+          <div className="bg-white rounded-2xl max-w-sm w-full shadow-2xl p-6 space-y-4">
             <div className="flex justify-between items-center border-b pb-2 mb-2">
               <h3 className="font-bold text-gray-900 text-sm">Add Custom Task</h3>
               <button onClick={() => setShowTaskModal(false)} className="text-gray-400 hover:text-gray-600">
-                <X size={18} />
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             </div>
             <form onSubmit={handleAddCustomTask} className="space-y-4">
@@ -341,7 +344,7 @@ export default function NurseDashboard() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-blue-900 text-white text-xs font-bold shadow-md hover:bg-blue-800"
+                  className="px-4 py-2 rounded-xl bg-[#061E8A] text-white text-xs font-bold shadow-md hover:bg-[#041B83]"
                 >
                   Add Task
                 </button>

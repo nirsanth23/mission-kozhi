@@ -1,365 +1,245 @@
-import React, { useState, useEffect, useMemo } from "react";
-import { ShieldAlert, Plus, Search, FileText, Check, Clock, RefreshCw, AlertTriangle, AlertCircle } from "lucide-react";
+import React, { useState } from "react";
+import {
+  Users, AlertTriangle, LogOut, Printer, ArrowRightLeft,
+  Heart, Eye, MoreVertical, ChevronLeft, ChevronRight
+} from "lucide-react";
 import NurseLayout from "../component/layout/NurseLayout";
-import axios from "axios";
 
 export default function NurseInventory() {
-  const [inventory, setInventory] = useState([]);
-  const [requests, setRequests] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("All");
+  const [activeFilter, setActiveFilter] = useState("All Patients");
+  const [currentPage, setCurrentPage] = useState(1);
 
-  const [showRequestModal, setShowRequestModal] = useState(false);
-  const [requestForm, setRequestForm] = useState({
-    itemName: "",
-    quantity: 10,
-    remarks: ""
-  });
+  const filters = ["All Patients", "My Patients", "Critical Care", "Post-op"];
 
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
-    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    return { API_BASE_URL, headers };
-  };
-
-  const fetchData = async () => {
-    setLoading(true);
-    try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      const [invRes, reqRes] = await Promise.all([
-        axios.get(`${API_BASE_URL}/api/nurse/inventory`, { headers }),
-        axios.get(`${API_BASE_URL}/api/nurse/inventory/supply-requests`, { headers })
-      ]);
-      setInventory(invRes.data);
-      setRequests(reqRes.data);
-    } catch (error) {
-      console.error("Error fetching inventory data:", error);
-    } finally {
-      setLoading(false);
+  // Patient vitals table data
+  const patientRows = [
+    {
+      initials: "JD", color: "bg-[#061E8A]", name: "John Doe", id: "#PT-88219",
+      room: "Room 402-A", hr: 102, hrCritical: true, bp: "145/92", spo2: "94%", spo2Warn: true,
+      status: "Critical", statusColor: "bg-red-100 text-red-700"
+    },
+    {
+      initials: "MS", color: "bg-green-600", name: "Maria Santos", id: "#PT-90122",
+      room: "Room 402-B", hr: 72, hrCritical: false, bp: "118/76", spo2: "98%", spo2Warn: false,
+      status: "Stable", statusColor: "bg-gray-100 text-gray-700"
+    },
+    {
+      initials: "RB", color: "bg-blue-500", name: "Robert Brown", id: "#PT-82231",
+      room: "Room 405", hr: 85, hrCritical: false, bp: "130/85", spo2: "91%", spo2Warn: true,
+      status: "Post-Op Observation", statusColor: "bg-blue-100 text-blue-700"
+    },
+    {
+      initials: "EW", color: "bg-purple-500", name: "Elena White", id: "#PT-77110",
+      room: "Room 410-C", hr: 68, hrCritical: false, bp: "110/70", spo2: "99%", spo2Warn: false,
+      status: "Pending Discharge", statusColor: "bg-green-100 text-green-700"
     }
-  };
+  ];
 
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  const handleCreateRequest = async (e) => {
-    e.preventDefault();
-    if (!requestForm.itemName.trim()) {
-      alert("Please enter the item name.");
-      return;
-    }
-
-    // Since we don't have a POST API in backend yet, we can mock adding it locally or perform POST
-    // Let's perform a local state update so it instantly updates the UI, and log success
-    const newRequest = {
-      id: Math.floor(1000 + Math.random() * 9000),
-      requestId: "REQ-2026-" + Math.floor(100 + Math.random() * 900),
-      requestedBy: "Anjali Perera (Nurse)",
-      itemName: requestForm.itemName,
-      status: "Pending",
-      createdAt: new Date().toISOString()
-    };
-
-    setRequests(prev => [newRequest, ...prev]);
-    setShowRequestModal(false);
-    setRequestForm({ itemName: "", quantity: 10, remarks: "" });
-
-    // Mock notify
-    alert(`Supply request for "${requestForm.itemName}" created successfully!`);
-  };
-
-  const categories = useMemo(() => {
-    const cats = Array.from(new Set(inventory.map(item => item.category).filter(Boolean)));
-    return ["All", ...cats];
-  }, [inventory]);
-
-  const filteredInventory = useMemo(() => {
-    return inventory.filter(item => {
-      const matchesSearch = !searchTerm.trim() || (item.itemName || "").toLowerCase().includes(searchTerm.toLowerCase());
-      const matchesCategory = categoryFilter === "All" || item.category === categoryFilter;
-      return matchesSearch && matchesCategory;
-    });
-  }, [inventory, searchTerm, categoryFilter]);
-
-  const lowStockItems = useMemo(() => {
-    return inventory.filter(item => item.currentStock <= item.reorderLevel);
-  }, [inventory]);
+  // Staff cards
+  const staffCards = [
+    { name: "Dr. Alistair Lance", role: "Chief Medical Officer (On Duty)", image: "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=80&h=80&fit=crop" },
+    { name: "Sarah Jenkins, RN", role: "Shift Lead • Floor 4", image: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=80&h=80&fit=crop" }
+  ];
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 px-6 py-4">
-        {/* Breadcrumb */}
-        <div className="text-xs font-semibold text-blue-600 uppercase tracking-widest">
-          inventory & supplies
-        </div>
-
-        {/* Title Block */}
-        <div className="flex justify-between items-center">
+      <div className="flex flex-col gap-6 px-2 py-4">
+        {/* ─── Header ─── */}
+        <div className="flex justify-between items-start">
           <div>
-            <h1 className="text-3xl font-black text-gray-900">Ward Inventory Status</h1>
-            <p className="text-sm text-gray-500 mt-1">Track clinic consumables, surgical packs, and medical equipment status.</p>
+            <h1 className="text-2xl font-black text-[#061E8A]">Ward Management View</h1>
+            <p className="text-sm text-gray-400 mt-1">Floor 4: Cardiology & Critical Care Unit</p>
           </div>
-          <div className="flex gap-4">
-            <button 
-              onClick={fetchData}
-              className="flex items-center gap-2 border border-gray-300 rounded-xl px-5 py-2.5 bg-white text-gray-700 text-sm font-semibold hover:bg-gray-50 transition"
-            >
-              <RefreshCw size={16} />
-              Refresh
+          <div className="flex gap-3">
+            <button className="flex items-center gap-2 px-5 py-2.5 rounded-xl border-2 border-[#061E8A] text-[#061E8A] text-sm font-bold hover:bg-blue-50 transition">
+              <Printer size={16} /> Print Daily Round Report
             </button>
-            <button 
-              onClick={() => setShowRequestModal(true)}
-              className="flex items-center gap-2 rounded-xl bg-blue-900 px-5 py-2.5 text-white text-sm font-bold shadow-md hover:bg-blue-800 active:scale-95 transition"
-            >
-              <Plus size={16} strokeWidth={2.5} />
-              Request Supply
+            <button className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#061E8A] text-white text-sm font-bold shadow-md hover:bg-[#041B83] active:scale-95 transition">
+              <ArrowRightLeft size={16} /> Manage Patient Transfer
             </button>
           </div>
         </div>
 
-        {/* Search and Filters */}
-        <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex flex-col md:flex-row gap-4 items-center justify-between">
-          <div className="relative w-full md:w-96">
-            <Search className="absolute left-3.5 top-3 text-gray-400" size={18} />
-            <input 
-              type="text"
-              placeholder="Search inventory items..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] pl-10 pr-4 py-2.5 text-sm outline-none font-semibold text-gray-700"
-            />
+        {/* ─── Top Row: 3 Stat Cards ─── */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {/* Total Patient Count */}
+          <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+            <div className="flex justify-between items-start">
+              <div className="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center">
+                <Users size={18} className="text-[#061E8A]" />
+              </div>
+              <span className="text-xs text-gray-400 font-semibold">Occupancy: 88%</span>
+            </div>
+            <div className="flex items-baseline gap-1 mt-3">
+              <span className="text-3xl font-black text-[#041B83]">32</span>
+              <span className="text-xl text-gray-400 font-bold">/ 36</span>
+            </div>
+            <p className="text-xs text-gray-400 font-semibold mt-1">Total Patient Count</p>
           </div>
-          <div className="flex gap-2 w-full md:w-auto">
-            {categories.map(cat => (
+
+          {/* Critical Care Alerts */}
+          <div className="bg-white rounded-2xl border border-red-100 p-5 shadow-sm">
+            <div className="flex justify-between items-start">
+              <div className="w-9 h-9 rounded-xl bg-red-100 flex items-center justify-center">
+                <AlertTriangle size={18} className="text-[#C92A2A]" />
+              </div>
+              <span className="bg-red-500 text-white text-[9px] font-bold px-2 py-0.5 rounded-full uppercase">Urgent</span>
+            </div>
+            <p className="text-3xl font-black text-[#C92A2A] mt-3">05</p>
+            <p className="text-xs text-[#C92A2A] font-semibold mt-1">Critical Care Alerts</p>
+          </div>
+
+          {/* Pending Discharges */}
+          <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+            <div className="flex justify-between items-start">
+              <div className="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center">
+                <LogOut size={18} className="text-[#061E8A]" />
+              </div>
+              <span className="text-xs text-gray-400 font-semibold">Today's Goal: 08</span>
+            </div>
+            <p className="text-3xl font-black text-[#041B83] mt-3">06</p>
+            <p className="text-xs text-gray-400 font-semibold mt-1">Pending Discharges</p>
+          </div>
+        </div>
+
+        {/* ─── Quick Filters ─── */}
+        <div className="flex justify-between items-center">
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-bold text-gray-500">Quick Filters:</span>
+            {filters.map(f => (
               <button
-                key={cat}
-                onClick={() => setCategoryFilter(cat)}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
-                  categoryFilter === cat 
-                    ? "bg-blue-900 text-white shadow-sm" 
-                    : "bg-[#F4F7FC] text-gray-600 hover:bg-gray-100"
-                }`}
+                key={f}
+                onClick={() => setActiveFilter(f)}
+                className={`px-4 py-2 rounded-full text-xs font-bold transition ${
+                  activeFilter === f
+                    ? "bg-[#061E8A] text-white"
+                    : "bg-white border border-gray-200 text-gray-600 hover:bg-gray-50"
+                } ${f === "Critical Care" && activeFilter !== f ? "flex items-center gap-1.5" : ""}`}
               >
-                {cat}
+                {f === "Critical Care" && <span className="w-2 h-2 rounded-full bg-red-500 inline-block" />}
+                {f}
               </button>
             ))}
           </div>
+          <div className="flex items-center gap-2 text-xs text-gray-500 font-semibold">
+            <span>Sort by:</span>
+            <select className="border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-semibold outline-none bg-white">
+              <option>Room Number</option>
+              <option>Patient Name</option>
+              <option>Status</option>
+            </select>
+          </div>
         </div>
 
-        {/* Main Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Inventory Table */}
-          <div className="lg:col-span-8 bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
-            <div className="p-5 border-b border-gray-100">
-              <h2 className="text-base font-bold text-gray-900">Ward Stock List</h2>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm border-collapse">
-                <thead>
-                  <tr className="bg-blue-900/5 text-blue-950 font-bold uppercase text-[11px] tracking-wider border-b border-gray-100">
-                    <th className="py-4 px-5">Item Name</th>
-                    <th className="py-4 px-5">Category</th>
-                    <th className="py-4 px-5 text-center">Stock Level</th>
-                    <th className="py-4 px-5 text-center">Reorder Level</th>
-                    <th className="py-4 px-5">Location</th>
-                    <th className="py-4 px-5 text-center">Status</th>
+        {/* ─── Patient Vitals Table ─── */}
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-gray-100 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+                  <th className="py-3 px-6">Patient / ID</th>
+                  <th className="py-3 px-6">Room</th>
+                  <th className="py-3 px-6">Heart Rate (BPM)</th>
+                  <th className="py-3 px-6">Blood Pressure</th>
+                  <th className="py-3 px-6">SpO2 (%)</th>
+                  <th className="py-3 px-6">Status</th>
+                  <th className="py-3 px-6">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {patientRows.map((p, i) => (
+                  <tr key={i} className="hover:bg-gray-50/50 transition">
+                    <td className="py-4 px-6">
+                      <div className="flex items-center gap-3">
+                        <div className={`w-9 h-9 rounded-full ${p.color} flex items-center justify-center text-white text-xs font-bold`}>
+                          {p.initials}
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold text-gray-900">{p.name}</p>
+                          <p className="text-[10px] text-gray-400">{p.id}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-4 px-6 text-sm text-gray-600">{p.room}</td>
+                    <td className="py-4 px-6">
+                      <div className="flex items-center gap-1.5">
+                        <Heart size={14} className={p.hrCritical ? "text-red-500 fill-red-500" : "text-gray-400"} />
+                        <span className={`text-sm font-bold ${p.hrCritical ? 'text-red-600' : 'text-gray-700'}`}>{p.hr}</span>
+                      </div>
+                    </td>
+                    <td className="py-4 px-6 text-sm text-gray-700">{p.bp}</td>
+                    <td className={`py-4 px-6 text-sm font-bold ${p.spo2Warn ? 'text-orange-500' : 'text-gray-700'}`}>{p.spo2}</td>
+                    <td className="py-4 px-6">
+                      <span className={`text-[10px] font-bold px-3 py-1 rounded-full ${p.statusColor}`}>
+                        {p.status}
+                      </span>
+                    </td>
+                    <td className="py-4 px-6">
+                      <div className="flex items-center gap-2">
+                        <button className="text-gray-400 hover:text-[#061E8A]"><Eye size={16} /></button>
+                        <button className="text-gray-400 hover:text-gray-600"><MoreVertical size={16} /></button>
+                      </div>
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50 text-gray-700 font-semibold">
-                  {loading ? (
-                    <tr>
-                      <td colSpan={6} className="py-12 text-center text-gray-400 italic">
-                        Loading inventory...
-                      </td>
-                    </tr>
-                  ) : filteredInventory.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="py-12 text-center text-gray-400 italic">
-                        No inventory items found.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredInventory.map(item => {
-                      const isLow = item.currentStock <= item.reorderLevel;
-                      const isOut = item.currentStock === 0;
-                      return (
-                        <tr key={item.id} className="hover:bg-gray-50/50">
-                          <td className="py-4 px-5 text-gray-950">{item.itemName}</td>
-                          <td className="py-4 px-5 text-gray-500">{item.category}</td>
-                          <td className="py-4 px-5 text-center">
-                            <span className={isOut ? "text-red-600 font-bold" : isLow ? "text-amber-600 font-bold" : "text-gray-900 font-bold"}>
-                              {item.currentStock} Units
-                            </span>
-                          </td>
-                          <td className="py-4 px-5 text-center text-gray-400">{item.reorderLevel} Units</td>
-                          <td className="py-4 px-5 text-xs text-gray-500">{item.location}</td>
-                          <td className="py-4 px-5 text-center">
-                            <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] uppercase font-black tracking-wider ${
-                              isOut ? "bg-red-50 text-red-600" :
-                              isLow ? "bg-amber-50 text-amber-600" :
-                              "bg-green-50 text-green-700"
-                            }`}>
-                              {isOut ? "Out of Stock" : isLow ? "Low Stock" : "In Stock"}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Pagination */}
+          <div className="flex justify-between items-center px-6 py-3 border-t border-gray-100">
+            <p className="text-xs text-gray-400 font-semibold">Showing 4 of 32 patients</p>
+            <div className="flex items-center gap-1">
+              <button className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center hover:bg-gray-50"><ChevronLeft size={14} className="text-gray-400" /></button>
+              {[1, 2, 3].map(page => (
+                <button
+                  key={page}
+                  onClick={() => setCurrentPage(page)}
+                  className={`w-8 h-8 rounded-lg text-xs font-bold flex items-center justify-center transition ${
+                    currentPage === page ? "bg-[#061E8A] text-white" : "border border-gray-200 text-gray-600 hover:bg-gray-50"
+                  }`}
+                >
+                  {page}
+                </button>
+              ))}
+              <button className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center hover:bg-gray-50"><ChevronRight size={14} className="text-gray-400" /></button>
+            </div>
+          </div>
+        </div>
+
+        {/* ─── Bottom: Staffing + Shift Progress (8:4) ─── */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Ward Staffing & Assignments */}
+          <div className="lg:col-span-8">
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+              <h2 className="text-base font-black text-gray-900 mb-4">Ward Staffing & Assignments</h2>
+              <div className="grid grid-cols-2 gap-4">
+                {staffCards.map((staff, i) => (
+                  <div key={i} className="flex items-center gap-3 bg-[#F8FAFC] rounded-xl p-4 border border-gray-100">
+                    <img src={staff.image} alt={staff.name} className="w-11 h-11 rounded-full object-cover flex-shrink-0" />
+                    <div>
+                      <p className="text-sm font-bold text-[#061E8A]">{staff.name}</p>
+                      <p className="text-[10px] text-gray-400 font-medium">{staff.role}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
 
-          {/* Sidebar Section */}
-          <div className="lg:col-span-4 space-y-6 text-left">
-            {/* Low Stock Alerts */}
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm space-y-4">
-              <h3 className="font-bold text-gray-900 text-sm border-b pb-2 mb-1 flex items-center gap-2">
-                <ShieldAlert className="text-amber-500" size={18} />
-                Critical Low Stock Alerts
-              </h3>
-              <div className="space-y-3">
-                {loading ? (
-                  <p className="text-xs text-gray-400 italic">Checking alerts...</p>
-                ) : lowStockItems.length === 0 ? (
-                  <div className="bg-green-50 border border-green-100 rounded-xl p-3 text-green-800 text-xs flex gap-2">
-                    <Check size={16} className="text-green-600 flex-shrink-0" />
-                    <span>All stock levels are currently satisfactory.</span>
-                  </div>
-                ) : (
-                  lowStockItems.map(item => (
-                    <div key={item.id} className="bg-amber-50 border border-amber-100 rounded-xl p-3 flex justify-between items-center text-xs">
-                      <div>
-                        <p className="font-bold text-amber-950">{item.itemName}</p>
-                        <p className="text-[10px] text-amber-700 font-bold mt-0.5">Location: {item.location}</p>
-                      </div>
-                      <div className="text-right">
-                        <span className="font-black text-amber-900">{item.currentStock} Units left</span>
-                        <p className="text-[9px] text-gray-400 mt-0.5">Reorder: {item.reorderLevel}</p>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-
-            {/* Recent Supply Requests */}
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm space-y-4">
-              <h3 className="font-bold text-gray-900 text-sm border-b pb-2 mb-1 flex items-center gap-2">
-                <FileText className="text-blue-900" size={18} />
-                Recent Supply Requests
-              </h3>
-              <div className="space-y-4 max-h-[300px] overflow-y-auto pr-1">
-                {loading ? (
-                  <p className="text-xs text-gray-400 italic">Loading requests...</p>
-                ) : requests.length === 0 ? (
-                  <p className="text-xs text-gray-400 italic">No recent requests.</p>
-                ) : (
-                  requests.map(req => {
-                    const status = (req.status || "Pending").toLowerCase();
-                    const isApproved = status === "approved" || status === "completed";
-                    const isPending = status === "pending";
-                    return (
-                      <div key={req.id} className="border-b border-gray-50 pb-3 last:border-b-0 last:pb-0 flex justify-between items-start text-xs font-semibold text-gray-700">
-                        <div>
-                          <p className="font-bold text-gray-900">{req.itemName}</p>
-                          <p className="text-[10px] text-gray-400 mt-0.5">{req.requestId || `REQ-${req.id}`} • {req.requestedBy.split(" ")[0]}</p>
-                        </div>
-                        <div className="text-right">
-                          <span className={`inline-flex px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider ${
-                            isApproved ? "bg-green-50 text-green-700" :
-                            isPending ? "bg-amber-50 text-amber-600" :
-                            "bg-red-50 text-red-600"
-                          }`}>
-                            {req.status}
-                          </span>
-                          <p className="text-[9px] text-gray-400 mt-1 font-medium">{new Date(req.createdAt).toLocaleDateString()}</p>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
+          {/* Shift Progress */}
+          <div className="lg:col-span-4">
+            <div className="bg-gradient-to-br from-[#061E8A] to-[#041B83] text-white rounded-2xl p-6 shadow-sm">
+              <h3 className="text-sm font-bold text-white/70">Shift Progress</h3>
+              <p className="text-3xl font-black mt-1">04:22 Remaining</p>
+              <p className="text-xs text-white/60 mt-2">Next handover: 07:00 PM</p>
+              <button className="w-full mt-5 py-3 rounded-xl bg-white text-[#061E8A] text-xs font-bold shadow-md hover:bg-gray-100 active:scale-95 transition">
+                Prepare Handover Notes
+              </button>
             </div>
           </div>
         </div>
       </div>
-
-      {/* Supply Request Modal */}
-      {showRequestModal && (
-        <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
-            {/* Header */}
-            <div className="flex justify-between items-center bg-blue-900 text-white px-6 py-4">
-              <h3 className="font-bold text-lg flex items-center gap-2">
-                📦 Request Supply Replenishment
-              </h3>
-              <button onClick={() => setShowRequestModal(false)} className="text-white hover:text-gray-200 transition">
-                <X size={20} />
-              </button>
-            </div>
-
-            {/* Form */}
-            <form onSubmit={handleCreateRequest} className="p-6 space-y-4 text-left">
-              <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase mb-1.5">Item Name *</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Nitrile Gloves (Medium), IV Cannula 20G..."
-                  value={requestForm.itemName}
-                  onChange={(e) => setRequestForm(p => ({ ...p, itemName: e.target.value }))}
-                  className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase mb-1.5">Quantity Required *</label>
-                <input
-                  type="number"
-                  min={1}
-                  value={requestForm.quantity}
-                  onChange={(e) => setRequestForm(p => ({ ...p, quantity: parseInt(e.target.value) || 10 }))}
-                  className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase mb-1.5">Remarks / Justification</label>
-                <textarea
-                  placeholder="Reason for request, urgency level, etc..."
-                  rows={3}
-                  value={requestForm.remarks}
-                  onChange={(e) => setRequestForm(p => ({ ...p, remarks: e.target.value }))}
-                  className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2 outline-none resize-none text-sm"
-                />
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex gap-4 pt-4 border-t border-gray-100 justify-end">
-                <button 
-                  type="button" 
-                  onClick={() => setShowRequestModal(false)}
-                  className="px-6 py-2.5 rounded-xl border border-gray-300 text-gray-600 font-semibold hover:bg-gray-50 transition"
-                >
-                  Cancel
-                </button>
-                <button 
-                  type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-blue-900 text-white font-bold shadow-md hover:bg-blue-800 active:scale-95 transition"
-                >
-                  Submit Request
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </NurseLayout>
   );
 }

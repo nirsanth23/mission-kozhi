@@ -1,366 +1,251 @@
-import React, { useState, useEffect, useMemo } from "react";
-import { Search, Phone, MessageSquare, Plus, RefreshCw, Mail, MapPin, User, ChevronRight, Send, Smartphone, Clock } from "lucide-react";
+import React, { useState } from "react";
+import {
+  Printer, RefreshCw, ChevronRight, MessageSquare, BarChart3, Send
+} from "lucide-react";
 import NurseLayout from "../component/layout/NurseLayout";
-import axios from "axios";
 
 export default function NursePhysicians() {
-  const [physicians, setPhysicians] = useState([]);
-  const [onCall, setOnCall] = useState([]);
-  const [comms, setComms] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [deptFilter, setDeptFilter] = useState("All");
-
-  const [quickMessage, setQuickMessage] = useState("");
-
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
-    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    return { API_BASE_URL, headers };
-  };
-
-  const fetchData = async () => {
-    setLoading(true);
-    try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      const [physRes, onCallRes, commsRes] = await Promise.all([
-        axios.get(`${API_BASE_URL}/api/nurse/physicians-directory`, { headers }),
-        axios.get(`${API_BASE_URL}/api/nurse/physicians/on-call`, { headers }),
-        axios.get(`${API_BASE_URL}/api/nurse/physicians/communications`, { headers })
-      ]);
-      setPhysicians(physRes.data);
-      setOnCall(onCallRes.data);
-      setComms(commsRes.data);
-    } catch (error) {
-      console.error("Error fetching physicians data:", error);
-    } finally {
-      setLoading(false);
+  // Staff data
+  const staffData = [
+    {
+      initials: "DC", name: "David Chen", id: "ID-8821", role: "Senior RN",
+      rooms: [402, 403], status: "Active", statusColor: "bg-green-100 text-green-700",
+      initialsColor: "bg-[#061E8A]"
+    },
+    {
+      initials: "ER", name: "Elena Rodriguez", id: "ID-9042", role: "Staff Nurse",
+      rooms: [405, 406], status: "Break", statusColor: "bg-blue-100 text-blue-700",
+      initialsColor: "bg-gray-400"
+    },
+    {
+      initials: "JW", name: "James Wilson", id: "ID-7729", role: "Staff Nurse",
+      rooms: [408, 410], status: "Active", statusColor: "bg-green-100 text-green-700",
+      initialsColor: "bg-gray-400"
     }
-  };
+  ];
 
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  const handleSendMessage = (e) => {
-    e.preventDefault();
-    if (!quickMessage.trim()) return;
-
-    const newComm = {
-      doctor: "Dr. Jonathan Kim",
-      time: "Just Now",
-      message: quickMessage
-    };
-
-    setComms(prev => [newComm, ...prev]);
-    setQuickMessage("");
-    alert("Message broadcasted to attending physician successfully!");
-  };
-
-  const departments = useMemo(() => {
-    const depts = Array.from(new Set(physicians.map(p => p.department).filter(Boolean)));
-    return ["All", ...depts];
-  }, [physicians]);
-
-  const filteredPhysicians = useMemo(() => {
-    return physicians.filter(p => {
-      const matchesSearch = !search.trim() || 
-        (p.name || "").toLowerCase().includes(search.toLowerCase()) ||
-        (p.specialty || "").toLowerCase().includes(search.toLowerCase());
-      const matchesDept = deptFilter === "All" || p.department === deptFilter;
-      return matchesSearch && matchesDept;
-    });
-  }, [physicians, search, deptFilter]);
+  const [selectedStaff, setSelectedStaff] = useState(null);
+  const [activeTab, setActiveTab] = useState("room");
+  const [handoffNotes, setHandoffNotes] = useState("");
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 px-6 py-4">
-        {/* Breadcrumb */}
-        <div className="text-xs font-semibold text-blue-600 uppercase tracking-widest">
-          physicians directory
-        </div>
-
-        {/* Title Block */}
-        <div className="flex justify-between items-center">
+      <div className="flex flex-col gap-6 px-2 py-4">
+        {/* ─── Header ─── */}
+        <div className="flex justify-between items-start">
           <div>
-            <h1 className="text-3xl font-black text-gray-900">Physicians Directory</h1>
-            <p className="text-sm text-gray-500 mt-1">Search, consult, and check on-call schedules of clinical specialists.</p>
+            <h1 className="text-2xl font-black text-[#061E8A]">Shift Assignment Module</h1>
+            <p className="text-sm text-gray-400 mt-1">Current: Day Shift (07:00 - 19:00) • May 24, 2024</p>
           </div>
-          <div className="flex gap-4">
-            <button 
-              onClick={fetchData}
-              className="flex items-center gap-2 border border-gray-300 rounded-xl px-5 py-2.5 bg-white text-gray-700 text-sm font-semibold hover:bg-gray-50 transition"
-            >
-              <RefreshCw size={16} />
-              Refresh Directory
+          <div className="flex gap-3">
+            <button className="flex items-center gap-2 px-5 py-2.5 rounded-xl border-2 border-[#061E8A] text-[#061E8A] text-sm font-bold hover:bg-blue-50 transition">
+              <Printer size={16} /> Print Roster
+            </button>
+            <button className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#061E8A] text-white text-sm font-bold shadow-md hover:bg-[#041B83] active:scale-95 transition">
+              <RefreshCw size={16} /> Request Shift Changes
             </button>
           </div>
         </div>
 
-        {/* Filters */}
-        <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex flex-col md:flex-row gap-4 items-center justify-between">
-          <div className="relative w-full md:w-96">
-            <Search className="absolute left-3.5 top-3 text-gray-400" size={18} />
-            <input 
-              type="text"
-              placeholder="Search by physician name or specialty..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] pl-10 pr-4 py-2.5 text-sm outline-none font-semibold text-gray-700"
-            />
-          </div>
-          <div className="flex gap-2 w-full md:w-auto overflow-x-auto pb-1">
-            {departments.map(dept => (
-              <button
-                key={dept}
-                onClick={() => setDeptFilter(dept)}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition flex-shrink-0 ${
-                  deptFilter === dept 
-                    ? "bg-blue-900 text-white shadow-sm" 
-                    : "bg-[#F4F7FC] text-gray-600 hover:bg-gray-100"
-                }`}
-              >
-                {dept}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Two Column Layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          
-          {/* Left Main Pane */}
+        {/* ─── Main Content (8:4) ─── */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* ─── Left Column ─── */}
           <div className="lg:col-span-8 space-y-6">
-            
-            {/* Physicians List */}
-            <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
-              <div className="p-5 border-b border-gray-100">
-                <h2 className="text-base font-bold text-gray-900">Consulting Physicians</h2>
+            {/* Staff & Patient Allocation Table */}
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+              <div className="px-6 py-4 border-b border-gray-100">
+                <h2 className="text-base font-black text-gray-900">Staff & Patient Allocation</h2>
               </div>
-              
-              <div className="overflow-x-auto text-left">
-                <table className="w-full text-left text-sm border-collapse">
+              <div className="overflow-x-auto">
+                <table className="w-full">
                   <thead>
-                    <tr className="bg-blue-900/5 text-blue-950 font-bold uppercase text-[11px] tracking-wider border-b border-gray-100">
-                      <th className="py-4 px-5">Physician Name</th>
-                      <th className="py-4 px-5">Specialty</th>
-                      <th className="py-4 px-5 text-center">Status</th>
-                      <th className="py-4 px-5">Location/Ward</th>
-                      <th className="py-4 px-5">Contact Details</th>
-                      <th className="py-4 px-5 text-center">Actions</th>
+                    <tr className="border-b border-gray-100 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+                      <th className="py-3 px-6">Staff Member</th>
+                      <th className="py-3 px-6">Role</th>
+                      <th className="py-3 px-6">Assigned Rooms</th>
+                      <th className="py-3 px-6">Status</th>
+                      <th className="py-3 px-6">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-50 text-gray-700 font-semibold">
-                    {loading ? (
-                      <tr>
-                        <td colSpan={6} className="py-12 text-center text-gray-400 italic">
-                          Loading directory...
+                  <tbody className="divide-y divide-gray-50">
+                    {staffData.map((staff, i) => (
+                      <tr
+                        key={i}
+                        className={`hover:bg-gray-50/50 cursor-pointer transition ${selectedStaff?.name === staff.name ? 'bg-blue-50/30' : ''}`}
+                        onClick={() => setSelectedStaff(staff)}
+                      >
+                        <td className="py-4 px-6">
+                          <div className="flex items-center gap-3">
+                            <div className={`w-9 h-9 rounded-full ${staff.initialsColor} flex items-center justify-center text-white text-xs font-bold`}>
+                              {staff.initials}
+                            </div>
+                            <div>
+                              <p className="text-sm font-bold text-gray-900">{staff.name}</p>
+                              <p className="text-[10px] text-gray-400">{staff.id}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-4 px-6 text-sm text-gray-600">{staff.role}</td>
+                        <td className="py-4 px-6">
+                          <div className="flex gap-1.5">
+                            {staff.rooms.map(room => (
+                              <span key={room} className="bg-[#061E8A] text-white text-[10px] font-bold px-2.5 py-1 rounded-md">
+                                {room}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="py-4 px-6">
+                          <span className={`text-[10px] font-bold px-3 py-1 rounded-full ${staff.statusColor}`}>
+                            {staff.status}
+                          </span>
+                        </td>
+                        <td className="py-4 px-6">
+                          <ChevronRight size={16} className="text-gray-400" />
                         </td>
                       </tr>
-                    ) : filteredPhysicians.length === 0 ? (
-                      <tr>
-                        <td colSpan={6} className="py-12 text-center text-gray-400 italic">
-                          No physicians found.
-                        </td>
-                      </tr>
-                    ) : (
-                      filteredPhysicians.map((phys, idx) => (
-                        <tr key={idx} className="hover:bg-gray-50/50">
-                          <td className="py-4 px-5">
-                            <div className="flex items-center gap-3">
-                              <div className="w-9 h-9 rounded-full bg-blue-50 text-blue-900 flex items-center justify-center font-bold text-xs">
-                                {phys.name.split(" ").pop()[0]}
-                              </div>
-                              <div>
-                                <p className="font-bold text-gray-950">{phys.name}</p>
-                                <p className="text-[10px] text-gray-400 font-medium">{phys.department}</p>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="py-4 px-5 text-gray-900">{phys.specialty}</td>
-                          <td className="py-4 px-5 text-center">
-                            <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] uppercase font-black tracking-wider ${
-                              phys.status === "Available" ? "bg-green-50 text-green-700" :
-                              phys.status === "Busy" ? "bg-red-50 text-red-600" :
-                              "bg-gray-100 text-gray-500"
-                            }`}>
-                              {phys.status}
-                            </span>
-                          </td>
-                          <td className="py-4 px-5 text-xs text-gray-500 font-medium">
-                            <span className="flex items-center gap-1">
-                              <MapPin size={12} className="text-gray-400" />
-                              {phys.wardRoom}
-                            </span>
-                          </td>
-                          <td className="py-4 px-5 text-xs text-gray-500">
-                            <span className="flex items-center gap-1">
-                              <Smartphone size={12} className="text-gray-400" />
-                              {phys.contact}
-                            </span>
-                          </td>
-                          <td className="py-4 px-5 text-center">
-                            <div className="flex justify-center gap-2">
-                              <a 
-                                href={`tel:${phys.contact}`}
-                                className="p-1.5 hover:bg-blue-50 rounded-lg text-blue-900 transition"
-                                title="Call Physician"
-                              >
-                                <Phone size={14} />
-                              </a>
-                              <button 
-                                onClick={() => {
-                                  setQuickMessage(`Hi ${phys.name}, `);
-                                  document.getElementById("message-box")?.focus();
-                                }}
-                                className="p-1.5 hover:bg-blue-50 rounded-lg text-blue-900 transition"
-                                title="Page Physician"
-                              >
-                                <MessageSquare size={14} />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    )}
+                    ))}
                   </tbody>
                 </table>
               </div>
             </div>
 
-            {/* Department Coverage & Quick Actions */}
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm space-y-5">
-              <h2 className="text-base font-bold text-gray-900 border-b pb-3 text-left">Department Coverage Metrics</h2>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-left">
-                <div className="space-y-4">
-                  <div>
-                    <div className="flex justify-between items-center text-xs font-semibold text-gray-500">
-                      <span>Cardiology Wing</span>
-                      <span className="font-bold text-blue-950">100% Coverage (2 On-Duty)</span>
-                    </div>
-                    <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden mt-1.5">
-                      <div className="bg-green-500 h-full rounded-full" style={{ width: "100%" }}></div>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="flex justify-between items-center text-xs font-semibold text-gray-500">
-                      <span>Pediatrics Care</span>
-                      <span className="font-bold text-blue-950">60% Coverage (1 On-Duty)</span>
-                    </div>
-                    <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden mt-1.5">
-                      <div className="bg-amber-500 h-full rounded-full" style={{ width: "60%" }}></div>
-                    </div>
-                  </div>
+            {/* Shift Handoff Summary */}
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+              <h2 className="text-base font-black text-gray-900 flex items-center gap-2 mb-5">
+                🔄 Shift Handoff Summary
+              </h2>
+
+              <div className="grid grid-cols-2 gap-4 mb-5">
+                <div className="bg-[#F8FAFC] rounded-xl border border-gray-100 p-4">
+                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Shift Overview Summary</p>
+                  <p className="text-xs text-gray-600 leading-relaxed">
+                    All critical medications administered. Bed 402 reported mild hypertension; vitals monitored hourly. Discharge pending for Bed 408 (Mr. Harrison).
+                  </p>
                 </div>
-                <div className="space-y-4">
-                  <div>
-                    <div className="flex justify-between items-center text-xs font-semibold text-gray-500">
-                      <span>Emergency Care Unit</span>
-                      <span className="font-bold text-blue-950">100% Coverage (3 On-Duty)</span>
-                    </div>
-                    <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden mt-1.5">
-                      <div className="bg-green-500 h-full rounded-full" style={{ width: "100%" }}></div>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="flex justify-between items-center text-xs font-semibold text-gray-500">
-                      <span>Internal Medicine</span>
-                      <span className="font-bold text-blue-950">80% Coverage (2 On-Duty)</span>
-                    </div>
-                    <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden mt-1.5">
-                      <div className="bg-green-500 h-full rounded-full" style={{ width: "80%" }}></div>
-                    </div>
-                  </div>
+                <div className="bg-[#F8FAFC] rounded-xl border border-gray-100 p-4">
+                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Ongoing Critical Tasks</p>
+                  <p className="text-xs text-gray-600 leading-relaxed">
+                    IV change for Room 405 at 14:00<br />
+                    Wound dressing update Room 410
+                  </p>
                 </div>
               </div>
-            </div>
 
-          </div>
-
-          {/* Right Sidebar Column */}
-          <div className="lg:col-span-4 space-y-6 text-left">
-            
-            {/* On-Call Doctors */}
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm space-y-4">
-              <h3 className="font-bold text-gray-900 text-sm border-b pb-2 mb-1 flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-red-600 animate-pulse"></span>
-                On-Call Specialists
-              </h3>
-              
-              <div className="space-y-4">
-                {loading ? (
-                  <p className="text-xs text-gray-400 italic">Checking schedules...</p>
-                ) : onCall.map((doc, idx) => (
-                  <div key={idx} className="flex justify-between items-center text-xs font-semibold">
-                    <div>
-                      <p className="font-bold text-gray-950">{doc.name}</p>
-                      <p className="text-[10px] text-gray-400 font-medium mt-0.5">{doc.specialty}</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded-md text-[9px] uppercase font-black bg-red-50 text-red-600 tracking-wider">
-                        {doc.status}
-                      </span>
-                      <a href="tel:0777857485" className="p-1 hover:bg-gray-100 rounded-lg text-gray-500 hover:text-blue-900">
-                        <Phone size={14} />
-                      </a>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Quick Broadcast / Pager Message */}
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm space-y-4">
-              <h3 className="font-bold text-gray-900 text-sm border-b pb-2 mb-1">
-                📢 Attending Broadcast
-              </h3>
-              <form onSubmit={handleSendMessage} className="space-y-3">
-                <textarea 
-                  id="message-box"
-                  placeholder="Type vital update or paging instruction to doctor..."
-                  rows={3}
-                  value={quickMessage}
-                  onChange={(e) => setQuickMessage(e.target.value)}
-                  className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-xs outline-none resize-none font-semibold text-gray-700"
+              <div>
+                <p className="text-xs font-bold text-gray-700 mb-2">Add Handoff Progress Notes</p>
+                <textarea
+                  placeholder="Enter detailed observations or specific handoff instructions for the incoming team..."
+                  value={handoffNotes}
+                  onChange={e => setHandoffNotes(e.target.value)}
+                  rows={4}
+                  className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none resize-none focus:ring-2 focus:ring-blue-100"
                 />
-                <button 
-                  type="submit"
-                  className="w-full py-2 bg-blue-900 hover:bg-blue-800 text-white rounded-xl text-xs font-bold shadow-sm flex items-center justify-center gap-2 active:scale-95 transition"
-                >
-                  <Send size={12} /> Broadcast Page
-                </button>
-              </form>
-            </div>
+              </div>
 
-            {/* Recent Communications Log */}
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm space-y-4">
-              <h3 className="font-bold text-gray-900 text-sm border-b pb-2 mb-1 flex items-center gap-2">
-                <MessageSquare className="text-gray-400" size={16} />
-                Communications Log
-              </h3>
-              
-              <div className="space-y-4 max-h-[250px] overflow-y-auto pr-1">
-                {loading ? (
-                  <p className="text-xs text-gray-400 italic font-semibold">Loading logs...</p>
-                ) : comms.map((comm, idx) => (
-                  <div key={idx} className="bg-gray-50/50 rounded-xl p-3 border border-gray-100 text-xs font-semibold space-y-2">
-                    <div className="flex justify-between items-center">
-                      <span className="font-bold text-blue-950">{comm.doctor}</span>
-                      <span className="text-[9px] text-gray-400 font-medium flex items-center gap-1">
-                        <Clock size={10} />
-                        {comm.time}
-                      </span>
-                    </div>
-                    <p className="text-gray-600 leading-relaxed font-medium">{comm.message}</p>
+              <div className="flex justify-end mt-4">
+                <button className="px-6 py-3 rounded-xl bg-[#93000A] text-white text-sm font-bold shadow-md hover:bg-[#7a0008] active:scale-95 transition">
+                  Save Handoff Report
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* ─── Right Column ─── */}
+          <div className="lg:col-span-4 space-y-6">
+            {/* Selected Staff Member Card */}
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+              {/* Dark blue header */}
+              <div className="bg-[#061E8A] text-white px-5 py-4">
+                <p className="text-[9px] font-bold uppercase tracking-widest text-white/60 mb-2">SELECTED STAFF MEMBER</p>
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-white font-bold text-sm">
+                    {selectedStaff ? selectedStaff.initials : "--"}
                   </div>
-                ))}
+                  <div>
+                    <p className="font-bold text-sm">
+                      {selectedStaff ? selectedStaff.name : "Select a Staff Member"}
+                    </p>
+                    <p className="text-[10px] text-white/60">
+                      ID: {selectedStaff ? selectedStaff.id : "---"}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Tabs */}
+              <div className="flex border-b border-gray-100">
+                <button
+                  onClick={() => setActiveTab("room")}
+                  className={`flex-1 py-3 text-xs font-bold text-center border-b-2 transition ${
+                    activeTab === "room" ? "border-[#061E8A] text-[#061E8A]" : "border-transparent text-gray-400"
+                  }`}
+                >
+                  Assigned Room
+                </button>
+                <button
+                  onClick={() => setActiveTab("progress")}
+                  className={`flex-1 py-3 text-xs font-bold text-center border-b-2 transition ${
+                    activeTab === "progress" ? "border-[#061E8A] text-[#061E8A]" : "border-transparent text-gray-400"
+                  }`}
+                >
+                  Shift Progress
+                </button>
+              </div>
+
+              {/* Tab Content */}
+              <div className="px-5 py-4">
+                {selectedStaff ? (
+                  <div>
+                    <p className="text-xs font-bold text-gray-500 mb-1">Assigned Rooms</p>
+                    <div className="flex gap-2 mb-3">
+                      {selectedStaff.rooms.map(r => (
+                        <span key={r} className="bg-[#061E8A] text-white text-xs font-bold px-3 py-1 rounded-md">{r}</span>
+                      ))}
+                    </div>
+                    <p className="text-xs font-bold text-gray-500 mb-1">Status</p>
+                    <span className={`text-[10px] font-bold px-3 py-1 rounded-full ${selectedStaff.statusColor}`}>
+                      {selectedStaff.status}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="bg-[#F8FAFC] rounded-xl p-4">
+                    <p className="text-xs font-bold text-gray-500 mb-1">Current Activity Status</p>
+                    <p className="text-[11px] text-gray-400 leading-relaxed">
+                      No staff member currently selected for detail view. Tap on a row in the roster to view live tracking.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Action Buttons */}
+              <div className="px-5 pb-5 space-y-2.5">
+                <button className="w-full py-2.5 rounded-xl border-2 border-gray-200 text-gray-700 text-xs font-bold hover:bg-gray-50 transition flex items-center justify-center gap-2">
+                  <MessageSquare size={14} /> Send Direct Message
+                </button>
+                <button className="w-full py-2.5 rounded-xl border-2 border-gray-200 text-gray-700 text-xs font-bold hover:bg-gray-50 transition flex items-center justify-center gap-2">
+                  <BarChart3 size={14} /> View Performance Log
+                </button>
               </div>
             </div>
 
+            {/* Ward Layout Visualizer */}
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+              <h3 className="text-sm font-black text-gray-900 mb-3">Ward Layout Visualizer</h3>
+              <div className="relative rounded-xl overflow-hidden bg-gray-100 h-44">
+                <img
+                  src="https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=400&h=200&fit=crop"
+                  alt="Ward Layout"
+                  className="w-full h-full object-cover opacity-30"
+                />
+                {/* Room pins */}
+                <div className="absolute top-6 right-16 bg-[#061E8A] text-white text-[9px] font-bold px-2 py-1 rounded shadow">402</div>
+                <div className="absolute top-20 right-8 bg-[#061E8A] text-white text-[9px] font-bold px-2 py-1 rounded shadow">405</div>
+                <div className="absolute bottom-6 left-1/2 -translate-x-1/2 bg-gray-700 text-white text-[9px] font-bold px-2 py-1 rounded shadow">NS</div>
+              </div>
+              <p className="text-[10px] text-gray-400 text-center mt-2">Live staff location tracking enabled</p>
+            </div>
           </div>
-
         </div>
       </div>
     </NurseLayout>
