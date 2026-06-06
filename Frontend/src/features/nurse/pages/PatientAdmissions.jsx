@@ -91,13 +91,13 @@ export default function PatientAdmissions() {
     <NurseLayout>
       <div className="flex flex-col gap-6 px-6 py-4">
         {/* Header Breadcrumb */}
-        <div className="text-xs font-semibold text-blue-600 uppercase tracking-widest">
-          patient admission
+        <div className="text-xs font-semibold text-blue-600 uppercase tracking-widest text-left">
+          Registration / Admission List
         </div>
 
         {/* Title Block */}
         <div className="flex justify-between items-center">
-          <div>
+          <div className="text-left">
             <h1 className="text-3xl font-black text-gray-900">Patient Admission</h1>
             <p className="text-sm text-gray-500 mt-1">Manage and track hospital inpatient admissions and movements.</p>
           </div>
@@ -119,7 +119,7 @@ export default function PatientAdmissions() {
         </div>
 
         {/* Filters */}
-        <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm grid grid-cols-1 md:grid-cols-5 gap-4">
+        <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm grid grid-cols-1 md:grid-cols-6 gap-4 text-left">
           <div>
             <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Hospital</label>
             <select 
@@ -172,7 +172,16 @@ export default function PatientAdmissions() {
               ))}
             </select>
           </div>
+          <div className="flex items-end">
+            <button 
+              type="button"
+              className="w-full bg-blue-900 text-white rounded-xl py-2.5 text-xs font-bold shadow-sm hover:bg-blue-800 transition active:scale-95 h-[42px]"
+            >
+              Filter Results
+            </button>
+          </div>
         </div>
+
 
         {/* Table & Data */}
         <div className="bg-white rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.02)] border border-gray-100 overflow-hidden">
@@ -266,71 +275,57 @@ export default function PatientAdmissions() {
         </div>
 
         {/* Bottom Panel Widgets */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Bed Occupancy Card */}
-          <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex flex-col justify-between">
-            <div>
-              <span className="text-xl font-bold text-gray-400">📊</span>
-              <h3 className="font-bold text-gray-900 mt-2 text-lg">Bed Occupancy</h3>
-              <p className="text-xs text-gray-400 mt-1">Real-time capacity tracking across all wings.</p>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 text-left">
+          {/* Total Admissions Today */}
+          <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-900 flex items-center justify-center flex-shrink-0">
+              <Plus size={24} />
             </div>
-            <div className="mt-6">
-              <div className="text-[44px] font-black text-blue-900 leading-none">{bedOccupancy}%</div>
-              <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden mt-3">
-                <div className="bg-blue-900 h-full rounded-full" style={{ width: `${bedOccupancy}%` }}></div>
-              </div>
+            <div>
+              <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Total Admissions Today</p>
+              <p className="text-2xl font-black text-blue-950 mt-0.5">12</p>
+              <p className="text-[10px] text-green-600 font-bold mt-0.5">+2 vs yesterday</p>
             </div>
           </div>
 
-          {/* Pending Clearances Card */}
-          <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex flex-col justify-between">
-            <div>
-              <span className="text-xl font-bold text-gray-400">📋</span>
-              <h3 className="font-bold text-gray-900 mt-2 text-lg">Pending Clearances</h3>
+          {/* Total Discharges Today */}
+          <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-green-50 text-green-700 flex items-center justify-center flex-shrink-0">
+              <Check size={24} />
             </div>
-            <div className="space-y-3 mt-4">
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-gray-500 font-semibold">Billing Clearance</span>
-                <span className="font-bold text-blue-950">{pendingClearances.billing}</span>
-              </div>
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-gray-500 font-semibold">Pharmacy Clearance</span>
-                <span className="font-bold text-blue-950">{pendingClearances.pharmacy}</span>
-              </div>
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-gray-500 font-semibold">Lab Clearance</span>
-                <span className="font-bold text-blue-950">{pendingClearances.lab}</span>
-              </div>
+            <div>
+              <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Total Discharges Today</p>
+              <p className="text-2xl font-black text-blue-950 mt-0.5">8</p>
+              <p className="text-[10px] text-gray-500 font-semibold mt-0.5">5 cleared, 3 pending</p>
             </div>
           </div>
 
-          {/* Admission Trends Card */}
-          <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm">
-            <h3 className="font-bold text-gray-900 text-lg">Admission Trends (Last 7 Days)</h3>
-            <div className="flex justify-between items-end h-[120px] mt-6">
-              {[
-                { day: "MON", value: 30 },
-                { day: "TUE", value: 50 },
-                { day: "WED", value: 40 },
-                { day: "THU", value: 80 },
-                { day: "FRI", value: 65 },
-                { day: "SAT", value: 90 },
-                { day: "SUN", value: 35 }
-              ].map((item, idx) => (
-                <div key={idx} className="flex flex-col items-center gap-2 flex-1">
-                  <div className="w-8 bg-[#F0F4FC] rounded-t-md relative h-20 flex items-end">
-                    <div 
-                      className={`w-full rounded-t-md ${item.day === 'SUN' ? 'bg-blue-900' : 'bg-blue-400/75'}`} 
-                      style={{ height: `${item.value}%` }}
-                    ></div>
-                  </div>
-                  <span className="text-[10px] font-black text-gray-400">{item.day}</span>
-                </div>
-              ))}
+          {/* Emergency Admissions */}
+          <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-red-50 text-red-600 flex items-center justify-center flex-shrink-0">
+              <ShieldAlert size={24} />
             </div>
+            <div>
+              <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Emergency Admissions</p>
+              <p className="text-2xl font-black text-red-650 mt-0.5">5</p>
+              <p className="text-[10px] text-red-600 font-bold mt-0.5">Requires immediate triage</p>
+            </div>
+          </div>
+
+          {/* Bed Occupancy Rate */}
+          <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm flex flex-col justify-between">
+            <div className="flex justify-between items-center">
+              <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Bed Occupancy Rate</p>
+              <span className="text-lg font-black text-blue-900">{bedOccupancy}%</span>
+            </div>
+            <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden mt-3">
+              <div className="bg-blue-900 h-full rounded-full" style={{ width: `${bedOccupancy}%` }}></div>
+            </div>
+            <p className="text-[10px] text-gray-405 mt-2 font-medium">40 of 48 beds occupied</p>
           </div>
         </div>
       </div>
     </NurseLayout>
+
   );
 }
