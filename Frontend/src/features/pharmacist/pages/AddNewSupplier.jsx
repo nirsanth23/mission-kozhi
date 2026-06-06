@@ -36,18 +36,33 @@ export default function AddNewSupplier() {
       setError("Supplier / Company name is required.");
       return;
     }
-    if (!form.email.trim()) {
+
+    const email = form.email.trim();
+    if (!email) {
       setError("Email address is required.");
       return;
     }
-    if (!form.phone.trim()) {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+
+    const phone = form.phone.trim();
+    if (!phone) {
       setError("Phone number is required.");
+      return;
+    }
+    const phoneRegex = /^\+?[0-9\s\-()]+$/;
+    const digitsOnly = phone.replace(/\D/g, "");
+    if (!phoneRegex.test(phone) || digitsOnly.length !== 10) {
+      setError("Contact number must be exactly 10 digits.");
       return;
     }
 
     try {
       setIsSaving(true);
-      
+
       const payload = {
         name: form.name.trim(),
         contactPerson: form.contactPerson.trim(),
@@ -78,22 +93,22 @@ export default function AddNewSupplier() {
             {error}
           </div>
         )}
-        
+
         {/* MAIN FORM AREA (Left 8 Columns) */}
         <div className="col-span-8 space-y-6">
-          
+
           {/* Section 1: Basic Supplier Info */}
           <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
             <div className="flex items-center gap-3 mb-6">
-              <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><Truck size={20}/></div>
+              <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><Truck size={20} /></div>
               <h2 className="text-lg font-extrabold text-[#0F2E6B]">Supplier Registration</h2>
             </div>
 
             <div className="space-y-6">
               <div>
                 <label className={labelCls}>Company / Supplier Name <span className="text-red-500">*</span></label>
-                <input 
-                  placeholder="e.g. Apex Pharmaceuticals Ltd" 
+                <input
+                  placeholder="e.g. Apex Pharmaceuticals Ltd"
                   className={inputCls}
                   value={form.name}
                   onChange={update("name")}
@@ -117,9 +132,9 @@ export default function AddNewSupplier() {
                   <label className={labelCls}>Primary Supply Category</label>
                   <div className="relative">
                     <Tag size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <select 
+                    <select
                       className={`${inputCls} pl-10`}
-                      value={form.category} 
+                      value={form.category}
                       onChange={update("category")}
                     >
                       <option value="Antibiotics">Antibiotics & Antivirals</option>
@@ -138,7 +153,7 @@ export default function AddNewSupplier() {
           {/* Section 2: Contact Info */}
           <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
             <div className="flex items-center gap-3 mb-6">
-              <div className="p-2 bg-orange-50 text-orange-600 rounded-lg"><Mail size={20}/></div>
+              <div className="p-2 bg-orange-50 text-orange-600 rounded-lg"><Mail size={20} /></div>
               <h2 className="text-lg font-extrabold text-[#0F2E6B]">Communication & Address</h2>
             </div>
 
@@ -162,7 +177,7 @@ export default function AddNewSupplier() {
                   <Phone size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
                     type="tel"
-                    placeholder="e.g. +94 11 234 5678"
+                    placeholder="e.g. 0750937666"
                     className={`${inputCls} pl-10`}
                     value={form.phone}
                     onChange={update("phone")}
@@ -189,14 +204,14 @@ export default function AddNewSupplier() {
 
         {/* SIDEBAR (Right 4 Columns) */}
         <div className="col-span-4 space-y-6">
-          
+
           {/* Status & Options */}
           <div className="bg-slate-100/50 p-6 rounded-2xl border border-slate-200">
             <h3 className="font-bold text-slate-800 mb-4 uppercase text-[10px] tracking-wider text-slate-400">Supplier Status</h3>
             <div className="space-y-4">
               <div>
                 <label className={labelCls}>Partnership Status</label>
-                <select 
+                <select
                   className={inputCls}
                   value={form.status}
                   onChange={update("status")}
@@ -205,7 +220,7 @@ export default function AddNewSupplier() {
                   <option value="Inactive">On Hold / Inactive</option>
                 </select>
               </div>
-              
+
               <div>
                 <label className={labelCls}>Internal Procurement Notes</label>
                 <textarea
@@ -236,7 +251,7 @@ export default function AddNewSupplier() {
             >
               <Save size={18} /> {isSaving ? "Registering..." : "Save Supplier Details"}
             </button>
-            <button 
+            <button
               type="button"
               onClick={() => navigate("/inventory")}
               className="w-full bg-white text-slate-500 py-3 rounded-xl font-bold flex items-center justify-center gap-2 border border-slate-200 hover:bg-slate-50 transition-all"

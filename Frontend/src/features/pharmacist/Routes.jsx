@@ -4,7 +4,6 @@ import Dashboard from "./pages/Dashboard.jsx";
 import Prescriptions from "./pages/Prescriptions.jsx";
 import PrescriptionDetails from "./pages/PrescriptionDetails.jsx";
 import Inventory from "./pages/Inventory.jsx";
-import Medicines from "./pages/Medicines.jsx";
 import MedicineDetails from "./pages/MedicineDetails.jsx";
 import AddNewMedicine from "./pages/AddNewMedicine.jsx";
 import EditMedicine from "./pages/EditMedicine.jsx";
@@ -46,7 +45,6 @@ export default function PharmacistRoutes() {
             <Route path="/prescriptions" element={<Prescriptions />} />
             <Route path="/prescription/:pid" element={<PrescriptionDetails />} />
             <Route path="/inventory" element={<Inventory />} />
-            <Route path="/medicines" element={<Medicines />} />
             <Route path="/medicines/:medicineId" element={<MedicineDetails />} />
             <Route path="/medicines/new" element={<AddNewMedicine />} />
             <Route path="/inventory/suppliers" element={<Suppliers />} />

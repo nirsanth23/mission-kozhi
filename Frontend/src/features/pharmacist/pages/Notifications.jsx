@@ -68,9 +68,9 @@ export default function Notifications() {
         </div>
 
         {/* Lowstock StatCard */}
-        <div className="rounded-2xl border border-yellow-200 bg-yellow-50 p-5 shadow-card">
-          <p className="text-sm font-semibold text-yellow-700">Low Stock (&lt;{LOW_STOCK_THRESHOLD})</p>
-          <p className="mt-2 text-3xl font-extrabold text-yellow-800">{lowStockCount}</p>
+        <div className="rounded-2xl border border-orange-200 bg-orange-50 p-5 shadow-card">
+          <p className="text-sm font-semibold text-orange-500">Low Stock (&lt;{LOW_STOCK_THRESHOLD})</p>
+          <p className="mt-2 text-3xl font-extrabold text-orange-500">{lowStockCount}</p>
         </div>
 
         {/* Expired Stock StatCard */}
@@ -109,31 +109,31 @@ export default function Notifications() {
                 const rowClass = isExpired
                   ? "border-red-200 bg-red-50"
                   : isLowStock
-                  ? "border-yellow-200 bg-yellow-50"
+                  ? "border-orange-200 bg-orange-50"
                   : "border-[#bfd1ff] bg-[#e6eeff]";
 
                 const iconClass = isExpired
                   ? "mt-0.5 shrink-0 text-red-600"
                   : isLowStock
-                  ? "mt-0.5 shrink-0 text-yellow-700"
+                  ? "mt-0.5 shrink-0 text-orange-500"
                   : "mt-0.5 shrink-0 text-[#061E8A]";
 
                 const titleClass = isExpired
                   ? "text-red-800"
                   : isLowStock
-                  ? "text-yellow-800"
+                  ? "text-orange-500"
                   : "text-[#0039aa]";
 
                 const messageClass = isExpired
                   ? "text-red-700"
                   : isLowStock
-                  ? "text-yellow-700"
+                  ? "text-orange-500"
                   : "text-[#061E8A]";
 
                 const buttonClass = isExpired
                   ? "bg-white text-red-700 hover:bg-red-100"
                   : isLowStock
-                  ? "bg-white text-yellow-700 hover:bg-yellow-100"
+                  ? "bg-white text-orange-500 hover:bg-orange-100"
                   : "bg-white text-[#061E8A] hover:bg-[#dbe7ff]";
 
                 return (

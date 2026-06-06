@@ -158,16 +158,36 @@ export default function Dashboard() {
   const criticalInventoryItems = useMemo(
     () =>
       [...medicines]
-        .sort((a, b) => (a.activeStock ?? 0) - (b.activeStock ?? 0))
+        .filter((m) => (m.activeStock ?? 0) < SHORTAGE_THRESHOLD || (m.expiredStock ?? 0) > 0)
+        .sort((a, b) => {
+          // Sort so expired or out-of-stock items come first
+          const aExpired = (a.expiredStock ?? 0) > 0;
+          const bExpired = (b.expiredStock ?? 0) > 0;
+          if (aExpired !== bExpired) return bExpired ? 1 : -1;
+
+          const aStock = a.activeStock ?? 0;
+          const bStock = b.activeStock ?? 0;
+          return aStock - bStock;
+        })
         .slice(0, 3)
         .map((medicine) => {
           const stock = medicine.activeStock ?? 0;
-          let statusMode = "ok";
-          if (stock === 0) statusMode = "out";
-          else if (stock < SHORTAGE_THRESHOLD) statusMode = "low";
+          const expired = medicine.expiredStock ?? 0;
+
+          let statusMode = "low";
+          let units = `${stock} UNITS`;
+
+          if (expired > 0) {
+            statusMode = "expired";
+            units = `${expired} EXPIRED`;
+          } else if (stock === 0) {
+            statusMode = "out";
+            units = "OUT OF STOCK";
+          }
+
           return {
             name: medicine.name,
-            units: `${stock} UNITS`,
+            units,
             statusMode,
           };
         }),
@@ -198,8 +218,8 @@ export default function Dashboard() {
   const maxThroughput = Math.max(...throughputBuckets.map((bucket) => bucket.count), 1);
 
   // Colors: show severity colors only when counts > 0, otherwise use default blue styling
-  const criticalFontColor = lowStockCount === 0 ? undefined : '#9F4200';
-  const criticalTrendColor = lowStockCount === 0 ? undefined : '#9F4200';
+  const criticalFontColor = lowStockCount === 0 ? undefined : 'text-orange-500';
+  const criticalTrendColor = lowStockCount === 0 ? undefined : 'text-orange-500';
   const expiredFontColor = expiredStockCount === 0 ? undefined : '#BA1A1A';
   const expiredTrendColor = expiredStockCount === 0 ? undefined : '#BA1A1A';
 
@@ -233,10 +253,10 @@ export default function Dashboard() {
           value={medicinesAvailable}
           trend={`${medicines.length} medicines`}
           fontColor="#0F2E6B"
-          onClick={() => navigate("/medicines")}
+          onClick={() => navigate("/inventory")}
         />
         <InventoryStatCard
-          label="CRITICAL STOCK-OUTS"
+          label="LOW STOCK ALERT"
           value={lowStockCount}
           trend={`${lowStockCount} low stocks`}
           fontColor={criticalFontColor}
@@ -366,7 +386,7 @@ export default function Dashboard() {
           <div className="bg-[#0F2E6B] p-6 rounded-2xl text-white shadow-lg shadow-blue-900/10">
             <h3 className="text-xs font-bold uppercase tracking-wider mb-4">Pharmacy Actions</h3>
             <div className="grid grid-cols-2 gap-2 text-[9px] font-black tracking-wider uppercase">
-              <button onClick={() => navigate("/medicines")} className="bg-white/10 hover:bg-white/20 p-3.5 rounded-xl flex flex-col items-center gap-2 transition-all">SCAN MED</button>
+              <button onClick={() => navigate("/inventory")} className="bg-white/10 hover:bg-white/20 p-3.5 rounded-xl flex flex-col items-center gap-2 transition-all">SCAN MED</button>
               <button onClick={() => navigate("/inventory")} className="bg-white/10 hover:bg-white/20 p-3.5 rounded-xl flex flex-col items-center gap-2 transition-all">ADJUST STOCK</button>
               <button className="bg-white/10 hover:bg-white/20 p-3.5 rounded-xl flex flex-col items-center gap-2 transition-all">PRINT LABELS</button>
               <button className="bg-white/10 hover:bg-white/20 p-3.5 rounded-xl flex flex-col items-center gap-2 transition-all">CLINICAL REVIEW</button>
@@ -409,19 +429,27 @@ export default function Dashboard() {
 
 // Normalized StatCard profile layout subcomponent
 function InventoryStatCard({ label, value, trend, isBlueBorder, fontColor, trendColor, onClick }) {
+  const isFontClass = fontColor && fontColor.startsWith('text-');
+  const isTrendClass = trendColor && trendColor.startsWith('text-');
+
   return (
     <button
       onClick={onClick}
-      className={`bg-white p-6 rounded-2xl shadow-sm border border-slate-100 border-l-4 text-left transition-all hover:shadow-md flex flex-col justify-between min-h-[135px] ${isBlueBorder ? 'border-l-blue-900' : 'border-l-transparent'
-        }`}
+      className={`bg-white p-6 rounded-2xl shadow-sm border border-slate-100 border-l-4 text-left transition-all hover:shadow-md flex flex-col justify-between min-h-[135px] ${isBlueBorder ? 'border-l-blue-900' : 'border-l-transparent'}`}
     >
       <p className="text-[9px] font-black text-slate-400 uppercase tracking-wider mb-1">{label}</p>
       <div className="flex items-baseline justify-between gap-2 w-full mt-auto">
-        <span className="text-3xl font-black leading-none" style={{ color: fontColor || '#0F2E6B' }}>
+        <span
+          className={`text-3xl font-black leading-none ${isFontClass ? fontColor : ''}`}
+          style={fontColor && !isFontClass ? { color: fontColor } : (!fontColor ? { color: '#0F2E6B' } : undefined)}
+        >
           {value}
         </span>
       </div>
-      <p className="text-[10px] mt-2 font-bold leading-none" style={{ color: trendColor || '#64748B' }}>
+      <p
+        className={`text-[10px] mt-2 font-bold leading-none ${isTrendClass ? trendColor : ''}`}
+        style={trendColor && !isTrendClass ? { color: trendColor } : (!trendColor ? { color: '#64748B' } : undefined)}
+      >
         {trend}
       </p>
     </button>
@@ -431,7 +459,8 @@ function InventoryStatCard({ label, value, trend, isBlueBorder, fontColor, trend
 function InventoryItemCard({ name, units, statusMode }) {
   const styleMap = {
     out: { bg: "bg-red-50 text-red-600 border-red-100", labelBg: "bg-red-100 text-red-700" },
-    low: { bg: "bg-orange-50 text-orange-600 border-orange-100", labelBg: "bg-orange-100 text-orange-700" },
+    expired: { bg: "bg-red-50 text-red-600 border-red-100", labelBg: "bg-red-100 text-red-700" },
+    low: { bg: "bg-orange-50 text-orange-500 border-orange-100", labelBg: "bg-orange-100 text-orange-500" },
     ok: { bg: "bg-blue-50 text-blue-600 border-blue-100", labelBg: "bg-slate-100 text-slate-500" }
   };
   const currentStyle = styleMap[statusMode] || styleMap.ok;
