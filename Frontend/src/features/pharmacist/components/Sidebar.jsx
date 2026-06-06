@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
     LayoutGrid,
@@ -8,28 +8,32 @@ import {
     Settings,
     Truck,
     ChevronDown,
+    FolderHeart,
+    Calendar,
+    AlertTriangle,
 } from "lucide-react";
 
 export default function Sidebar() {
     const { pathname } = useLocation();
 
     const inventoryChildTabs = [
-        { label: "Medicine Groups", to: "/medicine-groups" },
-        { label: "Expired Medicines", to: "/expired-medicines" },
-        { label: "Low Stock Medicines", to: "/low-stocks" },
+        { label: "Medicine Groups", to: "/medicine-groups", icon: FolderHeart },
+        { label: "Expired Medicines", to: "/expired-medicines", icon: Calendar },
+        { label: "Low Stock Medicines", to: "/low-stocks", icon: AlertTriangle },
     ];
 
     const isInventorySectionActive = ["/inventory", ...inventoryChildTabs.map((tab) => tab.to)]
         .some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
-    // Control animation toggle state. Automatically keep open if an inner child route is active.
     const [isInventoryOpen, setIsInventoryOpen] = useState(isInventorySectionActive);
+    const [prevPathname, setPrevPathname] = useState(pathname);
 
-    useEffect(() => {
+    if (pathname !== prevPathname) {
+        setPrevPathname(pathname);
         if (isInventorySectionActive) {
             setIsInventoryOpen(true);
         }
-    }, [pathname, isInventorySectionActive]);
+    }
 
     return (
         <aside className="fixed left-0 top-0 h-screen w-[240px] bg-[#0F2E6B] text-white shadow-xl flex flex-col justify-between z-50">
@@ -53,7 +57,7 @@ export default function Sidebar() {
                             to="/inventory"
                             forceActive={isInventorySectionActive}
                             end
-                            onClick={(e) => {
+                            onClick={() => {
                                 // If clicking the main tab, toggle sub-menu smoothly
                                 setIsInventoryOpen(!isInventoryOpen);
                             }}
@@ -77,7 +81,7 @@ export default function Sidebar() {
                         >
                             <div className="ml-5 my-1 border-l-2 border-white/10 pl-4 space-y-1 py-1">
                                 {inventoryChildTabs.map((tab) => (
-                                    <InventoryChildItem key={tab.to} label={tab.label} to={tab.to} />
+                                    <InventoryChildItem key={tab.to} label={tab.label} to={tab.to} icon={tab.icon} />
                                 ))}
                             </div>
                         </div>
@@ -123,6 +127,7 @@ export default function Sidebar() {
 }
 
 function SidebarItem({ label, icon: Icon, to, forceActive = false, rightAdornment = null, end = false, onClick }) {
+    if (!Icon) return null;
     return (
         <NavLink
             to={to}
@@ -153,20 +158,21 @@ function SidebarItem({ label, icon: Icon, to, forceActive = false, rightAdornmen
     );
 }
 
-function InventoryChildItem({ label, to }) {
+function InventoryChildItem({ label, to, icon: Icon }) {
     return (
         <NavLink
             to={to}
             className={({ isActive }) =>
                 [
-                    "flex items-center rounded-lg px-3 py-2 text-[11px] font-bold tracking-wide transition-all duration-200 text-left",
+                    "flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] font-bold tracking-wide transition-all duration-200 text-left",
                     isActive
                         ? "bg-white/10 text-white shadow-sm font-extrabold"
                         : "text-white/60 hover:bg-white/5 hover:text-white",
                 ].join(" ")
             }
         >
-            {label}
+            {Icon && <Icon size={13} className="shrink-0 opacity-80" />}
+            <span>{label}</span>
         </NavLink>
     );
 }

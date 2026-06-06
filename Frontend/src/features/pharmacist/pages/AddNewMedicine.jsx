@@ -5,7 +5,7 @@ import { useMedicines } from "../context/MedicineContext.jsx";
 import { parseValidatedPrice, isValidPriceInput } from "../utils/medicinePriceValidation.js";
 import { parseValidatedStock, isValidStockInput } from "../utils/medicineStockValidation.js";
 
-const generateCode = (prefix) => {
+const _generateCode = (prefix) => {
   const now = new Date();
   const stamp = [
     now.getFullYear(),
@@ -44,12 +44,32 @@ export default function AddNewMedicine() {
     }
   });
 
+  useEffect(() => {
+    const draft = sessionStorage.getItem("addNewMedicineFormDraft");
+    if (draft) {
+      try {
+        const parsed = JSON.parse(draft);
+        if (parsed) {
+          setForm(parsed);
+        }
+      } catch (e) {
+        console.error("Error restoring medicine form draft:", e);
+      }
+      sessionStorage.removeItem("addNewMedicineFormDraft");
+    }
+  }, []);
+
+  const handleAddNewSupplier = () => {
+    sessionStorage.setItem("addNewMedicineFormDraft", JSON.stringify(form));
+    navigate("/inventory/suppliers/new");
+  };
+
   const update = (key) => (e) => {
     setError("");
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
 
-    if (key === "price" && !isValidPriceInput(value)) {
-      setError("Price must be a positive number with up to 2 decimals.");
+    if ((key === "price" || key === "contractPrice") && !isValidPriceInput(value)) {
+      setError(`${key === "price" ? "Price" : "Contract price"} must be a positive number with up to 2 decimals.`);
       return;
     }
 
@@ -103,10 +123,7 @@ export default function AddNewMedicine() {
       return;
     }
 
-    if (!form.group.trim()) {
-      setError("Category is required.");
-      return;
-    }
+
 
     const stockResult = parseValidatedStock(form.stock, {
       fieldLabel: "Stock",
@@ -123,6 +140,26 @@ export default function AddNewMedicine() {
       return;
     }
 
+    const contractPriceResult = parseValidatedPrice(form.contractPrice);
+    if (!contractPriceResult.valid) {
+      setError(contractPriceResult.message.replace("Price", "Contract price"));
+      return;
+    }
+
+    if (!form.expiryDate) {
+      setError("Expiry date is required.");
+      return;
+    }
+
+    if (form.manufactureDate && form.expiryDate) {
+      const mfg = new Date(form.manufactureDate);
+      const exp = new Date(form.expiryDate);
+      if (exp <= mfg) {
+        setError("Expiry date must be after manufacture date.");
+        return;
+      }
+    }
+
     const payload = {
       name: form.name.trim(),
       group: form.group,
@@ -130,13 +167,16 @@ export default function AddNewMedicine() {
       stock: stockResult.value,
       expiryDate: form.expiryDate,
       manufacturingDate: form.manufactureDate,
-      contractPrice: form.contractPrice,
+      contractPrice: contractPriceResult.value,
       lastUpdated: new Date().toISOString(),
       howToUse: form.specialInstructions?.trim() || "",
       sideEffects: "",
       manufacturer: form.supplier || "",
       dosageForm: form.dosageForm?.trim() || "",
       strength: "",
+      refrigerated: form.storage?.refrigerated || false,
+      controlled: form.storage?.controlled || false,
+      flammable: form.storage?.flammable || false,
     };
 
     try {
@@ -172,7 +212,7 @@ export default function AddNewMedicine() {
 
             <div className="space-y-6">
               <div>
-                <label className={labelCls}>Medicine Full Name</label>
+                <label className={labelCls}>Medicine Full Name <span className="text-red-500">*</span></label>
                 <input 
                   placeholder="e.g. Amoxicillin Clavulanate 500mg/125mg" 
                   className={inputCls}
@@ -206,7 +246,7 @@ export default function AddNewMedicine() {
 
             <div className="grid grid-cols-3 gap-6">
               <div>
-                <label className={labelCls}>Stock Level (Units)</label>
+                <label className={labelCls}>Stock Level (Units) <span className="text-red-500">*</span></label>
                 <input
                   type="number"
                   placeholder="0"
@@ -216,7 +256,7 @@ export default function AddNewMedicine() {
                 />
               </div>
               <div>
-                <label className={labelCls}>Unit Price (LKR)</label>
+                <label className={labelCls}>Unit Price (LKR) <span className="text-red-500">*</span></label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">
                     LKR
@@ -241,7 +281,7 @@ export default function AddNewMedicine() {
               </div>
             </div>
             <div className="mt-6">
-              <label className={labelCls}>Expiry Date</label>
+              <label className={labelCls}>Expiry Date <span className="text-red-500">*</span></label>
               <input type="date" className={inputCls} value={form.expiryDate} onChange={update("expiryDate")} />
             </div>
           </div>
@@ -315,7 +355,7 @@ export default function AddNewMedicine() {
                 <input className={`${inputCls} bg-slate-100 text-slate-700 font-semibold`} value={form.vendorBatchId || nextVendorBatchId} readOnly />
               </div>
               <div>
-                <label className={labelCls}>Contract Price (LKR)</label>
+                <label className={labelCls}>Contract Price (LKR) <span className="text-red-500">*</span></label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">
                     LKR
@@ -333,7 +373,7 @@ export default function AddNewMedicine() {
               </div>
               <button 
                 type="button" 
-                onClick={() => navigate("/inventory/suppliers/new")}
+                onClick={handleAddNewSupplier}
                 className="w-full py-2 border-2 border-dashed border-slate-300 rounded-lg text-slate-500 text-xs font-bold hover:bg-slate-50 transition-all flex items-center justify-center gap-2"
               >
                 <Plus size={14} /> ADD NEW SUPPLIER
@@ -360,7 +400,10 @@ export default function AddNewMedicine() {
             </button>
             <button 
               type="button"
-              onClick={() => navigate("/inventory")}
+              onClick={() => {
+                sessionStorage.removeItem("addNewMedicineFormDraft");
+                navigate("/inventory");
+              }}
               className="w-full bg-white text-slate-500 py-3 rounded-xl font-bold flex items-center justify-center gap-2 border border-slate-200 hover:bg-slate-50 transition-all"
             >
               <X size={18} /> Discard

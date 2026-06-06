@@ -138,7 +138,7 @@ export function buildPharmacistNotifications(medicines = [], options = {}) {
         title: "Low Stock Alert",
         message: `${medicineName} has only ${activeStock} active units left.`,
         medicineId,
-        route: medicineId ? `/medicines/${medicineId}` : "/medicines",
+        route: medicineId ? `/medicines/${medicineId}` : "/inventory",
       });
     }
 

@@ -21,6 +21,9 @@ public class MedicineDto {
     private BigDecimal contractPrice;
     private String manufacturingDate;
     private LocalDateTime lastUpdated;
+    private Boolean refrigerated = false;
+    private Boolean controlled = false;
+    private Boolean flammable = false;
     private String howToUse;
     private String sideEffects;
     private Integer stock;

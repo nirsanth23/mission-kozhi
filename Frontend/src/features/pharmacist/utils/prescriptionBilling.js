@@ -13,7 +13,7 @@ function parseNumber(value) {
   return Number.isFinite(num) ? num : 0;
 }
 
-function parseQuantity(value) {
+export function parseQuantity(value) {
   if (typeof value === "number") return Number.isFinite(value) ? value : 0;
   if (typeof value !== "string") return 0;
 

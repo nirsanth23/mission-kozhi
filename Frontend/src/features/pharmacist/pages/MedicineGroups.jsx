@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { 
   Search, 
   Filter, 
@@ -21,7 +21,6 @@ import PharmacistButton from "../components/PharmacistButton.jsx";
 export default function MedicineGroups() {
   const { groups, deleteGroup } = useMedicineGroups();
   const { medicines } = useMedicines();
-  const navigate = useNavigate();
 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [query, setQuery] = useState("");
@@ -88,6 +87,7 @@ export default function MedicineGroups() {
       {/* FILTER & TOOLBAR CARD MODULE */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-2 text-xs font-bold text-[#0F2E6B] bg-blue-50/50 border border-blue-100 px-3 py-1.5 rounded-lg">
+          <FolderHeart size={14} className="text-[#0F2E6B]" />
           <span>Active Sub-categories:</span>
           <span className="bg-[#0F2E6B] text-white rounded px-1.5 py-0.5 font-black">{String(totalCount).padStart(2, "0")}</span>
         </div>

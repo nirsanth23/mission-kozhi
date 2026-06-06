@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.hms.Backend.pharmacist.service.MedicineService;
@@ -67,5 +68,12 @@ public class MedicineController {
     @DeleteMapping("/{id}")
     public void deleteMedicine(@PathVariable Long id) {
         medicineService.deleteMedicine(id);
+    }
+
+    @GetMapping("/{id}/usage")
+    public List<Map<String, Object>> getUsage(
+            @PathVariable Long id,
+            @RequestParam(value = "timeframe", defaultValue = "DAILY") String timeframe) {
+        return medicineService.getMedicineUsage(id, timeframe);
     }
 }

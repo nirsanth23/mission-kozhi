@@ -41,7 +41,7 @@ export default function ExpiredMedicines() {
 
     return (
         <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
-            
+
             {/* HEADER SECTION */}
             <div className="flex justify-between items-start mb-8">
                 <div>
@@ -78,11 +78,11 @@ export default function ExpiredMedicines() {
                     <div className="relative flex-1 group">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-[#0F2E6B] transition-colors" size={16} />
                         <input
-                          type="text"
-                          value={query}
-                          onChange={(e) => { setQuery(e.target.value); setCurrentPage(1); }}
-                          placeholder="Search quarantine by name, ID or group..."
-                          className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-[#0F2E6B]/10 focus:border-[#0F2E6B] transition-all"
+                            type="text"
+                            value={query}
+                            onChange={(e) => { setQuery(e.target.value); setCurrentPage(1); }}
+                            placeholder="Search quarantine by name, ID or group..."
+                            className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-[#0F2E6B]/10 focus:border-[#0F2E6B] transition-all"
                         />
                     </div>
                     <button className="flex items-center gap-1.5 border border-slate-200 px-3 py-2 rounded-lg text-xs font-bold text-slate-600 bg-white shadow-sm hover:bg-slate-50">
@@ -97,8 +97,8 @@ export default function ExpiredMedicines() {
                     <thead className="bg-slate-50/50 text-slate-400 font-bold tracking-wider border-b border-slate-100 uppercase text-[10px]">
                         <tr>
                             <th className="px-8 py-4 w-4/12">Medicine Name</th>
-                            <th className="px-4 py-4 w-1/12">ID Reference</th>
-                            <th className="px-4 py-4 w-2/12">Therapeutic Group</th>
+                            <th className="px-4 py-4 w-1/12">ID</th>
+                            <th className="px-4 py-4 w-2/12">Group</th>
                             <th className="px-4 py-4 w-1.5/12">Expired Qty</th>
                             <th className="px-4 py-4 w-1.5/12">Active Qty</th>
                             <th className="px-4 py-4 text-center w-1.5/12">Quarantine Batches</th>
@@ -129,14 +129,13 @@ export default function ExpiredMedicines() {
                                         <td className="px-4 py-4 text-slate-500 font-medium">{m.group || "—"}</td>
                                         <td className="px-4 py-4">
                                             <span className="bg-red-50 text-red-600 border border-red-100 text-[11px] font-black px-2.5 py-0.5 rounded">
-                                                {m.expiredStock ?? 0} 
+                                                {m.expiredStock ?? 0}
                                             </span>
                                         </td>
                                         <td className="px-4 py-4">
-                                            <span className={`text-[11px] font-black px-2.5 py-0.5 rounded ${
-                                                m.activeStock > 0 ? 'bg-green-50 text-green-700 border border-green-100' : 'bg-slate-100 text-slate-400'
-                                            }`}>
-                                                {m.activeStock ?? 0} 
+                                            <span className={`text-[11px] font-black px-2.5 py-0.5 rounded ${m.activeStock > 0 ? 'bg-green-50 text-green-700 border border-green-100' : 'bg-slate-100 text-slate-400'
+                                                }`}>
+                                                {m.activeStock ?? 0}
                                             </span>
                                         </td>
                                         <td className="px-4 py-4 text-center">
@@ -159,7 +158,7 @@ export default function ExpiredMedicines() {
                                             </Link>
                                         </td>
                                     </tr>
-                                    
+
                                     {/* EXPANDED OUTDATED QUARANTINE BATCH BREAKDOWNS */}
                                     {expand === m.id && (
                                         <tr>
@@ -197,7 +196,7 @@ export default function ExpiredMedicines() {
                         <span className="text-[11px] font-bold text-slate-400 uppercase">
                             Showing {((currentPage - 1) * rowsPerPage) + 1} to {Math.min(currentPage * rowsPerPage, rows.length)} of {rows.length} items
                         </span>
-                        
+
                         <div className="flex items-center gap-6">
                             <div className="flex items-center gap-1">
                                 <button
@@ -211,11 +210,10 @@ export default function ExpiredMedicines() {
                                     <button
                                         key={page}
                                         onClick={() => setCurrentPage(page)}
-                                        className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${
-                                            currentPage === page 
-                                                ? "bg-[#0F2E6B] text-white" 
+                                        className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${currentPage === page
+                                                ? "bg-[#0F2E6B] text-white"
                                                 : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"
-                                        }`}
+                                            }`}
                                     >
                                         {page}
                                     </button>

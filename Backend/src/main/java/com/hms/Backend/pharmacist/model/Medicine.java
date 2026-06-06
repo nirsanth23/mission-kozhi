@@ -50,6 +50,10 @@ public class Medicine {
 
     private LocalDateTime lastUpdated;
 
+    private Boolean refrigerated = false;
+    private Boolean controlled = false;
+    private Boolean flammable = false;
+
     @Column(columnDefinition = "TEXT")
     private String howToUse;
 

@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
-import PharmacistButton from "../components/PharmacistButton.jsx";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import { formatBillAmount } from "../utils/prescriptionBilling.js";
 import { formatDispensedDateTime, parseDispensedDate } from "../utils/dateUtils.js";
 import usePagination from "../hooks/usePagination.js";
 import PaginationControls from "../components/PaginationControls.jsx";
+import { Eye } from "lucide-react";
 
 export default function Transactions() {
   const { patientHistory } = usePrescription();
@@ -98,111 +98,163 @@ export default function Transactions() {
   }, [patientHistory, selectedDate, selectedMedicine, selectedPatientId, selectedDoctorId]);
 
   // Pagination: Split the table into pages so the transaction list stays readable.
-  const { currentPage, setCurrentPage, itemsPerPage, totalPages, paginatedItems: paginatedTransactions } = usePagination(transactions, 1, 15);
+  const { currentPage, setCurrentPage, totalPages, paginatedItems: paginatedTransactions } = usePagination(transactions, 1, 15);
 
   return (
-    <div className="p-8 bg-[#E6E8EB80] min-h-screen">
-      <h1 className="text-3xl font-extrabold text-slate-900">
-        <Link to="/report-details" className="text-slate-400 hover:opacity-80">Report Details</Link>
-        <span className="text-slate-400"> &nbsp;›&nbsp; </span>
-        Transactions
-      </h1>
-
-      {/* Filter controls: Help the pharmacist narrow the transaction table by date, medicine, patient, or doctor. */}
-      <div className="grid grid-cols-4 gap-6 mt-8">
-        <div>
-          <label className="text-sm font-medium text-slate-700">Date</label>
-          <input
-            type="date"
-            value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
-            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-[#0F2E6B]/20 focus:border-[#0F2E6B]"
-          />
+    <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+      <div className="max-w-7xl mx-auto">
+        
+        {/* TOP ACTIONS CONTROL HEADER ROW */}
+        <div className="flex justify-between items-start mb-8">
+          <div>
+            <h1 className="text-3xl font-extrabold text-[#0F2E6B] tracking-tight">Transactions</h1>
+            <p className="text-slate-500 font-medium text-xs mt-1">
+              <Link to="/report-details" className="text-slate-400 hover:text-[#0F2E6B] transition-colors">Report Details</Link>
+              <span className="text-slate-300 mx-2">/</span>
+              Transactions
+            </p>
+          </div>
         </div>
 
-        <div>
-          <label className="text-sm font-medium text-slate-700">Medicine Name</label>
-          <select
-            value={selectedMedicine}
-            onChange={(e) => setSelectedMedicine(e.target.value)}
-            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-[#0F2E6B]/20 focus:border-[#0F2E6B]"
-          >
-            <option value="">- Select Medicine -</option>
-            {medicineOptions.map((medicineName) => (
-              <option key={medicineName} value={medicineName}>{medicineName}</option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label className="text-sm font-medium text-slate-700">Patient ID</label>
-          <select
-            value={selectedPatientId}
-            onChange={(e) => setSelectedPatientId(e.target.value)}
-            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-[#0F2E6B]/20 focus:border-[#0F2E6B]"
-          >
-            <option value="">- Select Patient ID -</option>
-            {patientIdOptions.map((patientId) => (
-              <option key={patientId} value={patientId}>{patientId}</option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label className="text-sm font-medium text-slate-700">Doctor ID</label>
-          <select
-            value={selectedDoctorId}
-            onChange={(e) => setSelectedDoctorId(e.target.value)}
-            className="mt-2 w-full border border-slate-200 rounded-lg px-4 py-3 bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-[#0F2E6B]/20 focus:border-[#0F2E6B]"
-          >
-            <option value="">- Select Doctor ID -</option>
-            {doctorIdOptions.map((doctorId) => (
-              <option key={doctorId} value={doctorId}>{doctorId}</option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {/* Table: Show transaction rows in a compact list so details are easy to scan and open. */}
-      <div className="mt-8 rounded-2xl bg-white shadow-md p-6">
-        <div className="grid grid-cols-5 font-semibold text-slate-700 pb-4 border-b">
-          <div>Transaction ID</div>
-          <div>Patient ID</div>
-          <div>Doctor ID</div>
-          <div>Date & Time</div>
-          <div className="text-right">Revenue</div>
-        </div>
-
-        <div className="mt-4 space-y-4 max-h-[520px] overflow-y-auto">
-          {/* Table empty state: Make it clear when the chosen filters leave no matching results. */}
-          {transactions.length === 0 && (
-            <p className="text-sm text-slate-500">No transactions found for selected filters.</p>
-          )}
-
-          {paginatedTransactions.map((transaction) => (
-            <div key={transaction.key} className="grid grid-cols-5 text-sm text-slate-700 items-center">
-              {/* Table row link: Let the pharmacist jump into one transaction when they need the full breakdown. */}
-              <Link to={`/pharmacist/transactions/${transaction.id}`} className="font-semibold text-[#0F2E6B] hover:opacity-80">
-                {transaction.id}
-              </Link>
-              <div>{transaction.patientId}</div>
-              <div>{transaction.doctorId}</div>
-              <div>{transaction.date}</div>
-              <div className="text-right font-semibold">{formatBillAmount(transaction.revenue)}</div>
+        {/* Filter controls: Help the pharmacist narrow the transaction table by date, medicine, patient, or doctor. */}
+        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 mb-8">
+          <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4">Filter Transactions</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
+            <div>
+              <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Date</label>
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+              />
             </div>
-          ))}
+
+            <div>
+              <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Medicine Name</label>
+              <select
+                value={selectedMedicine}
+                onChange={(e) => setSelectedMedicine(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+              >
+                <option value="">- All Medicines -</option>
+                {medicineOptions.map((medicineName) => (
+                  <option key={medicineName} value={medicineName}>{medicineName}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Patient ID</label>
+              <select
+                value={selectedPatientId}
+                onChange={(e) => setSelectedPatientId(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+              >
+                <option value="">- All Patients -</option>
+                {patientIdOptions.map((patientId) => (
+                  <option key={patientId} value={patientId}>{patientId}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Doctor ID</label>
+              <select
+                value={selectedDoctorId}
+                onChange={(e) => setSelectedDoctorId(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+              >
+                <option value="">- All Doctors -</option>
+                {doctorIdOptions.map((doctorId) => (
+                  <option key={doctorId} value={doctorId}>{doctorId}</option>
+                ))}
+              </select>
+            </div>
+          </div>
         </div>
 
-        {/* Table pagination: Keep long transaction histories manageable without overwhelming the screen. */}
-        {transactions.length > 0 && (
-          <PaginationControls
-            currentPage={currentPage}
-            totalPages={totalPages}
-            onPrev={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-            onNext={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
-          />
-        )}
+        {/* Transactions Table: Show transaction rows in a compact list so details are easy to scan and open. */}
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden flex flex-col justify-between mb-8">
+          <div>
+            <div className="px-6 py-5 flex justify-between items-center border-b border-slate-100 bg-slate-50/20">
+              <h2 className="text-sm font-extrabold text-[#0F2E6B]">
+                Transaction Records
+              </h2>
+              <span className="bg-slate-50 text-slate-500 text-[10px] font-black px-2 py-0.5 rounded border border-slate-100">
+                {transactions.length} ITEMS
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-slate-50/50 text-slate-400 font-bold tracking-wider border-b border-slate-100 uppercase text-[10px]">
+                  <tr>
+                    <th className="px-6 py-4">TRANSACTION ID</th>
+                    <th className="px-4 py-4">PATIENT ID</th>
+                    <th className="px-4 py-4">DOCTOR ID</th>
+                    <th className="px-4 py-4">DATE & TIME</th>
+                    <th className="px-4 py-4 text-right">REVENUE</th>
+                    <th className="px-6 py-4 text-right">ACTION</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50 font-bold text-slate-700">
+                  {transactions.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-20 text-center font-semibold text-slate-400">
+                        No transactions found for selected filters.
+                      </td>
+                    </tr>
+                  ) : (
+                    paginatedTransactions.map((transaction) => (
+                      <tr key={transaction.key} className="hover:bg-slate-50/50 transition-colors">
+                        <td className="px-6 py-4 text-[#0F2E6B] font-extrabold">
+                          {transaction.id}
+                        </td>
+                        <td className="px-4 py-4 font-semibold text-slate-500">
+                          {transaction.patientId}
+                        </td>
+                        <td className="px-4 py-4 font-semibold text-slate-500">
+                          {transaction.doctorId}
+                        </td>
+                        <td className="px-4 py-4 font-semibold text-slate-500">
+                          {transaction.date}
+                        </td>
+                        <td className="px-4 py-4 text-right font-extrabold text-[#0F2E6B]">
+                          {formatBillAmount(transaction.revenue)}
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <Link
+                            to={`/pharmacist/transactions/${transaction.id}`}
+                            className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors inline-flex"
+                            title="View Transaction Details"
+                          >
+                            <Eye size={15} />
+                          </Link>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Table pagination: Keep long transaction histories manageable without overwhelming the screen. */}
+          {transactions.length > 0 && (
+            <div className="p-6 border-t border-slate-50 bg-slate-50/10">
+              <PaginationControls
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPrev={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                onNext={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+              />
+            </div>
+          )}
+        </div>
+
       </div>
     </div>
   );
 }
+

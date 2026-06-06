@@ -704,7 +704,6 @@ export default function PrescriptionDetails() {
                       <th className="px-6 py-4 text-[11px]">Medicine</th>
                       <th className="px-4 py-4 text-[11px]">Expiry Date</th>
                       <th className="px-4 py-4 text-[11px]">Form</th>
-                      <th className="px-6 py-4 text-[11px]">Dosage Instructions</th>
                       <th className="px-4 py-4 text-[11px]">Qty</th>
                       <th className="px-4 py-4 text-[11px]">Schedule Code</th>
                     </tr>
@@ -715,9 +714,6 @@ export default function PrescriptionDetails() {
                         <td className="px-6 py-4 font-bold text-slate-900 text-sm">{item.medicine}</td>
                         <td className="px-4 py-4 text-slate-500 font-medium text-xs">{item.expiryDate || "-"}</td>
                         <td className="px-4 py-4 text-slate-500 font-medium text-xs">{item.dosageForm || "-"}</td>
-                        <td className="px-6 py-4 text-slate-500 font-medium leading-relaxed text-xs">
-                          {formatDosageInstructions(item)}
-                        </td>
                         <td className="px-4 py-4 font-bold text-slate-900">
                           <span className="bg-slate-100 px-2.5 py-1 rounded text-xs">{item.qty}</span>
                         </td>

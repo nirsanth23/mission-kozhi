@@ -209,6 +209,14 @@ export function MedicineProvider({ children }) {
     return res.data;
   }, []);
 
+  const getMedicineUsage = useCallback(async (id, timeframe = "DAILY") => {
+    const res = await requestPharmacistApi(
+      MEDICINES_PATH_CANDIDATES.map((path) => `${path}/${id}/usage`),
+      (url) => axios.get(url, { ...getAuthHeaders(), params: { timeframe } })
+    );
+    return res.data;
+  }, []);
+
   const value = useMemo(
       () => ({ 
         medicines, 
@@ -223,6 +231,7 @@ export function MedicineProvider({ children }) {
         updateStock,
         deleteStock, 
         getMedicine,
+        getMedicineUsage,
         createSupplier,
         fetchSuppliers,
         updateSupplier,
@@ -241,10 +250,11 @@ export function MedicineProvider({ children }) {
         updateStock,
         deleteStock, 
         getMedicine,
-          createSupplier,
+        getMedicineUsage,
+        createSupplier,
         fetchSuppliers,
-          updateSupplier,
-          deleteSupplier
+        updateSupplier,
+        deleteSupplier
       ]
   );
 
