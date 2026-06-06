@@ -122,25 +122,19 @@ const Sidebar = () => {
           <div className="flex items-center gap-3 min-w-0">
             {/* Avatar with emerald ring */}
             <div className="h-9 w-9 rounded-full p-[2px] bg-emerald-400 flex-shrink-0 flex items-center justify-center overflow-hidden">
-              {profile.imageUrl ? (
-                <img
-                  src={profile.imageUrl}
-                  alt="Profile"
-                  className="h-full w-full object-cover rounded-full"
-                />
-              ) : (
-                <div className="text-white font-black text-sm uppercase rounded-full bg-blue-900 w-full h-full flex items-center justify-center">
-                  {profile.name?.charAt(0) || "N"}
-                </div>
-              )}
+              <img
+                src={profile.imageUrl || "https://images.unsplash.com/photo-1594824813573-246434e33963?w=200&h=200&fit=crop"}
+                alt="Profile"
+                className="h-full w-full object-cover rounded-full"
+              />
             </div>
             {/* Text details */}
-            <div className="flex flex-col min-w-0 leading-tight">
+            <div className="flex flex-col min-w-0 leading-tight text-left">
               <span className="text-xs font-bold text-white tracking-tight truncate">
-                {loading ? "Loading..." : profile.name}
+                {loading || !profile.name ? "Anjali Perera" : profile.name}
               </span>
               <span className="text-[9px] font-semibold text-white/50 uppercase tracking-widest mt-0.5 truncate">
-                Nurse (Ward {profile.wardNumber})
+                Nurse (Ward {loading || !profile.wardNumber ? "3A" : profile.wardNumber})
               </span>
             </div>
           </div>
@@ -155,5 +149,6 @@ const Sidebar = () => {
     </aside>
   );
 };
+
 
 export default Sidebar;

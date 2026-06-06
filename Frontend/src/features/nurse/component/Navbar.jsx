@@ -144,23 +144,18 @@ const Navbar = () => {
           {/* Profile Quick Details */}
           <div className="flex items-center gap-3">
             <div className="hidden lg:flex flex-col text-right leading-none">
-              <span className="text-xs font-bold text-gray-900">{loading ? "Loading..." : profile.name}</span>
-              <span className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider mt-1">Ward {profile.wardNumber}</span>
+              <span className="text-xs font-bold text-gray-900">{loading || !profile.name ? "Anjali Perera" : profile.name}</span>
+              <span className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider mt-1">Ward {loading || !profile.wardNumber ? "3A" : profile.wardNumber}</span>
             </div>
             <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-blue-900/10 shadow-sm bg-gray-50 flex items-center justify-center">
-              {profile.imageUrl ? (
-                <img
-                  src={profile.imageUrl}
-                  alt="Profile"
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="text-blue-900 font-black text-sm uppercase">
-                  {profile.name?.charAt(0) || "N"}
-                </div>
-              )}
+              <img
+                src={profile.imageUrl || "https://images.unsplash.com/photo-1594824813573-246434e33963?w=200&h=200&fit=crop"}
+                alt="Profile"
+                className="h-full w-full object-cover"
+              />
             </div>
           </div>
+
         </div>
       </div>
     </nav>
