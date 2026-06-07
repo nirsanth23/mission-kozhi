@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
     LayoutGrid,
@@ -11,10 +11,43 @@ import {
     FolderHeart,
     Calendar,
     AlertTriangle,
+    Bell,
 } from "lucide-react";
+import { useMedicines } from "../context/MedicineContext.jsx";
+import { usePrescription } from "../context/PrescriptionContext.jsx";
+import usePharmacistPreferences from "../hooks/usePharmacistPreferences.js";
+import useReadNotifications from "../hooks/useReadNotifications.js";
+import {
+    buildPharmacistNotifications,
+    sortNotificationsByCriticalThenLatest,
+} from "../utils/notificationUtils.js";
 
 export default function Sidebar() {
     const { pathname } = useLocation();
+
+    // Fetch active notifications count for unread badge display
+    const { medicines } = useMedicines();
+    const { pendingPrescriptions } = usePrescription();
+    const { preferences } = usePharmacistPreferences();
+
+    const notifications = useMemo(
+        () =>
+            sortNotificationsByCriticalThenLatest(
+                buildPharmacistNotifications(medicines, {
+                    notifStockAlerts: preferences.notifStockAlerts,
+                    notifPrescriptionQueue: preferences.notifPrescriptionQueue,
+                    pendingCount: pendingPrescriptions.length,
+                })
+            ),
+        [medicines, pendingPrescriptions.length, preferences]
+    );
+
+    const { readNotificationIds } = useReadNotifications(notifications);
+
+    const unreadCount = useMemo(
+        () => notifications.filter((n) => !readNotificationIds.includes(n.id)).length,
+        [notifications, readNotificationIds]
+    );
 
     const inventoryChildTabs = [
         { label: "Medicine Groups", to: "/medicine-groups", icon: FolderHeart },
@@ -111,6 +144,21 @@ export default function Sidebar() {
                                 label="Suppliers"
                                 icon={Truck}
                                 to="/inventory/suppliers"
+                            />
+                        </li>
+
+                        <li className="pl-4">
+                            <SidebarItem
+                                label="Notifications"
+                                icon={Bell}
+                                to="/notifications"
+                                rightAdornment={
+                                    unreadCount > 0 ? (
+                                        <span className="bg-red-500 text-white text-[10px] font-black rounded-full px-1.5 py-0.5 min-w-[18px] text-center ml-2 border border-white/10 animate-pulse">
+                                            {unreadCount}
+                                        </span>
+                                    ) : null
+                                }
                             />
                         </li>
 

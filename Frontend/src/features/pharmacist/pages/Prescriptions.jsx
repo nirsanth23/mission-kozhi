@@ -119,8 +119,8 @@ export default function Prescriptions() {
     [allCombinedRows]
   );
 
-  const pendingStatCount = useMemo(
-    () => allPendingRows.filter((row) => row.priority === "STAT").length,
+  const pendingCriticalCount = useMemo(
+    () => allPendingRows.filter((row) => row.priority === "CRITICAL").length,
     [allPendingRows]
   );
 
@@ -223,12 +223,23 @@ export default function Prescriptions() {
         <StatCard
           title="PENDING"
           value={pendingCount}
-          trend={pendingStatCount > 0 || pendingUrgentCount > 0
-            ? `${pendingStatCount} STAT • ${pendingUrgentCount} URGENT`
-            : "No urgent prescriptions pending"
+          trend={
+            pendingCriticalCount > 0 || pendingUrgentCount > 0 ? (
+              <span className="flex items-center gap-1">
+                {pendingCriticalCount > 0 && (
+                  <span className="text-red-600 font-extrabold">{pendingCriticalCount} CRITICAL</span>
+                )}
+                {pendingCriticalCount > 0 && pendingUrgentCount > 0 && (
+                  <span className="text-slate-400 font-normal mx-0.5">•</span>
+                )}
+                {pendingUrgentCount > 0 && (
+                  <span className="text-orange-500 font-extrabold">{pendingUrgentCount} URGENT</span>
+                )}
+              </span>
+            ) : null
           }
-          isAlert={pendingCount > 0}
-          textColor="text-orange-600"
+          isBlueBorder
+          textColor="#0F2E6B"
         />
         <StatCard
           title="DISPENSED"
@@ -308,7 +319,7 @@ export default function Prescriptions() {
                   className="w-full bg-slate-50 border border-slate-200 rounded-lg h-[38px] px-3 pr-9 text-[13px] font-medium text-slate-700 outline-none focus:border-[#0F2E6B] focus:bg-white cursor-pointer transition-all appearance-none"
                 >
                   <option value="">All Priorities</option>
-                  <option value="STAT">STAT</option>
+                  <option value="CRITICAL">CRITICAL</option>
                   <option value="URGENT">URGENT</option>
                   <option value="ROUTINE">ROUTINE</option>
                 </select>
@@ -408,13 +419,30 @@ export default function Prescriptions() {
             ) : (
               paginatedRows.map((row, index) => {
                 const priorityStyles =
-                  row.priority === "STAT" ? "bg-red-50 text-red-600 border border-red-100" :
+                  row.priority === "CRITICAL" ? "bg-red-50 text-red-600 border border-red-100" :
                     row.priority === "URGENT" ? "bg-orange-50 text-orange-600 border border-orange-100" :
                       "bg-blue-50 text-blue-600 border border-blue-100";
 
-                const isRowPending = !patientHistory.some(h => String(h.pid) === String(row.pid));
-                const statusLabel = isRowPending ? "Pending" : "Dispensed";
-                const statusStyles = isRowPending ? "bg-orange-50 text-orange-600" : "bg-emerald-50 text-emerald-600";
+                const normStatus = normalizeStatus(row.status);
+                const isRowPending = !normStatus.includes("DISPENSED") && !normStatus.includes("FINISHED");
+
+                let statusLabel = "Pending";
+                let statusStyles = "bg-blue-50 text-blue-600 border border-blue-100";
+
+                if (normStatus.includes("DISPENSED") || normStatus.includes("FINISHED")) {
+                  statusLabel = "Dispensed";
+                  statusStyles = "bg-emerald-50 text-emerald-600";
+                } else if (normStatus.includes("CANCEL")) {
+                  statusLabel = "Cancelled";
+                  statusStyles = "bg-red-50 text-red-600 border border-red-100";
+                } else if (normStatus.includes("HOLD")) {
+                  statusLabel = "On Hold";
+                  statusStyles = "bg-amber-50 text-amber-600 border border-amber-100";
+                }
+
+                const detailRoute = isRowPending
+                  ? `/prescription/${row.pid}?id=${row.dbId}`
+                  : `/prescription/${row.pid}?source=finished&id=${row.dbId}`;
 
                 const formattedDate = row.dt && row.dt !== '-'
                   ? row.dt
@@ -428,8 +456,8 @@ export default function Prescriptions() {
                 return (
                   <tr key={`${row.pid}-${index}`} className="hover:bg-slate-50/80 transition-colors">
                     <td className="px-8 py-4 text-blue-700">
-                      <Link to={`/prescription/${row.pid}`} className="hover:underline">
-                        RX-{row.pid || "10078"}
+                      <Link to={detailRoute} className="hover:underline">
+                        RX-{row.dbId || row.pid || "10078"}
                       </Link>
                     </td>
                     <td className="px-4 py-4 text-slate-800">{row.patientName}</td>
@@ -448,7 +476,7 @@ export default function Prescriptions() {
                       </span>
                     </td>
                     <td className="px-8 py-4 text-right">
-                      <Link to={`/prescription/${row.pid}`} className="text-slate-400 hover:text-[#0F2E6B]">
+                      <Link to={detailRoute} className="text-slate-400 hover:text-[#0F2E6B]">
                         <ChevronRight size={16} />
                       </Link>
                     </td>

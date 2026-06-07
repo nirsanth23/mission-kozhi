@@ -17,6 +17,7 @@ public class PrescriptionDto {
     private Integer patientAge;
     private String allergies;
     private String status;
+    private String priority;
     private String notes;
     private BigDecimal billedAmount;
     private LocalDateTime sentToPharmacyAt;

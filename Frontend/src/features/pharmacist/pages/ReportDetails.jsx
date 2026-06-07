@@ -469,57 +469,77 @@ export default function ReportDetails() {
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
             <div>
               <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Date Range</label>
-              <select
-                value={dateRange}
-                onChange={(e) => setDateRange(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
-              >
-                <option value="15days">Last 15 Days</option>
-                <option value="12weeks">Last 12 Weeks</option>
-                <option value="12months">Last 12 Months</option>
-              </select>
+              <div className="relative">
+                <select
+                  value={dateRange}
+                  onChange={(e) => setDateRange(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+                >
+                  <option value="15days">Last 15 Days</option>
+                  <option value="12weeks">Last 12 Weeks</option>
+                  <option value="12months">Last 12 Months</option>
+                </select>
+                <svg className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+                </svg>
+              </div>
             </div>
 
             <div>
               <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Medicine Name</label>
-              <select
-                value={selectedMedicine}
-                onChange={(e) => setSelectedMedicine(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
-              >
-                <option value="">- All Medicines -</option>
-                {medicineOptions.map((medicineName) => (
-                  <option key={medicineName} value={medicineName}>{medicineName}</option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  value={selectedMedicine}
+                  onChange={(e) => setSelectedMedicine(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+                >
+                  <option value="">- All Medicines -</option>
+                  {medicineOptions.map((medicineName) => (
+                    <option key={medicineName} value={medicineName}>{medicineName}</option>
+                  ))}
+                </select>
+                <svg className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+                </svg>
+              </div>
             </div>
 
             <div>
               <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Patient ID</label>
-              <select
-                value={selectedPatientId}
-                onChange={(e) => setSelectedPatientId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
-              >
-                <option value="">- All Patients -</option>
-                {patientIdOptions.map((patientId) => (
-                  <option key={patientId} value={patientId}>{patientId}</option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  value={selectedPatientId}
+                  onChange={(e) => setSelectedPatientId(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+                >
+                  <option value="">- All Patients -</option>
+                  {patientIdOptions.map((patientId) => (
+                    <option key={patientId} value={patientId}>{patientId}</option>
+                  ))}
+                </select>
+                <svg className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+                </svg>
+              </div>
             </div>
 
             <div>
               <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Doctor ID</label>
-              <select
-                value={selectedDoctorId}
-                onChange={(e) => setSelectedDoctorId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
-              >
-                <option value="">- All Doctors -</option>
-                {doctorIdOptions.map((doctorId) => (
-                  <option key={doctorId} value={doctorId}>{doctorId}</option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  value={selectedDoctorId}
+                  onChange={(e) => setSelectedDoctorId(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+                >
+                  <option value="">- All Doctors -</option>
+                  {doctorIdOptions.map((doctorId) => (
+                    <option key={doctorId} value={doctorId}>{doctorId}</option>
+                  ))}
+                </select>
+                <svg className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+                </svg>
+              </div>
             </div>
           </div>
         </div>

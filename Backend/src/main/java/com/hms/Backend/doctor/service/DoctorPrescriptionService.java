@@ -79,6 +79,7 @@ public class DoctorPrescriptionService {
         prescription.setPatientName(payload.getPatientName().trim());
         prescription.setDoctorName(trimToNull(payload.getDoctorName()));
         prescription.setNotes(trimToNull(payload.getNotes()));
+        prescription.setPriority(payload.getPriority() != null ? payload.getPriority().trim().toUpperCase() : "ROUTINE");
         prescription.setStatus("SENT_TO_PHARMACY");
 
         Long visitId = resolveVisitId(payload);
@@ -94,6 +95,7 @@ public class DoctorPrescriptionService {
             item.setMorningDose(defaultDose(itemRequest.getMorningDose()));
             item.setAfternoonDose(defaultDose(itemRequest.getAfternoonDose()));
             item.setNightDose(defaultDose(itemRequest.getNightDose()));
+            item.setDuration(trimToNull(itemRequest.getDuration()));
             items.add(item);
         }
         prescription.setItems(items);
@@ -227,6 +229,7 @@ public class DoctorPrescriptionService {
         dto.setPatientCode(prescription.getPatientCode());
         dto.setPatientName(prescription.getPatientName());
         dto.setStatus(prescription.getStatus());
+        dto.setPriority(prescription.getPriority());
         dto.setSentToPharmacyAt(prescription.getSentToPharmacyAt());
         dto.setUpdatedAt(prescription.getUpdatedAt());
         dto.setClientRequestId(prescription.getClientRequestId());
@@ -243,6 +246,7 @@ public class DoctorPrescriptionService {
                 itemDto.setMorningDose(item.getMorningDose());
                 itemDto.setAfternoonDose(item.getAfternoonDose());
                 itemDto.setNightDose(item.getNightDose());
+                itemDto.setDuration(item.getDuration());
                 return itemDto;
             }).toList()
         );

@@ -48,6 +48,9 @@ public class DoctorPrescriptionItem {
     @Column(nullable = false, length = 20)
     private String nightDose;
 
+    @Column(nullable = true, length = 80)
+    private String duration;
+
     public DoctorPrescriptionItem() {
     }
 }

@@ -32,6 +32,13 @@ function getRowTimestamp(entry) {
   return Number(entry.dbId || 0);
 }
 
+export function derivePriority(item) {
+  if (item?.priority && typeof item.priority === "string") {
+    return item.priority.trim().toUpperCase();
+  }
+  return "ROUTINE";
+}
+
 export function getPrescriptionRows(activeTab, pendingPrescriptions = [], patientHistory = [], medicines = []) {
   const list = activeTab === "pending" ? pendingPrescriptions : patientHistory;
 
@@ -39,6 +46,7 @@ export function getPrescriptionRows(activeTab, pendingPrescriptions = [], patien
     .sort((a, b) => getRowTimestamp(a) - getRowTimestamp(b))
     .map((item) => ({
       ...item,
+      priority: derivePriority(item),
       bill: calculatePrescriptionBill(item.items, medicines),
     }));
 }
@@ -49,8 +57,11 @@ export function resolvePrescriptionDetailsData({
   historyId,
   getPendingByPid,
   patientHistory = [],
+  pendingPrescriptions = [],
 }) {
-  const pendingData = getPendingByPid(pid);
+  const pendingData = historyId
+    ? pendingPrescriptions.find((p) => p.dbId === historyId)
+    : getPendingByPid(pid);
   const historyData = historyId
     ? patientHistory.find((h) => h.dbId === historyId)
     : patientHistory.find((h) => h.pid === pid);

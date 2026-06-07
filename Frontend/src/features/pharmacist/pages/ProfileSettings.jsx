@@ -1,99 +1,105 @@
 import React from "react";
-import { ChevronRight, Pencil } from "lucide-react";
-import PharmacistButton from "../components/PharmacistButton.jsx";
+import { ChevronRight, Pencil, User, Camera } from "lucide-react";
 
 export default function ProfileSettings() {
+  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all font-semibold text-slate-800";
+  const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
+  const buttonCls = "flex items-center gap-2 bg-[#0F2E6B] hover:bg-[#0A1F4D] text-white px-5 py-2.5 rounded-lg text-xs font-bold shadow-md shadow-blue-900/10 hover:shadow-lg transition-all cursor-pointer";
+
   return (
-    // Keep this screen ready for profile editing flow without changing navigation context.
-    <div className="p-6">
-      {/* Breadcrumb Header */}
-      <div className="flex items-center gap-2 mb-8">
-        <span className="text-2xl font-bold text-slate-400">Settings</span>
-        <ChevronRight size={20} className="text-slate-400" />
-        <h1 className="text-2xl font-bold text-slate-900">Profile Settings</h1>
+    <div className="bg-[#F2F4F7] min-h-screen p-8 text-left">
+      {/* HEADER SECTION */}
+      <div className="flex justify-between items-start mb-8">
+        <div>
+          <h1 className="text-3xl font-extrabold text-[#0F2E6B] tracking-tight">Profile Settings</h1>
+          <p className="text-slate-500 mt-1 font-medium text-sm">
+            Manage your personal hospital account profile details.
+          </p>
+        </div>
       </div>
 
-      <div className="bg-white rounded-[32px] shadow-card p-10">
-        <div className="grid grid-cols-12 gap-10">
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-8 max-w-5xl">
+        <div className="grid grid-cols-12 gap-8">
           
           {/* Form Fields */}
           <div className="col-span-12 lg:col-span-8 space-y-6">
             <div>
-              <label className="block text-sm font-bold text-slate-700 mb-2">
+              <label className={labelCls}>
                 Name <span className="text-red-500">*</span>
               </label>
               <input
                 type="text"
-                className="w-full px-4 py-3 bg-[#E8F1F9] border-none rounded-lg focus:ring-2 focus:ring-primary outline-none"
+                className={inputCls}
+                placeholder="Enter full name"
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-6">
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-2">
+                <label className={labelCls}>
                   ID <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
-                  className="w-full px-4 py-3 bg-[#E8F1F9] border-none rounded-lg focus:ring-2 focus:ring-primary outline-none"
+                  className={inputCls}
+                  placeholder="Enter user ID"
                 />
               </div>
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-2">
+                <label className={labelCls}>
                   Age <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="number"
-                  className="w-full px-4 py-3 bg-[#E8F1F9] border-none rounded-lg focus:ring-2 focus:ring-primary outline-none"
+                  className={inputCls}
+                  placeholder="Enter age"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-bold text-slate-700 mb-2">
+              <label className={labelCls}>
                 Address <span className="text-red-500">*</span>
               </label>
               <textarea
                 rows={4}
-                className="w-full px-4 py-3 bg-[#E8F1F9] border-none rounded-lg focus:ring-2 focus:ring-primary outline-none resize-none"
+                className={`${inputCls} resize-none`}
+                placeholder="Enter street address details"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-bold text-slate-700 mb-2">
+              <label className={labelCls}>
                 Description <span className="text-red-500">*</span>
               </label>
               <textarea
                 rows={4}
-                className="w-full px-4 py-3 bg-[#E8F1F9] border-none rounded-lg focus:ring-2 focus:ring-primary outline-none resize-none"
+                className={`${inputCls} resize-none`}
+                placeholder="Enter a brief professional bio or notes"
               />
             </div>
           </div>
 
           {/* Profile Picture Upload Section */}
-          <div className="col-span-12 lg:col-span-4 flex flex-col items-center justify-start pt-6 border-l border-slate-100 pl-10">
+          <div className="col-span-12 lg:col-span-4 flex flex-col items-center justify-start pt-6 border-l border-slate-100 pl-8">
             <div className="relative w-40 h-40 rounded-full border-4 border-blue-50 flex items-center justify-center bg-white mb-6">
               <div className="w-32 h-32 rounded-full bg-blue-50 flex items-center justify-center overflow-hidden">
-                {/* SVG Placeholder matching your screenshot */}
-                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#0F2E6B" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                  <circle cx="12" cy="7" r="4" />
-                </svg>
+                <User size={48} className="text-slate-300" />
               </div>
             </div>
             
-            <PharmacistButton variant="primary" className="bg-[#0F2E6B] font-bold hover:bg-primary">
-              <Pencil size={16} />
+            <button className={buttonCls}>
+              <Camera size={14} />
               Change Profile
-            </PharmacistButton>
+            </button>
           </div>
         </div>
 
         {/* Action Button */}
-        <div className="mt-10 flex justify-end">
-          <PharmacistButton variant="primary" size="lg" className="bg-[#0F2E6B] font-extrabold shadow-lg hover:bg-primary transition-all">
+        <div className="mt-8 flex justify-end">
+          <button className={buttonCls}>
             Save Details
-          </PharmacistButton>
+          </button>
         </div>
       </div>
     </div>

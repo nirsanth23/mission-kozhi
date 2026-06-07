@@ -1,9 +1,17 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Bell, Search, MessageSquare, LogOut, Settings, User } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import logo from "../../../assets/healing_nest_logo.png";
 import usePharmacistProfile from "../hooks/usePharmacistProfile";
 import { logout } from "../../auth/services/authService";
+import { useMedicines } from "../context/MedicineContext.jsx";
+import { usePrescription } from "../context/PrescriptionContext.jsx";
+import usePharmacistPreferences from "../hooks/usePharmacistPreferences.js";
+import useReadNotifications from "../hooks/useReadNotifications.js";
+import {
+  buildPharmacistNotifications,
+  sortNotificationsByCriticalThenLatest,
+} from "../utils/notificationUtils.js";
 
 export default function Topbar() {
   const navigate = useNavigate();
@@ -12,30 +20,28 @@ export default function Topbar() {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileDropdown, setShowProfileDropdown] = useState(false);
 
-  // Mock relevant pharmacist notifications
-  const [notifications, setNotifications] = useState([
-    { 
-      id: "alert-1", 
-      title: "Low Stock Alert", 
-      message: "Amoxicillin 500mg is below safety margin (5 items remaining).", 
-      priority: "critical", 
-      time: new Date() 
-    },
-    { 
-      id: "alert-2", 
-      title: "New Prescription", 
-      message: "Prescription RX-8824 submitted for Patient Dinira Perera.", 
-      priority: "normal", 
-      time: new Date(Date.now() - 15 * 60000) 
-    },
-    { 
-      id: "alert-3", 
-      title: "Stock Expiry Warning", 
-      message: "Lisinopril 10mg (Batch L-99) expires in 15 days.", 
-      priority: "warning", 
-      time: new Date(Date.now() - 120 * 60000) 
-    }
-  ]);
+  const { medicines } = useMedicines();
+  const { pendingPrescriptions } = usePrescription();
+  const { preferences } = usePharmacistPreferences();
+
+  const notifications = useMemo(
+    () =>
+      sortNotificationsByCriticalThenLatest(
+        buildPharmacistNotifications(medicines, {
+          notifStockAlerts: preferences.notifStockAlerts,
+          notifPrescriptionQueue: preferences.notifPrescriptionQueue,
+          pendingCount: pendingPrescriptions.length,
+        })
+      ),
+    [medicines, pendingPrescriptions.length, preferences]
+  );
+
+  const { readNotificationIds, markAsRead } = useReadNotifications(notifications);
+
+  const unreadCount = useMemo(
+    () => notifications.filter((n) => !readNotificationIds.includes(n.id)).length,
+    [notifications, readNotificationIds]
+  );
 
   const handleLogout = () => {
     logout();
@@ -92,9 +98,9 @@ export default function Topbar() {
                 className="relative p-2.5 hover:bg-gray-100 rounded-full transition-colors group cursor-pointer"
               >
                 <Bell size={20} className={showNotifications ? "text-[#0F2E6B]" : "group-hover:text-[#0F2E6B]"} />
-                {notifications.length > 0 && (
+                {unreadCount > 0 && (
                   <span className="absolute top-1.5 right-1.5 bg-red-500 text-white text-[9px] font-black rounded-full w-4 h-4 flex items-center justify-center border-2 border-white animate-pulse">
-                    {notifications.length}
+                    {unreadCount}
                   </span>
                 )}
               </button>
@@ -107,38 +113,49 @@ export default function Topbar() {
                   <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200">
                     <div className="p-4 border-b border-gray-50 flex items-center justify-between bg-white text-left">
                       <span className="text-xs font-black text-[#0F2E6B] uppercase tracking-wider">Notifications</span>
-                      {notifications.length > 0 && (
+                      {unreadCount > 0 && (
                         <span className="text-[9px] font-black text-blue-500 bg-blue-50 px-2 py-0.5 rounded uppercase">
-                          {notifications.length} Active
+                          {unreadCount} Active
                         </span>
                       )}
                     </div>
                     
                     <div className="max-h-64 overflow-y-auto divide-y divide-gray-50 text-left">
                       {notifications.length > 0 ? (
-                        notifications.map((notif) => (
-                          <div 
-                            key={notif.id} 
-                            onClick={() => setShowNotifications(false)}
-                            className="p-4 hover:bg-blue-50/30 transition-colors cursor-pointer flex gap-3 items-start"
-                          >
-                            <div className={`w-1 h-8 rounded-full flex-shrink-0 mt-0.5 ${
-                              notif.priority === 'critical' 
-                                ? 'bg-red-500' 
-                                : notif.priority === 'warning' 
-                                  ? 'bg-orange-400' 
-                                  : 'bg-blue-500'
-                            }`}></div>
-                            
-                            <div className="flex-1 min-w-0">
-                              <p className="text-[11px] font-bold text-gray-700 leading-tight truncate">{notif.title}</p>
-                              <p className="text-[10px] text-gray-400 font-medium mt-0.5 leading-snug">{notif.message}</p>
-                              <span className="text-[8px] font-bold text-gray-300 uppercase tracking-widest mt-1 block">
-                                {formatTimeAgo(notif.time)}
-                              </span>
+                        notifications.map((notif) => {
+                          const isRead = readNotificationIds.includes(notif.id);
+                          return (
+                            <div 
+                              key={notif.id} 
+                              onClick={() => {
+                                markAsRead(notif.id);
+                                setShowNotifications(false);
+                                if (notif.route) navigate(notif.route);
+                              }}
+                              className={`p-4 hover:bg-blue-50/30 transition-colors cursor-pointer flex gap-3 items-start ${
+                                isRead ? "opacity-60" : ""
+                              }`}
+                            >
+                              <div className={`w-1 h-8 rounded-full flex-shrink-0 mt-0.5 ${
+                                isRead
+                                  ? 'bg-gray-200'
+                                  : notif.severity === 'critical' 
+                                    ? 'bg-red-500' 
+                                    : notif.severity === 'warning' 
+                                      ? 'bg-orange-500' 
+                                      : 'bg-blue-500'
+                              }`}></div>
+                              
+                              <div className="flex-1 min-w-0">
+                                <p className={`text-[11px] font-extrabold leading-tight truncate ${isRead ? "text-slate-600" : "text-slate-950"}`}>{notif.title}</p>
+                                <p className={`text-[10px] font-semibold mt-0.5 leading-snug ${isRead ? "text-slate-500" : "text-slate-800"}`}>{notif.message}</p>
+                                <span className={`text-[8px] font-extrabold uppercase tracking-widest mt-1 block ${isRead ? "text-slate-400" : "text-slate-500"}`}>
+                                  {notif.firstSeenAt ? formatTimeAgo(new Date(notif.firstSeenAt)) : "Just now"}
+                                </span>
+                              </div>
                             </div>
-                          </div>
-                        ))
+                          );
+                        })
                       ) : (
                         <div className="py-12 text-center text-gray-400 text-xs font-medium">
                           No new notifications
