@@ -192,7 +192,7 @@ export default function MedicineDetails() {
     };
 
     if (isLoading && !medicine) {
-        return <div className="p-8 pt-24 text-slate-500 italic bg-[#F2F4F7] min-h-screen">Loading component tracking records...</div>;
+        return <div className="p-8 text-slate-500 italic bg-[#F2F4F7] min-h-screen">Loading component tracking records...</div>;
     }
 
     if (!medicine) {
@@ -207,7 +207,7 @@ export default function MedicineDetails() {
     }
 
     return (
-        <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+        <div className="bg-[#F2F4F7] min-h-screen p-8">
 
             {/* BREADCRUMB HEADER NAV TRACK */}
             <div className="text-xs font-bold text-slate-400 mb-4 flex items-center gap-2">

@@ -42,7 +42,7 @@ export default function AddNewGroup() {
   const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
 
   return (
-    <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24" style={{ fontFamily: "'Poppins', sans-serif" }}>
+    <div className="bg-[#F2F4F7] min-h-screen p-8" style={{ fontFamily: "'Poppins', sans-serif" }}>
       <div className="max-w-7xl mx-auto">
         
         {/* Navigation Breadcrumbs & Header */}

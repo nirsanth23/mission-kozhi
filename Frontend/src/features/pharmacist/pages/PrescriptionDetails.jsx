@@ -433,7 +433,7 @@ export default function PrescriptionDetails() {
   const valCls = "text-xs font-bold text-slate-800";
 
   return (
-    <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+    <div className="bg-[#F2F4F7] min-h-screen p-8">
       <div className="max-w-7xl mx-auto">
 
         {/* Breadcrumb Header Nav */}

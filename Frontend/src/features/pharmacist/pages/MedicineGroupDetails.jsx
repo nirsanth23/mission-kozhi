@@ -69,7 +69,7 @@ export default function MedicineGroupDetails() {
     };
 
     return (
-        <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+        <div className="bg-[#F2F4F7] min-h-screen p-8">
             
             {/* BREADCRUMB HEADER NAV */}
             <div className="text-xs font-bold text-slate-400 mb-4 flex items-center gap-2">

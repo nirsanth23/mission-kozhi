@@ -40,7 +40,7 @@ export default function ExpiredMedicines() {
     }, [expiredMedicines]);
 
     return (
-        <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+        <div className="bg-[#F2F4F7] min-h-screen p-8">
 
             {/* HEADER SECTION */}
             <div className="flex justify-between items-start mb-8">

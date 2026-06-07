@@ -88,7 +88,7 @@ export default function Suppliers() {
   };
 
   return (
-    <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+    <div className="bg-[#F2F4F7] min-h-screen p-8">
       <div className="flex justify-between items-start mb-8">
         <div>
           <h1 className="text-3xl font-extrabold text-[#0F2E6B] tracking-tight">Suppliers</h1>

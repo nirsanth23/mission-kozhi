@@ -134,7 +134,7 @@ export default function EditMedicine() {
   const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
 
   if (isLoading && !medicine) {
-    return <div className="p-10 pt-24 text-slate-500 italic bg-[#F2F4F7] min-h-screen">Loading record parameter grids...</div>;
+    return <div className="p-10 text-slate-500 italic bg-[#F2F4F7] min-h-screen">Loading record parameter grids...</div>;
   }
 
   if (!medicine) {
@@ -149,7 +149,7 @@ export default function EditMedicine() {
   }
 
   return (
-    <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+    <div className="bg-[#F2F4F7] min-h-screen p-8">
       {/* HEADER SECTION */}
       <div className="max-w-7xl mx-auto flex justify-between items-start mb-6">
         <div>

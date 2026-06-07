@@ -192,7 +192,7 @@ export default function AddNewMedicine() {
   };
 
   return (
-    <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+    <div className="bg-[#F2F4F7] min-h-screen p-8">
       <form onSubmit={onSubmit} className="max-w-7xl mx-auto grid grid-cols-12 gap-8">
         {error && (
           <div className="col-span-12 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
