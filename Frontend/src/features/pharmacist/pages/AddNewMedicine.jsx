@@ -21,9 +21,10 @@ const _generateCode = (prefix) => {
 
 export default function AddNewMedicine() {
   const navigate = useNavigate();
-  const { createMedicine, groups, suppliers, medicines } = useMedicines();
+  const { createMedicine, groups, medicines, fetchActiveSuppliers } = useMedicines();
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [activeSuppliers, setActiveSuppliers] = useState([]);
 
   const [form, setForm] = useState({
     name: "",
@@ -58,6 +59,20 @@ export default function AddNewMedicine() {
       sessionStorage.removeItem("addNewMedicineFormDraft");
     }
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (fetchActiveSuppliers) {
+      fetchActiveSuppliers()
+        .then((data) => {
+          if (active) setActiveSuppliers(data);
+        })
+        .catch((err) => console.error("Failed to load active suppliers:", err));
+    }
+    return () => {
+      active = false;
+    };
+  }, [fetchActiveSuppliers]);
 
   const handleAddNewSupplier = () => {
     sessionStorage.setItem("addNewMedicineFormDraft", JSON.stringify(form));
@@ -192,7 +207,7 @@ export default function AddNewMedicine() {
   };
 
   return (
-    <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+    <div className="bg-[#F2F4F7] min-h-screen p-8">
       <form onSubmit={onSubmit} className="max-w-7xl mx-auto grid grid-cols-12 gap-8">
         {error && (
           <div className="col-span-12 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
@@ -228,10 +243,15 @@ export default function AddNewMedicine() {
                 </div>
                 <div>
                   <label className={labelCls}>Category</label>
-                  <select className={inputCls} value={form.group} onChange={update("group")}>
-                    <option value="">Select Classification</option>
-                    {groups.map(g => <option key={g.id} value={g.groupName}>{g.groupName}</option>)}
-                  </select>
+                  <div className="relative">
+                    <select className={`${inputCls} pr-10 h-[42px] appearance-none cursor-pointer`} value={form.group} onChange={update("group")}>
+                      <option value="">Select Classification</option>
+                      {groups.map(g => <option key={g.id} value={g.groupName}>{g.groupName}</option>)}
+                    </select>
+                    <svg className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+                    </svg>
+                  </div>
                 </div>
               </div>
             </div>
@@ -337,18 +357,23 @@ export default function AddNewMedicine() {
             <div className="space-y-4">
               <div>
                 <label className={labelCls}>Preferred Vendor</label>
-                <select 
-                  className={inputCls} 
-                  value={form.supplier || ""} 
-                  onChange={update("supplier")}
-                >
-                  <option value="">Select Supplier</option>
-                  {suppliers.map(s => (
-                    <option key={s.id} value={s.name}>
-                      {s.name} ({s.category})
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <select 
+                    className={`${inputCls} pr-10 h-[42px] appearance-none cursor-pointer`} 
+                    value={form.supplier || ""} 
+                    onChange={update("supplier")}
+                  >
+                    <option value="">Select Supplier</option>
+                    {activeSuppliers.map(s => (
+                      <option key={s.id} value={s.name}>
+                        {s.name} ({s.category})
+                      </option>
+                    ))}
+                  </select>
+                  <svg className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+                  </svg>
+                </div>
               </div>
               <div>
                 <label className={labelCls}>Vendor Batch ID</label>

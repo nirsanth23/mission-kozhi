@@ -1,14 +1,14 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { 
-  Search, 
-  Filter, 
-  Plus, 
-  ChevronLeft, 
-  ChevronRight, 
-  Eye, 
-  Pencil, 
-  Trash2, 
+import {
+  Search,
+  Filter,
+  Plus,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  Pencil,
+  Trash2,
   FolderHeart,
   Download,
   Inbox
@@ -61,8 +61,8 @@ export default function MedicineGroups() {
   }, [medicines]);
 
   return (
-    <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
-      
+    <div className="bg-[#F2F4F7] min-h-screen p-8">
+
       {/* HEADER SECTION */}
       <div className="flex justify-between items-start mb-8">
         <div>
@@ -73,7 +73,7 @@ export default function MedicineGroups() {
         </div>
         <div className="flex gap-3">
           <button className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2 rounded-lg font-bold text-slate-700 text-xs shadow-sm hover:bg-slate-50 transition-colors">
-            <Download size={16} /> Export CSV
+            <Download size={16} /> Export Metrics
           </button>
           <Link
             to="/medicine-groups/new"
@@ -135,7 +135,7 @@ export default function MedicineGroups() {
               paginatedRows.map((g, idx) => {
                 const displayName = g.groupName || g.name;
                 const count = medicineCountByGroup[displayName] ?? 0;
-                
+
                 return (
                   <tr key={`${displayName}-${idx}`} className="hover:bg-slate-50/50 transition-colors">
                     <td className="px-8 py-4">
@@ -144,10 +144,9 @@ export default function MedicineGroups() {
                       </div>
                     </td>
                     <td className="px-6 py-4">
-                      <span className={`text-[11px] font-black px-2.5 py-0.5 rounded ${
-                        count === 0 ? 'bg-slate-100 text-slate-400' : 'bg-blue-50 text-blue-700'
-                      }`}>
-                        {String(count).padStart(2, "0")} SKUs
+                      <span className={`text-[11px] font-black px-2.5 py-0.5 rounded ${count === 0 ? 'bg-slate-100 text-slate-400' : 'bg-blue-50 text-blue-700'
+                        }`}>
+                        {String(count).padStart(2, "0")} Medicines
                       </span>
                     </td>
                     <td className="px-8 py-4">
@@ -189,7 +188,7 @@ export default function MedicineGroups() {
             <span className="text-[11px] font-bold text-slate-400 uppercase">
               Showing {((currentPage - 1) * rowsPerPage) + 1} to {Math.min(currentPage * rowsPerPage, filteredRows.length)} of {filteredRows.length} categories
             </span>
-            
+
             <div className="flex items-center gap-6">
               <div className="flex items-center gap-1">
                 <button
@@ -203,11 +202,10 @@ export default function MedicineGroups() {
                   <button
                     key={page}
                     onClick={() => setCurrentPage(page)}
-                    className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${
-                      currentPage === page 
-                        ? "bg-[#0F2E6B] text-white" 
-                        : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"
-                    }`}
+                    className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${currentPage === page
+                      ? "bg-[#0F2E6B] text-white"
+                      : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"
+                      }`}
                   >
                     {page}
                   </button>

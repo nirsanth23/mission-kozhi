@@ -86,7 +86,7 @@ export default function AddNewSupplier() {
   };
 
   return (
-    <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+    <div className="bg-[#F2F4F7] min-h-screen p-8">
       <form onSubmit={onSubmit} className="max-w-7xl mx-auto grid grid-cols-12 gap-8">
         {error && (
           <div className="col-span-12 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
@@ -133,7 +133,7 @@ export default function AddNewSupplier() {
                   <div className="relative">
                     <Tag size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                     <select
-                      className={`${inputCls} pl-10`}
+                      className={`${inputCls} pl-10 pr-10 h-[42px] appearance-none cursor-pointer`}
                       value={form.category}
                       onChange={update("category")}
                     >
@@ -144,6 +144,9 @@ export default function AddNewSupplier() {
                       <option value="Injections">IV & Injectables</option>
                       <option value="Equipment">Surgicals & Equipment</option>
                     </select>
+                    <svg className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+                    </svg>
                   </div>
                 </div>
               </div>
@@ -211,14 +214,19 @@ export default function AddNewSupplier() {
             <div className="space-y-4">
               <div>
                 <label className={labelCls}>Partnership Status</label>
-                <select
-                  className={inputCls}
-                  value={form.status}
-                  onChange={update("status")}
-                >
-                  <option value="Active">Active Supplier</option>
-                  <option value="Inactive">On Hold / Inactive</option>
-                </select>
+                <div className="relative">
+                  <select
+                    className={`${inputCls} pr-10 h-[42px] appearance-none cursor-pointer`}
+                    value={form.status}
+                    onChange={update("status")}
+                  >
+                    <option value="Active">Active Supplier</option>
+                    <option value="Inactive">On Hold / Inactive</option>
+                  </select>
+                  <svg className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+                  </svg>
+                </div>
               </div>
 
               <div>

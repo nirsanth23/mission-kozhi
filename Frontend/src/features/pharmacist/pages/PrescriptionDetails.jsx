@@ -52,7 +52,7 @@ export default function PrescriptionDetails() {
   const { pid } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { getPendingByPid, patientHistory, submitDispense } = usePrescription();
+  const { pendingPrescriptions, getPendingByPid, patientHistory, submitDispense } = usePrescription();
 
   const [patientDetails, setPatientDetails] = useState(null);
   const [doctorDetails, setDoctorDetails] = useState(null);
@@ -69,8 +69,9 @@ export default function PrescriptionDetails() {
         historyId,
         getPendingByPid,
         patientHistory,
+        pendingPrescriptions,
       }),
-    [pid, source, historyId, getPendingByPid, patientHistory]
+    [pid, source, historyId, getPendingByPid, patientHistory, pendingPrescriptions]
   );
 
   const subtotal = useMemo(() => {
@@ -318,11 +319,12 @@ export default function PrescriptionDetails() {
     // --- MEDICINES TABLE ---
     autoTable(doc, {
       startY: 205,
-      head: [["Medicine", "Form", "Qty", "Duration", "Unit Price (₹)", "Total (₹)"]],
+      head: [["Medicine", "Form", "Qty", "Duration", "Schedule", "Unit Price (₹)", "Total (₹)"]],
       body: (bill.lineItems || []).map((item) => [
         item.medicine || "-",
         item.dosageForm || "Capsule",
         item.qty || "-",
+        item.durationVal || "-",
         item.duration || "-",
         `₹ ${Number(item.unitPrice || 0).toFixed(2)}`,
         `₹ ${Number(item.lineTotal || 0).toFixed(2)}`,
@@ -338,8 +340,8 @@ export default function PrescriptionDetails() {
         fontStyle: "bold",
       },
       columnStyles: {
-        4: { halign: "right" },
         5: { halign: "right" },
+        6: { halign: "right" },
       },
       theme: "striped",
       margin: { left: 40, right: 40 },
@@ -433,24 +435,24 @@ export default function PrescriptionDetails() {
   const valCls = "text-xs font-bold text-slate-800";
 
   return (
-    <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+    <div className="bg-[#F2F4F7] min-h-screen p-8">
       <div className="max-w-7xl mx-auto">
 
         {/* Breadcrumb Header Nav */}
         <div className="text-xs font-bold text-slate-400 flex items-center gap-2">
           <Link to="/prescriptions" className="hover:text-slate-600 transition-colors">Prescriptions</Link>
           <span>/</span>
-          <span className="text-[#0F2E6B]">Prescription Details</span>
+          <span className="text-[#0F2E6B]">RX-{data?.dbId || data?.pid}</span>
         </div>
 
         {/* Prescription Metadata Sub-header Bar */}
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 bg-white p-6 rounded-2xl border border-slate-100 shadow-[0_4px_20px_-4px_rgba(15,46,107,0.04)]">
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 mb-8">
           <div>
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-extrabold text-[#0F2E6B]">Prescription Details</h1>
               <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded border ${isDispensed
                 ? 'bg-emerald-50 text-emerald-600 border-emerald-100'
-                : 'bg-amber-50 text-amber-600 border-amber-100'
+                : 'bg-blue-50 text-blue-600 border-blue-100'
                 }`}>
                 {isDispensed ? "Dispensed" : "Pending"}
               </span>
@@ -465,7 +467,7 @@ export default function PrescriptionDetails() {
             </div>
             <div>
               <span className={labelCls}>STATUS</span>
-              <span className={`text-xs font-extrabold ${isDispensed ? 'text-emerald-600' : 'text-amber-600'}`}>
+              <span className={`text-xs font-extrabold ${isDispensed ? 'text-emerald-600' : 'text-blue-600'}`}>
                 {isDispensed ? "Dispensed" : "Pending"}
               </span>
             </div>
@@ -521,35 +523,6 @@ export default function PrescriptionDetails() {
                   </div>
                 </div>
               </div>
-            </div>
-
-            {/* Medicine Items Data Table Sheet */}
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/40">
-                <h3 className="text-xs font-extrabold text-[#0F2E6B] uppercase tracking-wider flex items-center gap-1.5">
-                  <FileText size={14} /> Medicine List
-                </h3>
-              </div>
-              <table className="w-full text-xs text-left">
-                <thead className="bg-slate-50/50 text-slate-400 font-bold uppercase tracking-wider border-b border-slate-100">
-                  <tr>
-                    <th className="px-6 py-3">Medicine</th>
-                    <th className="px-4 py-3">Form</th>
-                    <th className="px-4 py-3">Qty</th>
-                    <th className="px-4 py-3">Duration</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-50 text-slate-700 font-bold">
-                  {bill.lineItems.map((item, idx) => (
-                    <tr key={idx} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="px-6 py-4 text-slate-900">{item.medicine}</td>
-                      <td className="px-4 py-4 text-slate-500 font-medium">{item.dosageForm || "Capsule"}</td>
-                      <td className="px-4 py-4 text-slate-900">{item.qty}</td>
-                      <td className="px-4 py-4 text-slate-600">{item.duration || "4 Days"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
             </div>
 
             {/* Instruction Panels Split Deck */}
@@ -705,6 +678,7 @@ export default function PrescriptionDetails() {
                       <th className="px-4 py-4 text-[11px]">Expiry Date</th>
                       <th className="px-4 py-4 text-[11px]">Form</th>
                       <th className="px-4 py-4 text-[11px]">Qty</th>
+                      <th className="px-4 py-4 text-[11px]">Duration</th>
                       <th className="px-4 py-4 text-[11px]">Schedule Code</th>
                     </tr>
                   </thead>
@@ -716,6 +690,9 @@ export default function PrescriptionDetails() {
                         <td className="px-4 py-4 text-slate-500 font-medium text-xs">{item.dosageForm || "-"}</td>
                         <td className="px-4 py-4 font-bold text-slate-900">
                           <span className="bg-slate-100 px-2.5 py-1 rounded text-xs">{item.qty}</span>
+                        </td>
+                        <td className="px-4 py-4 font-bold text-slate-900">
+                          <span className="bg-slate-100 px-2.5 py-1 rounded text-xs">{item.durationVal || "-"}</span>
                         </td>
                         <td className="px-4 py-4 text-slate-500 font-mono text-xs">{item.duration || "-"}</td>
                       </tr>

@@ -5,8 +5,7 @@ import { useMedicines } from "../context/MedicineContext.jsx";
 import { formatBillAmount } from "../utils/prescriptionBilling.js";
 import { formatDispensedDateTime, parseDispensedDate } from "../utils/dateUtils.js";
 import usePagination from "../hooks/usePagination.js";
-import PaginationControls from "../components/PaginationControls.jsx";
-import { Eye } from "lucide-react";
+import { Eye, ChevronLeft, ChevronRight } from "lucide-react";
 
 export default function Transactions() {
   const { patientHistory } = usePrescription();
@@ -97,11 +96,18 @@ export default function Transactions() {
       });
   }, [patientHistory, selectedDate, selectedMedicine, selectedPatientId, selectedDoctorId]);
 
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+
   // Pagination: Split the table into pages so the transaction list stays readable.
-  const { currentPage, setCurrentPage, totalPages, paginatedItems: paginatedTransactions } = usePagination(transactions, 1, 15);
+  const { currentPage, setCurrentPage, totalPages, paginatedItems: paginatedTransactions } = usePagination(transactions, 1, rowsPerPage);
+
+  // Reset pagination to page 1 upon filtering or changing page size
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedDate, selectedMedicine, selectedPatientId, selectedDoctorId, rowsPerPage]);
 
   return (
-    <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+    <div className="bg-[#F2F4F7] min-h-screen p-8">
       <div className="max-w-7xl mx-auto">
         
         {/* TOP ACTIONS CONTROL HEADER ROW */}
@@ -132,44 +138,59 @@ export default function Transactions() {
 
             <div>
               <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Medicine Name</label>
-              <select
-                value={selectedMedicine}
-                onChange={(e) => setSelectedMedicine(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
-              >
-                <option value="">- All Medicines -</option>
-                {medicineOptions.map((medicineName) => (
-                  <option key={medicineName} value={medicineName}>{medicineName}</option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  value={selectedMedicine}
+                  onChange={(e) => setSelectedMedicine(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+                >
+                  <option value="">- All Medicines -</option>
+                  {medicineOptions.map((medicineName) => (
+                    <option key={medicineName} value={medicineName}>{medicineName}</option>
+                  ))}
+                </select>
+                <svg className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+                </svg>
+              </div>
             </div>
 
             <div>
               <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Patient ID</label>
-              <select
-                value={selectedPatientId}
-                onChange={(e) => setSelectedPatientId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
-              >
-                <option value="">- All Patients -</option>
-                {patientIdOptions.map((patientId) => (
-                  <option key={patientId} value={patientId}>{patientId}</option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  value={selectedPatientId}
+                  onChange={(e) => setSelectedPatientId(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+                >
+                  <option value="">- All Patients -</option>
+                  {patientIdOptions.map((patientId) => (
+                    <option key={patientId} value={patientId}>{patientId}</option>
+                  ))}
+                </select>
+                <svg className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+                </svg>
+              </div>
             </div>
 
             <div>
               <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Doctor ID</label>
-              <select
-                value={selectedDoctorId}
-                onChange={(e) => setSelectedDoctorId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
-              >
-                <option value="">- All Doctors -</option>
-                {doctorIdOptions.map((doctorId) => (
-                  <option key={doctorId} value={doctorId}>{doctorId}</option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  value={selectedDoctorId}
+                  onChange={(e) => setSelectedDoctorId(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+                >
+                  <option value="">- All Doctors -</option>
+                  {doctorIdOptions.map((doctorId) => (
+                    <option key={doctorId} value={doctorId}>{doctorId}</option>
+                  ))}
+                </select>
+                <svg className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+                </svg>
+              </div>
             </div>
           </div>
         </div>
@@ -242,13 +263,55 @@ export default function Transactions() {
 
           {/* Table pagination: Keep long transaction histories manageable without overwhelming the screen. */}
           {transactions.length > 0 && (
-            <div className="p-6 border-t border-slate-50 bg-slate-50/10">
-              <PaginationControls
-                currentPage={currentPage}
-                totalPages={totalPages}
-                onPrev={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-                onNext={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
-              />
+            <div className="px-8 py-4 flex flex-col sm:flex-row justify-between items-center bg-slate-50/30 gap-4 border-t border-slate-50">
+              <span className="text-[11px] font-bold text-slate-400 uppercase">
+                Showing {((currentPage - 1) * rowsPerPage) + 1} to {Math.min(currentPage * rowsPerPage, transactions.length)} of {transactions.length} transactions
+              </span>
+              
+              <div className="flex items-center gap-6">
+                <div className="flex items-center gap-1">
+                  <button
+                    disabled={currentPage === 1}
+                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                    className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+                  >
+                    <ChevronLeft size={14} />
+                  </button>
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                    <button
+                      key={page}
+                      onClick={() => setCurrentPage(page)}
+                      className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${
+                        currentPage === page 
+                          ? "bg-[#0F2E6B] text-white" 
+                          : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"
+                      }`}
+                    >
+                      {page}
+                    </button>
+                  ))}
+                  <button
+                    disabled={currentPage === totalPages}
+                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                    className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+                  >
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
+                  <span>Rows per page:</span>
+                  <select
+                    value={rowsPerPage}
+                    onChange={(e) => { setRowsPerPage(Number(e.target.value)); setCurrentPage(1); }}
+                    className="bg-white border border-slate-200 rounded px-1.5 py-1 outline-none text-slate-700 shadow-sm animate-none"
+                  >
+                    <option value={5}>5</option>
+                    <option value={10}>10</option>
+                    <option value={25}>25</option>
+                  </select>
+                </div>
+              </div>
             </div>
           )}
         </div>

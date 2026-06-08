@@ -116,7 +116,7 @@ export default function Inventory() {
   };
 
   return (
-    <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+    <div className="bg-[#F2F4F7] min-h-screen p-8">
       {/* HEADER SECTION */}
       <div className="flex justify-between items-start mb-8">
         <div>
@@ -160,8 +160,8 @@ export default function Inventory() {
           trend={`${lowStockCount} low stocks`}
           fontColor={lowStockFontColor}
           trendColor={lowStockTrendColor}
+          isOrangeBorder={lowStockCount > 0}
           onClick={() => navigate("/low-stocks")}
-
         />
         <InventoryStatCard
           label="EXPIRED MEDICINES"
@@ -169,8 +169,8 @@ export default function Inventory() {
           trend={`${expiredStockCount} expired stocks`}
           fontColor={expiredFontColor}
           trendColor={expiredTrendColor}
+          isRedBorder={expiredStockCount > 0}
           onClick={() => navigate("/expired-medicines")}
-
         />
         <InventoryStatCard
           label="INVENTORY VALUE"
@@ -352,14 +352,21 @@ export default function Inventory() {
   );
 }
 
-function InventoryStatCard({ label, value, trend, isBlueBorder, fontColor, trendColor, onClick }) {
+function InventoryStatCard({ label, value, trend, isBlueBorder, isRedBorder, isOrangeBorder, fontColor, trendColor, onClick }) {
   const isFontClass = fontColor && fontColor.startsWith('text-');
   const isTrendClass = trendColor && trendColor.startsWith('text-');
+  const borderLeftClass = isBlueBorder
+    ? 'border-l-blue-900'
+    : isRedBorder
+      ? 'border-l-red-600'
+      : isOrangeBorder
+        ? 'border-l-orange-500'
+        : 'border-l-transparent';
 
   return (
     <button
       onClick={onClick}
-      className={`bg-white p-6 rounded-2xl shadow-sm border border-slate-100 border-l-4 text-left transition-all hover:shadow-md flex flex-col justify-between min-h-[135px] ${isBlueBorder ? 'border-l-blue-900' : 'border-l-transparent'}`}
+      className={`bg-white p-6 rounded-2xl shadow-sm border border-slate-100 border-l-4 text-left transition-all hover:shadow-md flex flex-col justify-between min-h-[135px] ${borderLeftClass}`}
     >
       <p className="text-[9px] font-black text-slate-400 uppercase tracking-wider mb-1">{label}</p>
       <div className="flex items-baseline justify-between gap-2 w-full mt-auto">

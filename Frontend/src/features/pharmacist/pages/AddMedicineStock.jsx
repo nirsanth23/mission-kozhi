@@ -76,7 +76,7 @@ export default function AddMedicineStock() {
     const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all font-semibold text-slate-800";
 
     return (
-        <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+        <div className="bg-[#F2F4F7] min-h-screen p-8">
             <div className="max-w-7xl mx-auto">
 
                 {/* BREADCRUMB NAVIGATION */}

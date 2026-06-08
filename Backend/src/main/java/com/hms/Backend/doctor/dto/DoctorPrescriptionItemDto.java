@@ -14,6 +14,7 @@ public class DoctorPrescriptionItemDto {
     private String morningDose;
     private String afternoonDose;
     private String nightDose;
+    private String duration;
 
     public DoctorPrescriptionItemDto() {
     }

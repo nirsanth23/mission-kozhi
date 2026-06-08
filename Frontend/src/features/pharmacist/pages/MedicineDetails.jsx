@@ -192,7 +192,7 @@ export default function MedicineDetails() {
     };
 
     if (isLoading && !medicine) {
-        return <div className="p-8 pt-24 text-slate-500 italic bg-[#F2F4F7] min-h-screen">Loading component tracking records...</div>;
+        return <div className="p-8 text-slate-500 italic bg-[#F2F4F7] min-h-screen">Loading component tracking records...</div>;
     }
 
     if (!medicine) {
@@ -207,13 +207,13 @@ export default function MedicineDetails() {
     }
 
     return (
-        <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+        <div className="bg-[#F2F4F7] min-h-screen p-8">
 
             {/* BREADCRUMB HEADER NAV TRACK */}
             <div className="text-xs font-bold text-slate-400 mb-4 flex items-center gap-2">
                 <Link to="/inventory" className="hover:text-slate-600">Inventory</Link>
                 <span>/</span>
-                <span className="text-[#0F2E6B]">Medicine Details</span>
+                <span className="text-[#0F2E6B]">{medicine.name}</span>
             </div>
 
             {/* TOP ACTIONS CONTROL HEADER ROW */}
@@ -397,7 +397,7 @@ export default function MedicineDetails() {
                                             quantity={batch.quantity ?? 0}
                                             manufacturingDate={formatDate(batch.manufacturingDate)}
                                             expiryDate={formatDate(batch.expiryDate)}
-                                            expired={Boolean(batch.expired)}
+                                            expired={Boolean(batch.expired) || (batch.expiryDate && new Date(batch.expiryDate) < new Date())}
                                             batch={batch}
                                             onEdit={() => setEditingBatch(batch)}
                                             onDelete={() => setDeleteBatchTarget(batch)}
@@ -634,13 +634,18 @@ function StatCard({ label, value, unit, subtext, isAlert, variant, icon }) {
     );
 }
 
-function BatchRow({ stockNo, quantity, manufacturingDate, expiryDate, onEdit, onDelete }) {
+function BatchRow({ stockNo, quantity, manufacturingDate, expiryDate, expired, onEdit, onDelete }) {
+    const textClass = expired ? "text-red-600 font-extrabold" : "text-slate-500 font-medium";
+    const qtyClass = expired ? "text-red-600 font-black" : "text-slate-900 font-black";
+
     return (
-        <tr className="hover:bg-slate-50/50 transition-colors">
+        <tr className={`hover:bg-slate-50/50 transition-colors ${expired ? 'bg-red-50/30' : ''}`}>
             <td className="px-8 py-4 text-slate-800 font-extrabold">{stockNo}</td>
             <td className="px-4 py-4 text-slate-500 font-medium">{manufacturingDate}</td>
-            <td className="px-4 py-4 text-slate-500 font-medium">{expiryDate}</td>
-            <td className="px-8 py-4 text-right text-slate-900 font-black">{Number(quantity ?? 0).toLocaleString()} Units</td>
+            <td className={`px-4 py-4 ${textClass}`}>
+                {expiryDate} {expired && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[9px] font-black uppercase tracking-wider">Expired</span>}
+            </td>
+            <td className={`px-8 py-4 text-right ${qtyClass}`}>{Number(quantity ?? 0).toLocaleString()} Units</td>
             <td className="px-6 py-4 text-center">
                 <div className="flex items-center justify-center gap-2">
                     <button

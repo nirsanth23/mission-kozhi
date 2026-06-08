@@ -77,6 +77,7 @@ public class PrescriptionService {
                 });
         }
         dto.setStatus(p.getStatus());
+        dto.setPriority(p.getPriority());
         dto.setNotes(p.getNotes());
         dto.setSentToPharmacyAt(p.getSentToPharmacyAt());
         dto.setUpdatedAt(p.getUpdatedAt());
@@ -91,6 +92,7 @@ public class PrescriptionService {
             itemDto.setMorningDose(item.getMorningDose());
             itemDto.setAfternoonDose(item.getAfternoonDose());
             itemDto.setNightDose(item.getNightDose());
+            itemDto.setDuration(item.getDuration());
 
             BigDecimal unitPrice = BigDecimal.ZERO;
             String strength = "";

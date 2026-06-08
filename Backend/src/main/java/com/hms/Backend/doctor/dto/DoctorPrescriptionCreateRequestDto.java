@@ -16,6 +16,7 @@ public class DoctorPrescriptionCreateRequestDto {
     private String doctorName;
     private String notes;
     private Long visitId;
+    private String priority;
     private List<DoctorPrescriptionItemRequestDto> items = new ArrayList<>();
 
     public DoctorPrescriptionCreateRequestDto() {

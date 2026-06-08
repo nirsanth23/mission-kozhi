@@ -34,6 +34,7 @@ public class Prescription {
     private String patientCode;
     private String patientName;
     private String status;
+    private String priority;
     private String notes;
     @Column(name = "billed_amount", precision = 12, scale = 2)
     private BigDecimal billedAmount;

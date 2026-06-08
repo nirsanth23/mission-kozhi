@@ -41,7 +41,7 @@ export default function LowStockMedicines() {
     }, [lowStockMedicines]);
 
     return (
-        <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+        <div className="bg-[#F2F4F7] min-h-screen p-8">
 
             {/* HEADER SECTION */}
             <div className="flex justify-between items-start mb-8">
@@ -53,7 +53,7 @@ export default function LowStockMedicines() {
                 </div>
                 <div className="flex gap-3">
                     <button className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2 rounded-lg font-bold text-slate-700 text-xs shadow-sm hover:bg-slate-50 transition-colors">
-                        <Download size={16} /> Export CSV
+                        <Download size={16} /> Export Metrics
                     </button>
                 </div>
             </div>
@@ -126,7 +126,7 @@ export default function LowStockMedicines() {
                                                 <span className="text-slate-900 font-extrabold text-sm">{m.name}</span>
                                             </div>
                                         </td>
-                                        <td className="px-4 py-4 text-slate-400 font-mono">#{m.id}</td>
+                                        <td className="px-4 py-4 text-slate-400 font-mono">{m.sku || `SKU-${m.id}`}</td>
                                         <td className="px-4 py-4 text-slate-500 font-medium">{m.group || "—"}</td>
                                         <td className="px-4 py-4">
                                             <span className="bg-orange-50 text-orange-500 border border-orange-100 text-[11px] font-black px-2.5 py-0.5 rounded">

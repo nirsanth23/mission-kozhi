@@ -25,6 +25,11 @@ public class SupplierController {
         return supplierService.getAllSuppliers();
     }
 
+    @GetMapping("/active")
+    public List<Supplier> getActiveSuppliers() {
+        return supplierService.getActiveSuppliers();
+    }
+
     @GetMapping("/{id}")
     public Supplier getSupplierById(@PathVariable Long id) {
         return supplierService.getSupplierById(id);

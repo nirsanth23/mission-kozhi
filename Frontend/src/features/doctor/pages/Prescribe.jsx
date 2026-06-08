@@ -36,6 +36,8 @@ const Prescribe = () => {
   const [afternoon, setAfternoon] = useState('0');
   const [night, setNight] = useState('0');
   const [notes, setNotes] = useState('');
+  const [duration, setDuration] = useState('');
+  const [priority, setPriority] = useState('ROUTINE');
 
   // Dropdown States for Medicine
   const [showDropdown, setShowDropdown] = useState(false);
@@ -139,6 +141,7 @@ const Prescribe = () => {
     setMorning('0');
     setAfternoon('0');
     setNight('0');
+    setDuration('');
   };
 
   const normalizeDose = (dose) => {
@@ -172,6 +175,13 @@ const Prescribe = () => {
       return;
     }
 
+    // 2b. Validate Duration
+    if (!duration.trim()) {
+      setErrorMessage("Please enter a duration (number of days) before adding.");
+      setShowErrorModal(true);
+      return;
+    }
+
     const morningDose = normalizeDose(morning);
     const afternoonDose = normalizeDose(afternoon);
     const nightDose = normalizeDose(night);
@@ -180,6 +190,7 @@ const Prescribe = () => {
       medicineCode: selectedMedicine.code,
       medicineName: selectedMedicine.name,
       quantity: `${quantity.trim()} ${selectedMedicine.unit || 'Tablets'}`,
+      duration: `${duration.trim()} Days`,
       mealTime,
       morningDose,
       afternoonDose,
@@ -227,11 +238,13 @@ const Prescribe = () => {
         patientName: patient.name,
         doctorName: doctor.fullName,
         visitId,
+        priority,
         notes: notes.trim() || null,
         items: prescriptions.map((item) => ({
           medicineCode: item.medicineCode,
           medicineName: item.medicineName,
           quantity: item.quantity,
+          duration: item.duration,
           mealTime: item.mealTime,
           morningDose: item.morningDose,
           afternoonDose: item.afternoonDose,
@@ -333,6 +346,11 @@ const Prescribe = () => {
               <label className="w-[150px] whitespace-nowrap text-gray-700 text-[14px] font-medium shrink-0">Quantity</label>
               <input type="text" value={quantity} onChange={(e) => setQuantity(e.target.value)} className="flex-1 bg-[#E3EBF3] rounded-md px-4 py-2.5 text-[14px] outline-none shadow-[inset_0_0_0_0.2px_#1D242E]" placeholder="e.g. 16" />
             </div>
+
+            <div className="flex items-center gap-4">
+              <label className="w-[150px] whitespace-nowrap text-gray-700 text-[14px] font-medium shrink-0">Duration (Days)</label>
+              <input type="text" value={duration} onChange={(e) => setDuration(e.target.value)} className="flex-1 bg-[#E3EBF3] rounded-md px-4 py-2.5 text-[14px] outline-none shadow-[inset_0_0_0_0.2px_#1D242E]" placeholder="e.g. 5" />
+            </div>
             
             <div className="flex items-center justify-center gap-8 mt-2">
               <label className="flex items-center gap-2 cursor-pointer">
@@ -379,6 +397,7 @@ const Prescribe = () => {
                   <th className="py-4 px-6 rounded-l-xl whitespace-nowrap">Medicine ID</th>
                   <th className="py-4 px-6 whitespace-nowrap">Medicine Name</th>
                   <th className="py-4 px-6 whitespace-nowrap">Quantity</th>
+                  <th className="py-4 px-6 whitespace-nowrap">Duration</th>
                   <th className="py-4 px-6 whitespace-nowrap">Time</th>
                   <th className="py-4 px-6 whitespace-nowrap">Schedule</th>
                   <th className="py-4 px-6 text-center rounded-r-xl whitespace-nowrap">Activity</th>
@@ -390,6 +409,7 @@ const Prescribe = () => {
                     <td className="py-4 px-6 font-medium text-gray-800">{med.medicineCode}</td>
                     <td className="py-4 px-6">{med.medicineName}</td>
                     <td className="py-4 px-6">{med.quantity}</td>
+                    <td className="py-4 px-6">{med.duration}</td>
                     <td className="py-4 px-6">{med.mealTime}</td>
                     <td className="py-4 px-6">{med.schedule}</td>
                     <td className="py-4 px-6 flex justify-center gap-3">
@@ -399,20 +419,39 @@ const Prescribe = () => {
                   </tr>
                 ))}
                 {prescriptions.length === 0 && (
-                  <tr><td colSpan="6" className="text-center py-8 text-gray-400 italic">No medicines added yet.</td></tr>
+                  <tr><td colSpan="7" className="text-center py-8 text-gray-400 italic">No medicines added yet.</td></tr>
                 )}
               </tbody>
             </table>
           </div>
           
-          <div className="mt-4 pt-4 border-t border-gray-50 shrink-0 flex flex-col gap-2">
-            <label className="text-gray-700 text-[14px] font-bold">Additional Notes</label>
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Add any specific instructions or notes for the pharmacist..."
-              className="w-full bg-[#E3EBF3] rounded-md px-4 py-2.5 text-[14px] outline-none shadow-[inset_0_0_0_0.2px_#1D242E] resize-none h-20"
-            />
+          <div className="mt-4 pt-4 border-t border-gray-50 shrink-0 grid grid-cols-2 gap-6">
+            <div className="flex flex-col gap-2">
+              <label className="text-gray-700 text-[14px] font-bold">Priority</label>
+              <div className="relative">
+                <select
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value)}
+                  className="w-full bg-[#E3EBF3] rounded-md px-4 py-2.5 text-[14px] outline-none shadow-[inset_0_0_0_0.2px_#1D242E] cursor-pointer appearance-none"
+                >
+                  <option value="ROUTINE">Routine</option>
+                  <option value="URGENT">Urgent</option>
+                  <option value="CRITICAL">Critical</option>
+                </select>
+                <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500">
+                  <ChevronDown size={16} />
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              <label className="text-gray-700 text-[14px] font-bold">Additional Notes</label>
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Add any specific instructions or notes for the pharmacist..."
+                className="w-full bg-[#E3EBF3] rounded-md px-4 py-2.5 text-[14px] outline-none shadow-[inset_0_0_0_0.2px_#1D242E] resize-none h-20"
+              />
+            </div>
           </div>
           
           <div className="flex justify-end pt-4 mt-2 border-t border-gray-50 shrink-0">
@@ -433,7 +472,7 @@ const Prescribe = () => {
           <div className="bg-white rounded-[2rem] shadow-2xl flex flex-col items-center justify-center w-[450px] py-12 px-8 transform transition-all animate-in fade-in zoom-in duration-200">
             <h2 className="text-[#00C853] text-[32px] font-extrabold tracking-tight mb-2">Success!</h2>
             <p className="text-gray-500 text-[15px] mb-8 text-center leading-tight">Prescription sent to<br/>the pharmacy successfully</p>
-            <button onClick={() => { setShowSuccessModal(false); setPrescriptions([]); resetForm(); setNotes(''); navigate(`/doctor/patients/${id}/consultation`, { state: { ...breadcrumbState, visitId, consultationActivity: { ...breadcrumbState.consultationActivity, prescriptionsHaveItems: true } } }); }} className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white w-[200px] py-3 rounded-xl font-bold text-[15px] transition-colors shadow-sm outline-none">
+            <button onClick={() => { setShowSuccessModal(false); setPrescriptions([]); resetForm(); setNotes(''); setPriority('ROUTINE'); navigate(`/doctor/patients/${id}/consultation`, { state: { ...breadcrumbState, visitId, consultationActivity: { ...breadcrumbState.consultationActivity, prescriptionsHaveItems: true } } }); }} className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white w-[200px] py-3 rounded-xl font-bold text-[15px] transition-colors shadow-sm outline-none">
               Done
             </button>
           </div>

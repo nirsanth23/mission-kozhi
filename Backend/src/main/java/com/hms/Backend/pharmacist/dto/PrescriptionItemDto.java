@@ -17,6 +17,7 @@ public class PrescriptionItemDto {
     private String strength;
     private String dosageForm;
     private String expiryDate;
+    private String duration;
 
 
 

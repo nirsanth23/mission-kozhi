@@ -134,6 +134,14 @@ export function MedicineProvider({ children }) {
     return nextSuppliers;
   }, []);
 
+  const fetchActiveSuppliers = useCallback(async () => {
+    const res = await requestPharmacistApi(
+      ['/api/suppliers/active'],
+      (url) => axios.get(url, getAuthHeaders())
+    );
+    return Array.isArray(res.data) ? res.data : [];
+  }, []);
+
   const updateSupplier = useCallback(async (id, payload) => {
     const res = await requestPharmacistApi(
       ['/api/suppliers'].map((path) => `${path}/${id}`),
@@ -234,6 +242,7 @@ export function MedicineProvider({ children }) {
         getMedicineUsage,
         createSupplier,
         fetchSuppliers,
+        fetchActiveSuppliers,
         updateSupplier,
         deleteSupplier
       }),
@@ -253,6 +262,7 @@ export function MedicineProvider({ children }) {
         getMedicineUsage,
         createSupplier,
         fetchSuppliers,
+        fetchActiveSuppliers,
         updateSupplier,
         deleteSupplier
       ]

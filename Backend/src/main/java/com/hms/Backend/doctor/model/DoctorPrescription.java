@@ -46,6 +46,9 @@ public class DoctorPrescription {
     @Column(nullable = false, length = 40)
     private String status;
 
+    @Column(length = 40)
+    private String priority;
+
     @Column(length = 2000)
     private String notes;
 

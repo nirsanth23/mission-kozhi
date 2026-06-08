@@ -61,7 +61,7 @@ export default function TransactionDetail() {
   }
 
   return (
-    <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+    <div className="bg-[#F2F4F7] min-h-screen p-8">
       <div className="max-w-7xl mx-auto">
         
         {/* TOP ACTIONS CONTROL HEADER ROW */}
