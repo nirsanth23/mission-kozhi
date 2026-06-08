@@ -119,13 +119,20 @@ export default function Dashboard() {
         pharmacyQueueCount = prescriptions.length;
       }
 
+      // 6. Fetch Visitor Inquiries count
+      const visitorRes = await fetch("/api/visitor-inquiries/count", { headers: getAuthHeaders() });
+      let visitorCount = 0;
+      if (visitorRes.ok) {
+        visitorCount = await visitorRes.json();
+      }
+
       setCounts({
         appointments: todayApps.length,
         patients: todayPatientsCount,
         waitingCheckins: todayApps.filter(a => a.status === "Waiting").length,
         doctorsAvailable: docsCount,
         pendingBilling: pendingBillingCount,
-        visitorInquiries: 0, // Placeholder
+        visitorInquiries: visitorCount,
         consultationQueue: todayApps.filter(a => a.status === "Checked In").length,
         billingQueue: pendingBillingCount,
         pharmacyQueue: pharmacyQueueCount
@@ -227,14 +234,20 @@ export default function Dashboard() {
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
         {[
-          { label: "TOTAL PATIENTS TODAY", value: counts.patients },
-          { label: "APPOINTMENTS TODAY", value: counts.appointments },
-          { label: "WAITING CHECK-INS", value: counts.waitingCheckins },
-          { label: "DOCTORS AVAILABLE", value: counts.doctorsAvailable },
-          { label: "PENDING BILLING ISSUES", value: counts.pendingBilling },
-          { label: "VISITOR INQUIRIES", value: counts.visitorInquiries },
+          { label: "TOTAL PATIENTS TODAY", value: counts.patients, path: null },
+          { label: "APPOINTMENTS TODAY", value: counts.appointments, path: null },
+          { label: "WAITING CHECK-INS", value: counts.waitingCheckins, path: null },
+          { label: "DOCTORS AVAILABLE", value: counts.doctorsAvailable, path: null },
+          { label: "PENDING BILLING ISSUES", value: counts.pendingBilling, path: null },
+          { label: "VISITOR INQUIRIES", value: counts.visitorInquiries, path: "visitor-inquiries" },
         ].map((stat, idx) => (
-          <div key={idx} className="bg-[#D9E2FF]/40 p-5 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-l-2 border-[#061E8A] flex flex-col justify-between h-[97px]">
+          <div
+            key={idx}
+            onClick={() => stat.path && navigate(stat.path)}
+            className={`bg-[#D9E2FF]/40 p-5 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-l-2 border-[#061E8A] flex flex-col justify-between h-[97px] ${
+              stat.path ? "cursor-pointer hover:bg-[#c7d3fa]/50 transition" : ""
+            }`}
+          >
             <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Inter',sans-serif]">{stat.label}</span>
             <span className="text-3xl font-bold text-gray-900 font-['Inter',sans-serif]">{stat.value}</span>
           </div>
@@ -278,10 +291,23 @@ export default function Dashboard() {
                       <td className="px-6 py-5 text-sm text-gray-500 font-['Inter',sans-serif]">{row.department}</td>
                       <td className="px-6 py-5 text-sm text-gray-500 font-['Inter',sans-serif]">{row.purpose}</td>
                       <td className="px-6 py-5">
-                        <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide font-['Inter',sans-serif]
-                          ${row.status === 'Checked In' ? 'bg-[#E1F7ED] text-[#22C55E]' : 
-                            row.status === 'Scheduled' ? 'bg-[#D9E2FF] text-[#061E8A]' : 
-                            'bg-[#FFF0E6] text-[#FF7A00]'}`}>
+                        <span style={{
+                            fontFamily: "'Inter', sans-serif",
+                            fontWeight: 700,
+                            fontSize: '10px',
+                            lineHeight: '20px',
+                            letterSpacing: '0px',
+                            padding: '0px 8px',
+                            borderRadius: '6px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            height: '20px',
+                            ...(row.status === 'Checked In'
+                              ? { background: '#E1F7ED', color: '#22C55E' }
+                              : row.status === 'Scheduled'
+                              ? { background: '#DBEAFE', color: '#061E8A' }
+                              : { background: '#FFF0E6', color: '#FF7A00' })
+                          }}>
                           {row.status}
                         </span>
                       </td>
@@ -359,15 +385,16 @@ export default function Dashboard() {
             </div>
             <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
               {[
-                { label: "New Registration", icon: <UserPlus size={24} />, active: false },
-                { label: "Schedule Appointment", icon: <Calendar size={24} /> },
-                { label: "Check-In Patient", icon: <LogIn size={24} /> },
-                { label: "Find Patient", icon: <Search size={24} /> },
-                { label: "Print Token", icon: <Printer size={24} /> },
-                { label: "Billing Support", icon: <HelpCircle size={24} /> }
+                { label: "New Registration", icon: <UserPlus size={24} />, path: null },
+                { label: "Schedule Appointment", icon: <Calendar size={24} />, path: null },
+                { label: "Check-In Patient", icon: <LogIn size={24} />, path: "patient-checkin" },
+                { label: "Find Patient", icon: <Search size={24} />, path: null },
+                { label: "Print Token", icon: <Printer size={24} />, path: null },
+                { label: "Billing Support", icon: <HelpCircle size={24} />, path: null }
               ].map((action, idx) => (
                 <button
                   key={idx}
+                  onClick={() => action.path && navigate(action.path)}
                   className="flex flex-col items-center justify-center p-4 rounded-2xl transition gap-3 border-none cursor-pointer bg-[#F9FAFB] text-[#061E8A] hover:bg-[#F0F4FF]"
                 >
                   <div className="text-[#061E8A]">

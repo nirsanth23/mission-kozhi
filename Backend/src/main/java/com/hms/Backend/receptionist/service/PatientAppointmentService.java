@@ -86,6 +86,15 @@ public class PatientAppointmentService {
             return appointmentRepository.save(appointment);
         }).orElseThrow(() -> new RuntimeException("Appointment not found with id " + id));
     }
+
+    // Full check-in: mark arrived and set status to "Checked In"
+    public PatientAppointment checkInPatient(Long id) {
+        return appointmentRepository.findById(id).map(appointment -> {
+            appointment.setArrived(true);
+            appointment.setStatus("Checked In");
+            return appointmentRepository.save(appointment);
+        }).orElseThrow(() -> new RuntimeException("Appointment not found with id " + id));
+    }
     
     public PatientAppointment updateStatus(Long id, String status) {
         return appointmentRepository.findById(id).map(appointment -> {
