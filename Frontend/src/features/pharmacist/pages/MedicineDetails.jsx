@@ -213,7 +213,7 @@ export default function MedicineDetails() {
             <div className="text-xs font-bold text-slate-400 mb-4 flex items-center gap-2">
                 <Link to="/inventory" className="hover:text-slate-600">Inventory</Link>
                 <span>/</span>
-                <span className="text-[#0F2E6B]">Medicine Details</span>
+                <span className="text-[#0F2E6B]">{medicine.name}</span>
             </div>
 
             {/* TOP ACTIONS CONTROL HEADER ROW */}

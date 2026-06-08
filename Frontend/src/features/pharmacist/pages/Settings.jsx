@@ -164,7 +164,7 @@ export default function Settings() {
 
       {saveMessage && (
         <div className="mb-6 rounded-xl px-5 py-3.5 text-xs font-bold bg-blue-50 text-[#0F2E6B] border border-blue-100 shadow-sm flex items-center gap-2">
-          <span>ℹ️ {saveMessage}</span>
+          <span>{saveMessage}</span>
         </div>
       )}
 

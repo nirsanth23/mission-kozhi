@@ -118,6 +118,38 @@ export default function ReportDetails() {
       .sort((a, b) => a.localeCompare(b));
   }, [patientHistory]);
 
+  // Helper to calculate revenue for a list of medicine items (Selling Amount - Spent Amount)
+  const getRevenueForItems = useCallback((items) => {
+    return (items || []).reduce((sum, item) => {
+      if (selectedMedicine && item.medicine !== selectedMedicine) {
+        return sum;
+      }
+      const med = (medicines || []).find((m) => m.name === item.medicine);
+      const qty = parseQuantity(item.qty);
+
+      let sellingPrice = 0;
+      if (med) {
+        sellingPrice = Number(med.price);
+      } else {
+        sellingPrice = Number(item.unitPrice);
+      }
+      if (Number.isNaN(sellingPrice) || sellingPrice === undefined || sellingPrice === null) {
+        sellingPrice = 0;
+      }
+
+      let contractPrice = sellingPrice;
+      if (med && med.contractPrice !== undefined && med.contractPrice !== null && med.contractPrice !== "") {
+        contractPrice = Number(med.contractPrice);
+      }
+      if (Number.isNaN(contractPrice) || contractPrice === undefined || contractPrice === null) {
+        contractPrice = sellingPrice;
+      }
+
+      const revenue = (sellingPrice - contractPrice) * qty;
+      return sum + revenue;
+    }, 0);
+  }, [medicines, selectedMedicine]);
+
   // Apply all active filters to prescription history so charts and tables only show relevant transactions.
   // Recalculate whenever any filter or history changes to keep data synchronized.
   const filteredHistory = useMemo(() => {
@@ -128,22 +160,6 @@ export default function ReportDetails() {
   // Also find the most recent transaction date to show when the report was last updated.
   // Recalculate when filtered data changes to always show current numbers.
   const { lastDayRevenue, lastDayCustomers, lastUpdated } = useMemo(() => {
-    const now = new Date();
-    const lastDayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 0, 0, 0, 0);
-    const lastDayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-
-    const lastDayEntries = filteredHistory.filter((entry) => {
-      const dispensedDate = parseDispensedDate(entry);
-      return dispensedDate && dispensedDate >= lastDayStart && dispensedDate < lastDayEnd;
-    });
-
-    const revenue = lastDayEntries.reduce(
-      (sum, entry) => sum + Number(entry.billedAmount ?? 0),
-      0
-    );
-
-    const customers = new Set(lastDayEntries.map((entry) => entry.pid)).size;
-
     const latestDispensedDate = filteredHistory
       .map((entry) => parseDispensedDate(entry))
       .filter(Boolean)
@@ -157,12 +173,30 @@ export default function ReportDetails() {
       })
       : "-";
 
+    let lastDayEntries = [];
+    if (latestDispensedDate) {
+      const lastDayStart = new Date(latestDispensedDate.getFullYear(), latestDispensedDate.getMonth(), latestDispensedDate.getDate(), 0, 0, 0, 0);
+      const lastDayEnd = new Date(latestDispensedDate.getFullYear(), latestDispensedDate.getMonth(), latestDispensedDate.getDate() + 1, 0, 0, 0, 0);
+
+      lastDayEntries = filteredHistory.filter((entry) => {
+        const dispensedDate = parseDispensedDate(entry);
+        return dispensedDate && dispensedDate >= lastDayStart && dispensedDate < lastDayEnd;
+      });
+    }
+
+    const revenue = lastDayEntries.reduce(
+      (sum, entry) => sum + getRevenueForItems(entry.items),
+      0
+    );
+
+    const customers = new Set(lastDayEntries.map((entry) => entry.pid)).size;
+
     return {
       lastDayRevenue: revenue,
       lastDayCustomers: customers,
       lastUpdated: updatedLabel,
     };
-  }, [filteredHistory]);
+  }, [filteredHistory, getRevenueForItems]);
 
 
   // Group transactions by selected date range and aggregate Spent and Selling amounts.
@@ -384,7 +418,6 @@ export default function ReportDetails() {
     const rows = sortedEntries.flatMap((entry, index) => {
       const transactionId = entry.transactionId || (entry.dbId ? `T${String(entry.dbId).padStart(4, "0")}` : `T${String(index + 1).padStart(4, "0")}`);
       const dispensedAt = formatDispensedDateTime(entry);
-      const revenue = Number(entry.billedAmount ?? 0).toFixed(2);
 
       // Get all medicines in this prescription, or show a placeholder if there are none.
       const allItems = Array.isArray(entry.items) && entry.items.length > 0
@@ -397,13 +430,16 @@ export default function ReportDetails() {
         : allItems;
       const exportItems = items.length > 0 ? items : [{ medicine: "-", qty: "-", duration: "-" }];
 
-      return exportItems.map((item) => [
-        transactionId,
-        dispensedAt,
-        entry.pid || "-",
-        item.medicine || "-",
-        revenue,
-      ]);
+      return exportItems.map((item) => {
+        const itemRevenue = getRevenueForItems([item]);
+        return [
+          transactionId,
+          dispensedAt,
+          entry.pid || "-",
+          item.medicine || "-",
+          itemRevenue.toFixed(2),
+        ];
+      });
     });
 
     // Add the table to the PDF with styled headers and alternating row colors for readability.
@@ -452,13 +488,13 @@ export default function ReportDetails() {
           <StatCard
             label="Total Revenue"
             value={formatBillAmount(lastDayRevenue)}
-            subtext="Last Day"
+            subtext="Current Day"
             icon={<Wallet size={20} className="text-slate-300" />}
           />
           <StatCard
             label="Total Customers"
             value={lastDayCustomers}
-            subtext="Last Day"
+            subtext="Current Day"
             icon={<Users size={20} className="text-slate-300" />}
           />
         </div>

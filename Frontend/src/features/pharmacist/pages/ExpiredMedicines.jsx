@@ -52,7 +52,7 @@ export default function ExpiredMedicines() {
                 </div>
                 <div className="flex gap-3">
                     <button className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2 rounded-lg font-bold text-slate-700 text-xs shadow-sm hover:bg-slate-50 transition-colors">
-                        <Download size={16} /> Export CSV
+                        <Download size={16} /> Export Metrics
                     </button>
                 </div>
             </div>
@@ -125,7 +125,7 @@ export default function ExpiredMedicines() {
                                                 <span className="text-slate-900 font-extrabold text-sm">{m.name}</span>
                                             </div>
                                         </td>
-                                        <td className="px-4 py-4 text-slate-400 font-mono">#{m.id}</td>
+                                        <td className="px-4 py-4 text-slate-400 font-mono">{m.sku || `SKU-${m.id}`}</td>
                                         <td className="px-4 py-4 text-slate-500 font-medium">{m.group || "—"}</td>
                                         <td className="px-4 py-4">
                                             <span className="bg-red-50 text-red-600 border border-red-100 text-[11px] font-black px-2.5 py-0.5 rounded">
@@ -211,8 +211,8 @@ export default function ExpiredMedicines() {
                                         key={page}
                                         onClick={() => setCurrentPage(page)}
                                         className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${currentPage === page
-                                                ? "bg-[#0F2E6B] text-white"
-                                                : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"
+                                            ? "bg-[#0F2E6B] text-white"
+                                            : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"
                                             }`}
                                     >
                                         {page}

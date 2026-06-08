@@ -1,15 +1,15 @@
 import React, { useMemo, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
-import { 
-  MinusCircle, 
-  Eye, 
-  PackagePlus, 
-  Info,
-  Trash2,
-  FolderHeart,
-  Download,
-  Plus,
-  Inbox
+import {
+    MinusCircle,
+    Eye,
+    PackagePlus,
+    Info,
+    Trash2,
+    FolderHeart,
+    Download,
+    Plus,
+    Inbox
 } from "lucide-react";
 import AddExistingMedicineModal from "../components/AddExistingMedicineModal.jsx";
 import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
@@ -70,7 +70,7 @@ export default function MedicineGroupDetails() {
 
     return (
         <div className="bg-[#F2F4F7] min-h-screen p-8">
-            
+
             {/* BREADCRUMB HEADER NAV */}
             <div className="text-xs font-bold text-slate-400 mb-4 flex items-center gap-2">
                 <Link to="/inventory" className="hover:text-slate-600">Inventory</Link>
@@ -90,12 +90,12 @@ export default function MedicineGroupDetails() {
                         </span>
                     </div>
                     <p className="text-slate-500 text-xs font-medium mt-1">
-                        Viewing items assigned under the therapeutic collection profile.
+                        Viewing items assigned under the medicine groups.
                     </p>
                 </div>
 
                 <div className="flex gap-3">
-                    <button 
+                    <button
                         onClick={() => setOpenAddExisting(true)}
                         className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2 rounded-lg font-bold text-slate-700 text-xs shadow-sm hover:bg-slate-50 transition-colors"
                     >
@@ -105,19 +105,19 @@ export default function MedicineGroupDetails() {
                         to="/medicines/new"
                         className="flex items-center gap-2 bg-[#0F2E6B] px-4 py-2 rounded-lg font-bold text-white text-xs hover:bg-[#153b82] shadow-md shadow-blue-900/10 transition-all"
                     >
-                        <Plus size={16} /> Add New SKU
+                        <Plus size={16} /> Add New Medicine
                     </Link>
                 </div>
             </div>
 
             {/* CONTENT SPLIT BLUEPRINT WRAPPER */}
             <div className="grid grid-cols-12 gap-6 items-start">
-                
+
                 {/* LEFT COLUMN: Associated medicines data log sheet table (8 Columns) */}
                 <div className="col-span-12 lg:col-span-8 bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
                     <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/40">
                         <h3 className="text-xs font-extrabold text-[#0F2E6B] uppercase tracking-wider flex items-center gap-1.5">
-                            <FolderHeart size={14}/> Assigned Formulations Matrix
+                            <FolderHeart size={14} /> Assigned Formulations Matrix
                         </h3>
                     </div>
                     <table className="w-full text-xs text-left">
@@ -144,7 +144,7 @@ export default function MedicineGroupDetails() {
                                 rows.map((r, idx) => (
                                     <tr key={`${r.id}-${idx}`} className="hover:bg-slate-50/50 transition-colors">
                                         <td className="px-6 py-4 text-slate-900 font-extrabold text-sm">{r.name}</td>
-                                        <td className="px-4 py-4 text-slate-400 font-mono">#{r.id}</td>
+                                        <td className="px-4 py-4 text-slate-400 font-mono">{r.sku || `SKU-${r.id}`}</td>
                                         <td className="px-4 py-4">
                                             <div className="flex items-center gap-2">
                                                 <span className="text-slate-800 font-extrabold">{r.stock ?? 0} Qty</span>
@@ -184,7 +184,7 @@ export default function MedicineGroupDetails() {
                 <div className="col-span-12 lg:col-span-4 space-y-6">
                     <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
                         <div className="flex items-center gap-1.5 text-xs font-black text-[#0F2E6B] uppercase tracking-wider mb-4">
-                            <Info size={14}/> Functional Description
+                            <Info size={14} /> Functional Description
                         </div>
                         <p className="text-xs font-medium text-slate-600 leading-relaxed bg-slate-50 p-4 rounded-xl border border-slate-100 min-h-[120px]">
                             {selectedGroup.description || "No supplemental clinical description parameters registered for this therapeutic category group profile."}
@@ -193,18 +193,18 @@ export default function MedicineGroupDetails() {
 
                     {/* Operational administrative tasks partition */}
                     <div className="space-y-3">
-                        <Link 
+                        <Link
                             to={`/medicine-groups/${selectedGroup.id}/edit`}
                             className="w-full bg-white border border-slate-200 text-slate-700 py-2.5 rounded-xl text-xs font-bold shadow-sm hover:bg-slate-50 transition-all flex items-center justify-center gap-2"
                         >
-                            Amend Group Definition
+                            Update Group Records
                         </Link>
                         <button
                             type="button"
                             onClick={() => setDeleteTarget({ type: "group", id: selectedGroup.id, name: decodedGroup })}
                             className="w-full bg-red-50 text-red-600 border border-red-100 py-2.5 rounded-xl text-xs font-bold hover:bg-red-100 transition-all flex items-center justify-center gap-2"
                         >
-                            <Trash2 size={14} /> Purge Therapeutic Group
+                            <Trash2 size={14} /> Delete Group
                         </button>
                     </div>
                 </div>
@@ -214,7 +214,7 @@ export default function MedicineGroupDetails() {
             <ConfirmDeleteModal
                 open={!!deleteTarget}
                 title={deleteTarget?.type === "group" ? "Delete Medicine Group" : "Remove from Group"}
-                message={deleteTarget?.type === "group" 
+                message={deleteTarget?.type === "group"
                     ? `Are you sure you want to delete the group "${deleteTarget?.name}"? This action cannot be undone.`
                     : `Remove "${deleteTarget?.name}" from this group? The medicine will remain in the system.`
                 }

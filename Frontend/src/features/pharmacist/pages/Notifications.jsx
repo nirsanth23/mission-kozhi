@@ -77,7 +77,7 @@ export default function Notifications() {
       <div className="flex justify-between items-start mb-8 text-left">
         <div>
           <h1 className="text-3xl font-extrabold text-[#0F2E6B]">Notifications</h1>
-          <p className="text-slate-900 mt-1 font-bold text-sm">
+          <p className="text-slate-500 mt-1 font-medium text-sm">
             Alerts are generated automatically from inventory health checks and prescription updates.
           </p>
         </div>
@@ -161,10 +161,10 @@ export default function Notifications() {
                     : "text-blue-950 font-black";
 
                 const messageClass = isExpired
-                  ? "text-red-900 font-semibold"
+                  ? "text-red-1000 font-semibold"
                   : isLowStock
-                    ? "text-orange-900 font-semibold"
-                    : "text-blue-900 font-semibold";
+                    ? "text-orange-1000 font-semibold"
+                    : "text-blue-1000 font-semibold";
 
                 return (
                   <div
@@ -194,7 +194,7 @@ export default function Notifications() {
                         <p
                           className={[
                             "mt-1 text-xs",
-                            isRead ? "text-slate-900 font-medium" : messageClass,
+                            isRead ? "text-slate-1000 font-medium" : messageClass,
                           ].join(" ")}
                         >
                           {notification.message}

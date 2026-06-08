@@ -11,11 +11,12 @@ import {
 export default function EditMedicine() {
   const { medicineId } = useParams();
   const navigate = useNavigate();
-  const { medicines, groups, suppliers, updateMedicine, updateStock, getMedicine } = useMedicines();
+  const { medicines, groups, updateMedicine, updateStock, getMedicine, fetchActiveSuppliers } = useMedicines();
   const [remoteMedicine, setRemoteMedicine] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [activeSuppliers, setActiveSuppliers] = useState([]);
 
   const cachedMedicine = useMemo(
     () => medicines.find((m) => String(m.id) === String(medicineId)),
@@ -58,6 +59,20 @@ export default function EditMedicine() {
       active = false;
     };
   }, [medicineId, getMedicine]);
+
+  useEffect(() => {
+    let active = true;
+    if (fetchActiveSuppliers) {
+      fetchActiveSuppliers()
+        .then((data) => {
+          if (active) setActiveSuppliers(data);
+        })
+        .catch((err) => console.error("Failed to load active suppliers:", err));
+    }
+    return () => {
+      active = false;
+    };
+  }, [fetchActiveSuppliers]);
 
   const medicine = remoteMedicine ?? cachedMedicine;
   const firstBatch = Array.isArray(medicine?.stockBatches) && medicine.stockBatches.length > 0 ? medicine.stockBatches[0] : null;
@@ -154,7 +169,7 @@ export default function EditMedicine() {
       <div className="max-w-7xl mx-auto flex justify-between items-start mb-6">
         <div>
           <h1 className="text-2xl font-extrabold text-[#0F2E6B] tracking-tight">Edit Medicine Record</h1>
-          <p className="text-slate-500 text-xs font-medium">Update parameters and therapeutic classifications for {medicine.name}.</p>
+          <p className="text-slate-500 text-xs font-medium">Update clinical data and inventory parameters for {medicine.name}.</p>
         </div>
         <div className="flex gap-3">
           <button
@@ -342,7 +357,7 @@ export default function EditMedicine() {
                   onChange={(e) => update("supplier", e.target.value)}
                 >
                   <option value="">Select Supplier</option>
-                  {suppliers && suppliers.map(s => (
+                  {activeSuppliers && activeSuppliers.map(s => (
                     <option key={s.id} value={s.name}>{s.name}</option>
                   ))}
                 </select>

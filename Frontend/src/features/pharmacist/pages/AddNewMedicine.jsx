@@ -21,9 +21,10 @@ const _generateCode = (prefix) => {
 
 export default function AddNewMedicine() {
   const navigate = useNavigate();
-  const { createMedicine, groups, suppliers, medicines } = useMedicines();
+  const { createMedicine, groups, medicines, fetchActiveSuppliers } = useMedicines();
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [activeSuppliers, setActiveSuppliers] = useState([]);
 
   const [form, setForm] = useState({
     name: "",
@@ -58,6 +59,20 @@ export default function AddNewMedicine() {
       sessionStorage.removeItem("addNewMedicineFormDraft");
     }
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (fetchActiveSuppliers) {
+      fetchActiveSuppliers()
+        .then((data) => {
+          if (active) setActiveSuppliers(data);
+        })
+        .catch((err) => console.error("Failed to load active suppliers:", err));
+    }
+    return () => {
+      active = false;
+    };
+  }, [fetchActiveSuppliers]);
 
   const handleAddNewSupplier = () => {
     sessionStorage.setItem("addNewMedicineFormDraft", JSON.stringify(form));
@@ -349,7 +364,7 @@ export default function AddNewMedicine() {
                     onChange={update("supplier")}
                   >
                     <option value="">Select Supplier</option>
-                    {suppliers.map(s => (
+                    {activeSuppliers.map(s => (
                       <option key={s.id} value={s.name}>
                         {s.name} ({s.category})
                       </option>

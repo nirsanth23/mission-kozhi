@@ -442,7 +442,7 @@ export default function PrescriptionDetails() {
         <div className="text-xs font-bold text-slate-400 flex items-center gap-2">
           <Link to="/prescriptions" className="hover:text-slate-600 transition-colors">Prescriptions</Link>
           <span>/</span>
-          <span className="text-[#0F2E6B]">Prescription Details</span>
+          <span className="text-[#0F2E6B]">RX-{data?.dbId || data?.pid}</span>
         </div>
 
         {/* Prescription Metadata Sub-header Bar */}
