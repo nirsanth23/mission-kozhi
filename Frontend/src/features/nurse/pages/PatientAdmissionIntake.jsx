@@ -1,23 +1,28 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { 
-  Users, Upload, Plus, Info, CheckCircle2, Circle
+  User, FileText, FileEdit, Upload, Plus, Info, Check, ChevronDown, Users
 } from "lucide-react";
+import axios from "axios";
 import NurseLayout from "../component/layout/NurseLayout";
 
 export default function PatientAdmissionIntake() {
   const navigate = useNavigate();
 
+  // Load dropdown lists from database
+  const [outpatients, setOutpatients] = useState([]);
+  const [beds, setBeds] = useState([]);
+
   // Demographics
-  const [patientId] = useState("PX-99284-01");
-  const [fullName, setFullName] = useState("Johnathan Doe");
+  const [selectedPatientId, setSelectedPatientId] = useState("");
+  const [fullName, setFullName] = useState("");
   const [gender, setGender] = useState("");
   const [dob, setDob] = useState("");
 
   // Placement
   const [admissionDate, setAdmissionDate] = useState("");
   const [department, setDepartment] = useState("Internal Medicine");
-  const [wardBed, setWardBed] = useState("Ward 4B - Bed 12");
+  const [wardBed, setWardBed] = useState("");
 
   // Admission Reason
   const [admissionReason, setAdmissionReason] = useState("");
@@ -41,6 +46,81 @@ export default function PatientAdmissionIntake() {
     primaryRelatives: false
   });
 
+  const getApiConfig = () => {
+    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+    return { API_BASE_URL, headers };
+  };
+
+  useEffect(() => {
+    const loadIntakeData = async () => {
+      try {
+        const { API_BASE_URL, headers } = getApiConfig();
+        const opResponse = await axios.get(`${API_BASE_URL}/api/nurse/outpatients-list`, { headers });
+        setOutpatients(opResponse.data);
+        
+        const bedsResponse = await axios.get(`${API_BASE_URL}/api/nurse/beds`, { headers });
+        setBeds(bedsResponse.data.filter(b => b.status === "Available" || b.status === "Vacant"));
+      } catch (error) {
+        console.error("Failed to load intake options:", error);
+      }
+    };
+    loadIntakeData();
+  }, []);
+
+  const handleCompleteAdmission = async () => {
+    if (!selectedPatientId || !wardBed) {
+      alert("Please select a patient and a bed assignment.");
+      return;
+    }
+    try {
+      const { API_BASE_URL, headers } = getApiConfig();
+      const payload = {
+        patientId: selectedPatientId,
+        fullName,
+        gender,
+        dob,
+        admissionDate: admissionDate || new Date().toLocaleString(),
+        department,
+        wardBed,
+        admissionReason,
+        heartRate,
+        bloodPressure,
+        spo2,
+        allergies,
+        infectionRisk
+      };
+      await axios.post(`${API_BASE_URL}/api/nurse/admissions/complete`, payload, { headers });
+      alert("Admission completed successfully!");
+      navigate("/nurse/beds");
+    } catch (error) {
+      console.error("Failed to complete admission:", error);
+      alert("Error completing admission: " + (error.response?.data || error.message));
+    }
+  };
+
+  const handleSaveDraft = async () => {
+    try {
+      const { API_BASE_URL, headers } = getApiConfig();
+      const payload = {
+        patientId: selectedPatientId,
+        fullName,
+        gender,
+        dob,
+        admissionDate,
+        department,
+        wardBed,
+        admissionReason
+      };
+      await axios.post(`${API_BASE_URL}/api/nurse/admissions/save-draft`, payload, { headers });
+      alert("Draft saved successfully!");
+    } catch (error) {
+      console.error("Failed to save draft:", error);
+      alert("Error saving draft: " + error.message);
+    }
+  };
+
   // Primary Care Team
   const careTeam = [
     { name: "Dr. Marcus Thorne", role: "Attending Physician (Lead)", image: "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=80&h=80&fit=crop" },
@@ -48,109 +128,211 @@ export default function PatientAdmissionIntake() {
     { name: "Nurse James Wilson", role: "Assigned Primary Nurse", image: "https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=80&h=80&fit=crop" }
   ];
 
+
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 px-2 py-4">
+      <div className="flex flex-col gap-6 px-2 py-4 font-sans">
         {/* ─── Header ─── */}
         <div className="flex justify-between items-start">
           <div>
-            <h1 className="text-2xl font-black text-[#061E8A]">Patient Admission Intake</h1>
-            <p className="text-sm text-gray-400 mt-1">Fill in the primary details to initiate ward registration.</p>
+            <h1 className="text-[28px] font-bold text-[#061E8A]">Patient Admission Intake</h1>
+            <p className="text-sm text-gray-500 mt-1">Fill in the primary details to initiate ward registration.</p>
           </div>
           <div className="flex gap-3">
-            <button className="px-5 py-2.5 rounded-xl border-2 border-[#061E8A] text-[#061E8A] text-sm font-bold hover:bg-blue-50 transition">
+            <button 
+              type="button"
+              onClick={handleSaveDraft}
+              className="px-6 py-2.5 rounded-[10px] border border-[#061E8A] text-[#061E8A] text-sm font-semibold hover:bg-blue-50 transition-colors"
+            >
               Save as Draft
             </button>
-            <button className="px-5 py-2.5 rounded-xl bg-[#061E8A] text-white text-sm font-bold shadow-md hover:bg-[#041B83] active:scale-95 transition">
+            <button 
+              type="button"
+              onClick={handleCompleteAdmission}
+              className="px-6 py-2.5 rounded-[10px] bg-[#061E8A] text-white text-sm font-semibold hover:bg-[#04155f] transition-colors shadow-sm"
+            >
               Complete Admission
             </button>
           </div>
         </div>
 
-        {/* ─── Main Content (8:4) ─── */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* ─── Main Content (8:4 layout) ─── */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
           {/* ─── Left Column ─── */}
-          <div className="lg:col-span-8 space-y-6">
+          <div className="lg:col-span-2 space-y-6">
+            
             {/* Demographics & ID */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-              <h2 className="text-base font-black text-[#061E8A] flex items-center gap-2 mb-5">
-                <Users size={18} /> Demographics & ID
-              </h2>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="flex items-center gap-2 mb-6">
+                <User className="text-[#061E8A]" size={20} />
+                <h2 className="text-lg font-bold text-[#061E8A]">Demographics & ID</h2>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-500 mb-1.5">Patient ID</label>
-                  <div className="w-full rounded-xl bg-[#061E8A] text-white px-4 py-2.5 text-sm font-bold">{patientId}</div>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-gray-500 mb-1.5">Full Name</label>
-                  <input type="text" value={fullName} onChange={e => setFullName(e.target.value)} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-blue-100" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-gray-500 mb-1.5">Gender Selection</label>
-                  <select value={gender} onChange={e => setGender(e.target.value)} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none appearance-none">
-                    <option value="">Select Gender</option>
-                    <option>Male</option>
-                    <option>Female</option>
-                    <option>Other</option>
+                  <label className="block text-xs font-semibold text-gray-400 mb-1.5">Patient Selection</label>
+                  <select
+                    value={selectedPatientId}
+                    onChange={e => {
+                      const pId = e.target.value;
+                      setSelectedPatientId(pId);
+                      const patient = outpatients.find(o => o.patientId === pId);
+                      if (patient) {
+                        setFullName(patient.name || "");
+                        setGender(patient.gender || "");
+                        setDob(patient.age ? "Age: " + patient.age : "");
+                      } else {
+                        setFullName("");
+                        setGender("");
+                        setDob("");
+                      }
+                    }}
+                    className="w-full rounded-[10px] border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-700 font-semibold outline-none focus:border-[#061E8A]"
+                  >
+                    <option value="">Select Pending Outpatient</option>
+                    {outpatients.map(o => (
+                      <option key={o.patientId} value={o.patientId}>
+                        {o.name} ({o.patientId})
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-500 mb-1.5">Date of Birth</label>
-                  <input type="text" placeholder="mm/dd/yyyy" value={dob} onChange={e => setDob(e.target.value)} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-blue-100" />
+                  <label className="block text-xs font-semibold text-gray-400 mb-1.5">Full Name</label>
+                  <input
+                    type="text"
+                    value={fullName}
+                    onChange={e => setFullName(e.target.value)}
+                    className="w-full rounded-[10px] border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-700 font-semibold outline-none focus:border-[#061E8A]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-400 mb-1.5">Gender Selection</label>
+                  <div className="relative">
+                    <select
+                      value={gender}
+                      onChange={e => setGender(e.target.value)}
+                      className="w-full rounded-[10px] border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-500 font-semibold outline-none appearance-none cursor-pointer focus:border-[#061E8A]"
+                    >
+                      <option value="">Select Gender</option>
+                      <option>Male</option>
+                      <option>Female</option>
+                      <option>Other</option>
+                    </select>
+                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500">
+                      <ChevronDown size={16} />
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-400 mb-1.5">Age Details</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Age: 45"
+                    value={dob}
+                    onChange={e => setDob(e.target.value)}
+                    className="w-full rounded-[10px] border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-700 font-semibold outline-none focus:border-[#061E8A]"
+                  />
                 </div>
               </div>
             </div>
 
-            {/* Placement + Admission Reason side-by-side */}
-            <div className="grid grid-cols-2 gap-6">
+            {/* Placement + Admission Reason Side-by-Side */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Placement */}
               <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-                <h2 className="text-base font-black text-[#061E8A] flex items-center gap-2 mb-5">
-                  🏥 Placement
-                </h2>
+                <div className="flex items-center gap-2 mb-6">
+                  <FileText className="text-[#061E8A]" size={20} />
+                  <h2 className="text-lg font-bold text-[#061E8A]">Placement</h2>
+                </div>
                 <div className="space-y-4">
                   <div>
                     <label className="block text-xs font-semibold text-gray-500 mb-1.5">Admission Date</label>
-                    <input type="text" placeholder="mm/dd/yyyy, --:-- --" value={admissionDate} onChange={e => setAdmissionDate(e.target.value)} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none" />
+                    <input
+                      type="text"
+                      placeholder="mm/dd/yyyy, --:-- --"
+                      value={admissionDate}
+                      onChange={e => setAdmissionDate(e.target.value)}
+                      className="w-full rounded-[10px] border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-700 font-semibold outline-none focus:border-[#061E8A]"
+                    />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-gray-500 mb-1.5">Department</label>
-                    <select value={department} onChange={e => setDepartment(e.target.value)} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none appearance-none">
-                      <option>Internal Medicine</option>
-                      <option>Cardiology</option>
-                      <option>Neurology</option>
-                      <option>Orthopedics</option>
-                    </select>
+                    <div className="relative">
+                      <select
+                        value={department}
+                        onChange={e => setDepartment(e.target.value)}
+                        className="w-full rounded-[10px] border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-700 font-semibold outline-none appearance-none cursor-pointer focus:border-[#061E8A]"
+                      >
+                        <option>Internal Medicine</option>
+                        <option>Cardiology</option>
+                        <option>Neurology</option>
+                        <option>Orthopedics</option>
+                      </select>
+                      <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500">
+                        <ChevronDown size={16} />
+                      </div>
+                    </div>
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-gray-500 mb-1.5">Ward/Bed Assignment</label>
-                    <input type="text" value={wardBed} onChange={e => setWardBed(e.target.value)} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none" />
+                    <div className="relative">
+                      <select
+                        value={wardBed}
+                        onChange={e => setWardBed(e.target.value)}
+                        className="w-full rounded-[10px] border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-700 font-semibold outline-none appearance-none cursor-pointer focus:border-[#061E8A]"
+                      >
+                        <option value="">Select Available Bed</option>
+                        {beds.map(b => (
+                          <option key={b.id} value={b.bedNumber}>
+                            {b.wardUnit} - Bed {b.bedNumber} ({b.roomType})
+                          </option>
+                        ))}
+                      </select>
+                      <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500">
+                        <ChevronDown size={16} />
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
 
               {/* Admission Reason */}
               <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-                <h2 className="text-base font-black text-[#061E8A] flex items-center gap-2 mb-5">
-                  🏨 Admission Reason
-                </h2>
+                <div className="flex items-center gap-2 mb-6">
+                  <FileEdit className="text-[#061E8A]" size={20} />
+                  <h2 className="text-lg font-bold text-[#061E8A]">Admission Reason</h2>
+                </div>
                 <div className="space-y-4">
                   <textarea
                     placeholder="Describe the primary reason for admission..."
                     value={admissionReason}
                     onChange={e => setAdmissionReason(e.target.value)}
                     rows={4}
-                    className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none resize-none"
+                    className="w-full rounded-[10px] border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-700 font-semibold outline-none resize-none focus:border-[#061E8A]"
                   />
-                  <div className="space-y-2">
-                    <label className="flex items-center gap-2 text-xs text-gray-600 font-medium cursor-pointer">
-                      <input type="checkbox" checked={surgicalClearance} onChange={() => setSurgicalClearance(!surgicalClearance)} className="rounded border-gray-300" />
+                  <div className="space-y-3 pt-1">
+                    <div 
+                      onClick={() => setSurgicalClearance(!surgicalClearance)} 
+                      className="flex items-center gap-3 text-xs text-gray-600 font-semibold cursor-pointer select-none"
+                    >
+                      <div className={`w-5 h-5 rounded-md border flex items-center justify-center transition-all ${
+                        surgicalClearance ? "border-[#061E8A] bg-[#061E8A] text-white" : "border-gray-300 bg-white"
+                      }`}>
+                        {surgicalClearance && <Check size={12} strokeWidth={3} />}
+                      </div>
                       Surgical clearance obtained
-                    </label>
-                    <label className="flex items-center gap-2 text-xs text-gray-600 font-medium cursor-pointer">
-                      <input type="checkbox" checked={emergencyTransfer} onChange={() => setEmergencyTransfer(!emergencyTransfer)} className="rounded border-gray-300" />
+                    </div>
+                    <div 
+                      onClick={() => setEmergencyTransfer(!emergencyTransfer)} 
+                      className="flex items-center gap-3 text-xs text-gray-600 font-semibold cursor-pointer select-none"
+                    >
+                      <div className={`w-5 h-5 rounded-md border flex items-center justify-center transition-all ${
+                        emergencyTransfer ? "border-[#061E8A] bg-[#061E8A] text-white" : "border-gray-300 bg-white"
+                      }`}>
+                        {emergencyTransfer && <Check size={12} strokeWidth={3} />}
+                      </div>
                       Emergency transfer paperwork attached
-                    </label>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -158,147 +340,215 @@ export default function PatientAdmissionIntake() {
 
             {/* Initial Clinical Checks */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-              <div className="flex justify-between items-center mb-5">
-                <h2 className="text-base font-black text-[#061E8A] flex items-center gap-2">
-                  🩺 Initial Clinical Checks
-                </h2>
-                <span className="text-[10px] font-bold text-gray-400 uppercase bg-gray-100 px-3 py-1 rounded-md">Pending Completion</span>
+              <div className="flex justify-between items-center mb-6">
+                <div className="flex items-center gap-2">
+                  <span className="text-xl">🩺</span>
+                  <h2 className="text-lg font-bold text-[#061E8A]">Initial Clinical Checks</h2>
+                </div>
+                <span className="bg-[#E0E8FF] text-[#061E8A] text-[10px] font-bold px-3 py-1 rounded-[6px]">
+                  Pending Completion
+                </span>
               </div>
 
-              <div className="grid grid-cols-3 gap-4">
-                {/* Vital Signs */}
-                <div className="bg-[#F8FAFC] rounded-xl border border-gray-100 p-4">
-                  <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-3">VITAL SIGNS LOGGING</p>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* Vital Signs Logging */}
+                <div className="bg-[#EEF4FC] rounded-[10px] border border-[#D2E2F5] p-4 flex flex-col justify-between min-h-[160px]">
+                  <p className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3">VITAL SIGNS LOGGING</p>
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-gray-600">Heart Rate</span>
-                      <div className="flex items-center gap-1">
-                        <input type="text" placeholder="--" value={heartRate} onChange={e => setHeartRate(e.target.value)} className="w-12 text-center rounded border border-gray-200 px-1 py-1 text-xs outline-none" />
-                        <span className="text-[10px] text-gray-400">BPM</span>
+                      <span className="text-xs font-bold text-[#061E8A]">Heart Rate</span>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          placeholder="--"
+                          value={heartRate}
+                          onChange={e => setHeartRate(e.target.value)}
+                          className="w-14 text-center rounded-[6px] border border-gray-300 bg-white py-1.5 text-xs font-bold text-gray-700 outline-none"
+                        />
+                        <span className="text-[10px] font-bold text-gray-500 w-8">BPM</span>
                       </div>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-gray-600">Blood Pressure</span>
-                      <div className="flex items-center gap-1">
-                        <input type="text" placeholder="---/--" value={bloodPressure} onChange={e => setBloodPressure(e.target.value)} className="w-14 text-center rounded border border-gray-200 px-1 py-1 text-xs outline-none" />
-                        <span className="text-[10px] text-gray-400">mmHg</span>
+                      <span className="text-xs font-bold text-[#061E8A]">Blood Pressure</span>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          placeholder="---/--"
+                          value={bloodPressure}
+                          onChange={e => setBloodPressure(e.target.value)}
+                          className="w-18 text-center rounded-[6px] border border-gray-300 bg-white py-1.5 text-xs font-bold text-gray-700 outline-none"
+                        />
+                        <span className="text-[10px] font-bold text-gray-500 w-8">mmHg</span>
                       </div>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-gray-600">SpO2</span>
-                      <div className="flex items-center gap-1">
-                        <input type="text" placeholder="--" value={spo2} onChange={e => setSpo2(e.target.value)} className="w-12 text-center rounded border border-gray-200 px-1 py-1 text-xs outline-none" />
-                        <span className="text-[10px] text-gray-400">%</span>
+                      <span className="text-xs font-bold text-[#061E8A]">SpO2</span>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          placeholder="--"
+                          value={spo2}
+                          onChange={e => setSpo2(e.target.value)}
+                          className="w-14 text-center rounded-[6px] border border-gray-300 bg-white py-1.5 text-xs font-bold text-gray-700 outline-none"
+                        />
+                        <span className="text-[10px] font-bold text-gray-500 w-8">%</span>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Allergy & Infection */}
-                <div className="bg-[#F8FAFC] rounded-xl border border-red-100 p-4">
+                {/* Allergy & Infection Control */}
+                <div className="bg-white rounded-[10px] border border-[#FCA5A5] p-4 flex flex-col justify-between min-h-[160px]">
                   <p className="text-[9px] font-black text-[#93000A] uppercase tracking-widest mb-3">ALLERGY & INFECTION CONTROL</p>
                   <div className="space-y-3">
                     <div>
-                      <span className="text-xs font-semibold text-gray-600">Known Allergies</span>
-                      <input type="text" placeholder="List allergies or NKA" value={allergies} onChange={e => setAllergies(e.target.value)} className="w-full mt-1 rounded border border-gray-200 px-2 py-1.5 text-xs outline-none" />
+                      <span className="text-xs font-bold text-gray-500">Known Allergies</span>
+                      <input
+                        type="text"
+                        placeholder="List allergies or NKA"
+                        value={allergies}
+                        onChange={e => setAllergies(e.target.value)}
+                        className="w-full mt-1.5 rounded-[6px] border border-gray-300 bg-white px-3 py-1.5 text-xs text-gray-700 font-semibold outline-none focus:border-[#93000A]"
+                      />
                     </div>
-                    <div>
-                      <span className="text-xs font-semibold text-gray-600 block mb-1.5">Infection Risk</span>
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-xs font-bold text-gray-500">Infection Risk</span>
                       <div className="flex gap-2">
-                        <button onClick={() => setInfectionRisk("LOW")} className={`px-3 py-1 rounded text-xs font-bold border ${infectionRisk === "LOW" ? "bg-white border-[#061E8A] text-[#061E8A]" : "bg-gray-100 border-gray-200 text-gray-500"}`}>LOW</button>
-                        <button onClick={() => setInfectionRisk("HIGH")} className={`px-3 py-1 rounded text-xs font-bold border ${infectionRisk === "HIGH" ? "bg-[#061E8A] border-[#061E8A] text-white" : "bg-gray-100 border-gray-200 text-gray-500"}`}>HIGH</button>
+                        <button
+                          type="button"
+                          onClick={() => setInfectionRisk("LOW")}
+                          className={`px-3 py-1.5 rounded-[6px] text-xs font-bold border transition-all ${
+                            infectionRisk === "LOW"
+                              ? "bg-white border-[#061E8A] text-[#061E8A] shadow-sm"
+                              : "bg-gray-100 border-gray-200 text-gray-400 hover:bg-gray-50"
+                          }`}
+                        >
+                          LOW
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setInfectionRisk("HIGH")}
+                          className={`px-3 py-1.5 rounded-[6px] text-xs font-bold border transition-all ${
+                            infectionRisk === "HIGH"
+                              ? "bg-[#93000A] border-[#93000A] text-white shadow-sm"
+                              : "bg-gray-100 border-gray-200 text-gray-400 hover:bg-gray-50"
+                          }`}
+                        >
+                          HIGH
+                        </button>
                       </div>
                     </div>
                   </div>
                 </div>
 
                 {/* Medication Reconciliation */}
-                <div className="bg-[#F8FAFC] rounded-xl border border-gray-100 p-4">
-                  <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-3">MEDICATION RECONCILIATION</p>
-                  <div className="flex flex-col items-center justify-center py-4 text-center">
-                    <div className="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center mb-2">
-                      <Upload size={20} className="text-gray-400" />
-                    </div>
-                    <p className="text-[10px] text-gray-400 font-medium leading-relaxed">Upload current medication list or scan prescription</p>
-                    <button className="text-[10px] font-bold text-[#061E8A] uppercase tracking-wider mt-2 hover:underline">ADD MANUALLY</button>
+                <div className="bg-[#EEF4FC] rounded-[10px] border border-gray-200 p-4 flex flex-col items-center justify-center text-center min-h-[160px]">
+                  <p className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 self-start">MEDICATION RECONCILIATION</p>
+                  <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center text-[#061E8A] shadow-sm mb-2 mt-1">
+                    <Upload size={16} />
                   </div>
+                  <p className="text-[10px] text-gray-500 font-bold leading-normal px-2 mb-2">
+                    Upload current medication list or scan prescription
+                  </p>
+                  <button type="button" className="text-[10px] font-bold text-[#061E8A] uppercase tracking-wider hover:underline">
+                    ADD MANUALLY
+                  </button>
+                </div>
+              </div>
+
+              {/* Critical Protocol Checks */}
+              <div className="border-t border-gray-100 pt-6 mt-6">
+                <p className="text-xs font-black text-[#061E8A] uppercase tracking-widest mb-4">CRITICAL PROTOCOL CHECKS</p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {[
+                    { key: "idWristband", label: "ID Wristband Verified" },
+                    { key: "fallsRisk", label: "Falls Risk Assessment Completed" },
+                    { key: "consent", label: "Consent for Treatment Signed" },
+                    { key: "primaryRelatives", label: "Primary Relatives Contacted" }
+                  ].map(item => (
+                    <div
+                      key={item.key}
+                      onClick={() => setProtocols(p => ({ ...p, [item.key]: !p[item.key] }))}
+                      className="bg-[#F5F8FF] border border-[#E2E8F0] rounded-[10px] p-4 flex items-center justify-between cursor-pointer select-none hover:shadow-sm transition-all"
+                    >
+                      <span className="text-sm font-bold text-gray-700">{item.label}</span>
+                      <div className="flex-shrink-0 ml-4">
+                        {protocols[item.key] ? (
+                          <div className="w-6 h-6 rounded-full bg-[#061E8A] flex items-center justify-center text-white">
+                            <Check size={12} strokeWidth={3} />
+                          </div>
+                        ) : (
+                          <div className="w-6 h-6 rounded-full border-2 border-gray-300 bg-white" />
+                        )}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
 
-            {/* Critical Protocol Checks */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-              <h3 className="text-xs font-black text-[#061E8A] uppercase tracking-wider mb-4">CRITICAL PROTOCOL CHECKS</h3>
-              <div className="grid grid-cols-2 gap-4">
-                {[
-                  { key: "idWristband", label: "ID Wristband Verified" },
-                  { key: "fallsRisk", label: "Falls Risk Assessment Completed" },
-                  { key: "consent", label: "Consent for Treatment Signed" },
-                  { key: "primaryRelatives", label: "Primary Relatives Contacted" }
-                ].map(item => (
-                  <div key={item.key} className="flex items-center justify-between py-2">
-                    <span className="text-xs font-medium text-gray-700">{item.label}</span>
-                    <button
-                      onClick={() => setProtocols(p => ({ ...p, [item.key]: !p[item.key] }))}
-                      className="flex-shrink-0"
-                    >
-                      {protocols[item.key] 
-                        ? <CheckCircle2 size={20} className="text-[#061E8A]" />
-                        : <Circle size={20} className="text-gray-300" />
-                      }
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
           </div>
 
-          {/* ─── Right Column ─── */}
-          <div className="lg:col-span-4 space-y-6">
+          {/* ─── Right Column (Sidebar Widgets) ─── */}
+          <div className="lg:col-span-1 space-y-6">
+            
             {/* Primary Care Team */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-              <div className="flex justify-between items-center mb-5">
-                <h2 className="text-base font-black text-gray-900">Primary Care Team</h2>
-                <Users size={18} className="text-gray-400" />
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-lg font-bold text-[#061E8A] flex items-center gap-2">
+                  <Users size={20} className="text-[#061E8A]" /> Primary Care Team
+                </h2>
+                <div className="flex items-center gap-0.5 text-gray-300">
+                  <div className="w-2.5 h-2.5 rounded-full bg-gray-200" />
+                  <div className="w-2.5 h-2.5 rounded-full bg-gray-200" />
+                  <div className="w-2.5 h-2.5 rounded-full bg-gray-200" />
+                </div>
               </div>
               <div className="space-y-4">
                 {careTeam.map((member, i) => (
-                  <div key={i} className="flex items-center gap-3">
-                    <img src={member.image} alt={member.name} className="w-11 h-11 rounded-full object-cover flex-shrink-0" />
+                  <div key={i} className="flex items-center gap-4 bg-[#F5F8FF] border border-[#D1E0FF] rounded-xl p-3 shadow-sm">
+                    <img src={member.image} alt={member.name} className="w-12 h-12 rounded-lg object-cover flex-shrink-0" />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-bold text-gray-900">{member.name}</p>
-                      <p className="text-[10px] text-gray-400 font-medium">{member.role}</p>
+                      <p className="text-sm font-bold text-gray-900 leading-tight">{member.name}</p>
+                      <p className="text-[10px] text-gray-500 font-semibold mt-0.5">{member.role}</p>
                     </div>
-                    <Info size={16} className="text-[#061E8A] flex-shrink-0" />
+                    <button type="button" className="text-[#061E8A] hover:opacity-80 flex-shrink-0">
+                      <Info size={18} />
+                    </button>
                   </div>
                 ))}
-                <button className="w-full py-3 rounded-xl border-2 border-dashed border-gray-200 text-gray-500 text-xs font-bold hover:bg-gray-50 flex items-center justify-center gap-2 transition">
+                <button className="w-full py-3.5 rounded-xl border-2 border-dashed border-gray-200 text-gray-500 text-xs font-bold hover:bg-gray-50 hover:border-gray-400 flex items-center justify-center gap-2 transition-all mt-2">
                   <Plus size={14} /> Assign Additional Team Member
                 </button>
               </div>
             </div>
 
             {/* Admission Checklist */}
-            <div className="bg-[#061E8A] text-white rounded-2xl p-6 shadow-sm">
-              <div className="flex items-center gap-2 mb-1">
-                <div className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center">
-                  <span className="text-[10px]">📍</span>
+            <div className="bg-[#061E8A] text-white rounded-2xl p-6 shadow-md">
+              <div className="flex items-center gap-3 mb-3">
+                <div className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-xs">
+                  💡
                 </div>
-                <h3 className="text-base font-black">Admission Checklist</h3>
+                <h3 className="text-lg font-bold">Admission Checklist</h3>
               </div>
-              <p className="text-xs text-white/70 mb-4">Ensure all regulatory forms are completed before finalizing the admission.</p>
-              <div className="space-y-3">
+              <p className="text-xs text-white/80 leading-relaxed mb-6">
+                Ensure all regulatory forms are completed before finalizing the admission.
+              </p>
+              <div className="space-y-4">
                 {[
                   { label: "Medical History Review", done: true },
                   { label: "Insurance Verification", done: true },
                   { label: "Dietary Restrictions Logged", done: false },
                   { label: "Patient Portal Access Granted", done: false }
                 ].map((item, i) => (
-                  <div key={i} className="flex items-center gap-2.5">
-                    {item.done 
-                      ? <CheckCircle2 size={16} className="text-green-400" />
-                      : <Circle size={16} className="text-white/40" />
-                    }
+                  <div key={i} className="flex items-center gap-3">
+                    {item.done ? (
+                      <div className="w-5 h-5 rounded-full bg-green-500 flex items-center justify-center text-white flex-shrink-0">
+                        <Check size={10} strokeWidth={3} />
+                      </div>
+                    ) : (
+                      <div className="w-5 h-5 rounded-full border border-white/40 bg-transparent flex-shrink-0" />
+                    )}
                     <span className={`text-xs font-semibold ${item.done ? 'text-white' : 'text-white/60'}`}>{item.label}</span>
                   </div>
                 ))}
@@ -306,20 +556,23 @@ export default function PatientAdmissionIntake() {
             </div>
 
             {/* Ward Card with Image */}
-            <div className="rounded-2xl overflow-hidden shadow-sm border border-gray-100">
-              <div className="relative h-36 bg-gradient-to-r from-[#061E8A] to-[#1a3ab5]">
-                <img src="https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=400&h=200&fit=crop" alt="Ward" className="w-full h-full object-cover opacity-50" />
-                <div className="absolute top-3 left-3">
-                  <span className="bg-green-500 text-white text-[9px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 bg-white rounded-full" /> 3 Beds Available
-                  </span>
-                </div>
-                <div className="absolute bottom-3 left-3 text-white">
-                  <p className="font-bold text-sm">Ward 4B - Acute Care</p>
-                  <p className="text-[10px] text-white/70">St. Healthcare General Hospital</p>
-                </div>
+            <div className="rounded-2xl overflow-hidden shadow-md border border-gray-100 relative h-40 bg-slate-900">
+              <img 
+                src="https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=400&h=200&fit=crop" 
+                alt="Ward 4B" 
+                className="w-full h-full object-cover opacity-60" 
+              />
+              <div className="absolute top-4 left-4">
+                <span className="bg-green-500 text-white text-[10px] font-bold px-3 py-1 rounded-full flex items-center gap-1.5 shadow-sm">
+                  <span className="w-1.5 h-1.5 bg-white rounded-full" /> 3 Beds Available
+                </span>
+              </div>
+              <div className="absolute bottom-4 left-4 text-white">
+                <p className="font-bold text-sm tracking-wide">Ward 4B - Acute Care</p>
+                <p className="text-[10px] text-white/80 font-medium mt-0.5">St. Healthcare General Hospital</p>
               </div>
             </div>
+
           </div>
         </div>
       </div>

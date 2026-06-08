@@ -17,6 +17,16 @@ export default function NurseDashboard() {
   const [beds, setBeds] = useState([]);
   const [patients, setPatients] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState({
+    patientsUnderCare: 0,
+    myAssignedPatients: 0,
+    pendingVitalUpdates: 0,
+    bedOccupancyPercent: 0,
+    urgentAlerts: 0,
+    role: "NURSE",
+    dutyStatus: "",
+    recentAlerts: []
+  });
 
   // Task list state
   const [tasks, setTasks] = useState([
@@ -44,6 +54,20 @@ export default function NurseDashboard() {
       setBeds(bedsResponse.data);
       const patientsResponse = await axios.get(`${API_BASE_URL}/api/nurse/patients?nurseId=${nurseId}`, { headers });
       setPatients(patientsResponse.data);
+
+      const statsResponse = await axios.get(`${API_BASE_URL}/api/nurse/dashboard/stats/${nurseId}`, { headers });
+      setStats(statsResponse.data);
+      if (statsResponse.data?.recentAlerts) {
+        setAlerts(statsResponse.data.recentAlerts.map(a => ({
+          id: a.id,
+          room: a.room || "Room 402",
+          patient: a.patientName || "System",
+          message: a.message,
+          critical: a.type === "Critical",
+          minutesAgo: a.createdAt ? new Date(a.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : "JUST NOW",
+          actions: ["Acknowledge", "View Chart"]
+        })));
+      }
     } catch (error) {
       console.error("Error fetching dashboard data:", error);
     } finally {
@@ -64,11 +88,7 @@ export default function NurseDashboard() {
   }, [beds]);
 
   // Urgent alerts — Figma exact
-  const [alerts, setAlerts] = useState([
-    { id: 1, room: "Room 402", patient: "Elena Richardson", message: "Abnormal Vitals Detected: Tachycardia (112 BPM), BP 145/92. Immediate review required.", critical: true, minutesAgo: "2 MIN AGO", actions: ["Acknowledge", "View Chart"] },
-    { id: 2, room: "Room 402", patient: "Elena Richardson", message: "Abnormal Vitals Detected: Tachycardia (112 BPM), BP 145/92. Immediate review required.", critical: true, minutesAgo: "2 MIN AGO", actions: ["Acknowledge", "View Chart"] },
-    { id: 3, room: "Room 415", patient: "Marcus Thorne", message: "New STAT Lab Results available: Potassium 5.8 mEq/L (Critical High). Notify attending.", critical: false, minutesAgo: "15 MIN AGO", actions: ["Notify Doctor", "View Labs"] }
-  ]);
+  const [alerts, setAlerts] = useState([]);
 
   const defaultPatients = [
     { patientId: 1, bed: "408-A", patientName: "Grace Higgins", diagnosis: "POST-OP RECOVERY", imageUrl: "https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=100&h=100&fit=crop" },
@@ -76,8 +96,15 @@ export default function NurseDashboard() {
     { patientId: 3, bed: "412-B", patientName: "Thomas Wu", diagnosis: "OBSERVATION", imageUrl: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop" }
   ];
 
-  const handleAcknowledgeAlert = (id) => {
-    setAlerts(prev => prev.filter(a => a.id !== id));
+  const handleAcknowledgeAlert = async (id) => {
+    try {
+      const { API_BASE_URL, headers } = getApiConfig();
+      await axios.put(`${API_BASE_URL}/api/nurse/notifications/${id}/read`, {}, { headers });
+      setAlerts(prev => prev.filter(a => a.id !== id));
+    } catch (error) {
+      console.error("Failed to acknowledge alert:", error);
+      setAlerts(prev => prev.filter(a => a.id !== id));
+    }
   };
 
   const handleAddCustomTask = (e) => {
@@ -143,7 +170,9 @@ export default function NurseDashboard() {
           <div className="bg-gradient-to-br from-[#061E8A] to-[#041B83] text-white rounded-2xl p-6 shadow-sm flex flex-col justify-between min-h-[150px]">
             <div>
               <p className="text-[10px] font-bold text-white/60 uppercase tracking-widest">MY ASSIGNMENTS</p>
-              <div className="text-[56px] font-black leading-none mt-1">06</div>
+              <div className="text-[56px] font-black leading-none mt-1">
+                {patients.length < 10 ? `0${patients.length}` : patients.length}
+              </div>
             </div>
             <p className="text-xs font-semibold text-white/80">High-acuity patients assigned</p>
           </div>

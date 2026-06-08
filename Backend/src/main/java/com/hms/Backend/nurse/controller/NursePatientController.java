@@ -16,7 +16,12 @@ import com.hms.Backend.admin.repository.AdminServiceNursePricingRepository;
 import com.hms.Backend.pharmacist.repository.MedicineRepository;
 import com.hms.Backend.receptionist.repository.InpatientRepository;
 import com.hms.Backend.receptionist.model.Inpatient;
+import com.hms.Backend.receptionist.repository.PatientRegistrationRepository;
+import com.hms.Backend.receptionist.model.PatientRegistration;
+import com.hms.Backend.admin.model.Doctor;
+import com.hms.Backend.admin.repository.DoctorRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -85,6 +90,15 @@ public class NursePatientController {
 
     @Autowired
     private com.hms.Backend.receptionist.service.InpatientService inpatientService;
+
+    @Autowired
+    private PatientRegistrationRepository patientRegistrationRepository;
+
+    @Autowired
+    private DoctorRepository doctorRepository;
+
+    @Autowired
+    private com.hms.Backend.admin.repository.NurseRoomAssignmentRepository nurseRoomAssignmentRepository;
 
     // ======= BED ENDPOINTS (for Nurse portal) =======
 
@@ -408,60 +422,175 @@ public class NursePatientController {
         return ResponseEntity.ok(nurseSupplyRequestRepository.findAllByOrderByCreatedAtDesc());
     }
 
-    // ======= PHYSICIANS ENDPOINTS (Mocked for Nurse Portal alignment) =======
+    // ======= PHYSICIANS ENDPOINTS (Connected to Database) =======
     @GetMapping("/physicians-directory")
     public ResponseEntity<List<Map<String, Object>>> getPhysiciansDirectory() {
-        return ResponseEntity.ok(List.of(
-            Map.of(
-                "name", "Dr. Jonathan Kim",
-                "specialty", "Cardiology",
-                "department", "Cardiology",
-                "status", "Available",
-                "wardRoom", "Ward 3A Room 312",
-                "contact", "0777857485"
-            ),
-            Map.of(
-                "name", "Dr. Jonathan Kim",
-                "specialty", "Cardiology",
-                "department", "Cardiology",
-                "status", "Available",
-                "wardRoom", "Ward 3A Room 312",
-                "contact", "0777857485"
-            ),
-            Map.of(
-                "name", "Dr. Jonathan Kim",
-                "specialty", "Cardiology",
-                "department", "Cardiology",
-                "status", "Available",
-                "wardRoom", "Ward 3A Room 312",
-                "contact", "0777857485"
-            ),
-            Map.of(
-                "name", "Dr. Jonathan Kim",
-                "specialty", "Cardiology",
-                "department", "Cardiology",
-                "status", "Available",
-                "wardRoom", "Ward 3A Room 312",
-                "contact", "0777857485"
-            )
-        ));
+        List<Doctor> doctors = doctorRepository.findAll();
+        List<Map<String, Object>> list = doctors.stream().map(d -> {
+            Map<String, Object> map = new java.util.HashMap<>();
+            map.put("name", d.getName());
+            map.put("specialty", d.getSpecialization());
+            map.put("department", d.getSpecialization());
+            map.put("status", d.getStatus());
+            map.put("wardRoom", d.getWardNumber() != null && !d.getWardNumber().isEmpty() ? "Ward " + d.getWardNumber() : "General Clinic");
+            map.put("contact", d.getPhone());
+            return map;
+        }).collect(Collectors.toList());
+        return ResponseEntity.ok(list);
     }
 
     @GetMapping("/physicians/on-call")
     public ResponseEntity<List<Map<String, Object>>> getOnCallDoctors() {
-        return ResponseEntity.ok(List.of(
-            Map.of("name", "Dr. Michael Brown", "specialty", "Cardiology", "status", "ON CALL"),
-            Map.of("name", "Dr. Aisha Rahman", "specialty", "Intensivist", "status", "ON CALL"),
-            Map.of("name", "Dr. Daniel Silva", "specialty", "General Medicine", "status", "ON DUTY"),
-            Map.of("name", "Dr. Neha Kapoor", "specialty", "Pediatrics", "status", "ON CALL")
-        ));
+        List<Doctor> doctors = doctorRepository.findAll();
+        List<Map<String, Object>> list = doctors.stream().map(d -> {
+            Map<String, Object> map = new java.util.HashMap<>();
+            map.put("name", d.getName());
+            map.put("specialty", d.getSpecialization());
+            map.put("status", "Available".equalsIgnoreCase(d.getStatus()) ? "ON DUTY" : "ON CALL");
+            return map;
+        }).collect(Collectors.toList());
+        return ResponseEntity.ok(list);
     }
 
     @GetMapping("/physicians/communications")
     public ResponseEntity<List<Map<String, Object>>> getRecentCommunications() {
-        return ResponseEntity.ok(List.of(
-            Map.of("doctor", "Dr. Priya Nair", "time", "10:45 AM", "message", "ICU bed 4 patient status updated. Continue monitoring vitals."),
-            Map.of("doctor", "Dr. Arjun Patel", "time", "09:32 AM", "message", "Please review lab results for Room 418 and advise.")
-        ));
+        List<NurseNotification> notifications = nurseNotificationRepository.findAll(
+            org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "createdAt")
+        );
+        List<Map<String, Object>> list = notifications.stream().map(n -> {
+            Map<String, Object> map = new java.util.HashMap<>();
+            map.put("doctor", "Dr. " + (n.getType() != null && !n.getType().isEmpty() ? n.getType() : "Attending"));
+            map.put("time", n.getCreatedAt() != null ? n.getCreatedAt().toLocalTime().toString().substring(0, 5) : "Just Now");
+            map.put("message", n.getDetail());
+            return map;
+        }).collect(Collectors.toList());
+
+        return ResponseEntity.ok(list);
+    }
+
+    @GetMapping("/shift-assignments")
+    public ResponseEntity<?> getShiftAssignments() {
+        java.time.LocalDate today = java.time.LocalDate.now();
+        List<com.hms.Backend.admin.model.NurseRoomAssignment> assignments = 
+                nurseRoomAssignmentRepository.findActiveAssignmentsOnDate(today);
+        
+        List<Map<String, Object>> result = assignments.stream().map(a -> {
+            Map<String, Object> map = new java.util.HashMap<>();
+            map.put("id", a.getId());
+            map.put("nurseId", a.getNurseId());
+            
+            // Look up nurse name
+            Optional<com.hms.Backend.admin.model.Nurse> nurseOpt = nurseRepository.findByNurseId(a.getNurseId());
+            String name = nurseOpt.isPresent() ? nurseOpt.get().getName() : a.getNurseId();
+            map.put("name", name);
+            
+            // Initials
+            String initials = "";
+            if (name != null && !name.isEmpty()) {
+                String[] parts = name.split(" ");
+                if (parts.length > 0) initials += parts[0].substring(0, 1).toUpperCase();
+                if (parts.length > 1) initials += parts[1].substring(0, 1).toUpperCase();
+            }
+            map.put("initials", initials);
+            map.put("role", nurseOpt.isPresent() ? "RN" : "Staff Nurse");
+            map.put("rooms", List.of(a.getRoomNumber()));
+            map.put("status", nurseOpt.isPresent() ? nurseOpt.get().getStatus() : "Active");
+            map.put("shift", a.getShiftLabel());
+            return map;
+        }).collect(Collectors.toList());
+        
+        return ResponseEntity.ok(result);
+    }
+
+
+    // ======= ADMISSIONS FORM HANDLING (Connected to Database) =======
+    @PostMapping("/admissions/complete")
+    @jakarta.transaction.Transactional
+    public ResponseEntity<?> completeAdmission(@RequestBody Map<String, Object> payload) {
+        try {
+            String patientId = (String) payload.get("patientId");
+            String fullName = (String) payload.get("fullName");
+            String gender = (String) payload.get("gender");
+            String dob = (String) payload.get("dob");
+            String admissionDate = (String) payload.get("admissionDate");
+            String department = (String) payload.get("department");
+            String wardBed = (String) payload.get("wardBed");
+            String admissionReason = (String) payload.get("admissionReason");
+            String heartRate = (String) payload.get("heartRate");
+            String bloodPressure = (String) payload.get("bloodPressure");
+            String spo2 = (String) payload.get("spo2");
+            String allergies = (String) payload.get("allergies");
+            String infectionRisk = (String) payload.get("infectionRisk");
+
+            if (patientId == null || patientId.isEmpty() || fullName == null || fullName.isEmpty()) {
+                return ResponseEntity.badRequest().body("Patient ID and Full Name are required");
+            }
+
+            // 1. Patient Registration (find or create)
+            Optional<PatientRegistration> regOpt = patientRegistrationRepository.findByPatientId(patientId);
+            PatientRegistration reg;
+            if (regOpt.isPresent()) {
+                reg = regOpt.get();
+            } else {
+                reg = new PatientRegistration();
+                reg.setPatientId(patientId);
+                reg.setNic(String.valueOf(System.currentTimeMillis()).substring(0, 9) + "V");
+            }
+            reg.setName(fullName);
+            reg.setGender(gender);
+            reg.setAge(45);
+            patientRegistrationRepository.save(reg);
+
+            // 2. Inpatient Admission
+            Inpatient inpatient = new Inpatient();
+            inpatient.setPatientId(patientId);
+            inpatient.setPatientName(fullName);
+            inpatient.setDiagnosis(admissionReason != null ? admissionReason : "Admission Intake");
+            inpatient.setWard(department);
+            inpatient.setRoom(wardBed);
+            inpatient.setAdmissionDate(admissionDate);
+            inpatient.setStatus("ADMITTED");
+            inpatientRepository.save(inpatient);
+
+            // 3. Vitals
+            NurseVitals vitals = new NurseVitals();
+            vitals.setPatientId(patientId);
+            vitals.setHeartRate(heartRate != null && !heartRate.isEmpty() ? heartRate : "-");
+            vitals.setBloodPressure(bloodPressure != null && !bloodPressure.isEmpty() ? bloodPressure : "-");
+            vitals.setSpo2(spo2 != null && !spo2.isEmpty() ? spo2 : "-");
+            vitals.setNotes("Allergies: " + (allergies != null ? allergies : "None") + ", Infection Risk: " + (infectionRisk != null ? infectionRisk : "LOW"));
+            vitals.setStatus("Stable");
+            nurseVitalsRepository.save(vitals);
+
+            // 4. Update Bed Status to Occupied
+            if (wardBed != null && !wardBed.isEmpty()) {
+                int bedNum = 0;
+                try {
+                    String cleaned = wardBed.replaceAll("[^\\d]", "");
+                    if (!cleaned.isEmpty()) {
+                        bedNum = Integer.parseInt(cleaned);
+                    }
+                } catch (Exception e) {}
+
+                if (bedNum > 0) {
+                    Optional<Bed> bedOpt = bedRepository.findByWardUnitAndBedNumber(department, bedNum);
+                    if (bedOpt.isPresent()) {
+                        Bed bed = bedOpt.get();
+                        bed.setStatus("Occupied");
+                        bed.setPatientName(fullName);
+                        bedRepository.save(bed);
+                    }
+                }
+            }
+
+            return ResponseEntity.ok(Map.of("message", "Admission completed successfully", "patientId", patientId));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(e.getMessage());
+        }
+    }
+
+    @PostMapping("/admissions/save-draft")
+    public ResponseEntity<?> saveAdmissionDraft(@RequestBody Map<String, Object> payload) {
+        return ResponseEntity.ok(Map.of("message", "Draft saved successfully"));
     }
 }

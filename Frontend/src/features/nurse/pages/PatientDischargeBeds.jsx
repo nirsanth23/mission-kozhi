@@ -1,15 +1,22 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { 
   Plus, MoreVertical, ArrowRightLeft, ClipboardCheck, FileEdit, XCircle,
   Grid3X3, List, X, Info, Wrench, Eye
 } from "lucide-react";
+import axios from "axios";
 import NurseLayout from "../component/layout/NurseLayout";
 
-export default function PatientAdmissions() {
+export default function PatientDischargeBeds() {
+  const navigate = useNavigate();
   const [activeFilter, setActiveFilter] = useState("All");
   const [viewMode, setViewMode] = useState("grid");
   const [showContextMenu, setShowContextMenu] = useState(null);
   const [showTransferModal, setShowTransferModal] = useState(false);
+
+  // Database-driven beds
+  const [beds, setBeds] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   // Transfer form state
   const [transferDate, setTransferDate] = useState("11/20/2024");
@@ -17,54 +24,89 @@ export default function PatientAdmissions() {
   const [transferType, setTransferType] = useState("Internal Ward Transfer");
   const [transferReason, setTransferReason] = useState("");
 
-  const filters = [
-    { label: "All", count: 48 },
-    { label: "Vacant", count: 12 },
-    { label: "Occupied", count: 32 },
-    { label: "Reserved", count: 2, zeroPrefix: true },
-    { label: "Retained", count: 1, zeroPrefix: true },
-    { label: "Maintenance", count: 1, zeroPrefix: true }
-  ];
+  const getApiConfig = () => {
+    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+    return { API_BASE_URL, headers };
+  };
 
-  // Bed cards data — matching Figma exactly
-  const bedCards = [
-    {
-      id: "ICU-04", patient: "Anand Nair", status: null, statusLabel: null,
-      type: "occupied", hasMenu: true
-    },
-    {
-      id: "ICU-05", patient: null, status: null, statusLabel: null,
-      type: "vacant"
-    },
-    {
-      id: "ICU-06", patient: "Sarah Williams", status: "OCCUPIED", statusColor: "bg-[#061E8A] text-white",
-      age: "28Y / Female", admitted: "13-Oct, 02:15 PM", attending: "Dr. L. Miller",
-      type: "occupied", hasDetails: true
-    },
-    {
-      id: "ICU-07", patient: null, status: "UNAVAILABLE", statusColor: "bg-gray-500 text-white",
-      type: "maintenance", maintText: "Under routine sanitation & sterilization", estReady: "EST. READY: 6:00 PM"
-    },
-    {
-      id: "ICU-08", patient: "Robert Chen", status: "OCCUPIED", statusColor: "bg-[#061E8A] text-white",
-      age: "65Y / Male", admitted: "11-Oct, 09:00 AM",
-      type: "occupied", hasDetails: true
-    },
-    {
-      id: "ICU-09", patient: "Emily Davis", status: "RESERVED", statusColor: "bg-orange-500 text-white",
-      age: "12Y / Female", reserved: "Pre-Op Admission",
-      type: "reserved"
-    },
-    {
-      id: "ICU-10", patient: "Victor Hugo", status: "OCCUPIED", statusColor: "bg-green-600 text-white",
-      age: "54Y / Male", admitted: "14-Oct, 08:45 AM",
-      type: "occupied", hasDetails: true
-    },
-    {
-      id: "ICU-11", patient: null, status: null,
-      type: "vacant"
+  const fetchBeds = async () => {
+    setLoading(true);
+    try {
+      const { API_BASE_URL, headers } = getApiConfig();
+      const response = await axios.get(`${API_BASE_URL}/api/nurse/beds`, { headers });
+      setBeds(response.data);
+    } catch (error) {
+      console.error("Failed to fetch beds for discharge grid:", error);
+    } finally {
+      setLoading(false);
     }
-  ];
+  };
+
+  useEffect(() => {
+    fetchBeds();
+  }, []);
+
+  const filters = useMemo(() => {
+    const all = beds.length;
+    const vacant = beds.filter(b => (b.status || "").toLowerCase() === "available" || (b.status || "").toLowerCase() === "vacant").length;
+    const occupied = beds.filter(b => (b.status || "").toLowerCase() === "occupied").length;
+    const reserved = beds.filter(b => (b.status || "").toLowerCase() === "reserved").length;
+    const retained = beds.filter(b => (b.status || "").toLowerCase() === "retained").length;
+    const maintenance = beds.filter(b => (b.status || "").toLowerCase() === "maintenance").length;
+    return [
+      { label: "All", count: all },
+      { label: "Vacant", count: vacant },
+      { label: "Occupied", count: occupied },
+      { label: "Reserved", count: reserved, zeroPrefix: true },
+      { label: "Retained", count: retained, zeroPrefix: true },
+      { label: "Maintenance", count: maintenance, zeroPrefix: true }
+    ];
+  }, [beds]);
+
+  const mappedBeds = useMemo(() => {
+    return beds.map(b => {
+      const isOccupied = (b.status || "").toLowerCase() === "occupied" || (b.status || "").toLowerCase() === "urgent" || (b.status || "").toLowerCase() === "critical";
+      const isVacant = (b.status || "").toLowerCase() === "available" || (b.status || "").toLowerCase() === "vacant";
+      const isMaint = (b.status || "").toLowerCase() === "maintenance";
+      const isRes = (b.status || "").toLowerCase() === "reserved";
+
+      let type = "vacant";
+      if (isOccupied) type = "occupied";
+      else if (isMaint) type = "maintenance";
+      else if (isRes) type = "reserved";
+
+      let statusColor = "bg-[#061E8A] text-white";
+      if (isMaint) statusColor = "bg-gray-500 text-white";
+      else if (isRes) statusColor = "bg-orange-500 text-white";
+      else if ((b.status || "").toLowerCase() === "urgent") statusColor = "bg-red-600 text-white";
+
+      return {
+        id: b.id,
+        bedNumber: b.bedNumber,
+        bedCode: b.wardUnit + "-" + b.bedNumber,
+        patient: b.patientName,
+        patientId: b.patientId,
+        status: b.status ? b.status.toUpperCase() : "AVAILABLE",
+        statusColor,
+        age: "Age/Sex: N/A",
+        admitted: b.admissionDate || "N/A",
+        attending: b.doctorName || "Attending Physician",
+        type,
+        hasDetails: isOccupied,
+        hasMenu: isOccupied,
+        maintText: "Under routine sanitation & sterilization",
+        estReady: "EST. READY: 6:00 PM"
+      };
+    });
+  }, [beds]);
+
+  const filteredBeds = useMemo(() => {
+    if (activeFilter === "All") return mappedBeds;
+    if (activeFilter === "Vacant") return mappedBeds.filter(b => b.type === "vacant");
+    return mappedBeds.filter(b => b.type === activeFilter.toLowerCase());
+  }, [mappedBeds, activeFilter]);
 
   const contextMenuItems = [
     { icon: ArrowRightLeft, label: "Bed Transfer", action: "transfer" },
@@ -73,10 +115,16 @@ export default function PatientAdmissions() {
     { icon: XCircle, label: "Cancel Admission", action: "cancel", danger: true }
   ];
 
-  const handleContextAction = (action) => {
+  const handleContextAction = (action, bed) => {
     setShowContextMenu(null);
     if (action === "transfer") {
       setShowTransferModal(true);
+    } else if (action === "discharge") {
+      if (bed.patientId) {
+        navigate(`/nurse/discharge-management?patientId=${bed.patientId}`);
+      } else {
+        alert("Patient ID not found for this bed.");
+      }
     }
   };
 
@@ -125,138 +173,144 @@ export default function PatientAdmissions() {
         </div>
 
         {/* ─── Bed Cards Grid ─── */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          {bedCards.map((bed, idx) => (
-            <div
-              key={bed.id}
-              className={`rounded-2xl border p-4 min-h-[140px] relative transition hover:shadow-md ${
-                bed.type === "vacant" ? "border-dashed border-gray-300 bg-white" :
-                bed.type === "maintenance" ? "border-gray-200 bg-gray-50" :
-                showContextMenu === idx ? "border-[#061E8A] border-2 bg-white shadow-lg" :
-                "border-gray-200 bg-white"
-              }`}
-            >
-              {/* Header */}
-              <div className="flex justify-between items-start">
-                <div>
-                  {bed.patient && <p className="text-sm font-bold text-gray-900">{bed.patient}</p>}
-                  {bed.status && (
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                      <span className={`text-[8px] font-bold px-2 py-0.5 rounded ${bed.statusColor}`}>{bed.status}</span>
-                      <span className="text-[10px] text-gray-400">BED #{bed.id}</span>
-                    </div>
+        {loading ? (
+          <div className="flex justify-center items-center py-12">
+            <p className="text-[#061E8A] font-semibold animate-pulse">Loading beds...</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            {filteredBeds.map((bed, idx) => (
+              <div
+                key={bed.id}
+                className={`rounded-2xl border p-4 min-h-[140px] relative transition hover:shadow-md ${
+                  bed.type === "vacant" ? "border-dashed border-gray-300 bg-white" :
+                  bed.type === "maintenance" ? "border-gray-200 bg-gray-50" :
+                  showContextMenu === idx ? "border-[#061E8A] border-2 bg-white shadow-lg" :
+                  "border-gray-200 bg-white"
+                }`}
+              >
+                {/* Header */}
+                <div className="flex justify-between items-start">
+                  <div>
+                    {bed.patient && <p className="text-sm font-bold text-gray-900">{bed.patient}</p>}
+                    {bed.status && (
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className={`text-[8px] font-bold px-2 py-0.5 rounded ${bed.statusColor}`}>{bed.status}</span>
+                        <span className="text-[10px] text-gray-400">BED #{bed.bedCode}</span>
+                      </div>
+                    )}
+                  </div>
+                  {bed.hasMenu && (
+                    <button
+                      onClick={(e) => { e.stopPropagation(); setShowContextMenu(showContextMenu === idx ? null : idx); }}
+                      className="text-gray-400 hover:text-gray-600"
+                    >
+                      <MoreVertical size={16} />
+                    </button>
                   )}
                 </div>
-                {bed.hasMenu && (
-                  <button
-                    onClick={(e) => { e.stopPropagation(); setShowContextMenu(showContextMenu === idx ? null : idx); }}
-                    className="text-gray-400 hover:text-gray-600"
-                  >
-                    <MoreVertical size={16} />
-                  </button>
+
+                {/* Context Menu */}
+                {showContextMenu === idx && (
+                  <div className="absolute top-12 left-2 z-20 bg-white rounded-xl shadow-xl border border-gray-100 py-1.5 w-52">
+                    {contextMenuItems.map((item, i) => {
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          key={i}
+                          onClick={() => handleContextAction(item.action, bed)}
+                          className={`flex items-center gap-3 w-full px-4 py-2.5 text-xs font-semibold hover:bg-gray-50 transition text-left ${
+                            item.danger ? "text-red-600" : "text-gray-700"
+                          }`}
+                        >
+                          <Icon size={14} />
+                          {item.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Vacant */}
+                {bed.type === "vacant" && (
+                  <div className="flex flex-col items-center justify-center h-full py-4">
+                    <div className="w-10 h-10 rounded-full border-2 border-dashed border-gray-300 flex items-center justify-center mb-2">
+                      <Plus size={18} className="text-gray-400" />
+                    </div>
+                    <p className="text-[10px] text-gray-400 font-semibold">BED #{bed.bedCode}</p>
+                    <p className="text-xs text-gray-500 font-bold mt-0.5">Vacant</p>
+                    <button className="mt-2 px-3 py-1.5 border border-gray-200 rounded-lg text-[10px] font-bold text-gray-500 hover:bg-gray-50 uppercase tracking-wider">
+                      ASSIGN PATIENT
+                    </button>
+                  </div>
+                )}
+
+                {/* Occupied with details */}
+                {bed.hasDetails && (
+                  <div className="mt-3 space-y-1.5">
+                    <div className="flex justify-between text-[10px]">
+                      <span className="text-gray-400 font-semibold">Age / Sex</span>
+                      <span className="text-gray-700 font-bold">{bed.age}</span>
+                    </div>
+                    <div className="flex justify-between text-[10px]">
+                      <span className="text-gray-400 font-semibold">Admitted</span>
+                      <span className="text-gray-700 font-bold">{bed.admitted}</span>
+                    </div>
+                    {bed.attending && (
+                      <div className="flex justify-between text-[10px]">
+                        <span className="text-gray-400 font-semibold">Attending</span>
+                        <span className="text-[#061E8A] font-bold">{bed.attending}</span>
+                      </div>
+                    )}
+                    {bed.bedCode === "ICU-06" && (
+                      <div className="flex items-center gap-1.5 mt-2">
+                        <span className="text-orange-500">🔔</span>
+                        <button className="text-[10px] font-bold text-[#061E8A] uppercase tracking-wider hover:underline">VIEW VITALS</button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Maintenance */}
+                {bed.type === "maintenance" && (
+                  <div className="flex flex-col items-center justify-center py-4 text-center">
+                    <p className="text-sm font-bold text-gray-900 mb-1">Maintenance</p>
+                    <div className="flex items-center gap-1.5 mb-2">
+                      <span className={`text-[8px] font-bold px-2 py-0.5 rounded ${bed.statusColor}`}>{bed.status}</span>
+                      <span className="text-[10px] text-gray-400">BED #{bed.bedCode}</span>
+                    </div>
+                    <Wrench size={24} className="text-gray-400 my-2" />
+                    <p className="text-[10px] text-gray-500 leading-relaxed">{bed.maintText}</p>
+                    <p className="text-[9px] text-gray-400 font-bold mt-2 uppercase">{bed.estReady}</p>
+                  </div>
+                )}
+
+                {/* Reserved */}
+                {bed.type === "reserved" && (
+                  <div className="mt-3 space-y-1.5">
+                    <div className="flex justify-between text-[10px]">
+                      <span className="text-gray-400 font-semibold">Age / Sex</span>
+                      <span className="text-gray-700 font-bold">{bed.age}</span>
+                    </div>
+                    <div className="flex items-center text-[10px] mt-1">
+                      <span className="text-gray-400 font-semibold">Reserved For:</span>
+                      <span className="text-[#061E8A] font-bold ml-1">{bed.reserved}</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Simple occupied (Anand Nair) */}
+                {bed.hasMenu && !bed.hasDetails && bed.type === "occupied" && (
+                  <div className="mt-3">
+                    {!bed.status && (
+                      <p className="text-[10px] text-gray-400 font-semibold">BED #{bed.bedCode}</p>
+                    )}
+                  </div>
                 )}
               </div>
-
-              {/* Context Menu */}
-              {showContextMenu === idx && (
-                <div className="absolute top-12 left-2 z-20 bg-white rounded-xl shadow-xl border border-gray-100 py-1.5 w-52">
-                  {contextMenuItems.map((item, i) => {
-                    const Icon = item.icon;
-                    return (
-                      <button
-                        key={i}
-                        onClick={() => handleContextAction(item.action)}
-                        className={`flex items-center gap-3 w-full px-4 py-2.5 text-xs font-semibold hover:bg-gray-50 transition text-left ${
-                          item.danger ? "text-red-600" : "text-gray-700"
-                        }`}
-                      >
-                        <Icon size={14} />
-                        {item.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Vacant */}
-              {bed.type === "vacant" && (
-                <div className="flex flex-col items-center justify-center h-full py-4">
-                  <div className="w-10 h-10 rounded-full border-2 border-dashed border-gray-300 flex items-center justify-center mb-2">
-                    <Plus size={18} className="text-gray-400" />
-                  </div>
-                  <p className="text-[10px] text-gray-400 font-semibold">BED #{bed.id}</p>
-                  <p className="text-xs text-gray-500 font-bold mt-0.5">Vacant</p>
-                  <button className="mt-2 px-3 py-1.5 border border-gray-200 rounded-lg text-[10px] font-bold text-gray-500 hover:bg-gray-50 uppercase tracking-wider">
-                    ASSIGN PATIENT
-                  </button>
-                </div>
-              )}
-
-              {/* Occupied with details */}
-              {bed.hasDetails && (
-                <div className="mt-3 space-y-1.5">
-                  <div className="flex justify-between text-[10px]">
-                    <span className="text-gray-400 font-semibold">Age / Sex</span>
-                    <span className="text-gray-700 font-bold">{bed.age}</span>
-                  </div>
-                  <div className="flex justify-between text-[10px]">
-                    <span className="text-gray-400 font-semibold">Admitted</span>
-                    <span className="text-gray-700 font-bold">{bed.admitted}</span>
-                  </div>
-                  {bed.attending && (
-                    <div className="flex justify-between text-[10px]">
-                      <span className="text-gray-400 font-semibold">Attending</span>
-                      <span className="text-[#061E8A] font-bold">{bed.attending}</span>
-                    </div>
-                  )}
-                  {bed.id === "ICU-06" && (
-                    <div className="flex items-center gap-1.5 mt-2">
-                      <span className="text-orange-500">🔔</span>
-                      <button className="text-[10px] font-bold text-[#061E8A] uppercase tracking-wider hover:underline">VIEW VITALS</button>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Maintenance */}
-              {bed.type === "maintenance" && (
-                <div className="flex flex-col items-center justify-center py-4 text-center">
-                  <p className="text-sm font-bold text-gray-900 mb-1">Maintenance</p>
-                  <div className="flex items-center gap-1.5 mb-2">
-                    <span className={`text-[8px] font-bold px-2 py-0.5 rounded ${bed.statusColor}`}>{bed.status}</span>
-                    <span className="text-[10px] text-gray-400">BED #{bed.id}</span>
-                  </div>
-                  <Wrench size={24} className="text-gray-400 my-2" />
-                  <p className="text-[10px] text-gray-500 leading-relaxed">{bed.maintText}</p>
-                  <p className="text-[9px] text-gray-400 font-bold mt-2 uppercase">{bed.estReady}</p>
-                </div>
-              )}
-
-              {/* Reserved */}
-              {bed.type === "reserved" && (
-                <div className="mt-3 space-y-1.5">
-                  <div className="flex justify-between text-[10px]">
-                    <span className="text-gray-400 font-semibold">Age / Sex</span>
-                    <span className="text-gray-700 font-bold">{bed.age}</span>
-                  </div>
-                  <div className="flex items-center text-[10px] mt-1">
-                    <span className="text-gray-400 font-semibold">Reserved For:</span>
-                    <span className="text-[#061E8A] font-bold ml-1">{bed.reserved}</span>
-                  </div>
-                </div>
-              )}
-
-              {/* Simple occupied (Anand Nair) */}
-              {bed.hasMenu && !bed.hasDetails && bed.type === "occupied" && (
-                <div className="mt-3">
-                  {!bed.status && (
-                    <p className="text-[10px] text-gray-400 font-semibold">BED #{bed.id}</p>
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* ─── Bed Transfer Modal ─── */}

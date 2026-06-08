@@ -5,7 +5,7 @@ import NurseBedWard from "./pages/NurseBedWard";
 import NurseSettings from "./pages/NurseSettings";
 
 // New page imports
-import PatientAdmissions from "./pages/PatientAdmissions";
+import PatientDischargeBeds from "./pages/PatientDischargeBeds";
 import PatientAdmissionIntake from "./pages/PatientAdmissionIntake";
 import OTSchedule from "./pages/OTSchedule";
 import PatientDischargeManagement from "./pages/PatientDischargeManagement";
@@ -23,8 +23,8 @@ export default function NurseRoutes() {
     }>
       <Route index element={<NurseDashboard />} />
       <Route path="ot-schedule" element={<OTSchedule />} />
-      <Route path="admissions" element={<PatientAdmissions />} />
-      <Route path="admissions/intake" element={<PatientAdmissionIntake />} />
+      <Route path="admissions" element={<PatientAdmissionIntake />} />
+      <Route path="admissions/discharge" element={<PatientDischargeBeds />} />
       <Route path="beds" element={<NurseBedWard />} />
       <Route path="physicians" element={<NursePhysicians />} />
       <Route path="inventory" element={<NurseInventory />} />

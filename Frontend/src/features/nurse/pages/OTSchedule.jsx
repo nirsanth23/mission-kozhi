@@ -1,48 +1,57 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { 
   Users, User, AlertTriangle, Bell, Wifi, 
   CheckSquare, Square, Plus, ChevronRight
 } from "lucide-react";
+import axios from "axios";
 import NurseLayout from "../component/layout/NurseLayout";
 
 export default function OTSchedule() {
-  // Alert state
-  const [alerts, setAlerts] = useState([
-    {
-      id: 1,
-      bed: "Bed 402",
-      patient: "Patient: Miller, J.",
-      message: "SpO2 dropped below threshold (88%). Vital sign monitor triggered automated alert.",
-      time: "2 mins ago",
-      type: "critical",
-      actions: [
-        { label: "Acknowledge", style: "red" },
-        { label: "View History", style: "outlined" }
-      ]
-    },
-    {
-      id: 2,
-      bed: "Bed 315",
-      patient: "Patient: Rodriguez, L.",
-      message: 'IV infusion "Normal Saline" near completion. Estimated 50ml remaining.',
-      time: "15 mins ago",
-      type: "info",
-      actions: [
-        { label: "Prepare Bag", style: "blue" }
-      ]
-    },
-    {
-      id: 3,
-      bed: "Bed 409",
-      patient: "Patient: Zhang, W.",
-      message: "Patient call button pressed. Requested assistance for pain medication.",
-      time: "22 mins ago",
-      type: "question",
-      actions: [
-        { label: "Attending", style: "blue" }
-      ]
+  const [alerts, setAlerts] = useState([]);
+  const [beds, setBeds] = useState([]);
+  const [stats, setStats] = useState({
+    patientsUnderCare: 0,
+    myAssignedPatients: 0,
+    urgentAlerts: 0
+  });
+
+  const getApiConfig = () => {
+    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+    const nurseId = session?.username || '';
+    return { API_BASE_URL, headers, nurseId };
+  };
+
+  const fetchData = async () => {
+    try {
+      const { API_BASE_URL, headers, nurseId } = getApiConfig();
+      const bedsResponse = await axios.get(`${API_BASE_URL}/api/nurse/beds`, { headers });
+      setBeds(bedsResponse.data);
+
+      const statsResponse = await axios.get(`${API_BASE_URL}/api/nurse/dashboard/stats/${nurseId}`, { headers });
+      setStats(statsResponse.data);
+      if (statsResponse.data?.recentAlerts) {
+        setAlerts(statsResponse.data.recentAlerts.map(a => ({
+          id: a.id,
+          bed: a.room || "Bed 402",
+          patient: "Patient: " + (a.patientName || "System"),
+          message: a.message,
+          time: a.createdAt ? new Date(a.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : "JUST NOW",
+          type: a.type === "Critical" ? "critical" : "info",
+          actions: a.type === "Critical"
+            ? [{ label: "Acknowledge", style: "red" }, { label: "View History", style: "outlined" }]
+            : [{ label: "Prepare Bag", style: "blue" }]
+        })));
+      }
+    } catch (error) {
+      console.error("Failed to fetch Ward Overview data:", error);
     }
-  ]);
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, []);
 
   // Daily Tasks
   const [dailyTasks, setDailyTasks] = useState([
@@ -52,29 +61,44 @@ export default function OTSchedule() {
     { id: 4, label: "Handoff report for Night Shift", sub: "Scheduled: 06:45 PM", completed: false }
   ]);
 
-  // Ward occupancy grid data
-  const wardGrid = [
-    [
-      { room: 301, status: "occupied" }, { room: 302, status: "occupied" }, { room: 303, status: "occupied" },
-      { room: 304, status: "urgent" }, { room: 305, status: "urgent" }, { room: 306, status: "occupied" },
-      { room: 307, status: "occupied" }, { room: 308, status: "occupied" }
-    ],
-    [
-      { room: 309, status: "occupied" }, { room: 310, status: "occupied" }, { room: 311, status: "occupied" },
-      { room: 312, status: "occupied" }, { room: 313, status: "occupied" }, { room: 314, status: "occupied" },
-      { room: 315, status: "empty" }, { room: 316, status: "occupied" }
-    ],
-    [
-      { room: 317, status: "occupied" }, { room: 318, status: "empty" }, { room: 319, status: "empty" },
-      { room: 320, status: "empty" }, { room: 321, status: "occupied" }, { room: 322, status: "occupied" },
-      { room: 323, status: "urgent" }, { room: 324, status: "occupied" }
-    ]
-  ];
+  const wardGrid = useMemo(() => {
+    const ward4CBeds = beds.filter(b => b.wardUnit === "Ward 4C");
+    if (ward4CBeds.length === 0) {
+      return Array.from({ length: 3 }, (_, r) =>
+        Array.from({ length: 8 }, (_, c) => ({ room: 301 + r * 8 + c, status: "empty" }))
+      );
+    }
+    ward4CBeds.sort((a, b) => a.bedNumber - b.bedNumber);
+    const grid = [];
+    for (let i = 0; i < ward4CBeds.length; i += 8) {
+      grid.push(ward4CBeds.slice(i, i + 8).map(b => {
+        let status = "empty";
+        if (b.status === "Occupied") status = "occupied";
+        else if (b.status === "Urgent" || b.status === "Critical") status = "urgent";
+        return {
+          room: b.bedNumber,
+          status: status
+        };
+      }));
+    }
+    return grid;
+  }, [beds]);
 
   const completedCount = dailyTasks.filter(t => t.completed).length;
 
   const toggleTask = (id) => {
     setDailyTasks(prev => prev.map(t => t.id === id ? { ...t, completed: !t.completed } : t));
+  };
+
+  const handleAcknowledgeAlert = async (id) => {
+    try {
+      const { API_BASE_URL, headers } = getApiConfig();
+      await axios.put(`${API_BASE_URL}/api/nurse/notifications/${id}/read`, {}, { headers });
+      setAlerts(prev => prev.filter(a => a.id !== id));
+    } catch (error) {
+      console.error("Failed to acknowledge alert:", error);
+      setAlerts(prev => prev.filter(a => a.id !== id));
+    }
   };
 
   const getAlertIcon = (type) => {
@@ -89,6 +113,7 @@ export default function OTSchedule() {
     return "bg-gray-200 text-gray-500";
   };
 
+
   return (
     <NurseLayout>
       <div className="flex flex-col gap-6 px-2 py-4">
@@ -102,7 +127,7 @@ export default function OTSchedule() {
             <div className="flex justify-between items-start">
               <div>
                 <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">TOTAL PATIENTS</p>
-                <p className="text-[44px] font-black text-[#041B83] leading-none mt-2">32</p>
+                <p className="text-[44px] font-black text-[#041B83] leading-none mt-2">{stats.patientsUnderCare}</p>
                 <p className="text-xs text-green-600 font-semibold mt-2 flex items-center gap-1">
                   <span>📈</span> +2 from last shift
                 </p>
@@ -118,7 +143,7 @@ export default function OTSchedule() {
             <div className="flex justify-between items-start">
               <div>
                 <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">MY ASSIGNED</p>
-                <p className="text-[44px] font-black text-[#041B83] leading-none mt-2">8</p>
+                <p className="text-[44px] font-black text-[#041B83] leading-none mt-2">{stats.myAssignedPatients}</p>
                 <p className="text-xs text-green-600 font-semibold mt-2 flex items-center gap-1">
                   <span className="w-2 h-2 rounded-full bg-green-500 inline-block" /> Current active caseload
                 </p>
@@ -134,7 +159,7 @@ export default function OTSchedule() {
             <div className="flex justify-between items-start">
               <div>
                 <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">URGENT/CRITICAL</p>
-                <p className="text-[44px] font-black text-[#C92A2A] leading-none mt-2">4</p>
+                <p className="text-[44px] font-black text-[#C92A2A] leading-none mt-2">{stats.urgentAlerts}</p>
                 <p className="text-xs text-orange-500 font-semibold mt-2 flex items-center gap-1">
                   <AlertTriangle size={12} /> Requires immediate attention
                 </p>
@@ -182,6 +207,11 @@ export default function OTSchedule() {
                         {a.actions.map((action, i) => (
                           <button 
                             key={i}
+                            onClick={() => {
+                              if (action.label === "Acknowledge") {
+                                handleAcknowledgeAlert(a.id);
+                              }
+                            }}
                             className={`px-4 py-2 rounded-lg text-xs font-bold transition active:scale-95 ${
                               action.style === "red" 
                                 ? "bg-[#93000A] text-white hover:bg-[#7a0008]"
