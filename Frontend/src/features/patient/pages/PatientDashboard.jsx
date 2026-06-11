@@ -17,6 +17,8 @@ import {
 import PatientNavbar from "../components/Navbar";
 import PatientSidebar from "../components/Sidebar";
 import LabResultsView from "../components/LabResultsView";
+import MedicalRecordsView from "./MedicalRecordsView";
+import PatientProfilePicModal from "../components/PatientProfilePicModal";
 import { getSession } from "../../auth/services/authService";
 
 export default function PatientDashboard() {
@@ -28,11 +30,14 @@ export default function PatientDashboard() {
     dob: "May 14, 1992",
     age: "32yrs",
     gender: "Female",
-    bloodGroup: "O+"
+    bloodGroup: "O+",
+    profilePic: null
   });
 
   const [activeSidebarItem, setActiveSidebarItem] = useState("Dashboard");
   const [activeQuickAccessTab, setActiveQuickAccessTab] = useState("Prescriptions");
+  const [showProfilePicModal, setShowProfilePicModal] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   // Load patient session details dynamically if they log in
   useEffect(() => {
@@ -42,8 +47,14 @@ export default function PatientDashboard() {
         ...prev,
         fullName: session.fullName || prev.fullName,
         email: session.username || prev.email,
-        patientId: session.patientId || prev.patientId
+        patientId: session.patientId || prev.patientId,
+        profilePic: session.profilePic || null
       }));
+      
+      // Show profile pic modal if missing and not explicitly "DEFAULT"
+      if (!session.profilePic) {
+        setShowProfilePicModal(true);
+      }
     }
   }, []);
 
@@ -91,7 +102,12 @@ export default function PatientDashboard() {
     <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans overflow-x-hidden">
       
       {/* Top Navbar */}
-      <PatientNavbar patientName={patient.fullName} />
+      <PatientNavbar 
+        patientName={patient.fullName} 
+        profilePic={patient.profilePic} 
+        searchQuery={searchQuery}
+        onSearch={setSearchQuery}
+      />
 
       {/* Frame: Sidebar + Main workspace */}
       <div className="flex flex-1 relative">
@@ -101,6 +117,7 @@ export default function PatientDashboard() {
           activeItem={activeSidebarItem} 
           onItemSelect={handleActionClick} 
           patientName={patient.fullName} 
+          profilePic={patient.profilePic}
         />
 
         {/* Content Panel Area */}
@@ -121,11 +138,21 @@ export default function PatientDashboard() {
             {/* Left Header Greeting box */}
             <div className="xl:col-span-2 bg-white rounded-[24px] p-6 border border-slate-100 flex items-center gap-5 shadow-sm relative overflow-hidden">
               <div className="absolute top-0 right-0 w-48 h-48 bg-blue-500/5 rounded-full blur-2xl pointer-events-none" />
-              <img
-                src="https://images.unsplash.com/photo-1594824813573-246434de83fb?auto=format&fit=crop&q=80&w=120"
-                alt="Dinira"
-                className="w-16 h-16 rounded-full object-cover border border-slate-100 shadow-inner flex-shrink-0"
-              />
+              {(!patient.profilePic || patient.profilePic === "DEFAULT") ? (
+                <div 
+                  onClick={() => setShowProfilePicModal(true)}
+                  className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 border border-slate-200 shadow-inner flex-shrink-0 cursor-pointer hover:bg-slate-200 transition-colors"
+                >
+                  <User className="w-8 h-8" />
+                </div>
+              ) : (
+                <img
+                  src={patient.profilePic}
+                  alt={patient.fullName}
+                  onClick={() => setShowProfilePicModal(true)}
+                  className="w-16 h-16 rounded-full object-cover border border-slate-100 shadow-inner flex-shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
+                />
+              )}
               <div className="text-left">
                 <h2 className="text-2xl font-extrabold text-[#002094] flex items-center gap-1.5 leading-tight">
                   Welcome back, {patient.fullName.split(" ")[0]} 👋
@@ -419,6 +446,14 @@ export default function PatientDashboard() {
             <LabResultsView patient={patient} />
           )}
 
+          {activeSidebarItem === "Medical Records" && (
+            <MedicalRecordsView 
+              patient={patient} 
+              setActiveSidebarItem={setActiveSidebarItem} 
+              searchQuery={searchQuery} 
+            />
+          )}
+
         </main>
       </div>
 
@@ -492,6 +527,15 @@ export default function PatientDashboard() {
           </div>
         </div>
       )}
+
+      {/* Profile Picture Modal */}
+      <PatientProfilePicModal 
+        isOpen={showProfilePicModal} 
+        onClose={() => setShowProfilePicModal(false)} 
+        onSuccess={(picUrl) => {
+          setPatient(prev => ({ ...prev, profilePic: picUrl }));
+        }}
+      />
 
     </div>
   );

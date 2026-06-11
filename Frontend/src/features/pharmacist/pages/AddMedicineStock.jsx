@@ -76,9 +76,9 @@ export default function AddMedicineStock() {
     const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all font-semibold text-slate-800";
 
     return (
-        <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+        <div className="bg-[#F2F4F7] min-h-screen p-8">
             <div className="max-w-7xl mx-auto">
-                
+
                 {/* BREADCRUMB NAVIGATION */}
                 <div className="text-xs font-bold text-slate-400 mb-4 flex items-center gap-2">
                     <Link to="/inventory" className="hover:text-slate-600">Inventory</Link>
@@ -104,11 +104,11 @@ export default function AddMedicineStock() {
 
                 {/* MAIN CONTENT MASTER CONTAINER GRID */}
                 <form onSubmit={onSubmit} className="grid grid-cols-12 gap-8">
-                    
+
                     {/* LEFT CONTAINER COMPONENT (8 COLUMNS): Form Inputs */}
                     <div className="col-span-12 lg:col-span-8 bg-white p-8 rounded-2xl shadow-sm border border-slate-100 space-y-6">
                         <div className="flex items-center gap-3 mb-2">
-                            <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><PackagePlus size={18}/></div>
+                            <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><PackagePlus size={18} /></div>
                             <h2 className="text-sm font-extrabold text-[#0F2E6B]">Batch Tracking Parameters</h2>
                         </div>
 
@@ -126,7 +126,7 @@ export default function AddMedicineStock() {
                                         placeholder="0"
                                         className={inputCls}
                                     />
-                                    <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[9px] font-black text-slate-400 uppercase tracking-wider">units</span>
+                                    <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[9px] font-black text-slate-400 uppercase tracking-wider"></span>
                                 </div>
                             </div>
 
@@ -162,11 +162,11 @@ export default function AddMedicineStock() {
 
                     {/* RIGHT CONTAINER SIDEBAR (4 COLUMNS): Target Info Panel */}
                     <div className="col-span-12 lg:col-span-4 space-y-6">
-                        
+
                         {/* Target Product Summary Sheet */}
                         <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
                             <h3 className="text-[11px] font-black text-[#0F2E6B] uppercase tracking-widest mb-4">Target Formula Summary</h3>
-                            
+
                             <div className="flex items-center gap-3 pb-4 mb-4 border-b border-slate-50">
                                 <div className="bg-blue-50 text-[#0F2E6B] p-2.5 rounded-xl border border-blue-100/50"><Layers size={18} /></div>
                                 <div className="truncate">
@@ -184,7 +184,7 @@ export default function AddMedicineStock() {
 
                         {/* ACTION CONTROLS ALIGNED DOWN THE RIGHT COLUMN RAIL */}
                         <div className="space-y-3">
-                            <button 
+                            <button
                                 type="submit"
                                 className="w-full bg-[#0F2E6B] text-white py-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5 hover:bg-[#1a3a7a] transition-all shadow-lg shadow-blue-900/10 text-xs"
                             >

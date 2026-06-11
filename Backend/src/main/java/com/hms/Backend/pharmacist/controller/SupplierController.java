@@ -14,7 +14,7 @@ import com.hms.Backend.pharmacist.model.Supplier;
 import com.hms.Backend.pharmacist.service.SupplierService;
 
 @RestController
-@RequestMapping("/suppliers")
+@RequestMapping("/api/suppliers")
 public class SupplierController {
 
     @Autowired
@@ -23,6 +23,11 @@ public class SupplierController {
     @GetMapping
     public List<Supplier> getAllSuppliers() {
         return supplierService.getAllSuppliers();
+    }
+
+    @GetMapping("/active")
+    public List<Supplier> getActiveSuppliers() {
+        return supplierService.getActiveSuppliers();
     }
 
     @GetMapping("/{id}")

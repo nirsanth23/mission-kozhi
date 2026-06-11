@@ -24,6 +24,7 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
+    private final com.hms.Backend.patient_portal.repository.PatientPortalAccountRepository portalAccountRepository;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -60,6 +61,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (jwtUtil.isTokenValid(jwt)) {
             username = jwtUtil.extractUsername(jwt);
             role = jwtUtil.extractRole(jwt);
+
+            // PREVENT MULTIPLE LOGINS for Patients
+            if ("PATIENT".equals(role)) {
+                com.hms.Backend.patient_portal.model.PatientPortalAccount account = 
+                    portalAccountRepository.findByEmail(username).orElse(null);
+                
+                if (account == null || !jwt.equals(account.getActiveJwtToken())) {
+                    log.warn("JWT rejected for {}: Token does not match active session.", username);
+                    // Invalid active session
+                    filterChain.doFilter(request, response);
+                    return;
+                }
+            }
 
             if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                 UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(

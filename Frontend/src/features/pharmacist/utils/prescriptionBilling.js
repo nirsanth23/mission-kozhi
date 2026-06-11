@@ -13,7 +13,7 @@ function parseNumber(value) {
   return Number.isFinite(num) ? num : 0;
 }
 
-function parseQuantity(value) {
+export function parseQuantity(value) {
   if (typeof value === "number") return Number.isFinite(value) ? value : 0;
   if (typeof value !== "string") return 0;
 
@@ -33,17 +33,18 @@ export function formatBillAmount(value) {
 }
 
 export function calculatePrescriptionBill(items = [], medicines = []) {
-  // Build a normalized name -> price map once for fast lookup and to avoid
+  // Build a normalized name -> medicine map once for fast lookup and to avoid
   // repeated normalization while calculating multiple line items.
-  const medicinePriceMap = new Map(
-    medicines.map((medicine) => [normalizeName(medicine.name), parseNumber(medicine.price)])
+  const medicineMap = new Map(
+    medicines.map((medicine) => [normalizeName(medicine.name), medicine])
   );
 
   // Compute enriched line items: quantity, resolved unitPrice, lineTotal and
   // a flag (missingPrice) so the UI can surface items that need manual pricing.
   const lineItems = (items || []).map((item) => {
     const quantity = parseQuantity(item.qty);
-    const unitPrice = medicinePriceMap.get(normalizeName(item.medicine)) || 0;
+    const medObj = medicineMap.get(normalizeName(item.medicine));
+    const unitPrice = parseNumber(medObj?.price) || 0;
     const lineTotal = quantity * unitPrice;
 
     return {
@@ -52,6 +53,9 @@ export function calculatePrescriptionBill(items = [], medicines = []) {
       unitPrice,
       lineTotal,
       missingPrice: unitPrice <= 0,
+      strength: medObj?.strength || "",
+      dosageForm: medObj?.dosageForm || "",
+      expiryDate: medObj?.expiryDate || "",
     };
   });
 

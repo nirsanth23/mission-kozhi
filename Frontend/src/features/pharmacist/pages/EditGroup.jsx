@@ -42,7 +42,7 @@ export default function EditGroup() {
     const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
 
     return (
-        <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+        <div className="bg-[#F2F4F7] min-h-screen p-8">
             
             {/* AMENDMENT HEADER ACTIONS SECTION */}
             <div className="max-w-3xl mx-auto flex justify-between items-start mb-6">

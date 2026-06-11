@@ -240,6 +240,7 @@ public class PatientVisitService {
         dto.setId(prescription.getId());
         dto.setStatus(prescription.getStatus());
         dto.setNotes(prescription.getNotes());
+        dto.setPriority(prescription.getPriority());
         dto.setCreatedAt(prescription.getSentToPharmacyAt());
         dto.setItemCount(prescription.getItems() == null ? 0 : prescription.getItems().size());
         dto.setItems(prescription.getItems() == null ? new ArrayList<>() : prescription.getItems().stream().map(item -> {

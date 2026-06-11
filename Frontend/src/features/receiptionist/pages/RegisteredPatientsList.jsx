@@ -247,6 +247,10 @@ export default function RegisteredPatientsList() {
                 <div>
                   <DetailBlock label="Address" value={viewingPatient.address} />
                 </div>
+                {/* Row 4.5: Allergies */}
+                <div>
+                  <DetailBlock label="Allergies" value={viewingPatient.allergies} />
+                </div>
                 
                 <h3 className="text-lg font-bold text-[#53B4E4] pt-4 pb-2 border-b border-gray-100">Emergency Contact Information</h3>
                 
@@ -325,6 +329,9 @@ export default function RegisteredPatientsList() {
 
                 <FormField label="Address">
                   <input name="address" value={editForm.address || ""} onChange={handleEditChange} className="w-full h-12 rounded-md border border-gray-200 bg-white px-3 focus:border-[#53B4E4] outline-none" />
+                </FormField>
+                <FormField label="Allergies">
+                  <input name="allergies" value={editForm.allergies || ""} onChange={handleEditChange} className="w-full h-12 rounded-md border border-gray-200 bg-white px-3 focus:border-[#53B4E4] outline-none" />
                 </FormField>
 
                 <h3 className="text-lg font-bold text-[#53B4E4] pt-4 pb-2 border-b border-gray-100">Emergency Contact Information</h3>

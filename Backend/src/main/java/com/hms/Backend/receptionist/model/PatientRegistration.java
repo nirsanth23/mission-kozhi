@@ -35,9 +35,13 @@ public class PatientRegistration {
     private String address;
     private String gender;
     private Integer age;
+    private String allergies;
     private String emergencyContact;
     private String emergencyName;
     private String emergencyRelationship;
+
+    @Column(columnDefinition = "TEXT")
+    private String profilePic;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

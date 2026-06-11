@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useNavigate, useLocation } from "react-router-dom";
 import {
   LayoutGrid,
   CalendarDays,
@@ -20,6 +20,11 @@ import { getReceptionistProfile } from "../services/receptionistService";
 
 const Sidebar = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Paths that should keep Dashboard highlighted in the sidebar
+  const dashboardSubPaths = ["/receptionist/visitor-inquiries", "/receptionist/patient-checkin"];
+  const isDashboardActive = location.pathname === "/receptionist" || dashboardSubPaths.includes(location.pathname);
 
   const [profile, setProfile] = useState({ name: "Loading...", profilePic: null });
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -72,25 +77,31 @@ const Sidebar = () => {
         <ul className="space-y-0.5">
           {menuItems.map((item) => {
             const Icon = item.icon;
+            // Special case: Dashboard should also be active on visitor-inquiries page
+            const forceDashboardActive = item.path === "/receptionist" && isDashboardActive;
             return (
               <li key={`${item.label}-${item.path}`} className={item.indent ? "pl-6" : "pl-4"}>
                 <NavLink
                   to={item.path}
                   end={item.path === "/receptionist"}
-                    className={({ isActive }) =>
-                      isActive
+                    className={({ isActive }) => {
+                      const active = forceDashboardActive || isActive;
+                      return active
                         ? `flex items-center gap-3.5 px-5 py-2.5 w-full bg-white text-[#061E8A] rounded-l-[12px] cursor-pointer font-semibold`
-                        : `flex items-center gap-3.5 py-2.5 px-5 w-full text-white/80 rounded-none hover:text-white hover:bg-white/10 hover:rounded-l-[12px] hover:shadow-lg cursor-pointer`
-                    }
+                        : `flex items-center gap-3.5 py-2.5 px-5 w-full text-white/80 rounded-none hover:text-white hover:bg-white/10 hover:rounded-l-[12px] hover:shadow-lg cursor-pointer`;
+                    }}
                 >
-                  {({ isActive }) => (
-                    <>
-                        <Icon className={isActive ? "text-[#061E8A]" : "text-white"} size={18} strokeWidth={2.2} />
-                        <span className={`${isActive ? "text-[#061E8A] font-semibold" : "text-white/95 font-normal"} text-[13px] leading-[19.5px] tracking-[-0.32px]`}>
-                        {item.label}
-                      </span>
-                    </>
-                  )}
+                  {({ isActive }) => {
+                    const active = forceDashboardActive || isActive;
+                    return (
+                      <>
+                          <Icon className={active ? "text-[#061E8A]" : "text-white"} size={18} strokeWidth={2.2} />
+                          <span className={`${active ? "text-[#061E8A] font-semibold" : "text-white/95 font-normal"} text-[13px] leading-[19.5px] tracking-[-0.32px]`}>
+                          {item.label}
+                        </span>
+                      </>
+                    );
+                  }}
                 </NavLink>
               </li>
             );

@@ -12,6 +12,12 @@ public class PrescriptionItemDto {
     private String morningDose;
     private String afternoonDose;
     private String nightDose;
+    private java.math.BigDecimal unitPrice;
+    private java.math.BigDecimal lineTotal;
+    private String strength;
+    private String dosageForm;
+    private String expiryDate;
+    private String duration;
 
 
 

@@ -17,17 +17,34 @@ import {
   ChevronDown,
   Settings,
   HelpCircle,
-  LogOut
+  LogOut,
+  User
 } from "lucide-react";
 import { logout } from "../../auth/services/authService";
 
-export default function PatientSidebar({ activeItem = "Dashboard", onItemSelect, patientName = "Dinira Perera" }) {
+export default function PatientSidebar({ activeItem = "Dashboard", onItemSelect, patientName = "Dinira Perera", profilePic }) {
   const navigate = useNavigate();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      const sessionRaw = localStorage.getItem("hms_session") || sessionStorage.getItem("hms_session");
+      if (sessionRaw) {
+        const session = JSON.parse(sessionRaw);
+        await fetch("/api/patient-portal/logout", {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${session.token}`
+          }
+        });
+      }
+    } catch (e) {
+      console.error("Logout API failed", e);
+    }
+    
+    // Fallback to the existing local logout to clear storage and navigate
     logout();
-    navigate("/patient/login");
+    navigate("/patient/login", { replace: true });
   };
 
   const menuSections = [
@@ -143,11 +160,17 @@ export default function PatientSidebar({ activeItem = "Dashboard", onItemSelect,
           <div className="flex items-center gap-3 min-w-0">
             {/* Avatar with emerald ring */}
             <div className="h-10 w-10 rounded-full p-[2px] bg-emerald-400 flex-shrink-0 flex items-center justify-center overflow-hidden">
-              <img
-                src="https://images.unsplash.com/photo-1594824813573-246434de83fb?auto=format&fit=crop&q=80&w=100"
-                alt="Profile"
-                className="h-full w-full object-cover rounded-full"
-              />
+              <div className="h-full w-full rounded-full overflow-hidden bg-slate-100 flex items-center justify-center text-slate-400">
+                {(!profilePic || profilePic === "DEFAULT") ? (
+                  <User className="w-5 h-5 text-slate-400" />
+                ) : (
+                  <img
+                    src={profilePic}
+                    alt="Profile"
+                    className="h-full w-full object-cover"
+                  />
+                )}
+              </div>
             </div>
             {/* Text details */}
             <div className="flex flex-col min-w-0 leading-tight text-left">

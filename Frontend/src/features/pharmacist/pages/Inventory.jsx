@@ -98,8 +98,8 @@ export default function Inventory() {
   }, [medicines, searchQuery, selectedGroup]);
 
   // Show severity colors only when counts > 0; otherwise fall back to default blue styling
-  const lowStockFontColor = lowStockCount === 0 ? undefined : '#B45309';
-  const lowStockTrendColor = lowStockCount === 0 ? undefined : '#B45309';
+  const lowStockFontColor = lowStockCount === 0 ? undefined : 'text-orange-500';
+  const lowStockTrendColor = lowStockCount === 0 ? undefined : 'text-orange-500';
   const expiredFontColor = expiredStockCount === 0 ? undefined : '#B91C1C';
   const expiredTrendColor = expiredStockCount === 0 ? undefined : (expiredStockCount > 0 ? '#B91C1C' : '#15803D');
 
@@ -116,7 +116,7 @@ export default function Inventory() {
   };
 
   return (
-    <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+    <div className="bg-[#F2F4F7] min-h-screen p-8">
       {/* HEADER SECTION */}
       <div className="flex justify-between items-start mb-8">
         <div>
@@ -160,6 +160,8 @@ export default function Inventory() {
           trend={`${lowStockCount} low stocks`}
           fontColor={lowStockFontColor}
           trendColor={lowStockTrendColor}
+          isOrangeBorder={lowStockCount > 0}
+          onClick={() => navigate("/low-stocks")}
         />
         <InventoryStatCard
           label="EXPIRED MEDICINES"
@@ -167,6 +169,8 @@ export default function Inventory() {
           trend={`${expiredStockCount} expired stocks`}
           fontColor={expiredFontColor}
           trendColor={expiredTrendColor}
+          isRedBorder={expiredStockCount > 0}
+          onClick={() => navigate("/expired-medicines")}
         />
         <InventoryStatCard
           label="INVENTORY VALUE"
@@ -292,8 +296,8 @@ export default function Inventory() {
                   setIsFilterModalOpen(false);
                 }}
                 className={`w-full text-left px-4 py-2.5 rounded-lg font-bold text-xs transition-colors ${selectedGroup === null
-                    ? "bg-[#0F2E6B] text-white"
-                    : "bg-slate-50 text-slate-700 hover:bg-slate-100"
+                  ? "bg-[#0F2E6B] text-white"
+                  : "bg-slate-50 text-slate-700 hover:bg-slate-100"
                   }`}
               >
                 All Groups
@@ -312,8 +316,8 @@ export default function Inventory() {
                         setIsFilterModalOpen(false);
                       }}
                       className={`w-full text-left px-4 py-2.5 rounded-lg font-bold text-xs transition-colors ${selectedGroup === groupName
-                          ? "bg-[#0F2E6B] text-white"
-                          : "bg-slate-50 text-slate-700 hover:bg-slate-100"
+                        ? "bg-[#0F2E6B] text-white"
+                        : "bg-slate-50 text-slate-700 hover:bg-slate-100"
                         }`}
                     >
                       {groupName}
@@ -348,20 +352,35 @@ export default function Inventory() {
   );
 }
 
-function InventoryStatCard({ label, value, trend, isBlueBorder, fontColor, trendColor, onClick }) {
+function InventoryStatCard({ label, value, trend, isBlueBorder, isRedBorder, isOrangeBorder, fontColor, trendColor, onClick }) {
+  const isFontClass = fontColor && fontColor.startsWith('text-');
+  const isTrendClass = trendColor && trendColor.startsWith('text-');
+  const borderLeftClass = isBlueBorder
+    ? 'border-l-blue-900'
+    : isRedBorder
+      ? 'border-l-red-600'
+      : isOrangeBorder
+        ? 'border-l-orange-500'
+        : 'border-l-transparent';
+
   return (
     <button
       onClick={onClick}
-      className={`bg-white p-6 rounded-2xl shadow-sm border border-slate-100 border-l-4 text-left transition-all hover:shadow-md flex flex-col justify-between min-h-[135px] ${isBlueBorder ? 'border-l-blue-900' : 'border-l-transparent'
-        }`}
+      className={`bg-white p-6 rounded-2xl shadow-sm border border-slate-100 border-l-4 text-left transition-all hover:shadow-md flex flex-col justify-between min-h-[135px] ${borderLeftClass}`}
     >
       <p className="text-[9px] font-black text-slate-400 uppercase tracking-wider mb-1">{label}</p>
       <div className="flex items-baseline justify-between gap-2 w-full mt-auto">
-        <span className="text-3xl font-black leading-none" style={{ color: fontColor || '#0F2E6B' }}>
+        <span
+          className={`text-3xl font-black leading-none ${isFontClass ? fontColor : ''}`}
+          style={fontColor && !isFontClass ? { color: fontColor } : (!fontColor ? { color: '#0F2E6B' } : undefined)}
+        >
           {value}
         </span>
       </div>
-      <p className="text-[10px] mt-2 font-bold leading-none" style={{ color: trendColor || '#64748B' }}>
+      <p
+        className={`text-[10px] mt-2 font-bold leading-none ${isTrendClass ? trendColor : ''}`}
+        style={trendColor && !isTrendClass ? { color: trendColor } : (!trendColor ? { color: '#64748B' } : undefined)}
+      >
         {trend}
       </p>
     </button>

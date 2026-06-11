@@ -18,6 +18,10 @@ public class SupplierService {
         return supplierRepository.findAll();
     }
 
+    public List<Supplier> getActiveSuppliers() {
+        return supplierRepository.findByStatusIgnoreCase("active");
+    }
+
     public Supplier getSupplierById(Long id) {
         return supplierRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Supplier not found"));

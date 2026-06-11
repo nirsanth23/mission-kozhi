@@ -15,6 +15,15 @@ if (API_BASE_CANDIDATES.length === 0) API_BASE_CANDIDATES.push('');
 
 const buildUrl = (base, path) => `${base}${path}`;
 
+const getAuthHeader = () => {
+  try {
+    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+    return session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+  } catch (e) {
+    return {};
+  }
+};
+
 const isRetryableApiError = (error) => {
   const status = error?.response?.status;
 
@@ -27,10 +36,11 @@ const isRetryableApiError = (error) => {
 
 const requestDoctorApi = async (requestFn) => {
   let lastError;
+  const headers = getAuthHeader();
 
   for (const baseUrl of API_BASE_CANDIDATES) {
     try {
-      return await requestFn(baseUrl);
+      return await requestFn(baseUrl, headers);
     } catch (error) {
       lastError = error;
       if (!isRetryableApiError(error)) {
@@ -43,7 +53,8 @@ const requestDoctorApi = async (requestFn) => {
 };
 
 export const getDoctorMedicines = async (query = '') => {
-  const response = await requestDoctorApi((base) => axios.get(buildUrl(base, MEDICINES_PATH), {
+  const response = await requestDoctorApi((base, headers) => axios.get(buildUrl(base, MEDICINES_PATH), {
+    headers: { ...headers },
     params: query ? { query } : {},
     timeout: 5000
   }));
@@ -52,6 +63,9 @@ export const getDoctorMedicines = async (query = '') => {
 };
 
 export const createDoctorPrescription = async (payload) => {
-  const response = await requestDoctorApi((base) => axios.post(buildUrl(base, PRESCRIPTIONS_PATH), payload, { timeout: 8000 }));
+  const response = await requestDoctorApi((base, headers) => axios.post(buildUrl(base, PRESCRIPTIONS_PATH), payload, { 
+    headers: { ...headers },
+    timeout: 8000 
+  }));
   return response.data;
 };

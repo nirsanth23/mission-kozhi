@@ -6,14 +6,16 @@ import Sidebar from "./component/Sidebar";
 
 import Dashboard from "./pages/Dashboard";
 import Registration from "./pages/Registration";
-import Appointments from "./pages/Appointments";  
-import DoctorsSchedule from "./pages/DoctorsSchedule"; 
+import AppointmentScheduling from "./pages/AppointmentScheduling";  
+import DoctorAvailability from "./pages/DoctorAvailability"; 
 import Inpatient from "./pages/Inpatient"; 
 import Settings from "./pages/Settings"; 
 import Messages from "./pages/Messages";
 import SelfService from "./pages/SelfService";
 import Ambulance from "./pages/Ambulance";
 import Notifications from "./pages/Notifications";
+import VisitorInquiries from "./pages/VisitorInquiries";
+import PatientCheckIn from "./pages/PatientCheckIn";
 
 import GeneralFee from "./pages/Payments/GeneralFee";
 import LabServices from "./pages/Payments/LabServices";
@@ -23,7 +25,7 @@ import NewInpatient from "./pages/NewInpatient";
 
 function ReceptionistLayout() {
   return (
-    <div className="h-screen bg-gray-50 overflow-hidden flex flex-col">
+    <div className="h-screen bg-[#F8FAFC] overflow-hidden flex flex-col">
       {/* Navbar (fixed) */}
       <Navbar />
 
@@ -33,12 +35,12 @@ function ReceptionistLayout() {
         <Sidebar />
 
         {/* Main Content (own scroll) */}
-        <div className="flex-1 overflow-y-auto p-4">
+        <div className="flex-1 overflow-y-auto p-0">
           <Routes>
             <Route index element={<Dashboard />} />
             <Route path="registration" element={<Registration />} />
-            <Route path="appointments" element={<Appointments />} />
-            <Route path="doctors-schedule" element={<DoctorsSchedule />} />
+            <Route path="appointments" element={<AppointmentScheduling />} />
+            <Route path="doctors-schedule" element={<DoctorAvailability />} />
             <Route path="inpatient" element={<Inpatient />} />
             <Route path="settings" element={<Settings />} />
             <Route path="messages" element={<Messages />} />
@@ -49,6 +51,8 @@ function ReceptionistLayout() {
             <Route path="payments/lab-services" element={<LabServices />} />
             <Route path="appointments/new" element={<NewAppointment />} />
             <Route path="inpatient/new" element={<NewInpatient />} />
+            <Route path="visitor-inquiries" element={<VisitorInquiries />} />
+            <Route path="patient-checkin" element={<PatientCheckIn />} />
           </Routes>
         </div>
       </div>

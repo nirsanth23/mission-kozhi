@@ -4,10 +4,12 @@ import java.util.Optional;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import com.hms.Backend.receptionist.model.PatientRegistration;
 import com.hms.Backend.receptionist.repository.PatientRegistrationRepository;
+import com.hms.Backend.patient_portal.service.PatientPortalService;
 
 @Service
 public class PatientRegistrationService {
@@ -15,6 +17,11 @@ public class PatientRegistrationService {
 
     @Autowired
     private PatientRegistrationRepository patientRegistrationRepository;
+
+    // @Lazy breaks the circular dependency: PatientPortalService → PatientRegistrationService → PatientPortalService
+    @Autowired
+    @Lazy
+    private PatientPortalService patientPortalService;
 
     // Get a list of all patients registered in the hospital.
     public List<PatientRegistration> getAllPatients() {
@@ -27,7 +34,23 @@ public class PatientRegistrationService {
         if (existing.isPresent()) {
             throw new RuntimeException("Patient with this NIC already exists.");
         }
-        return patientRegistrationRepository.save(patient);
+        PatientRegistration savedPatient = patientRegistrationRepository.save(patient);
+
+        // Method 2: If the receptionist provided an email, automatically send portal invitation
+        if (savedPatient.getEmail() != null && !savedPatient.getEmail().isBlank()) {
+            try {
+                patientPortalService.createPortalAccountForReceptionistPatient(
+                    savedPatient.getPatientId(),
+                    savedPatient.getName(),
+                    savedPatient.getEmail()
+                );
+            } catch (Exception e) {
+                // Log but don't fail the registration if email sending fails
+                org.slf4j.LoggerFactory.getLogger(PatientRegistrationService.class)
+                    .warn("Could not create portal account for patient {}: {}", savedPatient.getPatientId(), e.getMessage());
+            }
+        }
+        return savedPatient;
     }
 
     // Create the next Patient ID (like HMS1, HMS2) by looking at the last one in the database.
@@ -66,6 +89,7 @@ public class PatientRegistrationService {
             existing.setAddress(updatedDetails.getAddress());
             existing.setGender(updatedDetails.getGender());
             existing.setAge(updatedDetails.getAge());
+            existing.setAllergies(updatedDetails.getAllergies());
             existing.setEmergencyContact(updatedDetails.getEmergencyContact());
             existing.setEmergencyName(updatedDetails.getEmergencyName());
             existing.setEmergencyRelationship(updatedDetails.getEmergencyRelationship());
