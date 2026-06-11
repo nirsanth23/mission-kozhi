@@ -1,264 +1,104 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
   ChevronLeft,
-  Plus,
   Download,
-  FileText,
-  CheckCircle,
   Clock,
-  AlertTriangle,
   Activity,
   Heart,
   Thermometer,
   Wind,
   Droplets,
-  Pill,
-  FlaskConical,
-  Image as ImageIcon,
-  Users,
-  ClipboardList
+  Eye,
+  ExternalLink,
+  Plus,
+  TrendingUp,
+  SlidersHorizontal,
+  PenLine
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { getDoctorProfile } from '../api/doctorProfileApi';
+import patientAvatar from '../../../assets/patient_avatar.png';
 
-// ─── Shared mock patient dataset (mirrors ActivePatientRoster) ───
+// ─── Mock Patient Data Lookup (Matching ActivePatientRoster) ───
 const MOCK_ROSTER_PATIENTS = [
-  { id: 1, patientCode: 'HN12345', name: 'Priya Sharma', avatar: 'https://randomuser.me/api/portraits/women/44.jpg', triageStatus: 'High Risk', primaryCondition: 'Hypertension', lastInteraction: '15 May 2025 09:45 AM', assignedTeam: 'Cardiology Team', stability: 78, stabilityClass: 'Critical', gender: 'Female', age: 42 },
-  { id: 2, patientCode: 'HN12521', name: 'Ramesh Patel', avatar: 'https://randomuser.me/api/portraits/men/32.jpg', triageStatus: 'Medium', primaryCondition: 'Type 2 Diabetes', lastInteraction: '15 May 2025 08:30 AM', assignedTeam: 'Endocrinology', stability: 64, stabilityClass: 'Monitoring', gender: 'Male', age: 52 },
-  { id: 3, patientCode: 'HN12477', name: 'Anita Verma', avatar: 'https://randomuser.me/api/portraits/women/68.jpg', triageStatus: 'Low', primaryCondition: 'Asthma', lastInteraction: '14 May 2025 04:20 PM', assignedTeam: 'Pulmonology', stability: 85, stabilityClass: 'Stable', gender: 'Female', age: 29 },
-  { id: 4, patientCode: 'HN12413', name: 'Suresh Nair', avatar: 'https://randomuser.me/api/portraits/men/45.jpg', triageStatus: 'Medium', primaryCondition: 'COPD', lastInteraction: '15 May 2025 07:15 AM', assignedTeam: 'Pulmonology', stability: 62, stabilityClass: 'Observation', gender: 'Male', age: 61 },
-  { id: 5, patientCode: 'HN12101', name: 'Arjun Mehta', avatar: 'https://randomuser.me/api/portraits/men/13.jpg', triageStatus: 'Medium', primaryCondition: 'Type 2 Diabetes', lastInteraction: '15 May 2025 11:20 AM', assignedTeam: 'Endocrinology', stability: 68, stabilityClass: 'Monitoring', gender: 'Male', age: 48 },
-  { id: 6, patientCode: 'HN12102', name: 'Sunita Rao', avatar: 'https://randomuser.me/api/portraits/women/24.jpg', triageStatus: 'High Risk', primaryCondition: 'Hypertension', lastInteraction: '15 May 2025 10:45 AM', assignedTeam: 'Cardiology Team', stability: 76, stabilityClass: 'Critical', gender: 'Female', age: 55 },
-  { id: 7, patientCode: 'HN12103', name: 'Kabir Singh', avatar: 'https://randomuser.me/api/portraits/men/25.jpg', triageStatus: 'Low', primaryCondition: 'Asthma', lastInteraction: '15 May 2025 09:15 AM', assignedTeam: 'Pulmonology', stability: 92, stabilityClass: 'Stable', gender: 'Male', age: 30 },
-  { id: 8, patientCode: 'HN12104', name: 'Neha Gupta', avatar: 'https://randomuser.me/api/portraits/women/26.jpg', triageStatus: 'Medium', primaryCondition: 'COPD', lastInteraction: '14 May 2025 05:40 PM', assignedTeam: 'Pulmonology', stability: 65, stabilityClass: 'Observation', gender: 'Female', age: 63 },
+  {
+    id: 1,
+    patientCode: '882-192',
+    name: 'John Doe',
+    triageStatus: 'Critical',
+    gender: 'Male',
+    age: 45,
+    stability: 92.8
+  },
+  {
+    id: 2,
+    patientCode: '441-209',
+    name: 'Elena Martinez',
+    triageStatus: 'Observation',
+    gender: 'Female',
+    age: 32,
+    stability: 64
+  },
+  {
+    id: 3,
+    patientCode: '312-998',
+    name: 'Robert Brown',
+    triageStatus: 'Stable',
+    gender: 'Male',
+    age: 68,
+    stability: 85
+  }
 ];
 
-// ─── Per-patient mock detail data ───
-const PATIENT_DETAILS = {
-  1: {
-    mrn: 'HN12548', admittedDate: '12 May 2025', isInpatient: true,
-    vitals: { bp: '142/90', bpStatus: 'High', hr: '88', hrStatus: 'Normal', spo2: '97%', spo2Status: 'Normal', temp: '98.6°F', tempStatus: 'Normal', resp: '16', respStatus: 'Normal' },
+// ─── Per-patient Roster Details Map ───
+const PATIENT_DETAILS_MAP = {
+  '882-192': {
+    bp: '142/90', hr: '94', hrColor: 'text-red-500', spo2: '96', temp: '37.1', resp: '18',
     medications: [
-      { name: 'Amlodipine 5mg', schedule: 'Once Daily • 08:00 AM', status: 'taken' },
-      { name: 'Telmisartan 40mg', schedule: 'Once Daily • 08:00 PM', status: 'pending' },
-      { name: 'Aspirin 75mg', schedule: 'Once Daily • Post Dinner', status: 'pending' },
-    ],
-    labOrders: [
-      { name: 'CBC (Hemogram)', status: 'READY', time: '2h ago', color: 'green' },
-      { name: 'Lipid Profile', status: 'IN PROGRESS', time: 'Est 4h', color: 'blue' },
-    ],
-    recoveryStage: 3,
-    observations: [
-      { time: '10:30 AM', text: 'Patient reports mild headache since morning.' },
-      { time: '09:15 AM', text: 'BP slightly elevated. Monitoring continuously.' },
-      { time: '07:00 AM', text: 'Patient is stable and responding well to medication.' },
-    ],
-    imaging: [
-      { name: 'Chest X-Ray', date: '13 May 2025', type: 'Frontal' },
-      { name: 'ECG Report', date: '12 May 2025', type: '12 Lead' },
-    ],
-    team: [
-      { name: 'Dr. Arjun Mehta', role: 'Lead Cardiologist', avatar: 'https://randomuser.me/api/portraits/men/55.jpg' },
-      { name: 'Nurse Sarah Barnet', role: 'Nurse-in-Charge', avatar: 'https://randomuser.me/api/portraits/women/65.jpg' },
-      { name: 'Dr. Rudra Singh', role: 'Resident MO', avatar: 'https://randomuser.me/api/portraits/men/36.jpg' },
-    ],
+      { name: 'Amlodipine 5mg', dosage: '1 Tablet', schedule: 'Once Daily', status: 'ACTIVE' },
+      { name: 'Atorvastatin 40mg', dosage: '1 Tablet', schedule: 'Bedtime', status: 'ACTIVE' },
+      { name: 'Aspirin 75mg', dosage: '1 Tablet', schedule: 'Post Dinner', status: 'PENDING' }
+    ]
   },
-  2: {
-    mrn: 'HN12521', admittedDate: '10 May 2025', isInpatient: true,
-    vitals: { bp: '130/85', bpStatus: 'Normal', hr: '76', hrStatus: 'Normal', spo2: '98%', spo2Status: 'Normal', temp: '98.2°F', tempStatus: 'Normal', resp: '18', respStatus: 'Normal' },
+  '441-209': {
+    bp: '120/80', hr: '76', hrColor: 'text-[#061E8A]', spo2: '98', temp: '36.5', resp: '14',
     medications: [
-      { name: 'Metformin 500mg', schedule: 'Twice Daily • 08:00 AM', status: 'taken' },
-      { name: 'Glimepiride 2mg', schedule: 'Once Daily • Before Breakfast', status: 'taken' },
-      { name: 'Atorvastatin 10mg', schedule: 'Once Daily • Night', status: 'pending' },
-    ],
-    labOrders: [
-      { name: 'HbA1c', status: 'READY', time: '1h ago', color: 'green' },
-      { name: 'Fasting Glucose', status: 'IN PROGRESS', time: 'Est 2h', color: 'blue' },
-    ],
-    recoveryStage: 2,
-    observations: [
-      { time: '11:00 AM', text: 'Blood sugar levels stable after medication adjustment.' },
-      { time: '08:30 AM', text: 'Patient reports improved appetite.' },
-      { time: '06:45 AM', text: 'Fasting glucose measured at 145 mg/dL.' },
-    ],
-    imaging: [
-      { name: 'Abdominal Ultrasound', date: '11 May 2025', type: 'Complete' },
-    ],
-    team: [
-      { name: 'Dr. Priya Nair', role: 'Lead Endocrinologist', avatar: 'https://randomuser.me/api/portraits/women/45.jpg' },
-      { name: 'Nurse Meena Das', role: 'Nurse-in-Charge', avatar: 'https://randomuser.me/api/portraits/women/55.jpg' },
-      { name: 'Dr. Karan Joshi', role: 'Resident MO', avatar: 'https://randomuser.me/api/portraits/men/42.jpg' },
-    ],
+      { name: 'Metformin 500mg', dosage: '1 Tablet', schedule: 'Twice Daily', status: 'ACTIVE' },
+      { name: 'Glimepiride 2mg', dosage: '1 Tablet', schedule: 'Once Daily', status: 'ACTIVE' },
+      { name: 'Atorvastatin 10mg', dosage: '1 Tablet', schedule: 'Bedtime', status: 'PENDING' }
+    ]
   },
-  3: {
-    mrn: 'HN12477', admittedDate: '13 May 2025', isInpatient: false,
-    vitals: { bp: '118/75', bpStatus: 'Normal', hr: '72', hrStatus: 'Normal', spo2: '99%', spo2Status: 'Normal', temp: '98.4°F', tempStatus: 'Normal', resp: '14', respStatus: 'Normal' },
+  '312-998': {
+    bp: '118/76', hr: '78', hrColor: 'text-red-500', spo2: '99', temp: '36.8', resp: '16',
     medications: [
-      { name: 'Salbutamol Inhaler', schedule: 'As Needed • PRN', status: 'taken' },
-      { name: 'Montelukast 10mg', schedule: 'Once Daily • Night', status: 'pending' },
-    ],
-    labOrders: [
-      { name: 'Pulmonary Function Test', status: 'READY', time: '3h ago', color: 'green' },
-    ],
-    recoveryStage: 4,
-    observations: [
-      { time: '09:00 AM', text: 'Breathing improved, no wheezing detected.' },
-      { time: '07:30 AM', text: 'Peak flow readings within normal range.' },
-    ],
-    imaging: [
-      { name: 'Chest X-Ray', date: '13 May 2025', type: 'PA View' },
-    ],
-    team: [
-      { name: 'Dr. Vikram Rao', role: 'Lead Pulmonologist', avatar: 'https://randomuser.me/api/portraits/men/50.jpg' },
-      { name: 'Nurse Lakshmi K', role: 'Nurse-in-Charge', avatar: 'https://randomuser.me/api/portraits/women/48.jpg' },
-    ],
-  },
-  4: {
-    mrn: 'HN12413', admittedDate: '11 May 2025', isInpatient: true,
-    vitals: { bp: '135/88', bpStatus: 'Normal', hr: '82', hrStatus: 'Normal', spo2: '93%', spo2Status: 'Low', temp: '99.1°F', tempStatus: 'Normal', resp: '22', respStatus: 'High' },
-    medications: [
-      { name: 'Tiotropium 18mcg', schedule: 'Once Daily • Morning', status: 'taken' },
-      { name: 'Prednisolone 10mg', schedule: 'Once Daily • After Breakfast', status: 'taken' },
-      { name: 'Amoxicillin 500mg', schedule: 'Three Times Daily', status: 'pending' },
-    ],
-    labOrders: [
-      { name: 'ABG Analysis', status: 'READY', time: '30m ago', color: 'green' },
-      { name: 'Sputum Culture', status: 'IN PROGRESS', time: 'Est 24h', color: 'blue' },
-    ],
-    recoveryStage: 2,
-    observations: [
-      { time: '10:00 AM', text: 'SpO2 dropped to 93%. Supplemental O2 started.' },
-      { time: '08:15 AM', text: 'Productive cough with yellow sputum noted.' },
-      { time: '06:30 AM', text: 'Patient slept well. No nocturnal dyspnea.' },
-    ],
-    imaging: [
-      { name: 'Chest X-Ray', date: '12 May 2025', type: 'AP View' },
-      { name: 'CT Thorax', date: '11 May 2025', type: 'HRCT' },
-    ],
-    team: [
-      { name: 'Dr. Vikram Rao', role: 'Lead Pulmonologist', avatar: 'https://randomuser.me/api/portraits/men/50.jpg' },
-      { name: 'Nurse Anita P', role: 'Nurse-in-Charge', avatar: 'https://randomuser.me/api/portraits/women/58.jpg' },
-      { name: 'Dr. Sonal Verma', role: 'Resident MO', avatar: 'https://randomuser.me/api/portraits/women/35.jpg' },
-    ],
-  },
-  5: {
-    mrn: 'HN12101', admittedDate: '14 May 2025', isInpatient: true,
-    vitals: { bp: '128/82', bpStatus: 'Normal', hr: '80', hrStatus: 'Normal', spo2: '98%', spo2Status: 'Normal', temp: '98.6°F', tempStatus: 'Normal', resp: '16', respStatus: 'Normal' },
-    medications: [
-      { name: 'Insulin Glargine 20U', schedule: 'Once Daily • Night', status: 'taken' },
-      { name: 'Metformin 1000mg', schedule: 'Twice Daily', status: 'pending' },
-    ],
-    labOrders: [
-      { name: 'RBS', status: 'READY', time: '1h ago', color: 'green' },
-    ],
-    recoveryStage: 3,
-    observations: [
-      { time: '09:45 AM', text: 'Blood sugar 180 mg/dL post-prandial.' },
-      { time: '07:00 AM', text: 'Fasting sugar 130 mg/dL. Insulin adjusted.' },
-    ],
-    imaging: [],
-    team: [
-      { name: 'Dr. Priya Nair', role: 'Lead Endocrinologist', avatar: 'https://randomuser.me/api/portraits/women/45.jpg' },
-      { name: 'Nurse Ravi Kumar', role: 'Nurse-in-Charge', avatar: 'https://randomuser.me/api/portraits/men/60.jpg' },
-    ],
-  },
-  6: {
-    mrn: 'HN12102', admittedDate: '09 May 2025', isInpatient: true,
-    vitals: { bp: '155/95', bpStatus: 'High', hr: '92', hrStatus: 'Normal', spo2: '96%', spo2Status: 'Normal', temp: '98.8°F', tempStatus: 'Normal', resp: '18', respStatus: 'Normal' },
-    medications: [
-      { name: 'Losartan 50mg', schedule: 'Once Daily • Morning', status: 'taken' },
-      { name: 'Amlodipine 10mg', schedule: 'Once Daily • Night', status: 'pending' },
-      { name: 'Hydrochlorothiazide 12.5mg', schedule: 'Once Daily • Morning', status: 'taken' },
-    ],
-    labOrders: [
-      { name: 'Renal Function Test', status: 'READY', time: '2h ago', color: 'green' },
-      { name: 'Echocardiogram', status: 'IN PROGRESS', time: 'Est 3h', color: 'blue' },
-    ],
-    recoveryStage: 2,
-    observations: [
-      { time: '10:15 AM', text: 'BP remains elevated despite medication. Dose adjustment needed.' },
-      { time: '08:00 AM', text: 'Patient complains of occasional dizziness.' },
-      { time: '06:00 AM', text: 'Vitals checked. Awaiting morning labs.' },
-    ],
-    imaging: [
-      { name: 'ECG Report', date: '10 May 2025', type: '12 Lead' },
-      { name: 'Chest X-Ray', date: '09 May 2025', type: 'PA View' },
-    ],
-    team: [
-      { name: 'Dr. Arjun Mehta', role: 'Lead Cardiologist', avatar: 'https://randomuser.me/api/portraits/men/55.jpg' },
-      { name: 'Nurse Pooja S', role: 'Nurse-in-Charge', avatar: 'https://randomuser.me/api/portraits/women/42.jpg' },
-      { name: 'Dr. Rudra Singh', role: 'Resident MO', avatar: 'https://randomuser.me/api/portraits/men/36.jpg' },
-    ],
-  },
-  7: {
-    mrn: 'HN12103', admittedDate: '14 May 2025', isInpatient: false,
-    vitals: { bp: '115/72', bpStatus: 'Normal', hr: '68', hrStatus: 'Normal', spo2: '99%', spo2Status: 'Normal', temp: '98.2°F', tempStatus: 'Normal', resp: '14', respStatus: 'Normal' },
-    medications: [
-      { name: 'Budesonide Inhaler', schedule: 'Twice Daily', status: 'taken' },
-      { name: 'Cetirizine 10mg', schedule: 'Once Daily • Night', status: 'pending' },
-    ],
-    labOrders: [
-      { name: 'IgE Levels', status: 'READY', time: '4h ago', color: 'green' },
-    ],
-    recoveryStage: 4,
-    observations: [
-      { time: '09:30 AM', text: 'No respiratory distress. Stable condition.' },
-      { time: '07:45 AM', text: 'Peak flow 95% of predicted. Good response.' },
-    ],
-    imaging: [],
-    team: [
-      { name: 'Dr. Vikram Rao', role: 'Lead Pulmonologist', avatar: 'https://randomuser.me/api/portraits/men/50.jpg' },
-      { name: 'Nurse Lakshmi K', role: 'Nurse-in-Charge', avatar: 'https://randomuser.me/api/portraits/women/48.jpg' },
-    ],
-  },
-  8: {
-    mrn: 'HN12104', admittedDate: '10 May 2025', isInpatient: true,
-    vitals: { bp: '138/86', bpStatus: 'Normal', hr: '84', hrStatus: 'Normal', spo2: '94%', spo2Status: 'Low', temp: '99.0°F', tempStatus: 'Normal', resp: '20', respStatus: 'Normal' },
-    medications: [
-      { name: 'Ipratropium Inhaler', schedule: 'Four Times Daily', status: 'taken' },
-      { name: 'Azithromycin 500mg', schedule: 'Once Daily', status: 'taken' },
-      { name: 'Prednisolone 20mg', schedule: 'Once Daily • Morning', status: 'pending' },
-    ],
-    labOrders: [
-      { name: 'CBC', status: 'READY', time: '1h ago', color: 'green' },
-      { name: 'CRP Levels', status: 'IN PROGRESS', time: 'Est 3h', color: 'blue' },
-    ],
-    recoveryStage: 2,
-    observations: [
-      { time: '10:45 AM', text: 'Oxygen saturation improving with nebulization.' },
-      { time: '08:30 AM', text: 'Mild fever noted. Antibiotics started.' },
-      { time: '06:15 AM', text: 'Patient rested well. Morning vitals stable.' },
-    ],
-    imaging: [
-      { name: 'Chest X-Ray', date: '11 May 2025', type: 'PA View' },
-    ],
-    team: [
-      { name: 'Dr. Vikram Rao', role: 'Lead Pulmonologist', avatar: 'https://randomuser.me/api/portraits/men/50.jpg' },
-      { name: 'Nurse Anita P', role: 'Nurse-in-Charge', avatar: 'https://randomuser.me/api/portraits/women/58.jpg' },
-      { name: 'Dr. Sonal Verma', role: 'Resident MO', avatar: 'https://randomuser.me/api/portraits/women/35.jpg' },
-    ],
-  },
+      { name: 'Lisinopril 10mg', dosage: '1 Tablet', schedule: 'Daily (Morning)', status: 'ACTIVE' },
+      { name: 'Metformin 500mg', dosage: '1 Tablet', schedule: 'Twice Daily', status: 'ACTIVE' },
+      { name: 'Atorvastatin 20mg', dosage: '1 Tablet', schedule: 'Bedtime', status: 'PENDING' }
+    ]
+  }
 };
 
-const RECOVERY_STEPS = [
-  { label: 'Admission', sub: 'Complete' },
-  { label: 'Stabilization', sub: 'Done' },
-  { label: 'Treatment', sub: 'In Progress' },
-  { label: 'Monitoring', sub: 'Pending' },
-  { label: 'Discharge', sub: 'Planning' },
-];
+// ─── Patient Demographics Map ───
+const PATIENT_DEMOGRAPHICS = {
+  '882-192': { dob: '12 May 1981 (45y)', gender: 'Male', bloodGroup: 'O+ Positive' },
+  '441-209': { dob: '18 Sep 1993 (32y)', gender: 'Female', bloodGroup: 'A- Negative' },
+  '312-998': { dob: '04 Jul 1957 (68y)', gender: 'Male', bloodGroup: 'B+ Positive' },
+  '741-213': { dob: '22 Feb 1984 (42y)', gender: 'Female', bloodGroup: 'AB+ Positive' },
+  '915-442': { dob: '11 Nov 1970 (55y)', gender: 'Male', bloodGroup: 'O+ Positive' },
+  '115-882': { dob: '30 Jun 1996 (29y)', gender: 'Female', bloodGroup: 'O- Negative' },
+  '142-205': { dob: '09 Oct 1964 (61y)', gender: 'Male', bloodGroup: 'A+ Positive' },
+  '185-992': { dob: '14 Aug 1972 (53y)', gender: 'Female', bloodGroup: 'B- Negative' },
+  '228-554': { dob: '05 Dec 1995 (30y)', gender: 'Male', bloodGroup: 'AB- Negative' },
+};
 
-const TABS = ['Overview', 'Vitals', 'Orders', 'Medications', 'Care Plan', 'Notes', 'Documents'];
-
-// ─── Component ─────────────────────────────────────────────────
 const PatientRosterDetail = () => {
   const { patientId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [activeTab, setActiveTab] = useState('Overview');
   const [doctor, setDoctor] = useState(null);
+  const [observationInput, setObservationInput] = useState('');
 
   useEffect(() => {
     const loadDoctor = async () => {
@@ -272,361 +112,472 @@ const PatientRosterDetail = () => {
     loadDoctor();
   }, []);
 
-  // Try route state first, then fallback to mock lookup
-  const patient = location.state?.patient || MOCK_ROSTER_PATIENTS.find(p => p.id === Number(patientId));
-  const details = PATIENT_DETAILS[patient?.id] || PATIENT_DETAILS[1];
+  // Retrieve patient details from state or fallback lookup
+  const patient = useMemo(() => {
+    return location.state?.patient || MOCK_ROSTER_PATIENTS.find(p => p.id === Number(patientId)) || MOCK_ROSTER_PATIENTS[2];
+  }, [location.state?.patient, patientId]);
 
-  const displayTeam = React.useMemo(() => {
-    if (!details?.team) return [];
-    if (!doctor) return details.team;
-    return details.team.map((member, idx) => {
-      // Replace the first doctor in the care team with the logged-in doctor
-      if (idx === 0) {
-        return {
-          ...member,
-          name: `Dr. ${doctor.fullName || 'Arjun Mehta'}`,
-          role: `Lead ${doctor.specialization || 'Physician'}`,
-          avatar: doctor.profilePicture
-            ? (doctor.profilePicture.startsWith('http') ? doctor.profilePicture : `/uploads/${doctor.profilePicture}`)
-            : member.avatar
-        };
-      }
-      return member;
+  const details = useMemo(() => {
+    const code = patient?.patientCode || '312-998';
+    return PATIENT_DETAILS_MAP[code] || PATIENT_DETAILS_MAP['312-998'];
+  }, [patient]);
+
+  const demographics = useMemo(() => {
+    const code = patient?.patientCode;
+    return PATIENT_DEMOGRAPHICS[code] || {
+      dob: `12 May ${2026 - (patient?.age || 40)} (${patient?.age || 40}y)`,
+      gender: patient?.gender || 'Male',
+      bloodGroup: 'O+ Positive'
+    };
+  }, [patient]);
+
+  // Action Button Handlers
+  const handleExportPDF = () => {
+    Swal.fire({
+      title: 'Exporting...',
+      text: 'Generating patient clinical summary PDF.',
+      icon: 'info',
+      timer: 1500,
+      showConfirmButton: false,
+      didOpen: () => { Swal.showLoading(); }
+    }).then(() => {
+      Swal.fire('Export Successful', 'Patient summary PDF exported successfully.', 'success');
     });
-  }, [details?.team, doctor]);
+  };
 
-  if (!patient) {
-    return (
-      <div className="flex flex-col items-center justify-center h-full py-20">
-        <h2 className="text-2xl font-bold text-gray-900 mb-4">Patient Not Found</h2>
-        <button onClick={() => navigate('/doctor/roster')} className="text-[#4DA3D4] hover:underline font-medium cursor-pointer">
-          Return to Active Patient Roster
-        </button>
-      </div>
-    );
-  }
+  const handleViewAnalytics = () => {
+    Swal.fire({
+      title: 'Telemetry Analytics',
+      text: 'Opening live vitals stream and trend charts panel...',
+      icon: 'info',
+      confirmButtonColor: '#061E8A'
+    });
+  };
 
-  const triageBadgeClass = patient.triageStatus === 'High Risk'
-    ? 'bg-red-500 text-white'
-    : patient.triageStatus === 'Medium'
-      ? 'bg-amber-500 text-white'
-      : 'bg-green-500 text-white';
+  const handleFinalize = () => {
+    if (!observationInput.trim()) {
+      Swal.fire('Empty Observation', 'Please enter observation details before finalizing.', 'warning');
+      return;
+    }
+    Swal.fire({
+      title: 'Finalize Note?',
+      text: 'This will lock this observation entry to the patient record.',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: '#061E8A',
+      confirmButtonText: 'Yes, Finalize'
+    }).then((res) => {
+      if (res.isConfirmed) {
+        Swal.fire('Saved', 'Observation note finalized successfully.', 'success');
+        setObservationInput('');
+      }
+    });
+  };
+
+  const handleSaveDraft = () => {
+    Swal.fire('Draft Saved', 'Observation draft saved locally.', 'success');
+  };
+
+  const handleCreateLabOrder = () => {
+    Swal.fire({
+      title: 'Create Lab Order',
+      input: 'text',
+      inputLabel: 'Enter Lab Test Name:',
+      inputPlaceholder: 'e.g. Thyroid Panel, CBC, Electrolytes',
+      showCancelButton: true,
+      confirmButtonColor: '#061E8A',
+      confirmButtonText: 'Order Test'
+    }).then((res) => {
+      if (res.isConfirmed && res.value) {
+        Swal.fire('Order Created', `Lab test "${res.value}" ordered successfully.`, 'success');
+      }
+    });
+  };
+
+  const handleInitiateDischarge = () => {
+    Swal.fire({
+      title: 'Initiate Discharge?',
+      text: 'Are you sure you want to begin the discharge planning checklist for this patient?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#061E8A',
+      confirmButtonText: 'Initiate'
+    }).then((res) => {
+      if (res.isConfirmed) {
+        Swal.fire('Discharge Initiated', 'Checklist created. Pharmacy and Billing teams notified.', 'success');
+      }
+    });
+  };
 
   return (
-    <div className="flex flex-col gap-5 pb-10">
-      {/* ── Back Link ── */}
-      <button
-        onClick={() => navigate('/doctor/roster')}
-        className="flex items-center gap-1 text-[#061E8A] font-bold text-[14px] hover:underline w-fit cursor-pointer"
-      >
-        <ChevronLeft size={18} strokeWidth={2.5} />
-        Back to Roster
-      </button>
-
-      {/* ── Patient Header Card ── */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="relative">
-            <img
-              src={patient.avatar}
-              alt={patient.name}
-              className="w-16 h-16 rounded-full object-cover border-2 border-gray-100 shadow-sm"
-            />
-            {patient.triageStatus === 'High Risk' && (
-              <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center border-2 border-white">
-                <AlertTriangle size={10} className="text-white" />
-              </div>
-            )}
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-[22px] font-extrabold text-gray-900 tracking-tight">{patient.name}</h1>
-              <span className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-md tracking-wider ${triageBadgeClass}`}>
-                {patient.triageStatus}
-              </span>
-              {details.isInpatient && (
-                <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-md tracking-wider bg-[#061E8A] text-white">
-                  Inpatient
-                </span>
-              )}
-            </div>
-            <p className="text-[12.5px] text-gray-500 font-medium mt-0.5">
-              MBN: {details.mrn} • Age {patient.age} • {patient.gender}
-            </p>
-            <p className="text-[12.5px] text-gray-500 font-medium">
-              {patient.primaryCondition} • Admitted: {details.admittedDate}
-            </p>
-          </div>
-        </div>
-
+    <div className="flex flex-col gap-6 pb-10">
+      
+      {/* ================= HEADER BLOCK ================= */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-center gap-3">
           <button
-            onClick={() => Swal.fire('Export', 'Patient record exported successfully.', 'success')}
-            className="px-4 py-2.5 rounded-xl border-2 border-gray-200 text-gray-700 font-bold text-[13px] hover:border-[#061E8A] hover:text-[#061E8A] transition-colors flex items-center gap-2 cursor-pointer"
+            onClick={() => navigate('/doctor/roster')}
+            className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center text-gray-500 hover:text-[#061E8A] hover:bg-gray-55 cursor-pointer outline-none shrink-0"
           >
-            <FileText size={15} />
-            Export Record
+            <ChevronLeft size={16} />
           </button>
-          <button
-            onClick={() => Swal.fire({ title: 'Emergency Action', text: 'Alerting rapid response team.', icon: 'warning', confirmButtonColor: '#DC2626' })}
-            className="px-4 py-2.5 rounded-xl bg-[#061E8A] text-white font-bold text-[13px] hover:bg-[#0A2BA8] transition-colors flex items-center gap-2 cursor-pointer shadow-sm"
+          <h1 className="text-[26px] font-extrabold text-[#061E8A] tracking-tight leading-tight">
+            Active Patient Details
+          </h1>
+        </div>
+        
+        <div className="flex items-center gap-3 shrink-0">
+          <button 
+            onClick={handleExportPDF}
+            className="flex items-center gap-1.5 px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-[13px] font-bold text-gray-700 shadow-sm hover:bg-gray-50 transition-colors cursor-pointer outline-none"
           >
-            <AlertTriangle size={15} />
-            Emergency Action
+            <Download size={15} className="text-gray-500" />
+            Export to PDF
+          </button>
+          
+          <button 
+            onClick={handleViewAnalytics}
+            className="flex items-center gap-1.5 px-4 py-2.5 bg-[#061E8A] hover:bg-[#0A2BA8] text-white rounded-lg text-[13px] font-bold transition-colors shadow-md cursor-pointer outline-none"
+          >
+            <Activity size={15} />
+            View Analytics
           </button>
         </div>
       </div>
 
-      {/* ── Tab Navigation ── */}
-      <div className="flex items-center gap-6 border-b border-gray-200 px-1">
-        {TABS.map(tab => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`pb-3 text-[14px] font-bold transition-colors cursor-pointer outline-none ${
-              activeTab === tab
-                ? 'text-[#061E8A] border-b-2 border-[#061E8A]'
-                : 'text-gray-400 hover:text-gray-600'
-            }`}
-          >
-            {tab}
-          </button>
-        ))}
+      {/* ================= PATIENT DEMOGRAPHICS CARD ================= */}
+      <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm flex items-center gap-4">
+        <img 
+          src={patientAvatar}
+          alt={patient?.name || 'Patient'}
+          className="w-14 h-14 rounded-2xl object-cover border border-gray-150 shrink-0"
+        />
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-[20px] font-extrabold text-gray-900 tracking-tight leading-tight">
+              {patient?.name || 'Patient Name'}
+            </h2>
+            <span className="bg-[#EBF1FF] text-[#061E8A] text-[10px] font-black px-2.5 py-0.5 rounded-full tracking-wider uppercase">
+              ACTIVE CASE
+            </span>
+          </div>
+          
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-gray-500 font-semibold">
+            <span>DOB: {demographics.dob}</span>
+            <span className="text-gray-300">•</span>
+            <span>Gender: {demographics.gender}</span>
+            <span className="text-gray-300">•</span>
+            <span>Blood: {demographics.bloodGroup}</span>
+          </div>
+        </div>
       </div>
 
-      {/* ── Overview Tab Content ── */}
-      {activeTab === 'Overview' && (
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-5">
-          {/* ── LEFT COLUMN ── */}
-          <div className="flex flex-col gap-5">
-
-            {/* Real-time Vitals */}
-            <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
-              <div className="flex justify-between items-center mb-5">
-                <h3 className="text-[16px] font-extrabold text-gray-900 tracking-tight">Real-time Vitals</h3>
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-                  <span className="text-[10.5px] font-black text-green-600 uppercase tracking-wider">Live Streaming</span>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                {[
-                  { label: 'BP', value: details.vitals.bp, status: details.vitals.bpStatus, icon: <Activity size={16} /> },
-                  { label: 'HR', value: details.vitals.hr, status: details.vitals.hrStatus, icon: <Heart size={16} /> },
-                  { label: 'SPO2', value: details.vitals.spo2, status: details.vitals.spo2Status, icon: <Droplets size={16} /> },
-                  { label: 'TEMP', value: details.vitals.temp, status: details.vitals.tempStatus, icon: <Thermometer size={16} /> },
-                  { label: 'RESP', value: details.vitals.resp, status: details.vitals.respStatus, icon: <Wind size={16} />, unit: 'bpm' },
-                ].map((v, i) => (
-                  <div key={i} className="bg-gray-50 border border-gray-100 rounded-xl p-4 flex flex-col items-center text-center">
-                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">{v.label}</span>
-                    <span className="text-[24px] font-black text-gray-900 leading-none">{v.value}</span>
-                    {v.unit && <span className="text-[10px] text-gray-400 font-bold mt-0.5">{v.unit}</span>}
-                    <span className={`text-[10.5px] font-bold mt-2 flex items-center gap-1 ${
-                      v.status === 'High' || v.status === 'Low' ? 'text-red-500' : 'text-green-600'
-                    }`}>
-                      {(v.status === 'High' || v.status === 'Low') ? (
-                        <AlertTriangle size={11} />
-                      ) : (
-                        <CheckCircle size={11} />
-                      )}
-                      {v.status}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Medications + Lab Orders side by side */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {/* Active Medications */}
-              <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
-                <div className="flex justify-between items-center mb-4">
-                  <h3 className="text-[15px] font-extrabold text-gray-900 tracking-tight">Active Medications</h3>
-                  <button className="text-[11.5px] font-bold text-[#4DA3D4] hover:underline cursor-pointer">View All</button>
-                </div>
-                <div className="flex flex-col gap-3">
-                  {details.medications.map((med, i) => (
-                    <div key={i} className="flex items-center justify-between py-1.5">
-                      <div>
-                        <h4 className="font-bold text-[13.5px] text-gray-900 leading-tight">{med.name}</h4>
-                        <p className="text-[10.5px] text-gray-400 font-medium mt-0.5">{med.schedule}</p>
-                      </div>
-                      {med.status === 'taken' ? (
-                        <CheckCircle size={20} className="text-green-500 shrink-0" />
-                      ) : (
-                        <Clock size={20} className="text-gray-300 shrink-0" />
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Lab Orders */}
-              <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
-                <div className="flex justify-between items-center mb-4">
-                  <h3 className="text-[15px] font-extrabold text-gray-900 tracking-tight">Lab Orders</h3>
-                  <button className="text-[11.5px] font-bold text-[#4DA3D4] hover:underline cursor-pointer">View All</button>
-                </div>
-                <div className="flex flex-col gap-3">
-                  {details.labOrders.map((lab, i) => (
-                    <div key={i} className="flex items-center gap-3 py-1.5">
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                        lab.color === 'green' ? 'bg-green-50' : 'bg-blue-50'
-                      }`}>
-                        <FlaskConical size={18} className={lab.color === 'green' ? 'text-green-600' : 'text-blue-600'} />
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-[13.5px] text-gray-900 leading-tight">{lab.name}</h4>
-                        <p className={`text-[10.5px] font-bold mt-0.5 uppercase tracking-wider ${
-                          lab.color === 'green' ? 'text-green-600' : 'text-blue-600'
-                        }`}>
-                          {lab.status} • {lab.time}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Recovery Pathway */}
-            <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
-              <h3 className="text-[16px] font-extrabold text-gray-900 tracking-tight mb-5">Recovery Pathway</h3>
-              <div className="flex items-center justify-between px-2">
-                {RECOVERY_STEPS.map((step, i) => {
-                  const isComplete = i < details.recoveryStage;
-                  const isCurrent = i === details.recoveryStage - 1;
-                  return (
-                    <div key={i} className="flex flex-col items-center text-center flex-1 relative">
-                      {/* Connector line */}
-                      {i > 0 && (
-                        <div className={`absolute top-5 -left-1/2 w-full h-0.5 ${
-                          i < details.recoveryStage ? 'bg-[#061E8A]' : 'bg-gray-200'
-                        }`} style={{ zIndex: 0 }} />
-                      )}
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center relative z-10 ${
-                        isComplete
-                          ? 'bg-[#061E8A] text-white shadow-md'
-                          : 'bg-gray-100 text-gray-400 border border-gray-200'
-                      }`}>
-                        {isComplete ? (
-                          isCurrent ? <Activity size={18} /> : <CheckCircle size={18} />
-                        ) : (
-                          <ClipboardList size={18} />
-                        )}
-                      </div>
-                      <span className={`text-[11px] font-bold mt-2 ${isComplete ? 'text-[#061E8A]' : 'text-gray-400'}`}>
-                        {step.label}
-                      </span>
-                      <span className={`text-[9.5px] font-medium ${isComplete ? 'text-[#061E8A]/70' : 'text-gray-300'}`}>
-                        {step.sub}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
+      {/* ================= CLINICAL VITALS HEADER ================= */}
+      <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+        <div className="flex justify-between items-center mb-4 border-b border-gray-100 pb-3">
+          <div className="flex items-center gap-2">
+            <Heart size={18} className="text-red-500 fill-red-500 animate-pulse" />
+            <h3 className="text-[15px] font-extrabold text-gray-900 tracking-tight">Real-time Clinical Vitals</h3>
+          </div>
+          <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">
+            LIVE MONITORING
+          </span>
+        </div>
+        
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+          
+          {/* Heart Rate */}
+          <div className="bg-gray-50 border border-gray-100 rounded-xl p-4 flex flex-col justify-between">
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Heart Rate</span>
+            <div className="flex items-baseline gap-1 mt-2">
+              <span className={`text-[28px] font-black ${details.hrColor} leading-none`}>{details.hr}</span>
+              <span className="text-[10px] text-gray-400 font-bold">bpm</span>
             </div>
           </div>
 
-          {/* ── RIGHT COLUMN (Sidebar) ── */}
-          <div className="flex flex-col gap-5">
+          {/* Blood Pressure */}
+          <div className="bg-gray-50 border border-gray-100 rounded-xl p-4 flex flex-col justify-between">
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Blood Pressure</span>
+            <div className="flex items-baseline gap-1 mt-2">
+              <span className="text-[28px] font-black text-[#061E8A] leading-none">{details.bp}</span>
+              <span className="text-[10px] text-gray-400 font-bold">mmHg</span>
+            </div>
+          </div>
 
-            {/* Clinical Observations */}
-            <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="text-[15px] font-extrabold text-gray-900 tracking-tight">Clinical Observations</h3>
-                <button
-                  onClick={() => Swal.fire('Add Observation', 'Opening observation form...', 'info')}
-                  className="w-7 h-7 rounded-full border border-gray-200 flex items-center justify-center text-gray-400 hover:text-[#061E8A] hover:border-[#061E8A] transition-colors cursor-pointer"
-                >
-                  <Plus size={14} strokeWidth={2.5} />
-                </button>
-              </div>
-              <div className="flex flex-col gap-4">
-                {details.observations.map((obs, i) => (
-                  <div key={i} className="flex gap-3">
-                    <div className="flex flex-col items-center">
-                      <div className={`w-2.5 h-2.5 rounded-full mt-1 ${
-                        i === 0 ? 'bg-red-400' : i === 1 ? 'bg-amber-400' : 'bg-green-400'
-                      }`} />
-                      {i < details.observations.length - 1 && (
-                        <div className="w-px h-full bg-gray-200 mt-1" />
-                      )}
-                    </div>
-                    <div className="pb-1">
-                      <span className="text-[10.5px] font-bold text-gray-400 uppercase tracking-wider">{obs.time}</span>
-                      <p className="text-[12.5px] text-gray-700 font-medium mt-0.5 leading-relaxed">{obs.text}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
+          {/* Oxygen Saturation */}
+          <div className="bg-gray-50 border border-gray-100 rounded-xl p-4 flex flex-col justify-between">
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Oxygen Sat.</span>
+            <div className="flex items-baseline gap-1 mt-2">
+              <span className="text-[28px] font-black text-[#061E8A] leading-none">{details.spo2}</span>
+              <span className="text-[10px] text-gray-400 font-bold">%</span>
+            </div>
+          </div>
+
+          {/* Temperature */}
+          <div className="bg-gray-50 border border-gray-100 rounded-xl p-4 flex flex-col justify-between">
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Temp</span>
+            <div className="flex items-baseline gap-1 mt-2">
+              <span className="text-[28px] font-black text-[#061E8A] leading-none">{details.temp}</span>
+              <span className="text-[10px] text-gray-400 font-bold">°C</span>
+            </div>
+          </div>
+
+          {/* Respiration */}
+          <div className="bg-gray-50 border border-gray-100 rounded-xl p-4 flex flex-col justify-between">
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Respiration</span>
+            <div className="flex items-baseline gap-1 mt-2">
+              <span className="text-[28px] font-black text-[#061E8A] leading-none">{details.resp}</span>
+              <span className="text-[10px] text-gray-400 font-bold">br/m</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      {/* ================= TWO COLUMN CONTENT ================= */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        {/* ================= LEFT COLUMN ================= */}
+        <div className="lg:col-span-8 flex flex-col gap-6">
+          
+          {/* Clinical Observation Notes */}
+          <div className="bg-white rounded-3xl p-6 border border-gray-200 shadow-sm flex flex-col gap-4">
+            <div className="flex justify-between items-center">
+              <h3 className="text-[17px] font-extrabold text-gray-900 tracking-tight">Clinical Observation Notes</h3>
               <button
-                onClick={() => Swal.fire('Notes', 'Showing all clinical notes...', 'info')}
-                className="w-full mt-4 py-2.5 rounded-xl border border-gray-200 text-[12.5px] font-bold text-gray-600 hover:border-[#061E8A] hover:text-[#061E8A] transition-colors cursor-pointer"
+                onClick={() => Swal.fire('New Entry', 'Resetting observation editor...', 'info')}
+                className="flex items-center gap-1 text-[#061E8A] font-bold text-[12.5px] hover:underline cursor-pointer outline-none"
               >
-                View All Notes
+                <Plus size={15} />
+                New Entry
               </button>
             </div>
+            
+            <textarea
+              value={observationInput}
+              onChange={(e) => setObservationInput(e.target.value)}
+              placeholder="Enter clinical observations, patient response to treatment..."
+              className="w-full h-32 bg-gray-50 border border-gray-200 rounded-xl p-4 text-[13px] text-gray-800 placeholder-gray-400 outline-none focus:bg-white focus:ring-1 focus:ring-[#061E8A]/30 transition-all resize-none"
+            />
+            
+            <div className="flex items-center gap-3">
+              <button
+                onClick={handleFinalize}
+                className="px-5 py-2.5 bg-[#061E8A] hover:bg-[#0A2BA8] text-white rounded-lg font-bold text-[13px] transition-colors cursor-pointer outline-none shadow-sm"
+              >
+                Finalize
+              </button>
+              <button
+                onClick={handleSaveDraft}
+                className="px-5 py-2.5 border border-[#061E8A] text-[#061E8A] hover:bg-blue-50/30 rounded-lg font-bold text-[13px] transition-colors cursor-pointer outline-none"
+              >
+                Save Draft
+              </button>
+            </div>
+          </div>
 
-            {/* Imaging Records */}
-            {details.imaging.length > 0 && (
-              <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
-                <h3 className="text-[15px] font-extrabold text-gray-900 tracking-tight mb-4">Imaging Records</h3>
-                <div className="flex flex-col gap-3">
-                  {details.imaging.map((img, i) => (
-                    <div key={i} className="flex items-center justify-between py-1.5">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-gray-100 flex items-center justify-center shrink-0">
-                          <ImageIcon size={18} className="text-gray-500" />
-                        </div>
-                        <div>
-                          <h4 className="font-bold text-[13px] text-gray-900 leading-tight">{img.name}</h4>
-                          <p className="text-[10.5px] text-gray-400 font-medium mt-0.5">{img.date} • {img.type}</p>
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => Swal.fire('Download', `Downloading ${img.name}...`, 'info')}
-                        className="w-8 h-8 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-center text-gray-400 hover:text-[#061E8A] hover:border-[#061E8A] transition-colors cursor-pointer"
-                      >
-                        <Download size={14} />
-                      </button>
-                    </div>
+          {/* Active Medications */}
+          <div className="bg-white rounded-3xl border border-gray-200 shadow-sm overflow-hidden">
+            <div className="p-6 pb-4 flex justify-between items-center border-b border-gray-100">
+              <h3 className="text-[17px] font-extrabold text-gray-900 tracking-tight">Active Medications</h3>
+            </div>
+            
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-gray-50/50 border-b border-gray-100 text-gray-400 text-[10.5px] font-black uppercase tracking-wider">
+                    <th className="py-3 px-6">Medication</th>
+                    <th className="py-3 px-6">Dosage</th>
+                    <th className="py-3 px-6">Schedule</th>
+                    <th className="py-3 px-6">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-50">
+                  {details.medications.map((med, index) => (
+                    <tr key={index} className="text-[13px] hover:bg-gray-50/30 transition-colors">
+                      <td className="py-3.5 px-6 font-bold text-[#061E8A]">{med.name}</td>
+                      <td className="py-3.5 px-6 font-medium text-gray-700">{med.dosage}</td>
+                      <td className="py-3.5 px-6 font-medium text-gray-500">{med.schedule}</td>
+                      <td className="py-3.5 px-6">
+                        <span className={`text-[9.5px] font-black px-2.5 py-1 rounded-md tracking-wider inline-block
+                          ${med.status === 'ACTIVE' 
+                            ? 'bg-green-50 text-green-600 border border-green-100' 
+                            : 'bg-amber-50 text-amber-600 border border-amber-100'}`}>
+                          {med.status}
+                        </span>
+                      </td>
+                    </tr>
                   ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Recovery Pathway (Post-Op) */}
+          <div className="bg-white rounded-3xl p-6 border border-gray-200 shadow-sm flex flex-col gap-5">
+            <h3 className="text-[17px] font-extrabold text-gray-900 tracking-tight">Recovery Pathway (Post-Op)</h3>
+            
+            <div className="relative pl-8 flex flex-col gap-6">
+              
+              {/* Vertical Connector Line */}
+              <div className="absolute left-[13px] top-4 bottom-4 w-[2px] bg-gray-100" />
+
+              {/* Stabilization Phase */}
+              <div className="relative">
+                <div className="absolute -left-[27px] top-1 w-[20px] h-[20px] rounded-full bg-[#061E8A] border-4 border-white shadow-sm flex items-center justify-center z-10" />
+                <div>
+                  <h4 className="font-bold text-[14px] text-gray-900 leading-tight">Stabilization Phase</h4>
+                  <p className="text-[12.5px] text-gray-500 font-medium mt-0.5">Monitoring vitals post-surgery. Pain management protocol active.</p>
+                  <p className="text-[10px] text-gray-400 font-bold mt-1 uppercase tracking-wider">Completed yesterday at 14:30</p>
                 </div>
               </div>
-            )}
 
-            {/* Core Team */}
-            <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
-              <h3 className="text-[15px] font-extrabold text-gray-900 tracking-tight mb-4">Core Team</h3>
-              <div className="flex flex-col gap-3">
-                {displayTeam.map((member, i) => (
-                  <div key={i} className="flex items-center gap-3 py-1">
-                    <img
-                      src={member.avatar}
-                      alt={member.name}
-                      className="w-9 h-9 rounded-full object-cover border border-gray-100 shrink-0"
-                    />
-                    <div>
-                      <h4 className="font-bold text-[13px] text-gray-900 leading-tight">{member.name}</h4>
-                      <p className="text-[10.5px] text-gray-400 font-medium mt-0.5">{member.role}</p>
-                    </div>
+              {/* Mobilization Phase */}
+              <div className="relative">
+                <div className="absolute -left-[27px] top-1 w-[20px] h-[20px] rounded-full bg-[#061E8A] border-4 border-white shadow-sm flex items-center justify-center z-10" />
+                <div>
+                  <h4 className="font-bold text-[14px] text-gray-900 leading-tight">Mobilization Phase</h4>
+                  <p className="text-[12.5px] text-gray-500 font-medium mt-0.5">Light walking assisted by physiotherapy twice daily.</p>
+                  
+                  {/* Progress bar inside pathway */}
+                  <div className="w-full max-w-[420px] bg-gray-100 h-1.5 rounded-full overflow-hidden mt-3">
+                    <div className="bg-[#061E8A] h-full" style={{ width: '65%' }} />
                   </div>
-                ))}
+                  
+                  <p className="text-[10px] text-gray-400 font-bold mt-2.5 uppercase tracking-wider">In Progress - 65% Complete</p>
+                </div>
               </div>
+
+              {/* Discharge Preparation */}
+              <div className="relative opacity-45">
+                <div className="absolute -left-[27px] top-1 w-[20px] h-[20px] rounded-full bg-gray-200 border-4 border-white shadow-sm flex items-center justify-center z-10" />
+                <div>
+                  <h4 className="font-bold text-[14px] text-gray-800 leading-tight">Discharge Preparation</h4>
+                  <p className="text-[12.5px] text-gray-500 font-medium mt-0.5">Patient education on home medication and follow-up schedule.</p>
+                </div>
+              </div>
+
             </div>
           </div>
         </div>
-      )}
 
-      {/* ── Placeholder for other tabs ── */}
-      {activeTab !== 'Overview' && (
-        <div className="bg-white rounded-2xl border border-gray-200 p-12 shadow-sm flex flex-col items-center justify-center text-center">
-          <ClipboardList size={40} className="text-gray-300 mb-3" />
-          <h3 className="text-[16px] font-bold text-gray-500">{activeTab}</h3>
-          <p className="text-[13px] text-gray-400 mt-1">This section is under development.</p>
+        {/* ================= RIGHT COLUMN (Sidebar) ================= */}
+        <div className="lg:col-span-4 flex flex-col gap-6">
+          
+          {/* Quick Actions Panel */}
+          <div className="bg-[#061E8A] rounded-3xl p-6 text-white shadow-md flex flex-col gap-4">
+            <h3 className="font-extrabold text-[16px] tracking-tight">Quick Actions</h3>
+            
+            <button
+              onClick={handleCreateLabOrder}
+              className="w-full bg-white hover:bg-gray-50 text-[#061E8A] py-3 px-4 rounded-xl font-bold text-[13px] flex items-center justify-center gap-2 transition-colors cursor-pointer outline-none"
+            >
+              <PenLine size={16} />
+              Create Lab Order
+            </button>
+            
+            <button
+              onClick={handleInitiateDischarge}
+              className="w-full border border-white/40 hover:bg-white/10 text-white py-3 px-4 rounded-xl font-bold text-[13px] flex items-center justify-center gap-2 transition-all cursor-pointer outline-none"
+            >
+              <ChevronLeft size={16} className="rotate-180" />
+              Initiate Discharge
+            </button>
+          </div>
+
+          {/* Recent Lab Results */}
+          <div className="bg-white rounded-3xl p-5 border border-gray-200 shadow-sm flex flex-col gap-4">
+            <h3 className="text-[15px] font-extrabold text-gray-900 tracking-tight border-b border-gray-100 pb-3">
+              Recent Lab Results
+            </h3>
+            
+            <div className="flex flex-col gap-4">
+              
+              {/* Lab 1 */}
+              <div className="bg-[#F4F9FF]/70 border border-blue-50 rounded-2xl p-4 flex flex-col gap-2 relative">
+                <button 
+                  onClick={() => Swal.fire('Lab Result', 'Displaying full CBC with Differential details...', 'info')}
+                  className="absolute top-4 right-4 text-gray-400 hover:text-[#061E8A] cursor-pointer outline-none"
+                >
+                  <ExternalLink size={14} />
+                </button>
+                <div>
+                  <h4 className="font-bold text-[13.5px] text-[#061E8A] leading-tight pr-6">CBC with Differential</h4>
+                  <p className="text-[10.5px] text-gray-400 font-bold mt-1 uppercase tracking-wider">Oct 24, 2023 • Dr. Aris</p>
+                </div>
+                <div className="flex items-center gap-1.5 text-[#061E8A] text-[12.5px] font-bold mt-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#061E8A]" />
+                  <span>Within normal limits</span>
+                </div>
+              </div>
+
+              {/* Lab 2 */}
+              <div className="bg-[#F4F9FF]/70 border border-blue-50 rounded-2xl p-4 flex flex-col gap-2 relative">
+                <button 
+                  onClick={() => Swal.fire('Lab Result', 'Displaying full Lipid Profile details...', 'info')}
+                  className="absolute top-4 right-4 text-gray-400 hover:text-[#061E8A] cursor-pointer outline-none"
+                >
+                  <ExternalLink size={14} />
+                </button>
+                <div>
+                  <h4 className="font-bold text-[13.5px] text-[#061E8A] leading-tight pr-6">Lipid Profile</h4>
+                  <p className="text-[10.5px] text-gray-400 font-bold mt-1 uppercase tracking-wider">Oct 22, 2023 • Dr. Aris</p>
+                </div>
+                <div className="flex items-center gap-1.5 text-red-500 text-[12.5px] font-bold mt-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+                  <span>Elevated LDL (142 mg/dL)</span>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          {/* Imaging Records */}
+          <div className="bg-white rounded-3xl p-5 border border-gray-200 shadow-sm flex flex-col gap-4">
+            <h3 className="text-[15px] font-extrabold text-gray-900 tracking-tight border-b border-gray-100 pb-3">
+              Imaging Records
+            </h3>
+            
+            <div className="flex flex-col gap-3.5">
+              
+              {/* Image 1 */}
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-gray-50 border border-gray-100 text-gray-400 hover:text-[#061E8A] hover:bg-blue-50 transition-colors flex items-center justify-center shrink-0 cursor-pointer" onClick={() => Swal.fire('Imaging View', 'Loading Chest X-Ray PA View...', 'info')}>
+                  <Eye size={16} />
+                </div>
+                <div>
+                  <h5 className="font-bold text-[13px] text-gray-950 leading-tight">Chest X-Ray PA View</h5>
+                  <p className="text-[10.5px] text-gray-400 font-bold mt-0.5 uppercase tracking-wider">2 days ago • Radiology Dept</p>
+                </div>
+              </div>
+
+              {/* Image 2 */}
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-gray-50 border border-gray-100 text-gray-400 hover:text-[#061E8A] hover:bg-blue-50 transition-colors flex items-center justify-center shrink-0 cursor-pointer" onClick={() => Swal.fire('Imaging View', 'Loading Abdominal Ultrasound...', 'info')}>
+                  <Eye size={16} />
+                </div>
+                <div>
+                  <h5 className="font-bold text-[13px] text-gray-950 leading-tight">Abdominal Ultrasound</h5>
+                  <p className="text-[10.5px] text-gray-400 font-bold mt-0.5 uppercase tracking-wider">Oct 15, 2023 • Diagnostic Wing</p>
+                </div>
+              </div>
+
+            </div>
+
+            <div className="border-t border-gray-100 pt-3 mt-1 text-center">
+              <button 
+                onClick={() => Swal.fire('Imaging Records', 'Opening all imaging records (8 entries)...', 'info')}
+                className="text-[11.5px] font-black uppercase text-[#061E8A] tracking-wider hover:underline cursor-pointer outline-none"
+              >
+                VIEW ALL RECORDS (8)
+              </button>
+            </div>
+          </div>
+
         </div>
-      )}
+
+      </div>
+
     </div>
   );
 };
