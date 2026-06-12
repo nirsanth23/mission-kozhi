@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Users, AlertTriangle, LogOut, Printer, ArrowRightLeft,
   Heart, Eye, MoreVertical, ChevronLeft, ChevronRight
@@ -7,6 +8,7 @@ import axios from "axios";
 import NurseLayout from "../component/layout/NurseLayout";
 
 export default function NurseInventory() {
+  const navigate = useNavigate();
   const [activeFilter, setActiveFilter] = useState("All Patients");
   const [currentPage, setCurrentPage] = useState(1);
   const [allPatients, setAllPatients] = useState([]);
@@ -48,6 +50,17 @@ export default function NurseInventory() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  const handlePrintRoundReport = () => {
+    window.print();
+  };
+
+  const handlePrepareHandoverNotes = () => {
+    const notes = prompt("Enter Shift Handover Notes (e.g. status updates, medication changes, pending labs):");
+    if (notes) {
+      alert(`✅ Handover notes prepared:\n"${notes}"`);
+    }
+  };
 
   const patientRows = useMemo(() => {
     let list = [];
@@ -155,10 +168,10 @@ export default function NurseInventory() {
             <p className="text-sm text-gray-400 mt-1">Floor 4: Cardiology & Critical Care Unit</p>
           </div>
           <div className="flex gap-3">
-            <button className="flex items-center gap-2 px-5 py-2.5 rounded-xl border-2 border-[#061E8A] text-[#061E8A] text-sm font-bold hover:bg-blue-50 transition">
+            <button onClick={handlePrintRoundReport} className="flex items-center gap-2 px-5 py-2.5 rounded-xl border-2 border-[#061E8A] text-[#061E8A] text-sm font-bold hover:bg-blue-50 transition">
               <Printer size={16} /> Print Daily Round Report
             </button>
-            <button className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#061E8A] text-white text-sm font-bold shadow-md hover:bg-[#041B83] active:scale-95 transition">
+            <button onClick={() => navigate("/nurse/beds")} className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#061E8A] text-white text-sm font-bold shadow-md hover:bg-[#041B83] active:scale-95 transition">
               <ArrowRightLeft size={16} /> Manage Patient Transfer
             </button>
           </div>
@@ -372,7 +385,7 @@ export default function NurseInventory() {
                 <h3 className="text-sm font-bold text-white/70">Shift Progress</h3>
                 <p className="text-3xl font-black mt-1">Active Duty</p>
                 <p className="text-xs text-white/60 mt-2">Next handover: 07:00 PM</p>
-                <button className="w-full mt-5 py-3 rounded-xl bg-white text-[#061E8A] text-xs font-bold shadow-md hover:bg-gray-100 active:scale-95 transition">
+                <button onClick={handlePrepareHandoverNotes} className="w-full mt-5 py-3 rounded-xl bg-white text-[#061E8A] text-xs font-bold shadow-md hover:bg-gray-100 active:scale-95 transition">
                   Prepare Handover Notes
                 </button>
               </div>

@@ -14,6 +14,7 @@ export default function NurseBedWard() {
   const [beds, setBeds] = useState([]);
   const [inpatients, setInpatients] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [zoomScale, setZoomScale] = useState(1);
 
   const getApiConfig = () => {
     const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
@@ -131,6 +132,23 @@ export default function NurseBedWard() {
     }
   };
 
+  const handleZoomIn = () => {
+    setZoomScale(prev => Math.min(prev + 0.1, 1.6));
+  };
+
+  const handleZoomOut = () => {
+    setZoomScale(prev => Math.max(prev - 0.1, 0.6));
+  };
+
+  const handleViewHistory = () => {
+    if (transitions.length === 0) {
+      alert("📋 Bed Management History:\nNo transitions logged recently.");
+      return;
+    }
+    const log = transitions.map(t => `• ${t.title}\n  ${t.desc} (${t.time})`).join("\n\n");
+    alert(`📋 Bed Management History Log:\n\n${log}`);
+  };
+
   return (
     <NurseLayout>
       <div className="flex flex-col gap-6 px-2 py-4">
@@ -191,15 +209,15 @@ export default function NurseBedWard() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left: Interactive Ward Layout */}
             <div className="lg:col-span-8">
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 overflow-hidden">
                 <div className="flex justify-between items-center mb-1">
                   <h2 className="text-base font-black text-gray-900">Interactive Ward Layout</h2>
                   <div className="flex gap-2">
-                    <button className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center hover:bg-gray-50"><ZoomIn size={14} className="text-gray-500" /></button>
-                    <button className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center hover:bg-gray-50"><ZoomOut size={14} className="text-gray-500" /></button>
+                    <button onClick={handleZoomIn} className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center hover:bg-gray-50 active:scale-90 transition"><ZoomIn size={14} className="text-gray-500" /></button>
+                    <button onClick={handleZoomOut} className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center hover:bg-gray-50 active:scale-90 transition"><ZoomOut size={14} className="text-gray-500" /></button>
                   </div>
                 </div>
-                <p className="text-xs text-gray-400 mb-4">Ward 4C - Intensive Care Unit</p>
+                <p className="text-xs text-gray-400 mb-4">Ward 4C - Intensive Care Unit • Zoom: {Math.round(zoomScale * 100)}%</p>
 
                 {/* Legend */}
                 <div className="flex gap-5 mb-4 text-[10px] font-semibold text-gray-500">
@@ -210,7 +228,10 @@ export default function NurseBedWard() {
                 </div>
 
                 {/* Bed Grid */}
-                <div className="grid grid-cols-3 gap-3">
+                <div 
+                  className="grid grid-cols-3 gap-3 transition-transform duration-200 ease-out"
+                  style={{ transform: `scale(${zoomScale})`, transformOrigin: "top left" }}
+                >
                   {bedData.map(bed => (
                     <div
                       key={bed.id}
@@ -241,7 +262,7 @@ export default function NurseBedWard() {
               <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                 <div className="flex justify-between items-center px-5 py-4 border-b border-gray-100">
                   <h2 className="text-base font-black text-gray-900">Recent Transitions</h2>
-                  <button className="text-xs font-bold text-[#061E8A] hover:underline">View History</button>
+                  <button onClick={handleViewHistory} className="text-xs font-bold text-[#061E8A] hover:underline">View History</button>
                 </div>
 
                 <div className="px-5 py-4 space-y-4">

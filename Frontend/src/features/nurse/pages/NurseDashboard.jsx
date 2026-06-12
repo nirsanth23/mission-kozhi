@@ -293,24 +293,22 @@ export default function NurseDashboard() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {loading ? (
               <p className="text-sm text-gray-400 italic col-span-3">Loading assigned patients...</p>
-            ) : (patients.length > 0 ? patients : defaultPatients).map((p, idx) => (
+            ) : patients.length === 0 ? (
+              <p className="text-sm text-gray-400 italic col-span-3 py-4">No patients currently assigned to your caseload.</p>
+            ) : patients.map((p, idx) => (
               <div 
                 key={p.patientId || idx} 
-                onClick={() => navigate("/nurse/admissions")}
+                onClick={() => navigate("/nurse/beds")}
                 className="bg-white rounded-2xl border border-gray-100 p-4 shadow-sm hover:shadow-md hover:border-blue-100 transition cursor-pointer flex justify-between items-center"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full overflow-hidden border border-gray-100 bg-gray-50 flex items-center justify-center flex-shrink-0">
-                    <img
-                      src={p.imageUrl || (idx === 0 ? "https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=100&h=100&fit=crop" : idx === 1 ? "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&h=100&fit=crop" : "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop")}
-                      alt={p.patientName}
-                      className="h-full w-full object-cover"
-                    />
+                  <div className="w-10 h-10 rounded-full overflow-hidden border border-gray-100 bg-[#061E8A] flex items-center justify-center flex-shrink-0 text-xs font-bold text-white uppercase">
+                    {p.patientName ? p.patientName.split(" ").map(n => n[0]).join("").toUpperCase().substring(0, 2) : "PT"}
                   </div>
                   <div>
                     <p className="text-[10px] text-[#061E8A] font-bold">Room {p.bed || p.room || "—"}</p>
                     <p className="font-bold text-gray-900 text-sm mt-0.5">{p.patientName}</p>
-                    <p className="text-[9px] text-gray-400 font-bold uppercase tracking-wider mt-0.5">{p.diagnosis || "POST-OP RECOVERY"}</p>
+                    <p className="text-[9px] text-gray-400 font-bold uppercase tracking-wider mt-0.5">{p.diagnosis || "ADMITTED"}</p>
                   </div>
                 </div>
                 <ChevronRight size={18} className="text-gray-400 ml-2 flex-shrink-0" />

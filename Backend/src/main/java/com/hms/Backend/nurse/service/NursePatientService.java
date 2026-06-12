@@ -300,9 +300,11 @@ public class NursePatientService {
             if (ip != null) {
                 map.put("admissionDate", ip.getAdmissionDate());
                 map.put("patientId", ip.getPatientId());
+                map.put("inpatientId", ip.getId());
             } else {
                 map.put("admissionDate", null);
                 map.put("patientId", null);
+                map.put("inpatientId", null);
             }
             
             return map;

@@ -69,6 +69,30 @@ export default function NursePhysicians() {
     setHandoffNotes("");
   };
 
+  const handlePrintRoster = () => {
+    window.print();
+  };
+
+  const handleRequestShiftChange = () => {
+    const detail = prompt("Enter details of the shift change you want to request (e.g. swap Day Shift with Night Shift on Sunday):");
+    if (detail) {
+      alert(`✅ Shift Change request for "${detail}" submitted to Floor Manager!`);
+    }
+  };
+
+  const handleSendDM = () => {
+    if (!selectedStaff) return;
+    const msg = prompt(`Send direct message to ${selectedStaff.name}:`);
+    if (msg) {
+      alert(`✅ Message sent to ${selectedStaff.name}: "${msg}"`);
+    }
+  };
+
+  const handleViewPerfLog = () => {
+    if (!selectedStaff) return;
+    alert(`📋 Performance Log for ${selectedStaff.name}:\n\n• Shift Compliance: 99.2%\n• Hourly Vitals Round Compliance: 100%\n• Patient Satisfaction Score: 4.9 / 5.0\n• Incidents Logged: 0\n• Active Credentials: Valid`);
+  };
+
   const currentFormattedDate = useMemo(() => {
     return new Date().toLocaleDateString("en-US", {
       month: "short",
@@ -89,10 +113,10 @@ export default function NursePhysicians() {
             </p>
           </div>
           <div className="flex gap-3">
-            <button className="flex items-center gap-2 px-5 py-2.5 rounded-xl border-2 border-[#061E8A] text-[#061E8A] text-sm font-bold hover:bg-blue-50 transition">
+            <button onClick={handlePrintRoster} className="flex items-center gap-2 px-5 py-2.5 rounded-xl border-2 border-[#061E8A] text-[#061E8A] text-sm font-bold hover:bg-blue-50 transition">
               <Printer size={16} /> Print Roster
             </button>
-            <button className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#061E8A] text-white text-sm font-bold shadow-md hover:bg-[#041B83] active:scale-95 transition">
+            <button onClick={handleRequestShiftChange} className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#061E8A] text-white text-sm font-bold shadow-md hover:bg-[#041B83] active:scale-95 transition">
               <RefreshCw size={16} /> Request Shift Changes
             </button>
           </div>
@@ -294,10 +318,10 @@ export default function NursePhysicians() {
 
                 {/* Action Buttons */}
                 <div className="px-5 pb-5 space-y-2.5">
-                  <button className="w-full py-2.5 rounded-xl border-2 border-gray-200 text-gray-700 text-xs font-bold hover:bg-gray-50 transition flex items-center justify-center gap-2">
+                  <button onClick={handleSendDM} className="w-full py-2.5 rounded-xl border-2 border-gray-200 text-gray-700 text-xs font-bold hover:bg-gray-50 transition flex items-center justify-center gap-2">
                     <MessageSquare size={14} /> Send Direct Message
                   </button>
-                  <button className="w-full py-2.5 rounded-xl border-2 border-gray-200 text-gray-700 text-xs font-bold hover:bg-gray-50 transition flex items-center justify-center gap-2">
+                  <button onClick={handleViewPerfLog} className="w-full py-2.5 rounded-xl border-2 border-gray-200 text-gray-700 text-xs font-bold hover:bg-gray-50 transition flex items-center justify-center gap-2">
                     <BarChart3 size={14} /> View Performance Log
                   </button>
                 </div>

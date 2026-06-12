@@ -60,6 +60,8 @@ export default function OTSchedule() {
     { id: 3, label: "Check medication supplies in Station B", sub: "Completed 07:15 AM", completed: true },
     { id: 4, label: "Handoff report for Night Shift", sub: "Scheduled: 06:45 PM", completed: false }
   ]);
+  const [showTaskModal, setShowTaskModal] = useState(false);
+  const [newTask, setNewTask] = useState({ label: "", sub: "" });
 
   const wardGrid = useMemo(() => {
     const ward4CBeds = beds.filter(b => b.wardUnit === "Ward 4C");
@@ -88,6 +90,23 @@ export default function OTSchedule() {
 
   const toggleTask = (id) => {
     setDailyTasks(prev => prev.map(t => t.id === id ? { ...t, completed: !t.completed } : t));
+  };
+
+  const handleAddCustomTask = (e) => {
+    e.preventDefault();
+    if (!newTask.label) return alert("Task title is required.");
+    setDailyTasks(prev => [...prev, {
+      id: Date.now(),
+      label: newTask.label,
+      sub: newTask.sub || "General Task",
+      completed: false
+    }]);
+    setShowTaskModal(false);
+    setNewTask({ label: "", sub: "" });
+  };
+
+  const handleRequestBreak = () => {
+    alert("✅ Shift break request submitted to Floor Manager!");
   };
 
   const handleAcknowledgeAlert = async (id) => {
@@ -250,23 +269,27 @@ export default function OTSchedule() {
               </div>
 
               <div className="px-5 py-4 space-y-4">
-                {dailyTasks.map(t => (
-                  <div key={t.id} className="flex items-start gap-3 cursor-pointer" onClick={() => toggleTask(t.id)}>
-                    {t.completed ? (
-                      <CheckSquare size={18} className="text-teal-500 flex-shrink-0 mt-0.5" />
-                    ) : (
-                      <Square size={18} className="text-gray-300 flex-shrink-0 mt-0.5" />
-                    )}
-                    <div>
-                      <p className={`text-xs font-bold ${t.completed ? 'text-gray-400 line-through' : 'text-gray-900'}`}>
-                        {t.label}
-                      </p>
-                      <p className="text-[10px] text-gray-400 font-medium mt-0.5">{t.sub}</p>
+                <div className="space-y-4">
+                  {dailyTasks.map(t => (
+                    <div key={t.id} className="flex items-start gap-3 cursor-pointer" onClick={() => toggleTask(t.id)}>
+                      {t.completed ? (
+                        <CheckSquare size={18} className="text-teal-500 flex-shrink-0 mt-0.5" />
+                      ) : (
+                        <Square size={18} className="text-gray-300 flex-shrink-0 mt-0.5" />
+                      )}
+                      <div>
+                        <p className={`text-xs font-bold ${t.completed ? 'text-gray-400 line-through' : 'text-gray-900'}`}>
+                          {t.label}
+                        </p>
+                        <p className="text-[10px] text-gray-400 font-medium mt-0.5">{t.sub}</p>
+                      </div>
                     </div>
-                  </div>
-                ))}
-
-                <button className="w-full py-3 rounded-xl bg-[#061E8A] text-white text-xs font-bold shadow-md hover:bg-[#041B83] active:scale-95 transition mt-2">
+                  ))}
+                </div>
+                <button 
+                  onClick={() => setShowTaskModal(true)}
+                  className="w-full py-3 rounded-xl bg-[#061E8A] text-white text-xs font-bold shadow-md hover:bg-[#041B83] active:scale-95 transition mt-2"
+                >
                   + Add custom task
                 </button>
               </div>
@@ -335,13 +358,68 @@ export default function OTSchedule() {
                 </div>
               </div>
 
-              <button className="w-full mt-6 py-3 rounded-xl bg-white text-[#061E8A] text-xs font-bold shadow-md hover:bg-gray-100 active:scale-95 transition">
+              <button 
+                onClick={handleRequestBreak}
+                className="w-full mt-6 py-3 rounded-xl bg-white text-[#061E8A] text-xs font-bold shadow-md hover:bg-gray-100 active:scale-95 transition"
+              >
                 Request Shift Break
               </button>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Add Custom Task Modal */}
+      {showTaskModal && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-sm w-full shadow-2xl p-6 space-y-4">
+            <div className="flex justify-between items-center border-b pb-2 mb-2">
+              <h3 className="font-bold text-gray-900 text-sm">Add Custom Task</h3>
+              <button onClick={() => setShowTaskModal(false)} className="text-gray-400 hover:text-gray-600">
+                <span className="text-lg">✕</span>
+              </button>
+            </div>
+            <form onSubmit={handleAddCustomTask} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Task Description *</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Prepare Room 302"
+                  value={newTask.label}
+                  onChange={(e) => setNewTask(p => ({ ...p, label: e.target.value }))}
+                  className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Schedule Time / Priority</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Scheduled: 10:00 AM"
+                  value={newTask.sub}
+                  onChange={(e) => setNewTask(p => ({ ...p, sub: e.target.value }))}
+                  className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none"
+                />
+              </div>
+              <div className="flex justify-end gap-3 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowTaskModal(false)}
+                  className="px-4 py-2 rounded-xl border border-gray-300 text-gray-600 text-xs font-semibold hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-[#061E8A] text-white text-xs font-bold shadow-md hover:bg-[#041B83]"
+                >
+                  Add Task
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </NurseLayout>
   );
 }

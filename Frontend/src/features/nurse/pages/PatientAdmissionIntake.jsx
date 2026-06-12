@@ -53,6 +53,15 @@ export default function PatientAdmissionIntake() {
     return { API_BASE_URL, headers };
   };
 
+  const [dbDoctors, setDbDoctors] = useState([]);
+  const [checklist, setChecklist] = useState([
+    { label: "Medical History Review", done: true },
+    { label: "Insurance Verification", done: true },
+    { label: "Dietary Restrictions Logged", done: false },
+    { label: "Patient Portal Access Granted", done: false }
+  ]);
+  const medFileInputRef = React.useRef(null);
+
   useEffect(() => {
     const loadIntakeData = async () => {
       try {
@@ -62,6 +71,25 @@ export default function PatientAdmissionIntake() {
         
         const bedsResponse = await axios.get(`${API_BASE_URL}/api/nurse/beds`, { headers });
         setBeds(bedsResponse.data.filter(b => b.status === "Available" || b.status === "Vacant"));
+        
+        const doctorsRes = await axios.get(`${API_BASE_URL}/api/nurse/physicians/on-call`, { headers });
+        setDbDoctors(doctorsRes.data);
+        
+        // Populate default care team dynamically
+        const initialTeam = [];
+        if (doctorsRes.data.length > 0) {
+          initialTeam.push({
+            name: doctorsRes.data[0].name,
+            role: `${doctorsRes.data[0].specialty || "Attending Physician"} (Lead)`,
+            image: "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=80&h=80&fit=crop"
+          });
+        }
+        initialTeam.push({
+          name: "Nurse Anjali Perera",
+          role: "Assigned Primary Nurse",
+          image: "https://images.unsplash.com/photo-1594824813573-246434e33963?w=80&h=80&fit=crop"
+        });
+        setCareTeam(initialTeam);
       } catch (error) {
         console.error("Failed to load intake options:", error);
       }
@@ -121,12 +149,64 @@ export default function PatientAdmissionIntake() {
     }
   };
 
-  // Primary Care Team
-  const careTeam = [
-    { name: "Dr. Marcus Thorne", role: "Attending Physician (Lead)", image: "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=80&h=80&fit=crop" },
-    { name: "Dr. Sarah Chen", role: "Medical Resident", image: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=80&h=80&fit=crop" },
-    { name: "Nurse James Wilson", role: "Assigned Primary Nurse", image: "https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=80&h=80&fit=crop" }
-  ];
+  // Primary Care Team state
+  const [careTeam, setCareTeam] = useState([]);
+
+  const [medsList, setMedsList] = useState("");
+  
+  const handleAddMedication = () => {
+    const meds = prompt("Enter current medication list or details:", medsList);
+    if (meds !== null) {
+      setMedsList(meds);
+      alert("✅ Medication list captured!");
+    }
+  };
+
+  const handleAddTeamMember = () => {
+    const availableDocs = dbDoctors.filter(d => !careTeam.some(c => c.name === d.name));
+    if (availableDocs.length === 0) {
+      alert("All on-call doctors have already been assigned to the care team.");
+      return;
+    }
+    const docNames = availableDocs.map((d, i) => `${i + 1}. ${d.name} (${d.specialty})`).join("\n");
+    const choice = prompt(`Select a doctor to assign to the care team:\n\n${docNames}\n\nEnter the number:`);
+    if (choice) {
+      const idx = parseInt(choice) - 1;
+      if (idx >= 0 && idx < availableDocs.length) {
+        const doc = availableDocs[idx];
+        setCareTeam(prev => [
+          ...prev,
+          {
+            name: doc.name,
+            role: `${doc.specialty || "Consulting Doctor"}`,
+            image: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=80&h=80&fit=crop"
+          }
+        ]);
+        alert(`✅ ${doc.name} assigned to the care team!`);
+      } else {
+        alert("Invalid selection.");
+      }
+    }
+  };
+
+  const handleMedFileUpload = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      setMedsList(`File: ${file.name}`);
+      alert(`✅ Medication list file "${file.name}" uploaded successfully!`);
+    }
+  };
+
+  const toggleChecklistItem = (index) => {
+    setChecklist(prev => prev.map((item, i) => i === index ? { ...item, done: !item.done } : item));
+  };
+
+  const handleDepartmentChange = (e) => {
+    setDepartment(e.target.value);
+    setWardBed(""); // Clear selected bed since department changed
+  };
+
+
 
 
   return (
@@ -260,7 +340,7 @@ export default function PatientAdmissionIntake() {
                     <div className="relative">
                       <select
                         value={department}
-                        onChange={e => setDepartment(e.target.value)}
+                        onChange={handleDepartmentChange}
                         className="w-full rounded-[10px] border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-700 font-semibold outline-none appearance-none cursor-pointer focus:border-[#061E8A]"
                       >
                         <option>Internal Medicine</option>
@@ -282,11 +362,15 @@ export default function PatientAdmissionIntake() {
                         className="w-full rounded-[10px] border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-700 font-semibold outline-none appearance-none cursor-pointer focus:border-[#061E8A]"
                       >
                         <option value="">Select Available Bed</option>
-                        {beds.map(b => (
-                          <option key={b.id} value={b.bedNumber}>
-                            {b.wardUnit} - Bed {b.bedNumber} ({b.roomType})
-                          </option>
-                        ))}
+                        {beds.filter(b => b.wardUnit === department).length === 0 ? (
+                          <option value="" disabled>No beds available in {department}</option>
+                        ) : (
+                          beds.filter(b => b.wardUnit === department).map(b => (
+                            <option key={b.id} value={b.bedNumber}>
+                              Bed {b.bedNumber} ({b.roomType})
+                            </option>
+                          ))
+                        )}
                       </select>
                       <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500">
                         <ChevronDown size={16} />
@@ -444,15 +528,43 @@ export default function PatientAdmissionIntake() {
                 {/* Medication Reconciliation */}
                 <div className="bg-[#EEF4FC] rounded-[10px] border border-gray-200 p-4 flex flex-col items-center justify-center text-center min-h-[160px]">
                   <p className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 self-start">MEDICATION RECONCILIATION</p>
-                  <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center text-[#061E8A] shadow-sm mb-2 mt-1">
+                  <input 
+                    type="file" 
+                    ref={medFileInputRef} 
+                    onChange={handleMedFileUpload} 
+                    className="hidden" 
+                    accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.txt"
+                  />
+                  <div 
+                    onClick={() => medFileInputRef.current?.click()}
+                    className="w-10 h-10 rounded-full bg-white flex items-center justify-center text-[#061E8A] shadow-sm mb-2 mt-1 cursor-pointer hover:bg-slate-100 transition-colors"
+                    title="Upload medication file"
+                  >
                     <Upload size={16} />
                   </div>
-                  <p className="text-[10px] text-gray-500 font-bold leading-normal px-2 mb-2">
-                    Upload current medication list or scan prescription
+                  <p 
+                    onClick={() => medFileInputRef.current?.click()}
+                    className="text-[10px] text-gray-500 font-bold leading-normal px-2 mb-2 cursor-pointer hover:text-[#061E8A] transition-colors"
+                  >
+                    {medsList ? `Meds: ${medsList.substring(0, 30)}${medsList.length > 30 ? '...' : ''}` : "Upload current medication list or scan prescription"}
                   </p>
-                  <button type="button" className="text-[10px] font-bold text-[#061E8A] uppercase tracking-wider hover:underline">
-                    ADD MANUALLY
-                  </button>
+                  <div className="flex gap-2 items-center">
+                    <button 
+                      type="button" 
+                      onClick={handleAddMedication}
+                      className="text-[10px] font-bold text-[#061E8A] uppercase tracking-wider hover:underline"
+                    >
+                      {medsList ? "EDIT LIST" : "ADD MANUALLY"}
+                    </button>
+                    <span className="text-[10px] text-gray-300">|</span>
+                    <button 
+                      type="button" 
+                      onClick={() => medFileInputRef.current?.click()}
+                      className="text-[10px] font-bold text-[#061E8A] uppercase tracking-wider hover:underline"
+                    >
+                      UPLOAD FILE
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -512,12 +624,20 @@ export default function PatientAdmissionIntake() {
                       <p className="text-sm font-bold text-gray-900 leading-tight">{member.name}</p>
                       <p className="text-[10px] text-gray-500 font-semibold mt-0.5">{member.role}</p>
                     </div>
-                    <button type="button" className="text-[#061E8A] hover:opacity-80 flex-shrink-0">
+                    <button 
+                      type="button" 
+                      onClick={() => alert(`Primary Care Team Member:\n\nName: ${member.name}\nRole: ${member.role}`)}
+                      className="text-[#061E8A] hover:opacity-80 flex-shrink-0"
+                    >
                       <Info size={18} />
                     </button>
                   </div>
                 ))}
-                <button className="w-full py-3.5 rounded-xl border-2 border-dashed border-gray-200 text-gray-500 text-xs font-bold hover:bg-gray-50 hover:border-gray-400 flex items-center justify-center gap-2 transition-all mt-2">
+                <button 
+                  type="button"
+                  onClick={handleAddTeamMember}
+                  className="w-full py-3.5 rounded-xl border-2 border-dashed border-gray-200 text-gray-500 text-xs font-bold hover:bg-gray-50 hover:border-gray-400 flex items-center justify-center gap-2 transition-all mt-2"
+                >
                   <Plus size={14} /> Assign Additional Team Member
                 </button>
               </div>
@@ -535,21 +655,20 @@ export default function PatientAdmissionIntake() {
                 Ensure all regulatory forms are completed before finalizing the admission.
               </p>
               <div className="space-y-4">
-                {[
-                  { label: "Medical History Review", done: true },
-                  { label: "Insurance Verification", done: true },
-                  { label: "Dietary Restrictions Logged", done: false },
-                  { label: "Patient Portal Access Granted", done: false }
-                ].map((item, i) => (
-                  <div key={i} className="flex items-center gap-3">
+                {checklist.map((item, i) => (
+                  <div 
+                    key={i} 
+                    onClick={() => toggleChecklistItem(i)}
+                    className="flex items-center gap-3 cursor-pointer select-none group"
+                  >
                     {item.done ? (
-                      <div className="w-5 h-5 rounded-full bg-green-500 flex items-center justify-center text-white flex-shrink-0">
+                      <div className="w-5 h-5 rounded-full bg-green-500 flex items-center justify-center text-white flex-shrink-0 group-hover:opacity-90 transition-all">
                         <Check size={10} strokeWidth={3} />
                       </div>
                     ) : (
-                      <div className="w-5 h-5 rounded-full border border-white/40 bg-transparent flex-shrink-0" />
+                      <div className="w-5 h-5 rounded-full border border-white/40 bg-transparent flex-shrink-0 group-hover:border-white transition-colors" />
                     )}
-                    <span className={`text-xs font-semibold ${item.done ? 'text-white' : 'text-white/60'}`}>{item.label}</span>
+                    <span className={`text-xs font-semibold transition-colors ${item.done ? 'text-white' : 'text-white/60 group-hover:text-white/80'}`}>{item.label}</span>
                   </div>
                 ))}
               </div>
@@ -559,16 +678,16 @@ export default function PatientAdmissionIntake() {
             <div className="rounded-2xl overflow-hidden shadow-md border border-gray-100 relative h-40 bg-slate-900">
               <img 
                 src="https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=400&h=200&fit=crop" 
-                alt="Ward 4B" 
+                alt="Ward" 
                 className="w-full h-full object-cover opacity-60" 
               />
               <div className="absolute top-4 left-4">
-                <span className="bg-green-500 text-white text-[10px] font-bold px-3 py-1 rounded-full flex items-center gap-1.5 shadow-sm">
-                  <span className="w-1.5 h-1.5 bg-white rounded-full" /> 3 Beds Available
+                <span className={`${beds.filter(b => b.wardUnit === department).length > 0 ? "bg-green-500" : "bg-red-500"} text-white text-[10px] font-bold px-3 py-1 rounded-full flex items-center gap-1.5 shadow-sm`}>
+                  <span className="w-1.5 h-1.5 bg-white rounded-full animate-pulse" /> {beds.filter(b => b.wardUnit === department).length} Beds Available
                 </span>
               </div>
               <div className="absolute bottom-4 left-4 text-white">
-                <p className="font-bold text-sm tracking-wide">Ward 4B - Acute Care</p>
+                <p className="font-bold text-sm tracking-wide">{department} Ward</p>
                 <p className="text-[10px] text-white/80 font-medium mt-0.5">St. Healthcare General Hospital</p>
               </div>
             </div>

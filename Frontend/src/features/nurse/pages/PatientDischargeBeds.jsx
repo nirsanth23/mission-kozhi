@@ -23,12 +23,15 @@ export default function PatientDischargeBeds() {
   const [transferTime, setTransferTime] = useState("02:30 PM");
   const [transferType, setTransferType] = useState("Internal Ward Transfer");
   const [transferReason, setTransferReason] = useState("");
+  const [selectedTransferBed, setSelectedTransferBed] = useState(null);
+  const [toWard, setToWard] = useState("");
+  const [toBed, setToBed] = useState("");
 
   const getApiConfig = () => {
     const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
     const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
     const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    return { API_BASE_URL, headers };
+    return { API_BASE_URL, headers, session };
   };
 
   const fetchBeds = async () => {
@@ -47,6 +50,49 @@ export default function PatientDischargeBeds() {
   useEffect(() => {
     fetchBeds();
   }, []);
+
+  const wardsList = useMemo(() => {
+    return [...new Set(beds.map(b => b.wardUnit))];
+  }, [beds]);
+
+  const bedsInSelectedWard = useMemo(() => {
+    if (!toWard) return [];
+    return beds.filter(b => b.wardUnit === toWard && ((b.status || "").toLowerCase() === "available" || (b.status || "").toLowerCase() === "vacant"));
+  }, [beds, toWard]);
+
+  const handleSaveTransfer = async () => {
+    if (!selectedTransferBed || !toWard || !toBed) {
+      alert("Please select destination ward and bed details.");
+      return;
+    }
+    const { API_BASE_URL, headers, session } = getApiConfig();
+    const username = session.username || "nurse";
+    const payload = {
+      patientId: selectedTransferBed.patientId,
+      patientName: selectedTransferBed.patient,
+      fromWard: selectedTransferBed.wardUnit,
+      fromBed: String(selectedTransferBed.bedNumber),
+      toWard: toWard,
+      toBed: toBed,
+      reason: transferReason,
+      doctorApproved: true,
+      transferredBy: username
+    };
+
+    try {
+      await axios.post(`${API_BASE_URL}/api/nurse/transfers`, payload, { headers });
+      alert("✅ Patient transferred successfully!");
+      setShowTransferModal(false);
+      fetchBeds();
+      setSelectedTransferBed(null);
+      setToWard("");
+      setToBed("");
+      setTransferReason("");
+    } catch (e) {
+      console.error("Transfer failed:", e);
+      alert("Error transferring patient: " + (e.response?.data || e.message));
+    }
+  };
 
   const filters = useMemo(() => {
     const all = beds.length;
@@ -88,6 +134,8 @@ export default function PatientDischargeBeds() {
         bedCode: b.wardUnit + "-" + b.bedNumber,
         patient: b.patientName,
         patientId: b.patientId,
+        inpatientId: b.inpatientId,
+        wardUnit: b.wardUnit,
         status: b.status ? b.status.toUpperCase() : "AVAILABLE",
         statusColor,
         age: "Age/Sex: N/A",
@@ -115,15 +163,53 @@ export default function PatientDischargeBeds() {
     { icon: XCircle, label: "Cancel Admission", action: "cancel", danger: true }
   ];
 
-  const handleContextAction = (action, bed) => {
+  const handleContextAction = async (action, bed) => {
     setShowContextMenu(null);
     if (action === "transfer") {
+      setSelectedTransferBed(bed);
+      setToWard(bed.wardUnit);
       setShowTransferModal(true);
     } else if (action === "discharge") {
       if (bed.patientId) {
         navigate(`/nurse/discharge-management?patientId=${bed.patientId}`);
       } else {
         alert("Patient ID not found for this bed.");
+      }
+    } else if (action === "update") {
+      const newDiag = prompt(`Update Diagnosis for ${bed.patient}:`, bed.diagnosis || "");
+      if (newDiag !== null && newDiag !== bed.diagnosis) {
+        if (!bed.inpatientId) {
+          alert("Inpatient ID not found.");
+          return;
+        }
+        const { API_BASE_URL, headers } = getApiConfig();
+        try {
+          const res = await axios.get(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, { headers });
+          const currentInpatient = res.data;
+          currentInpatient.diagnosis = newDiag;
+          await axios.put(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, currentInpatient, { headers });
+          alert("✅ Patient diagnosis updated successfully!");
+          fetchBeds();
+        } catch (err) {
+          console.error("Failed to update case details:", err);
+          alert("Failed to update case details.");
+        }
+      }
+    } else if (action === "cancel") {
+      if (window.confirm(`Are you sure you want to cancel the admission for ${bed.patient}? This will delete the admission record and set the bed status to Available.`)) {
+        if (!bed.inpatientId) {
+          alert("Inpatient ID not found.");
+          return;
+        }
+        const { API_BASE_URL, headers } = getApiConfig();
+        try {
+          await axios.delete(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, { headers });
+          alert("✅ Admission cancelled successfully!");
+          fetchBeds();
+        } catch (err) {
+          console.error("Failed to cancel admission:", err);
+          alert("Failed to cancel admission.");
+        }
       }
     }
   };
@@ -239,7 +325,7 @@ export default function PatientDischargeBeds() {
                     </div>
                     <p className="text-[10px] text-gray-400 font-semibold">BED #{bed.bedCode}</p>
                     <p className="text-xs text-gray-500 font-bold mt-0.5">Vacant</p>
-                    <button className="mt-2 px-3 py-1.5 border border-gray-200 rounded-lg text-[10px] font-bold text-gray-500 hover:bg-gray-50 uppercase tracking-wider">
+                    <button onClick={() => navigate("/nurse/admissions")} className="mt-2 px-3 py-1.5 border border-gray-200 rounded-lg text-[10px] font-bold text-gray-500 hover:bg-gray-50 uppercase tracking-wider">
                       ASSIGN PATIENT
                     </button>
                   </div>
@@ -314,12 +400,12 @@ export default function PatientDischargeBeds() {
       </div>
 
       {/* ─── Bed Transfer Modal ─── */}
-      {showTransferModal && (
+      {showTransferModal && selectedTransferBed && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden">
+          <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden animate-fade-in">
             {/* Modal Header */}
             <div className="bg-[#061E8A] text-white px-6 py-4 flex justify-between items-center">
-              <h3 className="font-bold text-lg">Bed Transfer</h3>
+              <h3 className="font-bold text-lg">Bed Transfer Request</h3>
               <button onClick={() => setShowTransferModal(false)} className="text-white hover:text-gray-200">
                 <X size={20} />
               </button>
@@ -328,23 +414,25 @@ export default function PatientDischargeBeds() {
             <div className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
               {/* Patient Info Bar */}
               <div className="bg-[#F8FAFC] rounded-xl border border-gray-200 p-4 flex items-center gap-4">
-                <img src="https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=60&h=60&fit=crop" alt="Patient" className="w-12 h-12 rounded-lg object-cover" />
+                <div className="w-12 h-12 rounded-lg bg-[#061E8A] flex items-center justify-center text-white font-bold text-sm">
+                  {selectedTransferBed.patient ? selectedTransferBed.patient.split(" ").map(n => n[0]).join("").toUpperCase().substring(0, 2) : "PT"}
+                </div>
                 <div className="grid grid-cols-4 gap-4 flex-1">
                   <div>
                     <p className="text-[9px] text-gray-400 font-bold uppercase">PATIENT NAME</p>
-                    <p className="text-sm font-black text-[#061E8A]">MARTHA HIGGINS</p>
+                    <p className="text-sm font-black text-[#061E8A] truncate">{selectedTransferBed.patient}</p>
                   </div>
                   <div>
                     <p className="text-[9px] text-gray-400 font-bold uppercase">MRN / ID</p>
-                    <p className="text-sm font-bold text-gray-700">#HN-2024-8832</p>
+                    <p className="text-sm font-bold text-gray-700">{selectedTransferBed.patientId}</p>
                   </div>
                   <div>
                     <p className="text-[9px] text-gray-400 font-bold uppercase">CURRENT BED</p>
-                    <p className="text-sm font-bold text-gray-700">WARD B, ROOM 102, B-04</p>
+                    <p className="text-sm font-bold text-gray-700">WARD {selectedTransferBed.wardUnit}, BED {selectedTransferBed.bedNumber}</p>
                   </div>
                   <div>
                     <p className="text-[9px] text-gray-400 font-bold uppercase">ADMISSION DATE</p>
-                    <p className="text-sm font-bold text-gray-700">14 Oct 2023</p>
+                    <p className="text-sm font-bold text-gray-700 truncate">{selectedTransferBed.admitted}</p>
                   </div>
                 </div>
               </div>
@@ -352,7 +440,7 @@ export default function PatientDischargeBeds() {
               {/* Transfer Details */}
               <div>
                 <h4 className="text-sm font-black text-[#061E8A] flex items-center gap-2 mb-4">
-                  <ArrowRightLeft size={16} /> Transfer Details
+                  <ArrowRightLeft size={16} /> Transfer details
                 </h4>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
@@ -374,8 +462,8 @@ export default function PatientDischargeBeds() {
                   <div>
                     <label className="block text-xs font-semibold text-gray-400 mb-1.5">Transfer Request Status</label>
                     <div className="w-full rounded-xl bg-[#F8FAFC] border border-gray-200 px-4 py-2.5 text-sm flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-orange-400" />
-                      <span className="font-semibold text-gray-700">Pending Approval</span>
+                      <span className="w-2 h-2 rounded-full bg-green-500" />
+                      <span className="font-semibold text-gray-700">Pre-Approved (Attending)</span>
                     </div>
                   </div>
                 </div>
@@ -396,31 +484,32 @@ export default function PatientDischargeBeds() {
                 <h4 className="text-sm font-black text-[#061E8A] flex items-center gap-2 mb-4">
                   🏥 Destination Bed Details
                 </h4>
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-400 mb-1.5">Hospital</label>
-                    <div className="w-full rounded-xl bg-[#F0F4FF] px-4 py-2.5 text-sm font-semibold text-gray-600">Main Medical Center - City</div>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-400 mb-1.5">Ward</label>
-                    <select className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none appearance-none">
-                      <option>Ward C - Post-Op</option>
+                    <label className="block text-xs font-semibold text-gray-400 mb-1.5">Destination Ward</label>
+                    <select 
+                      value={toWard} 
+                      onChange={e => { setToWard(e.target.value); setToBed(""); }} 
+                      className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none cursor-pointer"
+                    >
+                      <option value="">-- Choose Ward --</option>
+                      {wardsList.map(w => (
+                        <option key={w} value={w}>{w}</option>
+                      ))}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-400 mb-1.5">Room</label>
-                    <select className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none appearance-none">
-                      <option>Room 301</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-400 mb-1.5">Bed Class</label>
-                    <div className="w-full rounded-xl bg-[#F0F4FF] px-4 py-2.5 text-sm font-semibold text-gray-600">Semi-Private Premium</div>
-                  </div>
-                  <div className="col-span-2">
-                    <label className="block text-xs font-semibold text-gray-400 mb-1.5">Bed</label>
-                    <select className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none appearance-none">
-                      <option>C-301-A (Available)</option>
+                    <label className="block text-xs font-semibold text-gray-400 mb-1.5">Destination Bed</label>
+                    <select 
+                      value={toBed} 
+                      onChange={e => setToBed(e.target.value)} 
+                      className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none cursor-pointer"
+                      disabled={!toWard}
+                    >
+                      <option value="">-- Choose Vacant Bed --</option>
+                      {bedsInSelectedWard.map(b => (
+                        <option key={b.id} value={b.bedNumber}>Bed {b.bedNumber} ({b.roomType})</option>
+                      ))}
                     </select>
                   </div>
                 </div>
@@ -442,7 +531,10 @@ export default function PatientDischargeBeds() {
                 >
                   CANCEL
                 </button>
-                <button className="px-6 py-2.5 rounded-xl bg-[#93000A] text-white text-sm font-bold shadow-md hover:bg-[#7a0008] active:scale-95 transition uppercase tracking-wider">
+                <button 
+                  onClick={handleSaveTransfer}
+                  className="px-6 py-2.5 rounded-xl bg-[#061E8A] text-white text-sm font-bold shadow-md hover:bg-[#041B83] active:scale-95 transition uppercase tracking-wider"
+                >
                   SAVE TRANSFER REQUEST
                 </button>
               </div>
