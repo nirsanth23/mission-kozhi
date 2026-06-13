@@ -1,140 +1,351 @@
 import React, { useState } from "react";
 import {
-  Home,
+  LayoutDashboard,
   Users,
-  Stethoscope,
-  UserCheck,
-  FlaskConical,
-  Pill,
-  UserRound,
-  FileText,
-  BedDouble,
+  UserCog,
+  DollarSign,
+  Package,
+  Truck,
+  Activity,
+  ShieldCheck,
+  Droplet,
+  HardDrive,
+  Briefcase,
+  Utensils,
+  Shirt,
+  Trash2,
   Settings,
+  ClipboardList,
   ChevronDown,
   ChevronUp,
+  UserPlus
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 
-const AdminSidebar = () => {
+export default function AdminSidebar() {
   const location = useLocation();
-  const [managementOpen, setManagementOpen] = useState(
-    location.pathname.startsWith("/admin/management")
+
+  // Collapsible state for submenus
+  const [userMenuOpen, setUserMenuOpen] = useState(
+    location.pathname.startsWith("/admin/management") || location.pathname === "/admin/add-user"
+  );
+  const [settingsMenuOpen, setSettingsMenuOpen] = useState(
+    location.pathname.startsWith("/admin/settings")
   );
 
-  const managementItems = [
-    { icon: Stethoscope, label: "Doctor", path: "/admin/management/doctors" },
-    { icon: UserCheck, label: "Nurse", path: "/admin/management/nurses" },
-    { icon: UserRound, label: "Receptionist", path: "/admin/management/receptionists" },
-    { icon: FlaskConical, label: "Lab Technician", path: "/admin/management/lab-technicians" },
-    { icon: Pill, label: "Pharmacist", path: "/admin/management/pharmacists" },
-    { icon: Users, label: "Patient", path: "/admin/management/patients" },
+  const userRoleItems = [
+    { icon: UserCog, label: "Doctors", path: "/admin/management/doctors" },
+    { icon: Users, label: "Nurses", path: "/admin/management/nurses" },
+    { icon: Users, label: "Receptionists", path: "/admin/management/receptionists" },
+    { icon: Users, label: "Lab Technicians", path: "/admin/management/lab-technicians" },
+    { icon: Users, label: "Pharmacists", path: "/admin/management/pharmacists" },
+    { icon: Users, label: "Patients", path: "/admin/management/patients" },
+    { icon: UserPlus, label: "Add User Role", path: "/admin/add-user" }
   ];
 
-  const mainMenuItems = [
-    { icon: FileText, label: "Report Details", path: "/admin/reports" },
-    { icon: BedDouble, label: "Ward", path: "/admin/ward" },
-    { icon: Settings, label: "Settings", path: "/admin/settings" },
+  const settingsSubItems = [
+    { label: "Hospital Profile", path: "/admin/settings/hospital-profile" },
+    { label: "Department & Lab", path: "/admin/settings/department-lab" },
+    { label: "Role Management", path: "/admin/settings/role-management" },
+    { label: "Doctor Duty & Fee", path: "/admin/settings/doctordutyfee" },
+    { label: "Duty Schedule", path: "/admin/settings/dutyschedule" },
+    { label: "Service & Lab Pricing", path: "/admin/settings/servicelabpricing" },
+    { label: "Security Settings", path: "/admin/settings/security" }
   ];
 
-  const isManagementActive = location.pathname.startsWith("/admin/management");
+  const isUserSectionActive = location.pathname.startsWith("/admin/management") || location.pathname === "/admin/add-user";
+  const isSettingsSectionActive = location.pathname.startsWith("/admin/settings");
 
   return (
-    <aside className="w-56 bg-white min-h-screen border-r border-gray-200 flex flex-col">
-      <nav className="flex-1 py-4">
-        <ul className="space-y-0.5">
-          {/* Dashboard */}
-          <li>
-            <NavLink
-              to="/admin"
-              end
-              className={({ isActive }) =>
-                `relative flex items-center gap-3 px-5 py-3 text-[14px] transition-all cursor-pointer
-                ${isActive ? "text-[#4FC3F7] font-medium" : "text-gray-700 hover:text-[#4FC3F7]"}`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  {isActive && (
-                    <span className="absolute left-0 h-8 w-1 rounded-r bg-[#4FC3F7]" />
-                  )}
-                  <Home size={18} className="text-[#4FC3F7]" />
-                  <span>Dashboard</span>
-                </>
-              )}
-            </NavLink>
-          </li>
+    <aside className="w-64 bg-[#0A1B44] text-slate-300 h-full overflow-y-auto border-r border-blue-950 flex flex-col select-none z-40">
+      
+      <div className="py-4 px-4 flex-1">
+        {/* Main Menu Label */}
+        <span className="text-[10px] font-bold text-blue-300/40 uppercase tracking-widest px-3 block mb-3">
+          Main Menu
+        </span>
 
-          {/* Management Dropdown */}
-          <li>
+        <nav className="space-y-1">
+          {/* Dashboard */}
+          <NavLink
+            to="/admin"
+            end
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                isActive
+                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  : "hover:bg-white/5 hover:text-white"
+              }`
+            }
+          >
+            <LayoutDashboard size={16} />
+            <span>Dashboard</span>
+          </NavLink>
+
+          {/* User & Role Management Dropdown */}
+          <div>
             <button
-              onClick={() => setManagementOpen(!managementOpen)}
-              className={`relative flex items-center gap-3 px-5 py-3 text-[14px] w-full text-left transition-all cursor-pointer
-                ${isManagementActive ? "text-[#4FC3F7] font-medium" : "text-gray-700 hover:text-[#4FC3F7]"}`}
+              onClick={() => setUserMenuOpen(!userMenuOpen)}
+              className={`flex items-center justify-between w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                isUserSectionActive
+                  ? "text-white"
+                  : "hover:bg-white/5 hover:text-white"
+              }`}
             >
-              <Users size={18} className="text-[#4FC3F7]" />
-              <span className="flex-1">Management</span>
-              {managementOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              <div className="flex items-center gap-3">
+                <UserCog size={16} className={isUserSectionActive ? "text-[#4FC3F7]" : ""} />
+                <span>User & Role Management</span>
+              </div>
+              {userMenuOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
             </button>
 
-            {managementOpen && (
-              <ul className="ml-6 space-y-0.5">
-                {managementItems.map((item) => {
+            {userMenuOpen && (
+              <ul className="mt-1 ml-4 pl-3 border-l border-blue-900/50 space-y-1">
+                {userRoleItems.map((item) => {
                   const Icon = item.icon;
                   return (
                     <li key={item.label}>
                       <NavLink
                         to={item.path}
                         className={({ isActive }) =>
-                          `relative flex items-center gap-3 px-4 py-2.5 text-[14px] transition-all cursor-pointer
-                          ${isActive ? "text-[#4FC3F7] font-medium" : "text-gray-600 hover:text-[#4FC3F7]"}`
+                          `flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-semibold transition-all ${
+                            isActive
+                              ? "bg-white/10 text-white font-bold"
+                              : "text-slate-400 hover:bg-white/5 hover:text-white"
+                          }`
                         }
                       >
-                        {({ isActive }) => (
-                          <>
-                            {isActive && (
-                              <span className="absolute left-0 h-7 w-1 rounded-r bg-[#4FC3F7]" />
-                            )}
-                            <Icon size={16} className="text-[#4FC3F7]" />
-                            <span>{item.label}</span>
-                          </>
-                        )}
+                        <Icon size={12} />
+                        <span>{item.label}</span>
                       </NavLink>
                     </li>
                   );
                 })}
               </ul>
             )}
-          </li>
+          </div>
 
-          {/* Main Menu Items */}
-          {mainMenuItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <li key={item.label}>
-                <NavLink
-                  to={item.path}
-                  className={({ isActive }) =>
-                    `relative flex items-center gap-3 px-5 py-3 text-[14px] transition-all cursor-pointer
-                    ${isActive ? "text-[#4FC3F7] font-medium" : "text-gray-700 hover:text-[#4FC3F7]"}`
-                  }
-                >
-                  {({ isActive }) => (
-                    <>
-                      {isActive && (
-                        <span className="absolute left-0 h-8 w-1 rounded-r bg-[#4FC3F7]" />
-                      )}
-                      <Icon size={18} className="text-[#4FC3F7]" />
+          {/* Billing & Financial Analytics */}
+          <NavLink
+            to="/admin/billing"
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                isActive
+                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  : "hover:bg-white/5 hover:text-white"
+              }`
+            }
+          >
+            <DollarSign size={16} />
+            <span>Billing & Financial Analytics</span>
+          </NavLink>
+
+          {/* Inventory (Selected in Figma) */}
+          <NavLink
+            to="/admin/inventory-control"
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                isActive
+                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  : "hover:bg-white/5 hover:text-white"
+              }`
+            }
+          >
+            <Package size={16} />
+            <span>Inventory</span>
+          </NavLink>
+
+          {/* Ambulance */}
+          <NavLink
+            to="/admin/ambulance"
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                isActive
+                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  : "hover:bg-white/5 hover:text-white"
+              }`
+            }
+          >
+            <Truck size={16} />
+            <span>Ambulance</span>
+          </NavLink>
+
+          {/* Operation Theatre */}
+          <NavLink
+            to="/admin/operation-theatre"
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                isActive
+                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  : "hover:bg-white/5 hover:text-white"
+              }`
+            }
+          >
+            <Activity size={16} />
+            <span>Operation Theatre</span>
+          </NavLink>
+
+          {/* Insurance & Claims */}
+          <NavLink
+            to="/admin/insurance"
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                isActive
+                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  : "hover:bg-white/5 hover:text-white"
+              }`
+            }
+          >
+            <ShieldCheck size={16} />
+            <span>Insurance & Claims</span>
+          </NavLink>
+
+          {/* Blood Bank */}
+          <NavLink
+            to="/admin/blood-bank"
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                isActive
+                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  : "hover:bg-white/5 hover:text-white"
+              }`
+            }
+          >
+            <Droplet size={16} />
+            <span>Blood Bank</span>
+          </NavLink>
+
+          {/* Assets */}
+          <NavLink
+            to="/admin/assets"
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                isActive
+                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  : "hover:bg-white/5 hover:text-white"
+              }`
+            }
+          >
+            <HardDrive size={16} />
+            <span>Assets</span>
+          </NavLink>
+
+          {/* Human Resources Management */}
+          <NavLink
+            to="/admin/hr"
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                isActive
+                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  : "hover:bg-white/5 hover:text-white"
+              }`
+            }
+          >
+            <Briefcase size={16} />
+            <span>Human Resources Management</span>
+          </NavLink>
+
+          {/* Kitchen and Dietary */}
+          <NavLink
+            to="/admin/kitchen"
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                isActive
+                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  : "hover:bg-white/5 hover:text-white"
+              }`
+            }
+          >
+            <Utensils size={16} />
+            <span>Kitchen and Dietary</span>
+          </NavLink>
+
+          {/* Linen & Laundry service */}
+          <NavLink
+            to="/admin/laundry"
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                isActive
+                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  : "hover:bg-white/5 hover:text-white"
+              }`
+            }
+          >
+            <Shirt size={16} />
+            <span>Linen & Laundry service</span>
+          </NavLink>
+
+          {/* Waste Management */}
+          <NavLink
+            to="/admin/waste"
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                isActive
+                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  : "hover:bg-white/5 hover:text-white"
+              }`
+            }
+          >
+            <Trash2 size={16} />
+            <span>Waste Management</span>
+          </NavLink>
+
+          {/* Settings Collapsible Dropdown */}
+          <div>
+            <button
+              onClick={() => setSettingsMenuOpen(!settingsMenuOpen)}
+              className={`flex items-center justify-between w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                isSettingsSectionActive
+                  ? "text-white"
+                  : "hover:bg-white/5 hover:text-white"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <Settings size={16} className={isSettingsSectionActive ? "text-[#4FC3F7]" : ""} />
+                <span>Settings</span>
+              </div>
+              {settingsMenuOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+            </button>
+
+            {settingsMenuOpen && (
+              <ul className="mt-1 ml-4 pl-3 border-l border-blue-900/50 space-y-1">
+                {settingsSubItems.map((item) => (
+                  <li key={item.label}>
+                    <NavLink
+                      to={item.path}
+                      className={({ isActive }) =>
+                        `flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-semibold transition-all ${
+                          isActive
+                            ? "bg-white/10 text-white font-bold"
+                            : "text-slate-400 hover:bg-white/5 hover:text-white"
+                        }`
+                      }
+                    >
                       <span>{item.label}</span>
-                    </>
-                  )}
-                </NavLink>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* System Audit Logs */}
+          <NavLink
+            to="/admin/audit-logs"
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                isActive
+                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  : "hover:bg-white/5 hover:text-white"
+              }`
+            }
+          >
+            <ClipboardList size={16} />
+            <span>System Audit Logs</span>
+          </NavLink>
+        </nav>
+      </div>
+
     </aside>
   );
-};
-
-export default AdminSidebar;
+}

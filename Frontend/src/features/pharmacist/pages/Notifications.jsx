@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { AlertTriangle, AlertOctagon, Bell, ChevronRight } from "lucide-react";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
@@ -12,7 +12,7 @@ import {
 import usePharmacistPreferences from "../hooks/usePharmacistPreferences.js";
 import useReadNotifications from "../hooks/useReadNotifications.js";
 
-function StatCard({ title, value, trend, isAlert, alertType, isBlueBorder, textColor }) {
+function StatCard({ title, value, trend, isAlert, alertType, isBlueBorder, textColor, onClick }) {
   const borderClass = isBlueBorder
     ? "border-[#0F2E6B]"
     : isAlert
@@ -24,7 +24,11 @@ function StatCard({ title, value, trend, isAlert, alertType, isBlueBorder, textC
   const colorStyle = textColor || (isAlert ? (alertType === "low-stock" ? "#EA580C" : "#DC2626") : "#0F2E6B");
 
   return (
-    <div className={`bg-white p-6 rounded-2xl shadow-sm border-l-4 transition-all ${borderClass}`}>
+    <button
+      onClick={onClick}
+      disabled={!onClick}
+      className={`bg-white p-6 rounded-2xl shadow-sm border-l-4 transition-all w-full text-left outline-none ${borderClass} ${onClick ? 'cursor-pointer hover:shadow-md' : ''}`}
+    >
       <p className="text-[10px] font-extrabold text-slate-700 mb-2 text-left uppercase tracking-wider">{title}</p>
       <p className="text-3xl font-extrabold text-left" style={{ color: colorStyle }}>
         {value}
@@ -32,11 +36,12 @@ function StatCard({ title, value, trend, isAlert, alertType, isBlueBorder, textC
       <p className="text-[11px] mt-2 font-bold text-left text-slate-900">
         {trend}
       </p>
-    </div>
+    </button>
   );
 }
 
 export default function Notifications() {
+  const navigate = useNavigate();
   const { medicines } = useMedicines();
   const { pendingPrescriptions } = usePrescription();
   const { preferences } = usePharmacistPreferences();
@@ -90,6 +95,7 @@ export default function Notifications() {
           value={pendingPrescriptions.length}
           trend="Awaiting pharmacist dispense"
           isBlueBorder
+          onClick={() => navigate("/prescriptions")}
         />
         <StatCard
           title={`Low Stock (< ${LOW_STOCK_THRESHOLD})`}
@@ -98,6 +104,7 @@ export default function Notifications() {
           isAlert={lowStockCount > 0}
           alertType="low-stock"
           textColor={lowStockCount > 0 ? "#EA580C" : "#0F2E6B"}
+          onClick={() => navigate("/inventory?tab=low-stock")}
         />
         <StatCard
           title="Expired Stock"
@@ -106,6 +113,7 @@ export default function Notifications() {
           isAlert={expiredCount > 0}
           alertType="expired-stock"
           textColor={expiredCount > 0 ? "#DC2626" : "#0F2E6B"}
+          onClick={() => navigate("/inventory?tab=expired")}
         />
       </div>
 

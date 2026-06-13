@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useMemo } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
     LayoutGrid,
@@ -7,10 +7,6 @@ import {
     BarChart3,
     Settings,
     Truck,
-    ChevronDown,
-    FolderHeart,
-    Calendar,
-    AlertTriangle,
     Bell,
 } from "lucide-react";
 import { useMedicines } from "../context/MedicineContext.jsx";
@@ -49,24 +45,6 @@ export default function Sidebar() {
         [notifications, readNotificationIds]
     );
 
-    const inventoryChildTabs = [
-        { label: "Medicine Groups", to: "/medicine-groups", icon: FolderHeart },
-        { label: "Expired Medicines", to: "/expired-medicines", icon: Calendar },
-        { label: "Low Stock Medicines", to: "/low-stocks", icon: AlertTriangle },
-    ];
-
-    const isInventorySectionActive = ["/inventory", ...inventoryChildTabs.map((tab) => tab.to)]
-        .some((path) => pathname === path || pathname.startsWith(`${path}/`));
-
-    const [isInventoryOpen, setIsInventoryOpen] = useState(isInventorySectionActive);
-    const [prevPathname, setPrevPathname] = useState(pathname);
-
-    if (pathname !== prevPathname) {
-        setPrevPathname(pathname);
-        if (isInventorySectionActive) {
-            setIsInventoryOpen(true);
-        }
-    }
 
     return (
         <aside className="fixed left-0 top-20 h-[calc(100vh-80px)] w-[240px] bg-[#0F2E6B] text-white shadow-xl flex flex-col justify-between z-40 font-['Poppins',sans-serif]">
@@ -86,41 +64,12 @@ export default function Sidebar() {
                             />
                         </li>
 
-                        <li className="pl-4 flex flex-col">
+                        <li className="pl-4">
                             <SidebarItem
                                 label="Inventory"
                                 icon={Box}
                                 to="/inventory"
-                                forceActive={isInventorySectionActive}
-                                end
-                                onClick={() => {
-                                    // If clicking the main tab, toggle sub-menu smoothly
-                                    setIsInventoryOpen(!isInventoryOpen);
-                                }}
-                                rightAdornment={
-                                    <ChevronDown
-                                        size={14}
-                                        className={`opacity-80 transition-transform duration-300 ease-in-out ${
-                                            isInventoryOpen ? "rotate-180" : "rotate-0"
-                                        }`}
-                                    />
-                                }
                             />
-
-                            {/* SMOOTH ANIMATED COLLAPSIBLE WRAPPER CONTAINER */}
-                            <div
-                                className="overflow-hidden transition-all duration-300 ease-in-out pl-4 mr-4"
-                                style={{
-                                    maxHeight: isInventoryOpen ? `${inventoryChildTabs.length * 40 + 16}px` : "0px",
-                                    opacity: isInventoryOpen ? 1 : 0
-                                }}
-                            >
-                                <div className="ml-5 my-1 border-l-2 border-white/10 pl-4 space-y-1 py-1">
-                                    {inventoryChildTabs.map((tab) => (
-                                        <InventoryChildItem key={tab.to} label={tab.label} to={tab.to} icon={tab.icon} />
-                                    ))}
-                                </div>
-                            </div>
                         </li>
 
                         <li className="pl-4">
@@ -130,20 +79,12 @@ export default function Sidebar() {
                                 to="/prescriptions"
                             />
                         </li>
-                        
+
                         <li className="pl-4">
                             <SidebarItem
                                 label="Reports"
                                 icon={BarChart3}
                                 to="/report-details"
-                            />
-                        </li>
-
-                        <li className="pl-4">
-                            <SidebarItem
-                                label="Suppliers"
-                                icon={Truck}
-                                to="/inventory/suppliers"
                             />
                         </li>
 
@@ -229,25 +170,6 @@ function SidebarItem({ label, icon: Icon, to, forceActive = false, rightAdornmen
                     </>
                 );
             }}
-        </NavLink>
-    );
-}
-
-function InventoryChildItem({ label, to, icon: Icon }) {
-    return (
-        <NavLink
-            to={to}
-            className={({ isActive }) =>
-                [
-                    "flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] font-bold tracking-wide transition-all duration-300 text-left cursor-pointer",
-                    isActive
-                        ? "bg-white/10 text-white shadow-sm font-extrabold"
-                        : "text-white/60 hover:bg-white/5 hover:text-white",
-                ].join(" ")
-            }
-        >
-            {Icon && <Icon size={13} className="shrink-0 opacity-80" />}
-            <span>{label}</span>
         </NavLink>
     );
 }
