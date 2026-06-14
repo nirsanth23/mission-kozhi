@@ -5,7 +5,7 @@ import Navbar from "./component/Navbar";
 import Sidebar from "./component/Sidebar";
 
 import Dashboard from "./pages/Dashboard";
-import Registration from "./pages/Registration";
+import PatientRegistration from "./pages/PatientRegistration";
 import AppointmentScheduling from "./pages/AppointmentScheduling";  
 import DoctorAvailability from "./pages/DoctorAvailability"; 
 import Inpatient from "./pages/Inpatient"; 
@@ -38,7 +38,7 @@ function ReceptionistLayout() {
         <div className="flex-1 overflow-y-auto p-0">
           <Routes>
             <Route index element={<Dashboard />} />
-            <Route path="registration" element={<Registration />} />
+            <Route path="registration" element={<PatientRegistration />} />
             <Route path="appointments" element={<AppointmentScheduling />} />
             <Route path="doctors-schedule" element={<DoctorAvailability />} />
             <Route path="inpatient" element={<Inpatient />} />

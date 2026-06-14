@@ -55,10 +55,10 @@ public class DoctorPatientService {
         dto.setDateOfBirth(patient.getDateOfBirth());
         dto.setAdmittedOn(patient.getAdmittedOn());
         
-        // Count appointments from unified table using patient's NIC
+        // Count appointments from unified table using patient's patientId
         long appointmentCount = 0;
-        if (patient.getNic() != null) {
-            appointmentCount = appointmentRepository.countByPatientNic(patient.getNic());
+        if (patient.getPatientCode() != null) {
+            appointmentCount = appointmentRepository.countByPatientPatientId(patient.getPatientCode());
         }
         dto.setAppointments((int) appointmentCount);
         

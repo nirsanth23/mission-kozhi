@@ -385,7 +385,7 @@ export default function Dashboard() {
             </div>
             <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
               {[
-                { label: "New Registration", icon: <UserPlus size={24} />, path: null },
+                { label: "New Registration", icon: <UserPlus size={24} />, path: "registration" },
                 { label: "Schedule Appointment", icon: <Calendar size={24} />, path: null },
                 { label: "Check-In Patient", icon: <LogIn size={24} />, path: "patient-checkin" },
                 { label: "Find Patient", icon: <Search size={24} />, path: null },

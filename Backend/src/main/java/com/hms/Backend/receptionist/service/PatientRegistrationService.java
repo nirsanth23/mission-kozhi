@@ -28,11 +28,14 @@ public class PatientRegistrationService {
         return patientRegistrationRepository.findAll();
     }
 
-    // Save a new patient. It first checks if the NIC is already there.
+    // Save a new patient. It first checks if the Patient ID is already there.
     public PatientRegistration registerPatient(PatientRegistration patient) {
-        Optional<PatientRegistration> existing = patientRegistrationRepository.findById(patient.getNic());
+        if (patient.getPatientId() == null || patient.getPatientId().isBlank() || "Loading...".equals(patient.getPatientId())) {
+            patient.setPatientId(getNextPatientId());
+        }
+        Optional<PatientRegistration> existing = patientRegistrationRepository.findById(patient.getPatientId());
         if (existing.isPresent()) {
-            throw new RuntimeException("Patient with this NIC already exists.");
+            throw new RuntimeException("Patient with this ID already exists.");
         }
         PatientRegistration savedPatient = patientRegistrationRepository.save(patient);
 
@@ -75,7 +78,7 @@ public class PatientRegistrationService {
     }
 
     public Optional<PatientRegistration> getPatientById(String patientId) {
-        return patientRegistrationRepository.findByPatientId(patientId);
+        return patientRegistrationRepository.findById(patientId);
     }
 
     // Update a patient's info (name, email, mobile, etc.) using their NIC.
@@ -93,6 +96,9 @@ public class PatientRegistrationService {
             existing.setEmergencyContact(updatedDetails.getEmergencyContact());
             existing.setEmergencyName(updatedDetails.getEmergencyName());
             existing.setEmergencyRelationship(updatedDetails.getEmergencyRelationship());
+            existing.setDob(updatedDetails.getDob());
+            existing.setInsuranceProvider(updatedDetails.getInsuranceProvider());
+            existing.setInsurancePolicyNumber(updatedDetails.getInsurancePolicyNumber());
             return patientRegistrationRepository.save(existing);
         }
         throw new RuntimeException("Patient not found");
