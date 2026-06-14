@@ -151,7 +151,7 @@ export function buildPharmacistNotifications(medicines = [], options = {}) {
         title: "Expired Stock Alert",
         message: `${medicineName} has ${expiredStock} expired units that require immediate action.`,
         medicineId,
-        route: "/expired-medicines",
+        route: "/inventory?tab=expired",
       });
     }
 

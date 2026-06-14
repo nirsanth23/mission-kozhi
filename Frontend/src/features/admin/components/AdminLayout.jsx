@@ -5,17 +5,17 @@ import AdminNavbar from "./AdminNavbar";
 
 const AdminLayout = () => {
   return (
-    <div className="flex flex-col min-h-screen bg-[#F0F4F8]">
+    <div className="flex flex-col h-screen overflow-hidden bg-[#F4F6F9]">
       {/* Top Navbar */}
       <AdminNavbar />
 
       {/* Main Content Area */}
-      <div className="flex flex-1">
+      <div className="flex flex-1 overflow-hidden">
         {/* Sidebar */}
         <AdminSidebar />
 
         {/* Page Content */}
-        <main className="flex-1 p-6 overflow-y-auto">
+        <main className="flex-1 p-6 overflow-y-auto bg-[#F4F6F9]">
           <Outlet />
         </main>
       </div>

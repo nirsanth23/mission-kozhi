@@ -254,7 +254,7 @@ export default function Dashboard() {
           fontColor={criticalFontColor}
           trendColor={criticalTrendColor}
           isOrangeBorder={lowStockCount > 0}
-          onClick={() => navigate("/low-stocks")}
+          onClick={() => navigate("/inventory?tab=low-stock")}
         />
         <InventoryStatCard
           label="EXPIRED MEDICINES"
@@ -263,7 +263,7 @@ export default function Dashboard() {
           fontColor={expiredFontColor}
           trendColor={expiredTrendColor}
           isRedBorder={expiredStockCount > 0}
-          onClick={() => navigate("/expired-medicines")}
+          onClick={() => navigate("/inventory?tab=expired")}
         />
         <InventoryStatCard
           label="TODAY'S DISPENSATIONS"

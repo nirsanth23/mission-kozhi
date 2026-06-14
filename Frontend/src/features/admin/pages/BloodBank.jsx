@@ -1,0 +1,973 @@
+import React, { useState, useMemo } from "react";
+import {
+  Droplet,
+  Download,
+  History,
+  AlertCircle,
+  Clock,
+  Filter,
+  ChevronLeft,
+  ChevronRight,
+  TrendingUp,
+  TrendingDown,
+  Minus,
+  CheckCircle2,
+  Timer,
+  Users,
+  FlaskConical,
+  ClipboardList,
+  BarChart3,
+  UserRound,
+  Search,
+  Plus,
+  Eye,
+  Beaker,
+  HeartPulse,
+  ShieldCheck,
+  XCircle,
+  ArrowRightLeft,
+  Layers,
+  CalendarDays,
+  PhoneCall,
+} from "lucide-react";
+
+// ─── Static Data ─────────────────────────────────────────────────────────────
+
+const BLOOD_GROUPS = [
+  { type: "A+", units: 24, trend: "up", status: "optimal", statusLabel: "Optimum Level:", statusValue: "20", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#0B2265]", typeBg: "bg-blue-50", unitColor: "text-[#0B2265]" },
+  { type: "O-", units: 3, trend: "down", status: "critical", statusLabel: "Critical Low", statusValue: null, bgColor: "bg-red-50", borderColor: "border-red-200", typeColor: "text-red-600", typeBg: "bg-red-100", unitColor: "text-red-600" },
+  { type: "B+", units: 18, trend: "flat", status: "steady", statusLabel: "Steady State", statusValue: null, bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#0B2265]", typeBg: "bg-blue-50", unitColor: "text-[#0B2265]" },
+  { type: "AB+", units: 9, trend: "down", status: "reorder", statusLabel: "Reorder", statusValue: "Suggested", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#0B2265]", typeBg: "bg-slate-100", unitColor: "text-[#0B2265]" },
+];
+
+const WEEKLY_DATA = [
+  { day: "MON", donated: 72, issued: 48 },
+  { day: "TUE", donated: 88, issued: 62 },
+  { day: "WED", donated: 65, issued: 55 },
+  { day: "THU", donated: 56, issued: 40 },
+  { day: "FRI", donated: 80, issued: 70 },
+  { day: "SAT", donated: 42, issued: 30 },
+  { day: "SUN", donated: 35, issued: 20 },
+];
+
+const EXPIRY_ALERTS = [
+  { id: "B2901-X", type: "O-", action: "RE-TEST", actionColor: "text-red-600 bg-red-50 border-red-200", typeColor: "text-red-500", typeBg: "bg-red-100", expiresIn: "Expires in 14 hours", urgency: "high" },
+  { id: "B2905-A", type: "A+", action: "FLAG", actionColor: "text-[#0B2265] bg-blue-50 border-blue-200", typeColor: "text-[#0B2265]", typeBg: "bg-blue-100", expiresIn: "Expires in 2 days", urgency: "medium" },
+  { id: "B2909-C", type: "B+", action: "FLAG", actionColor: "text-[#0B2265] bg-blue-50 border-blue-200", typeColor: "text-[#0B2265]", typeBg: "bg-blue-100", expiresIn: "Expires in 4 days", urgency: "low" },
+];
+
+const DISTRIBUTION_HISTORY = [
+  { id: "TRX-99201", patient: "Johnathan Miller", pid: "8821", bloodGroup: "A+ Positive", bloodGroupColor: "bg-green-100 text-green-700 border-green-200", quantity: "450ml (1 Unit)", date: "Oct 24, 2023", time: "09:12 AM", status: "Issued", statusColor: "text-[#0B6E4F] bg-emerald-50 border-emerald-200", statusIcon: "check" },
+  { id: "TRX-99198", patient: "Sarah G. Thompson", pid: "1005", bloodGroup: "O- Universal", bloodGroupColor: "bg-red-100 text-red-700 border-red-200", quantity: "900ml (2 Units)", date: "Oct 24, 2023", time: "07:45 AM", status: "Issued", statusColor: "text-[#0B6E4F] bg-emerald-50 border-emerald-200", statusIcon: "check" },
+  { id: "TRX-99195", patient: "Robert Chen", pid: "4402", bloodGroup: "B- Negative", bloodGroupColor: "bg-slate-100 text-slate-700 border-slate-200", quantity: "450ml (1 Unit)", date: "Oct 23, 2023", time: "11:20 PM", status: "Pending", statusColor: "text-slate-500 bg-slate-50 border-slate-200", statusIcon: "timer" },
+];
+
+const FILTER_TYPES = ["All Types", "Issued", "Pending", "Returned"];
+
+// ─── Donor Data ──────────────────────────────────────────────────────────────
+
+const DONORS = [
+  { id: "DNR-1041", name: "Amara Perera", bloodGroup: "O+", age: 29, phone: "071-234-5678", lastDonated: "Oct 10, 2023", totalDonations: 6, status: "Eligible", statusColor: "text-emerald-700 bg-emerald-50 border-emerald-200" },
+  { id: "DNR-1038", name: "Kasun Fernando", bloodGroup: "A-", age: 34, phone: "077-890-1234", lastDonated: "Sep 28, 2023", totalDonations: 3, status: "Deferred", statusColor: "text-amber-700 bg-amber-50 border-amber-200" },
+  { id: "DNR-1035", name: "Nisha Jayasinghe", bloodGroup: "B+", age: 27, phone: "076-567-8901", lastDonated: "Aug 15, 2023", totalDonations: 9, status: "Eligible", statusColor: "text-emerald-700 bg-emerald-50 border-emerald-200" },
+  { id: "DNR-1030", name: "Rohan De Silva", bloodGroup: "AB+", age: 41, phone: "070-123-4567", lastDonated: "Jul 02, 2023", totalDonations: 2, status: "Ineligible", statusColor: "text-red-700 bg-red-50 border-red-200" },
+];
+
+// ─── Blood Unit Testing Data ──────────────────────────────────────────────────
+
+const TESTING_UNITS = [
+  { unitId: "UNT-5521", bloodGroup: "O+", donor: "DNR-1041", collectedOn: "Oct 24, 2023", tests: { hiv: "Clear", hepB: "Clear", hepC: "Clear", syphilis: "Clear", malaria: "Pending" }, overallStatus: "Pending", statusColor: "text-amber-700 bg-amber-50 border-amber-200" },
+  { unitId: "UNT-5518", bloodGroup: "A-", donor: "DNR-1038", collectedOn: "Oct 23, 2023", tests: { hiv: "Clear", hepB: "Clear", hepC: "Clear", syphilis: "Clear", malaria: "Clear" }, overallStatus: "Approved", statusColor: "text-emerald-700 bg-emerald-50 border-emerald-200" },
+  { unitId: "UNT-5510", bloodGroup: "B+", donor: "DNR-1035", collectedOn: "Oct 22, 2023", tests: { hiv: "Clear", hepB: "Flagged", hepC: "Clear", syphilis: "Clear", malaria: "Clear" }, overallStatus: "Rejected", statusColor: "text-red-700 bg-red-50 border-red-200" },
+];
+
+// ─── Blood Components Data ────────────────────────────────────────────────────
+
+const COMPONENTS = [
+  { name: "Whole Blood", icon: Droplet, units: 42, threshold: 30, color: "text-red-500", bg: "bg-red-50", bar: "bg-red-400" },
+  { name: "Packed RBC", icon: Layers, units: 61, threshold: 40, color: "text-rose-500", bg: "bg-rose-50", bar: "bg-rose-400" },
+  { name: "Platelets", icon: Beaker, units: 18, threshold: 20, color: "text-amber-500", bg: "bg-amber-50", bar: "bg-amber-400" },
+  { name: "Fresh Plasma", icon: FlaskConical, units: 35, threshold: 25, color: "text-blue-500", bg: "bg-blue-50", bar: "bg-blue-400" },
+  { name: "Cryoprecipitate", icon: HeartPulse, units: 12, threshold: 15, color: "text-purple-500", bg: "bg-purple-50", bar: "bg-purple-400" },
+];
+
+// ─── Transfusion History Data ─────────────────────────────────────────────────
+
+const TRANSFUSION_HISTORY = [
+  {
+    pid: "PID-8821", patient: "Johnathan Miller", bloodGroup: "A+", transfusions: [
+      { date: "Oct 24, 2023", unitId: "UNT-4402", component: "Packed RBC", quantity: "450ml", reaction: "None", ward: "ICU" },
+      { date: "Sep 12, 2023", unitId: "UNT-3819", component: "Whole Blood", quantity: "450ml", reaction: "None", ward: "Ward 3" },
+    ]
+  },
+  {
+    pid: "PID-1005", patient: "Sarah G. Thompson", bloodGroup: "O-", transfusions: [
+      { date: "Oct 24, 2023", unitId: "UNT-4398", component: "Whole Blood", quantity: "900ml", reaction: "Mild Fever", ward: "Emergency" },
+    ]
+  },
+];
+
+// ─── Reports Data ─────────────────────────────────────────────────────────────
+
+const MONTHLY_DATA = [
+  { month: "May", donated: 312, issued: 289, wasted: 23 },
+  { month: "Jun", donated: 278, issued: 261, wasted: 17 },
+  { month: "Jul", donated: 356, issued: 320, wasted: 36 },
+  { month: "Aug", donated: 290, issued: 275, wasted: 15 },
+  { month: "Sep", donated: 340, issued: 310, wasted: 30 },
+  { month: "Oct", donated: 412, issued: 388, wasted: 24 },
+];
+
+const BLOOD_GROUP_STATS = [
+  { type: "O+", percent: 38, color: "bg-[#0B2265]" },
+  { type: "A+", percent: 27, color: "bg-blue-400" },
+  { type: "B+", percent: 20, color: "bg-sky-400" },
+  { type: "AB+", percent: 8, color: "bg-indigo-300" },
+  { type: "O-", percent: 4, color: "bg-red-400" },
+  { type: "Others", percent: 3, color: "bg-slate-300" },
+];
+
+// ─── Tabs Config ──────────────────────────────────────────────────────────────
+
+const TABS = [
+  { id: "dashboard", label: "Dashboard", icon: Droplet },
+  { id: "donors", label: "Donor Management", icon: Users },
+  { id: "testing", label: "Unit Testing", icon: FlaskConical },
+  { id: "components", label: "Blood Components", icon: Layers },
+  { id: "transfusion", label: "Transfusion History", icon: HeartPulse },
+  { id: "reports", label: "Reports", icon: BarChart3 },
+];
+
+// ─── Sub-components ──────────────────────────────────────────────────────────
+
+function TrendIcon({ trend }) {
+  if (trend === "up") return <TrendingUp size={13} className="text-emerald-500" />;
+  if (trend === "down") return <TrendingDown size={13} className="text-red-400" />;
+  return <Minus size={13} className="text-slate-400" />;
+}
+
+function SectionCard({ children, className = "" }) {
+  return (
+    <div className={`bg-white border border-dashed border-[#1D4ED8]/30 rounded-2xl p-5 shadow-sm ${className}`}>
+      {children}
+    </div>
+  );
+}
+
+function SectionTitle({ icon: Icon, label, iconClass = "text-[#1D4ED8]" }) {
+  return (
+    <div className="flex items-center gap-2 mb-4">
+      <Icon size={17} className={iconClass} />
+      <h2 className="text-[15px] font-extrabold text-slate-800">{label}</h2>
+    </div>
+  );
+}
+
+function BloodGroupCard({ group }) {
+  return (
+    <div className={`relative rounded-xl border p-4 flex flex-col gap-1 min-w-[140px] flex-1 shadow-sm transition-all hover:shadow-md ${group.bgColor} ${group.borderColor}`}>
+      <div className="flex items-center justify-between mb-1">
+        <span className={`text-[11px] font-black px-2 py-0.5 rounded-md ${group.typeBg} ${group.typeColor}`}>{group.type}</span>
+        <TrendIcon trend={group.trend} />
+      </div>
+      {group.status === "critical" && <AlertCircle size={13} className="absolute top-3 right-10 text-red-400" />}
+      <div className={`text-3xl font-black leading-none mt-1 ${group.unitColor}`}>{String(group.units).padStart(2, "0")}</div>
+      <div className={`text-[10px] font-bold uppercase tracking-wide ${group.unitColor} opacity-70`}>Units</div>
+      <div className="mt-2 text-[10px] font-semibold text-slate-500 leading-snug">
+        {group.statusLabel}
+        {group.statusValue && <span className="ml-1 font-bold text-slate-700">{group.statusValue}</span>}
+      </div>
+      {group.status === "critical" && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-400 rounded-b-xl" />}
+    </div>
+  );
+}
+
+const BAR_MAX = 100;
+
+function WeeklyChart({ data }) {
+  return (
+    <div className="mt-5">
+      <div className="flex items-end gap-2 h-20 w-full">
+        {data.map((d, i) => (
+          <div key={i} className="flex-1 flex flex-col items-center gap-0.5 group cursor-pointer">
+            <div className="flex items-end gap-[3px] w-full justify-center h-16 relative">
+              <div className="w-[42%] rounded-t-sm bg-[#0B2265] hover:opacity-80 transition-all duration-300" style={{ height: `${(d.donated / BAR_MAX) * 100}%` }} title={`Donated: ${d.donated}`} />
+              <div className="w-[42%] rounded-t-sm bg-[#93B4E0] hover:opacity-80 transition-all duration-300" style={{ height: `${(d.issued / BAR_MAX) * 100}%` }} title={`Issued: ${d.issued}`} />
+            </div>
+            <span className="text-[9px] font-bold text-slate-400 uppercase">{d.day}</span>
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center gap-4 mt-3">
+        <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-sm bg-[#0B2265]" /><span className="text-[10px] font-semibold text-slate-500">Donated</span></div>
+        <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-sm bg-[#93B4E0]" /><span className="text-[10px] font-semibold text-slate-500">Issued</span></div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Tab: Dashboard (original) ───────────────────────────────────────────────
+
+function DashboardTab() {
+  const [filterType, setFilterType] = useState("All Types");
+  const [showFilterMenu, setShowFilterMenu] = useState(false);
+  const [page, setPage] = useState(1);
+
+  const filteredHistory = useMemo(() => {
+    if (filterType === "All Types") return DISTRIBUTION_HISTORY;
+    return DISTRIBUTION_HISTORY.filter((r) => r.status === filterType);
+  }, [filterType]);
+
+  return (
+    <div className="space-y-5">
+      {/* Top Row */}
+      <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-5">
+
+        {/* Live Inventory */}
+        <SectionCard>
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <Droplet size={17} className="text-[#1D4ED8]" />
+              <h2 className="text-[15px] font-extrabold text-slate-800">Live Inventory Status</h2>
+            </div>
+            <div className="flex items-center gap-2">
+              <button className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-50 transition-all cursor-pointer"><Download size={12} />Export PDF</button>
+              <button className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-50 transition-all cursor-pointer"><History size={12} />History</button>
+            </div>
+          </div>
+          <div className="flex gap-3 overflow-x-auto pb-1">
+            {BLOOD_GROUPS.map((g) => <BloodGroupCard key={g.type} group={g} />)}
+          </div>
+          <div className="mt-5 pt-4 border-t border-slate-100">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-bold text-slate-700">Weekly Transaction Volume</p>
+              <span className="text-[10px] font-semibold text-slate-400">Donated vs Issued</span>
+            </div>
+            <WeeklyChart data={WEEKLY_DATA} />
+          </div>
+        </SectionCard>
+
+        {/* Expiry Alerts */}
+        <SectionCard className="flex flex-col">
+          <div className="flex items-center gap-2 mb-4">
+            <AlertCircle size={17} className="text-red-500" />
+            <h2 className="text-[15px] font-extrabold text-slate-800">Critical Expiry Alerts</h2>
+          </div>
+          <div className="space-y-3 flex-1">
+            {EXPIRY_ALERTS.map((alert) => (
+              <div key={alert.id} className="flex items-center justify-between p-3 bg-slate-50/60 rounded-xl border border-slate-100 hover:border-slate-200 transition-all">
+                <div className="flex items-center gap-3">
+                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${alert.typeBg}`}>
+                    <Droplet size={15} className={alert.typeColor} />
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-extrabold text-slate-800">Unit #{alert.id}</p>
+                    <div className="flex items-center gap-1 mt-0.5">
+                      <Clock size={9} className="text-slate-400" />
+                      <span className="text-[10px] text-slate-500 font-medium">{alert.expiresIn}</span>
+                    </div>
+                  </div>
+                </div>
+                <button className={`text-[10px] font-black px-2.5 py-1 rounded-lg border transition-all cursor-pointer hover:opacity-80 ${alert.actionColor}`}>{alert.action}</button>
+              </div>
+            ))}
+          </div>
+          <button className="mt-4 w-full py-3 bg-[#0B2265] hover:bg-[#081a4d] text-white text-[11px] font-extrabold rounded-xl transition-all shadow-md shadow-[#0B2265]/15 hover:scale-[1.01] active:scale-[0.99] cursor-pointer">
+            View All Expiry Lists
+          </button>
+        </SectionCard>
+      </div>
+
+      {/* Distribution History */}
+      <div className="bg-white border border-dashed border-[#1D4ED8]/30 rounded-2xl shadow-sm overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+          <h2 className="text-[14px] font-extrabold text-slate-800">Recent Distribution History</h2>
+          <div className="flex items-center gap-2 relative">
+            <div className="relative">
+              <button onClick={() => setShowFilterMenu((p) => !p)} className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-600 bg-white hover:bg-slate-50 transition-all cursor-pointer">
+                {filterType}
+                <svg className="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" /></svg>
+              </button>
+              {showFilterMenu && (
+                <div className="absolute right-0 top-9 z-20 bg-white border border-slate-200 rounded-xl shadow-lg py-1 w-36">
+                  {FILTER_TYPES.map((t) => (
+                    <button key={t} onClick={() => { setFilterType(t); setShowFilterMenu(false); }} className={`w-full text-left px-4 py-2 text-[11px] font-semibold transition-all hover:bg-slate-50 cursor-pointer ${filterType === t ? "text-[#0B2265] font-extrabold" : "text-slate-600"}`}>{t}</button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <button className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-600 bg-white hover:bg-slate-50 transition-all cursor-pointer"><Filter size={12} />Filter</button>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-[#0B2265] text-white text-[10px] font-extrabold uppercase tracking-wider">
+                <th className="py-3.5 px-6">Transaction ID</th>
+                <th className="py-3.5 px-6">Patient / Recipient</th>
+                <th className="py-3.5 px-6">Blood Group</th>
+                <th className="py-3.5 px-6">Quantity</th>
+                <th className="py-3.5 px-6">Date &amp; Time</th>
+                <th className="py-3.5 px-6">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
+              {filteredHistory.length === 0 ? (
+                <tr><td colSpan="6" className="py-14 text-center text-slate-400 font-semibold">No records found for the selected filter.</td></tr>
+              ) : (
+                filteredHistory.map((row) => (
+                  <tr key={row.id} className="hover:bg-slate-50/60 transition-colors bg-white">
+                    <td className="py-4 px-6 font-bold text-slate-800 whitespace-nowrap">{row.id}</td>
+                    <td className="py-4 px-6">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-slate-900">{row.patient}</span>
+                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">PID: {row.pid}</span>
+                      </div>
+                    </td>
+                    <td className="py-4 px-6"><span className={`text-[11px] font-extrabold px-2.5 py-1 rounded-lg border ${row.bloodGroupColor}`}>{row.bloodGroup}</span></td>
+                    <td className="py-4 px-6 font-semibold text-slate-600 whitespace-nowrap">{row.quantity}</td>
+                    <td className="py-4 px-6 text-slate-500 font-semibold whitespace-nowrap"><span className="font-bold text-slate-700">{row.date}</span><span className="text-slate-400"> • {row.time}</span></td>
+                    <td className="py-4 px-6">
+                      <span className={`inline-flex items-center gap-1.5 text-[10px] font-extrabold px-2.5 py-1 rounded-lg border ${row.statusColor}`}>
+                        {row.statusIcon === "check" ? <CheckCircle2 size={11} /> : <Timer size={11} />}{row.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex items-center justify-between px-6 py-4 border-t border-slate-100 bg-white">
+          <p className="text-[11px] text-slate-400 font-bold">Showing 1-{filteredHistory.length} of 284 distribution logs</p>
+          <div className="flex items-center gap-1.5">
+            <button className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:bg-slate-50 cursor-pointer transition-all"><ChevronLeft size={13} /></button>
+            {[1, 2, 3].map((n) => (
+              <button key={n} className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-bold transition-all cursor-pointer border border-slate-200 text-slate-600 hover:bg-slate-50`}>{n}</button>
+            ))}
+            <button className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 cursor-pointer transition-all"><ChevronRight size={13} /></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Tab: Donor Management ───────────────────────────────────────────────────
+
+function DonorManagementTab() {
+  const [search, setSearch] = useState("");
+  const [showModal, setShowModal] = useState(false);
+
+  const filtered = DONORS.filter(
+    (d) =>
+      d.name.toLowerCase().includes(search.toLowerCase()) ||
+      d.id.toLowerCase().includes(search.toLowerCase()) ||
+      d.bloodGroup.toLowerCase().includes(search.toLowerCase())
+  );
+
+  return (
+    <div className="space-y-5">
+      {/* Stats Row */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          { label: "Total Donors", value: "1,284", sub: "+12 this month", color: "text-[#0B2265]", bg: "bg-blue-50", icon: Users },
+          { label: "Eligible Donors", value: "1,031", sub: "80.3% of total", color: "text-emerald-700", bg: "bg-emerald-50", icon: ShieldCheck },
+          { label: "Deferred Donors", value: "183", sub: "Temporary hold", color: "text-amber-700", bg: "bg-amber-50", icon: Clock },
+          { label: "Donations This Month", value: "94", sub: "Oct 2023", color: "text-[#0B2265]", bg: "bg-slate-50", icon: Droplet },
+        ].map((s) => (
+          <SectionCard key={s.label} className="!p-4">
+            <div className={`w-9 h-9 rounded-xl ${s.bg} flex items-center justify-center mb-3`}>
+              <s.icon size={16} className={s.color} />
+            </div>
+            <div className={`text-2xl font-black ${s.color}`}>{s.value}</div>
+            <div className="text-[11px] font-bold text-slate-500 mt-0.5">{s.label}</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">{s.sub}</div>
+          </SectionCard>
+        ))}
+      </div>
+
+      {/* Donor Table */}
+      <div className="bg-white border border-dashed border-[#1D4ED8]/30 rounded-2xl shadow-sm overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+          <h2 className="text-[14px] font-extrabold text-slate-800">Donor Registry</h2>
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search donor..."
+                className="pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] w-44 transition-all"
+              />
+            </div>
+            <button
+              onClick={() => setShowModal(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-[#0B2265] hover:bg-[#081a4d] text-white rounded-lg text-[11px] font-extrabold transition-all cursor-pointer"
+            >
+              <Plus size={12} /> Register Donor
+            </button>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-[#0B2265] text-white text-[10px] font-extrabold uppercase tracking-wider">
+                {["Donor ID", "Name", "Blood Group", "Age", "Contact", "Last Donated", "Total Donations", "Status", "Action"].map((h) => (
+                  <th key={h} className="py-3.5 px-5">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
+              {filtered.map((d) => (
+                <tr key={d.id} className="hover:bg-slate-50/60 transition-colors">
+                  <td className="py-3.5 px-5 font-bold text-slate-800">{d.id}</td>
+                  <td className="py-3.5 px-5">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-full bg-[#0B2265]/10 flex items-center justify-center">
+                        <UserRound size={13} className="text-[#0B2265]" />
+                      </div>
+                      <span className="font-bold text-slate-900">{d.name}</span>
+                    </div>
+                  </td>
+                  <td className="py-3.5 px-5">
+                    <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200">{d.bloodGroup}</span>
+                  </td>
+                  <td className="py-3.5 px-5 font-semibold text-slate-600">{d.age} yrs</td>
+                  <td className="py-3.5 px-5">
+                    <div className="flex items-center gap-1 text-slate-500 font-semibold">
+                      <PhoneCall size={10} className="text-slate-400" />{d.phone}
+                    </div>
+                  </td>
+                  <td className="py-3.5 px-5 font-semibold text-slate-600">
+                    <div className="flex items-center gap-1">
+                      <CalendarDays size={10} className="text-slate-400" />{d.lastDonated}
+                    </div>
+                  </td>
+                  <td className="py-3.5 px-5">
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                        <div className="h-full bg-[#0B2265] rounded-full" style={{ width: `${Math.min(d.totalDonations * 10, 100)}%` }} />
+                      </div>
+                      <span className="font-bold text-slate-700">{d.totalDonations}</span>
+                    </div>
+                  </td>
+                  <td className="py-3.5 px-5">
+                    <span className={`text-[10px] font-extrabold px-2.5 py-1 rounded-lg border ${d.statusColor}`}>{d.status}</span>
+                  </td>
+                  <td className="py-3.5 px-5">
+                    <button className="flex items-center gap-1 text-[10px] font-bold text-[#0B2265] hover:underline cursor-pointer">
+                      <Eye size={11} /> View
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-between">
+          <p className="text-[11px] text-slate-400 font-bold">Showing {filtered.length} of {DONORS.length} donors</p>
+          <div className="flex items-center gap-1.5">
+            <button className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:bg-slate-50 cursor-pointer"><ChevronLeft size={13} /></button>
+            <button className="w-7 h-7 flex items-center justify-center rounded-lg bg-[#0B2265] text-white text-xs font-bold">1</button>
+            <button className="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50 cursor-pointer">2</button>
+            <button className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 cursor-pointer"><ChevronRight size={13} /></button>
+          </div>
+        </div>
+      </div>
+
+      {/* Register Donor Modal */}
+      {showModal && (
+        <div className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg border border-slate-100">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <Users size={16} className="text-[#0B2265]" />
+                <h3 className="text-[14px] font-extrabold text-slate-800">Register New Donor</h3>
+              </div>
+              <button onClick={() => setShowModal(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer"><XCircle size={18} /></button>
+            </div>
+            <div className="p-6 space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                {[
+                  { label: "Full Name", placeholder: "e.g. Amara Perera" },
+                  { label: "National ID", placeholder: "e.g. 199012345678" },
+                  { label: "Date of Birth", placeholder: "DD/MM/YYYY" },
+                  { label: "Contact", placeholder: "07X-XXX-XXXX" },
+                ].map((f) => (
+                  <div key={f.label}>
+                    <label className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wide block mb-1">{f.label}</label>
+                    <input placeholder={f.placeholder} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] transition-all" />
+                  </div>
+                ))}
+              </div>
+              <div>
+                <label className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wide block mb-1">Blood Group</label>
+                <select className="w-full border border-slate-200 rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] transition-all cursor-pointer">
+                  {["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"].map((g) => <option key={g}>{g}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wide block mb-1">Donor Type</label>
+                <div className="flex gap-2">
+                  {["Voluntary", "Exchange", "Directed"].map((t) => (
+                    <label key={t} className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
+                      <input type="radio" name="donorType" className="cursor-pointer" />{t}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-slate-100">
+              <button onClick={() => setShowModal(false)} className="px-4 py-2 text-[11px] font-bold text-slate-600 border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer transition-all">Cancel</button>
+              <button className="px-5 py-2 bg-[#0B2265] text-white text-[11px] font-extrabold rounded-xl hover:bg-[#081a4d] cursor-pointer transition-all">Register Donor</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Tab: Unit Testing ───────────────────────────────────────────────────────
+
+function UnitTestingTab() {
+  const TEST_LABELS = { hiv: "HIV", hepB: "Hep B", hepC: "Hep C", syphilis: "Syphilis", malaria: "Malaria" };
+
+  return (
+    <div className="space-y-5">
+      {/* Summary */}
+      <div className="grid grid-cols-3 gap-4">
+        {[
+          { label: "Units Awaiting Testing", value: "07", color: "text-amber-700", bg: "bg-amber-50", icon: Clock },
+          { label: "Approved Units", value: "142", color: "text-emerald-700", bg: "bg-emerald-50", icon: ShieldCheck },
+          { label: "Rejected / Discarded", value: "09", color: "text-red-700", bg: "bg-red-50", icon: XCircle },
+        ].map((s) => (
+          <SectionCard key={s.label} className="!p-4">
+            <div className={`w-9 h-9 rounded-xl ${s.bg} flex items-center justify-center mb-3`}>
+              <s.icon size={16} className={s.color} />
+            </div>
+            <div className={`text-2xl font-black ${s.color}`}>{s.value}</div>
+            <div className="text-[11px] font-bold text-slate-500 mt-0.5">{s.label}</div>
+          </SectionCard>
+        ))}
+      </div>
+
+      {/* Testing Table */}
+      <SectionCard className="!p-0 overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+          <SectionTitle icon={FlaskConical} label="Blood Unit Test Results" />
+          <button className="flex items-center gap-1.5 px-3 py-1.5 bg-[#0B2265] text-white rounded-lg text-[11px] font-extrabold cursor-pointer hover:bg-[#081a4d] transition-all">
+            <Plus size={12} /> Log New Test
+          </button>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-[#0B2265] text-white text-[10px] font-extrabold uppercase tracking-wider">
+                <th className="py-3.5 px-5">Unit ID</th>
+                <th className="py-3.5 px-5">Blood Group</th>
+                <th className="py-3.5 px-5">Donor</th>
+                <th className="py-3.5 px-5">Collected</th>
+                {Object.values(TEST_LABELS).map((t) => <th key={t} className="py-3.5 px-4 text-center">{t}</th>)}
+                <th className="py-3.5 px-5">Overall</th>
+                <th className="py-3.5 px-5">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
+              {TESTING_UNITS.map((u) => (
+                <tr key={u.unitId} className="hover:bg-slate-50/60 transition-colors">
+                  <td className="py-3.5 px-5 font-bold text-slate-800">{u.unitId}</td>
+                  <td className="py-3.5 px-5"><span className="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200">{u.bloodGroup}</span></td>
+                  <td className="py-3.5 px-5 font-semibold text-slate-600">{u.donor}</td>
+                  <td className="py-3.5 px-5 font-semibold text-slate-500">{u.collectedOn}</td>
+                  {Object.keys(TEST_LABELS).map((key) => {
+                    const val = u.tests[key];
+                    const color = val === "Clear" ? "text-emerald-600" : val === "Flagged" ? "text-red-600" : "text-amber-500";
+                    const bg = val === "Clear" ? "bg-emerald-50" : val === "Flagged" ? "bg-red-50" : "bg-amber-50";
+                    return (
+                      <td key={key} className="py-3.5 px-4 text-center">
+                        <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md ${bg} ${color}`}>{val}</span>
+                      </td>
+                    );
+                  })}
+                  <td className="py-3.5 px-5"><span className={`text-[10px] font-extrabold px-2.5 py-1 rounded-lg border ${u.statusColor}`}>{u.overallStatus}</span></td>
+                  <td className="py-3.5 px-5">
+                    <button className="flex items-center gap-1 text-[10px] font-bold text-[#0B2265] hover:underline cursor-pointer"><Eye size={11} /> Details</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </SectionCard>
+
+      {/* Test Guide */}
+      <SectionCard>
+        <SectionTitle icon={ClipboardList} label="Standard Screening Tests (12-Panel)" />
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+          {["HIV 1 & 2", "Hepatitis B (HBsAg)", "Hepatitis C (HCV)", "Syphilis (VDRL)", "Malaria Antigen", "Hepatitis B Core (HBc)", "HTLV I & II", "Chagas Disease", "West Nile Virus", "Cytomegalovirus", "Blood Group & Rh", "Hemoglobin Level"].map((test, i) => (
+            <div key={test} className="flex items-center gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-100">
+              <div className="w-5 h-5 rounded-full bg-[#0B2265]/10 flex items-center justify-center text-[9px] font-black text-[#0B2265]">{String(i + 1).padStart(2, "0")}</div>
+              <span className="text-[11px] font-semibold text-slate-700">{test}</span>
+            </div>
+          ))}
+        </div>
+      </SectionCard>
+    </div>
+  );
+}
+
+// ─── Tab: Blood Components ───────────────────────────────────────────────────
+
+function BloodComponentsTab() {
+  return (
+    <div className="space-y-5">
+      {/* Component Inventory Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+        {COMPONENTS.map((c) => {
+          const pct = Math.round((c.units / (c.threshold * 2)) * 100);
+          const low = c.units < c.threshold;
+          return (
+            <SectionCard key={c.name} className="!p-4">
+              <div className={`w-10 h-10 rounded-xl ${c.bg} flex items-center justify-center mb-3`}>
+                <c.icon size={18} className={c.color} />
+              </div>
+              <div className="text-[11px] font-bold text-slate-500 mb-1">{c.name}</div>
+              <div className={`text-3xl font-black ${low ? "text-red-600" : "text-[#0B2265]"}`}>
+                {String(c.units).padStart(2, "0")}
+              </div>
+              <div className="text-[10px] font-bold text-slate-400 mb-3">Units in stock</div>
+              <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                <div className={`h-full rounded-full transition-all ${low ? "bg-red-400" : c.bar}`} style={{ width: `${Math.min(pct, 100)}%` }} />
+              </div>
+              <div className="flex items-center justify-between mt-1.5">
+                <span className="text-[9px] font-bold text-slate-400">Min: {c.threshold}</span>
+                {low && <span className="text-[9px] font-black text-red-500 uppercase">Low Stock</span>}
+              </div>
+            </SectionCard>
+          );
+        })}
+      </div>
+
+      {/* Component Breakdown Table */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-5">
+        <div className="bg-white border border-dashed border-[#1D4ED8]/30 rounded-2xl shadow-sm overflow-hidden">
+          <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+            <SectionTitle icon={Layers} label="Component Stock by Blood Group" />
+            <button className="flex items-center gap-1.5 px-3 py-1.5 bg-[#0B2265] text-white rounded-lg text-[11px] font-extrabold cursor-pointer hover:bg-[#081a4d] transition-all"><Plus size={12} /> Add Stock</button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-[#0B2265] text-white text-[10px] font-extrabold uppercase tracking-wider">
+                  <th className="py-3.5 px-5">Component</th>
+                  {["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"].map((g) => <th key={g} className="py-3.5 px-4 text-center">{g}</th>)}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-xs">
+                {[
+                  { name: "Whole Blood", vals: [8, 2, 5, 1, 12, 1, 3, 1] },
+                  { name: "Packed RBC", vals: [14, 3, 9, 2, 18, 2, 8, 2] },
+                  { name: "Platelets", vals: [3, 1, 4, 0, 6, 1, 2, 1] },
+                  { name: "Fresh Plasma", vals: [6, 2, 7, 1, 11, 2, 4, 1] },
+                  { name: "Cryoprecipitate", vals: [2, 0, 3, 0, 4, 1, 1, 0] },
+                ].map((row) => (
+                  <tr key={row.name} className="hover:bg-slate-50/60 transition-colors">
+                    <td className="py-3 px-5 font-bold text-slate-800">{row.name}</td>
+                    {row.vals.map((v, i) => (
+                      <td key={i} className="py-3 px-4 text-center">
+                        <span className={`font-extrabold text-xs ${v === 0 ? "text-slate-300" : v <= 2 ? "text-red-600" : "text-[#0B2265]"}`}>{v}</span>
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Wastage Log */}
+        <SectionCard>
+          <SectionTitle icon={XCircle} label="Recent Wastage Log" iconClass="text-red-500" />
+          <div className="space-y-3">
+            {[
+              { unit: "UNT-5490", component: "Whole Blood", group: "O-", reason: "Expired", date: "Oct 23" },
+              { unit: "UNT-5481", component: "Platelets", group: "A+", reason: "Test Failed", date: "Oct 22" },
+              { unit: "UNT-5470", component: "Packed RBC", group: "B+", reason: "Container Damaged", date: "Oct 20" },
+            ].map((w) => (
+              <div key={w.unit} className="flex items-center justify-between p-3 bg-red-50/60 rounded-xl border border-red-100">
+                <div>
+                  <p className="text-[11px] font-extrabold text-slate-800">{w.unit} — {w.group}</p>
+                  <p className="text-[10px] text-slate-500 font-semibold mt-0.5">{w.component}</p>
+                </div>
+                <div className="text-right">
+                  <span className="text-[10px] font-extrabold text-red-600 bg-red-100 border border-red-200 px-2 py-0.5 rounded-lg">{w.reason}</span>
+                  <p className="text-[10px] text-slate-400 font-semibold mt-1">{w.date}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <button className="mt-4 w-full py-2.5 border border-slate-200 text-slate-600 text-[11px] font-bold rounded-xl hover:bg-slate-50 transition-all cursor-pointer">
+            View All Wastage Records
+          </button>
+        </SectionCard>
+      </div>
+    </div>
+  );
+}
+
+// ─── Tab: Transfusion History ────────────────────────────────────────────────
+
+function TransfusionHistoryTab() {
+  const [search, setSearch] = useState("");
+  const [expanded, setExpanded] = useState(null);
+
+  const filtered = TRANSFUSION_HISTORY.filter(
+    (p) =>
+      p.patient.toLowerCase().includes(search.toLowerCase()) ||
+      p.pid.toLowerCase().includes(search.toLowerCase()) ||
+      p.bloodGroup.toLowerCase().includes(search.toLowerCase())
+  );
+
+  return (
+    <div className="space-y-5">
+      {/* Search */}
+      <SectionCard className="!p-4">
+        <div className="flex items-center gap-3">
+          <div className="relative flex-1">
+            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by patient name, PID or blood group..."
+              className="w-full pl-8 pr-3 py-2 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] transition-all"
+            />
+          </div>
+          <button className="flex items-center gap-1.5 px-4 py-2 border border-slate-200 rounded-xl text-[11px] font-bold text-slate-600 hover:bg-slate-50 cursor-pointer transition-all">
+            <Filter size={12} /> Filter by Ward
+          </button>
+        </div>
+      </SectionCard>
+
+      {/* Patient Cards */}
+      <div className="space-y-3">
+        {filtered.map((patient) => (
+          <div key={patient.pid} className="bg-white border border-dashed border-[#1D4ED8]/30 rounded-2xl shadow-sm overflow-hidden">
+            {/* Patient Header */}
+            <div
+              className="flex items-center justify-between px-6 py-4 cursor-pointer hover:bg-slate-50/50 transition-colors"
+              onClick={() => setExpanded(expanded === patient.pid ? null : patient.pid)}
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#0B2265]/10 flex items-center justify-center">
+                  <UserRound size={18} className="text-[#0B2265]" />
+                </div>
+                <div>
+                  <p className="text-[13px] font-extrabold text-slate-900">{patient.patient}</p>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <span className="text-[10px] font-bold text-slate-400">{patient.pid}</span>
+                    <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200">{patient.bloodGroup}</span>
+                    <span className="text-[10px] font-semibold text-slate-400">{patient.transfusions.length} transfusion(s)</span>
+                  </div>
+                </div>
+              </div>
+              <ChevronRight size={16} className={`text-slate-400 transition-transform ${expanded === patient.pid ? "rotate-90" : ""}`} />
+            </div>
+
+            {/* Transfusion Details */}
+            {expanded === patient.pid && (
+              <div className="border-t border-slate-100 overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
+                      {["Date", "Unit ID", "Component", "Quantity", "Ward", "Reaction"].map((h) => (
+                        <th key={h} className="py-3 px-5">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-xs">
+                    {patient.transfusions.map((t, i) => (
+                      <tr key={i} className="hover:bg-slate-50/60 transition-colors">
+                        <td className="py-3 px-5 font-semibold text-slate-600">{t.date}</td>
+                        <td className="py-3 px-5 font-bold text-slate-800">{t.unitId}</td>
+                        <td className="py-3 px-5 font-semibold text-slate-700">{t.component}</td>
+                        <td className="py-3 px-5 font-semibold text-slate-600">{t.quantity}</td>
+                        <td className="py-3 px-5 font-semibold text-slate-600">{t.ward}</td>
+                        <td className="py-3 px-5">
+                          <span className={`text-[10px] font-extrabold px-2.5 py-1 rounded-lg border ${t.reaction === "None" ? "text-emerald-700 bg-emerald-50 border-emerald-200" : "text-amber-700 bg-amber-50 border-amber-200"}`}>
+                            {t.reaction}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        ))}
+        {filtered.length === 0 && (
+          <div className="py-16 text-center text-slate-400 font-semibold text-sm">No patient records match your search.</div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Tab: Reports ─────────────────────────────────────────────────────────────
+
+const MONTHLY_MAX = 450;
+
+function ReportsTab() {
+  return (
+    <div className="space-y-5">
+      {/* KPI Row */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          { label: "Total Donated (Oct)", value: "412", sub: "+21% vs Sep", color: "text-[#0B2265]", bg: "bg-blue-50", icon: Droplet },
+          { label: "Total Issued (Oct)", value: "388", sub: "94.2% util.", color: "text-emerald-700", bg: "bg-emerald-50", icon: ArrowRightLeft },
+          { label: "Units Wasted (Oct)", value: "24", sub: "5.8% of stock", color: "text-red-700", bg: "bg-red-50", icon: XCircle },
+          { label: "Active Donors", value: "1,031", sub: "This quarter", color: "text-[#0B2265]", bg: "bg-slate-50", icon: Users },
+        ].map((s) => (
+          <SectionCard key={s.label} className="!p-4">
+            <div className={`w-9 h-9 rounded-xl ${s.bg} flex items-center justify-center mb-3`}>
+              <s.icon size={16} className={s.color} />
+            </div>
+            <div className={`text-2xl font-black ${s.color}`}>{s.value}</div>
+            <div className="text-[11px] font-bold text-slate-500 mt-0.5">{s.label}</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">{s.sub}</div>
+          </SectionCard>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-5">
+        {/* Monthly Bar Chart */}
+        <SectionCard>
+          <div className="flex items-center justify-between mb-6">
+            <SectionTitle icon={BarChart3} label="Monthly Donation vs Issuance (6 months)" />
+            <button className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-50 cursor-pointer transition-all"><Download size={12} /> Export</button>
+          </div>
+          <div className="flex items-end gap-3 h-36">
+            {MONTHLY_DATA.map((m) => (
+              <div key={m.month} className="flex-1 flex flex-col items-center gap-0.5">
+                <div className="flex items-end gap-[4px] w-full justify-center h-28">
+                  <div className="w-[30%] rounded-t bg-[#0B2265] hover:opacity-80 transition-all cursor-pointer" style={{ height: `${(m.donated / MONTHLY_MAX) * 100}%` }} title={`Donated: ${m.donated}`} />
+                  <div className="w-[30%] rounded-t bg-[#93B4E0] hover:opacity-80 transition-all cursor-pointer" style={{ height: `${(m.issued / MONTHLY_MAX) * 100}%` }} title={`Issued: ${m.issued}`} />
+                  <div className="w-[30%] rounded-t bg-red-200 hover:opacity-80 transition-all cursor-pointer" style={{ height: `${(m.wasted / MONTHLY_MAX) * 100}%` }} title={`Wasted: ${m.wasted}`} />
+                </div>
+                <span className="text-[9px] font-bold text-slate-400 uppercase">{m.month}</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center gap-5 mt-4 pt-3 border-t border-slate-100">
+            {[
+              { label: "Donated", color: "bg-[#0B2265]" },
+              { label: "Issued", color: "bg-[#93B4E0]" },
+              { label: "Wasted", color: "bg-red-200" },
+            ].map((l) => (
+              <div key={l.label} className="flex items-center gap-1.5">
+                <div className={`w-3 h-3 rounded-sm ${l.color}`} />
+                <span className="text-[10px] font-semibold text-slate-500">{l.label}</span>
+              </div>
+            ))}
+          </div>
+        </SectionCard>
+
+        {/* Blood Group Distribution */}
+        <SectionCard>
+          <SectionTitle icon={BarChart3} label="Stock by Blood Group" />
+          <div className="space-y-3">
+            {BLOOD_GROUP_STATS.map((s) => (
+              <div key={s.type}>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[11px] font-extrabold text-slate-700">{s.type}</span>
+                  <span className="text-[10px] font-bold text-slate-400">{s.percent}%</span>
+                </div>
+                <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div className={`h-full rounded-full ${s.color} transition-all`} style={{ width: `${s.percent}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-5 p-3 bg-amber-50 border border-amber-200 rounded-xl">
+            <p className="text-[10px] font-extrabold text-amber-700 uppercase tracking-wide mb-0.5">⚠ Shortage Alert</p>
+            <p className="text-[11px] font-semibold text-amber-600">O- and AB- are critically low. Consider a targeted donor drive.</p>
+          </div>
+        </SectionCard>
+      </div>
+
+      {/* Quick Reports */}
+      <SectionCard>
+        <SectionTitle icon={Download} label="Generate Reports" />
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+          {[
+            "Monthly Inventory Report",
+            "Donor Activity Report",
+            "Transfusion History Report",
+            "Wastage & Expiry Report",
+            "Blood Group Demand Report",
+            "Component Utilization Report",
+          ].map((r) => (
+            <button key={r} className="flex items-center gap-2 p-3 border border-slate-200 rounded-xl text-[11px] font-bold text-slate-700 hover:border-[#0B2265] hover:text-[#0B2265] hover:bg-blue-50/30 transition-all cursor-pointer text-left">
+              <Download size={12} className="flex-shrink-0" />{r}
+            </button>
+          ))}
+        </div>
+      </SectionCard>
+    </div>
+  );
+}
+
+// ─── Main Component ──────────────────────────────────────────────────────────
+
+export default function BloodBank() {
+  const [activeTab, setActiveTab] = useState("dashboard");
+
+  const renderTab = () => {
+    switch (activeTab) {
+      case "dashboard": return <DashboardTab />;
+      case "donors": return <DonorManagementTab />;
+      case "testing": return <UnitTestingTab />;
+      case "components": return <BloodComponentsTab />;
+      case "transfusion": return <TransfusionHistoryTab />;
+      case "reports": return <ReportsTab />;
+      default: return <DashboardTab />;
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Page Title */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-[26px] font-extrabold text-[#0B2265] leading-tight">Blood Bank</h1>
+          <p className="text-[11px] font-semibold text-slate-400 mt-0.5">Inventory • Donors • Testing • Components • Transfusions</p>
+        </div>
+      </div>
+
+      {/* Tab Navigation */}
+      <div className="flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl w-fit overflow-x-auto">
+        {TABS.map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-[11px] font-extrabold transition-all cursor-pointer whitespace-nowrap ${active
+                  ? "bg-white text-[#0B2265] shadow-sm shadow-slate-200"
+                  : "text-slate-500 hover:text-slate-700"
+                }`}
+            >
+              <tab.icon size={13} />
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Tab Content */}
+      {renderTab()}
+    </div>
+  );
+}
