@@ -1,4 +1,7 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import Swal from "sweetalert2";
+import { getAllInventoryItems, deleteInventoryItem } from "../../../services/adminService";
 import {
   AlertCircle,
   AlertTriangle,
@@ -28,93 +31,128 @@ export default function InventoryControl() {
 
   const tabs = ["All Items", "Pharmacy", "Consumables", "Equipment", "Lab Supplies"];
 
-  // Mock data matching figma rows exactly
-  const inventoryItems = [
-    {
-      id: 1,
-      name: "Adrenaline Auto-Injector",
-      sku: "SKU: PHARM-001",
-      category: "Pharmacy",
-      batchId: "BAT-99321",
-      stock: 45,
-      unit: "Units",
-      progress: "w-[45%]",
-      color: "bg-[#4FC3F7]",
-      isLow: false,
-      cost: 124.00,
-      status: "OPTIMAL"
-    },
-    {
-      id: 2,
-      name: "Surgical Mesh (Non-abs)",
-      sku: "SKU: CONS-442",
-      category: "Consumables",
-      batchId: "BAT-88210",
-      stock: 12,
-      unit: "Units",
-      progress: "w-[12%]",
-      color: "bg-[#E57373]",
-      isLow: true,
-      cost: 85.50,
-      status: "CRITICAL"
-    },
-    {
-      id: 3,
-      name: "Distilled Water 5L",
-      sku: "SKU: LAB-102",
-      category: "Lab Supplies",
-      batchId: "BAT-11622",
-      stock: 210,
-      unit: "Units",
-      progress: "w-[65%]",
-      color: "bg-[#90A4AE]",
-      isLow: false,
-      cost: 4.20,
-      status: "LOW STOCK"
-    },
-    {
-      id: 4,
-      name: "Infusion Pump G4",
-      sku: "SKU: EQUIP-088",
-      category: "Equipment",
-      batchId: "SN-9921-X",
-      stock: 4,
-      unit: "Units",
-      progress: "w-[4%]",
-      color: "bg-[#E57373]",
-      isLow: true,
-      cost: 2450.00,
-      status: "CRITICAL"
-    },
-    {
-      id: 5,
-      name: "Nitrile Gloves Box/100",
-      sku: "SKU: CONS-012",
-      category: "Consumables",
-      batchId: "BAT-44552",
-      stock: 850,
-      unit: "Units",
-      progress: "w-[85%]",
-      color: "bg-[#4FC3F7]",
-      isLow: false,
-      cost: 18.00,
-      status: "OPTIMAL"
+  const navigate = useNavigate();
+
+
+  const [inventoryItems, setInventoryItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadInventory = async () => {
+    try {
+      setLoading(true);
+      const data = await getAllInventoryItems();
+      const mapped = data.map(item => {
+        const stockVal = Number(item.stock);
+        const isLow = stockVal < 100;
+        
+        let calculatedStatus = item.status;
+        if (stockVal === 0) {
+          calculatedStatus = "CRITICAL";
+        } else if (stockVal < 100) {
+          calculatedStatus = "LOW STOCK";
+        } else if (calculatedStatus === "CRITICAL" || calculatedStatus === "LOW STOCK") {
+          calculatedStatus = "OPTIMAL";
+        }
+        
+        let progressCls = "w-[100%]";
+        if (stockVal < 100) {
+          progressCls = `w-[${stockVal}%]`;
+        }
+        
+        let colorCls = "bg-[#4FC3F7]";
+        if (calculatedStatus === "CRITICAL") {
+          colorCls = "bg-[#E57373]";
+        } else if (calculatedStatus === "LOW STOCK") {
+          colorCls = "bg-orange-500";
+        }
+        
+        return {
+          ...item,
+          status: calculatedStatus,
+          isLow,
+          progress: progressCls,
+          color: colorCls
+        };
+      });
+      setInventoryItems(mapped);
+    } catch (err) {
+      console.error("Failed to load inventory:", err);
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'Failed to fetch inventory from the server.'
+      });
+    } finally {
+      setLoading(false);
     }
-  ];
+  };
+
+  useEffect(() => {
+    loadInventory();
+  }, []);
+
+  const criticalAlerts = useMemo(() => {
+    return inventoryItems.filter(item => item.stock === 0);
+  }, [inventoryItems]);
+
+  const warningItems = useMemo(() => {
+    return inventoryItems.filter(item => item.stock > 0 && item.stock < 100);
+  }, [inventoryItems]);
+
+  const handleDeleteItem = (id, name) => {
+    Swal.fire({
+      title: "Are you sure?",
+      text: `Do you want to delete "${name}" from the inventory ledger?`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#D84B4B",
+      cancelButtonColor: "#78909C",
+      confirmButtonText: "Yes, delete it",
+      cancelButtonText: "Cancel",
+      borderRadius: "12px",
+      customClass: {
+        popup: 'shadow-2xl border border-gray-100 font-sans',
+        title: 'text-lg font-bold tracking-tight text-slate-800',
+        htmlContainer: 'text-sm text-gray-500 font-medium'
+      }
+    }).then(async (result) => {
+      if (result.isConfirmed) {
+        try {
+          await deleteInventoryItem(id);
+          setInventoryItems(prev => prev.filter(item => item.id !== id));
+          Swal.fire({
+            title: "Deleted!",
+            text: "Item has been removed from records.",
+            icon: "success",
+            confirmButtonColor: "#0B2265",
+            timer: 1500,
+            showConfirmButton: false
+          });
+        } catch (err) {
+          console.error("Failed to delete item:", err);
+          Swal.fire({
+            icon: "error",
+            title: "Delete Failed",
+            text: "Failed to remove the item from the server."
+          });
+        }
+      }
+    });
+  };
 
   const filteredItems = useMemo(() => {
     return inventoryItems.filter(item => {
       const matchesTab = activeTab === "All Items" || item.category === activeTab;
-      const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                            item.batchId.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                            item.sku.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (item.batchId && item.batchId.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (item.sku && item.sku.toLowerCase().includes(searchQuery.toLowerCase()));
       return matchesTab && matchesSearch;
     });
-  }, [activeTab, searchQuery]);
+  }, [activeTab, searchQuery, inventoryItems]);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
-      
+
       {/* Title Section */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -125,16 +163,19 @@ export default function InventoryControl() {
             <TrendingUp size={14} className="text-[#0B2265]" />
             <span>Stock Movement</span>
           </button>
-          <button className="flex items-center gap-2 px-5 py-2.5 bg-[#0B2265] hover:bg-[#081a4d] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#0B2265]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer">
+          <Link 
+            to="/admin/inventory-control-add"
+            className="flex items-center gap-2 px-5 py-2.5 bg-[#0B2265] hover:bg-[#081a4d] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#0B2265]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+          >
             <Plus size={14} />
-            <span>Reorder Stock</span>
-          </button>
+            <span>Add New Stock</span>
+          </Link>
         </div>
       </div>
 
       {/* Grid: 4 Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
-        
+
         {/* Card 1: Critical Alerts */}
         <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm relative overflow-hidden flex flex-col justify-between min-h-[260px]">
           <div className="absolute top-0 left-0 bottom-0 w-1 bg-[#D84B4B]"></div>
@@ -145,23 +186,26 @@ export default function InventoryControl() {
                 <h3 className="font-extrabold text-[15px] text-[#D84B4B]">Critical Alerts</h3>
               </div>
               <span className="bg-[#D84B4B] text-white text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full">
-                04
+                {criticalAlerts.length.toString().padStart(2, "0")}
               </span>
             </div>
-            
-            <div className="space-y-4">
-              <div>
-                <p className="text-xs font-extrabold text-[#D84B4B]">Blood Plasma O-</p>
-                <p className="text-[11px] text-gray-500 mt-0.5 leading-snug">Only 2 units left in Blood Bank</p>
-                <button className="mt-2 text-[9px] font-black text-white bg-[#D84B4B] hover:bg-red-700 px-5 py-1.5 rounded-lg transition-colors uppercase tracking-wider cursor-pointer">
-                  Urgent Restock
-                </button>
-              </div>
-              
-              <div className="pt-3 border-t border-gray-100">
-                <p className="text-xs font-extrabold text-[#D84B4B]">Surgical Gloves (M)</p>
-                <p className="text-[11px] text-gray-500 mt-0.5 leading-snug">Out of stock in Wing B Storage</p>
-              </div>
+
+            <div className="space-y-4 max-h-[170px] overflow-y-auto pr-1">
+              {criticalAlerts.length === 0 ? (
+                <p className="text-xs text-gray-400 font-semibold mt-4">No critical stock alerts registered.</p>
+              ) : (
+                criticalAlerts.map((item, idx) => (
+                  <div key={item.id} className={idx > 0 ? "pt-3 border-t border-gray-100" : ""}>
+                    <p className="text-xs font-extrabold text-[#D84B4B]">{item.name}</p>
+                    <p className="text-[11px] text-gray-500 mt-0.5 leading-snug">
+                      Out of stock in {item.storageLocation || "ledger"}
+                    </p>
+                    <button className="mt-2 text-[9px] font-black text-white bg-[#D84B4B] hover:bg-red-700 px-4 py-1.5 rounded-lg transition-colors uppercase tracking-wider cursor-pointer">
+                      Urgent Restock
+                    </button>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>
@@ -260,7 +304,8 @@ export default function InventoryControl() {
         </div>
 
         {/* Card 4: Warnings */}
-        <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between min-h-[260px]">
+        <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm relative overflow-hidden flex flex-col justify-between min-h-[260px]">
+          <div className="absolute top-0 left-0 bottom-0 w-1 bg-orange-500"></div>
           <div>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
@@ -268,30 +313,26 @@ export default function InventoryControl() {
                 <h3 className="font-extrabold text-[15px] text-slate-800">Warnings</h3>
               </div>
               <span className="bg-[#ECEFF1] text-[#546E7A] text-[10px] font-bold px-2 py-0.5 rounded-full">
-                12
+                {warningItems.length.toString().padStart(2, "0")}
               </span>
             </div>
 
-            <div className="space-y-4">
-              <div className="flex justify-between items-start border-b border-slate-50 pb-3">
-                <div>
-                  <p className="text-xs font-bold text-slate-800">Insulin Syringes</p>
-                  <p className="text-[10px] text-gray-400 mt-0.5">Central Depot</p>
-                </div>
-                <span className="text-[10px] font-bold text-slate-500">
-                  Low (15%)
-                </span>
-              </div>
-
-              <div className="flex justify-between items-start">
-                <div>
-                  <p className="text-xs font-bold text-slate-800">Paracetamol 500mg</p>
-                  <p className="text-[10px] text-gray-400 mt-0.5">Pharmacy Shelf A2</p>
-                </div>
-                <span className="text-[10px] font-bold text-slate-500">
-                  Expiry &lt; 30d
-                </span>
-              </div>
+            <div className="space-y-4 max-h-[170px] overflow-y-auto pr-1">
+              {warningItems.length === 0 ? (
+                <p className="text-xs text-gray-400 font-semibold mt-4">No stock level warnings active.</p>
+              ) : (
+                warningItems.map((item, idx) => (
+                  <div key={item.id} className={`flex justify-between items-start ${idx > 0 ? "pt-3 border-t border-slate-50" : ""}`}>
+                    <div>
+                      <p className="text-xs font-bold text-slate-800">{item.name}</p>
+                      <p className="text-[10px] text-gray-400 mt-0.5">{item.storageLocation || "ledger"}</p>
+                    </div>
+                    <span className="text-[10px] font-bold text-orange-500 whitespace-nowrap">
+                      Low ({item.stock} {item.unit})
+                    </span>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>
@@ -300,21 +341,20 @@ export default function InventoryControl() {
 
       {/* Tabs and Controls */}
       <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden mt-6">
-        
+
         {/* Toolbar Header */}
         <div className="flex flex-col md:flex-row items-center justify-between px-6 py-4 gap-4 border-b border-slate-100">
-          
+
           {/* Tabs with bottom border line */}
           <div className="flex items-center gap-6 overflow-x-auto w-full md:w-auto">
             {tabs.map((tab) => (
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
-                className={`text-xs font-bold pb-2 border-b-2 transition-all cursor-pointer whitespace-nowrap ${
-                  activeTab === tab
+                className={`text-xs font-bold pb-2 border-b-2 transition-all cursor-pointer whitespace-nowrap ${activeTab === tab
                     ? "border-[#0B2265] text-[#0B2265]"
                     : "border-transparent text-gray-400 hover:text-slate-800"
-                }`}
+                  }`}
               >
                 {tab}
               </button>
@@ -333,7 +373,7 @@ export default function InventoryControl() {
                 className="w-full bg-[#F3F6FA] border border-transparent rounded-xl py-1.5 pl-9 pr-4 text-xs focus:bg-white focus:border-gray-200 focus:ring-2 focus:ring-[#0B2265]/5 transition-all outline-none text-gray-700"
               />
             </div>
-            
+
             <button className="flex items-center gap-1.5 px-3 py-1.5 border border-gray-200 rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-slate-50 transition-all cursor-pointer">
               <Filter size={13} />
               <span>Filter</span>
@@ -360,7 +400,13 @@ export default function InventoryControl() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-xs text-gray-700">
-              {filteredItems.length === 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan="7" className="py-12 text-center text-gray-400 font-medium bg-white">
+                    Loading inventory ledger...
+                  </td>
+                </tr>
+              ) : filteredItems.length === 0 ? (
                 <tr>
                   <td colSpan="7" className="py-12 text-center text-gray-400 font-medium bg-white">
                     No items found matching the selected filters.
@@ -380,25 +426,24 @@ export default function InventoryControl() {
                         <span className={`font-bold min-w-[55px] ${item.isLow ? "text-[#D84B4B]" : "text-gray-700"}`}>
                           {item.stock.toString().padStart(2, "0")} {item.unit}
                         </span>
-                        
+
                         {/* Custom visual progress bar matching Figma screenshot */}
                         <div className="w-16 bg-slate-100 rounded-full h-1 overflow-hidden hidden sm:block">
                           <div className={`${item.color} h-full rounded-full ${item.progress}`}></div>
                         </div>
-                        
+
                         {/* Small colored bullet to indicator */}
                         <span className={`w-1.5 h-1.5 rounded-full ${item.isLow ? "bg-[#D84B4B]" : "bg-transparent"}`}></span>
                       </div>
                     </td>
                     <td className="py-4 px-6 font-bold text-gray-600">${item.cost.toFixed(2)}</td>
                     <td className="py-4 px-6">
-                      <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide ${
-                        item.status === "OPTIMAL"
+                      <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide ${item.status === "OPTIMAL"
                           ? "bg-[#0D7A5F] text-white"
                           : item.status === "LOW STOCK"
-                            ? "bg-[#ECEFF1] text-[#78909C]"
+                            ? "bg-orange-50 text-orange-500 border border-orange-100"
                             : "bg-[#FFEBEE] text-[#D84B4B] border border-red-100"
-                      }`}>
+                        }`}>
                         {item.status}
                       </span>
                     </td>
@@ -410,7 +455,11 @@ export default function InventoryControl() {
                         <button className="p-1.5 text-gray-400 hover:text-slate-800 hover:bg-slate-50 rounded-lg transition-all cursor-pointer" title="Edit item">
                           <Edit2 size={13} />
                         </button>
-                        <button className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-all cursor-pointer" title="Delete item">
+                        <button 
+                          onClick={() => handleDeleteItem(item.id, item.name)}
+                          className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-all cursor-pointer" 
+                          title="Delete item"
+                        >
                           <Trash2 size={13} />
                         </button>
                       </div>

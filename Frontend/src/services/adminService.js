@@ -130,3 +130,25 @@ export const updateUserProfile = async (id, data) => {
   return response.data;
 };
 
+// Admin Inventory management endpoints
+export const getAllInventoryItems = async () => {
+  const response = await axios.get(`${API_BASE}/inventory`);
+  return response.data;
+};
+
+export const createInventoryItem = async (data) => {
+  const response = await axios.post(`${API_BASE}/inventory`, data);
+  return response.data;
+};
+
+export const updateInventoryItem = async (id, data) => {
+  const response = await axios.put(`${API_BASE}/inventory/${id}`, data);
+  return response.data;
+};
+
+export const deleteInventoryItem = async (id) => {
+  const response = await axios.delete(`${API_BASE}/inventory/${id}`);
+  return response.data;
+};
+
+

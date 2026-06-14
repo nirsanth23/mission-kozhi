@@ -24,6 +24,7 @@ import PlaceholderPage from "./pages/PlaceholderPage";
 import UserProfile from "./pages/UserProfile";
 import SecuritySettings from "./pages/SecuritySettings";
 import InventoryControl from "./pages/InventoryControl";
+import AddInventoryStock from "./pages/AddInventoryStock";
 import BloodBank from "./pages/BloodBank";
 import { MedicineProvider } from "../pharmacist/context/MedicineContext.jsx";
 
@@ -41,6 +42,13 @@ function RequireAdminAuth({ children }) {
       session = null;
     }
   }
+
+  console.log("RequireAdminAuth guard check:", {
+    path: window.location.pathname,
+    hasSession: !!session,
+    role: session?.role,
+    token: session?.token
+  });
 
   // Explicit dev flag to allow a mock admin session for local development only
   const isDevMockEnabled =
@@ -118,6 +126,7 @@ export default function AdminRoutes() {
 
       {/* Figma Specific Module Routes */}
       <Route path="inventory-control" element={<InventoryControl />} />
+      <Route path="inventory-control-add" element={<AddInventoryStock />} />
       <Route path="billing" element={<PlaceholderPage title="Billing & Financial Analytics" />} />
       <Route path="ambulance" element={<PlaceholderPage title="Ambulance Management" />} />
       <Route path="operation-theatre" element={<PlaceholderPage title="Operation Theatre" />} />
