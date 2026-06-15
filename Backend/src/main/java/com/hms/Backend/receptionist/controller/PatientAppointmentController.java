@@ -46,6 +46,13 @@ public class PatientAppointmentController {
         return new ResponseEntity<>(saved, HttpStatus.CREATED);
     }
 
+    @GetMapping("/{id}")
+    public ResponseEntity<PatientAppointment> getAppointmentById(@PathVariable Long id) {
+        return appointmentService.getAppointmentById(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
     @GetMapping("/all")
     public ResponseEntity<List<PatientAppointment>> getAllAppointments() {
         List<PatientAppointment> appointments = appointmentService.getAllAppointments();

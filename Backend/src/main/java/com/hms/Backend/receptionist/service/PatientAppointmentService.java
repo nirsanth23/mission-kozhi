@@ -68,6 +68,10 @@ public class PatientAppointmentService {
         return saved;
     }
 
+    public Optional<PatientAppointment> getAppointmentById(Long id) {
+        return appointmentRepository.findById(id);
+    }
+
     public List<PatientAppointment> getAllAppointments() {
         return appointmentRepository.findAll();
     }
