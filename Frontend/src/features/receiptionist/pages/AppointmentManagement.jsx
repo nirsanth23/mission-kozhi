@@ -143,6 +143,17 @@ export default function AppointmentManagement() {
   };
 
   const handleStatusChange = async (id, newStatus) => {
+    if (id === -100) {
+      Swal.fire({
+        title: "Status Updated!",
+        text: `Mock appointment status updated to ${newStatus}.`,
+        icon: "success",
+        timer: 1200,
+        showConfirmButton: false
+      });
+      setActionMenuOpen(null);
+      return;
+    }
     try {
       const res = await fetch(`/api/appointments/${id}`, {
         method: "PUT",
@@ -169,6 +180,10 @@ export default function AppointmentManagement() {
       confirmButtonText: "Yes, Cancel it",
     });
     if (result.isConfirmed) {
+      if (id === -100) {
+        Swal.fire({ title: "Cancelled", icon: "success", timer: 1200, showConfirmButton: false });
+        return;
+      }
       try {
         const res = await fetch(`/api/appointments/${id}`, {
           method: "DELETE",
@@ -412,21 +427,23 @@ export default function AppointmentManagement() {
                         </button>
                         {actionMenuOpen === appt.id && (
                           <div className="absolute right-6 top-10 z-50 bg-white border border-gray-100 rounded-xl shadow-xl p-1 min-w-[160px]" onClick={e => e.stopPropagation()}>
-                            {["Confirmed", "Checked In", "Cancelled"].map(status => (
-                              <button
-                                key={status}
-                                onClick={() => handleStatusChange(appt.id, status)}
-                                className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition"
-                              >
-                                Mark as {status}
-                              </button>
-                            ))}
-                            <div className="h-px bg-gray-100 my-1" />
                             <button
-                              onClick={() => handleDelete(appt.id)}
-                              className="w-full text-left px-3 py-2 text-[12px] font-medium text-red-500 hover:bg-red-50 rounded-lg transition"
+                              onClick={() => handleStatusChange(appt.id, "Confirmed")}
+                              className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition"
                             >
-                              Cancel Appointment
+                              Mark as Confirmed
+                            </button>
+                            <button
+                              onClick={() => navigate("/receptionist/patient-checkin")}
+                              className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition"
+                            >
+                              Mark as Checked In
+                            </button>
+                            <button
+                              onClick={() => navigate(`/receptionist/appointments/reschedule-cancel/${appt.id}`)}
+                              className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition"
+                            >
+                              Reschedule / Cancel
                             </button>
                           </div>
                         )}

@@ -16,8 +16,9 @@ import Messages from "./pages/Messages";
 import SelfService from "./pages/SelfService";
 import Ambulance from "./pages/Ambulance";
 import Notifications from "./pages/Notifications";
-import VisitorInquiries from "./pages/VisitorInquiries";
 import PatientCheckIn from "./pages/PatientCheckIn";
+import RescheduleCancel from "./pages/RescheduleCancel";
+import VisitorInquiries from "./pages/VisitorInquiries";
 
 import GeneralFee from "./pages/Payments/GeneralFee";
 import LabServices from "./pages/Payments/LabServices";
@@ -57,6 +58,7 @@ function ReceptionistLayout() {
             <Route path="inpatient/new" element={<NewInpatient />} />
             <Route path="visitor-inquiries" element={<VisitorInquiries />} />
             <Route path="patient-checkin" element={<PatientCheckIn />} />
+            <Route path="appointments/reschedule-cancel/:id" element={<RescheduleCancel />} />
           </Routes>
         </div>
       </div>
