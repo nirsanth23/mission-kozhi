@@ -292,6 +292,13 @@ export default function AppointmentScheduling() {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] p-8 font-['Inter',sans-serif]">
+      {/* Breadcrumbs */}
+      <div className="flex items-center gap-2 text-[12px] text-gray-500 mb-2 font-['Inter',sans-serif] font-medium">
+        <span className="cursor-pointer hover:text-[#061E8A]" onClick={() => navigate("/receptionist/appointments")}>Appointments</span>
+        <span className="text-gray-300 mx-1">›</span>
+        <span className="text-gray-400">Appointment Scheduling</span>
+      </div>
+
       <div className="flex justify-between items-start mb-10">
         <div>
           <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Inter',sans-serif]">Appointment Scheduling</h1>
