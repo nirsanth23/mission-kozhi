@@ -230,11 +230,16 @@ export default function DoctorAvailability() {
 
   return (
     <div className="bg-[#F8FAFC] min-h-screen p-8 font-sans">
+      {/* Breadcrumbs */}
+      <div className="flex items-center gap-2 text-[12px] text-gray-500 mb-2 font-['Inter',sans-serif] font-medium">
+        <span className="cursor-pointer hover:text-[#061E8A]" onClick={() => navigate("/receptionist/appointments")}>Appointment Scheduling</span>
+        <span className="text-gray-300 mx-1">›</span>
+        <span className="text-gray-400">Doctor Availability</span>
+      </div>
       
       {/* Header Section */}
       <div className="flex justify-between items-start mb-8">
         <div>
-          <p className="text-[#061E8A] text-sm font-medium mb-1 font-['Inter',sans-serif]">Dashboard</p>
           <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Inter',sans-serif]">Doctor Availability</h1>
           <p className="text-[#6B7280] text-[14px] font-normal leading-[20px] font-['Inter',sans-serif]">Check doctor schedules, availability, and book appointments.</p>
         </div>
@@ -373,7 +378,7 @@ export default function DoctorAvailability() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#64748B] text-[11px] font-bold uppercase tracking-wider font-['Inter',sans-serif] h-[58px]">
+                  <tr className="bg-[#061E8A] border-b border-[#E2E8F0] text-white text-[11px] font-bold uppercase tracking-wider font-['Inter',sans-serif] h-[58px]">
                     <th className="px-6 py-3">Doctor</th>
                     <th className="px-6 py-3">Consultation Room</th>
                     <th className="px-6 py-3 text-center">

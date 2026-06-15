@@ -13,10 +13,12 @@ import {
   ChevronDown,
   Settings,
   LogOut,
+  Asterisk,
 } from "lucide-react";
 import { logout } from "../../auth/services/authService";
 import { useRef } from "react";
 import { getReceptionistProfile } from "../services/receptionistService";
+import Swal from "sweetalert2";
 
 const Sidebar = () => {
   const navigate = useNavigate();
@@ -25,6 +27,7 @@ const Sidebar = () => {
   // Paths that should keep Dashboard highlighted in the sidebar
   const dashboardSubPaths = ["/receptionist/visitor-inquiries", "/receptionist/patient-checkin"];
   const isDashboardActive = location.pathname === "/receptionist" || dashboardSubPaths.includes(location.pathname);
+  const isEmergencyActive = location.pathname === "/receptionist/emergency";
 
   const [profile, setProfile] = useState({ name: "Loading...", profilePic: null });
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -55,9 +58,13 @@ const Sidebar = () => {
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, [isDropdownOpen]);
 
+  const handleEmergencyAlert = () => {
+    navigate("/receptionist/emergency");
+  };
+
   const menuItems = [
     { icon: LayoutGrid, label: "Dashboard", path: "/receptionist" },
-    { icon: CalendarDays, label: "Appointment scheduling", path: "/receptionist/appointments", indent: true },
+    { icon: CalendarDays, label: "Appointments", path: "/receptionist/appointments", indent: true },
     { icon: CirclePlus, label: "Patient Registration", path: "/receptionist/registration", indent: true },
     { icon: User, label: "Doctor availability", path: "/receptionist/doctors-schedule", indent: true },
     { icon: CreditCard, label: "Billing", path: "/receptionist/payments/general-fee", indent: true },
@@ -68,35 +75,35 @@ const Sidebar = () => {
   ];
 
   return (
-    <aside className="h-full w-64 bg-[#061E8A] flex flex-col pt-8 pb-6 no-print overflow-hidden shadow-2xl font-['Poppins',sans-serif]">
+    <aside className="h-full w-64 bg-[#061E8A] flex flex-col pt-8 pb-6 no-print overflow-hidden shadow-2xl font-['Inter',sans-serif]">
       <nav className="flex-1">
-        <div className="px-10 mb-4">
+        <div className="px-[26px] mb-4">
           <span className="text-[12px] font-bold uppercase tracking-[1.2px] text-white/60">MAIN MENU</span>
         </div>
 
-        <ul className="space-y-0.5">
+        <ul className="space-y-1">
           {menuItems.map((item) => {
             const Icon = item.icon;
             // Special case: Dashboard should also be active on visitor-inquiries page
             const forceDashboardActive = item.path === "/receptionist" && isDashboardActive;
             return (
-              <li key={`${item.label}-${item.path}`} className={item.indent ? "pl-6" : "pl-4"}>
+              <li key={`${item.label}-${item.path}`} className="w-full pl-4">
                 <NavLink
                   to={item.path}
                   end={item.path === "/receptionist"}
                     className={({ isActive }) => {
                       const active = forceDashboardActive || isActive;
                       return active
-                        ? `flex items-center gap-3.5 px-5 py-2.5 w-full bg-white text-[#061E8A] rounded-l-[12px] cursor-pointer font-semibold`
-                        : `flex items-center gap-3.5 py-2.5 px-5 w-full text-white/80 rounded-none hover:text-white hover:bg-white/10 hover:rounded-l-[12px] hover:shadow-lg cursor-pointer`;
+                        ? `flex items-center gap-3.5 px-4 h-[44px] w-full bg-white text-[#061E8A] rounded-l-[8px] cursor-pointer font-semibold`
+                        : `flex items-center gap-3.5 px-4 h-[44px] w-[224px] text-white hover:bg-white/10 rounded-[8px] cursor-pointer font-semibold`;
                     }}
                 >
                   {({ isActive }) => {
                     const active = forceDashboardActive || isActive;
                     return (
                       <>
-                          <Icon className={active ? "text-[#061E8A]" : "text-white"} size={18} strokeWidth={2.2} />
-                          <span className={`${active ? "text-[#061E8A] font-semibold" : "text-white/95 font-normal"} text-[13px] leading-[19.5px] tracking-[-0.32px]`}>
+                        <Icon className={active ? "text-[#061E8A]" : "text-white"} size={18} strokeWidth={2.2} />
+                        <span className="text-[14px] font-semibold leading-[20px] tracking-normal">
                           {item.label}
                         </span>
                       </>
@@ -107,6 +114,20 @@ const Sidebar = () => {
             );
           })}
         </ul>
+
+        <div className="w-full pl-4 my-5">
+          <div className="border-t border-white/10" />
+        </div>
+
+        <div className="w-full pl-4">
+          <button
+            onClick={handleEmergencyAlert}
+            className="w-full h-[44px] flex items-center justify-center gap-2 rounded-l-[8px] bg-[#BA1A1A] hover:bg-[#991B1B] text-white transition-all shadow-lg font-semibold text-[15px]"
+          >
+            <Asterisk size={24} strokeWidth={3} className={isEmergencyActive ? "animate-pulse" : ""} />
+            <span>Emergency Alert</span>
+          </button>
+        </div>
       </nav>
 
       <div className="mt-auto px-4 relative" ref={dropdownRef}>

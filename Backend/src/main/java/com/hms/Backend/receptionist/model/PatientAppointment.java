@@ -25,7 +25,7 @@ public class PatientAppointment {
     private String appointmentTime;
 
     @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "patient_nic", referencedColumnName = "nic")
+    @JoinColumn(name = "patient_nic")
     private PatientRegistration patient;
 
     @ManyToOne(fetch = FetchType.EAGER)

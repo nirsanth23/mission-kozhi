@@ -5,9 +5,11 @@ import Navbar from "./component/Navbar";
 import Sidebar from "./component/Sidebar";
 
 import Dashboard from "./pages/Dashboard";
-import Registration from "./pages/Registration";
+import PatientRegistration from "./pages/PatientRegistration";
 import AppointmentScheduling from "./pages/AppointmentScheduling";  
+import AppointmentManagement from "./pages/AppointmentManagement";
 import DoctorAvailability from "./pages/DoctorAvailability"; 
+import Emergency from "./pages/Emergency";
 import Inpatient from "./pages/Inpatient"; 
 import Settings from "./pages/Settings"; 
 import Messages from "./pages/Messages";
@@ -38,9 +40,11 @@ function ReceptionistLayout() {
         <div className="flex-1 overflow-y-auto p-0">
           <Routes>
             <Route index element={<Dashboard />} />
-            <Route path="registration" element={<Registration />} />
-            <Route path="appointments" element={<AppointmentScheduling />} />
+            <Route path="registration" element={<PatientRegistration />} />
+            <Route path="appointments" element={<AppointmentManagement />} />
+            <Route path="appointments/new" element={<AppointmentScheduling />} />
             <Route path="doctors-schedule" element={<DoctorAvailability />} />
+            <Route path="emergency" element={<Emergency />} />
             <Route path="inpatient" element={<Inpatient />} />
             <Route path="settings" element={<Settings />} />
             <Route path="messages" element={<Messages />} />

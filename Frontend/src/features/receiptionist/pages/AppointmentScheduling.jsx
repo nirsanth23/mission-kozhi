@@ -5,12 +5,14 @@ import {
   Stethoscope, Heart, AlertCircle, Info, ChevronDown, Check, X,
   MapPin, Phone, Hash, DollarSign, FileText, RefreshCw, Save
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { getAuthHeaders } from "../services/receptionistService";
 import Swal from "sweetalert2";
 
 export default function AppointmentScheduling() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const state = location.state || {};
   
   // State for Flow
   const [patientSearch, setPatientSearch] = useState("");
@@ -37,6 +39,38 @@ export default function AppointmentScheduling() {
   const [selectedTime, setSelectedTime] = useState(null);
   const [notes, setNotes] = useState("");
   const [remainingSlots, setRemainingSlots] = useState(null);
+
+  // Handle pre-filled patient from navigation state
+  useEffect(() => {
+    if (state.prefillId && state.prefillName) {
+      const prefPatient = {
+        patientId: state.prefillId,
+        name: state.prefillName,
+      };
+      
+      const fetchPrefillPatient = async () => {
+        try {
+          const res = await fetch(`/api/patients/${state.prefillId}`, {
+            headers: getAuthHeaders()
+          });
+          if (res.ok) {
+            const fullPatient = await res.json();
+            setSelectedPatient(fullPatient);
+            setPatientSearch(fullPatient.name);
+          } else {
+            setSelectedPatient(prefPatient);
+            setPatientSearch(prefPatient.name);
+          }
+        } catch (err) {
+          console.error("Error fetching prefill patient", err);
+          setSelectedPatient(prefPatient);
+          setPatientSearch(prefPatient.name);
+        }
+      };
+      
+      fetchPrefillPatient();
+    }
+  }, [state.prefillId, state.prefillName]);
 
   // Data Fetching
   useEffect(() => {
@@ -260,7 +294,7 @@ export default function AppointmentScheduling() {
     <div className="min-h-screen bg-[#F8FAFC] p-8 font-['Inter',sans-serif]">
       {/* Breadcrumbs */}
       <div className="flex items-center gap-2 text-[12px] text-gray-500 mb-2 font-['Inter',sans-serif] font-medium">
-        <span className="cursor-pointer hover:text-[#061E8A]" onClick={() => navigate("/receptionist")}>Dashboard</span>
+        <span className="cursor-pointer hover:text-[#061E8A]" onClick={() => navigate("/receptionist/appointments")}>Appointments</span>
         <span className="text-gray-300 mx-1">›</span>
         <span className="text-gray-400">Appointment Scheduling</span>
       </div>
@@ -710,7 +744,7 @@ export default function AppointmentScheduling() {
       <div className="mt-12 flex justify-between items-center bg-white border border-gray-100 rounded-3xl p-6 shadow-sm">
         <div className="flex items-center gap-4">
             <button 
-              onClick={checkAvailability}
+              onClick={() => navigate("/receptionist/doctors-schedule")}
               className="flex items-center gap-2 w-[196.77px] h-[42px] justify-center rounded-[8px] border border-[#BFDBFE] bg-[#EFF6FF] text-[#061E8A] font-bold text-sm transition hover:bg-[#DBEAFE]"
             >
               <RefreshCw size={18} />
