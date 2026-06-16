@@ -21,9 +21,6 @@ public class PatientAppointmentService {
     @Autowired
     private com.hms.Backend.admin.repository.DoctorRepository doctorRepository;
 
-    @Autowired
-    private com.hms.Backend.receptionist.repository.GeneralFeeRepository generalFeeRepository;
-
     // Save or update an appointment. It also checks if the doctor has free slots.
     public PatientAppointment saveAppointment(PatientAppointment appointment) {
         boolean isUpdate = appointment.getId() != null;
@@ -43,28 +40,6 @@ public class PatientAppointmentService {
         }
         
         PatientAppointment saved = appointmentRepository.save(appointment);
-
-        // Sync GeneralFee upon edit
-        if (isUpdate && oldDate != null && appointment.getPatient() != null) {
-            String patientId = appointment.getPatient().getPatientId();
-            if (patientId != null) {
-                List<com.hms.Backend.receptionist.model.GeneralFee> feesToUpdate = generalFeeRepository.findByPatientIdAndDate(patientId, oldDate);
-                if (feesToUpdate != null && !feesToUpdate.isEmpty()) {
-                    for (com.hms.Backend.receptionist.model.GeneralFee fee : feesToUpdate) {
-                        if (appointment.getPatient() != null && appointment.getPatient().getName() != null) {
-                            fee.setPatientName(appointment.getPatient().getName());
-                        }
-                        if (appointment.getDoctor() != null) {
-                            fee.setDoctorName(appointment.getDoctor().getName());
-                            fee.setDepartment(appointment.getDoctor().getSpecialization());
-                        }
-                        fee.setDate(appointment.getAppointmentDate());
-                    }
-                    generalFeeRepository.saveAll(feesToUpdate);
-                }
-            }
-        }
-
         return saved;
     }
 
@@ -129,15 +104,6 @@ public class PatientAppointmentService {
         String time = appointment.getAppointmentTime();
         Integer deletedNo = appointment.getAppointmentNo();
 
-        // 1. Delete associated General Fee(s)
-        if (appointment.getPatient() != null && date != null && doctorName != null && deletedNo != null && time != null) {
-            String patientId = appointment.getPatient().getPatientId();
-            List<com.hms.Backend.receptionist.model.GeneralFee> fees = generalFeeRepository.findByPatientIdAndDateAndDoctorNameAndAppointmentNoAndTime(patientId, date, doctorName, deletedNo, time);
-            if (fees != null && !fees.isEmpty()) {
-                generalFeeRepository.deleteAll(fees);
-            }
-        }
-
         // 2. Delete the Appointment
         appointmentRepository.deleteById(id);
 
@@ -162,17 +128,6 @@ public class PatientAppointmentService {
                                         a.setAppointmentNo(a.getAppointmentNo() - 1);
                                         appointmentRepository.save(a);
                                     });
-                                
-                                List<com.hms.Backend.receptionist.model.GeneralFee> gfees = generalFeeRepository.findByDoctorNameAndDate(doctorName, date);
-                                if (gfees != null) {
-                                    gfees.stream()
-                                        .filter(f -> isTimeBetween(normalizeTime(f.getTime()), start, end))
-                                        .filter(f -> f.getAppointmentNo() != null && f.getAppointmentNo() > deletedNo)
-                                        .forEach(f -> {
-                                            f.setAppointmentNo(f.getAppointmentNo() - 1);
-                                            generalFeeRepository.save(f);
-                                        });
-                                }
                                 return;
                             }
                         }
@@ -180,7 +135,6 @@ public class PatientAppointmentService {
                 }
             }
             appointmentRepository.decrementAppointmentNo(doctorId, date, time, deletedNo);
-            generalFeeRepository.decrementAppointmentNo(doctorName, date, time, deletedNo);
         }
     }
 
