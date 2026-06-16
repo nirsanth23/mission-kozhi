@@ -71,6 +71,12 @@ public class BloodUnitService {
     @Transactional
     public BloodUnit updateBloodUnit(Long id, BloodUnit payload) {
         BloodUnit unit = findOrThrow(id);
+        
+        String oldDonorId = unit.getDonorId();
+        String newDonorId = payload.getDonorId();
+        java.time.LocalDate oldDate = unit.getCollectionDate();
+        java.time.LocalDate newDate = payload.getCollectionDate();
+
         unit.setUnitId(payload.getUnitId());
         unit.setBloodGroup(payload.getBloodGroup());
         unit.setComponentType(payload.getComponentType());
@@ -84,12 +90,60 @@ public class BloodUnitService {
         unit.setTestStatus(payload.getTestStatus());
         unit.setStatus(payload.getStatus());
         unit.setRemarks(payload.getRemarks());
+
+        // If donor changed
+        if (newDonorId != null && !newDonorId.trim().isEmpty() && !newDonorId.trim().equals(oldDonorId)) {
+            // Decrement old donor
+            if (oldDonorId != null && !oldDonorId.trim().isEmpty()) {
+                bloodDonorRepository.findByDonorId(oldDonorId.trim()).ifPresent(oldDonor -> {
+                    if (oldDonor.getTotalDonations() > 0) {
+                        oldDonor.setTotalDonations(oldDonor.getTotalDonations() - 1);
+                        bloodDonorRepository.save(oldDonor);
+                    }
+                });
+            }
+            // Increment new donor & update lastDonated
+            bloodDonorRepository.findByDonorId(newDonorId.trim()).ifPresent(newDonor -> {
+                newDonor.setTotalDonations(newDonor.getTotalDonations() + 1);
+                if (newDate != null) {
+                    try {
+                        java.time.format.DateTimeFormatter formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy");
+                        newDonor.setLastDonated(newDate.format(formatter));
+                    } catch (Exception e) {
+                        newDonor.setLastDonated(newDate.toString());
+                    }
+                }
+                bloodDonorRepository.save(newDonor);
+            });
+        } 
+        // If donor is the same but collection date changed
+        else if (newDonorId != null && !newDonorId.trim().isEmpty() && newDate != null && !newDate.equals(oldDate)) {
+            bloodDonorRepository.findByDonorId(newDonorId.trim()).ifPresent(donor -> {
+                try {
+                    java.time.format.DateTimeFormatter formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy");
+                    donor.setLastDonated(newDate.format(formatter));
+                } catch (Exception e) {
+                    donor.setLastDonated(newDate.toString());
+                }
+                bloodDonorRepository.save(donor);
+            });
+        }
+
         return bloodUnitRepository.save(unit);
     }
 
     @Transactional
     public void deleteBloodUnit(Long id) {
         BloodUnit unit = findOrThrow(id);
+        String donorId = unit.getDonorId();
+        if (donorId != null && !donorId.trim().isEmpty()) {
+            bloodDonorRepository.findByDonorId(donorId.trim()).ifPresent(donor -> {
+                if (donor.getTotalDonations() > 0) {
+                    donor.setTotalDonations(donor.getTotalDonations() - 1);
+                    bloodDonorRepository.save(donor);
+                }
+            });
+        }
         bloodUnitRepository.delete(unit);
     }
 
