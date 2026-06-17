@@ -26,6 +26,8 @@ import SecuritySettings from "./pages/SecuritySettings";
 import InventoryControl from "./pages/InventoryControl";
 import AddInventoryStock from "./pages/AddInventoryStock";
 import BloodBank from "./pages/BloodBank";
+import AddBloodUnit from "./pages/AddBloodUnit";
+import Assets from "./pages/Assets";
 import { MedicineProvider } from "../pharmacist/context/MedicineContext.jsx";
 
 
@@ -132,7 +134,9 @@ export default function AdminRoutes() {
       <Route path="operation-theatre" element={<PlaceholderPage title="Operation Theatre" />} />
       <Route path="insurance" element={<PlaceholderPage title="Insurance & Claims" />} />
       <Route path="blood-bank" element={<BloodBank />} />
-      <Route path="assets" element={<PlaceholderPage title="Assets Management" />} />
+      <Route path="blood-bank/add" element={<AddBloodUnit />} />
+      <Route path="blood-bank/edit/:id" element={<AddBloodUnit />} />
+      <Route path="assets" element={<Assets />} />
       <Route path="hr" element={<PlaceholderPage title="Human Resources Management" />} />
       <Route path="kitchen" element={<PlaceholderPage title="Kitchen & Dietary" />} />
       <Route path="laundry" element={<PlaceholderPage title="Linen & Laundry Service" />} />

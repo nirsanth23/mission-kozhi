@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Droplet,
   Download,
@@ -29,15 +30,23 @@ import {
   Layers,
   CalendarDays,
   PhoneCall,
+  Edit2,
+  Trash2,
 } from "lucide-react";
+import Swal from "sweetalert2";
+import { getAllBloodUnits, deleteBloodUnit, getAllDonors, registerDonor, updateDonor, deleteDonor } from "../../../services/adminService";
 
 // ─── Static Data ─────────────────────────────────────────────────────────────
 
 const BLOOD_GROUPS = [
-  { type: "A+", units: 24, trend: "up", status: "optimal", statusLabel: "Optimum Level:", statusValue: "20", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#0B2265]", typeBg: "bg-blue-50", unitColor: "text-[#0B2265]" },
-  { type: "O-", units: 3, trend: "down", status: "critical", statusLabel: "Critical Low", statusValue: null, bgColor: "bg-red-50", borderColor: "border-red-200", typeColor: "text-red-600", typeBg: "bg-red-100", unitColor: "text-red-600" },
-  { type: "B+", units: 18, trend: "flat", status: "steady", statusLabel: "Steady State", statusValue: null, bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#0B2265]", typeBg: "bg-blue-50", unitColor: "text-[#0B2265]" },
-  { type: "AB+", units: 9, trend: "down", status: "reorder", statusLabel: "Reorder", statusValue: "Suggested", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#0B2265]", typeBg: "bg-slate-100", unitColor: "text-[#0B2265]" },
+  { type: "A+", units: 24, trend: "up", status: "optimal", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#0B2265]", typeBg: "bg-blue-50", unitColor: "text-[#0B2265]" },
+  { type: "A-", units: 12, trend: "flat", status: "steady", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-slate-600", typeBg: "bg-slate-100", unitColor: "text-slate-600" },
+  { type: "B+", units: 18, trend: "flat", status: "steady", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#0B2265]", typeBg: "bg-blue-50", unitColor: "text-[#0B2265]" },
+  { type: "B-", units: 6, trend: "up", status: "optimal", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-slate-600", typeBg: "bg-slate-100", unitColor: "text-slate-600" },
+  { type: "O+", units: 28, trend: "up", status: "optimal", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#0B2265]", typeBg: "bg-blue-50", unitColor: "text-[#0B2265]" },
+  { type: "O-", units: 3, trend: "down", status: "critical", bgColor: "bg-red-50", borderColor: "border-red-200", typeColor: "text-red-600", typeBg: "bg-red-100", unitColor: "text-red-600" },
+  { type: "AB+", units: 9, trend: "down", status: "reorder", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#0B2265]", typeBg: "bg-slate-100", unitColor: "text-[#0B2265]" },
+  { type: "AB-", units: 4, trend: "flat", status: "steady", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-slate-600", typeBg: "bg-slate-100", unitColor: "text-slate-600" },
 ];
 
 const WEEKLY_DATA = [
@@ -64,32 +73,6 @@ const DISTRIBUTION_HISTORY = [
 
 const FILTER_TYPES = ["All Types", "Issued", "Pending", "Returned"];
 
-// ─── Donor Data ──────────────────────────────────────────────────────────────
-
-const DONORS = [
-  { id: "DNR-1041", name: "Amara Perera", bloodGroup: "O+", age: 29, phone: "071-234-5678", lastDonated: "Oct 10, 2023", totalDonations: 6, status: "Eligible", statusColor: "text-emerald-700 bg-emerald-50 border-emerald-200" },
-  { id: "DNR-1038", name: "Kasun Fernando", bloodGroup: "A-", age: 34, phone: "077-890-1234", lastDonated: "Sep 28, 2023", totalDonations: 3, status: "Deferred", statusColor: "text-amber-700 bg-amber-50 border-amber-200" },
-  { id: "DNR-1035", name: "Nisha Jayasinghe", bloodGroup: "B+", age: 27, phone: "076-567-8901", lastDonated: "Aug 15, 2023", totalDonations: 9, status: "Eligible", statusColor: "text-emerald-700 bg-emerald-50 border-emerald-200" },
-  { id: "DNR-1030", name: "Rohan De Silva", bloodGroup: "AB+", age: 41, phone: "070-123-4567", lastDonated: "Jul 02, 2023", totalDonations: 2, status: "Ineligible", statusColor: "text-red-700 bg-red-50 border-red-200" },
-];
-
-// ─── Blood Unit Testing Data ──────────────────────────────────────────────────
-
-const TESTING_UNITS = [
-  { unitId: "UNT-5521", bloodGroup: "O+", donor: "DNR-1041", collectedOn: "Oct 24, 2023", tests: { hiv: "Clear", hepB: "Clear", hepC: "Clear", syphilis: "Clear", malaria: "Pending" }, overallStatus: "Pending", statusColor: "text-amber-700 bg-amber-50 border-amber-200" },
-  { unitId: "UNT-5518", bloodGroup: "A-", donor: "DNR-1038", collectedOn: "Oct 23, 2023", tests: { hiv: "Clear", hepB: "Clear", hepC: "Clear", syphilis: "Clear", malaria: "Clear" }, overallStatus: "Approved", statusColor: "text-emerald-700 bg-emerald-50 border-emerald-200" },
-  { unitId: "UNT-5510", bloodGroup: "B+", donor: "DNR-1035", collectedOn: "Oct 22, 2023", tests: { hiv: "Clear", hepB: "Flagged", hepC: "Clear", syphilis: "Clear", malaria: "Clear" }, overallStatus: "Rejected", statusColor: "text-red-700 bg-red-50 border-red-200" },
-];
-
-// ─── Blood Components Data ────────────────────────────────────────────────────
-
-const COMPONENTS = [
-  { name: "Whole Blood", icon: Droplet, units: 42, threshold: 30, color: "text-red-500", bg: "bg-red-50", bar: "bg-red-400" },
-  { name: "Packed RBC", icon: Layers, units: 61, threshold: 40, color: "text-rose-500", bg: "bg-rose-50", bar: "bg-rose-400" },
-  { name: "Platelets", icon: Beaker, units: 18, threshold: 20, color: "text-amber-500", bg: "bg-amber-50", bar: "bg-amber-400" },
-  { name: "Fresh Plasma", icon: FlaskConical, units: 35, threshold: 25, color: "text-blue-500", bg: "bg-blue-50", bar: "bg-blue-400" },
-  { name: "Cryoprecipitate", icon: HeartPulse, units: 12, threshold: 15, color: "text-purple-500", bg: "bg-purple-50", bar: "bg-purple-400" },
-];
 
 // ─── Transfusion History Data ─────────────────────────────────────────────────
 
@@ -131,8 +114,8 @@ const BLOOD_GROUP_STATS = [
 
 const TABS = [
   { id: "dashboard", label: "Dashboard", icon: Droplet },
+  { id: "samples", label: "Blood Samples", icon: Beaker },
   { id: "donors", label: "Donor Management", icon: Users },
-  { id: "testing", label: "Unit Testing", icon: FlaskConical },
   { id: "components", label: "Blood Components", icon: Layers },
   { id: "transfusion", label: "Transfusion History", icon: HeartPulse },
   { id: "reports", label: "Reports", icon: BarChart3 },
@@ -154,9 +137,9 @@ function SectionCard({ children, className = "" }) {
   );
 }
 
-function SectionTitle({ icon: Icon, label, iconClass = "text-[#1D4ED8]" }) {
+function SectionTitle({ icon: Icon, label, iconClass = "text-[#1D4ED8]", className = "mb-4" }) {
   return (
-    <div className="flex items-center gap-2 mb-4">
+    <div className={`flex items-center gap-2 ${className}`}>
       <Icon size={17} className={iconClass} />
       <h2 className="text-[15px] font-extrabold text-slate-800">{label}</h2>
     </div>
@@ -165,19 +148,14 @@ function SectionTitle({ icon: Icon, label, iconClass = "text-[#1D4ED8]" }) {
 
 function BloodGroupCard({ group }) {
   return (
-    <div className={`relative rounded-xl border p-4 flex flex-col gap-1 min-w-[140px] flex-1 shadow-sm transition-all hover:shadow-md ${group.bgColor} ${group.borderColor}`}>
-      <div className="flex items-center justify-between mb-1">
-        <span className={`text-[11px] font-black px-2 py-0.5 rounded-md ${group.typeBg} ${group.typeColor}`}>{group.type}</span>
-        <TrendIcon trend={group.trend} />
+    <div className={`relative rounded-xl border p-2.5 flex flex-col gap-0.5 min-w-[90px] flex-1 shadow-sm transition-all hover:shadow-md ${group.bgColor} ${group.borderColor}`}>
+      <div className="flex items-center justify-between mb-0.5">
+        <span className={`text-[10px] font-black px-1.5 py-0.5 rounded-md ${group.typeBg} ${group.typeColor}`}>{group.type}</span>
       </div>
-      {group.status === "critical" && <AlertCircle size={13} className="absolute top-3 right-10 text-red-400" />}
-      <div className={`text-3xl font-black leading-none mt-1 ${group.unitColor}`}>{String(group.units).padStart(2, "0")}</div>
-      <div className={`text-[10px] font-bold uppercase tracking-wide ${group.unitColor} opacity-70`}>Units</div>
-      <div className="mt-2 text-[10px] font-semibold text-slate-500 leading-snug">
-        {group.statusLabel}
-        {group.statusValue && <span className="ml-1 font-bold text-slate-700">{group.statusValue}</span>}
+      <div className="flex items-baseline gap-1 mt-0.5">
+        <span className={`text-xl font-black leading-none ${group.unitColor}`}>{String(group.units).padStart(2, "0")}</span>
+        <span className={`text-[8px] font-bold uppercase tracking-wide ${group.unitColor} opacity-70`}>Units</span>
       </div>
-      {group.status === "critical" && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-400 rounded-b-xl" />}
     </div>
   );
 }
@@ -208,10 +186,111 @@ function WeeklyChart({ data }) {
 
 // ─── Tab: Dashboard (original) ───────────────────────────────────────────────
 
-function DashboardTab() {
+function DashboardTab({ samples = [], loading }) {
   const [filterType, setFilterType] = useState("All Types");
   const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [page, setPage] = useState(1);
+
+  const dynamicBloodGroups = useMemo(() => {
+    const getUnits = (group) => samples.filter(s => s.bloodGroup === group && s.status !== "Discarded").length;
+    return [
+      { type: "A+", units: getUnits("A+"), trend: "up", status: "optimal", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#0B2265]", typeBg: "bg-blue-50", unitColor: "text-[#0B2265]" },
+      { type: "A-", units: getUnits("A-"), trend: "flat", status: "steady", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-slate-600", typeBg: "bg-slate-100", unitColor: "text-slate-600" },
+      { type: "B+", units: getUnits("B+"), trend: "flat", status: "steady", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#0B2265]", typeBg: "bg-blue-50", unitColor: "text-[#0B2265]" },
+      { type: "B-", units: getUnits("B-"), trend: "up", status: "optimal", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-slate-600", typeBg: "bg-slate-100", unitColor: "text-slate-600" },
+      { type: "O+", units: getUnits("O+"), trend: "up", status: "optimal", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#0B2265]", typeBg: "bg-blue-50", unitColor: "text-[#0B2265]" },
+      { type: "O-", units: getUnits("O-"), trend: "flat", status: "steady", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-slate-600", typeBg: "bg-slate-100", unitColor: "text-slate-600" },
+      { type: "AB+", units: getUnits("AB+"), trend: "down", status: "reorder", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#0B2265]", typeBg: "bg-slate-100", unitColor: "text-[#0B2265]" },
+      { type: "AB-", units: getUnits("AB-"), trend: "flat", status: "steady", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-slate-600", typeBg: "bg-slate-100", unitColor: "text-slate-600" },
+    ];
+  }, [samples]);
+
+  const dynamicExpiryAlerts = useMemo(() => {
+    return samples
+      .filter(s => s.status !== "Discarded")
+      .map(s => {
+        const today = new Date();
+        const expDate = new Date(s.expirationDate);
+        const diffTime = expDate - today;
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+        let urgency = "low";
+        let actionColor = "text-[#0B2265] bg-blue-50 border-blue-200";
+        let typeColor = "text-[#0B2265]";
+        let typeBg = "bg-blue-100";
+        let action = "FLAG";
+
+        if (diffDays <= 7) {
+          urgency = "high";
+          actionColor = "text-red-600 bg-red-50 border-red-200";
+          typeColor = "text-red-500";
+          typeBg = "bg-red-100";
+          action = "RE-TEST";
+        } else if (diffDays <= 14) {
+          urgency = "medium";
+          actionColor = "text-amber-700 bg-amber-50 border-amber-200";
+          typeColor = "text-amber-600";
+          typeBg = "bg-amber-100";
+          action = "FLAG";
+        }
+
+        return {
+          id: s.unitId,
+          type: s.bloodGroup,
+          action,
+          actionColor,
+          typeColor,
+          typeBg,
+          expiresIn: diffDays < 0 ? "Expired" : `Expires in ${diffDays} days`,
+          urgency,
+          diffDays
+        };
+      })
+      .filter(alert => alert.diffDays <= 30)
+      .sort((a, b) => a.diffDays - b.diffDays)
+      .slice(0, 3);
+  }, [samples]);
+
+  const weeklyChartData = useMemo(() => {
+    const days = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+    const result = [];
+    const now = new Date();
+
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
+      const dayName = days[d.getDay()];
+
+      const dailySamples = samples.filter(s => {
+        if (!s.collectionDate) return false;
+        const dateParts = s.collectionDate.split('-');
+        if (dateParts.length !== 3) return false;
+        const dateYear = parseInt(dateParts[0], 10);
+        const dateMonth = parseInt(dateParts[1], 10) - 1;
+        const dateDay = parseInt(dateParts[2], 10);
+
+        return d.getDate() === dateDay &&
+          d.getMonth() === dateMonth &&
+          d.getFullYear() === dateYear;
+      });
+
+      const donated = dailySamples.length;
+      const wasted = dailySamples.filter(s => s.status === "Discarded").length;
+      const inStock = dailySamples.filter(s => s.status === "Available" || s.status === "Quarantined").length;
+      const issued = Math.max(0, donated - wasted - inStock);
+
+      result.push({
+        day: dayName,
+        donated,
+        issued
+      });
+    }
+
+    const totalActivity = result.reduce((acc, curr) => acc + curr.donated + curr.issued, 0);
+    if (totalActivity === 0) {
+      return WEEKLY_DATA;
+    }
+    return result;
+  }, [samples]);
 
   const filteredHistory = useMemo(() => {
     if (filterType === "All Types") return DISTRIBUTION_HISTORY;
@@ -235,15 +314,15 @@ function DashboardTab() {
               <button className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-50 transition-all cursor-pointer"><History size={12} />History</button>
             </div>
           </div>
-          <div className="flex gap-3 overflow-x-auto pb-1">
-            {BLOOD_GROUPS.map((g) => <BloodGroupCard key={g.type} group={g} />)}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pb-1">
+            {dynamicBloodGroups.map((g) => <BloodGroupCard key={g.type} group={g} />)}
           </div>
           <div className="mt-5 pt-4 border-t border-slate-100">
             <div className="flex items-center justify-between">
               <p className="text-xs font-bold text-slate-700">Weekly Transaction Volume</p>
               <span className="text-[10px] font-semibold text-slate-400">Donated vs Issued</span>
             </div>
-            <WeeklyChart data={WEEKLY_DATA} />
+            <WeeklyChart data={weeklyChartData} />
           </div>
         </SectionCard>
 
@@ -254,23 +333,29 @@ function DashboardTab() {
             <h2 className="text-[15px] font-extrabold text-slate-800">Critical Expiry Alerts</h2>
           </div>
           <div className="space-y-3 flex-1">
-            {EXPIRY_ALERTS.map((alert) => (
-              <div key={alert.id} className="flex items-center justify-between p-3 bg-slate-50/60 rounded-xl border border-slate-100 hover:border-slate-200 transition-all">
-                <div className="flex items-center gap-3">
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${alert.typeBg}`}>
-                    <Droplet size={15} className={alert.typeColor} />
-                  </div>
-                  <div>
-                    <p className="text-[11px] font-extrabold text-slate-800">Unit #{alert.id}</p>
-                    <div className="flex items-center gap-1 mt-0.5">
-                      <Clock size={9} className="text-slate-400" />
-                      <span className="text-[10px] text-slate-500 font-medium">{alert.expiresIn}</span>
+            {loading ? (
+              <p className="text-xs text-slate-400 font-semibold py-8 text-center">Loading alerts...</p>
+            ) : dynamicExpiryAlerts.length === 0 ? (
+              <p className="text-xs text-slate-400 font-semibold py-8 text-center">No current expiry alerts.</p>
+            ) : (
+              dynamicExpiryAlerts.map((alert) => (
+                <div key={alert.id} className="flex items-center justify-between p-3 bg-slate-50/60 rounded-xl border border-slate-100 hover:border-slate-200 transition-all">
+                  <div className="flex items-center gap-3">
+                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${alert.typeBg}`}>
+                      <Droplet size={15} className={alert.typeColor} />
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-extrabold text-slate-800">Unit #{alert.id}</p>
+                      <div className="flex items-center gap-1 mt-0.5">
+                        <Clock size={9} className="text-slate-400" />
+                        <span className="text-[10px] text-slate-500 font-medium">{alert.expiresIn}</span>
+                      </div>
                     </div>
                   </div>
+                  <button className={`text-[10px] font-black px-2.5 py-1 rounded-lg border transition-all cursor-pointer hover:opacity-80 ${alert.actionColor}`}>{alert.action}</button>
                 </div>
-                <button className={`text-[10px] font-black px-2.5 py-1 rounded-lg border transition-all cursor-pointer hover:opacity-80 ${alert.actionColor}`}>{alert.action}</button>
-              </div>
-            ))}
+              ))
+            )}
           </div>
           <button className="mt-4 w-full py-3 bg-[#0B2265] hover:bg-[#081a4d] text-white text-[11px] font-extrabold rounded-xl transition-all shadow-md shadow-[#0B2265]/15 hover:scale-[1.01] active:scale-[0.99] cursor-pointer">
             View All Expiry Lists
@@ -353,40 +438,369 @@ function DashboardTab() {
   );
 }
 
-// ─── Tab: Donor Management ───────────────────────────────────────────────────
+// ─── Tab: Blood Samples ───────────────────────────────────────────────────────
 
-function DonorManagementTab() {
+function BloodSamplesTab({ samples = [], loading, fetchSamples }) {
+  const navigate = useNavigate();
   const [search, setSearch] = useState("");
-  const [showModal, setShowModal] = useState(false);
+  const [bloodGroupFilter, setBloodGroupFilter] = useState("All");
+  const filtered = samples.filter((s) => {
+    const matchesSearch =
+      (s.unitId && s.unitId.toLowerCase().includes(search.toLowerCase())) ||
+      (s.donorName && s.donorName.toLowerCase().includes(search.toLowerCase())) ||
+      (s.bloodGroup && s.bloodGroup.toLowerCase().includes(search.toLowerCase()));
 
-  const filtered = DONORS.filter(
-    (d) =>
-      d.name.toLowerCase().includes(search.toLowerCase()) ||
-      d.id.toLowerCase().includes(search.toLowerCase()) ||
-      d.bloodGroup.toLowerCase().includes(search.toLowerCase())
-  );
+    const matchesGroup = bloodGroupFilter === "All" || s.bloodGroup === bloodGroupFilter;
+
+    return matchesSearch && matchesGroup;
+  });
+
+  const stats = useMemo(() => {
+    const total = samples.length;
+    const available = samples.filter(s => s.status !== "Discarded").length;
+    const quarantined = samples.filter(s => s.status === "Quarantined").length;
+    const discarded = samples.filter(s => s.status === "Discarded").length;
+    return { total, available, quarantined, discarded };
+  }, [samples]);
+
+  const getStatusColor = (status) => {
+    if (status === "Available") return "text-emerald-700 bg-emerald-50 border-emerald-200";
+    if (status === "Quarantined") return "text-amber-700 bg-amber-50 border-amber-200";
+    return "text-red-700 bg-red-50 border-red-200"; // Discarded
+  };
+
+  const handleDelete = (id, unitId) => {
+    Swal.fire({
+      title: "Delete Blood Unit?",
+      text: `Are you sure you want to permanently delete unit ${unitId}?`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#EF4444",
+      cancelButtonColor: "#0B2265",
+      confirmButtonText: "Yes, Delete",
+      cancelButtonText: "Cancel"
+    }).then(async (result) => {
+      if (result.isConfirmed) {
+        try {
+          await deleteBloodUnit(id);
+          Swal.fire({
+            toast: true,
+            position: "top-end",
+            icon: "success",
+            title: `Unit ${unitId} deleted successfully.`,
+            showConfirmButton: false,
+            timer: 2000
+          });
+          if (fetchSamples) fetchSamples();
+        } catch (err) {
+          console.error(err);
+          Swal.fire("Error", "Failed to delete blood unit.", "error");
+        }
+      }
+    });
+  };
 
   return (
     <div className="space-y-5">
-      {/* Stats Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { label: "Total Donors", value: "1,284", sub: "+12 this month", color: "text-[#0B2265]", bg: "bg-blue-50", icon: Users },
-          { label: "Eligible Donors", value: "1,031", sub: "80.3% of total", color: "text-emerald-700", bg: "bg-emerald-50", icon: ShieldCheck },
-          { label: "Deferred Donors", value: "183", sub: "Temporary hold", color: "text-amber-700", bg: "bg-amber-50", icon: Clock },
-          { label: "Donations This Month", value: "94", sub: "Oct 2023", color: "text-[#0B2265]", bg: "bg-slate-50", icon: Droplet },
-        ].map((s) => (
-          <SectionCard key={s.label} className="!p-4">
-            <div className={`w-9 h-9 rounded-xl ${s.bg} flex items-center justify-center mb-3`}>
-              <s.icon size={16} className={s.color} />
-            </div>
-            <div className={`text-2xl font-black ${s.color}`}>{s.value}</div>
-            <div className="text-[11px] font-bold text-slate-500 mt-0.5">{s.label}</div>
-            <div className="text-[10px] text-slate-400 mt-0.5">{s.sub}</div>
-          </SectionCard>
-        ))}
-      </div>
+      {/* Samples Table and Controls */}
+      <div className="bg-white border border-dashed border-[#1D4ED8]/30 rounded-2xl shadow-sm overflow-hidden">
+        <div className="flex flex-col sm:flex-row items-center justify-between px-6 py-4 border-b border-slate-100 gap-3">
+          <SectionTitle icon={Beaker} label="Blood Samples Inventory" className="mb-0" />
 
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            {/* Blood Group Filter Dropdown */}
+            <div className="relative">
+              <select
+                value={bloodGroupFilter}
+                onChange={(e) => setBloodGroupFilter(e.target.value)}
+                className="border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] bg-white cursor-pointer h-[32px] md:h-auto"
+              >
+                <option value="All">All Groups</option>
+                {["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"].map((g) => (
+                  <option key={g} value={g}>{g}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Search Input */}
+            <div className="relative flex-grow sm:flex-grow-0">
+              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search sample, donor, type..."
+                className="pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] w-full sm:w-44 transition-all"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-[#0B2265] text-white text-[10px] font-extrabold uppercase tracking-wider">
+                <th className="py-3.5 px-6">Sample ID</th>
+                <th className="py-3.5 px-6">Donor Name</th>
+                <th className="py-3.5 px-6">Blood Group</th>
+                <th className="py-3.5 px-6">Component Type</th>
+                <th className="py-3.5 px-6">Unit</th>
+                <th className="py-3.5 px-6">Volume</th>
+                <th className="py-3.5 px-6">Storage Location</th>
+                <th className="py-3.5 px-6">Expiry Date</th>
+                <th className="py-3.5 px-6 text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
+              {loading ? (
+                <tr>
+                  <td colSpan="9" className="py-14 text-center text-slate-400 font-semibold">
+                    <div className="flex items-center justify-center gap-2">
+                      <div className="w-4 h-4 rounded-full border-2 border-[#0B2265] border-t-transparent animate-spin" />
+                      <span>Loading blood samples from database...</span>
+                    </div>
+                  </td>
+                </tr>
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan="9" className="py-14 text-center text-slate-400 font-semibold">
+                    No blood samples found.
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((row) => {
+                  const isExpired = row.expirationDate ? new Date(row.expirationDate) < new Date() : false;
+                  
+                  let deducedCount = 1;
+                  if (row.quantity % 450 === 0) {
+                    deducedCount = row.quantity / 450;
+                  } else if (row.quantity % 350 === 0) {
+                    deducedCount = row.quantity / 350;
+                  } else {
+                    deducedCount = Math.round(row.quantity / 450) || 1;
+                  }
+
+                  return (
+                    <tr key={row.id} className="hover:bg-slate-50/60 transition-colors bg-white">
+                      <td className="py-4 px-6 font-bold text-slate-800">{row.unitId}</td>
+                      <td className="py-4 px-6 font-bold text-slate-900">{row.donorName}</td>
+                      <td className="py-4 px-6">
+                        <span className="text-[11px] font-extrabold px-2.5 py-1 rounded-lg border bg-red-50 text-red-700 border-red-200">
+                          {row.bloodGroup}
+                        </span>
+                      </td>
+                      <td className="py-4 px-6 font-semibold text-slate-600">{row.componentType}</td>
+                      <td className="py-4 px-6 font-semibold text-slate-600">{deducedCount}</td>
+                      <td className="py-4 px-6 font-semibold text-slate-600">{row.quantity}ml</td>
+                      <td className="py-4 px-6 font-semibold text-slate-500">{row.storageLocation}</td>
+                      <td className={`py-4 px-6 font-bold ${isExpired ? "text-red-600" : "text-slate-700"}`}>{row.expirationDate}</td>
+                      <td className="py-4 px-6 text-center">
+                        <div className="flex items-center justify-center gap-2">
+                          <button
+                            onClick={() => navigate(`/admin/blood-bank/edit/${row.id}`)}
+                            className="p-1 rounded-md text-blue-600 hover:bg-blue-50 transition-all cursor-pointer"
+                            title="Edit Unit"
+                          >
+                            <Edit2 size={13} />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(row.id, row.unitId)}
+                            className="p-1 rounded-md text-red-600 hover:bg-red-50 transition-all cursor-pointer"
+                            title="Delete Unit"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Tab: Donor Management ───────────────────────────────────────────────────
+
+function DonorManagementTab() {
+  const [donors, setDonors] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [showModal, setShowModal] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [isSaving, setIsSaving] = useState(false);
+  const [editingDonorId, setEditingDonorId] = useState(null);
+
+  const [form, setForm] = useState({
+    name: "",
+    nationalId: "",
+    dateOfBirth: "",
+    phone: "",
+    bloodGroup: "A+",
+    donorType: "Voluntary",
+    status: "Eligible",
+    totalDonations: 0,
+    lastDonated: ""
+  });
+
+  const fetchDonors = async () => {
+    try {
+      setLoading(true);
+      const data = await getAllDonors();
+      setDonors(data);
+    } catch (err) {
+      console.error("Failed to load donors:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchDonors();
+  }, []);
+
+  const filtered = donors.filter(
+    (d) =>
+      (d.name && d.name.toLowerCase().includes(search.toLowerCase())) ||
+      (d.donorId && d.donorId.toLowerCase().includes(search.toLowerCase())) ||
+      (d.bloodGroup && d.bloodGroup.toLowerCase().includes(search.toLowerCase()))
+  );
+
+  const handleInputChange = (key) => (e) => {
+    setErrors((prev) => ({ ...prev, [key]: null }));
+    setForm((prev) => ({ ...prev, [key]: e.target.value }));
+  };
+
+  const validate = () => {
+    const newErrors = {};
+    if (!form.name.trim()) newErrors.name = "Full Name is required.";
+    if (!form.nationalId.trim()) newErrors.nationalId = "National ID is required.";
+    if (!form.dateOfBirth) newErrors.dateOfBirth = "Date of Birth is required.";
+    if (!form.phone.trim()) newErrors.phone = "Contact number is required.";
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!validate()) return;
+    setIsSaving(true);
+    try {
+      const payload = {
+        ...form,
+        lastDonated: form.lastDonated || "Never"
+      };
+      if (editingDonorId) {
+        await updateDonor(editingDonorId, payload);
+      } else {
+        await registerDonor(payload);
+      }
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "success",
+        title: editingDonorId ? "Donor updated successfully" : "Donor registered successfully",
+        showConfirmButton: false,
+        timer: 2000
+      });
+      handleCloseModal();
+      fetchDonors();
+    } catch (err) {
+      console.error(err);
+      Swal.fire("Error", editingDonorId ? "Failed to update donor." : "Failed to register donor.", "error");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleEdit = (donor) => {
+    setForm({
+      name: donor.name || "",
+      nationalId: donor.nationalId || "",
+      dateOfBirth: donor.dateOfBirth || "",
+      phone: donor.phone || "",
+      bloodGroup: donor.bloodGroup || "A+",
+      donorType: donor.donorType || "Voluntary",
+      status: donor.status || "Eligible",
+      totalDonations: donor.totalDonations || 0,
+      lastDonated: donor.lastDonated === "Never" ? "" : (donor.lastDonated || "")
+    });
+    setEditingDonorId(donor.id);
+    setShowModal(true);
+  };
+
+  const handleDelete = (id, name) => {
+    Swal.fire({
+      title: "Delete Blood Donor?",
+      text: `Are you sure you want to permanently delete donor ${name}?`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#EF4444",
+      cancelButtonColor: "#0B2265",
+      confirmButtonText: "Yes, Delete",
+      cancelButtonText: "Cancel"
+    }).then(async (result) => {
+      if (result.isConfirmed) {
+        try {
+          await deleteDonor(id);
+          Swal.fire({
+            toast: true,
+            position: "top-end",
+            icon: "success",
+            title: `Donor ${name} deleted successfully.`,
+            showConfirmButton: false,
+            timer: 2000
+          });
+          fetchDonors();
+        } catch (err) {
+          console.error(err);
+          Swal.fire("Error", "Failed to delete donor.", "error");
+        }
+      }
+    });
+  };
+
+  const handleCloseModal = () => {
+    setForm({
+      name: "",
+      nationalId: "",
+      dateOfBirth: "",
+      phone: "",
+      bloodGroup: "A+",
+      donorType: "Voluntary",
+      status: "Eligible",
+      totalDonations: 0,
+      lastDonated: ""
+    });
+    setEditingDonorId(null);
+    setErrors({});
+    setShowModal(false);
+  };
+
+  // Helper to compute age from Date of Birth
+  const calculateAge = (dobString) => {
+    if (!dobString) return "N/A";
+    const today = new Date();
+    const birthDate = new Date(dobString);
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const monthDiff = today.getMonth() - birthDate.getMonth();
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+      age--;
+    }
+    return isNaN(age) ? "N/A" : age;
+  };
+
+  const getStatusColor = (status) => {
+    if (status === "Eligible") return "text-emerald-700 bg-emerald-50 border-emerald-200";
+    if (status === "Deferred") return "text-amber-700 bg-amber-50 border-amber-200";
+    return "text-red-700 bg-red-50 border-red-200"; // Ineligible
+  };
+
+  return (
+    <div className="space-y-5">
       {/* Donor Table */}
       <div className="bg-white border border-dashed border-[#1D4ED8]/30 rounded-2xl shadow-sm overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
@@ -413,115 +827,183 @@ function DonorManagementTab() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-[#0B2265] text-white text-[10px] font-extrabold uppercase tracking-wider">
-                {["Donor ID", "Name", "Blood Group", "Age", "Contact", "Last Donated", "Total Donations", "Status", "Action"].map((h) => (
-                  <th key={h} className="py-3.5 px-5">{h}</th>
+                {["Donor ID", "Name", "Blood Group", "Age", "Contact", "Last Donated", "Total Donations", "Action"].map((h) => (
+                  <th key={h} className="py-3.5 px-5 text-center first:text-left">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
-              {filtered.map((d) => (
-                <tr key={d.id} className="hover:bg-slate-50/60 transition-colors">
-                  <td className="py-3.5 px-5 font-bold text-slate-800">{d.id}</td>
-                  <td className="py-3.5 px-5">
-                    <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-full bg-[#0B2265]/10 flex items-center justify-center">
-                        <UserRound size={13} className="text-[#0B2265]" />
-                      </div>
-                      <span className="font-bold text-slate-900">{d.name}</span>
+              {loading ? (
+                <tr>
+                  <td colSpan="8" className="py-10 text-center text-slate-400 font-semibold">
+                    <div className="flex items-center justify-center gap-2">
+                      <div className="w-4 h-4 rounded-full border-2 border-[#0B2265] border-t-transparent animate-spin" />
+                      <span>Loading donors list...</span>
                     </div>
-                  </td>
-                  <td className="py-3.5 px-5">
-                    <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200">{d.bloodGroup}</span>
-                  </td>
-                  <td className="py-3.5 px-5 font-semibold text-slate-600">{d.age} yrs</td>
-                  <td className="py-3.5 px-5">
-                    <div className="flex items-center gap-1 text-slate-500 font-semibold">
-                      <PhoneCall size={10} className="text-slate-400" />{d.phone}
-                    </div>
-                  </td>
-                  <td className="py-3.5 px-5 font-semibold text-slate-600">
-                    <div className="flex items-center gap-1">
-                      <CalendarDays size={10} className="text-slate-400" />{d.lastDonated}
-                    </div>
-                  </td>
-                  <td className="py-3.5 px-5">
-                    <div className="flex items-center gap-1.5">
-                      <div className="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                        <div className="h-full bg-[#0B2265] rounded-full" style={{ width: `${Math.min(d.totalDonations * 10, 100)}%` }} />
-                      </div>
-                      <span className="font-bold text-slate-700">{d.totalDonations}</span>
-                    </div>
-                  </td>
-                  <td className="py-3.5 px-5">
-                    <span className={`text-[10px] font-extrabold px-2.5 py-1 rounded-lg border ${d.statusColor}`}>{d.status}</span>
-                  </td>
-                  <td className="py-3.5 px-5">
-                    <button className="flex items-center gap-1 text-[10px] font-bold text-[#0B2265] hover:underline cursor-pointer">
-                      <Eye size={11} /> View
-                    </button>
                   </td>
                 </tr>
-              ))}
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan="8" className="py-10 text-center text-slate-400 font-semibold">No blood donors registered.</td>
+                </tr>
+              ) : (
+                filtered.map((d) => (
+                  <tr key={d.id} className="hover:bg-slate-50/60 transition-colors">
+                    <td className="py-3.5 px-5 font-bold text-slate-800">{d.donorId}</td>
+                    <td className="py-3.5 px-5">
+                      <div className="flex items-center gap-2">
+                        <div className="w-7 h-7 rounded-full bg-[#0B2265]/10 flex items-center justify-center">
+                          <UserRound size={13} className="text-[#0B2265]" />
+                        </div>
+                        <span className="font-bold text-slate-900">{d.name}</span>
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-5 text-center">
+                      <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200">{d.bloodGroup}</span>
+                    </td>
+                    <td className="py-3.5 px-5 text-center font-semibold text-slate-600">{calculateAge(d.dateOfBirth)} yrs</td>
+                    <td className="py-3.5 px-5 text-center">
+                      <div className="flex items-center justify-center gap-1 text-slate-500 font-semibold">
+                        <PhoneCall size={10} className="text-slate-400" />{d.phone}
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-5 text-center font-semibold text-slate-600">
+                      <div className="flex items-center justify-center gap-1">
+                        <CalendarDays size={10} className="text-slate-400" />{d.lastDonated}
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-5">
+                      <div className="flex items-center gap-1.5 justify-center">
+                        <div className="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                          <div className="h-full bg-[#0B2265] rounded-full" style={{ width: `${Math.min((d.totalDonations || 0) * 10, 100)}%` }} />
+                        </div>
+                        <span className="font-bold text-slate-700">{d.totalDonations}</span>
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-5 text-center">
+                      <div className="flex items-center justify-center gap-2">
+                        <button
+                          onClick={() => handleEdit(d)}
+                          className="p-1 rounded-md text-blue-600 hover:bg-blue-50 transition-all cursor-pointer"
+                          title="Edit Donor"
+                        >
+                          <Edit2 size={13} />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(d.id, d.name)}
+                          className="p-1 rounded-md text-red-600 hover:bg-red-50 transition-all cursor-pointer"
+                          title="Delete Donor"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
         <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-between">
-          <p className="text-[11px] text-slate-400 font-bold">Showing {filtered.length} of {DONORS.length} donors</p>
+          <p className="text-[11px] text-slate-400 font-bold">Showing {filtered.length} of {donors.length} donors</p>
           <div className="flex items-center gap-1.5">
             <button className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:bg-slate-50 cursor-pointer"><ChevronLeft size={13} /></button>
             <button className="w-7 h-7 flex items-center justify-center rounded-lg bg-[#0B2265] text-white text-xs font-bold">1</button>
-            <button className="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50 cursor-pointer">2</button>
             <button className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 cursor-pointer"><ChevronRight size={13} /></button>
           </div>
         </div>
       </div>
 
-      {/* Register Donor Modal */}
+      {/* Register/Edit Donor Modal */}
       {showModal && (
         <div className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg border border-slate-100">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <Users size={16} className="text-[#0B2265]" />
-                <h3 className="text-[14px] font-extrabold text-slate-800">Register New Donor</h3>
+                <h3 className="text-[14px] font-extrabold text-slate-800">{editingDonorId ? "Edit Donor Details" : "Register New Donor"}</h3>
               </div>
-              <button onClick={() => setShowModal(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer"><XCircle size={18} /></button>
+              <button onClick={handleCloseModal} className="text-slate-400 hover:text-slate-600 cursor-pointer"><XCircle size={18} /></button>
             </div>
-            <div className="p-6 space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                {[
-                  { label: "Full Name", placeholder: "e.g. Amara Perera" },
-                  { label: "National ID", placeholder: "e.g. 199012345678" },
-                  { label: "Date of Birth", placeholder: "DD/MM/YYYY" },
-                  { label: "Contact", placeholder: "07X-XXX-XXXX" },
-                ].map((f) => (
-                  <div key={f.label}>
-                    <label className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wide block mb-1">{f.label}</label>
-                    <input placeholder={f.placeholder} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] transition-all" />
+
+            <form onSubmit={handleSubmit}>
+              <div className="p-6 space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wide block mb-1">Full Name</label>
+                    <input
+                      value={form.name}
+                      onChange={handleInputChange("name")}
+                      placeholder="e.g. Amara Perera"
+                      className={`w-full border ${errors.name ? 'border-red-500 bg-red-50' : 'border-slate-200'} rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] transition-all h-[38px]`}
+                    />
+                    {errors.name && <p className="text-red-500 text-[9px] mt-0.5 font-bold">{errors.name}</p>}
                   </div>
-                ))}
-              </div>
-              <div>
-                <label className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wide block mb-1">Blood Group</label>
-                <select className="w-full border border-slate-200 rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] transition-all cursor-pointer">
-                  {["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"].map((g) => <option key={g}>{g}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wide block mb-1">Donor Type</label>
-                <div className="flex gap-2">
-                  {["Voluntary", "Exchange", "Directed"].map((t) => (
-                    <label key={t} className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
-                      <input type="radio" name="donorType" className="cursor-pointer" />{t}
-                    </label>
-                  ))}
+
+                  <div>
+                    <label className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wide block mb-1">National ID</label>
+                    <input
+                      value={form.nationalId}
+                      onChange={handleInputChange("nationalId")}
+                      placeholder="e.g. 199012345678"
+                      className={`w-full border ${errors.nationalId ? 'border-red-500 bg-red-50' : 'border-slate-200'} rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] transition-all h-[38px]`}
+                    />
+                    {errors.nationalId && <p className="text-red-500 text-[9px] mt-0.5 font-bold">{errors.nationalId}</p>}
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wide block mb-1">Date of Birth</label>
+                    <input
+                      type="date"
+                      value={form.dateOfBirth}
+                      onChange={handleInputChange("dateOfBirth")}
+                      className={`w-full border ${errors.dateOfBirth ? 'border-red-500 bg-red-50' : 'border-slate-200'} rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] transition-all h-[38px]`}
+                    />
+                    {errors.dateOfBirth && <p className="text-red-500 text-[9px] mt-0.5 font-bold">{errors.dateOfBirth}</p>}
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wide block mb-1">Contact</label>
+                    <input
+                      value={form.phone}
+                      onChange={handleInputChange("phone")}
+                      placeholder="07X-XXX-XXXX"
+                      className={`w-full border ${errors.phone ? 'border-red-500 bg-red-50' : 'border-slate-200'} rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] transition-all h-[38px]`}
+                    />
+                    {errors.phone && <p className="text-red-500 text-[9px] mt-0.5 font-bold">{errors.phone}</p>}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wide block mb-1">Blood Group</label>
+                    <select
+                      value={form.bloodGroup}
+                      onChange={handleInputChange("bloodGroup")}
+                      className="w-full border border-slate-200 rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] transition-all cursor-pointer h-[38px] bg-white"
+                    >
+                      {["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"].map((g) => <option key={g} value={g}>{g}</option>)}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wide block mb-1">Last Donated Date</label>
+                    <input
+                      type="date"
+                      value={form.lastDonated}
+                      onChange={handleInputChange("lastDonated")}
+                      className="w-full border border-slate-200 rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] transition-all h-[38px]"
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
-            <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-slate-100">
-              <button onClick={() => setShowModal(false)} className="px-4 py-2 text-[11px] font-bold text-slate-600 border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer transition-all">Cancel</button>
-              <button className="px-5 py-2 bg-[#0B2265] text-white text-[11px] font-extrabold rounded-xl hover:bg-[#081a4d] cursor-pointer transition-all">Register Donor</button>
-            </div>
+              <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-slate-100">
+                <button type="button" onClick={handleCloseModal} className="px-4 py-2 text-[11px] font-bold text-slate-600 border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer transition-all">Cancel</button>
+                <button type="submit" disabled={isSaving} className="px-5 py-2 bg-[#0B2265] text-white text-[11px] font-extrabold rounded-xl hover:bg-[#081a4d] cursor-pointer transition-all disabled:opacity-60">
+                  {isSaving ? "Saving..." : (editingDonorId ? "Save Changes" : "Register Donor")}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
@@ -529,103 +1011,35 @@ function DonorManagementTab() {
   );
 }
 
-// ─── Tab: Unit Testing ───────────────────────────────────────────────────────
-
-function UnitTestingTab() {
-  const TEST_LABELS = { hiv: "HIV", hepB: "Hep B", hepC: "Hep C", syphilis: "Syphilis", malaria: "Malaria" };
-
-  return (
-    <div className="space-y-5">
-      {/* Summary */}
-      <div className="grid grid-cols-3 gap-4">
-        {[
-          { label: "Units Awaiting Testing", value: "07", color: "text-amber-700", bg: "bg-amber-50", icon: Clock },
-          { label: "Approved Units", value: "142", color: "text-emerald-700", bg: "bg-emerald-50", icon: ShieldCheck },
-          { label: "Rejected / Discarded", value: "09", color: "text-red-700", bg: "bg-red-50", icon: XCircle },
-        ].map((s) => (
-          <SectionCard key={s.label} className="!p-4">
-            <div className={`w-9 h-9 rounded-xl ${s.bg} flex items-center justify-center mb-3`}>
-              <s.icon size={16} className={s.color} />
-            </div>
-            <div className={`text-2xl font-black ${s.color}`}>{s.value}</div>
-            <div className="text-[11px] font-bold text-slate-500 mt-0.5">{s.label}</div>
-          </SectionCard>
-        ))}
-      </div>
-
-      {/* Testing Table */}
-      <SectionCard className="!p-0 overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-          <SectionTitle icon={FlaskConical} label="Blood Unit Test Results" />
-          <button className="flex items-center gap-1.5 px-3 py-1.5 bg-[#0B2265] text-white rounded-lg text-[11px] font-extrabold cursor-pointer hover:bg-[#081a4d] transition-all">
-            <Plus size={12} /> Log New Test
-          </button>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-[#0B2265] text-white text-[10px] font-extrabold uppercase tracking-wider">
-                <th className="py-3.5 px-5">Unit ID</th>
-                <th className="py-3.5 px-5">Blood Group</th>
-                <th className="py-3.5 px-5">Donor</th>
-                <th className="py-3.5 px-5">Collected</th>
-                {Object.values(TEST_LABELS).map((t) => <th key={t} className="py-3.5 px-4 text-center">{t}</th>)}
-                <th className="py-3.5 px-5">Overall</th>
-                <th className="py-3.5 px-5">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
-              {TESTING_UNITS.map((u) => (
-                <tr key={u.unitId} className="hover:bg-slate-50/60 transition-colors">
-                  <td className="py-3.5 px-5 font-bold text-slate-800">{u.unitId}</td>
-                  <td className="py-3.5 px-5"><span className="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200">{u.bloodGroup}</span></td>
-                  <td className="py-3.5 px-5 font-semibold text-slate-600">{u.donor}</td>
-                  <td className="py-3.5 px-5 font-semibold text-slate-500">{u.collectedOn}</td>
-                  {Object.keys(TEST_LABELS).map((key) => {
-                    const val = u.tests[key];
-                    const color = val === "Clear" ? "text-emerald-600" : val === "Flagged" ? "text-red-600" : "text-amber-500";
-                    const bg = val === "Clear" ? "bg-emerald-50" : val === "Flagged" ? "bg-red-50" : "bg-amber-50";
-                    return (
-                      <td key={key} className="py-3.5 px-4 text-center">
-                        <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md ${bg} ${color}`}>{val}</span>
-                      </td>
-                    );
-                  })}
-                  <td className="py-3.5 px-5"><span className={`text-[10px] font-extrabold px-2.5 py-1 rounded-lg border ${u.statusColor}`}>{u.overallStatus}</span></td>
-                  <td className="py-3.5 px-5">
-                    <button className="flex items-center gap-1 text-[10px] font-bold text-[#0B2265] hover:underline cursor-pointer"><Eye size={11} /> Details</button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </SectionCard>
-
-      {/* Test Guide */}
-      <SectionCard>
-        <SectionTitle icon={ClipboardList} label="Standard Screening Tests (12-Panel)" />
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-          {["HIV 1 & 2", "Hepatitis B (HBsAg)", "Hepatitis C (HCV)", "Syphilis (VDRL)", "Malaria Antigen", "Hepatitis B Core (HBc)", "HTLV I & II", "Chagas Disease", "West Nile Virus", "Cytomegalovirus", "Blood Group & Rh", "Hemoglobin Level"].map((test, i) => (
-            <div key={test} className="flex items-center gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-100">
-              <div className="w-5 h-5 rounded-full bg-[#0B2265]/10 flex items-center justify-center text-[9px] font-black text-[#0B2265]">{String(i + 1).padStart(2, "0")}</div>
-              <span className="text-[11px] font-semibold text-slate-700">{test}</span>
-            </div>
-          ))}
-        </div>
-      </SectionCard>
-    </div>
-  );
-}
-
 // ─── Tab: Blood Components ───────────────────────────────────────────────────
 
-function BloodComponentsTab() {
+function BloodComponentsTab({ samples = [], loading }) {
+  const dynamicComponents = useMemo(() => {
+    return [
+      { name: "Whole Blood", icon: Droplet, units: samples.filter(s => s.componentType === "Whole Blood" && s.status !== "Discarded").length, threshold: 30, color: "text-red-500", bg: "bg-red-50", bar: "bg-red-400" },
+      { name: "Packed RBC", icon: Layers, units: samples.filter(s => s.componentType === "Packed RBC" && s.status !== "Discarded").length, threshold: 30, color: "text-rose-500", bg: "bg-rose-50", bar: "bg-rose-400" },
+      { name: "Platelets", icon: Beaker, units: samples.filter(s => s.componentType === "Platelets" && s.status !== "Discarded").length, threshold: 30, color: "text-amber-500", bg: "bg-amber-50", bar: "bg-amber-400" },
+      { name: "Fresh Plasma", icon: FlaskConical, units: samples.filter(s => s.componentType === "Fresh Plasma" && s.status !== "Discarded").length, threshold: 30, color: "text-blue-500", bg: "bg-blue-50", bar: "bg-blue-400" },
+      { name: "Cryoprecipitate", icon: HeartPulse, units: samples.filter(s => s.componentType === "Cryoprecipitate" && s.status !== "Discarded").length, threshold: 30, color: "text-purple-500", bg: "bg-purple-50", bar: "bg-purple-400" },
+    ];
+  }, [samples]);
+
+  const componentStockByGroup = useMemo(() => {
+    const groups = ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"];
+    const componentNames = ["Whole Blood", "Packed RBC", "Platelets", "Fresh Plasma", "Cryoprecipitate"];
+    return componentNames.map(name => {
+      const vals = groups.map(g => {
+        return samples.filter(s => s.componentType === name && s.bloodGroup === g && s.status !== "Discarded").length;
+      });
+      return { name, vals };
+    });
+  }, [samples]);
+
   return (
     <div className="space-y-5">
       {/* Component Inventory Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-        {COMPONENTS.map((c) => {
+        {dynamicComponents.map((c) => {
           const pct = Math.round((c.units / (c.threshold * 2)) * 100);
           const low = c.units < c.threshold;
           return (
@@ -635,7 +1049,7 @@ function BloodComponentsTab() {
               </div>
               <div className="text-[11px] font-bold text-slate-500 mb-1">{c.name}</div>
               <div className={`text-3xl font-black ${low ? "text-red-600" : "text-[#0B2265]"}`}>
-                {String(c.units).padStart(2, "0")}
+                {loading ? "..." : String(c.units).padStart(2, "0")}
               </div>
               <div className="text-[10px] font-bold text-slate-400 mb-3">Units in stock</div>
               <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
@@ -651,28 +1065,22 @@ function BloodComponentsTab() {
       </div>
 
       {/* Component Breakdown Table */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-5">
-        <div className="bg-white border border-dashed border-[#1D4ED8]/30 rounded-2xl shadow-sm overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-            <SectionTitle icon={Layers} label="Component Stock by Blood Group" />
-            <button className="flex items-center gap-1.5 px-3 py-1.5 bg-[#0B2265] text-white rounded-lg text-[11px] font-extrabold cursor-pointer hover:bg-[#081a4d] transition-all"><Plus size={12} /> Add Stock</button>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-[#0B2265] text-white text-[10px] font-extrabold uppercase tracking-wider">
-                  <th className="py-3.5 px-5">Component</th>
-                  {["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"].map((g) => <th key={g} className="py-3.5 px-4 text-center">{g}</th>)}
+      <div className="bg-white border border-dashed border-[#1D4ED8]/30 rounded-2xl shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-[#0B2265] text-white text-[10px] font-extrabold uppercase tracking-wider">
+                <th className="py-3.5 px-5">Component</th>
+                {["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"].map((g) => <th key={g} className="py-3.5 px-4 text-center">{g}</th>)}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-xs">
+              {loading ? (
+                <tr>
+                  <td colSpan="9" className="py-10 text-center text-slate-400 font-semibold">Loading breakdown...</td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
-                {[
-                  { name: "Whole Blood", vals: [8, 2, 5, 1, 12, 1, 3, 1] },
-                  { name: "Packed RBC", vals: [14, 3, 9, 2, 18, 2, 8, 2] },
-                  { name: "Platelets", vals: [3, 1, 4, 0, 6, 1, 2, 1] },
-                  { name: "Fresh Plasma", vals: [6, 2, 7, 1, 11, 2, 4, 1] },
-                  { name: "Cryoprecipitate", vals: [2, 0, 3, 0, 4, 1, 1, 0] },
-                ].map((row) => (
+              ) : (
+                componentStockByGroup.map((row) => (
                   <tr key={row.name} className="hover:bg-slate-50/60 transition-colors">
                     <td className="py-3 px-5 font-bold text-slate-800">{row.name}</td>
                     {row.vals.map((v, i) => (
@@ -681,37 +1089,11 @@ function BloodComponentsTab() {
                       </td>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
-
-        {/* Wastage Log */}
-        <SectionCard>
-          <SectionTitle icon={XCircle} label="Recent Wastage Log" iconClass="text-red-500" />
-          <div className="space-y-3">
-            {[
-              { unit: "UNT-5490", component: "Whole Blood", group: "O-", reason: "Expired", date: "Oct 23" },
-              { unit: "UNT-5481", component: "Platelets", group: "A+", reason: "Test Failed", date: "Oct 22" },
-              { unit: "UNT-5470", component: "Packed RBC", group: "B+", reason: "Container Damaged", date: "Oct 20" },
-            ].map((w) => (
-              <div key={w.unit} className="flex items-center justify-between p-3 bg-red-50/60 rounded-xl border border-red-100">
-                <div>
-                  <p className="text-[11px] font-extrabold text-slate-800">{w.unit} — {w.group}</p>
-                  <p className="text-[10px] text-slate-500 font-semibold mt-0.5">{w.component}</p>
-                </div>
-                <div className="text-right">
-                  <span className="text-[10px] font-extrabold text-red-600 bg-red-100 border border-red-200 px-2 py-0.5 rounded-lg">{w.reason}</span>
-                  <p className="text-[10px] text-slate-400 font-semibold mt-1">{w.date}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-          <button className="mt-4 w-full py-2.5 border border-slate-200 text-slate-600 text-[11px] font-bold rounded-xl hover:bg-slate-50 transition-all cursor-pointer">
-            View All Wastage Records
-          </button>
-        </SectionCard>
       </div>
     </div>
   );
@@ -819,17 +1201,124 @@ function TransfusionHistoryTab() {
 
 const MONTHLY_MAX = 450;
 
-function ReportsTab() {
+function ReportsTab({ samples = [], loading }) {
+  const [donors, setDonors] = useState([]);
+  const [loadingDonors, setLoadingDonors] = useState(true);
+
+  useEffect(() => {
+    const fetchDonors = async () => {
+      try {
+        const data = await getAllDonors();
+        setDonors(data);
+      } catch (err) {
+        console.error("Failed to load donors in ReportsTab:", err);
+      } finally {
+        setLoadingDonors(false);
+      }
+    };
+    fetchDonors();
+  }, []);
+
+  const totalDonated = samples.length;
+  const available = samples.filter((s) => s.status !== "Discarded").length;
+  const expiredCount = samples.filter((s) => s.expirationDate ? new Date(s.expirationDate) < new Date() : false).length;
+  const activeDonors = donors.length;
+
+  const kpis = [
+    { label: "Total Registered", value: String(totalDonated), sub: "All time records", color: "text-[#0B2265]", bg: "bg-blue-50", icon: Droplet },
+    { label: "Available Stock", value: String(available), sub: totalDonated > 0 ? `${((available / totalDonated) * 100).toFixed(1)}% of total` : "0% of total", color: "text-emerald-700", bg: "bg-emerald-50", icon: ArrowRightLeft },
+    { label: "Units Expired", value: String(expiredCount), sub: totalDonated > 0 ? `${((expiredCount / totalDonated) * 100).toFixed(1)}% expiration rate` : "0% expiration rate", color: "text-red-700", bg: "bg-red-50", icon: XCircle },
+    { label: "Registered Donors", value: String(activeDonors), sub: "Eligible registry", color: "text-[#0B2265]", bg: "bg-slate-50", icon: Users },
+  ];
+
+  const monthlyChartData = useMemo(() => {
+    const months = [];
+    const now = new Date();
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      months.push({
+        month: d.toLocaleString("default", { month: "short" }),
+        year: d.getFullYear(),
+        monthVal: d.getMonth(),
+      });
+    }
+
+    const chartData = months.map((m) => {
+      const monthlySamples = samples.filter((s) => {
+        if (!s.collectionDate) return false;
+        const dateParts = s.collectionDate.split('-');
+        if (dateParts.length !== 3) return false;
+        const dateYear = parseInt(dateParts[0], 10);
+        const dateMonth = parseInt(dateParts[1], 10) - 1;
+        return dateMonth === m.monthVal && dateYear === m.year;
+      });
+
+      const donated = monthlySamples.length;
+      const monthlyWasted = monthlySamples.filter((s) => s.status === "Discarded").length;
+      const inStock = monthlySamples.filter((s) => s.status === "Available" || s.status === "Quarantined").length;
+      const issued = Math.max(0, donated - monthlyWasted - inStock);
+
+      return {
+        month: m.month,
+        donated,
+        issued,
+        wasted: monthlyWasted,
+      };
+    });
+
+    const totalActivity = chartData.reduce((acc, curr) => acc + curr.donated + curr.issued + curr.wasted, 0);
+    if (totalActivity === 0) {
+      return MONTHLY_DATA;
+    }
+    return chartData;
+  }, [samples]);
+
+  const monthlyMaxVal = useMemo(() => {
+    let max = 10;
+    monthlyChartData.forEach((m) => {
+      if (m.donated > max) max = m.donated;
+      if (m.issued > max) max = m.issued;
+      if (m.wasted > max) max = m.wasted;
+    });
+    return max;
+  }, [monthlyChartData]);
+
+  const bloodGroupStats = useMemo(() => {
+    const groups = ["O+", "A+", "B+", "AB+", "O-", "A-", "B-", "AB-"];
+    const totalAvail = samples.filter((s) => s.status !== "Discarded").length;
+
+    return groups.map((g) => {
+      const count = samples.filter((s) => s.bloodGroup === g && s.status !== "Discarded").length;
+      const percent = totalAvail > 0 ? Math.round((count / totalAvail) * 100) : 0;
+
+      let color = "bg-[#0B2265]";
+      if (g === "A+") color = "bg-blue-400";
+      else if (g === "B+") color = "bg-sky-400";
+      else if (g === "AB+") color = "bg-indigo-300";
+      else if (g === "O-") color = "bg-red-400";
+      else if (g === "A-") color = "bg-rose-300";
+      else if (g === "B-") color = "bg-cyan-300";
+      else if (g === "AB-") color = "bg-purple-300";
+
+      return {
+        type: g,
+        percent,
+        color,
+      };
+    });
+  }, [samples]);
+
+  const showShortageAlert = useMemo(() => {
+    const oNeg = samples.filter((s) => s.bloodGroup === "O-" && s.status !== "Discarded").length;
+    const abNeg = samples.filter((s) => s.bloodGroup === "AB-" && s.status !== "Discarded").length;
+    return oNeg < 2 || abNeg < 2;
+  }, [samples]);
+
   return (
     <div className="space-y-5">
       {/* KPI Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { label: "Total Donated (Oct)", value: "412", sub: "+21% vs Sep", color: "text-[#0B2265]", bg: "bg-blue-50", icon: Droplet },
-          { label: "Total Issued (Oct)", value: "388", sub: "94.2% util.", color: "text-emerald-700", bg: "bg-emerald-50", icon: ArrowRightLeft },
-          { label: "Units Wasted (Oct)", value: "24", sub: "5.8% of stock", color: "text-red-700", bg: "bg-red-50", icon: XCircle },
-          { label: "Active Donors", value: "1,031", sub: "This quarter", color: "text-[#0B2265]", bg: "bg-slate-50", icon: Users },
-        ].map((s) => (
+        {kpis.map((s) => (
           <SectionCard key={s.label} className="!p-4">
             <div className={`w-9 h-9 rounded-xl ${s.bg} flex items-center justify-center mb-3`}>
               <s.icon size={16} className={s.color} />
@@ -849,12 +1338,12 @@ function ReportsTab() {
             <button className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-50 cursor-pointer transition-all"><Download size={12} /> Export</button>
           </div>
           <div className="flex items-end gap-3 h-36">
-            {MONTHLY_DATA.map((m) => (
+            {monthlyChartData.map((m) => (
               <div key={m.month} className="flex-1 flex flex-col items-center gap-0.5">
                 <div className="flex items-end gap-[4px] w-full justify-center h-28">
-                  <div className="w-[30%] rounded-t bg-[#0B2265] hover:opacity-80 transition-all cursor-pointer" style={{ height: `${(m.donated / MONTHLY_MAX) * 100}%` }} title={`Donated: ${m.donated}`} />
-                  <div className="w-[30%] rounded-t bg-[#93B4E0] hover:opacity-80 transition-all cursor-pointer" style={{ height: `${(m.issued / MONTHLY_MAX) * 100}%` }} title={`Issued: ${m.issued}`} />
-                  <div className="w-[30%] rounded-t bg-red-200 hover:opacity-80 transition-all cursor-pointer" style={{ height: `${(m.wasted / MONTHLY_MAX) * 100}%` }} title={`Wasted: ${m.wasted}`} />
+                  <div className="w-[30%] rounded-t bg-[#0B2265] hover:opacity-80 transition-all cursor-pointer" style={{ height: `${(m.donated / monthlyMaxVal) * 100}%` }} title={`Donated: ${m.donated}`} />
+                  <div className="w-[30%] rounded-t bg-[#93B4E0] hover:opacity-80 transition-all cursor-pointer" style={{ height: `${(m.issued / monthlyMaxVal) * 100}%` }} title={`Issued: ${m.issued}`} />
+                  <div className="w-[30%] rounded-t bg-red-200 hover:opacity-80 transition-all cursor-pointer" style={{ height: `${(m.wasted / monthlyMaxVal) * 100}%` }} title={`Wasted: ${m.wasted}`} />
                 </div>
                 <span className="text-[9px] font-bold text-slate-400 uppercase">{m.month}</span>
               </div>
@@ -878,7 +1367,7 @@ function ReportsTab() {
         <SectionCard>
           <SectionTitle icon={BarChart3} label="Stock by Blood Group" />
           <div className="space-y-3">
-            {BLOOD_GROUP_STATS.map((s) => (
+            {bloodGroupStats.map((s) => (
               <div key={s.type}>
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-[11px] font-extrabold text-slate-700">{s.type}</span>
@@ -890,10 +1379,12 @@ function ReportsTab() {
               </div>
             ))}
           </div>
-          <div className="mt-5 p-3 bg-amber-50 border border-amber-200 rounded-xl">
-            <p className="text-[10px] font-extrabold text-amber-700 uppercase tracking-wide mb-0.5">⚠ Shortage Alert</p>
-            <p className="text-[11px] font-semibold text-amber-600">O- and AB- are critically low. Consider a targeted donor drive.</p>
-          </div>
+          {showShortageAlert && (
+            <div className="mt-5 p-3 bg-amber-50 border border-amber-200 rounded-xl">
+              <p className="text-[10px] font-extrabold text-amber-700 uppercase tracking-wide mb-0.5">⚠ Shortage Alert</p>
+              <p className="text-[11px] font-semibold text-amber-600">O- and AB- are critically low. Consider a targeted donor drive.</p>
+            </div>
+          )}
         </SectionCard>
       </div>
 
@@ -922,17 +1413,35 @@ function ReportsTab() {
 // ─── Main Component ──────────────────────────────────────────────────────────
 
 export default function BloodBank() {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("dashboard");
+  const [samples, setSamples] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchSamples = async () => {
+    try {
+      const data = await getAllBloodUnits();
+      setSamples(data);
+    } catch (err) {
+      console.error("Failed to load blood samples:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchSamples();
+  }, []);
 
   const renderTab = () => {
     switch (activeTab) {
-      case "dashboard": return <DashboardTab />;
+      case "dashboard": return <DashboardTab samples={samples} loading={loading} />;
+      case "samples": return <BloodSamplesTab samples={samples} loading={loading} fetchSamples={fetchSamples} />;
       case "donors": return <DonorManagementTab />;
-      case "testing": return <UnitTestingTab />;
-      case "components": return <BloodComponentsTab />;
+      case "components": return <BloodComponentsTab samples={samples} loading={loading} />;
       case "transfusion": return <TransfusionHistoryTab />;
-      case "reports": return <ReportsTab />;
-      default: return <DashboardTab />;
+      case "reports": return <ReportsTab samples={samples} loading={loading} />;
+      default: return <DashboardTab samples={samples} loading={loading} />;
     }
   };
 
@@ -942,8 +1451,14 @@ export default function BloodBank() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-[26px] font-extrabold text-[#0B2265] leading-tight">Blood Bank</h1>
-          <p className="text-[11px] font-semibold text-slate-400 mt-0.5">Inventory • Donors • Testing • Components • Transfusions</p>
+          <p className="text-[11px] font-semibold text-slate-400 mt-0.5">Inventory • Donors • Components • Transfusions</p>
         </div>
+        <button
+          onClick={() => navigate("/admin/blood-bank/add")}
+          className="flex items-center gap-1.5 px-4 py-2 bg-[#0B2265] hover:bg-[#081a4d] text-white rounded-lg text-[12px] font-extrabold transition-all cursor-pointer shadow-md shadow-[#0B2265]/15 hover:scale-[1.02] active:scale-[0.98]"
+        >
+          <Plus size={14} /> Add Blood Unit
+        </button>
       </div>
 
       {/* Tab Navigation */}
@@ -955,8 +1470,8 @@ export default function BloodBank() {
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-[11px] font-extrabold transition-all cursor-pointer whitespace-nowrap ${active
-                  ? "bg-white text-[#0B2265] shadow-sm shadow-slate-200"
-                  : "text-slate-500 hover:text-slate-700"
+                ? "bg-white text-[#0B2265] shadow-sm shadow-slate-200"
+                : "text-slate-500 hover:text-slate-700"
                 }`}
             >
               <tab.icon size={13} />
