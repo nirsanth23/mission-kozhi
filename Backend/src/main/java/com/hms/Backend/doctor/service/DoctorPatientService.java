@@ -58,7 +58,7 @@ public class DoctorPatientService {
         // Count appointments from unified table using patient's patientId
         long appointmentCount = 0;
         if (patient.getPatientCode() != null) {
-            appointmentCount = appointmentRepository.countByPatientPatientId(patient.getPatientCode());
+            appointmentCount = appointmentRepository.countByPatientId(patient.getPatientCode());
         }
         dto.setAppointments((int) appointmentCount);
         

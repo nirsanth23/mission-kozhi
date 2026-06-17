@@ -12,10 +12,6 @@ import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * Service for the Appointment Management dashboard page.
- * Composes data from existing appointments and doctor records.
- */
 @Service
 public class AppointmentManagementService {
 
@@ -25,11 +21,6 @@ public class AppointmentManagementService {
     @Autowired
     private DoctorRepository doctorRepository;
 
-    /**
-     * Returns a composed dashboard view for the Appointment Management page.
-     * @param date  Selected date (yyyy-MM-dd). Defaults to today if null.
-     * @param dept  Optional department/specialization filter.
-     */
     public AppointmentManagementDashboardDto getDashboard(String date, String dept) {
         String targetDate = (date != null && !date.isEmpty()) ? date : LocalDate.now().toString();
 
@@ -46,9 +37,9 @@ public class AppointmentManagementService {
 
         // 3. Compose On-Duty Doctors list from appointments on target date
         List<Doctor> allDoctors = doctorRepository.findAll();
-        Set<Long> activeDoctorIds = dayAppointments.stream()
-                .filter(a -> a.getDoctor() != null)
-                .map(a -> a.getDoctor().getId())
+        Set<String> activeDoctorNames = dayAppointments.stream()
+                .filter(a -> a.getDoctorName() != null)
+                .map(a -> a.getDoctorName())
                 .collect(Collectors.toSet());
 
         List<AppointmentManagementDashboardDto.DoctorStatusDto> onDutyDoctors = allDoctors.stream()
@@ -62,19 +53,19 @@ public class AppointmentManagementService {
                     dto.setProfilePic(doc.getProfilePic());
 
                     long todaysAppts = dayAppointments.stream()
-                            .filter(a -> a.getDoctor() != null && a.getDoctor().getId().equals(doc.getId()))
+                            .filter(a -> a.getDoctorName() != null && a.getDoctorName().equalsIgnoreCase(doc.getName()))
                             .count();
                     dto.setTodaysAppointments((int) todaysAppts);
 
                     // Determine status based on if doctor has appointments today
                     boolean hasCheckedIn = dayAppointments.stream()
-                            .anyMatch(a -> a.getDoctor() != null
-                                    && a.getDoctor().getId().equals(doc.getId())
+                            .anyMatch(a -> a.getDoctorName() != null
+                                    && a.getDoctorName().equalsIgnoreCase(doc.getName())
                                     && "Checked In".equalsIgnoreCase(a.getStatus()));
 
                     if (hasCheckedIn) {
                         dto.setStatus("Busy");
-                    } else if (activeDoctorIds.contains(doc.getId())) {
+                    } else if (activeDoctorNames.contains(doc.getName())) {
                         dto.setStatus("Available");
                     } else {
                         dto.setStatus("Offline");
@@ -110,9 +101,9 @@ public class AppointmentManagementService {
         // 5. Scheduling Alerts — detect conflicts (same doctor, same time, multiple bookings)
         List<AppointmentManagementDashboardDto.AlertDto> alerts = new ArrayList<>();
         Map<String, Long> slotCount = dayAppointments.stream()
-                .filter(a -> a.getDoctor() != null && a.getAppointmentTime() != null)
+                .filter(a -> a.getDoctorName() != null && a.getAppointmentTime() != null)
                 .collect(Collectors.groupingBy(
-                        a -> a.getDoctor().getId() + "_" + a.getAppointmentTime(),
+                        a -> a.getDoctorName() + "_" + a.getAppointmentTime(),
                         Collectors.counting()
                 ));
 
@@ -138,7 +129,7 @@ public class AppointmentManagementService {
                             new AppointmentManagementDashboardDto.AlertDto();
                     alert.setType("cancelled");
                     alert.setTitle("Cancelled Session");
-                    alert.setMessage("Patient " + (a.getPatient() != null ? a.getPatient().getPatientId() : "unknown")
+                    alert.setMessage("Patient " + (a.getPatientId() != null ? a.getPatientId() : "unknown")
                             + " cancelled their appointment.");
                     alerts.add(alert);
                 });
@@ -154,9 +145,6 @@ public class AppointmentManagementService {
         return dashboard;
     }
 
-    /**
-     * Returns a filtered list of all appointments.
-     */
     public List<PatientAppointment> getFilteredAppointments(String date, String status) {
         if (date != null && !date.isEmpty() && status != null && !status.isEmpty()) {
             return appointmentManagementRepository.findByAppointmentDateAndStatus(date, status);

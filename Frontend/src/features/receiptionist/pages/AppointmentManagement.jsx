@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import {
   Calendar, Plus, RefreshCw, Search, ChevronDown, MoreVertical,
-  User, CheckCircle, Clock, AlertTriangle, Info, ArrowRight, 
+  User, CheckCircle, Clock, AlertTriangle, Info, ArrowRight,
   Activity, ChevronLeft, ChevronRight, Wifi, WifiOff, ListFilter, TrendingUp
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -9,16 +9,16 @@ import { getAuthHeaders } from "../services/receptionistService";
 import Swal from "sweetalert2";
 
 const STATUS_STYLES = {
-  "Scheduled":   { bg: "bg-[#FFF7ED]",  text: "text-[#C2410C]",  border: "border-[#FED7AA]",  dot: "bg-[#FB923C]",  label: "PENDING"    },
-  "Confirmed":   { bg: "bg-[#ECFDF5]",  text: "text-[#065F46]",  border: "border-[#6EE7B7]",  dot: "bg-[#10B981]",  label: "CONFIRMED"  },
-  "Checked In":  { bg: "bg-[#EFF6FF]",  text: "text-[#1D4ED8]",  border: "border-[#BFDBFE]",  dot: "bg-[#3B82F6]",  label: "CHECKED-IN" },
-  "Cancelled":   { bg: "bg-[#FEF2F2]",  text: "text-[#B91C1C]",  border: "border-[#FECACA]",  dot: "bg-[#EF4444]",  label: "CANCELLED"  },
+  "Scheduled": { bg: "bg-[#FFF7ED]", text: "text-[#C2410C]", border: "border-[#FED7AA]", dot: "bg-[#FB923C]", label: "PENDING", pillBg: "bg-[#F97316]/10", pillText: "text-[#C2410C]" },
+  "Confirmed": { bg: "bg-[#ECFDF5]", text: "text-[#065F46]", border: "border-[#6EE7B7]", dot: "bg-[#10B981]", label: "CONFIRMED", pillBg: "bg-[#22C55E]/10", pillText: "text-[#166534]" },
+  "Checked In": { bg: "bg-[#EFF6FF]", text: "text-[#1D4ED8]", border: "border-[#BFDBFE]", dot: "bg-[#3B82F6]", label: "CHECKED-IN", pillBg: "bg-[#3B82F6]/10", pillText: "text-[#1E40AF]" },
+  "Cancelled": { bg: "bg-[#FEF2F2]", text: "text-[#B91C1C]", border: "border-[#FECACA]", dot: "bg-[#EF4444]", label: "CANCELLED", pillBg: "bg-[#EF4444]/10", pillText: "text-[#991B1B]" },
 };
 
 const DOCTOR_STATUS = {
   "Available": { bg: "bg-[#ECFDF5]", text: "text-[#065F46]", dot: "bg-[#10B981]" },
-  "Busy":      { bg: "bg-[#FFF7ED]", text: "text-[#C2410C]", dot: "bg-[#FB923C]" },
-  "Offline":   { bg: "bg-[#F1F5F9]", text: "text-[#64748B]", dot: "bg-[#CBD5E1]" },
+  "Busy": { bg: "bg-[#FFF7ED]", text: "text-[#C2410C]", dot: "bg-[#FB923C]" },
+  "Offline": { bg: "bg-[#F1F5F9]", text: "text-[#64748B]", dot: "bg-[#CBD5E1]" },
 };
 
 function getInitials(name) {
@@ -39,7 +39,7 @@ function formatTime(timeStr) {
 
 function getTodayString() {
   const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 export default function AppointmentManagement() {
@@ -86,7 +86,7 @@ export default function AppointmentManagement() {
         const data = await res.json();
         setDepartments(["All Departments", ...data]);
       }
-    } catch {}
+    } catch { }
   };
 
   useEffect(() => { fetchDepts(); }, []);
@@ -155,8 +155,8 @@ export default function AppointmentManagement() {
       return;
     }
     try {
-      const res = await fetch(`/api/appointments/${id}`, {
-        method: "PUT",
+      const res = await fetch(`/api/appointments/${id}/status`, {
+        method: "PATCH",
         headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus }),
       });
@@ -193,7 +193,7 @@ export default function AppointmentManagement() {
           fetchDashboard();
           Swal.fire({ title: "Cancelled", icon: "success", timer: 1200, showConfirmButton: false });
         }
-      } catch {}
+      } catch { }
     }
   };
 
@@ -234,11 +234,10 @@ export default function AppointmentManagement() {
             <button
               key={mode}
               onClick={() => setViewMode(mode)}
-              className={`px-4 py-1.5 rounded-lg text-[13px] font-semibold transition ${
-                viewMode === mode
+              className={`px-4 py-1.5 rounded-lg text-[13px] font-semibold transition ${viewMode === mode
                   ? "bg-white text-[#0F172A] shadow-sm"
                   : "text-[#64748B] hover:text-[#0F172A]"
-              }`}
+                }`}
             >
               {mode}
             </button>
@@ -412,9 +411,8 @@ export default function AppointmentManagement() {
                       </td>
                       {/* Status */}
                       <td className="px-6 py-4 text-center">
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${s.bg} ${s.text} ${s.border}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
-                          {appt.status || "Unknown"}
+                        <span className={`inline-flex items-center px-3 py-[4px] rounded-full text-[12px] font-bold ${s.pillBg} ${s.pillText}`}>
+                          {appt.status === "Checked In" ? "Checked-in" : (appt.status || "Unknown")}
                         </span>
                       </td>
                       {/* Actions */}
@@ -480,11 +478,10 @@ export default function AppointmentManagement() {
                       <button
                         key={page}
                         onClick={() => setCurrentPage(page)}
-                        className={`w-8 h-8 rounded-lg border text-[12px] font-semibold transition ${
-                          currentPage === page
+                        className={`w-8 h-8 rounded-lg border text-[12px] font-semibold transition ${currentPage === page
                             ? "bg-[#061E8A] text-white border-[#061E8A]"
                             : "bg-white border-[#E2E8F0] text-[#64748B] hover:bg-gray-50"
-                        }`}
+                          }`}
                       >
                         {page}
                       </button>
@@ -595,9 +592,8 @@ export default function AppointmentManagement() {
                 return (
                   <div
                     key={idx}
-                    className={`flex items-start gap-3.5 p-4 rounded-[8px] ${
-                      isConflict ? "bg-[#FFF5F5]" : isCancelled ? "bg-[#EFF6FF]" : "bg-[#F0FDF4]"
-                    }`}
+                    className={`flex items-start gap-3.5 p-4 rounded-[8px] ${isConflict ? "bg-[#FFF5F5]" : isCancelled ? "bg-[#EFF6FF]" : "bg-[#F0FDF4]"
+                      }`}
                   >
                     <div className="flex-shrink-0 mt-0.5">
                       {isConflict ? (

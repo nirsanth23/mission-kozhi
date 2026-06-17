@@ -1,7 +1,5 @@
 package com.hms.Backend.receptionist.model;
 
-import com.hms.Backend.admin.model.Doctor;
-import com.hms.Backend.receptionist.model.PatientRegistration;
 import jakarta.persistence.*;
 import lombok.Data;
 import java.time.LocalDateTime;
@@ -13,10 +11,8 @@ public class PatientAppointment {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-
-    @Column(name = "appointment_no")
-    private Integer appointmentNo;
+    @Column(name = "appointment_id")
+    private Long appointmentId;
 
     @Column(name = "appointment_date")
     private String appointmentDate;
@@ -24,32 +20,32 @@ public class PatientAppointment {
     @Column(name = "appointment_time")
     private String appointmentTime;
 
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "patient_nic")
-    private PatientRegistration patient;
-
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "doctor_id", referencedColumnName = "id")
-    private Doctor doctor;
-
-    @Column(name = "booking_type")
-    private String bookingType;
-
-    private Boolean arrived;
-
-    @Column(length = 1000)
-    private String notes;
-
-    @Column(length = 2000)
-    private String diagnosis;
-
-    private String status;
-
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    @Column(length = 1000)
+    private String notes;
+
+    private String status;
+
+    private String department;
+
+    @Column(name = "doctor_name")
+    private String doctorName;
+
+    @Column(name = "consultation_type")
+    private String consultationType;
+
+    private String priority;
+
+    @Column(name = "patient_id")
+    private String patientId;
+
+    @Column(name = "patient_name")
+    private String patientName;
 
     @PrePersist
     protected void onCreate() {

@@ -6,10 +6,8 @@ import {
   CirclePlus,
   User,
   CreditCard,
-  MessageSquare,
-  Search,
   Ambulance,
-  Bell,
+  Archive,
   ChevronDown,
   Settings,
   LogOut,
@@ -68,10 +66,8 @@ const Sidebar = () => {
     { icon: CirclePlus, label: "Patient Registration", path: "/receptionist/registration", indent: true },
     { icon: User, label: "Doctor availability", path: "/receptionist/doctors-schedule", indent: true },
     { icon: CreditCard, label: "Billing", path: "/receptionist/payments/general-fee", indent: true },
-    { icon: MessageSquare, label: "Messages", path: "/receptionist/messages" },
-    { icon: Search, label: "Self-Service", path: "/receptionist/self-service" },
     { icon: Ambulance, label: "Ambulance", path: "/receptionist/ambulance" },
-    { icon: Bell, label: "Notifications", path: "/receptionist/notifications" },
+    { icon: Archive, label: "Inventory", path: "/receptionist/inventory" },
   ];
 
   return (

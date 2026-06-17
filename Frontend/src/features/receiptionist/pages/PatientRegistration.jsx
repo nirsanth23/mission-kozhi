@@ -25,9 +25,7 @@ export default function PatientRegistration() {
   // Next Patient ID fetched from backend in background
   const [nextPatientId, setNextPatientId] = useState("Loading...");
 
-  // Ward capacity states
-  const [bedCapacity, setBedCapacity] = useState({ available: 0, total: 0 });
-  const [loadingBeds, setLoadingBeds] = useState(false);
+
 
   // Form State
   const [form, setForm] = useState({
@@ -71,30 +69,10 @@ export default function PatientRegistration() {
     }
   };
 
-  // Fetch Ward Beds to compute capacity dynamically
-  const fetchWardCapacity = async () => {
-    setLoadingBeds(true);
-    try {
-      const res = await fetch("/api/admin/beds", {
-        headers: getAuthHeaders()
-      });
-      if (res.ok) {
-        const beds = await res.json();
-        if (Array.isArray(beds) && beds.length > 0) {
-          const available = beds.filter(b => b.status === "Available" || b.status?.toLowerCase() === "available").length;
-          setBedCapacity({ available, total: beds.length });
-        }
-      }
-    } catch (err) {
-      console.error("Failed to fetch ward beds", err);
-    } finally {
-      setLoadingBeds(false);
-    }
-  };
+
 
   useEffect(() => {
     fetchNextId();
-    fetchWardCapacity();
   }, []);
 
   // Calculate age dynamically from DOB (DD/MM/YYYY)
@@ -320,7 +298,6 @@ export default function PatientRegistration() {
         setInsuranceVerified(false);
         setErrors({});
         fetchNextId();
-        fetchWardCapacity();
       } else if (response.status === 409) {
         const existingData = await response.json();
         setExistingPatient(existingData);
@@ -404,52 +381,7 @@ export default function PatientRegistration() {
             </div>
           </div>
 
-          {/* Card 2: Ward Capacity */}
-          <div className="w-[273px] h-[168px] bg-[#0D258C] text-white rounded-xl p-6 shadow-[0px_2px_4px_-2px_rgba(0,0,0,0.1),0px_4px_6px_-1px_rgba(0,0,0,0.1)] relative overflow-hidden">
-            <div className="absolute right-[-15px] bottom-[-10px] opacity-[0.08] pointer-events-none text-white">
-              <svg 
-                width="100" 
-                height="70" 
-                viewBox="0 0 100 70" 
-                fill="none" 
-                stroke="currentColor" 
-                strokeWidth="10" 
-                strokeLinecap="round" 
-                strokeLinejoin="round"
-              >
-                {/* Left leg and first arch */}
-                <path d="M 10 65 L 10 35 C 10 20 20 15 35 15 L 45 15 C 52 15 55 22 55 35" />
-                {/* Second arch */}
-                <path d="M 55 35 C 55 22 58 15 65 15 L 90 15 C 90 20 90 35 90 35" />
-                {/* Horizontal bar */}
-                <path d="M 10 35 L 90 35" />
-              </svg>
-            </div>
-            <div className="relative z-10 flex flex-col justify-between h-full">
-              <h2 className="text-[20px] font-semibold text-[#8294FC] leading-[28px] font-['Inter',sans-serif]">Ward Capacity</h2>
-              {loadingBeds ? (
-                <div className="flex items-center gap-2 h-10">
-                  <Loader2 className="animate-spin text-white" size={20} />
-                  <span className="text-sm font-medium text-white/80">Loading...</span>
-                </div>
-              ) : (
-                <div className="flex items-center gap-3">
-                  <span className="text-[48px] font-extrabold tracking-tight leading-none text-white">{bedCapacity.available}</span>
-                  <div className="flex flex-col text-[#8294FC] font-semibold font-['Inter',sans-serif]">
-                    <span className="text-[18px] leading-[24px]">/ {bedCapacity.total} Beds</span>
-                    <span className="text-[14px] leading-[20px]">Available</span>
-                  </div>
-                </div>
-              )}
-              {/* Custom visual progress bar */}
-              <div className="w-full h-2.5 bg-white/20 rounded-full overflow-hidden">
-                <div 
-                  className="h-full bg-white rounded-full transition-all duration-500" 
-                  style={{ width: `${(bedCapacity.available / Math.max(1, bedCapacity.total)) * 100}%` }}
-                />
-              </div>
-            </div>
-          </div>
+
 
           {/* Card 3: Registration Guidelines */}
           <div className="w-[273px] bg-white rounded-xl border border-[#C5C5D4] p-6 shadow-[0px_4px_6px_rgba(0,0,0,0.02)]">
