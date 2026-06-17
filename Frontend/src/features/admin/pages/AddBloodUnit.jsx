@@ -58,7 +58,8 @@ export default function AddBloodUnit() {
     donorName: "",
     collectionDate: "",
     expirationDate: "",
-    quantity: "450", // standard units ml
+    unitCount: "1",
+    unitVolume: "450",
     temperature: "4.0",
     storageLocation: "Refrigerator A-1",
     testStatus: "Pending",
@@ -93,6 +94,22 @@ export default function AddBloodUnit() {
       const loadDetails = async () => {
         try {
           const res = await getBloodUnitById(id);
+          const totalQty = res.quantity || 450;
+          
+          let deducedVolume = 450;
+          let deducedCount = 1;
+          
+          if (totalQty % 450 === 0) {
+            deducedVolume = 450;
+            deducedCount = totalQty / 450;
+          } else if (totalQty % 350 === 0) {
+            deducedVolume = 350;
+            deducedCount = totalQty / 350;
+          } else {
+            deducedVolume = 450;
+            deducedCount = totalQty / 450;
+          }
+
           setForm({
             unitId: res.unitId || "",
             bloodGroup: res.bloodGroup || "A+",
@@ -101,7 +118,8 @@ export default function AddBloodUnit() {
             donorName: res.donorName || "",
             collectionDate: res.collectionDate || "",
             expirationDate: res.expirationDate || "",
-            quantity: String(res.quantity || "450"),
+            unitCount: String(deducedCount),
+            unitVolume: String(deducedVolume),
             temperature: String(res.temperature || "4.0"),
             storageLocation: res.storageLocation || "Refrigerator A-1",
             testStatus: res.testStatus || "Pending",
@@ -162,7 +180,9 @@ export default function AddBloodUnit() {
     if (!form.donorName.trim()) newErrors.donorName = "Donor Name is required.";
     if (!form.collectionDate) newErrors.collectionDate = "Collection date is required.";
     if (!form.expirationDate) newErrors.expirationDate = "Expiration date is required.";
-    if (!form.quantity || Number(form.quantity) <= 0) newErrors.quantity = "Quantity must be a positive number.";
+    if (!form.unitCount || isNaN(Number(form.unitCount)) || Number(form.unitCount) <= 0) {
+      newErrors.unitCount = "Unit count must be a positive number.";
+    }
     if (form.temperature === "" || isNaN(Number(form.temperature))) newErrors.temperature = "Temperature must be a valid number.";
 
     setErrors(newErrors);
@@ -182,6 +202,7 @@ export default function AddBloodUnit() {
         calculatedStatus = "Discarded";
       }
 
+      const totalQty = Math.round(Number(form.unitCount) * Number(form.unitVolume));
       const bloodUnitPayload = {
         unitId: form.unitId,
         bloodGroup: form.bloodGroup,
@@ -190,7 +211,7 @@ export default function AddBloodUnit() {
         donorName: form.donorName,
         collectionDate: form.collectionDate,
         expirationDate: form.expirationDate,
-        quantity: Number(form.quantity),
+        quantity: totalQty,
         temperature: Number(form.temperature),
         storageLocation: form.storageLocation,
         testStatus: form.testStatus,
@@ -259,7 +280,7 @@ export default function AddBloodUnit() {
               <h2 className="text-sm font-extrabold text-[#0B2265]">Blood Identification & Details</h2>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
               <div>
                 <label className={labelCls}>Blood Group *</label>
                 <div className="relative">
@@ -297,16 +318,34 @@ export default function AddBloodUnit() {
               </div>
 
               <div>
-                <label className={labelCls}>Volume (ml) *</label>
+                <label className={labelCls}>Unit *</label>
                 <input
                   type="number"
-                  min="50"
-                  max="1000"
-                  value={form.quantity}
-                  onChange={update("quantity")}
-                  className={errors.quantity ? inputErrorCls : inputCls}
+                  min="1"
+                  max="100"
+                  value={form.unitCount}
+                  onChange={update("unitCount")}
+                  className={errors.unitCount ? inputErrorCls : inputCls}
+                  placeholder="e.g. 1"
                 />
-                {errors.quantity && <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.quantity}</p>}
+                {errors.unitCount && <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.unitCount}</p>}
+              </div>
+
+              <div>
+                <label className={labelCls}>Unit Volume *</label>
+                <div className="relative">
+                  <select
+                    value={form.unitVolume}
+                    onChange={update("unitVolume")}
+                    className={`${inputCls} appearance-none pr-10 h-[42px] cursor-pointer bg-white`}
+                  >
+                    <option value="350">350ml</option>
+                    <option value="450">450ml</option>
+                  </select>
+                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-400">
+                    <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" /></svg>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

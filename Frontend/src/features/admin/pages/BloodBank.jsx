@@ -543,6 +543,7 @@ function BloodSamplesTab({ samples = [], loading, fetchSamples }) {
                 <th className="py-3.5 px-6">Donor Name</th>
                 <th className="py-3.5 px-6">Blood Group</th>
                 <th className="py-3.5 px-6">Component Type</th>
+                <th className="py-3.5 px-6">Unit</th>
                 <th className="py-3.5 px-6">Volume</th>
                 <th className="py-3.5 px-6">Storage Location</th>
                 <th className="py-3.5 px-6">Expiry Date</th>
@@ -552,7 +553,7 @@ function BloodSamplesTab({ samples = [], loading, fetchSamples }) {
             <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan="8" className="py-14 text-center text-slate-400 font-semibold">
+                  <td colSpan="9" className="py-14 text-center text-slate-400 font-semibold">
                     <div className="flex items-center justify-center gap-2">
                       <div className="w-4 h-4 rounded-full border-2 border-[#0B2265] border-t-transparent animate-spin" />
                       <span>Loading blood samples from database...</span>
@@ -561,13 +562,23 @@ function BloodSamplesTab({ samples = [], loading, fetchSamples }) {
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan="8" className="py-14 text-center text-slate-400 font-semibold">
+                  <td colSpan="9" className="py-14 text-center text-slate-400 font-semibold">
                     No blood samples found.
                   </td>
                 </tr>
               ) : (
                 filtered.map((row) => {
                   const isExpired = row.expirationDate ? new Date(row.expirationDate) < new Date() : false;
+                  
+                  let deducedCount = 1;
+                  if (row.quantity % 450 === 0) {
+                    deducedCount = row.quantity / 450;
+                  } else if (row.quantity % 350 === 0) {
+                    deducedCount = row.quantity / 350;
+                  } else {
+                    deducedCount = Math.round(row.quantity / 450) || 1;
+                  }
+
                   return (
                     <tr key={row.id} className="hover:bg-slate-50/60 transition-colors bg-white">
                       <td className="py-4 px-6 font-bold text-slate-800">{row.unitId}</td>
@@ -578,6 +589,7 @@ function BloodSamplesTab({ samples = [], loading, fetchSamples }) {
                         </span>
                       </td>
                       <td className="py-4 px-6 font-semibold text-slate-600">{row.componentType}</td>
+                      <td className="py-4 px-6 font-semibold text-slate-600">{deducedCount}</td>
                       <td className="py-4 px-6 font-semibold text-slate-600">{row.quantity}ml</td>
                       <td className="py-4 px-6 font-semibold text-slate-500">{row.storageLocation}</td>
                       <td className={`py-4 px-6 font-bold ${isExpired ? "text-red-600" : "text-slate-700"}`}>{row.expirationDate}</td>

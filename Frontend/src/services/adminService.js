@@ -197,4 +197,26 @@ export const deleteDonor = async (id) => {
   return response.data;
 };
 
+// Admin Assets management endpoints
+export const getAllAssets = async () => {
+  const response = await axios.get(`${API_BASE}/assets`);
+  return response.data;
+};
+
+export const createAsset = async (data) => {
+  const response = await axios.post(`${API_BASE}/assets`, data);
+  return response.data;
+};
+
+export const updateAsset = async (id, data) => {
+  const response = await axios.put(`${API_BASE}/assets/${id}`, data);
+  return response.data;
+};
+
+export const deleteAsset = async (id) => {
+  const response = await axios.delete(`${API_BASE}/assets/${id}`);
+  return response.data;
+};
+
+
 
