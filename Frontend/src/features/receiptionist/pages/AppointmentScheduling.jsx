@@ -744,7 +744,7 @@ export default function AppointmentScheduling() {
       <div className="mt-12 flex justify-between items-center bg-white border border-gray-100 rounded-3xl p-6 shadow-sm">
         <div className="flex items-center gap-4">
             <button 
-              onClick={() => navigate("/receptionist/doctors-schedule")}
+              onClick={() => navigate("/receptionist/doctors-availability")}
               className="flex items-center gap-2 w-[196.77px] h-[42px] justify-center rounded-[8px] border border-[#BFDBFE] bg-[#EFF6FF] text-[#061E8A] font-bold text-sm transition hover:bg-[#DBEAFE]"
             >
               <RefreshCw size={18} />

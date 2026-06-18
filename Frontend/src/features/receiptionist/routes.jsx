@@ -8,7 +8,8 @@ import Dashboard from "./pages/Dashboard";
 import PatientRegistration from "./pages/PatientRegistration";
 import AppointmentScheduling from "./pages/AppointmentScheduling";  
 import AppointmentManagement from "./pages/AppointmentManagement";
-import DoctorAvailability from "./pages/DoctorAvailability"; 
+import DoctorSchedule from "./pages/DoctorSchedule";
+import DoctorAvailability from "./pages/DoctorAvailability";
 import Emergency from "./pages/Emergency";
 import Inpatient from "./pages/Inpatient"; 
 import Settings from "./pages/Settings"; 
@@ -16,7 +17,6 @@ import Ambulance from "./pages/Ambulance";
 import PatientCheckIn from "./pages/PatientCheckIn";
 import RescheduleCancel from "./pages/RescheduleCancel";
 import VisitorInquiries from "./pages/VisitorInquiries";
-import Inventory from "./pages/Inventory";
 
 import Billing from "./pages/Billing";
 
@@ -41,12 +41,12 @@ function ReceptionistLayout() {
             <Route path="registration" element={<PatientRegistration />} />
             <Route path="appointments" element={<AppointmentManagement />} />
             <Route path="appointments/new" element={<AppointmentScheduling />} />
-            <Route path="doctors-schedule" element={<DoctorAvailability />} />
+            <Route path="doctors-schedule" element={<DoctorSchedule />} />
+            <Route path="doctors-availability" element={<DoctorAvailability />} />
             <Route path="emergency" element={<Emergency />} />
             <Route path="inpatient" element={<Inpatient />} />
             <Route path="settings" element={<Settings />} />
             <Route path="ambulance" element={<Ambulance />} />
-            <Route path="inventory" element={<Inventory />} />
             <Route path="payments/general-fee" element={<Billing />} />
             <Route path="appointments/new" element={<NewAppointment />} />
             <Route path="inpatient/new" element={<NewInpatient />} />
