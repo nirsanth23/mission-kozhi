@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import {
   Search, User, Filter, Plus, Trash2, Calendar, Activity, Clock,
@@ -12,6 +12,7 @@ import { useNurseProfile } from "../context/NurseProfileContext";
 const VISIT_TYPES = ["Routine Round", "Emergency", "Post-Op Check", "Medication"];
 
 export default function NurseInpatientServices() {
+  const navigate = useNavigate();
   const { profile } = useNurseProfile();
   const [searchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState("inpatients");
@@ -248,9 +249,17 @@ export default function NurseInpatientServices() {
     <NurseLayout>
       <div className="flex flex-col gap-6 px-2 py-4 font-sans">
         {/* Header */}
-        <div>
-          <h1 className="text-[28px] font-bold text-[#061E8A]">Patient Services</h1>
-          <p className="text-sm text-gray-500 mt-1">Manage inpatient visits, extra services, billing, discharge, and re-admission.</p>
+        <div className="flex justify-between items-center">
+          <div>
+            <h1 className="text-[28px] font-bold text-[#061E8A]">Patient Services</h1>
+            <p className="text-sm text-gray-500 mt-1">Manage inpatient visits, extra services, billing, discharge, and re-admission.</p>
+          </div>
+          <button 
+            onClick={() => navigate("/nurse/beds")} 
+            className="px-4 py-2 rounded-xl border border-gray-250 text-gray-750 text-xs font-bold hover:bg-gray-50 transition"
+          >
+            ← Back to Bed Management
+          </button>
         </div>
 
         {/* Status Message */}

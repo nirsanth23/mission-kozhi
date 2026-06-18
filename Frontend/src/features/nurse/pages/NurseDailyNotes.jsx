@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import NurseLayout from "../component/layout/NurseLayout";
 import Modal from "../component/common/Modal";
@@ -7,6 +7,7 @@ import { useNurseProfile } from "../context/NurseProfileContext";
 import { FileText, Image, Paperclip, Save } from "lucide-react";
 
 export default function NurseDailyNotes() {
+  const navigate = useNavigate();
   const { profile } = useNurseProfile();
   const [searchParams] = useSearchParams();
   const patientIdParam = searchParams.get("patientId") || "";
@@ -120,9 +121,17 @@ export default function NurseDailyNotes() {
     <NurseLayout>
       <div className="flex flex-col gap-6 px-2 py-4 font-sans">
         {/* Header */}
-        <div>
-          <h1 className="text-[28px] font-bold text-[#061E8A]">Daily Nursing Notes</h1>
-          <p className="text-sm text-gray-500 mt-1">Document patient observations, shift reports, and clinical notes.</p>
+        <div className="flex justify-between items-center">
+          <div>
+            <h1 className="text-[28px] font-bold text-[#061E8A]">Daily Nursing Notes</h1>
+            <p className="text-sm text-gray-500 mt-1">Document patient observations, shift reports, and clinical notes.</p>
+          </div>
+          <button 
+            onClick={() => navigate("/nurse/beds")} 
+            className="px-4 py-2 rounded-xl border border-gray-250 text-gray-750 text-xs font-bold hover:bg-gray-50 transition"
+          >
+            ← Back to Bed Management
+          </button>
         </div>
 
         {/* Editor Card */}

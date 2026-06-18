@@ -478,12 +478,18 @@ export default function NurseBedWard() {
                   )}
                 </div>
 
-                <div className="px-5 pb-4">
+                <div className="px-5 pb-4 flex flex-col gap-2">
                   <button 
                     onClick={() => navigate("/nurse/admissions")}
                     className="w-full py-3 rounded-xl bg-[#061E8A] text-white text-xs font-bold shadow-md hover:bg-[#041B83] active:scale-95 transition flex items-center justify-center gap-2"
                   >
                     <UserPlus size={14} /> Add New Admission
+                  </button>
+                  <button 
+                    onClick={() => navigate("/nurse/patient-transfer")}
+                    className="w-full py-3 rounded-xl border border-gray-200 text-gray-750 text-xs font-bold hover:bg-gray-50 active:scale-95 transition flex items-center justify-center gap-2"
+                  >
+                    <ArrowRightLeft size={14} className="text-gray-500" /> Patient Transfer Desk
                   </button>
                 </div>
               </div>

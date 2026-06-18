@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { ArrowRightLeft, Check, RefreshCw } from "lucide-react";
 import NurseLayout from "../component/layout/NurseLayout";
 
 export default function NursePatientTransfer() {
+  const navigate = useNavigate();
   const [patientId, setPatientId] = useState("");
   const [matched, setMatched] = useState(null);
   const [transferWard, setTransferWard] = useState("");
@@ -113,9 +115,17 @@ export default function NursePatientTransfer() {
     <NurseLayout>
       <div className="flex flex-col gap-6 px-2 py-4 font-sans">
         {/* Header */}
-        <div>
-          <h1 className="text-[28px] font-bold text-[#061E8A]">Patient Transfer</h1>
-          <p className="text-sm text-gray-500 mt-1">Transfer patients between wards and beds with doctor approval.</p>
+        <div className="flex justify-between items-center">
+          <div>
+            <h1 className="text-[28px] font-bold text-[#061E8A]">Patient Transfer</h1>
+            <p className="text-sm text-gray-500 mt-1">Transfer patients between wards and beds with doctor approval.</p>
+          </div>
+          <button 
+            onClick={() => navigate("/nurse/beds")} 
+            className="px-4 py-2 rounded-xl border border-gray-250 text-gray-750 text-xs font-bold hover:bg-gray-50 transition"
+          >
+            ← Back to Bed Management
+          </button>
         </div>
 
         {/* Form Card */}
