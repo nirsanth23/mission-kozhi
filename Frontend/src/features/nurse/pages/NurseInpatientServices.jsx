@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import axios from "axios";
 import {
   Search, User, Filter, Plus, Trash2, Calendar, Activity, Clock,
@@ -12,6 +13,7 @@ const VISIT_TYPES = ["Routine Round", "Emergency", "Post-Op Check", "Medication"
 
 export default function NurseInpatientServices() {
   const { profile } = useNurseProfile();
+  const [searchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState("inpatients");
   const [patientTypeTab, setPatientTypeTab] = useState("INPATIENT");
   const [inpatients, setInpatients] = useState([]);
@@ -49,6 +51,34 @@ export default function NurseInpatientServices() {
       setInpatients(inp);
       setOutpatients(out);
       setServiceTypes(svcTypes);
+
+      const pId = searchParams.get("patientId");
+      if (pId) {
+        let found = inp.find(p => p.patientId === pId);
+        let type = "INPATIENT";
+        if (!found) {
+          found = out.find(p => p.patientId === pId);
+          type = "OUTPATIENT";
+        }
+        if (found) {
+          setSelectedPatient({ ...found, type });
+          setVisitForm(prev => ({ ...prev, patientId: pId }));
+          setServiceForm(prev => ({ ...prev, patientId: pId, patientType: type }));
+          if (type === "INPATIENT") {
+            const [visits, services] = await Promise.all([
+              nurseInpatientService.getVisitsByPatient(pId),
+              nurseInpatientService.getServicesByPatient(pId)
+            ]);
+            const visitFeeTotal = visits.reduce((acc, v) => acc + (v.fee || 0), 0);
+            const serviceFeeTotal = services.reduce((acc, s) => acc + (s.totalPrice || 0), 0);
+            setBilling({
+              visitCount: visits.length, visitFeeTotal, visits,
+              serviceCount: services.length, serviceFeeTotal, services,
+              grandTotal: visitFeeTotal + serviceFeeTotal
+            });
+          }
+        }
+      }
     } catch (e) {
       console.error("Error loading data:", e);
     } finally {

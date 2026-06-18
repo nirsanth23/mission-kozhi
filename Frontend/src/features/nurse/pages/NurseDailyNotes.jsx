@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import axios from "axios";
 import NurseLayout from "../component/layout/NurseLayout";
 import Modal from "../component/common/Modal";
@@ -7,11 +8,13 @@ import { FileText, Image, Paperclip, Save } from "lucide-react";
 
 export default function NurseDailyNotes() {
   const { profile } = useNurseProfile();
+  const [searchParams] = useSearchParams();
+  const patientIdParam = searchParams.get("patientId") || "";
   const editorRef = useRef(null);
   const imageInputRef = useRef(null);
   const fileInputRef = useRef(null);
 
-  const [patientId, setPatientId] = useState("");
+  const [patientId, setPatientId] = useState(patientIdParam);
   const [wardBed, setWardBed] = useState("");
   const [shift, setShift] = useState("Morning");
   const [history, setHistory] = useState([]);
@@ -24,7 +27,25 @@ export default function NurseDailyNotes() {
     return { API_BASE_URL, headers };
   };
 
-  useEffect(() => { fetchNotes(); }, []);
+  useEffect(() => {
+    fetchNotes();
+    if (patientIdParam) {
+      fetchPatientWardBed(patientIdParam);
+    }
+  }, [patientIdParam]);
+
+  const fetchPatientWardBed = async (pId) => {
+    try {
+      const { API_BASE_URL, headers } = getApiConfig();
+      const res = await axios.get(`${API_BASE_URL}/api/inpatient`, { headers });
+      const found = res.data.find(p => p.patientId === pId);
+      if (found) {
+        setWardBed(`${found.room}/${found.bed}`);
+      }
+    } catch (e) {
+      console.error("Error fetching patient ward bed:", e);
+    }
+  };
 
   const fetchNotes = async () => {
     try {

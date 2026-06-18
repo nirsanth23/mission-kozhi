@@ -122,6 +122,17 @@ const Navbar = () => {
                         </div>
                       )}
                     </div>
+                    <div className="p-3 border-t border-gray-50 bg-[#F8FAFC] flex justify-center">
+                      <button
+                        onClick={() => {
+                          setShowNotifications(false);
+                          navigate("/nurse/notifications");
+                        }}
+                        className="text-[10px] font-bold text-[#061E8A] hover:underline uppercase tracking-wider"
+                      >
+                        View All Notifications
+                      </button>
+                    </div>
                   </div>
                 </>
               )}

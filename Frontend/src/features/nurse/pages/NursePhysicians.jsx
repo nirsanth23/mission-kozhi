@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import {
-  Printer, RefreshCw, ChevronRight, MessageSquare, BarChart3, Send
+  Printer, RefreshCw, ChevronRight, MessageSquare, BarChart3, Send, Calendar
 } from "lucide-react";
 import axios from "axios";
 import NurseLayout from "../component/layout/NurseLayout";
 
 export default function NursePhysicians() {
+  const navigate = useNavigate();
   const [staffData, setStaffData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedStaff, setSelectedStaff] = useState(null);
@@ -113,7 +115,10 @@ export default function NursePhysicians() {
             </p>
           </div>
           <div className="flex gap-3">
-            <button onClick={handlePrintRoster} className="flex items-center gap-2 px-5 py-2.5 rounded-xl border-2 border-[#061E8A] text-[#061E8A] text-sm font-bold hover:bg-blue-50 transition">
+            <button onClick={() => navigate("/nurse/schedule")} className="flex items-center gap-2 px-5 py-2.5 rounded-xl border-2 border-[#061E8A] text-[#061E8A] text-sm font-bold hover:bg-blue-50 transition">
+              <Calendar size={16} /> View My Duty Schedule
+            </button>
+            <button onClick={handlePrintRoster} className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-gray-200 text-gray-750 text-sm font-bold hover:bg-gray-50 transition">
               <Printer size={16} /> Print Roster
             </button>
             <button onClick={handleRequestShiftChange} className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#061E8A] text-white text-sm font-bold shadow-md hover:bg-[#041B83] active:scale-95 transition">

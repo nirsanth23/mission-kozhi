@@ -133,7 +133,12 @@ export default function NurseDashboard() {
           {/* Ward Census */}
           <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex flex-col justify-between min-h-[150px]">
             <div>
-              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">WARD CENSUS</p>
+              <div className="flex justify-between items-start">
+                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">WARD CENSUS</p>
+                <Link to="/nurse/emergency-beds" className="text-[10px] font-bold text-[#061E8A] hover:underline uppercase tracking-wider">
+                  View Emergency Beds
+                </Link>
+              </div>
               <div className="flex items-baseline gap-2 mt-2">
                 <span className="text-[44px] font-black text-[#041B83] leading-none">{census.occupied}</span>
                 <span className="text-[20px] text-gray-400 font-bold">/ {census.total}</span>
@@ -150,7 +155,9 @@ export default function NurseDashboard() {
             <div>
               <div className="flex justify-between items-start">
                 <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">MEDICATION ROUNDS</p>
-                <span className="bg-blue-50 text-[#061E8A] text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded-md">IN PROGRESS</span>
+                <Link to="/nurse/inpatient-services" className="text-[10px] font-bold text-[#061E8A] hover:underline uppercase tracking-wider">
+                  Log Services
+                </Link>
               </div>
               <h3 className="font-bold text-gray-800 mt-2 text-base">Morning Shift A</h3>
               <p className="text-xs text-gray-400 mt-1">Next scheduled: <span className="text-[#061E8A] font-bold">11:30 AM</span></p>
@@ -174,7 +181,12 @@ export default function NurseDashboard() {
                 {patients.length < 10 ? `0${patients.length}` : patients.length}
               </div>
             </div>
-            <p className="text-xs font-semibold text-white/80">High-acuity patients assigned</p>
+            <div className="flex justify-between items-center mt-2">
+              <p className="text-xs font-semibold text-white/80">High-acuity patients assigned</p>
+              <Link to="/nurse/schedule" className="text-[10px] font-bold text-white/80 hover:text-white hover:underline uppercase tracking-wider">
+                View Full Schedule
+              </Link>
+            </div>
           </div>
         </div>
 

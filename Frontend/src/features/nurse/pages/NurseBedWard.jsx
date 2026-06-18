@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import {
   BedDouble, CheckCircle2, LogOut, AlertTriangle,
   ZoomIn, ZoomOut, UserPlus, ArrowRightLeft, Wrench,
-  Eye, MoreVertical, ClipboardCheck, FileEdit, XCircle, Info, X
+  Eye, MoreVertical, ClipboardCheck, FileEdit, XCircle, Info, X,
+  HeartPulse, Stethoscope, FileText
 } from "lucide-react";
 import axios from "axios";
 import NurseLayout from "../component/layout/NurseLayout";
@@ -174,6 +175,9 @@ export default function NurseBedWard() {
     { icon: ArrowRightLeft, label: "Bed Transfer", action: "transfer" },
     { icon: ClipboardCheck, label: "Mark for Discharge", action: "discharge" },
     { icon: FileEdit, label: "Update Case Details", action: "update" },
+    { icon: HeartPulse, label: "Vitals & Monitoring", action: "vitals" },
+    { icon: FileText, label: "Nursing Notes", action: "notes" },
+    { icon: Stethoscope, label: "Log Visit / Services", action: "services" },
     { icon: XCircle, label: "Cancel Admission", action: "cancel", danger: true }
   ];
 
@@ -188,6 +192,24 @@ export default function NurseBedWard() {
         navigate(`/nurse/discharge-management?patientId=${bed.patientId}`);
       } else {
         alert("Patient ID not found for this bed.");
+      }
+    } else if (action === "vitals") {
+      if (bed.patientId) {
+        navigate(`/nurse/vitals/add/${bed.patientId}`);
+      } else {
+        navigate(`/nurse/vitals`);
+      }
+    } else if (action === "notes") {
+      if (bed.patientId) {
+        navigate(`/nurse/daily-notes?patientId=${bed.patientId}`);
+      } else {
+        navigate(`/nurse/daily-notes`);
+      }
+    } else if (action === "services") {
+      if (bed.patientId) {
+        navigate(`/nurse/inpatient-services?patientId=${bed.patientId}`);
+      } else {
+        navigate(`/nurse/inpatient-services`);
       }
     } else if (action === "update") {
       const newDiag = prompt(`Update Diagnosis for ${bed.patient}:`, bed.diagnosis || "");
@@ -326,9 +348,17 @@ export default function NurseBedWard() {
               <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 overflow-hidden">
                 <div className="flex justify-between items-center mb-1">
                   <h2 className="text-base font-black text-gray-900">Interactive Ward Layout</h2>
-                  <div className="flex gap-2">
-                    <button onClick={handleZoomIn} className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center hover:bg-gray-50 active:scale-90 transition"><ZoomIn size={14} className="text-gray-500" /></button>
-                    <button onClick={handleZoomOut} className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center hover:bg-gray-50 active:scale-90 transition"><ZoomOut size={14} className="text-gray-500" /></button>
+                  <div className="flex items-center gap-3">
+                    <button 
+                      onClick={() => navigate("/nurse/emergency-beds")}
+                      className="px-3 py-1.5 rounded-lg border border-red-200 text-xs font-bold text-[#C92A2A] bg-red-50 hover:bg-red-100 active:scale-95 transition flex items-center gap-1.5 uppercase tracking-wider"
+                    >
+                      <AlertTriangle size={12} /> View Emergency Rooms
+                    </button>
+                    <div className="flex gap-1.5">
+                      <button onClick={handleZoomIn} className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center hover:bg-gray-50 active:scale-90 transition"><ZoomIn size={14} className="text-gray-500" /></button>
+                      <button onClick={handleZoomOut} className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center hover:bg-gray-50 active:scale-90 transition"><ZoomOut size={14} className="text-gray-500" /></button>
+                    </div>
                   </div>
                 </div>
                 <p className="text-xs text-gray-400 mb-4">Ward 4C - Intensive Care Unit • Zoom: {Math.round(zoomScale * 100)}%</p>
