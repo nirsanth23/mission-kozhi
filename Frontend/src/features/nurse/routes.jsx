@@ -12,6 +12,16 @@ import PatientDischargeManagement from "./pages/PatientDischargeManagement";
 import NursePhysicians from "./pages/NursePhysicians";
 import NurseInventory from "./pages/NurseInventory";
 
+// Restored legacy pages
+import NurseVitals from "./pages/NurseVitals";
+import NurseAddVitals from "./pages/NurseAddVitals";
+import NurseDailyNotes from "./pages/NurseDailyNotes";
+import NurseEmergencyBeds from "./pages/NurseEmergencyBeds";
+import NurseNotifications from "./pages/NurseNotifications";
+import NursePatientTransfer from "./pages/NursePatientTransfer";
+import NurseSchedule from "./pages/NurseSchedule";
+import NurseInpatientServices from "./pages/NurseInpatientServices";
+
 export default function NurseRoutes() {
   return (
     <Route path="/nurse" element={
@@ -30,6 +40,17 @@ export default function NurseRoutes() {
       <Route path="inventory" element={<NurseInventory />} />
       <Route path="discharge-management" element={<PatientDischargeManagement />} />
       <Route path="settings" element={<NurseSettings />} />
+      
+      {/* Restored legacy routes */}
+      <Route path="vitals" element={<NurseVitals />} />
+      <Route path="vitals/add/:id" element={<NurseAddVitals />} />
+      <Route path="schedule" element={<NurseSchedule />} />
+      <Route path="daily-notes" element={<NurseDailyNotes />} />
+      <Route path="emergency-beds" element={<NurseEmergencyBeds />} />
+      <Route path="notifications" element={<NurseNotifications />} />
+      <Route path="patient-transfer" element={<NursePatientTransfer />} />
+      <Route path="inpatient-services" element={<NurseInpatientServices />} />
     </Route>
   );
 }
+
