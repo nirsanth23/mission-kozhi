@@ -218,5 +218,10 @@ export const deleteAsset = async (id) => {
   return response.data;
 };
 
+export const getDepartments = async () => {
+  const response = await axios.get(`${API_BASE}/settings/departments`);
+  return response.data;
+};
+
 
 

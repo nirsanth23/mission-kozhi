@@ -18,7 +18,17 @@ import {
   ClipboardList,
   ChevronDown,
   ChevronUp,
-  UserPlus
+  UserPlus,
+  Boxes,
+  Clock,
+  TrendingUp,
+  Building2,
+  Network,
+  UserCheck,
+  Coins,
+  CalendarRange,
+  Layers,
+  Lock
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 
@@ -32,6 +42,9 @@ export default function AdminSidebar() {
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(
     location.pathname.startsWith("/admin/settings")
   );
+  const [inventoryMenuOpen, setInventoryMenuOpen] = useState(
+    location.pathname.startsWith("/admin/inventory-control")
+  );
 
   const userRoleItems = [
     { icon: UserCog, label: "Doctors", path: "/admin/management/doctors" },
@@ -44,17 +57,25 @@ export default function AdminSidebar() {
   ];
 
   const settingsSubItems = [
-    { label: "Hospital Profile", path: "/admin/settings/hospital-profile" },
-    { label: "Department & Lab", path: "/admin/settings/department-lab" },
-    { label: "Role Management", path: "/admin/settings/role-management" },
-    { label: "Doctor Duty & Fee", path: "/admin/settings/doctordutyfee" },
-    { label: "Duty Schedule", path: "/admin/settings/dutyschedule" },
-    { label: "Service & Lab Pricing", path: "/admin/settings/servicelabpricing" },
-    { label: "Security Settings", path: "/admin/settings/security" }
+    { icon: Building2, label: "Hospital Profile", path: "/admin/settings/hospital-profile" },
+    { icon: Network, label: "Department & Lab", path: "/admin/settings/department-lab" },
+    { icon: UserCheck, label: "Role Management", path: "/admin/settings/role-management" },
+    { icon: Coins, label: "Doctor Duty & Fee", path: "/admin/settings/doctordutyfee" },
+    { icon: CalendarRange, label: "Duty Schedule", path: "/admin/settings/dutyschedule" },
+    { icon: Layers, label: "Service & Lab Pricing", path: "/admin/settings/servicelabpricing" },
+    { icon: Lock, label: "Security Settings", path: "/admin/settings/security" }
+  ];
+
+  const inventorySubItems = [
+    { icon: Boxes, label: "Inventory Control", path: "/admin/inventory-control" },
+    { icon: Clock, label: "Pending Requests", path: "/admin/inventory-control/pending-requests" },
+    { icon: TrendingUp, label: "Stock Report & Analytics", path: "/admin/inventory-control/reports-analytics" },
+    { icon: Truck, label: "Supplier Management", path: "/admin/inventory-control/suppliers" }
   ];
 
   const isUserSectionActive = location.pathname.startsWith("/admin/management") || location.pathname === "/admin/add-user";
   const isSettingsSectionActive = location.pathname.startsWith("/admin/settings");
+  const isInventorySectionActive = location.pathname.startsWith("/admin/inventory-control");
 
   return (
     <aside className="w-64 bg-[#0A1B44] text-slate-300 h-full overflow-y-auto border-r border-blue-950 flex flex-col select-none z-40">
@@ -140,20 +161,49 @@ export default function AdminSidebar() {
             <span>Billing & Financial Analytics</span>
           </NavLink>
 
-          {/* Inventory (Selected in Figma) */}
-          <NavLink
-            to="/admin/inventory-control"
-            className={({ isActive }) =>
-              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
-                isActive
-                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+          {/* Inventory Collapsible Dropdown */}
+          <div>
+            <button
+              onClick={() => setInventoryMenuOpen(!inventoryMenuOpen)}
+              className={`flex items-center justify-between w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                isInventorySectionActive
+                  ? "text-white"
                   : "hover:bg-white/5 hover:text-white"
-              }`
-            }
-          >
-            <Package size={16} />
-            <span>Inventory</span>
-          </NavLink>
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <Package size={16} className={isInventorySectionActive ? "text-[#4FC3F7]" : ""} />
+                <span>Inventory</span>
+              </div>
+              {inventoryMenuOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+            </button>
+
+            {inventoryMenuOpen && (
+              <ul className="mt-1 ml-4 pl-3 border-l border-blue-900/50 space-y-1">
+                {inventorySubItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <li key={item.label}>
+                      <NavLink
+                        to={item.path}
+                        end={item.path === "/admin/inventory-control"}
+                        className={({ isActive }) =>
+                          `flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-semibold transition-all ${
+                            isActive
+                              ? "bg-white/10 text-white font-bold"
+                              : "text-slate-400 hover:bg-white/5 hover:text-white"
+                          }`
+                        }
+                      >
+                        <Icon size={12} />
+                        <span>{item.label}</span>
+                      </NavLink>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
 
           {/* Ambulance */}
           <NavLink
@@ -309,22 +359,26 @@ export default function AdminSidebar() {
 
             {settingsMenuOpen && (
               <ul className="mt-1 ml-4 pl-3 border-l border-blue-900/50 space-y-1">
-                {settingsSubItems.map((item) => (
-                  <li key={item.label}>
-                    <NavLink
-                      to={item.path}
-                      className={({ isActive }) =>
-                        `flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-semibold transition-all ${
-                          isActive
-                            ? "bg-white/10 text-white font-bold"
-                            : "text-slate-400 hover:bg-white/5 hover:text-white"
-                        }`
-                      }
-                    >
-                      <span>{item.label}</span>
-                    </NavLink>
-                  </li>
-                ))}
+                {settingsSubItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <li key={item.label}>
+                      <NavLink
+                        to={item.path}
+                        className={({ isActive }) =>
+                          `flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-semibold transition-all ${
+                            isActive
+                              ? "bg-white/10 text-white font-bold"
+                              : "text-slate-400 hover:bg-white/5 hover:text-white"
+                          }`
+                        }
+                      >
+                        <Icon size={12} />
+                        <span>{item.label}</span>
+                      </NavLink>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
