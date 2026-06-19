@@ -102,6 +102,7 @@ public class DoctorScheduleService {
             List<AdminDoctorSlotOverride> overrides = overrideRepository
                     .findByDoctorNameIgnoreCaseAndSpecializationIgnoreCaseAndOverrideDate(doc.getName(), doc.getSpecialization(), date);
 
+            List<Map<String, Object>> dutySlotsList = new ArrayList<>();
             String status = "Unavailable";
             int availableSlots = 0;
             int unavailableSlots = 0;
@@ -144,9 +145,15 @@ public class DoctorScheduleService {
 
                             String slotTimeStr = slot.getStartTime() + " - " + slot.getEndTime();
 
+                            Map<String, Object> slotDetail = new LinkedHashMap<>();
+                            slotDetail.put("timeRange", slotTimeStr);
+                            slotDetail.put("maxSlots", slot.getMaxSlots());
+
                             if (isOverriddenOff) {
                                 unavailableSlots++;
                                 offTimeRanges.add(slotTimeStr);
+                                slotDetail.put("availableSlots", 0);
+                                slotDetail.put("status", "Unavailable");
                             } else {
                                 // Count booked appointments for this slot
                                 String normalizedSlotStart = normalizeTime(slot.getStartTime());
@@ -155,7 +162,9 @@ public class DoctorScheduleService {
                                         .count();
 
                                 int remaining = Math.max(0, slot.getMaxSlots() - (int) bookedInSlot);
+                                slotDetail.put("availableSlots", remaining);
                                 if (remaining > 0) {
+                                    slotDetail.put("status", "Available");
                                     availableSlots += remaining;
                                     activeTimeRanges.add(slotTimeStr);
 
@@ -173,9 +182,11 @@ public class DoctorScheduleService {
                                         futureAvailableSlots.add(slot.getStartTime());
                                     }
                                 } else {
+                                    slotDetail.put("status", "Fully Booked");
                                     offTimeRanges.add(slotTimeStr + " (Full)");
                                 }
                             }
+                            dutySlotsList.add(slotDetail);
                         }
 
                         // Determine final status
@@ -301,6 +312,7 @@ public class DoctorScheduleService {
                     .todaysAppointments(appointmentsCount)
                     .status(status)
                     .notes(dbRecord.getNotes())
+                    .dutySlots(dutySlotsList)
                     .build();
 
             dtos.add(dto);

@@ -39,6 +39,8 @@ export default function AppointmentScheduling() {
   const [selectedTime, setSelectedTime] = useState(null);
   const [notes, setNotes] = useState("");
   const [remainingSlots, setRemainingSlots] = useState(null);
+  const [availableShifts, setAvailableShifts] = useState([]);
+  const [isShiftsLoading, setIsShiftsLoading] = useState(false);
 
   // Handle pre-filled patient from navigation state
   useEffect(() => {
@@ -113,25 +115,84 @@ export default function AppointmentScheduling() {
     } catch (err) { console.error("Config fetch error:", err); }
   };
 
-  // Check Availability when date, time, or doctor changes
+  // Fetch available shifts and their remaining slots when date or doctor config changes
   useEffect(() => {
-    if (selectedDoctor && selectedDate && selectedTime) {
-      checkAvailability();
+    if (selectedDoctor && selectedDate && doctorConfig) {
+      loadDoctorShifts();
+    } else {
+      setAvailableShifts([]);
+    }
+  }, [selectedDoctor, selectedDate, doctorConfig]);
+
+  const loadDoctorShifts = async () => {
+    setIsShiftsLoading(true);
+    try {
+      const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+      const dayName = days[selectedDate.getDay()];
+      const daySchedule = doctorConfig?.schedule?.find(s => s.day === dayName);
+      
+      if (!daySchedule || daySchedule.offDuty || !daySchedule.active) {
+        setAvailableShifts([]);
+        setIsShiftsLoading(false);
+        return;
+      }
+      
+      const slots = daySchedule.slots || [];
+      const dateStr = selectedDate.toISOString().split('T')[0];
+      
+      // Fetch overrides for this date
+      const overridesRes = await fetch(`/api/admin/doctor-duty-fee/overrides?doctorName=${encodeURIComponent(selectedDoctor.name)}&specialization=${encodeURIComponent(selectedDoctor.specialization)}&startDate=${dateStr}&endDate=${dateStr}`, {
+        headers: getAuthHeaders()
+      });
+      const overridesData = overridesRes.ok ? await overridesRes.json() : [];
+      const inactiveKeys = new Set(
+        overridesData.filter(o => o.isOff).map(o => `${o.startTime}_${o.endTime}`)
+      );
+      
+      // Filter out overridden shifts
+      const activeShifts = slots.filter(s => s.active && !inactiveKeys.has(`${s.from}_${s.to}`));
+      
+      // For each active shift, fetch the remaining slots
+      const shiftsWithSlots = await Promise.all(
+        activeShifts.map(async (shift) => {
+          const timeStr = formatTimeToBackend(shift.from);
+          try {
+            const res = await fetch(`/api/appointments/remaining-slots?doctorName=${encodeURIComponent(selectedDoctor.name)}&date=${dateStr}&time=${timeStr}`, {
+              headers: getAuthHeaders()
+            });
+            const remaining = res.ok ? await res.json() : shift.maxSlots;
+            return {
+              ...shift,
+              timeRange: `${shift.from} - ${shift.to}`,
+              remainingSlots: remaining
+            };
+          } catch (e) {
+            return {
+              ...shift,
+              timeRange: `${shift.from} - ${shift.to}`,
+              remainingSlots: shift.maxSlots
+            };
+          }
+        })
+      );
+      
+      setAvailableShifts(shiftsWithSlots);
+    } catch (err) {
+      console.error("Error loading doctor shifts", err);
+      setAvailableShifts([]);
+    } finally {
+      setIsShiftsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedTime && availableShifts.length > 0) {
+      const activeShift = availableShifts.find(s => s.from === selectedTime);
+      setRemainingSlots(activeShift ? activeShift.remainingSlots : null);
     } else {
       setRemainingSlots(null);
     }
-  }, [selectedDoctor, selectedDate, selectedTime]);
-
-  const checkAvailability = async () => {
-    try {
-      const dateStr = selectedDate.toISOString().split('T')[0];
-      const timeStr = formatTimeToBackend(selectedTime);
-      const res = await fetch(`/api/appointments/remaining-slots?doctorId=${selectedDoctor.id}&doctorName=${encodeURIComponent(selectedDoctor.name)}&date=${dateStr}&time=${timeStr}`, {
-        headers: getAuthHeaders()
-      });
-      if (res.ok) setRemainingSlots(await res.json());
-    } catch (err) { console.error("Availability check error:", err); }
-  };
+  }, [selectedTime, availableShifts]);
 
   const formatTimeToBackend = (time) => {
     if (!time) return "";
@@ -155,6 +216,12 @@ export default function AppointmentScheduling() {
     const list = doctors.filter(d => d.specialization === selectedDept);
     return list;
   }, [selectedDept, doctors]);
+
+  const selectedShiftRange = useMemo(() => {
+    if (!selectedTime || availableShifts.length === 0) return selectedTime || "--:-- --";
+    const found = availableShifts.find(s => s.from === selectedTime);
+    return found ? found.timeRange : selectedTime;
+  }, [selectedTime, availableShifts]);
 
   // Set first doctor of dept when dept changes
   useEffect(() => {
@@ -566,35 +633,63 @@ export default function AppointmentScheduling() {
                 </div>
               </div>
 
-              {/* Time Slots */}
+              {/* Time Shifts */}
               <div className="space-y-6">
-                {Object.entries(timeSlots).map(([period, slots]) => (
-                  <div key={period}>
-                    <p className="text-[10px] font-bold text-[#9CA3AF] font-['Inter',sans-serif] mb-3">{period}</p>
-                    <div className="grid grid-cols-3 gap-2">
-                      {slots.map(({ slot, available }) => {
-                        const isSelected = selectedTime === slot;
-                        return (
-                          <button
-                            key={slot}
-                            onClick={() => available && setSelectedTime(slot)}
-                            disabled={!available}
-                            className={`h-[35px] text-[11px] font-medium rounded-[6px] border transition font-['Inter',sans-serif]
-                              ${
-                                isSelected
-                                  ? 'bg-white border-2 border-[#22C55E] text-[#15803D] font-bold'
-                                  : available
-                                  ? 'bg-[#F0FDF4] border border-[#86EFAC] text-[#15803D] hover:border-[#22C55E]'
-                                  : 'bg-gray-50 border border-gray-200 text-[#9CA3AF] cursor-not-allowed'
-                              }`}
-                          >
-                            {slot}
-                          </button>
-                        );
-                      })}
-                    </div>
+                <p className="text-[12px] font-bold text-[#9CA3AF] uppercase tracking-wider mb-3 font-['Inter',sans-serif]">
+                  Available Work Shifts
+                </p>
+                {isShiftsLoading ? (
+                  <div className="flex flex-col items-center justify-center py-10">
+                    <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#061E8A] border-t-transparent" />
+                    <span className="text-xs text-gray-400 mt-2 font-medium">Fetching shifts...</span>
                   </div>
-                ))}
+                ) : availableShifts.length === 0 ? (
+                  <div className="bg-amber-50 border border-amber-100 rounded-2xl p-6 text-center">
+                    <AlertCircle className="mx-auto text-amber-500 mb-2" size={24} />
+                    <p className="text-sm font-bold text-amber-800">No shifts scheduled</p>
+                    <p className="text-xs text-amber-600 mt-1">This doctor is not on duty on the selected date.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {availableShifts.map((shift) => {
+                      const isSelected = selectedTime === shift.from;
+                      return (
+                        <div key={shift.timeRange} className="flex flex-col gap-1.5 animate-in fade-in duration-300">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedTime(shift.from)}
+                            className={`w-full py-4 px-6 rounded-2xl border text-left transition-all cursor-pointer relative flex justify-between items-center ${
+                              isSelected
+                                ? "bg-[#EEF2FF] border-2 border-[#061E8A] text-[#061E8A] font-bold shadow-md shadow-indigo-50/50"
+                                : "bg-white border-gray-200 text-gray-700 hover:border-[#061E8A]/30 hover:bg-slate-50/50"
+                            }`}
+                          >
+                            <div className="flex items-center gap-3">
+                              <div className={`p-2 rounded-xl transition-colors ${isSelected ? 'bg-[#061E8A]/10 text-[#061E8A]' : 'bg-gray-100 text-gray-500'}`}>
+                                <Clock size={16} />
+                              </div>
+                              <span className="text-sm font-semibold">{shift.timeRange}</span>
+                            </div>
+                            
+                            {isSelected && (
+                              <div className="w-5 h-5 rounded-full bg-[#061E8A] flex items-center justify-center text-white">
+                                <Check size={12} strokeWidth={3} />
+                              </div>
+                            )}
+                          </button>
+                          
+                          {/* Remaining slots count under selection */}
+                          <div className="px-1 flex items-center justify-between text-xs">
+                            <span className="text-gray-400 font-medium">Shift Slots Left:</span>
+                            <span className={`font-bold ${shift.remainingSlots > 0 ? 'text-emerald-600' : 'text-red-500'}`}>
+                              {shift.remainingSlots} / {shift.maxSlots} slots available
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -673,7 +768,7 @@ export default function AppointmentScheduling() {
                   <p className="text-[14px] font-bold text-[#061E8A] font-['Inter',sans-serif] leading-tight truncate">
                     {selectedDate.toLocaleDateString('default', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
                   </p>
-                  <p className="text-[10px] text-[#6B7280] font-normal leading-[15px] font-['Inter',sans-serif] truncate">{selectedTime || "--:-- --"}</p>
+                  <p className="text-[10px] text-[#6B7280] font-normal leading-[15px] font-['Inter',sans-serif] truncate">{selectedShiftRange}</p>
                 </div>
               </div>
 
