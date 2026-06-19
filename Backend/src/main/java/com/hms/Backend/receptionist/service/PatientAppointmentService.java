@@ -4,6 +4,13 @@ import com.hms.Backend.receptionist.model.PatientAppointment;
 import com.hms.Backend.receptionist.repository.PatientAppointmentRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import com.hms.Backend.admin.model.AdminDoctorFeeConfig;
+import com.hms.Backend.admin.model.AdminDoctorDutyDay;
+import com.hms.Backend.admin.model.AdminDoctorDutySlot;
+import com.hms.Backend.admin.model.Doctor;
+import com.hms.Backend.admin.repository.AdminDoctorFeeConfigRepository;
+import com.hms.Backend.admin.repository.DoctorRepository;
+import com.hms.Backend.admin.repository.AdminDoctorSlotOverrideRepository;
 
 import java.util.List;
 import java.util.Optional;
@@ -70,15 +77,93 @@ public class PatientAppointmentService {
         appointmentRepository.deleteById(id);
     }
 
+    @Autowired
+    private AdminDoctorFeeConfigRepository configRepository;
+
+    @Autowired
+    private DoctorRepository doctorRepository;
+
+    @Autowired
+    private AdminDoctorSlotOverrideRepository overrideRepository;
+
+    private static final java.util.regex.Pattern TIME_PATTERN = java.util.regex.Pattern.compile("^(\\d{1,2}):(\\d{2})\\s*(AM|PM)?$", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    private String normalizeTime(String time) {
+        if (time == null) return "";
+        time = time.trim().replace(".", ":");
+        java.util.regex.Matcher m = TIME_PATTERN.matcher(time);
+        if (!m.matches()) {
+            return time;
+        }
+        int hours = Integer.parseInt(m.group(1));
+        int minutes = Integer.parseInt(m.group(2));
+        String ampm = m.group(3);
+        if (ampm != null) {
+            ampm = ampm.toUpperCase();
+            if (ampm.equals("PM") && hours < 12) hours += 12;
+            if (ampm.equals("AM") && hours == 12) hours = 0;
+        }
+        return String.format("%02d:%02d", hours, minutes);
+    }
+
     public Integer getNextAppointmentNo(String doctorName, String date, String time) {
         long count = appointmentRepository.countByDoctorNameAndAppointmentDateAndAppointmentTime(doctorName, date, time);
         return (int) (count + 1);
     }
 
     public Integer getRemainingSlots(String doctorName, String date, String time) {
+        try {
+            java.time.LocalDate targetDate = java.time.LocalDate.parse(date);
+            String dayOfWeekStr = targetDate.getDayOfWeek().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH);
+
+            Optional<Doctor> docOpt = doctorRepository.findByNameIgnoreCase(doctorName);
+            if (docOpt.isPresent()) {
+                Doctor doc = docOpt.get();
+                Optional<AdminDoctorFeeConfig> configOpt = configRepository
+                        .findByDoctorNameIgnoreCaseAndSpecializationIgnoreCase(doc.getName(), doc.getSpecialization());
+
+                if (configOpt.isPresent()) {
+                    AdminDoctorFeeConfig config = configOpt.get();
+                    Optional<AdminDoctorDutyDay> dutyDayOpt = config.getDutyDays().stream()
+                            .filter(d -> d.getDayOfWeek().equalsIgnoreCase(dayOfWeekStr))
+                            .findFirst();
+
+                    if (dutyDayOpt.isPresent()) {
+                        AdminDoctorDutyDay dutyDay = dutyDayOpt.get();
+                        if (!dutyDay.isOffDuty() && dutyDay.isActive()) {
+                            String normalizedSearchTime = normalizeTime(time);
+                            for (AdminDoctorDutySlot slot : dutyDay.getSlots()) {
+                                if (slot.getActive() && normalizeTime(slot.getStartTime()).equals(normalizedSearchTime)) {
+                                    boolean isSlotOverriddenOff = overrideRepository
+                                            .findByDoctorNameIgnoreCaseAndSpecializationIgnoreCaseAndOverrideDate(doc.getName(), doc.getSpecialization(), targetDate)
+                                            .stream()
+                                            .anyMatch(o -> o.getStartTime().equals(slot.getStartTime()) && o.getEndTime().equals(slot.getEndTime()) && o.getIsOff());
+
+                                    if (isSlotOverriddenOff) {
+                                        return 0;
+                                    }
+
+                                    List<PatientAppointment> apps = appointmentRepository.findByDoctorNameAndAppointmentDate(doctorName, date);
+                                    long current = apps.stream()
+                                            .filter(a -> a.getAppointmentTime() != null && normalizeTime(a.getAppointmentTime()).equals(normalizedSearchTime))
+                                            .count();
+
+                                    return Math.max(0, slot.getMaxSlots() - (int) current);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            // Log and fallback
+        }
+
+        // Fallback to default 10 slots if no config is found
         List<PatientAppointment> apps = appointmentRepository.findByDoctorNameAndAppointmentDate(doctorName, date);
+        String normalizedSearchTime = normalizeTime(time);
         long current = apps.stream()
-                .filter(a -> a.getAppointmentTime() != null && a.getAppointmentTime().equals(time))
+                .filter(a -> a.getAppointmentTime() != null && normalizeTime(a.getAppointmentTime()).equals(normalizedSearchTime))
                 .count();
         return (int) Math.max(0, 10 - current);
     }

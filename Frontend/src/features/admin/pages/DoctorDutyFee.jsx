@@ -6,7 +6,17 @@ import Swal from "sweetalert2";
 const API_HOST = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 const DOCTOR_DUTY_FEE_API_BASE_URL = `${API_HOST}/api/admin/doctor-duty-fee`;
 
+const getAuthHeader = () => {
+  try {
+    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+    return session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+  } catch (e) {
+    return {};
+  }
+};
+
 const EMPTY_DOCTOR = {
+  id: null,
   name: "",
   specialization: "",
 };
@@ -96,7 +106,10 @@ export default function DutySchedule() {
       const encodedSpecialization = encodeURIComponent(selectedDoctor.specialization);
       
       try {
-        const res = await fetch(`${DOCTOR_DUTY_FEE_API_BASE_URL}/overrides?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}&startDate=${sDate}&endDate=${eDate}`);
+        const res = await fetch(
+          `${DOCTOR_DUTY_FEE_API_BASE_URL}/overrides?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}&startDate=${sDate}&endDate=${eDate}`,
+          { headers: getAuthHeader() }
+        );
         if (!isActive || !res.ok) return;
         
         const data = await res.json();
@@ -195,7 +208,10 @@ export default function DutySchedule() {
       `${DOCTOR_DUTY_FEE_API_BASE_URL}/config?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}`,
       {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          ...getAuthHeader(),
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({
           consultationFee: toFeeNumber(fees.consultation, 2000),
           followUpFee: toFeeNumber(fees.followUp, 1500),
@@ -215,7 +231,9 @@ export default function DutySchedule() {
       setIsDoctorGroupsLoading(true);
 
       try {
-        const res = await fetch(`${DOCTOR_DUTY_FEE_API_BASE_URL}/doctors`);
+        const res = await fetch(`${DOCTOR_DUTY_FEE_API_BASE_URL}/doctors`, {
+          headers: getAuthHeader(),
+        });
         if (!isActive || !res.ok) {
           return;
         }
@@ -232,15 +250,17 @@ export default function DutySchedule() {
             (group) =>
               group.title === prev.specialization &&
               Array.isArray(group.doctors) &&
-              group.doctors.includes(prev.name)
+              group.doctors.some((d) => d.name === prev.name)
           );
 
           if (hasSelectedDoctor) {
             return prev;
           }
 
+          const firstDoctor = groups[0].doctors[0];
           return {
-            name: groups[0].doctors[0],
+            id: firstDoctor.id,
+            name: firstDoctor.name,
             specialization: groups[0].title,
           };
         });
@@ -282,7 +302,8 @@ export default function DutySchedule() {
 
       try {
         const res = await fetch(
-          `${DOCTOR_DUTY_FEE_API_BASE_URL}/config?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}`
+          `${DOCTOR_DUTY_FEE_API_BASE_URL}/config?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}`,
+          { headers: getAuthHeader() }
         );
 
         if (!isActive || !res.ok) {
@@ -390,7 +411,10 @@ export default function DutySchedule() {
       
       const res = await fetch(`${DOCTOR_DUTY_FEE_API_BASE_URL}/override`, {
         method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        headers: {
+          ...getAuthHeader(),
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
         body: params
       });
       
@@ -578,23 +602,24 @@ export default function DutySchedule() {
                         <div className="space-y-2">
                           {group.doctors.map((doctor) => (
                             <button
-                              key={`${group.title}-${doctor}`}
+                              key={`${group.title}-${doctor.id}`}
                               type="button"
                               onClick={() => {
                                 setSelectedDoctor({
-                                  name: doctor,
+                                  id: doctor.id,
+                                  name: doctor.name,
                                   specialization: group.title,
                                 });
                                 setIsDoctorDropdownOpen(false);
                               }}
                               className={`block w-full text-left text-[15px] uppercase cursor-pointer transition-colors ${
-                                selectedDoctor.name === doctor &&
+                                selectedDoctor.name === doctor.name &&
                                 selectedDoctor.specialization === group.title
                                   ? "font-semibold text-[#53B4E4]"
                                   : "text-[#2f343b] hover:text-[#53B4E4]"
                               }`}
                             >
-                              {doctor}
+                              {doctor.name}
                             </button>
                           ))}
                         </div>
