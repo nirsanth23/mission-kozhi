@@ -12,6 +12,7 @@ import {
   Settings,
   LogOut,
   Asterisk,
+  HelpCircle,
 } from "lucide-react";
 import { logout } from "../../auth/services/authService";
 import { useRef } from "react";
@@ -64,10 +65,10 @@ const Sidebar = () => {
     { icon: LayoutGrid, label: "Dashboard", path: "/receptionist" },
     { icon: CalendarDays, label: "Appointments", path: "/receptionist/appointments", indent: true },
     { icon: CirclePlus, label: "Patient Registration", path: "/receptionist/registration", indent: true },
-    { icon: User, label: "Doctor availability", path: "/receptionist/doctors-schedule", indent: true },
+    { icon: User, label: "Doctor Schedule", path: "/receptionist/doctors-schedule", indent: true },
     { icon: CreditCard, label: "Billing", path: "/receptionist/payments/general-fee", indent: true },
+    { icon: HelpCircle, label: "Visitor Inquiry", path: "/receptionist/visitor-inquiries", indent: true },
     { icon: Ambulance, label: "Ambulance", path: "/receptionist/ambulance" },
-    { icon: Archive, label: "Inventory", path: "/receptionist/inventory" },
   ];
 
   return (
