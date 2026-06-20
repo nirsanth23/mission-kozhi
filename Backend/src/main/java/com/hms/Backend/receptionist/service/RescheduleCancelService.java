@@ -48,7 +48,7 @@ public class RescheduleCancelService {
         return savedLog;
     }
 
-    public List<RescheduleCancel> getLogsByAppointment(Long appointmentId) {
+    public List<RescheduleCancel> getLogsByAppointment(String appointmentId) {
         return rescheduleCancelRepository.findByAppointmentId(appointmentId);
     }
 }

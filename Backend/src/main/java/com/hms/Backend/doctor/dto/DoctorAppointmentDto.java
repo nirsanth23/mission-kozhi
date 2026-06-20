@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 @Data
 public class DoctorAppointmentDto {
 
-    private Long id;
+    private String id;
     private Long patientId;
     private String patientCode;
     private String patientName;

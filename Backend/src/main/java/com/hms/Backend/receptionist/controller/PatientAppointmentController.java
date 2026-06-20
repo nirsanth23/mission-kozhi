@@ -24,7 +24,7 @@ public class PatientAppointmentController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<PatientAppointment> getAppointmentById(@PathVariable Long id) {
+    public ResponseEntity<PatientAppointment> getAppointmentById(@PathVariable String id) {
         return appointmentService.getAppointmentById(id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
@@ -37,20 +37,20 @@ public class PatientAppointmentController {
     }
 
     @PatchMapping("/{id}/arrived")
-    public ResponseEntity<PatientAppointment> updateArrivedStatus(@PathVariable Long id, @RequestBody Boolean arrived) {
+    public ResponseEntity<PatientAppointment> updateArrivedStatus(@PathVariable String id, @RequestBody Boolean arrived) {
         PatientAppointment updated = appointmentService.updateArrivedStatus(id, arrived);
         return new ResponseEntity<>(updated, HttpStatus.OK);
     }
 
     @PatchMapping("/{id}/status")
-    public ResponseEntity<PatientAppointment> updateStatus(@PathVariable Long id, @RequestBody java.util.Map<String, String> body) {
+    public ResponseEntity<PatientAppointment> updateStatus(@PathVariable String id, @RequestBody java.util.Map<String, String> body) {
         String status = body.get("status");
         PatientAppointment updated = appointmentService.updateStatus(id, status);
         return new ResponseEntity<>(updated, HttpStatus.OK);
     }
 
     @PatchMapping("/{id}/checkin")
-    public ResponseEntity<PatientAppointment> checkInPatient(@PathVariable Long id) {
+    public ResponseEntity<PatientAppointment> checkInPatient(@PathVariable String id) {
         PatientAppointment updated = appointmentService.checkInPatient(id);
         return new ResponseEntity<>(updated, HttpStatus.OK);
     }
@@ -67,13 +67,13 @@ public class PatientAppointmentController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteAppointment(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteAppointment(@PathVariable String id) {
         appointmentService.deleteAppointment(id);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<PatientAppointment> updateAppointment(@PathVariable Long id, @RequestBody PatientAppointment appointment) {
+    public ResponseEntity<PatientAppointment> updateAppointment(@PathVariable String id, @RequestBody PatientAppointment appointment) {
         appointment.setAppointmentId(id);
         PatientAppointment updated = appointmentService.saveAppointment(appointment);
         return new ResponseEntity<>(updated, HttpStatus.OK);

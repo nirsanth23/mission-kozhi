@@ -25,7 +25,7 @@ public class RescheduleCancelController {
     }
 
     @GetMapping("/appointment/{appointmentId}")
-    public ResponseEntity<List<RescheduleCancel>> getLogsByAppointment(@PathVariable Long appointmentId) {
+    public ResponseEntity<List<RescheduleCancel>> getLogsByAppointment(@PathVariable String appointmentId) {
         return ResponseEntity.ok(rescheduleCancelService.getLogsByAppointment(appointmentId));
     }
 }

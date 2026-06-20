@@ -15,7 +15,10 @@ import {
   Loader2, 
   AlertCircle,
   Bed,
-  Network
+  Network,
+  User,
+  Contact,
+  PhoneCall
 } from "lucide-react";
 import Swal from "sweetalert2";
 
@@ -96,6 +99,43 @@ export default function PatientRegistration() {
     return 0;
   };
 
+  const handleNicBlur = async (e) => {
+    const nicValue = e.target.value.trim();
+    if (!nicValue) return;
+
+    const isNew = /^\d{12}$/.test(nicValue);
+    const isOld = /^\d{9}[Vv]$/.test(nicValue);
+    if (!isNew && !isOld) return;
+
+    try {
+      const res = await fetch(`/api/patients/nic/${nicValue}`, {
+        headers: getAuthHeaders()
+      });
+      if (res.ok) {
+        const data = await res.json();
+        Swal.fire({
+          title: "Patient Record Found",
+          html: `
+            <p style="margin-bottom: 15px; color: #4b5563; font-size: 15px;">This NIC already exists. Here is the information of the patient:</p>
+            <div style="text-align: left; background: #f8fafc; padding: 15px; border-radius: 8px; font-size: 14px; color: #1f2937; border: 1px solid #e2e8f0; line-height: 1.6;">
+              <strong>NIC:</strong> ${nicValue}<br/>
+              <strong>Patient Name:</strong> ${data.name || "N/A"}<br/>
+              <strong>DOB:</strong> ${data.dob || "N/A"}<br/>
+              <strong>Phone No:</strong> ${data.mobileNumber || "N/A"}<br/>
+              <strong>Email:</strong> ${data.email || "N/A"}<br/>
+              <strong>Address:</strong> ${data.address || "N/A"}
+            </div>
+          `,
+          icon: "info",
+          confirmButtonColor: "#061E8A",
+          confirmButtonText: "Continue"
+        });
+      }
+    } catch (err) {
+      console.error("Error checking NIC", err);
+    }
+  };
+
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     
@@ -164,6 +204,17 @@ export default function PatientRegistration() {
       newErrors.dob = "Format must be DD/MM/YYYY";
     }
 
+
+    if (!form.nic.trim()) {
+      newErrors.nic = "National ID is required";
+    } else {
+      const trimmed = form.nic.trim();
+      const isNew = /^\d{12}$/.test(trimmed);
+      const isOld = /^\d{9}[Vv]$/.test(trimmed);
+      if (!isNew && !isOld) {
+        newErrors.nic = "National ID must be 12 digits or 9 digits ending with 'V'";
+      }
+    }
 
     if (!form.gender) newErrors.gender = "Gender selection is required";
     
@@ -247,10 +298,9 @@ export default function PatientRegistration() {
     setIsRegistering(true);
 
     try {
-      const generatedNic = String(Date.now()).substring(1);
       const payload = {
         patientId: nextPatientId,
-        nic: generatedNic,
+        nic: form.nic.trim(),
         name: form.fullName.trim(),
         email: form.email.trim(),
         mobileNumber: form.phoneNumber.trim(),
@@ -326,7 +376,7 @@ export default function PatientRegistration() {
 
   const goCreateAppointment = () => {
     setSuccessOpen(false);
-    navigate("/receptionist/appointments", {
+    navigate("/receptionist/appointments/new", {
       state: {
         prefillId: lastRegistered?.id || "",
         prefillName: lastRegistered?.name || ""
@@ -339,8 +389,8 @@ export default function PatientRegistration() {
       {/* Title Header Section */}
       <div className="px-8 py-6 flex items-center justify-between bg-[#F8FAFC]">
         <div>
-          <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Inter',sans-serif]">Patient Registration</h1>
-          <p className="text-[#6B7280] text-[14px] font-normal leading-[20px] font-['Inter',sans-serif]">Admit a new patient to the ward system. Ensure all mandatory fields are validated.</p>
+          <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Inter',sans-serif]">New Patient Entry</h1>
+          <p className="text-[#6B7280] text-[14px] font-normal leading-[20px] font-['Inter',sans-serif]">Complete all mandatory sections to generate a unique patient record.</p>
         </div>
 
       </div>
@@ -348,91 +398,18 @@ export default function PatientRegistration() {
       {/* Main Flex Content */}
       <div className="max-w-[1400px] mx-auto px-8 mt-3 flex flex-col lg:flex-row gap-8 items-start justify-center">
         
-        {/* Left Column (Stats & Guidelines) */}
-        <div className="flex flex-col gap-6 shrink-0 w-[273px]">
-          
-          {/* Card 1: System Integration */}
-          <div className="w-[273px] h-[209px] bg-white rounded-xl border border-[#C5C5D4] p-6 shadow-[0px_4px_6px_rgba(0,0,0,0.02)] flex flex-col gap-4">
-            <div className="flex items-center gap-2 text-[#001261]">
-              <Network size={20} />
-              <h2 className="text-[16px] font-bold text-[#0F172A] font-['Inter',sans-serif]">System Integration</h2>
-            </div>
-            <div className="flex flex-col gap-4">
-              <div className="flex justify-between items-center">
-                <span className="text-[15px] font-medium text-[#475569] font-['Inter',sans-serif]">Identity API</span>
-                <span className="flex items-center gap-1.5 px-3 py-1 bg-[#E6F9EE] text-[#1E8342] text-[11px] font-bold rounded-md uppercase tracking-wider">
-                  <span className="w-2 h-2 rounded-full bg-[#10B981]"></span>
-                  ONLINE
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-[15px] font-medium text-[#475569] font-['Inter',sans-serif] max-w-[150px] leading-tight">Insurance Gateway</span>
-                <span className="flex items-center gap-1.5 px-3 py-1 bg-[#E6F9EE] text-[#1E8342] text-[11px] font-bold rounded-md uppercase tracking-wider">
-                  <span className="w-2 h-2 rounded-full bg-[#10B981]"></span>
-                  VERIFIED
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-[15px] font-medium text-[#475569] font-['Inter',sans-serif]">EHR Sync</span>
-                <span className="flex items-center justify-center px-4 py-1.5 bg-[#EAF2FC] text-[#2B6CB0] text-[11px] font-bold rounded-md uppercase tracking-wider">
-                  READY
-                </span>
-              </div>
-            </div>
-          </div>
-
-
-
-          {/* Card 3: Registration Guidelines */}
-          <div className="w-[273px] bg-white rounded-xl border border-[#C5C5D4] p-6 shadow-[0px_4px_6px_rgba(0,0,0,0.02)]">
-            <h2 className="text-[15px] font-bold text-[#0F172A] mb-5 font-['Inter',sans-serif]">Registration Guidelines</h2>
-            <div className="space-y-4">
-              <div className="flex gap-3 items-start text-sm">
-                <Info className="text-blue-500 shrink-0 mt-0.5" size={16} />
-                <p className="text-[#475569] leading-relaxed">Verified government ID is required for identity validation.</p>
-              </div>
-              <div className="flex gap-3 items-start text-sm">
-                <Info className="text-blue-500 shrink-0 mt-0.5" size={16} />
-                <p className="text-[#475569] leading-relaxed">Emergency contact must be reachable via the provided phone.</p>
-              </div>
-              <div className="flex gap-3 items-start text-sm">
-                <Info className="text-blue-500 shrink-0 mt-0.5" size={16} />
-                <p className="text-[#475569] leading-relaxed">Ensure insurance policy is active for the current fiscal period.</p>
-              </div>
-            </div>
-          </div>
-
-        </div>
-
-        {/* Right Column (The Form) */}
+        {/* Left Column (The Form) */}
         <div className="flex-1 max-w-[867px] w-full">
-          <form onSubmit={handleRegister} className="w-full bg-white rounded-xl border border-[#C5C5D4] p-6 shadow-[0px_4px_6px_rgba(0,0,0,0.02)] space-y-6">
+          <form onSubmit={handleRegister} autoComplete="off" className="w-full bg-white rounded-xl border border-[#C5C5D4] p-6 shadow-[0px_4px_6px_rgba(0,0,0,0.02)] space-y-6">
             
-            {/* Section 1: Demographic Information */}
+            {/* Section 1: Basic Information */}
             <div className="space-y-6">
-              <div className="flex items-center gap-4 pb-4 border-b border-[#C5C5D4]">
-                <div className="w-12 h-12 bg-[#001261] text-white rounded-lg flex items-center justify-center">
-                  <svg 
-                    width="24" 
-                    height="24" 
-                    viewBox="0 0 24 24" 
-                    fill="none" 
-                    stroke="currentColor" 
-                    strokeWidth="2" 
-                    strokeLinecap="round" 
-                    strokeLinejoin="round"
-                  >
-                    <rect x="3" y="3" width="12" height="18" rx="2" />
-                    <line x1="6" y1="7" x2="12" y2="7" />
-                    <line x1="6" y1="11" x2="12" y2="11" />
-                    <line x1="6" y1="15" x2="9" y2="15" />
-                    <circle cx="17" cy="14" r="3" />
-                    <path d="M13 21a4 4 0 0 1 8 0" />
-                  </svg>
+              <div className="flex items-center gap-4 pb-4">
+                <div className="w-8 h-8 bg-[#061E8A]/10 text-[#061E8A] rounded flex items-center justify-center shrink-0">
+                  <User size={16} />
                 </div>
                 <div>
-                  <h2 className="text-[20px] font-semibold text-[#0B1C30] leading-[28px] font-['Inter',sans-serif]">Demographic & Clinical Information</h2>
-                  <p className="text-xs text-[#64748B] font-medium mt-0.5">Required for legal and medical identification</p>
+                  <h2 className="text-[20px] font-semibold text-[#191C1E] leading-[28px] font-['Inter',sans-serif]">Basic Information</h2>
                 </div>
               </div>
 
@@ -441,7 +418,7 @@ export default function PatientRegistration() {
                 
                 {/* Full Name */}
                 <div className="space-y-2">
-                  <label className="text-[12px] font-medium leading-[16px] tracking-[0.6px] text-[#454652] uppercase block">
+                  <label className="text-[12px] font-bold leading-[16px] text-[#191C1E] block">
                     Full Name <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -449,7 +426,7 @@ export default function PatientRegistration() {
                     name="fullName"
                     value={form.fullName}
                     onChange={handleInputChange}
-                    placeholder="e.g. Johnathan Doe"
+                    placeholder="First and last name"
                     className={`w-full h-11 px-4 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#001261]/10 focus:border-[#001261] transition-all font-normal text-[#0B1C30] placeholder-[#6B7280] ${
                       errors.fullName ? "border-red-400 focus:ring-red-100" : "border-[#C5C5D4]"
                     }`}
@@ -457,10 +434,30 @@ export default function PatientRegistration() {
                   {errors.fullName && <p className="text-xs text-red-500 font-medium">{errors.fullName}</p>}
                 </div>
 
+                {/* National ID */}
+                <div className="space-y-2">
+                  <label className="text-[12px] font-bold leading-[16px] text-[#191C1E] block">
+                    National ID <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="nic"
+                    value={form.nic}
+                    onChange={handleInputChange}
+                    onBlur={handleNicBlur}
+                    autoComplete="off"
+                    placeholder="Enter National ID (NIC)"
+                    className={`w-full h-11 px-4 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#001261]/10 focus:border-[#001261] transition-all font-normal text-[#0B1C30] placeholder-[#6B7280] ${
+                      errors.nic ? "border-red-400 focus:ring-red-100" : "border-[#C5C5D4]"
+                    }`}
+                  />
+                  {errors.nic && <p className="text-xs text-red-500 font-medium">{errors.nic}</p>}
+                </div>
+
                 {/* Date of Birth */}
                 <div className="space-y-2">
-                  <label className="text-[12px] font-medium leading-[16px] tracking-[0.6px] text-[#454652] uppercase block">
-                    Date of Birth (DD/MM/YYYY) <span className="text-red-500">*</span>
+                  <label className="text-[12px] font-bold leading-[16px] text-[#191C1E] block">
+                    Date of Birth <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
@@ -483,7 +480,7 @@ export default function PatientRegistration() {
 
                 {/* Gender */}
                 <div className="space-y-2">
-                  <label className="text-[12px] font-medium leading-[16px] tracking-[0.6px] text-[#454652] uppercase block">
+                  <label className="text-[12px] font-bold leading-[16px] text-[#191C1E] block">
                     Gender <span className="text-red-500">*</span>
                   </label>
                   <div className="relative">
@@ -506,11 +503,27 @@ export default function PatientRegistration() {
                   </div>
                   {errors.gender && <p className="text-xs text-red-500 font-medium">{errors.gender}</p>}
                 </div>
+              </div>
+            </div>
+
+            {/* Section 2: Contact Details */}
+            <div className="space-y-6 pt-6 border-t border-[#C5C5D4]">
+              <div className="flex items-center gap-4 pb-4">
+                <div className="w-8 h-8 bg-[#061E8A]/10 text-[#061E8A] rounded flex items-center justify-center shrink-0">
+                  <Contact size={16} />
+                </div>
+                <div>
+                  <h2 className="text-[20px] font-semibold text-[#191C1E] leading-[28px] font-['Inter',sans-serif]">Contact Details</h2>
+                </div>
+              </div>
+
+              {/* Form Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
                 {/* Phone Number */}
                 <div className="space-y-2">
-                  <label className="text-[12px] font-medium leading-[16px] tracking-[0.6px] text-[#454652] uppercase block">
-                    Phone Number <span className="text-red-500">*</span>
+                  <label className="text-[12px] font-bold leading-[16px] text-[#191C1E] block">
+                    Primary Phone <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
@@ -527,8 +540,8 @@ export default function PatientRegistration() {
                 </div>
 
                 {/* Email Address */}
-                <div className="col-span-1 md:col-span-2 space-y-2">
-                  <label className="text-[12px] font-medium leading-[16px] tracking-[0.6px] text-[#454652] uppercase block">
+                <div className="space-y-2">
+                  <label className="text-[12px] font-bold leading-[16px] text-[#191C1E] block">
                     Email Address
                   </label>
                   <input
@@ -546,7 +559,7 @@ export default function PatientRegistration() {
 
                 {/* Residential Address */}
                 <div className="col-span-1 md:col-span-2 space-y-2">
-                  <label className="text-[12px] font-medium leading-[16px] tracking-[0.6px] text-[#454652] uppercase block">
+                  <label className="text-[12px] font-bold leading-[16px] text-[#191C1E] block">
                     Residential Address <span className="text-red-500">*</span>
                   </label>
                   <textarea
@@ -564,32 +577,21 @@ export default function PatientRegistration() {
               </div>
             </div>
 
-            {/* Section 2: Emergency Contact Details */}
+            {/* Section 3: Emergency Contact */}
             <div className="space-y-6 pt-6 border-t border-[#C5C5D4]">
-              <div className="flex items-center gap-2 pb-1 text-[#00588E]">
-                <svg 
-                  width="20" 
-                  height="20" 
-                  viewBox="0 0 24 24" 
-                  fill="none" 
-                  stroke="currentColor" 
-                  strokeWidth="2.5" 
-                  strokeLinecap="round" 
-                  strokeLinejoin="round"
-                  className="shrink-0"
-                >
-                  <rect x="2" y="4" width="20" height="16" rx="3" />
-                  <circle cx="8.5" cy="11.5" r="2.5" />
-                  <path d="M3 18.5c0-2.2 2.5-3.5 5.5-3.5s5.5 1.3 5.5 3.5" />
-                  <path d="M17 6.5v5M14.8 7.75l4.4 2.5M19.2 7.75l-4.4 2.5" />
-                </svg>
-                <h2 className="text-[14px] font-semibold leading-[20px] font-['Inter',sans-serif]">Emergency Contact Details</h2>
+              <div className="flex items-center gap-4 pb-4">
+                <div className="w-8 h-8 bg-[#B6171E]/10 text-[#B6171E] rounded flex items-center justify-center shrink-0">
+                  <PhoneCall size={16} />
+                </div>
+                <div>
+                  <h2 className="text-[20px] font-semibold text-[#191C1E] leading-[28px] font-['Inter',sans-serif]">Emergency Contact</h2>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 {/* Contact Name */}
                 <div className="space-y-2">
-                  <label className="text-[12px] font-medium leading-[16px] text-[#454652] block">
+                  <label className="text-[12px] font-bold leading-[16px] text-[#191C1E] block">
                     Contact Name <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -607,7 +609,7 @@ export default function PatientRegistration() {
 
                 {/* Relationship */}
                 <div className="space-y-2">
-                  <label className="text-[12px] font-medium leading-[16px] text-[#454652] block">
+                  <label className="text-[12px] font-bold leading-[16px] text-[#191C1E] block">
                     Relationship <span className="text-red-500">*</span>
                   </label>
                   <div className="relative">
@@ -635,7 +637,7 @@ export default function PatientRegistration() {
 
                 {/* Emergency Contact Number */}
                 <div className="space-y-2">
-                  <label className="text-[12px] font-medium leading-[16px] text-[#454652] block">
+                  <label className="text-[12px] font-bold leading-[16px] text-[#191C1E] block">
                     Emergency Phone Number <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -654,17 +656,21 @@ export default function PatientRegistration() {
               </div>
             </div>
 
-            {/* Section 3: Insurance & Billing */}
+            {/* Section 4: Insurance Details */}
             <div className="space-y-6 pt-6 border-t border-[#C5C5D4]">
-              <div className="flex items-center gap-2 pb-1 text-[#00588E]">
-                <Shield size={20} />
-                <h2 className="text-[14px] font-semibold leading-[20px] font-['Inter',sans-serif]">Insurance & Billing</h2>
+              <div className="flex items-center gap-4 pb-4">
+                <div className="w-8 h-8 bg-[#061E8A]/10 text-[#061E8A] rounded flex items-center justify-center shrink-0">
+                  <ShieldCheck size={18} />
+                </div>
+                <div>
+                  <h2 className="text-[20px] font-semibold text-[#191C1E] leading-[28px] font-['Inter',sans-serif]">Insurance Details</h2>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Provider Name */}
                 <div className="space-y-2">
-                  <label className="text-[12px] font-medium leading-[16px] text-[#454652] block">
+                  <label className="text-[12px] font-bold leading-[16px] text-[#191C1E] block">
                     Provider Name
                   </label>
                   <input
@@ -679,7 +685,7 @@ export default function PatientRegistration() {
 
                 {/* Policy Number with Verify Button */}
                 <div className="space-y-2">
-                  <label className="text-[12px] font-medium leading-[16px] text-[#454652] block">
+                  <label className="text-[12px] font-bold leading-[16px] text-[#191C1E] block">
                     Policy Number
                   </label>
                   <div className="relative">
@@ -743,6 +749,62 @@ export default function PatientRegistration() {
             </div>
 
           </form>
+        </div>
+
+        {/* Right Column (Stats & Guidelines) */}
+        <div className="flex flex-col gap-6 shrink-0 w-[273px]">
+          
+          {/* Card 1: System Integration */}
+          <div className="w-[273px] h-[209px] bg-white rounded-xl border border-[#C5C5D4] p-6 shadow-[0px_4px_6px_rgba(0,0,0,0.02)] flex flex-col gap-4">
+            <div className="flex items-center gap-2 text-[#001261]">
+              <Network size={20} />
+              <h2 className="text-[16px] font-bold text-[#0F172A] font-['Inter',sans-serif]">System Integration</h2>
+            </div>
+            <div className="flex flex-col gap-4">
+              <div className="flex justify-between items-center">
+                <span className="text-[15px] font-medium text-[#475569] font-['Inter',sans-serif]">Identity API</span>
+                <span className="flex items-center gap-1.5 px-3 py-1 bg-[#E6F9EE] text-[#1E8342] text-[11px] font-bold rounded-md uppercase tracking-wider">
+                  <span className="w-2 h-2 rounded-full bg-[#10B981]"></span>
+                  ONLINE
+                </span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-[15px] font-medium text-[#475569] font-['Inter',sans-serif] max-w-[150px] leading-tight">Insurance Gateway</span>
+                <span className="flex items-center gap-1.5 px-3 py-1 bg-[#E6F9EE] text-[#1E8342] text-[11px] font-bold rounded-md uppercase tracking-wider">
+                  <span className="w-2 h-2 rounded-full bg-[#10B981]"></span>
+                  VERIFIED
+                </span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-[15px] font-medium text-[#475569] font-['Inter',sans-serif]">EHR Sync</span>
+                <span className="flex items-center justify-center px-4 py-1.5 bg-[#EAF2FC] text-[#2B6CB0] text-[11px] font-bold rounded-md uppercase tracking-wider">
+                  READY
+                </span>
+              </div>
+            </div>
+          </div>
+
+
+
+          {/* Card 3: Registration Guidelines */}
+          <div className="w-[273px] bg-white rounded-xl border border-[#C5C5D4] p-6 shadow-[0px_4px_6px_rgba(0,0,0,0.02)]">
+            <h2 className="text-[15px] font-bold text-[#0F172A] mb-5 font-['Inter',sans-serif]">Registration Guidelines</h2>
+            <div className="space-y-4">
+              <div className="flex gap-3 items-start text-sm">
+                <Info className="text-blue-500 shrink-0 mt-0.5" size={16} />
+                <p className="text-[#475569] leading-relaxed">Verified government ID is required for identity validation.</p>
+              </div>
+              <div className="flex gap-3 items-start text-sm">
+                <Info className="text-blue-500 shrink-0 mt-0.5" size={16} />
+                <p className="text-[#475569] leading-relaxed">Emergency contact must be reachable via the provided phone.</p>
+              </div>
+              <div className="flex gap-3 items-start text-sm">
+                <Info className="text-blue-500 shrink-0 mt-0.5" size={16} />
+                <p className="text-[#475569] leading-relaxed">Ensure insurance policy is active for the current fiscal period.</p>
+              </div>
+            </div>
+          </div>
+
         </div>
 
       </div>

@@ -29,5 +29,12 @@ public class DoctorScheduleDto {
     private Integer todaysAppointments;
     private String status; // "Available", "Fully Booked", "On Leave", "Unavailable"
     private String notes;
+    private String email;
+    private String phone;
+    private String phoneCode;
+    private String nic;
+    private String dob;
+    private String licenseNumber;
+    private String bio;
     private java.util.List<java.util.Map<String, Object>> dutySlots;
 }

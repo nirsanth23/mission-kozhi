@@ -22,6 +22,34 @@ export default function Emergency() {
   const [showStatusOptions, setShowStatusOptions] = useState(false);
   const [showAllRegistrations, setShowAllRegistrations] = useState(false);
 
+  // Live timer tick state
+  const [timeTick, setTimeTick] = useState(0);
+
+  useEffect(() => {
+    const ticker = setInterval(() => {
+      setTimeTick(prev => prev + 1);
+    }, 1000);
+    return () => clearInterval(ticker);
+  }, []);
+
+  const getWaitTimeStr = (item) => {
+    if (!item.date || !item.time) return { minVal: "00m", secVal: "00s" };
+    let createdTime;
+    if (item.createdAt) {
+      createdTime = new Date(item.createdAt);
+    } else {
+      createdTime = new Date(`${item.date}T${item.time}:00`);
+    }
+    const diffMs = Math.max(0, new Date() - createdTime);
+    const totalSecs = Math.floor(diffMs / 1000);
+    const mins = Math.floor(totalSecs / 60);
+    const secs = totalSecs % 60;
+    return {
+      minVal: `${String(mins).padStart(2, "0")}m`,
+      secVal: `${String(secs).padStart(2, "0")}s`
+    };
+  };
+
   // Form inputs (matching Critical Patient Registration)
   const [caseNumber, setCaseNumber] = useState(() => `ER-${new Date().getFullYear()}-1`);
   const [patientName, setPatientName] = useState("");
@@ -32,9 +60,7 @@ export default function Emergency() {
   const generateNewIds = (totalCasesCount = 0) => {
     const yr = new Date().getFullYear();
     setCaseNumber(`ER-${yr}-${totalCasesCount + 1}`);
-    
-    const randId = Math.floor(100000 + Math.random() * 900000);
-    setAssignedPatientId(`ID-${randId}`);
+    setAssignedPatientId("");
   };
 
   const fetchData = async () => {
@@ -95,6 +121,21 @@ export default function Emergency() {
 
     const finalName = patientName.trim() || "Unknown Male";
 
+    if (assignedPatientId.trim()) {
+      const trimmed = assignedPatientId.trim();
+      const isNew = /^\d{12}$/.test(trimmed);
+      const isOld = /^\d{9}[Vv]$/.test(trimmed);
+      if (!isNew && !isOld) {
+        Swal.fire({
+          title: "Validation Error",
+          text: "NIC must be 12 digits or 9 digits followed by 'V'",
+          icon: "error",
+          confirmButtonColor: "#001261"
+        });
+        return;
+      }
+    }
+
     const payload = {
       patientName: finalName,
       doctorName: "Triage Staff", // Placeholder until bed/doctor are assigned
@@ -104,7 +145,7 @@ export default function Emergency() {
       status: "WAITING",
       caseNumber: caseNumber,
       triageCategory: triageCategory,
-      patientId: assignedPatientId,
+      patientId: assignedPatientId.trim(),
       primaryComplaint: primaryComplaint
     };
 
@@ -279,7 +320,7 @@ export default function Emergency() {
         <div class="text-left space-y-3 mt-3 text-sm">
           <p><strong>Patient Name:</strong> ${reg.patientName || "Unknown"}</p>
           <p><strong>Case ID:</strong> ${reg.caseNumber}</p>
-          <p><strong>Patient ID / Assigned ID:</strong> ${reg.patientId || reg.assignedPatientId || "N/A"}</p>
+          <p><strong>NIC:</strong> ${reg.patientId || reg.assignedPatientId || "N/A"}</p>
           <p><strong>Status:</strong> ${reg.status}</p>
           <p><strong>Registration Date:</strong> ${reg.date || "N/A"}</p>
           <p><strong>Registration Time:</strong> ${formatTime12h(reg.time)}</p>
@@ -472,29 +513,6 @@ export default function Emergency() {
           <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Inter',sans-serif]">Emergency</h1>
           <p className="text-[#454652] text-[16px] font-normal leading-[24px] font-['Inter',sans-serif]">Real-time emergency intake and triage management</p>
         </div>
-        
-        {/* Active Cases & Wait Time Pill */}
-        <div className="flex items-center justify-between border border-[#C5C5D4] rounded-[12px] bg-white w-[194px] h-[61px] shadow-sm flex-shrink-0">
-          <div className="flex-1 flex flex-col items-center justify-center">
-            <span className="text-[10px] font-bold text-[#454652] uppercase leading-[15px] font-['Inter',sans-serif]">
-              ACTIVE CASES
-            </span>
-            <span className="text-[20px] font-bold text-[#001261] leading-[28px] font-['Inter',sans-serif] mt-0.5">
-              {displayBeds.filter(b => b.status === "Occupied").length}
-            </span>
-          </div>
-          <div className="w-[1px] h-[36px] bg-[#C5C5D4] flex-shrink-0" />
-          <div className="flex-1 flex flex-col items-center justify-center">
-            <span className="text-[10px] font-bold text-[#454652] uppercase leading-[15px] font-['Inter',sans-serif]">
-              WAIT TIME
-            </span>
-            <span className="text-[20px] font-bold text-[#0058BE] leading-[28px] font-['Inter',sans-serif] mt-0.5">
-              {displayBeds.filter(b => b.status === "Occupied").length > 0 
-                ? `${displayBeds.filter(b => b.status === "Occupied").length * 4}m` 
-                : "12m"}
-            </span>
-          </div>
-        </div>
       </div>
 
       <div className="grid grid-cols-12 gap-6 items-start mb-6">
@@ -601,17 +619,18 @@ export default function Emergency() {
               />
             </div>
 
-            {/* Column 2 - Row 2: Patient ID */}
+            {/* Column 2 - Row 2: NIC */}
             <div className="flex flex-col gap-2">
               <label className="text-[12px] font-medium text-[#454652] font-['Inter',sans-serif]">
-                Assigned Patient ID
+                NIC (optional)
               </label>
               <div className="relative flex items-center">
                 <input
                   type="text"
                   value={assignedPatientId}
                   onChange={(e) => setAssignedPatientId(e.target.value)}
-                  className="w-full border border-[#C5C5D4] rounded-[8px] bg-white px-3 h-[40px] text-[13px] font-semibold text-[#0F172A] outline-none"
+                  placeholder="Enter NIC if available"
+                  className="w-full border border-[#C5C5D4] rounded-[8px] bg-white px-3 h-[40px] text-[13px] font-medium text-[#0F172A] outline-none"
                 />
               </div>
             </div>
@@ -667,15 +686,12 @@ export default function Emergency() {
               displayQueue.map((item) => {
                 const triage = getTriageLevel(item.triageCategory);
                 
-                // Split waitTime (e.g. "04m 12s" -> ["04m", "12s"])
-                const timeParts = (item.waitTime || "05m 00s").split(" ");
-                const minVal = timeParts[0] || "05m";
-                const secVal = timeParts[1] || "00s";
+                const { minVal, secVal } = getWaitTimeStr(item);
 
                 return (
                   <div
                     key={item.id}
-                    className={`flex items-start justify-between border border-[#C5C5D4] border-l-4 ${triage.border} rounded-[8px] p-3.5 bg-white shadow-xs gap-3`}
+                    className={`flex items-start justify-between border border-[#C5C5D4] border-l-4 ${triage.border} rounded-[8px] p-3.5 bg-white shadow-xs gap-3 flex-shrink-0`}
                   >
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center">
@@ -712,93 +728,15 @@ export default function Emergency() {
               </div>
             )}
           </div>
-
-          {/* Centered VIEW FULL QUEUE Link */}
-          <div className="pt-3 mt-3 text-center flex-shrink-0">
-            <span className="text-[#0058BE] text-[12px] font-bold tracking-wider hover:underline cursor-pointer">
-              VIEW FULL QUEUE
-            </span>
-          </div>
         </div>
       </div>
 
-      {/* Bottom Section: Trauma Unit Capacity */}
-      <div className="bg-white border border-[#C5C5D4] rounded-[12px] shadow-sm">
-        <div className="flex justify-between items-center px-6 py-5 border-b border-[#C5C5D4]">
-          <div className="flex items-center">
-            <h2 className="text-[20px] font-semibold text-[#001261] font-['Inter',sans-serif]">Trauma Unit Capacity</h2>
-            <div className="flex items-center gap-4 ml-6">
-              <div className="flex items-center gap-1.5 text-[12px] font-bold text-[#454652] tracking-wider uppercase">
-                <span className="w-2 h-2 rounded-full bg-[#16A34A]" />
-                AVAILABLE
-              </div>
-              <div className="flex items-center gap-1.5 text-[12px] font-bold text-[#454652] tracking-wider uppercase">
-                <span className="w-2 h-2 rounded-full bg-[#BA1A1A]" />
-                OCCUPIED
-              </div>
-            </div>
-          </div>
 
-          {/* Unit Toggle Buttons */}
-          <div className="flex items-center gap-2">
-            <button className="h-[30px] px-3 border border-[#C5C5D4] rounded-[8px] text-[12px] font-bold text-[#001261] bg-white hover:bg-slate-50 transition">
-              RESUSCITATION
-            </button>
-            <button className="h-[30px] px-3 bg-[#001261] rounded-[8px] text-[12px] font-bold text-white hover:bg-[#001261]/90 transition">
-              MAIN WARD
-            </button>
-          </div>
-        </div>
-
-        <div className="p-6">
-          {isLoadingBeds ? (
-            <div className="flex flex-col items-center justify-center py-20">
-              <div className="animate-spin rounded-full h-8 w-8 border-4 border-[#001261] border-t-transparent mb-3" />
-              <p className="text-sm text-gray-400">Loading ward occupancy status...</p>
-            </div>
-          ) : displayBeds.length > 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-4">
-              {displayBeds.map(bed => {
-                const isOccupied = bed.status === "Occupied";
-                return (
-                  <div
-                    key={bed.id}
-                    onClick={() => handleBedClick(bed)}
-                    title={isOccupied ? `Occupied by: ${bed.patientName || "Unknown"}\nDoctor: ${bed.doctorName || "Unknown"}` : "Available Bed - Click to Assign"}
-                    className={`relative w-full h-[81px] rounded-[12px] flex flex-col items-center justify-center gap-2 p-2 border cursor-pointer select-none transition ${
-                      isOccupied 
-                        ? "border-2 border-[#BA1A1A] bg-[#BA1A1A]/10 text-[#BA1A1A] cursor-default" 
-                        : "border border-[#C5C5D4] bg-[#EFF4FF] text-[#001261] hover:border-[#001261] hover:bg-[#EFF4FF]/80"
-                    }`}
-                  >
-                    {/* Pulsating red alert dot for occupied bed B-01 */}
-                    {isOccupied && bed.bedNumber === "B-01" && (
-                      <span className="absolute top-2 right-2 flex h-2 w-2">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#BA1A1A] opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-2 w-2 bg-[#BA1A1A]"></span>
-                      </span>
-                    )}
-
-                    <BedDouble size={28} className={isOccupied ? "text-[#BA1A1A]" : "text-[#001261]"} />
-                    <span className="text-[15px] font-bold text-[#0B1C30]">
-                      {formatBedDisplay(bed.bedNumber)}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="text-center py-12 text-sm text-gray-400 italic">
-              No beds are registered under the Trauma Unit ward.
-            </div>
-          )}
-        </div>
-      </div>
 
       {/* Recent Registrations Table Section */}
       <div className="bg-white border border-[#C5C5D4] rounded-[12px] shadow-sm mt-6 mb-6">
         <div className="flex justify-between items-center px-6 py-5 border-b border-[#C5C5D4] rounded-t-[12px]">
-          <h2 className="text-[20px] font-semibold text-[#001261] font-['Inter',sans-serif]">RECENT REGISTRATIONS</h2>
+          <h2 className="text-[20px] font-semibold text-[#0B1C30] font-['Inter',sans-serif]">Recent Registrations</h2>
           <div className="relative">
             <button 
               type="button"
@@ -932,7 +870,7 @@ export default function Emergency() {
                 <th className="px-6 py-3.5 text-[12px] font-medium text-white tracking-wider font-['Inter',sans-serif]">Case ID</th>
                 <th className="px-6 py-3.5 text-[12px] font-medium text-white tracking-wider font-['Inter',sans-serif]">Patient Name</th>
                 <th className="px-6 py-3.5 text-[12px] font-medium text-white tracking-wider font-['Inter',sans-serif]">Status</th>
-                <th className="px-6 py-3.5 text-[12px] font-medium text-white tracking-wider font-['Inter',sans-serif]">Assigned ID</th>
+                <th className="px-6 py-3.5 text-[12px] font-medium text-white tracking-wider font-['Inter',sans-serif]">NIC</th>
                 <th className="px-6 py-3.5 text-[12px] font-medium text-white tracking-wider font-['Inter',sans-serif] text-center">Action</th>
               </tr>
             </thead>
@@ -940,19 +878,21 @@ export default function Emergency() {
               {displayRegistrations.length > 0 ? (
                 (showAllRegistrations ? displayRegistrations : displayRegistrations.slice(0, 3)).map((reg) => {
                   let badgeClass = "";
-                  let statusText = reg.status;
-                  if (reg.status === "WAITING") {
+                  let statusText = "";
+                  const cat = reg.triageCategory ? reg.triageCategory.toUpperCase() : "GREEN";
+
+                  if (cat === "RED") {
                     badgeClass = "bg-[#BA1A1A]/10 text-[#BA1A1A]";
-                    statusText = "EMERGENCY";
-                  } else if (reg.status === "CONFIRMED") {
-                    badgeClass = "bg-[#0058BE]/10 text-[#0058BE]";
-                    statusText = "IN TREATMENT";
-                  } else if (reg.status === "TRIAGED") {
-                    badgeClass = "bg-[#16A34A]/10 text-[#16A34A]";
-                    statusText = "TRIAGED";
+                    statusText = "IMMEDIATE";
+                  } else if (cat === "ORANGE") {
+                    badgeClass = "bg-[#EA580C]/10 text-[#EA580C]";
+                    statusText = "VERY URGENT";
+                  } else if (cat === "YELLOW") {
+                    badgeClass = "bg-[#CA8A04]/10 text-[#CA8A04]";
+                    statusText = "URGENT";
                   } else {
                     badgeClass = "bg-[#16A34A]/10 text-[#16A34A]";
-                    statusText = reg.status || "TRIAGED";
+                    statusText = "STANDARD";
                   }
 
                   return (

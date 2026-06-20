@@ -7,5 +7,5 @@ import java.util.List;
 
 @Repository
 public interface RescheduleCancelRepository extends JpaRepository<RescheduleCancel, Long> {
-    List<RescheduleCancel> findByAppointmentId(Long appointmentId);
+    List<RescheduleCancel> findByAppointmentId(String appointmentId);
 }

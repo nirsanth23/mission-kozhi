@@ -20,6 +20,10 @@ import jakarta.validation.constraints.Pattern;
 public class PatientRegistration {
 
     @Id
+    @Column(name = "nic", nullable = false)
+    private String nic;
+
+    @Column(name = "patient_id")
     private String patientId;
 
     private String name;
@@ -44,15 +48,12 @@ public class PatientRegistration {
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
-    @Transient
     public String getNic() {
-        return this.patientId;
+        return this.nic;
     }
 
     public void setNic(String nic) {
-        if (this.patientId == null) {
-            this.patientId = nic;
-        }
+        this.nic = nic;
     }
 
     @Transient

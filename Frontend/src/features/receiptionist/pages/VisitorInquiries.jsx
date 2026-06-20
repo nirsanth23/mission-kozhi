@@ -26,7 +26,7 @@ const initialForm = {
   idType: "",
   idNumber: "",
   contactNumber: "",
-  purposeOfVisit: "",
+  purposeOfVisit: "Visitor Inquiry",
   expectedDuration: "",
   remarks: "",
   scheduledTime: "",
@@ -170,7 +170,6 @@ export default function VisitorInquiries() {
     if (idNumErr) newErrors.idNumber = idNumErr;
     const contactErr = validateContactNumber(form.contactNumber);
     if (contactErr) newErrors.contactNumber = contactErr;
-    if (!form.purposeOfVisit) newErrors.purposeOfVisit = "Required";
     return newErrors;
   };
 
@@ -614,39 +613,6 @@ export default function VisitorInquiries() {
               {errors.idNumber && <span className="vi-error-msg">{errors.idNumber}</span>}
             </div>
 
-            {/* Purpose of Visit */}
-            <div className="vi-field">
-              <label className="vi-label">Purpose of Visit <span className="vi-required">*</span></label>
-              <div className={`vi-select-wrap ${errors.purposeOfVisit ? "vi-input-error" : ""}`}>
-                <select
-                  className="vi-select"
-                  value={form.purposeOfVisit}
-                  onChange={(e) => handleChange("purposeOfVisit", e.target.value)}
-                >
-                  <option value="">Select purpose of visit</option>
-                  {PURPOSES.map((p) => <option key={p} value={p}>{p}</option>)}
-                </select>
-                <ChevronDown size={16} className="vi-select-chevron" />
-              </div>
-              {errors.purposeOfVisit && <span className="vi-error-msg">{errors.purposeOfVisit}</span>}
-            </div>
-
-            {/* Expected Duration */}
-            <div className="vi-field">
-              <label className="vi-label">Expected Duration</label>
-              <div className="vi-select-wrap">
-                <select
-                  className="vi-select"
-                  value={form.expectedDuration}
-                  onChange={(e) => handleChange("expectedDuration", e.target.value)}
-                >
-                  <option value="">Select duration</option>
-                  {DURATIONS.map((d) => <option key={d} value={d}>{d}</option>)}
-                </select>
-                <ChevronDown size={16} className="vi-select-chevron" />
-              </div>
-            </div>
-
             {/* Scheduled Time */}
             <div className="vi-field">
               <label className="vi-label">Scheduled Time</label>
@@ -683,6 +649,35 @@ export default function VisitorInquiries() {
               </div>
             </div>
 
+            {/* Expected Duration */}
+            <div className="vi-field">
+              <label className="vi-label">Expected Duration</label>
+              <div className="vi-select-wrap">
+                <select
+                  className="vi-select"
+                  value={form.expectedDuration}
+                  onChange={(e) => handleChange("expectedDuration", e.target.value)}
+                >
+                  <option value="">Select duration</option>
+                  {DURATIONS.map((d) => <option key={d} value={d}>{d}</option>)}
+                </select>
+                <ChevronDown size={16} className="vi-select-chevron" />
+              </div>
+            </div>
+
+            {/* Remarks */}
+            <div className="vi-field vi-field-remarks-full">
+              <label className="vi-label">Remarks (Optional)</label>
+              <textarea
+                className="vi-textarea vi-textarea-short"
+                placeholder="Any additional information"
+                maxLength={250}
+                value={form.remarks}
+                onChange={(e) => handleChange("remarks", e.target.value)}
+              />
+              <span className="vi-char-count">{form.remarks.length}/250</span>
+            </div>
+
             {/* Visitor Pass Request */}
             <div className="vi-pass-section">
               <label className="vi-label">Visitor Pass Request <span className="vi-required">*</span></label>
@@ -710,19 +705,6 @@ export default function VisitorInquiries() {
                   <span>No pass<br />required</span>
                 </label>
               </div>
-            </div>
-
-            {/* Remarks */}
-            <div className="vi-field vi-field-remarks-full">
-              <label className="vi-label">Remarks (Optional)</label>
-              <textarea
-                className="vi-textarea vi-textarea-short"
-                placeholder="Any additional information"
-                maxLength={250}
-                value={form.remarks}
-                onChange={(e) => handleChange("remarks", e.target.value)}
-              />
-              <span className="vi-char-count">{form.remarks.length}/250</span>
             </div>
 
             {/* Action Buttons inside Grid */}
@@ -870,7 +852,6 @@ export default function VisitorInquiries() {
                       <tr key={v.id || i} className="vh-tr">
                         <td className="vh-td">
                           <div className="vh-name-cell">
-                            <div className="vh-avatar">{(v.visitorFullName || "?")[0].toUpperCase()}</div>
                             <span className="vh-name-text">{v.visitorFullName || "—"}</span>
                           </div>
                         </td>
@@ -957,7 +938,7 @@ export default function VisitorInquiries() {
           border-radius: 20px;
           border: 1px solid #E5E7EB;
           box-shadow: 0 1px 4px rgba(0,0,0,0.06);
-          padding: 32px;
+          padding: 32px 24px;
         }
         .vi-form-title-row {
           display: flex;
@@ -1612,7 +1593,7 @@ export default function VisitorInquiries() {
           white-space: nowrap;
         }
         .vh-td-num { color: #9CA3AF; font-size: 12px; width: 40px; }
-        .vh-td-contact { font-family: 'Courier New', monospace; font-size: 13px; color: #374151; }
+        .vh-td-contact { font-size: 13.5px; color: #374151; }
         .vh-td-person { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
         .vh-td-center { text-align: center; }
 
