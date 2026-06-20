@@ -3,7 +3,7 @@ import { getAuthHeaders } from "../services/receptionistService";
 import { 
   Pencil, Trash2, ChevronLeft, ChevronRight, Check, X, 
   Calendar, UserPlus, LogIn, Search, Printer, HelpCircle,
-  MoreVertical, Filter, ListFilter, Download, AlertTriangle
+  MoreVertical, Filter, ListFilter, Download, AlertTriangle, ArrowRight
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
@@ -36,11 +36,19 @@ export default function Dashboard() {
           const activeCases = data.filter(item => item.status === "WAITING" || item.status === "CONFIRMED");
           const mapped = activeCases.map(item => {
             const initials = item.patientName ? item.patientName.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase() : "EM";
+            
+            let triageStatus = "STANDARD";
+            const cat = item.triageCategory ? item.triageCategory.toUpperCase() : "GREEN";
+            if (cat === "RED") triageStatus = "IMMEDIATE";
+            else if (cat === "ORANGE") triageStatus = "VERY URGENT";
+            else if (cat === "YELLOW") triageStatus = "URGENT";
+            else if (cat === "GREEN") triageStatus = "STANDARD";
+
             return {
               id: item.id,
               initials,
               patientName: item.patientName,
-              primaryComplaint: `${item.primaryComplaint || "Triage - General"} - Triage: ${item.triageCategory || "RED"}`,
+              primaryComplaint: `${item.primaryComplaint || "Triage - General"} - Triage: ${triageStatus}`,
               timeAgo: item.time ? `${item.time}` : "Just now"
             };
           });
@@ -55,43 +63,6 @@ export default function Dashboard() {
       console.error("Failed to fetch emergencies:", err);
       setEmergencies([]);
     }
-  };
-
-  const handleAssignNurse = (caseItem) => {
-    Swal.fire({
-      title: "Assign Nurse",
-      text: `Select a nurse to assign to emergency case: ${caseItem.patientName}`,
-      input: "select",
-      inputOptions: {
-        "Nurse Sarah": "Nurse Sarah (Zone A)",
-        "Nurse David": "Nurse David (Zone B)",
-        "Nurse Emily": "Nurse Emily (Zone A)",
-        "Nurse James": "Nurse James (ER Unit)"
-      },
-      inputPlaceholder: "Select a nurse",
-      showCancelButton: true,
-      confirmButtonColor: "#001261",
-      cancelButtonColor: "#64748B",
-      confirmButtonText: "Assign",
-      inputValidator: (value) => {
-        return new Promise((resolve) => {
-          if (value) {
-            resolve();
-          } else {
-            resolve("You need to select a nurse!");
-          }
-        });
-      }
-    }).then((result) => {
-      if (result.isConfirmed) {
-        Swal.fire({
-          title: "Assigned!",
-          text: `${result.value} has been assigned to ${caseItem.patientName}.`,
-          icon: "success",
-          confirmButtonColor: "#001261"
-        });
-      }
-    });
   };
 
   const [editingRow, setEditingRow] = useState(null);
@@ -316,7 +287,6 @@ export default function Dashboard() {
       {/* Header Section */}
       <div className="flex justify-between items-start mb-8">
         <div>
-          <p className="text-[#061E8A] text-sm font-medium mb-1 font-['Inter',sans-serif]">Dashboard</p>
           <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Inter',sans-serif]">Receptionist Dashboard</h1>
           <p className="text-[#6B7280] text-[14px] font-normal leading-[20px] font-['Inter',sans-serif]">Manage front-desk operations and ensure a seamless patient experience.</p>
         </div>
@@ -407,7 +377,7 @@ export default function Dashboard() {
             </div>
 
             {/* Content List */}
-            <div className="p-6 bg-[#FFF1F2] flex flex-col gap-4">
+            <div className="p-6 bg-[#FFF1F2] flex flex-col gap-4 max-h-[296px] overflow-y-auto">
               {emergencies.length > 0 ? (
                 emergencies.map((caseItem, idx) => (
                   <div 
@@ -427,56 +397,11 @@ export default function Dashboard() {
                     </div>
                     <div className="flex items-center gap-3">
                       <button 
-                        onClick={() => handleAssignNurse(caseItem)}
-                        className="w-[122px] h-[38px] bg-[#BA1A1A] hover:bg-[#93000A] text-white font-bold text-[12px] leading-[16px] uppercase rounded-[8px] transition-colors cursor-pointer border-none flex items-center justify-center font-['Inter',sans-serif]"
+                        onClick={() => navigate("/receptionist/emergency")}
+                        className="bg-transparent border-none outline-none text-[#64748B] hover:text-[#061E8A] transition-colors cursor-pointer p-2 flex items-center justify-center"
+                        title="Go to Emergency Dashboard"
                       >
-                        Assign Nurse
-                      </button>
-                      <button 
-                        onClick={() => {
-                          Swal.fire({
-                            title: `Actions for ${caseItem.patientName}`,
-                            html: `<p style="color:#454652;font-size:13px;margin-bottom:4px;">${caseItem.primaryComplaint} • ${caseItem.timeAgo}</p>`,
-                            showCancelButton: true,
-                            showDenyButton: true,
-                            confirmButtonText: "View Details",
-                            denyButtonText: "Transfer Patient",
-                            cancelButtonText: "Close",
-                            confirmButtonColor: "#061E8A",
-                            denyButtonColor: "#BA1A1A",
-                            footer: '<div style="display:flex;gap:12px;justify-content:center;"><button id="swal-mark-critical" style="background:#FF7A00;color:#fff;border:none;padding:8px 16px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;">MARK CRITICAL</button><button id="swal-discharge" style="background:#22C55E;color:#fff;border:none;padding:8px 16px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;">DISCHARGE</button></div>',
-                            didOpen: () => {
-                              document.getElementById("swal-mark-critical")?.addEventListener("click", () => {
-                                Swal.fire({ title: "Marked Critical!", text: `${caseItem.patientName} has been marked as critical.`, icon: "warning", confirmButtonColor: "#061E8A", timer: 2000, showConfirmButton: false });
-                              });
-                              document.getElementById("swal-discharge")?.addEventListener("click", () => {
-                                Swal.fire({ title: "Discharged!", text: `${caseItem.patientName} has been discharged.`, icon: "success", confirmButtonColor: "#061E8A", timer: 2000, showConfirmButton: false });
-                              });
-                            }
-                          }).then((result) => {
-                            if (result.isConfirmed) {
-                              navigate("/receptionist/emergency");
-                            } else if (result.isDenied) {
-                              Swal.fire({
-                                title: "Transfer Patient",
-                                text: `Select destination for ${caseItem.patientName}`,
-                                input: "select",
-                                inputOptions: { "Zone A": "Zone A", "Zone B": "Zone B", "ICU": "ICU", "General Ward": "General Ward" },
-                                inputPlaceholder: "Select zone",
-                                showCancelButton: true,
-                                confirmButtonColor: "#061E8A",
-                                confirmButtonText: "Transfer"
-                              }).then((transferResult) => {
-                                if (transferResult.isConfirmed) {
-                                  Swal.fire({ title: "Transferred!", text: `${caseItem.patientName} transferred to ${transferResult.value}.`, icon: "success", confirmButtonColor: "#061E8A", timer: 2000, showConfirmButton: false });
-                                }
-                              });
-                            }
-                          });
-                        }}
-                        className="w-[20px] py-2 rounded-[8px] flex items-center justify-center hover:bg-gray-50 transition text-[#64748B] bg-transparent border border-[#C5C5D4] cursor-pointer"
-                      >
-                        <MoreVertical size={14} />
+                        <ArrowRight size={20} />
                       </button>
                     </div>
                   </div>
@@ -672,41 +597,36 @@ export default function Dashboard() {
 
         {/* Sidebar - Right Column */}
         <div className="col-span-12 lg:col-span-4 space-y-6">
-          {/* Schedule Overview - Calendar Widget */}
+          {/* Calendar Card */}
           <div className="bg-white rounded-[12px] shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[#C5C5D4] p-6 flex flex-col gap-6">
             {/* Header */}
             <div className="flex justify-between items-center">
-              <h2 className="text-[20px] font-semibold text-[#0B1C30] leading-[28px] font-['Inter',sans-serif]">Schedule Overview</h2>
-              <div className="flex items-center gap-1.5">
-                {showFullCalendar && (
-                  <button 
-                    onClick={() => {
-                      const newD = new Date(calendarDate);
-                      newD.setMonth(newD.getMonth() - 1);
-                      setCalendarDate(newD);
-                      setSelectedCalendarDay(1);
-                    }}
-                    className="p-1 hover:bg-gray-100 rounded text-gray-500 cursor-pointer flex items-center justify-center bg-transparent border-none"
-                  >
-                    <ChevronLeft size={16} />
-                  </button>
-                )}
-                <span className="text-[12px] font-bold text-[#061E8A] leading-[16px] font-['Inter',sans-serif] min-w-[75px] text-center">
-                  {calendarDate.toLocaleString('default', { month: 'short', year: 'numeric' })}
-                </span>
-                {showFullCalendar && (
-                  <button 
-                    onClick={() => {
-                      const newD = new Date(calendarDate);
-                      newD.setMonth(newD.getMonth() + 1);
-                      setCalendarDate(newD);
-                      setSelectedCalendarDay(1);
-                    }}
-                    className="p-1 hover:bg-gray-100 rounded text-gray-500 cursor-pointer flex items-center justify-center bg-transparent border-none"
-                  >
-                    <ChevronRight size={16} />
-                  </button>
-                )}
+              <h2 className="text-[20px] font-bold text-[#061E8A] leading-[28px] font-['Inter',sans-serif]">
+                {calendarDate.toLocaleString('default', { month: 'long', year: 'numeric' })}
+              </h2>
+              <div className="flex items-center gap-1">
+                <button 
+                  onClick={() => {
+                    const newD = new Date(calendarDate);
+                    newD.setMonth(newD.getMonth() - 1);
+                    setCalendarDate(newD);
+                    setSelectedCalendarDay(1);
+                  }}
+                  className="p-1 hover:bg-gray-100 rounded text-gray-500 cursor-pointer flex items-center justify-center bg-transparent border-none"
+                >
+                  <ChevronLeft size={18} />
+                </button>
+                <button 
+                  onClick={() => {
+                    const newD = new Date(calendarDate);
+                    newD.setMonth(newD.getMonth() + 1);
+                    setCalendarDate(newD);
+                    setSelectedCalendarDay(1);
+                  }}
+                  className="p-1 hover:bg-gray-100 rounded text-gray-500 cursor-pointer flex items-center justify-center bg-transparent border-none"
+                >
+                  <ChevronRight size={18} />
+                </button>
               </div>
             </div>
 
@@ -730,23 +650,6 @@ export default function Dashboard() {
               for (let d = 1; d <= daysInMonth; d++) cells.push(d);
               while (cells.length % 7 !== 0) cells.push(null);
 
-              // Toggled between full month and 2-week view
-              const displayCells = showFullCalendar ? cells : (() => {
-                const realFirstDay = new Date(todayYear, todayMonth, 1).getDay();
-                const realDaysInMonth = new Date(todayYear, todayMonth + 1, 0).getDate();
-                const realStartOffset = realFirstDay === 0 ? 6 : realFirstDay - 1;
-                
-                const realCells = [];
-                for (let i = 0; i < realStartOffset; i++) realCells.push(null);
-                for (let d = 1; d <= realDaysInMonth; d++) realCells.push(d);
-                while (realCells.length % 7 !== 0) realCells.push(null);
-
-                const todayIdx = realCells.indexOf(todayVal);
-                const weekStart = Math.floor(todayIdx / 7);
-                const startRow = Math.max(0, weekStart);
-                return realCells.slice(startRow * 7, (startRow + 2) * 7);
-              })();
-
               return (
                 <div>
                   <div className="grid grid-cols-7 gap-2 mb-2">
@@ -755,7 +658,7 @@ export default function Dashboard() {
                     ))}
                   </div>
                   <div className="grid grid-cols-7 gap-2">
-                    {displayCells.map((day, idx) => (
+                    {cells.map((day, idx) => (
                       <div
                         key={idx}
                         onClick={() => day && setSelectedCalendarDay(day)}
@@ -775,37 +678,6 @@ export default function Dashboard() {
                 </div>
               );
             })()}
-            {/* Today's Tasks */}
-            <div className="flex flex-col gap-3 mt-4">
-              <div className="flex justify-between items-center">
-                <h3 className="text-[14px] font-semibold text-[#454652] leading-[20px] font-['Inter',sans-serif]">
-                  {(selectedCalendarDay === todayVal && calendarMonth === todayMonth && calendarYear === todayYear) ? "Today's Tasks" : `Day ${selectedCalendarDay} Schedule`}
-                </h3>
-              </div>
-
-              {/* Divider below subheading */}
-              <div className="border-t border-[#E5E7EB]"></div>
-
-              <div className="space-y-3">
-                <div className="py-4 text-center text-[#6B7280] font-medium text-[12px] italic bg-slate-50 rounded-[8px] border border-dashed border-gray-200">
-                  No tasks scheduled.
-                </div>
-              </div>
-            </div>
-
-            {/* View Full Calendar Button */}
-            <button 
-              onClick={() => {
-                if (showFullCalendar) {
-                  setCalendarDate(new Date());
-                  setSelectedCalendarDay(new Date().getDate());
-                }
-                setShowFullCalendar(!showFullCalendar);
-              }}
-              className="w-full h-[50px] rounded-[8px] border border-[#061E8A] bg-white text-[16px] font-bold text-[#061E8A] leading-[24px] font-['Inter',sans-serif] hover:bg-[#F0F4FF] transition cursor-pointer text-center"
-            >
-              {showFullCalendar ? "Collapse Calendar" : "View Full Calendar"}
-            </button>
           </div>
 
         </div>

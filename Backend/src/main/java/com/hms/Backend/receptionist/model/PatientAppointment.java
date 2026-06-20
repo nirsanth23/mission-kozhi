@@ -10,9 +10,8 @@ import java.time.LocalDateTime;
 public class PatientAppointment {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "appointment_id")
-    private Long appointmentId;
+    @Column(name = "appointment_id", length = 255)
+    private String appointmentId;
 
     @Column(name = "appointment_date")
     private String appointmentDate;

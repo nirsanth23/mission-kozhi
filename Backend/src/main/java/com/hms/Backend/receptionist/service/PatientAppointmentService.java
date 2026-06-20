@@ -21,7 +21,26 @@ public class PatientAppointmentService {
     @Autowired
     private PatientAppointmentRepository appointmentRepository;
 
+    public String getNextAppointmentId() {
+        Optional<PatientAppointment> lastAppt = appointmentRepository.findLastAppointmentByNumericId();
+        if (lastAppt.isPresent() && lastAppt.get().getAppointmentId() != null) {
+            String lastId = lastAppt.get().getAppointmentId();
+            if (lastId.startsWith("API")) {
+                try {
+                    int num = Integer.parseInt(lastId.substring(3));
+                    return "API" + (num + 1);
+                } catch (NumberFormatException e) {
+                    return "API1";
+                }
+            }
+        }
+        return "API1";
+    }
+
     public PatientAppointment saveAppointment(PatientAppointment appointment) {
+        if (appointment.getAppointmentId() == null || appointment.getAppointmentId().isBlank()) {
+            appointment.setAppointmentId(getNextAppointmentId());
+        }
         if (appointment.getDoctorName() != null && appointment.getAppointmentDate() != null && appointment.getAppointmentTime() != null) {
             int remaining = getRemainingSlots(appointment.getDoctorName(), appointment.getAppointmentDate(), appointment.getAppointmentTime());
             if (remaining <= 0) {
@@ -32,7 +51,7 @@ public class PatientAppointmentService {
         return appointmentRepository.save(appointment);
     }
 
-    public Optional<PatientAppointment> getAppointmentById(Long id) {
+    public Optional<PatientAppointment> getAppointmentById(String id) {
         return appointmentRepository.findById(id);
     }
 
@@ -44,28 +63,28 @@ public class PatientAppointmentService {
         return appointmentRepository.findByDoctorName(doctorName);
     }
 
-    public PatientAppointment updateArrivedStatus(Long id, Boolean arrived) {
+    public PatientAppointment updateArrivedStatus(String id, Boolean arrived) {
         return appointmentRepository.findById(id).map(appointment -> {
             appointment.setStatus("Checked In");
             return appointmentRepository.save(appointment);
         }).orElseThrow(() -> new RuntimeException("Appointment not found with id " + id));
     }
 
-    public PatientAppointment checkInPatient(Long id) {
+    public PatientAppointment checkInPatient(String id) {
         return appointmentRepository.findById(id).map(appointment -> {
             appointment.setStatus("Checked In");
             return appointmentRepository.save(appointment);
         }).orElseThrow(() -> new RuntimeException("Appointment not found with id " + id));
     }
     
-    public PatientAppointment updateStatus(Long id, String status) {
+    public PatientAppointment updateStatus(String id, String status) {
         return appointmentRepository.findById(id).map(appointment -> {
             appointment.setStatus(status);
             return appointmentRepository.save(appointment);
         }).orElseThrow(() -> new RuntimeException("Appointment not found with id " + id));
     }
 
-    public PatientAppointment updateDiagnosis(Long id, String diagnosis) {
+    public PatientAppointment updateDiagnosis(String id, String diagnosis) {
         return appointmentRepository.findById(id).map(appointment -> {
             appointment.setNotes(diagnosis);
             return appointmentRepository.save(appointment);
@@ -73,7 +92,7 @@ public class PatientAppointmentService {
     }
 
     @org.springframework.transaction.annotation.Transactional
-    public void deleteAppointment(Long id) {
+    public void deleteAppointment(String id) {
         appointmentRepository.deleteById(id);
     }
 
@@ -106,8 +125,23 @@ public class PatientAppointmentService {
         return String.format("%02d:%02d", hours, minutes);
     }
 
+    private String cleanDoctorName(String doctorName) {
+        if (doctorName == null) return "";
+        String clean = doctorName.trim();
+        if (clean.toLowerCase().startsWith("dr.")) {
+            clean = clean.substring(3).trim();
+        }
+        return clean;
+    }
+
     public Integer getNextAppointmentNo(String doctorName, String date, String time) {
-        long count = appointmentRepository.countByDoctorNameAndAppointmentDateAndAppointmentTime(doctorName, date, time);
+        String cleanName = cleanDoctorName(doctorName);
+        List<PatientAppointment> apps = appointmentRepository.findByDoctorNameInAndAppointmentDate(
+                java.util.List.of(cleanName, doctorName), date);
+        String normalizedSearchTime = normalizeTime(time);
+        long count = apps.stream()
+                .filter(a -> a.getAppointmentTime() != null && normalizeTime(a.getAppointmentTime()).equals(normalizedSearchTime))
+                .count();
         return (int) (count + 1);
     }
 
@@ -116,11 +150,21 @@ public class PatientAppointmentService {
             java.time.LocalDate targetDate = java.time.LocalDate.parse(date);
             String dayOfWeekStr = targetDate.getDayOfWeek().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH);
 
-            Optional<Doctor> docOpt = doctorRepository.findByNameIgnoreCase(doctorName);
+            String cleanName = cleanDoctorName(doctorName);
+            Optional<Doctor> docOpt = doctorRepository.findByNameIgnoreCase(cleanName);
+            if (!docOpt.isPresent()) {
+                docOpt = doctorRepository.findByNameIgnoreCase(doctorName);
+            }
+
             if (docOpt.isPresent()) {
                 Doctor doc = docOpt.get();
                 Optional<AdminDoctorFeeConfig> configOpt = configRepository
                         .findByDoctorNameIgnoreCaseAndSpecializationIgnoreCase(doc.getName(), doc.getSpecialization());
+
+                if (!configOpt.isPresent()) {
+                    configOpt = configRepository
+                            .findByDoctorNameIgnoreCaseAndSpecializationIgnoreCase(cleanDoctorName(doc.getName()), doc.getSpecialization());
+                }
 
                 if (configOpt.isPresent()) {
                     AdminDoctorFeeConfig config = configOpt.get();
@@ -143,7 +187,8 @@ public class PatientAppointmentService {
                                         return 0;
                                     }
 
-                                    List<PatientAppointment> apps = appointmentRepository.findByDoctorNameAndAppointmentDate(doctorName, date);
+                                    List<PatientAppointment> apps = appointmentRepository.findByDoctorNameInAndAppointmentDate(
+                                            java.util.List.of(cleanName, doctorName, doc.getName()), date);
                                     long current = apps.stream()
                                             .filter(a -> a.getAppointmentTime() != null && normalizeTime(a.getAppointmentTime()).equals(normalizedSearchTime))
                                             .count();
@@ -160,7 +205,9 @@ public class PatientAppointmentService {
         }
 
         // Fallback to default 10 slots if no config is found
-        List<PatientAppointment> apps = appointmentRepository.findByDoctorNameAndAppointmentDate(doctorName, date);
+        String cleanName = cleanDoctorName(doctorName);
+        List<PatientAppointment> apps = appointmentRepository.findByDoctorNameInAndAppointmentDate(
+                java.util.List.of(cleanName, doctorName), date);
         String normalizedSearchTime = normalizeTime(time);
         long current = apps.stream()
                 .filter(a -> a.getAppointmentTime() != null && normalizeTime(a.getAppointmentTime()).equals(normalizedSearchTime))

@@ -312,6 +312,13 @@ public class DoctorScheduleService {
                     .todaysAppointments(appointmentsCount)
                     .status(status)
                     .notes(dbRecord.getNotes())
+                    .email(doc.getEmail())
+                    .phone(doc.getPhone())
+                    .phoneCode(doc.getPhoneCode())
+                    .nic(doc.getNic())
+                    .dob(doc.getDob())
+                    .licenseNumber(doc.getLicenseNumber())
+                    .bio(doc.getBio())
                     .dutySlots(dutySlotsList)
                     .build();
 

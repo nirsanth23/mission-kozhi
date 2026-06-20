@@ -43,13 +43,13 @@ public class DoctorAppointmentController {
 
     @PutMapping("/{id}")
     // Securely saves any updates or changes made to the appointment
-    public DoctorAppointmentDto updateAppointment(@PathVariable Long id, @RequestBody DoctorAppointmentDto payload) {
+    public DoctorAppointmentDto updateAppointment(@PathVariable String id, @RequestBody DoctorAppointmentDto payload) {
         return doctorAppointmentService.updateAppointment(id, payload);
     }
 
     @DeleteMapping("/{id}")
     // Safely removes the appointment to keep the system clean
-    public void deleteAppointment(@PathVariable Long id) {
+    public void deleteAppointment(@PathVariable String id) {
         doctorAppointmentService.deleteAppointment(id);
     }
 }

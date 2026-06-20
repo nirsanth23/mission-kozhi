@@ -105,12 +105,45 @@ export default function AppointmentManagement() {
   const queueStatus = dashboard?.queueStatus || {};
   const schedulingAlerts = dashboard?.schedulingAlerts || [];
 
+  const appointmentsWithNo = useMemo(() => {
+    // Sort all appointments by id/createdAt to preserve booking order
+    const sorted = [...allAppointments].sort((a, b) => (a.appointmentId || a.id || 0) - (b.appointmentId || b.id || 0));
+    
+    // Keep track of counts per doctorName + appointmentDate + appointmentTime
+    const counts = {};
+    
+    // Map each appointment to its sequence number
+    const idToNo = {};
+    sorted.forEach(appt => {
+      const docName = appt.doctorName || appt.doctor?.name || "";
+      const cleanDoc = docName.replace(/^Dr\.\s+/i, '').trim();
+      const date = appt.appointmentDate || "";
+      let time = appt.appointmentTime || "";
+      if (time.includes(".")) {
+        time = time.replace(".", ":");
+      }
+      
+      const key = `${cleanDoc}_${date}_${time}`;
+      if (!counts[key]) {
+        counts[key] = 0;
+      }
+      counts[key] += 1;
+      idToNo[appt.appointmentId || appt.id] = counts[key];
+    });
+    
+    return idToNo;
+  }, [allAppointments]);
+
   const filteredAppointments = useMemo(() => {
     return allAppointments.filter(a => {
+      const pName = a.patientName || a.patient?.name || "";
+      const pId = a.patientId || a.patient?.patientId || "";
+      const dName = a.doctorName || a.doctor?.name || "";
+      
       const matchSearch = !searchQuery ||
-        a.patient?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        a.patient?.patientId?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        a.doctor?.name?.toLowerCase().includes(searchQuery.toLowerCase());
+        pName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        pId.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        dName.toLowerCase().includes(searchQuery.toLowerCase());
       const matchStatus = statusFilter === "All" || a.status === statusFilter;
       return matchSearch && matchStatus;
     });
@@ -126,12 +159,25 @@ export default function AppointmentManagement() {
   const timelineRooms = useMemo(() => {
     const rooms = {};
     todayAppointments.forEach(a => {
-      const room = a.doctor?.wardNumber || "Other";
+      let room = a.doctor?.wardNumber;
+      if (!room && onDutyDoctors.length > 0) {
+        const docName = a.doctorName || a.doctor?.name || "";
+        const cleanA = docName.replace(/^Dr\.\s+/i, '').toLowerCase();
+        const foundDoc = onDutyDoctors.find(d => {
+          const cleanB = d.name.replace(/^Dr\.\s+/i, '').toLowerCase();
+          return cleanA === cleanB;
+        });
+        if (foundDoc) {
+          room = foundDoc.roomNumber;
+        }
+      }
+      if (!room) room = "Other";
+      
       if (!rooms[room]) rooms[room] = [];
       rooms[room].push(a);
     });
     return rooms;
-  }, [todayAppointments]);
+  }, [todayAppointments, onDutyDoctors]);
 
   const timelineHours = ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00"];
   const roomKeys = Object.keys(timelineRooms).slice(0, 6);
@@ -331,7 +377,7 @@ export default function AppointmentManagement() {
                             <div className={`rounded-lg px-2 py-1.5 border ${s.bg} ${s.border} cursor-pointer`}>
                               <p className={`text-[10px] font-bold uppercase tracking-wide mb-0.5 ${s.text}`}>{s.label}</p>
                               <p className="text-[11px] font-bold text-[#0F172A] leading-tight truncate max-w-[90px]">
-                                {appt.patient?.name || "Patient"}
+                                {appt.patientName || appt.patient?.name || "Patient"}
                               </p>
                             </div>
                           </td>
@@ -357,11 +403,11 @@ export default function AppointmentManagement() {
               <h2 className="text-[20px] font-semibold text-[#001261] leading-[28px] font-['Inter',sans-serif]">All Appointments</h2>
             </div>
 
-            <table className="w-full text-left border-collapse">
+             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-[#061E8A] text-white text-[12px] font-semibold h-[48px]">
+                  <th className="px-6 py-3">Appointment No</th>
                   <th className="px-6 py-3">Patient Name</th>
-                  <th className="px-6 py-3">Department</th>
                   <th className="px-6 py-3">Dr. In Charge</th>
                   <th className="px-6 py-3">Date & Time</th>
                   <th className="px-6 py-3 text-center">Status</th>
@@ -378,31 +424,30 @@ export default function AppointmentManagement() {
                   </tr>
                 ) : pagedAppointments.length > 0 ? pagedAppointments.map(appt => {
                   const s = STATUS_STYLES[appt.status] || STATUS_STYLES["Scheduled"];
-                  const initials = getInitials(appt.patient?.name);
+                  const appNo = appointmentsWithNo[appt.appointmentId || appt.id] || "—";
                   return (
                     <tr key={appt.id} className="hover:bg-[#F8F9FD] transition">
-                      {/* Patient */}
+                      {/* Appointment No */}
                       <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-[13px] text-white flex-shrink-0`}
-                            style={{ background: `hsl(${(initials.charCodeAt(0) * 37) % 360}, 60%, 45%)` }}>
-                            {initials}
-                          </div>
-                          <div>
-                            <p className="text-[13px] font-bold text-[#0F172A] leading-tight">{appt.patient?.name || "—"}</p>
-                            <p className="text-[10px] text-[#94A3B8]">ID: {appt.patient?.patientId || "—"}</p>
-                          </div>
-                        </div>
+                        <p className="text-[12px] font-bold text-[#061E8A]">#{appNo}</p>
                       </td>
-                      {/* Department */}
+                      {/* Patient Name */}
                       <td className="px-6 py-4">
-                        <p className="text-[12px] font-medium text-[#334155]">{appt.doctor?.specialization || "—"}</p>
+                        <div>
+                          <p className="text-[13px] font-bold text-[#0F172A] leading-tight">{appt.patientName || appt.patient?.name || "—"}</p>
+                          <p className="text-[10px] text-[#94A3B8]">ID: {appt.patientId || appt.patient?.patientId || "—"}</p>
+                        </div>
                       </td>
                       {/* Doctor */}
                       <td className="px-6 py-4">
                         <p className="text-[12px] font-bold text-[#334155]">
-                          {appt.doctor?.name ? (appt.doctor.name.startsWith("Dr.") ? appt.doctor.name : `Dr. ${appt.doctor.name}`) : "—"}
+                          {appt.doctorName ? (appt.doctorName.startsWith("Dr.") ? appt.doctorName : `Dr. ${appt.doctorName}`) : (appt.doctor?.name ? (appt.doctor.name.startsWith("Dr.") ? appt.doctor.name : `Dr. ${appt.doctor.name}`) : "—")}
                         </p>
+                        {(appt.department || appt.doctor?.specialization) && (
+                          <p className="text-[10px] text-[#94A3B8] font-normal mt-0.5">
+                            {appt.department || appt.doctor?.specialization}
+                          </p>
+                        )}
                       </td>
                       {/* Date & Time */}
                       <td className="px-6 py-4">

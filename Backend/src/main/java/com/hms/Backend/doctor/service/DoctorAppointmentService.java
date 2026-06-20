@@ -51,7 +51,7 @@ public class DoctorAppointmentService {
     }
 
     @Transactional
-    public DoctorAppointmentDto updateAppointment(Long id, DoctorAppointmentDto payload) {
+    public DoctorAppointmentDto updateAppointment(String id, DoctorAppointmentDto payload) {
         PatientAppointment appointment = appointmentRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Appointment not found"));
         
@@ -69,7 +69,7 @@ public class DoctorAppointmentService {
     }
 
     @Transactional
-    public void deleteAppointment(Long id) {
+    public void deleteAppointment(String id) {
         PatientAppointment appointment = appointmentRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Appointment not found"));
         appointmentRepository.delete(appointment);
