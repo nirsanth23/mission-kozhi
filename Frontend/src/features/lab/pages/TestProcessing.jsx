@@ -51,7 +51,7 @@ function TestProcessing() {
         icon: 'error',
         title: 'Error',
         text: 'Error: ' + (error.response?.data?.message || "Unknown error"),
-        confirmButtonColor: '#2aa7ff'
+        confirmButtonColor: '#061E8A'
       });
     } finally {
       setProcessingId(null);
@@ -96,7 +96,7 @@ function TestProcessing() {
                 <input
                   type="text"
                   placeholder="Search by Barcode or Patient Name..."
-                  className="w-full pl-10 pr-4 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#2aa7ff] transition"
+                  className="w-full pl-10 pr-4 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#061E8A] transition"
                   value={searchQuery}
                   onChange={(e) => {
                     setSearchQuery(e.target.value);
@@ -113,32 +113,33 @@ function TestProcessing() {
               </button>
             </div>
 
-            <div className="bg-white rounded-xl shadow-[0_8px_20px_rgba(0,0,0,0.08)] overflow-hidden">
-              <div className="px-4 py-3">
-                <div className="bg-gray-100 px-6 py-4 rounded-2xl">
-                  <div className="grid grid-cols-[160px_1fr_1fr_120px_140px] items-center text-sm font-semibold text-gray-700 text-center">
-                    <div>Barcode Number</div>
-                    <div>Specimen Type / Test</div>
-                    <div>Patient Name</div>
-                    <div>Status</div>
-                    <div>Machine Action</div>
+            <div className="bg-white rounded-xl shadow-[0_8px_20px_rgba(0,0,0,0.08)] overflow-hidden flex flex-col">
+              <div className="overflow-x-auto flex-1">
+                <div className="min-w-[800px]">
+                  <div className="bg-[#061E8A] px-6 py-4 rounded-t-xl">
+                    <div className="grid grid-cols-[160px_1fr_1fr_120px_140px] items-center text-sm font-semibold text-white text-center">
+                      <div>Barcode Number</div>
+                      <div>Specimen Type / Test</div>
+                      <div>Patient Name</div>
+                      <div>Status</div>
+                      <div>Machine Action</div>
+                    </div>
                   </div>
-                </div>
 
-                <div className="px-6 py-2 max-h-[500px] overflow-y-auto">
-                  {loading ? (
-                    <div className="py-20 text-center text-gray-500">Communicating with Analyzers...</div>
-                  ) : visibleRows.length > 0 ? (
-                    visibleRows.map((test) => (
-                      <div
-                        key={test.itemId}
-                        className="grid grid-cols-[160px_1fr_1fr_120px_140px] items-center py-4 text-sm text-gray-700 border-b border-gray-100 last:border-b-0 text-center"
-                      >
+                  <div className="py-2 max-h-[500px] overflow-y-auto">
+                    {loading ? (
+                      <div className="py-20 text-center text-gray-500">Communicating with Analyzers...</div>
+                    ) : visibleRows.length > 0 ? (
+                      visibleRows.map((test) => (
+                        <div
+                          key={test.itemId}
+                          className="grid grid-cols-[160px_1fr_1fr_120px_140px] items-center px-6 py-4 text-sm text-gray-700 border-b border-gray-100 last:border-b-0 text-center"
+                        >
                         <div className="font-mono bg-yellow-50 text-yellow-800 px-2 py-1 rounded text-xs font-bold border border-yellow-200">
                           {test.barcodeNumber}
                         </div>
                         <div className="text-center px-4">
-                          <Link to={`/lab/requests/${test.itemId}`} className="hover:text-[#2aa7ff] transition">
+                          <Link to={`/lab/requests/${test.itemId}`} className="hover:text-[#061E8A] transition">
                             <p className="font-bold text-gray-800">{test.testName}</p>
                             <p className="text-xs text-gray-500">Item ID: #{test.itemId}</p>
                           </Link>
@@ -160,14 +161,14 @@ function TestProcessing() {
                             <button
                               onClick={() => handleSendToMachine(test.itemId)}
                               disabled={processingId === test.itemId}
-                              className="bg-[#2aa7ff] text-white px-4 py-1.5 rounded-lg text-xs font-bold hover:bg-blue-600 transition flex items-center justify-center gap-2"
+                              className="bg-[#061E8A] text-white px-4 py-1.5 rounded-lg text-xs font-bold hover:bg-[#041357] transition flex items-center justify-center gap-2"
                             >
                               {processingId === test.itemId ? <Loader2 size={14} className="animate-spin" /> : <><PlayCircle size={14} /> Send to Machine</>}
                             </button>
                           ) : (
                             <Link
                               to={`/lab/upload/${test.itemId}`}
-                              className="text-[#2aa7ff] border border-[#2aa7ff] px-4 py-1.5 rounded-lg text-xs font-bold hover:bg-blue-50 inline-flex items-center"
+                              className="text-[#061E8A] border border-[#061E8A] px-4 py-1.5 rounded-lg text-xs font-bold hover:bg-blue-50 inline-flex items-center"
                             >
                               Enter Results
                             </Link>
@@ -181,9 +182,11 @@ function TestProcessing() {
                     </div>
                   )}
                 </div>
+              </div>
+            </div>
 
-                {/* Controls for page navigation */}
-                {totalPages > 1 && (
+            {/* Controls for page navigation */}
+            {totalPages > 1 && (
                   <div className="px-6 py-8 border-t border-gray-50 bg-white">
                     <div className="flex flex-col items-center">
                       <div className="flex items-center gap-2 mb-4">
@@ -216,7 +219,7 @@ function TestProcessing() {
                               key={page}
                               onClick={() => setCurrentPage(page)}
                               className={`w-10 h-10 flex items-center justify-center rounded-xl text-sm font-bold transition-all ${currentPage === page
-                                ? 'bg-[#2aa7ff] text-white shadow-lg shadow-blue-100'
+                                ? 'bg-[#061E8A] text-white shadow-lg shadow-blue-100'
                                 : 'border border-gray-200 text-gray-600 hover:bg-gray-50'
                                 }`}
                             >
@@ -255,7 +258,6 @@ function TestProcessing() {
                     </div>
                   </div>
                 )}
-              </div>
             </div>
           </div>
         </div>
