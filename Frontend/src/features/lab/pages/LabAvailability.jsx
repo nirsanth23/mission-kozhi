@@ -42,7 +42,7 @@ function LabAvailability() {
         icon: 'error',
         title: 'Error',
         text: 'Failed to update status. Please try again.',
-        confirmButtonColor: '#2aa7ff'
+        confirmButtonColor: '#061E8A'
       });
     } finally {
       setTogglingId(null);
@@ -66,11 +66,11 @@ function LabAvailability() {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
               <div>
                 <h1 className="text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
-                  <Activity className="text-[#2aa7ff]" size={28} />
+                  <Activity className="text-[#061E8A]" size={28} />
                   Lab Services Availability
                 </h1>
                 <p className="text-sm text-gray-500 mt-1 font-medium">
-                  Manage which tests are currently available in the <span className="text-[#2aa7ff] font-bold">{profile?.assignedLab || 'Loading...'}</span>
+                  Manage which tests are currently available in the <span className="text-[#061E8A] font-bold">{profile?.assignedLab || 'Loading...'}</span>
                 </p>
               </div>
 
@@ -80,14 +80,14 @@ function LabAvailability() {
                   placeholder="Search test name or code..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 bg-white border border-gray-200 rounded-2xl shadow-sm focus:ring-2 focus:ring-[#2aa7ff] focus:border-transparent outline-none transition-all text-sm"
+                  className="w-full pl-10 pr-4 py-3 bg-white border border-gray-200 rounded-2xl shadow-sm focus:ring-2 focus:ring-[#061E8A] focus:border-transparent outline-none transition-all text-sm"
                 />
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
               </div>
             </div>
 
             <div className="bg-blue-50 border border-blue-100 rounded-2xl p-4 mb-8 flex items-start gap-3">
-              <AlertCircle className="text-[#2aa7ff] shrink-0 mt-0.5" size={20} />
+              <AlertCircle className="text-[#061E8A] shrink-0 mt-0.5" size={20} />
               <div className="text-sm text-blue-800">
                 <p className="font-bold mb-0.5">Important Note:</p>
                 <p className="opacity-80">Marking a test as <span className="font-bold">Inactive</span> will immediately hide it from the Doctor's request list. Use this if reagents are out of stock or equipment is down.</p>
@@ -96,7 +96,7 @@ function LabAvailability() {
 
             {loading ? (
               <div className="flex flex-col items-center justify-center py-32 gap-4">
-                <Loader2 className="animate-spin text-[#2aa7ff]" size={40} />
+                <Loader2 className="animate-spin text-[#061E8A]" size={40} />
                 <p className="text-gray-400 font-medium animate-pulse">Fetching service registry...</p>
               </div>
             ) : filteredTests.length > 0 ? (
@@ -129,7 +129,7 @@ function LabAvailability() {
                         onClick={() => handleToggle(test.id)}
                         disabled={togglingId === test.id}
                         className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors focus:outline-none cursor-pointer
-                          ${test.status === 'Active' ? 'bg-[#2aa7ff]' : 'bg-gray-300'}
+                          ${test.status === 'Active' ? 'bg-[#061E8A]' : 'bg-gray-300'}
                           ${togglingId === test.id ? 'opacity-50 cursor-wait' : ''}`}
                       >
                         <span

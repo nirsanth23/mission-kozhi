@@ -279,8 +279,8 @@ const LabSettings = () => {
 
                             {saveMessage && (
                               <div className={`py-3 px-4 rounded-xl text-[13px] font-medium flex items-center gap-2 animate-in fade-in slide-in-from-top-2 ${saveMessage.includes('successfully')
-                                  ? 'bg-green-50 text-green-700 border border-green-100'
-                                  : 'bg-red-50 text-red-700 border border-red-100'
+                                ? 'bg-green-50 text-green-700 border border-green-100'
+                                : 'bg-red-50 text-red-700 border border-red-100'
                                 }`}>
                                 {saveMessage.includes('successfully') ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
                                 {saveMessage}
