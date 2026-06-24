@@ -7,6 +7,7 @@ import {
   CreditCard, ChevronDown
 } from "lucide-react";
 import Swal from "sweetalert2";
+import { useNavigate } from "react-router-dom";
 
 const TABS = ["Appointment ID", "Patient ID", "Scan QR / Barcode"];
 
@@ -22,6 +23,7 @@ const STATUS_STYLE = {
 const PAGE_SIZE = 5;
 
 export default function PatientCheckIn() {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab]       = useState(0);
   const [searchVal, setSearchVal]       = useState("");
   const [verifying, setVerifying]       = useState(false);
@@ -171,7 +173,12 @@ export default function PatientCheckIn() {
       {/* ── Header ── */}
       <div className="ci-header">
         <div className="ci-header-left">
-          <p className="ci-breadcrumb">Dashboard</p>
+          {/* Breadcrumbs */}
+          <div className="flex items-center gap-2 text-[12px] text-gray-500 mb-2 font-['Inter',sans-serif] font-medium">
+            <span className="cursor-pointer hover:text-[#061E8A]" onClick={() => navigate("/receptionist")}>Dashboard</span>
+            <span className="text-gray-300 mx-1">›</span>
+            <span className="text-gray-400">Patient Check-In</span>
+          </div>
           <h1 className="ci-title">Patient Check-In</h1>
           <p className="ci-subtitle">Verify patient arrivals and issue queue tokens for their appointments.</p>
         </div>

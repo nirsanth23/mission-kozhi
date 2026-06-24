@@ -6,14 +6,15 @@ import {
   CirclePlus,
   User,
   CreditCard,
-  MessageSquare,
-  Search,
   Ambulance,
-  Bell,
+  Archive,
   ChevronDown,
   Settings,
   LogOut,
   Asterisk,
+  HelpCircle,
+  Activity,
+  Shield,
 } from "lucide-react";
 import { logout } from "../../auth/services/authService";
 import { useRef } from "react";
@@ -25,9 +26,8 @@ const Sidebar = () => {
   const location = useLocation();
 
   // Paths that should keep Dashboard highlighted in the sidebar
-  const dashboardSubPaths = ["/receptionist/visitor-inquiries", "/receptionist/patient-checkin"];
+  const dashboardSubPaths = ["/receptionist/patient-checkin"];
   const isDashboardActive = location.pathname === "/receptionist" || dashboardSubPaths.includes(location.pathname);
-  const isEmergencyActive = location.pathname === "/receptionist/emergency";
 
   const [profile, setProfile] = useState({ name: "Loading...", profilePic: null });
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -58,20 +58,17 @@ const Sidebar = () => {
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, [isDropdownOpen]);
 
-  const handleEmergencyAlert = () => {
-    navigate("/receptionist/emergency");
-  };
-
   const menuItems = [
     { icon: LayoutGrid, label: "Dashboard", path: "/receptionist" },
     { icon: CalendarDays, label: "Appointments", path: "/receptionist/appointments", indent: true },
     { icon: CirclePlus, label: "Patient Registration", path: "/receptionist/registration", indent: true },
-    { icon: User, label: "Doctor availability", path: "/receptionist/doctors-schedule", indent: true },
+    { icon: User, label: "Doctor Schedule", path: "/receptionist/doctors-schedule", indent: true },
     { icon: CreditCard, label: "Billing", path: "/receptionist/payments/general-fee", indent: true },
-    { icon: MessageSquare, label: "Messages", path: "/receptionist/messages" },
-    { icon: Search, label: "Self-Service", path: "/receptionist/self-service" },
+    { icon: Activity, label: "Physiotherapy", path: "/receptionist/physiotherapy", indent: true },
+    { icon: Shield, label: "Insurance", path: "/receptionist/insurance", indent: true },
+    { icon: HelpCircle, label: "Visitor Inquiry", path: "/receptionist/visitor-inquiries", indent: true },
     { icon: Ambulance, label: "Ambulance", path: "/receptionist/ambulance" },
-    { icon: Bell, label: "Notifications", path: "/receptionist/notifications" },
+    { icon: Asterisk, label: "Accident & Emergency", path: "/receptionist/emergency", iconSize: 22, strokeWidth: 3 },
   ];
 
   return (
@@ -102,7 +99,9 @@ const Sidebar = () => {
                     const active = forceDashboardActive || isActive;
                     return (
                       <>
-                        <Icon className={active ? "text-[#061E8A]" : "text-white"} size={18} strokeWidth={2.2} />
+                        <div className="w-6 flex items-center justify-center shrink-0">
+                          <Icon className={active ? "text-[#061E8A]" : "text-white"} size={item.iconSize || 18} strokeWidth={item.strokeWidth || 2.2} />
+                        </div>
                         <span className="text-[14px] font-semibold leading-[20px] tracking-normal">
                           {item.label}
                         </span>
@@ -114,20 +113,6 @@ const Sidebar = () => {
             );
           })}
         </ul>
-
-        <div className="w-full pl-4 my-5">
-          <div className="border-t border-white/10" />
-        </div>
-
-        <div className="w-full pl-4">
-          <button
-            onClick={handleEmergencyAlert}
-            className="w-full h-[44px] flex items-center justify-center gap-2 rounded-l-[8px] bg-[#BA1A1A] hover:bg-[#991B1B] text-white transition-all shadow-lg font-semibold text-[15px]"
-          >
-            <Asterisk size={24} strokeWidth={3} className={isEmergencyActive ? "animate-pulse" : ""} />
-            <span>Emergency Alert</span>
-          </button>
-        </div>
       </nav>
 
       <div className="mt-auto px-4 relative" ref={dropdownRef}>

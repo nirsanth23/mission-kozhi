@@ -16,7 +16,7 @@ public class RescheduleCancel {
     private Long id;
 
     @Column(name = "appointment_id", nullable = false)
-    private Long appointmentId;
+    private String appointmentId;
 
     @Column(nullable = false)
     private String action; // RESCHEDULE or CANCEL

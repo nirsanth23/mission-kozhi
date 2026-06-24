@@ -4,6 +4,7 @@ import { Route, Navigate } from "react-router-dom";
 import LabDashboard from "./pages/LabDashboard";
 import LabTests from "./pages/LabTests";
 import SampleCollection from "./pages/SampleCollection";
+import SampleCollectionDetail from "./pages/SampleCollectionDetail";
 import TestProcessing from "./pages/TestProcessing";
 import UploadReport from "./pages/UploadReport";
 import TestDetails from "./pages/TestDetails";
@@ -49,6 +50,15 @@ export default function LabRoutes() {
 				element={
 					<RequireAuth>
 						<SampleCollection />
+					</RequireAuth>
+				}
+			/>
+
+			<Route
+				path="/lab/sample-collection/:itemId"
+				element={
+					<RequireAuth>
+						<SampleCollectionDetail />
 					</RequireAuth>
 				}
 			/>

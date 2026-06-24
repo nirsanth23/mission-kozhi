@@ -24,6 +24,9 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
   // Search doctors by partial name or ID
   List<Doctor> findByNameContainingIgnoreCaseOrDoctorIdContainingIgnoreCase(String name, String doctorId);
 
+  // Find a doctor by exact name (case-insensitive)
+  Optional<Doctor> findByNameIgnoreCase(String name);
+
   // Get a list of unique specializations
   @Query("SELECT DISTINCT d.specialization FROM Doctor d")
   List<String> findDistinctSpecializations();

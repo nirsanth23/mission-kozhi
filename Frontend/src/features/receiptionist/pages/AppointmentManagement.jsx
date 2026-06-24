@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import {
   Calendar, Plus, RefreshCw, Search, ChevronDown, MoreVertical,
-  User, CheckCircle, Clock, AlertTriangle, Info, ArrowRight, 
+  User, CheckCircle, Clock, AlertTriangle, Info, ArrowRight,
   Activity, ChevronLeft, ChevronRight, Wifi, WifiOff, ListFilter, TrendingUp
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -9,16 +9,16 @@ import { getAuthHeaders } from "../services/receptionistService";
 import Swal from "sweetalert2";
 
 const STATUS_STYLES = {
-  "Scheduled":   { bg: "bg-[#FFF7ED]",  text: "text-[#C2410C]",  border: "border-[#FED7AA]",  dot: "bg-[#FB923C]",  label: "PENDING"    },
-  "Confirmed":   { bg: "bg-[#ECFDF5]",  text: "text-[#065F46]",  border: "border-[#6EE7B7]",  dot: "bg-[#10B981]",  label: "CONFIRMED"  },
-  "Checked In":  { bg: "bg-[#EFF6FF]",  text: "text-[#1D4ED8]",  border: "border-[#BFDBFE]",  dot: "bg-[#3B82F6]",  label: "CHECKED-IN" },
-  "Cancelled":   { bg: "bg-[#FEF2F2]",  text: "text-[#B91C1C]",  border: "border-[#FECACA]",  dot: "bg-[#EF4444]",  label: "CANCELLED"  },
+  "Scheduled": { bg: "bg-[#FFF7ED]", text: "text-[#C2410C]", border: "border-[#FED7AA]", dot: "bg-[#FB923C]", label: "PENDING", pillBg: "bg-[#F97316]/10", pillText: "text-[#C2410C]" },
+  "Confirmed": { bg: "bg-[#ECFDF5]", text: "text-[#065F46]", border: "border-[#6EE7B7]", dot: "bg-[#10B981]", label: "CONFIRMED", pillBg: "bg-[#22C55E]/10", pillText: "text-[#166534]" },
+  "Checked In": { bg: "bg-[#EFF6FF]", text: "text-[#1D4ED8]", border: "border-[#BFDBFE]", dot: "bg-[#3B82F6]", label: "CHECKED-IN", pillBg: "bg-[#3B82F6]/10", pillText: "text-[#1E40AF]" },
+  "Cancelled": { bg: "bg-[#FEF2F2]", text: "text-[#B91C1C]", border: "border-[#FECACA]", dot: "bg-[#EF4444]", label: "CANCELLED", pillBg: "bg-[#EF4444]/10", pillText: "text-[#991B1B]" },
 };
 
 const DOCTOR_STATUS = {
   "Available": { bg: "bg-[#ECFDF5]", text: "text-[#065F46]", dot: "bg-[#10B981]" },
-  "Busy":      { bg: "bg-[#FFF7ED]", text: "text-[#C2410C]", dot: "bg-[#FB923C]" },
-  "Offline":   { bg: "bg-[#F1F5F9]", text: "text-[#64748B]", dot: "bg-[#CBD5E1]" },
+  "Busy": { bg: "bg-[#FFF7ED]", text: "text-[#C2410C]", dot: "bg-[#FB923C]" },
+  "Offline": { bg: "bg-[#F1F5F9]", text: "text-[#64748B]", dot: "bg-[#CBD5E1]" },
 };
 
 function getInitials(name) {
@@ -39,7 +39,7 @@ function formatTime(timeStr) {
 
 function getTodayString() {
   const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 export default function AppointmentManagement() {
@@ -86,7 +86,7 @@ export default function AppointmentManagement() {
         const data = await res.json();
         setDepartments(["All Departments", ...data]);
       }
-    } catch {}
+    } catch { }
   };
 
   useEffect(() => { fetchDepts(); }, []);
@@ -105,12 +105,45 @@ export default function AppointmentManagement() {
   const queueStatus = dashboard?.queueStatus || {};
   const schedulingAlerts = dashboard?.schedulingAlerts || [];
 
+  const appointmentsWithNo = useMemo(() => {
+    // Sort all appointments by id/createdAt to preserve booking order
+    const sorted = [...allAppointments].sort((a, b) => (a.appointmentId || a.id || 0) - (b.appointmentId || b.id || 0));
+    
+    // Keep track of counts per doctorName + appointmentDate + appointmentTime
+    const counts = {};
+    
+    // Map each appointment to its sequence number
+    const idToNo = {};
+    sorted.forEach(appt => {
+      const docName = appt.doctorName || appt.doctor?.name || "";
+      const cleanDoc = docName.replace(/^Dr\.\s+/i, '').trim();
+      const date = appt.appointmentDate || "";
+      let time = appt.appointmentTime || "";
+      if (time.includes(".")) {
+        time = time.replace(".", ":");
+      }
+      
+      const key = `${cleanDoc}_${date}_${time}`;
+      if (!counts[key]) {
+        counts[key] = 0;
+      }
+      counts[key] += 1;
+      idToNo[appt.appointmentId || appt.id] = counts[key];
+    });
+    
+    return idToNo;
+  }, [allAppointments]);
+
   const filteredAppointments = useMemo(() => {
     return allAppointments.filter(a => {
+      const pName = a.patientName || a.patient?.name || "";
+      const pId = a.patientId || a.patient?.patientId || "";
+      const dName = a.doctorName || a.doctor?.name || "";
+      
       const matchSearch = !searchQuery ||
-        a.patient?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        a.patient?.patientId?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        a.doctor?.name?.toLowerCase().includes(searchQuery.toLowerCase());
+        pName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        pId.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        dName.toLowerCase().includes(searchQuery.toLowerCase());
       const matchStatus = statusFilter === "All" || a.status === statusFilter;
       return matchSearch && matchStatus;
     });
@@ -126,12 +159,25 @@ export default function AppointmentManagement() {
   const timelineRooms = useMemo(() => {
     const rooms = {};
     todayAppointments.forEach(a => {
-      const room = a.doctor?.wardNumber || "Other";
+      let room = a.doctor?.wardNumber;
+      if (!room && onDutyDoctors.length > 0) {
+        const docName = a.doctorName || a.doctor?.name || "";
+        const cleanA = docName.replace(/^Dr\.\s+/i, '').toLowerCase();
+        const foundDoc = onDutyDoctors.find(d => {
+          const cleanB = d.name.replace(/^Dr\.\s+/i, '').toLowerCase();
+          return cleanA === cleanB;
+        });
+        if (foundDoc) {
+          room = foundDoc.roomNumber;
+        }
+      }
+      if (!room) room = "Other";
+      
       if (!rooms[room]) rooms[room] = [];
       rooms[room].push(a);
     });
     return rooms;
-  }, [todayAppointments]);
+  }, [todayAppointments, onDutyDoctors]);
 
   const timelineHours = ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00"];
   const roomKeys = Object.keys(timelineRooms).slice(0, 6);
@@ -155,8 +201,8 @@ export default function AppointmentManagement() {
       return;
     }
     try {
-      const res = await fetch(`/api/appointments/${id}`, {
-        method: "PUT",
+      const res = await fetch(`/api/appointments/${id}/status`, {
+        method: "PATCH",
         headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus }),
       });
@@ -193,7 +239,7 @@ export default function AppointmentManagement() {
           fetchDashboard();
           Swal.fire({ title: "Cancelled", icon: "success", timer: 1200, showConfirmButton: false });
         }
-      } catch {}
+      } catch { }
     }
   };
 
@@ -234,11 +280,10 @@ export default function AppointmentManagement() {
             <button
               key={mode}
               onClick={() => setViewMode(mode)}
-              className={`px-4 py-1.5 rounded-lg text-[13px] font-semibold transition ${
-                viewMode === mode
+              className={`px-4 py-1.5 rounded-lg text-[13px] font-semibold transition ${viewMode === mode
                   ? "bg-white text-[#0F172A] shadow-sm"
                   : "text-[#64748B] hover:text-[#0F172A]"
-              }`}
+                }`}
             >
               {mode}
             </button>
@@ -332,7 +377,7 @@ export default function AppointmentManagement() {
                             <div className={`rounded-lg px-2 py-1.5 border ${s.bg} ${s.border} cursor-pointer`}>
                               <p className={`text-[10px] font-bold uppercase tracking-wide mb-0.5 ${s.text}`}>{s.label}</p>
                               <p className="text-[11px] font-bold text-[#0F172A] leading-tight truncate max-w-[90px]">
-                                {appt.patient?.name || "Patient"}
+                                {appt.patientName || appt.patient?.name || "Patient"}
                               </p>
                             </div>
                           </td>
@@ -358,11 +403,11 @@ export default function AppointmentManagement() {
               <h2 className="text-[20px] font-semibold text-[#001261] leading-[28px] font-['Inter',sans-serif]">All Appointments</h2>
             </div>
 
-            <table className="w-full text-left border-collapse">
+             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-[#061E8A] text-white text-[12px] font-semibold h-[48px]">
+                  <th className="px-6 py-3">Appointment No</th>
                   <th className="px-6 py-3">Patient Name</th>
-                  <th className="px-6 py-3">Department</th>
                   <th className="px-6 py-3">Dr. In Charge</th>
                   <th className="px-6 py-3">Date & Time</th>
                   <th className="px-6 py-3 text-center">Status</th>
@@ -379,31 +424,30 @@ export default function AppointmentManagement() {
                   </tr>
                 ) : pagedAppointments.length > 0 ? pagedAppointments.map(appt => {
                   const s = STATUS_STYLES[appt.status] || STATUS_STYLES["Scheduled"];
-                  const initials = getInitials(appt.patient?.name);
+                  const appNo = appointmentsWithNo[appt.appointmentId || appt.id] || "—";
                   return (
                     <tr key={appt.id} className="hover:bg-[#F8F9FD] transition">
-                      {/* Patient */}
+                      {/* Appointment No */}
                       <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-[13px] text-white flex-shrink-0`}
-                            style={{ background: `hsl(${(initials.charCodeAt(0) * 37) % 360}, 60%, 45%)` }}>
-                            {initials}
-                          </div>
-                          <div>
-                            <p className="text-[13px] font-bold text-[#0F172A] leading-tight">{appt.patient?.name || "—"}</p>
-                            <p className="text-[10px] text-[#94A3B8]">ID: {appt.patient?.patientId || "—"}</p>
-                          </div>
-                        </div>
+                        <p className="text-[12px] font-bold text-[#061E8A]">#{appNo}</p>
                       </td>
-                      {/* Department */}
+                      {/* Patient Name */}
                       <td className="px-6 py-4">
-                        <p className="text-[12px] font-medium text-[#334155]">{appt.doctor?.specialization || "—"}</p>
+                        <div>
+                          <p className="text-[13px] font-bold text-[#0F172A] leading-tight">{appt.patientName || appt.patient?.name || "—"}</p>
+                          <p className="text-[10px] text-[#94A3B8]">ID: {appt.patientId || appt.patient?.patientId || "—"}</p>
+                        </div>
                       </td>
                       {/* Doctor */}
                       <td className="px-6 py-4">
                         <p className="text-[12px] font-bold text-[#334155]">
-                          {appt.doctor?.name ? (appt.doctor.name.startsWith("Dr.") ? appt.doctor.name : `Dr. ${appt.doctor.name}`) : "—"}
+                          {appt.doctorName ? (appt.doctorName.startsWith("Dr.") ? appt.doctorName : `Dr. ${appt.doctorName}`) : (appt.doctor?.name ? (appt.doctor.name.startsWith("Dr.") ? appt.doctor.name : `Dr. ${appt.doctor.name}`) : "—")}
                         </p>
+                        {(appt.department || appt.doctor?.specialization) && (
+                          <p className="text-[10px] text-[#94A3B8] font-normal mt-0.5">
+                            {appt.department || appt.doctor?.specialization}
+                          </p>
+                        )}
                       </td>
                       {/* Date & Time */}
                       <td className="px-6 py-4">
@@ -412,9 +456,8 @@ export default function AppointmentManagement() {
                       </td>
                       {/* Status */}
                       <td className="px-6 py-4 text-center">
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${s.bg} ${s.text} ${s.border}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
-                          {appt.status || "Unknown"}
+                        <span className={`inline-flex items-center px-3 py-[4px] rounded-full text-[12px] font-bold ${s.pillBg} ${s.pillText}`}>
+                          {appt.status === "Checked In" ? "Checked-in" : (appt.status || "Unknown")}
                         </span>
                       </td>
                       {/* Actions */}
@@ -480,11 +523,10 @@ export default function AppointmentManagement() {
                       <button
                         key={page}
                         onClick={() => setCurrentPage(page)}
-                        className={`w-8 h-8 rounded-lg border text-[12px] font-semibold transition ${
-                          currentPage === page
+                        className={`w-8 h-8 rounded-lg border text-[12px] font-semibold transition ${currentPage === page
                             ? "bg-[#061E8A] text-white border-[#061E8A]"
                             : "bg-white border-[#E2E8F0] text-[#64748B] hover:bg-gray-50"
-                        }`}
+                          }`}
                       >
                         {page}
                       </button>
@@ -595,9 +637,8 @@ export default function AppointmentManagement() {
                 return (
                   <div
                     key={idx}
-                    className={`flex items-start gap-3.5 p-4 rounded-[8px] ${
-                      isConflict ? "bg-[#FFF5F5]" : isCancelled ? "bg-[#EFF6FF]" : "bg-[#F0FDF4]"
-                    }`}
+                    className={`flex items-start gap-3.5 p-4 rounded-[8px] ${isConflict ? "bg-[#FFF5F5]" : isCancelled ? "bg-[#EFF6FF]" : "bg-[#F0FDF4]"
+                      }`}
                   >
                     <div className="flex-shrink-0 mt-0.5">
                       {isConflict ? (

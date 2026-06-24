@@ -96,7 +96,7 @@ public class DoctorAvailabilityService {
 
             // 3. Appointments
             List<PatientAppointment> appointments = appointmentRepository
-                    .findByDoctor_IdAndAppointmentDate(doc.getId(), date.toString());
+                    .findByDoctorNameAndAppointmentDate(doc.getName(), date.toString());
             int appointmentsCount = appointments.size();
 
             // 4. Overrides

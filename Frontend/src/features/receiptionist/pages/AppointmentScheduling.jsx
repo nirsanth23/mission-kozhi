@@ -9,6 +9,12 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { getAuthHeaders } from "../services/receptionistService";
 import Swal from "sweetalert2";
 
+const getLocalDateString = (date) => {
+  if (!date) return "";
+  const d = new Date(date);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
 export default function AppointmentScheduling() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -39,6 +45,9 @@ export default function AppointmentScheduling() {
   const [selectedTime, setSelectedTime] = useState(null);
   const [notes, setNotes] = useState("");
   const [remainingSlots, setRemainingSlots] = useState(null);
+  const [availableShifts, setAvailableShifts] = useState([]);
+  const [isShiftsLoading, setIsShiftsLoading] = useState(false);
+  const [nextAppNo, setNextAppNo] = useState(null);
 
   // Handle pre-filled patient from navigation state
   useEffect(() => {
@@ -113,25 +122,84 @@ export default function AppointmentScheduling() {
     } catch (err) { console.error("Config fetch error:", err); }
   };
 
-  // Check Availability when date, time, or doctor changes
+  // Fetch available shifts and their remaining slots when date or doctor config changes
   useEffect(() => {
-    if (selectedDoctor && selectedDate && selectedTime) {
-      checkAvailability();
+    if (selectedDoctor && selectedDate && doctorConfig) {
+      loadDoctorShifts();
+    } else {
+      setAvailableShifts([]);
+    }
+  }, [selectedDoctor, selectedDate, doctorConfig]);
+
+  const loadDoctorShifts = async () => {
+    setIsShiftsLoading(true);
+    try {
+      const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+      const dayName = days[selectedDate.getDay()];
+      const daySchedule = doctorConfig?.schedule?.find(s => s.day === dayName);
+      
+      if (!daySchedule || daySchedule.offDuty || !daySchedule.active) {
+        setAvailableShifts([]);
+        setIsShiftsLoading(false);
+        return;
+      }
+      
+      const slots = daySchedule.slots || [];
+      const dateStr = getLocalDateString(selectedDate);
+      
+      // Fetch overrides for this date
+      const overridesRes = await fetch(`/api/admin/doctor-duty-fee/overrides?doctorName=${encodeURIComponent(selectedDoctor.name)}&specialization=${encodeURIComponent(selectedDoctor.specialization)}&startDate=${dateStr}&endDate=${dateStr}`, {
+        headers: getAuthHeaders()
+      });
+      const overridesData = overridesRes.ok ? await overridesRes.json() : [];
+      const inactiveKeys = new Set(
+        overridesData.filter(o => o.isOff).map(o => `${o.startTime}_${o.endTime}`)
+      );
+      
+      // Filter out overridden shifts
+      const activeShifts = slots.filter(s => s.active && !inactiveKeys.has(`${s.from}_${s.to}`));
+      
+      // For each active shift, fetch the remaining slots
+      const shiftsWithSlots = await Promise.all(
+        activeShifts.map(async (shift) => {
+          const timeStr = formatTimeToBackend(shift.from);
+          try {
+            const res = await fetch(`/api/appointments/remaining-slots?doctorName=${encodeURIComponent(selectedDoctor.name)}&date=${dateStr}&time=${timeStr}`, {
+              headers: getAuthHeaders()
+            });
+            const remaining = res.ok ? await res.json() : shift.maxSlots;
+            return {
+              ...shift,
+              timeRange: `${shift.from} - ${shift.to}`,
+              remainingSlots: remaining
+            };
+          } catch (e) {
+            return {
+              ...shift,
+              timeRange: `${shift.from} - ${shift.to}`,
+              remainingSlots: shift.maxSlots
+            };
+          }
+        })
+      );
+      
+      setAvailableShifts(shiftsWithSlots);
+    } catch (err) {
+      console.error("Error loading doctor shifts", err);
+      setAvailableShifts([]);
+    } finally {
+      setIsShiftsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedTime && availableShifts.length > 0) {
+      const activeShift = availableShifts.find(s => s.from === selectedTime);
+      setRemainingSlots(activeShift ? activeShift.remainingSlots : null);
     } else {
       setRemainingSlots(null);
     }
-  }, [selectedDoctor, selectedDate, selectedTime]);
-
-  const checkAvailability = async () => {
-    try {
-      const dateStr = selectedDate.toISOString().split('T')[0];
-      const timeStr = formatTimeToBackend(selectedTime);
-      const res = await fetch(`/api/appointments/remaining-slots?doctorId=${selectedDoctor.id}&doctorName=${encodeURIComponent(selectedDoctor.name)}&date=${dateStr}&time=${timeStr}`, {
-        headers: getAuthHeaders()
-      });
-      if (res.ok) setRemainingSlots(await res.json());
-    } catch (err) { console.error("Availability check error:", err); }
-  };
+  }, [selectedTime, availableShifts]);
 
   const formatTimeToBackend = (time) => {
     if (!time) return "";
@@ -141,6 +209,32 @@ export default function AppointmentScheduling() {
     if (modifier === "AM" && h === "12") h = "00";
     return `${h}.${m}`;
   };
+
+  useEffect(() => {
+    if (selectedDoctor && selectedDate && selectedTime) {
+      const fetchNextAppNo = async () => {
+        try {
+          const dateStr = getLocalDateString(selectedDate);
+          const timeStr = formatTimeToBackend(selectedTime);
+          const res = await fetch(`/api/appointments/next-no?doctorName=${encodeURIComponent(selectedDoctor.name)}&date=${dateStr}&time=${timeStr}`, {
+            headers: getAuthHeaders()
+          });
+          if (res.ok) {
+            const num = await res.json();
+            setNextAppNo(num);
+          } else {
+            setNextAppNo(null);
+          }
+        } catch (err) {
+          console.error("Error fetching next appointment number", err);
+          setNextAppNo(null);
+        }
+      };
+      fetchNextAppNo();
+    } else {
+      setNextAppNo(null);
+    }
+  }, [selectedDoctor, selectedDate, selectedTime]);
 
   const filteredPatients = useMemo(() => {
     if (!patientSearch || selectedPatient) return [];
@@ -155,6 +249,12 @@ export default function AppointmentScheduling() {
     const list = doctors.filter(d => d.specialization === selectedDept);
     return list;
   }, [selectedDept, doctors]);
+
+  const selectedShiftRange = useMemo(() => {
+    if (!selectedTime || availableShifts.length === 0) return selectedTime || "--:-- --";
+    const found = availableShifts.find(s => s.from === selectedTime);
+    return found ? found.timeRange : selectedTime;
+  }, [selectedTime, availableShifts]);
 
   // Set first doctor of dept when dept changes
   useEffect(() => {
@@ -255,11 +355,20 @@ export default function AppointmentScheduling() {
     const payload = {
       patient: { nic: selectedPatient.nic },
       doctor: { id: Number(selectedDoctor.id) },
-      appointmentDate: selectedDate.toISOString().split('T')[0],
+      
+      // Flat fields matching backend entity PatientAppointment
+      patientId: selectedPatient.patientId,
+      patientName: selectedPatient.name,
+      doctorName: selectedDoctor.name,
+      department: selectedDept,
+      
+      appointmentDate: getLocalDateString(selectedDate),
       appointmentTime: formatTimeToBackend(selectedTime),
       status: "Scheduled",
       bookingType: "Walk-in",
-      notes: `${consultationType} (${priority} Priority). ${notes}`,
+      consultationType: consultationType,
+      priority: priority,
+      notes: notes,
       arrived: true // Dashboard defaults walk-ins to arrived
     };
 
@@ -279,7 +388,7 @@ export default function AppointmentScheduling() {
           showConfirmButton: false,
           borderRadius: "15px"
         });
-        navigate("/receptionist");
+        navigate("/receptionist/appointments");
       } else {
         const errData = await res.text();
         Swal.fire("Error", errData || "Failed to book appointment", "error");
@@ -288,6 +397,10 @@ export default function AppointmentScheduling() {
       console.error("Booking error:", err);
       Swal.fire("Error", "Server connection failed", "error");
     }
+  };
+
+  const handleCancel = () => {
+    window.location.reload();
   };
 
   return (
@@ -303,11 +416,6 @@ export default function AppointmentScheduling() {
         <div>
           <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Inter',sans-serif]">Appointment Scheduling</h1>
           <p className="text-[#6B7280] text-[14px] font-normal leading-[20px] font-['Inter',sans-serif]">Book consultations efficiently and manage patient appointments.</p>
-        </div>
-        <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-xl shadow-sm border border-gray-100 cursor-pointer hover:bg-gray-50 transition">
-          <Calendar size={18} className="text-[#061E8A]" />
-          <span className="text-sm font-semibold text-gray-700">Today, 10 May 2024</span>
-          <ChevronDown size={16} className="text-gray-400" />
         </div>
       </div>
 
@@ -492,115 +600,158 @@ export default function AppointmentScheduling() {
         </div>
       </div>
 
-      <div className="grid grid-cols-12 gap-8 items-start">
+      <div className="grid grid-cols-12 gap-8 items-stretch">
         {/* Left Column - Form */}
-        <div className="col-span-12 lg:col-span-8">
-          <div className="bg-white rounded-[32px] shadow-sm border border-gray-100 p-10">
-            <div className="flex justify-between items-center mb-10">
-              <h2 className="text-[14px] font-semibold text-[#374151] leading-[20px] font-['Inter',sans-serif]">6. Select Date & Time</h2>
-              <span className="text-[11px] text-gray-400 uppercase font-bold tracking-widest leading-none">Time Zone: Asia/Kolkata (IST)</span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-16">
-              {/* Calendar column */}
-              <div>
-                {/* Calendar Header */}
-                <div className="flex items-center justify-between mb-6">
-                  <button onClick={() => changeMonth(-1)} className="p-1.5 hover:bg-gray-100 rounded-lg text-gray-400 transition">
-                    <ChevronLeft size={22} />
-                  </button>
-                  <div className="flex items-center gap-2">
-                    <Calendar size={18} className="text-[#061E8A]" />
-                    <span className="text-[16px] font-bold text-[#061E8A] font-['Inter',sans-serif]">
-                      {selectedDate.toLocaleString('default', { month: 'long' })} {selectedDate.getFullYear()}
-                    </span>
-                  </div>
-                  <button onClick={() => changeMonth(1)} className="p-1.5 hover:bg-gray-100 rounded-lg text-gray-400 transition">
-                    <ChevronRight size={22} />
-                  </button>
-                </div>
-
-                {/* Day Grid */}
-                <div className="grid grid-cols-7 gap-y-2 text-center">
-                  {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map(day => (
-                    <span key={day} className="text-[12px] font-semibold text-gray-400 mb-2 font-['Inter',sans-serif]">{day}</span>
-                  ))}
-                  {calendarDays.map((day, idx) => (
-                    <div 
-                      key={idx} 
-                      className={`h-10 w-10 mx-auto flex items-center justify-center text-[14px] font-semibold rounded-full transition cursor-pointer relative
-                        ${!day ? 'invisible' : ''}
-                        ${day === selectedDate.getDate() ? 'bg-[#061E8A] text-white shadow-md' : 'text-gray-800 hover:bg-[#F0F4FF]'}
-                        ${isToday(day) && day !== selectedDate.getDate() ? 'text-[#061E8A] font-bold' : ''}`}
-                      onClick={() => {
-                        if (day) {
-                          const newD = new Date(selectedDate);
-                          newD.setDate(day);
-                          setSelectedDate(newD);
-                          setSelectedTime(null);
-                        }
-                      }}
-                    >
-                      {day}
-                      {isToday(day) && day !== selectedDate.getDate() && (
-                        <div className="absolute -bottom-1 w-1 h-1 bg-[#061E8A] rounded-full"></div>
-                      )}
+        <div className="col-span-12 lg:col-span-8 flex flex-col space-y-4">
+          <label className="text-[14px] font-semibold text-[#374151] font-['Inter',sans-serif]">6. Select Date & Time</label>
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-10 flex-1 flex flex-col justify-between">
+            <div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-16">
+                {/* Calendar column */}
+                <div>
+                  {/* Calendar Header */}
+                  <div className="flex items-center justify-between mb-6">
+                    <button onClick={() => changeMonth(-1)} className="p-1.5 hover:bg-gray-100 rounded-lg text-gray-400 transition">
+                      <ChevronLeft size={22} />
+                    </button>
+                    <div className="flex items-center gap-2">
+                      <Calendar size={18} className="text-[#061E8A]" />
+                      <span className="text-[16px] font-bold text-[#061E8A] font-['Inter',sans-serif]">
+                        {selectedDate.toLocaleString('default', { month: 'long' })} {selectedDate.getFullYear()}
+                      </span>
                     </div>
-                  ))}
+                    <button onClick={() => changeMonth(1)} className="p-1.5 hover:bg-gray-100 rounded-lg text-gray-400 transition">
+                      <ChevronRight size={22} />
+                    </button>
+                  </div>
+
+                  {/* Day Grid */}
+                  <div className="grid grid-cols-7 gap-y-2 text-center">
+                    {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map(day => (
+                      <span key={day} className="text-[12px] font-semibold text-gray-400 mb-2 font-['Inter',sans-serif]">{day}</span>
+                    ))}
+                    {calendarDays.map((day, idx) => (
+                      <div 
+                        key={idx} 
+                        className={`h-10 w-10 mx-auto flex items-center justify-center text-[14px] font-semibold rounded-full transition cursor-pointer relative
+                          ${!day ? 'invisible' : ''}
+                          ${day === selectedDate.getDate() ? 'bg-[#061E8A] text-white shadow-md' : 'text-gray-800 hover:bg-[#F0F4FF]'}
+                          ${isToday(day) && day !== selectedDate.getDate() ? 'text-[#061E8A] font-bold' : ''}`}
+                        onClick={() => {
+                          if (day) {
+                            const newD = new Date(selectedDate);
+                            newD.setDate(day);
+                            setSelectedDate(newD);
+                            setSelectedTime(null);
+                          }
+                        }}
+                      >
+                        {day}
+                        {isToday(day) && day !== selectedDate.getDate() && (
+                          <div className="absolute -bottom-1 w-1 h-1 bg-[#061E8A] rounded-full"></div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
-                {/* Legend */}
-                <div className="mt-8 flex gap-8">
-                  <div className="flex items-center gap-2">
-                    <div className="w-5 h-5 rounded-md bg-[#F0FFF4] border-2 border-[#86EFAC]"></div>
-                    <span className="text-[12px] text-gray-500 font-medium font-['Inter',sans-serif]">Available</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-5 h-5 rounded-md bg-gray-100 border-2 border-gray-200"></div>
-                    <span className="text-[12px] text-gray-500 font-medium font-['Inter',sans-serif]">Unavailable</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-5 h-5 rounded-md bg-white border-2 border-[#061E8A]"></div>
-                    <span className="text-[12px] text-gray-500 font-medium font-['Inter',sans-serif]">Selected</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Time Slots */}
-              <div className="space-y-6">
-                {Object.entries(timeSlots).map(([period, slots]) => (
-                  <div key={period}>
-                    <p className="text-[10px] font-bold text-[#9CA3AF] font-['Inter',sans-serif] mb-3">{period}</p>
-                    <div className="grid grid-cols-3 gap-2">
-                      {slots.map(({ slot, available }) => {
-                        const isSelected = selectedTime === slot;
+                {/* Time Shifts */}
+                <div className="space-y-6">
+                  <p className="text-[12px] font-bold text-[#9CA3AF] uppercase tracking-wider mb-3 font-['Inter',sans-serif]">
+                    Available Work Shifts
+                  </p>
+                  {isShiftsLoading ? (
+                    <div className="flex flex-col items-center justify-center py-10">
+                      <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#061E8A] border-t-transparent" />
+                      <span className="text-xs text-gray-400 mt-2 font-medium">Fetching shifts...</span>
+                    </div>
+                  ) : availableShifts.length === 0 ? (
+                    <div className="bg-amber-50 border border-amber-100 rounded-2xl p-6 text-center">
+                      <AlertCircle className="mx-auto text-amber-500 mb-2" size={24} />
+                      <p className="text-sm font-bold text-amber-800">No shifts scheduled</p>
+                      <p className="text-xs text-amber-600 mt-1">This doctor is not on duty on the selected date.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {availableShifts.map((shift) => {
+                        const isSelected = selectedTime === shift.from;
+                        const isOutOfSlots = shift.remainingSlots <= 0;
                         return (
-                          <button
-                            key={slot}
-                            onClick={() => available && setSelectedTime(slot)}
-                            disabled={!available}
-                            className={`h-[35px] text-[11px] font-medium rounded-[6px] border transition font-['Inter',sans-serif]
-                              ${
-                                isSelected
-                                  ? 'bg-white border-2 border-[#22C55E] text-[#15803D] font-bold'
-                                  : available
-                                  ? 'bg-[#F0FDF4] border border-[#86EFAC] text-[#15803D] hover:border-[#22C55E]'
-                                  : 'bg-gray-50 border border-gray-200 text-[#9CA3AF] cursor-not-allowed'
+                          <div key={shift.timeRange} className="flex flex-col gap-1.5 animate-in fade-in duration-300">
+                            <button
+                              type="button"
+                              disabled={isOutOfSlots}
+                              onClick={() => setSelectedTime(shift.from)}
+                              className={`w-full py-4 px-6 rounded-2xl border text-left transition-all relative flex justify-between items-center ${
+                                isOutOfSlots
+                                  ? "bg-gray-50 border-gray-200 text-gray-400 cursor-not-allowed opacity-60"
+                                  : isSelected
+                                  ? "bg-[#EEF2FF] border-2 border-[#061E8A] text-[#061E8A] font-bold shadow-md shadow-indigo-50/50 cursor-pointer"
+                                  : "bg-white border-gray-200 text-gray-700 hover:border-[#061E8A]/30 hover:bg-slate-50/50 cursor-pointer"
                               }`}
-                          >
-                            {slot}
-                          </button>
+                            >
+                              <div className="flex items-center gap-3">
+                                <div className={`p-2 rounded-xl transition-colors ${
+                                  isOutOfSlots 
+                                    ? 'bg-gray-200 text-gray-400' 
+                                    : isSelected 
+                                    ? 'bg-[#061E8A]/10 text-[#061E8A]' 
+                                    : 'bg-gray-100 text-gray-500'
+                                }`}>
+                                  <Clock size={16} />
+                                </div>
+                                <span className="text-sm font-semibold">{shift.timeRange}</span>
+                              </div>
+                              
+                              {isSelected && !isOutOfSlots && (
+                                <div className="w-5 h-5 rounded-full bg-[#061E8A] flex items-center justify-center text-white">
+                                  <Check size={12} strokeWidth={3} />
+                                </div>
+                              )}
+                            </button>
+                            
+                            {/* Remaining slots count under selection */}
+                            <div className="px-1 flex items-center justify-between text-xs">
+                              <span className="text-gray-400 font-medium">Shift Slots Left:</span>
+                              <span className={`font-bold ${shift.remainingSlots > 0 ? 'text-emerald-600' : 'text-red-500'}`}>
+                                {shift.remainingSlots <= 0 ? "Fully Booked" : `${shift.remainingSlots} / ${shift.maxSlots} slots available`}
+                              </span>
+                            </div>
+                          </div>
                         );
                       })}
                     </div>
-                  </div>
-                ))}
+                  )}
+                </div>
               </div>
             </div>
+
+            {/* Action Buttons Section */}
+            <div className="mt-10 pt-6 border-t border-gray-100 flex justify-between items-center">
+              <div className="flex items-center gap-4">
+                <button 
+                  onClick={() => navigate("/receptionist/doctors-schedule")}
+                  className="flex items-center gap-1.5 px-4 h-[38px] justify-center rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] text-[#061E8A] font-bold text-[13px] transition hover:bg-[#DBEAFE] cursor-pointer"
+                >
+                  <RefreshCw size={16} />
+                  Check Availability
+                </button>
+              </div>
+              <div className="flex gap-4">
+                <button 
+                  onClick={handleConfirm}
+                  className="flex items-center gap-1.5 px-6 h-[38px] rounded-lg bg-[#061E8A] text-white font-bold text-[13px] hover:opacity-90 transition shadow-sm cursor-pointer"
+                >
+                  <Calendar size={16} />
+                  Confirm Appointment
+                </button>
+              </div>
+            </div>
+
           </div>
         </div>
         {/* Right Column - Summary */}
-        <div className="col-span-12 lg:col-span-4">
+        <div className="col-span-12 lg:col-span-4 pt-[38px]">
           <div className="bg-white rounded-xl border border-[#F3F4F6] p-6 sticky top-8 h-fit">
              <div className="flex items-center gap-4 mb-6">
               <div className="w-10 h-10 bg-[#F0F4FF] rounded-full flex items-center justify-center">
@@ -610,6 +761,19 @@ export default function AppointmentScheduling() {
             </div>
 
             <div className="space-y-3 mb-0">
+              {/* Appointment No */}
+              <div className="flex items-center gap-4 h-[50px]">
+                <div className="w-10 h-10 rounded-full bg-[#F0F4FF] flex items-center justify-center text-[#061E8A] shrink-0">
+                  <Hash size={18} className="text-[#061E8A]" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Inter',sans-serif]">Appointment No</p>
+                  <p className="text-[14px] font-bold text-[#061E8A] font-['Inter',sans-serif] leading-tight truncate">
+                    {nextAppNo !== null ? nextAppNo : "--"}
+                  </p>
+                </div>
+              </div>
+
               {/* Patient */}
               <div className="flex items-center gap-4 h-[50px]">
                 {selectedPatient ? (
@@ -673,7 +837,7 @@ export default function AppointmentScheduling() {
                   <p className="text-[14px] font-bold text-[#061E8A] font-['Inter',sans-serif] leading-tight truncate">
                     {selectedDate.toLocaleDateString('default', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
                   </p>
-                  <p className="text-[10px] text-[#6B7280] font-normal leading-[15px] font-['Inter',sans-serif] truncate">{selectedTime || "--:-- --"}</p>
+                  <p className="text-[10px] text-[#6B7280] font-normal leading-[15px] font-['Inter',sans-serif] truncate">{selectedShiftRange}</p>
                 </div>
               </div>
 
@@ -715,7 +879,6 @@ export default function AppointmentScheduling() {
                       <p className="text-[16px] font-bold text-[#061E8A] tracking-tight font-['Inter',sans-serif]">LKR {currentFee}</p>
                     </div>
                  </div>
-                 <button className="text-[10px] font-semibold text-[#061E8A] hover:underline">View Fee Details</button>
               </div>
 
               <div className="pt-5">
@@ -740,37 +903,6 @@ export default function AppointmentScheduling() {
         </div>
       </div>
 
-      {/* Footer Actions */}
-      <div className="mt-12 flex justify-between items-center bg-white border border-gray-100 rounded-3xl p-6 shadow-sm">
-        <div className="flex items-center gap-4">
-            <button 
-              onClick={() => navigate("/receptionist/doctors-schedule")}
-              className="flex items-center gap-2 w-[196.77px] h-[42px] justify-center rounded-[8px] border border-[#BFDBFE] bg-[#EFF6FF] text-[#061E8A] font-bold text-sm transition hover:bg-[#DBEAFE]"
-            >
-              <RefreshCw size={18} />
-              Check Availability
-            </button>
-          {remainingSlots !== null && (
-            <span className={`text-xs font-bold ${remainingSlots > 0 ? 'text-[#22C55E]' : 'text-red-500'}`}>
-              {remainingSlots > 0 ? `${remainingSlots} Slots available` : 'No slots available'}
-            </span>
-          )}
-        </div>
-        <div className="flex gap-4">
-           <button className="flex items-center gap-2 px-[32px] h-[50px] rounded-[8px] border border-[#E5E7EB] text-[#374151] font-bold text-sm hover:bg-gray-50 transition">
-            <Save size={18} />
-            Save Draft
-          </button>
-          <button 
-            onClick={handleConfirm}
-            className="flex items-center gap-2 px-[32px] h-[50px] rounded-[8px] bg-[#061E8A] text-white font-bold text-sm hover:opacity-90 transition shadow-sm"
-          >
-            <Calendar size={18} />
-            Confirm Appointment
-          </button>
-        </div>
-      </div>
-      
       <p className="text-center text-[10px] text-gray-400 mt-6 flex items-center justify-center gap-1.5 uppercase font-bold tracking-widest">
         <Info size={12} /> Your information is secure and will only be used for healthcare purposes.
       </p>

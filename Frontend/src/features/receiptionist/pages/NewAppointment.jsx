@@ -312,6 +312,13 @@ export default function NewAppointment() {
           appointmentTime: form.appointmentTime,
           patient: { nic: patientNic },
           doctor: { id: selectedDoctor.id },
+          
+          // Flat fields
+          patientId: normalizedPatientId,
+          patientName: form.patientName,
+          doctorName: form.doctorName,
+          department: selectedDoctor.specialization || "General OPD",
+          
           bookingType: form.bookingVia,
           arrived: form.bookingVia === "Walk-in",
           notes: form.note,

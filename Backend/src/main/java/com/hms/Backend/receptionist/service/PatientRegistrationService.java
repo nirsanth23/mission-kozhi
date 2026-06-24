@@ -33,9 +33,9 @@ public class PatientRegistrationService {
         if (patient.getPatientId() == null || patient.getPatientId().isBlank() || "Loading...".equals(patient.getPatientId())) {
             patient.setPatientId(getNextPatientId());
         }
-        Optional<PatientRegistration> existing = patientRegistrationRepository.findById(patient.getPatientId());
+        Optional<PatientRegistration> existing = patientRegistrationRepository.findById(patient.getNic());
         if (existing.isPresent()) {
-            throw new RuntimeException("Patient with this ID already exists.");
+            throw new RuntimeException("Patient with this NIC already exists.");
         }
         PatientRegistration savedPatient = patientRegistrationRepository.save(patient);
 
@@ -78,7 +78,7 @@ public class PatientRegistrationService {
     }
 
     public Optional<PatientRegistration> getPatientById(String patientId) {
-        return patientRegistrationRepository.findById(patientId);
+        return patientRegistrationRepository.findByPatientId(patientId);
     }
 
     // Update a patient's info (name, email, mobile, etc.) using their NIC.
