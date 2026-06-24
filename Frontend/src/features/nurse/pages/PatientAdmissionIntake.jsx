@@ -1,38 +1,50 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronDown, Calendar, ShieldAlert } from "lucide-react";
-import NurseLayout from "../component/layout/NurseLayout";
+import { 
+  User, FileText, FileEdit, Upload, Plus, Info, Check, ChevronDown, Users
+} from "lucide-react";
 import axios from "axios";
-
-const normalizePatientId = (value) => {
-  const raw = String(value || "").trim().toUpperCase();
-  if (!raw) return "HMS";
-  if (/^\d+$/.test(raw)) return `HMS${raw}`;
-  const match = raw.replace(/\s+/g, "").match(/^HMS-?(\d+)$/);
-  if (!match) return raw;
-  return `HMS${match[1]}`;
-};
+import NurseLayout from "../component/layout/NurseLayout";
 
 export default function PatientAdmissionIntake() {
   const navigate = useNavigate();
 
-  const [form, setForm] = useState({
-    patientId: "HMS",
-    patientName: "",
-    gender: "Male",
-    dob: "",
-    ward: "",
-    room: "",
-    doctorName: "",
-    admissionDate: new Date().toISOString().split("T")[0],
-    diagnosis: "",
-  });
-
-  const [patientError, setPatientError] = useState("");
-  const [doctors, setDoctors] = useState([]);
-  const [wards, setWards] = useState([]);
+  // Load dropdown lists from database
+  const [outpatients, setOutpatients] = useState([]);
   const [beds, setBeds] = useState([]);
-  const [loadingWards, setLoadingWards] = useState(true);
+
+  // Demographics
+  const [selectedPatientId, setSelectedPatientId] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [gender, setGender] = useState("");
+  const [dob, setDob] = useState("");
+
+  // Placement
+  const [admissionDate, setAdmissionDate] = useState("");
+  const [department, setDepartment] = useState("Internal Medicine");
+  const [wardBed, setWardBed] = useState("");
+
+  // Admission Reason
+  const [admissionReason, setAdmissionReason] = useState("");
+  const [surgicalClearance, setSurgicalClearance] = useState(false);
+  const [emergencyTransfer, setEmergencyTransfer] = useState(false);
+
+  // Vital Signs
+  const [heartRate, setHeartRate] = useState("");
+  const [bloodPressure, setBloodPressure] = useState("");
+  const [spo2, setSpo2] = useState("");
+
+  // Allergy & Infection
+  const [allergies, setAllergies] = useState("");
+  const [infectionRisk, setInfectionRisk] = useState("LOW");
+
+  // Critical Protocol Checks
+  const [protocols, setProtocols] = useState({
+    idWristband: false,
+    fallsRisk: false,
+    consent: false,
+    primaryRelatives: false
+  });
 
   const getApiConfig = () => {
     const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
@@ -41,360 +53,648 @@ export default function PatientAdmissionIntake() {
     return { API_BASE_URL, headers };
   };
 
+  const [dbDoctors, setDbDoctors] = useState([]);
+  const [checklist, setChecklist] = useState([
+    { label: "Medical History Review", done: true },
+    { label: "Insurance Verification", done: true },
+    { label: "Dietary Restrictions Logged", done: false },
+    { label: "Patient Portal Access Granted", done: false }
+  ]);
+  const medFileInputRef = React.useRef(null);
+
   useEffect(() => {
-    const fetchWards = async () => {
+    const loadIntakeData = async () => {
       try {
         const { API_BASE_URL, headers } = getApiConfig();
-        const response = await axios.get(`${API_BASE_URL}/api/admin/wards`, { headers });
-        setWards(response.data);
-      } catch (err) {
-        console.error("Failed to fetch wards:", err);
-      } finally {
-        setLoadingWards(false);
+        const opResponse = await axios.get(`${API_BASE_URL}/api/nurse/outpatients-list`, { headers });
+        setOutpatients(opResponse.data);
+        
+        const bedsResponse = await axios.get(`${API_BASE_URL}/api/nurse/beds`, { headers });
+        setBeds(bedsResponse.data.filter(b => b.status === "Available" || b.status === "Vacant"));
+        
+        const doctorsRes = await axios.get(`${API_BASE_URL}/api/nurse/physicians/on-call`, { headers });
+        setDbDoctors(doctorsRes.data);
+        
+        // Populate default care team dynamically
+        const initialTeam = [];
+        if (doctorsRes.data.length > 0) {
+          initialTeam.push({
+            name: doctorsRes.data[0].name,
+            role: `${doctorsRes.data[0].specialty || "Attending Physician"} (Lead)`,
+            image: "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=80&h=80&fit=crop"
+          });
+        }
+        initialTeam.push({
+          name: "Nurse Anjali Perera",
+          role: "Assigned Primary Nurse",
+          image: "https://images.unsplash.com/photo-1594824813573-246434e33963?w=80&h=80&fit=crop"
+        });
+        setCareTeam(initialTeam);
+      } catch (error) {
+        console.error("Failed to load intake options:", error);
       }
     };
-    fetchWards();
+    loadIntakeData();
   }, []);
 
-  useEffect(() => {
-    const fetchDoctors = async () => {
-      try {
-        const { API_BASE_URL, headers } = getApiConfig();
-        const response = await axios.get(`${API_BASE_URL}/api/doctors`, { headers });
-        setDoctors(response.data);
-      } catch (err) {
-        console.error("Failed to fetch doctors:", err);
-      }
-    };
-    fetchDoctors();
-  }, []);
-
-  // Fetch available beds when ward changes
-  useEffect(() => {
-    const fetchBeds = async () => {
-      if (!form.ward) {
-        setBeds([]);
-        return;
-      }
-      try {
-        const { API_BASE_URL, headers } = getApiConfig();
-        const response = await axios.get(`${API_BASE_URL}/api/admin/beds`, { headers });
-        const filteredBeds = response.data.filter(bed => bed.wardUnit === form.ward && bed.status === "Available");
-        setBeds(filteredBeds);
-      } catch (err) {
-        console.error("Failed to fetch beds:", err);
-      }
-    };
-    fetchBeds();
-  }, [form.ward]);
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    if (name === "patientId") {
-      setForm((p) => ({ ...p, [name]: normalizePatientId(value) }));
+  const handleCompleteAdmission = async () => {
+    if (!selectedPatientId || !wardBed) {
+      alert("Please select a patient and a bed assignment.");
       return;
     }
-    setForm((p) => ({ ...p, [name]: value }));
-  };
-
-  const handlePatientIdBlur = async () => {
-    if (!form.patientId || form.patientId === "HMS") {
-      setPatientError("");
-      return;
-    }
-    setPatientError("");
     try {
       const { API_BASE_URL, headers } = getApiConfig();
-      const response = await axios.get(`${API_BASE_URL}/api/patients/${form.patientId}`, { headers });
-      setForm((prev) => ({ 
-        ...prev, 
-        patientName: response.data.name,
-        dob: response.data.dateOfBirth || "",
-        gender: response.data.gender || "Male"
-      }));
-      setPatientError("");
-    } catch (err) {
-      console.error("Failed to fetch patient details:", err);
-      setPatientError("Patient not found. Check ID.");
-      setForm((prev) => ({ ...prev, patientName: "" }));
-    }
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    if (!form.patientId || !form.patientName || !form.ward || !form.room || !form.doctorName || !form.admissionDate || !form.diagnosis) {
-      alert("Please fill all required fields.");
-      return;
-    }
-
-    const payload = {
-      patientId: form.patientId,
-      patientName: form.patientName,
-      diagnosis: form.diagnosis,
-      ward: form.ward,
-      room: form.room,
-      doctorName: form.doctorName,
-      admissionDate: form.admissionDate,
-      dischargeDate: null,
-      status: "ADMITTED"
-    };
-
-    try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      await axios.post(`${API_BASE_URL}/api/inpatient`, payload, { headers });
-      navigate("/nurse/admissions");
+      const payload = {
+        patientId: selectedPatientId,
+        fullName,
+        gender,
+        dob,
+        admissionDate: admissionDate || new Date().toLocaleString(),
+        department,
+        wardBed,
+        admissionReason,
+        heartRate,
+        bloodPressure,
+        spo2,
+        allergies,
+        infectionRisk
+      };
+      await axios.post(`${API_BASE_URL}/api/nurse/admissions/complete`, payload, { headers });
+      alert("Admission completed successfully!");
+      navigate("/nurse/beds");
     } catch (error) {
-      console.error("Error saving inpatient admission:", error);
-      alert("Failed to submit admission.");
+      console.error("Failed to complete admission:", error);
+      alert("Error completing admission: " + (error.response?.data || error.message));
     }
   };
+
+  const handleSaveDraft = async () => {
+    try {
+      const { API_BASE_URL, headers } = getApiConfig();
+      const payload = {
+        patientId: selectedPatientId,
+        fullName,
+        gender,
+        dob,
+        admissionDate,
+        department,
+        wardBed,
+        admissionReason
+      };
+      await axios.post(`${API_BASE_URL}/api/nurse/admissions/save-draft`, payload, { headers });
+      alert("Draft saved successfully!");
+    } catch (error) {
+      console.error("Failed to save draft:", error);
+      alert("Error saving draft: " + error.message);
+    }
+  };
+
+  // Primary Care Team state
+  const [careTeam, setCareTeam] = useState([]);
+
+  const [medsList, setMedsList] = useState("");
+  
+  const handleAddMedication = () => {
+    const meds = prompt("Enter current medication list or details:", medsList);
+    if (meds !== null) {
+      setMedsList(meds);
+      alert("✅ Medication list captured!");
+    }
+  };
+
+  const handleAddTeamMember = () => {
+    const availableDocs = dbDoctors.filter(d => !careTeam.some(c => c.name === d.name));
+    if (availableDocs.length === 0) {
+      alert("All on-call doctors have already been assigned to the care team.");
+      return;
+    }
+    const docNames = availableDocs.map((d, i) => `${i + 1}. ${d.name} (${d.specialty})`).join("\n");
+    const choice = prompt(`Select a doctor to assign to the care team:\n\n${docNames}\n\nEnter the number:`);
+    if (choice) {
+      const idx = parseInt(choice) - 1;
+      if (idx >= 0 && idx < availableDocs.length) {
+        const doc = availableDocs[idx];
+        setCareTeam(prev => [
+          ...prev,
+          {
+            name: doc.name,
+            role: `${doc.specialty || "Consulting Doctor"}`,
+            image: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=80&h=80&fit=crop"
+          }
+        ]);
+        alert(`✅ ${doc.name} assigned to the care team!`);
+      } else {
+        alert("Invalid selection.");
+      }
+    }
+  };
+
+  const handleMedFileUpload = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      setMedsList(`File: ${file.name}`);
+      alert(`✅ Medication list file "${file.name}" uploaded successfully!`);
+    }
+  };
+
+  const toggleChecklistItem = (index) => {
+    setChecklist(prev => prev.map((item, i) => i === index ? { ...item, done: !item.done } : item));
+  };
+
+  const handleDepartmentChange = (e) => {
+    setDepartment(e.target.value);
+    setWardBed(""); // Clear selected bed since department changed
+  };
+
+
+
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 px-6 py-4">
-        {/* Header Breadcrumb */}
-        <div className="text-xs font-semibold text-blue-600 uppercase tracking-widest">
-          patient admission
-        </div>
-
-        {/* Title & Actions */}
-        <div className="flex justify-between items-center mb-2">
+      <div className="flex flex-col gap-6 px-2 py-4 font-sans">
+        {/* ─── Header ─── */}
+        <div className="flex justify-between items-start">
           <div>
-            <h1 className="text-3xl font-black text-gray-900">Patient Admission Intake</h1>
+            <h1 className="text-[28px] font-bold text-[#061E8A]">Patient Admission Intake</h1>
             <p className="text-sm text-gray-500 mt-1">Fill in the primary details to initiate ward registration.</p>
           </div>
-          <div className="flex gap-4">
+          <div className="flex gap-3">
             <button 
-              type="button" 
-              onClick={() => navigate("/nurse/admissions")}
-              className="border border-gray-300 rounded-xl px-5 py-2.5 bg-white text-gray-700 text-sm font-semibold hover:bg-gray-50 active:scale-95 transition"
+              type="button"
+              onClick={handleSaveDraft}
+              className="px-6 py-2.5 rounded-[10px] border border-[#061E8A] text-[#061E8A] text-sm font-semibold hover:bg-blue-50 transition-colors"
             >
               Save as Draft
             </button>
             <button 
-              onClick={handleSubmit}
-              className="rounded-xl bg-blue-900 px-6 py-2.5 text-white text-sm font-bold shadow-md hover:bg-blue-800 active:scale-95 transition"
+              type="button"
+              onClick={handleCompleteAdmission}
+              className="px-6 py-2.5 rounded-[10px] bg-[#061E8A] text-white text-sm font-semibold hover:bg-[#04155f] transition-colors shadow-sm"
             >
               Complete Admission
             </button>
           </div>
         </div>
 
-        {/* Main Columns */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left Column: Form details */}
-          <form className="lg:col-span-8 space-y-6" onSubmit={handleSubmit}>
-            {/* Demographic Information Card */}
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm space-y-5">
-              <h2 className="text-base font-bold text-gray-800 border-b pb-3 mb-2 flex items-center gap-2">
-                👤 Demographic Information
-              </h2>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Patient ID *</label>
-                  <input
-                    name="patientId"
-                    value={form.patientId}
-                    onChange={handleChange}
-                    onBlur={handlePatientIdBlur}
-                    placeholder="HMS18090"
-                    className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-3 text-sm font-semibold text-gray-700 outline-none focus:ring-2 focus:ring-blue-100"
-                  />
-                  {patientError && <p className="text-xs text-red-500 mt-1">{patientError}</p>}
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Admission Date *</label>
-                  <input
-                    type="date"
-                    name="admissionDate"
-                    value={form.admissionDate}
-                    onChange={handleChange}
-                    className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-3 text-sm font-semibold text-gray-700 outline-none"
-                  />
-                </div>
+        {/* ─── Main Content (8:4 layout) ─── */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+          {/* ─── Left Column ─── */}
+          <div className="lg:col-span-2 space-y-6">
+            
+            {/* Demographics & ID */}
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+              <div className="flex items-center gap-2 mb-6">
+                <User className="text-[#061E8A]" size={20} />
+                <h2 className="text-lg font-bold text-[#061E8A]">Demographics & ID</h2>
               </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Full Legal Name *</label>
-                <input
-                  name="patientName"
-                  value={form.patientName}
-                  onChange={handleChange}
-                  placeholder="Johnathan Doe"
-                  className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-3 text-sm font-semibold text-gray-700 outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Gender *</label>
-                  <div className="flex gap-2">
-                    {["Male", "Female", "Other"].map(g => (
-                      <button
-                        key={g}
-                        type="button"
-                        onClick={() => setForm(p => ({ ...p, gender: g }))}
-                        className={`flex-1 py-2.5 rounded-xl border text-sm font-bold transition ${
-                          form.gender === g 
-                            ? 'bg-blue-100 border-blue-200 text-blue-800' 
-                            : 'border-gray-200 bg-[#F4F7FC] text-gray-600 hover:bg-gray-50'
-                        }`}
-                      >
-                        {g}
-                      </button>
+                  <label className="block text-xs font-semibold text-gray-400 mb-1.5">Patient Selection</label>
+                  <select
+                    value={selectedPatientId}
+                    onChange={e => {
+                      const pId = e.target.value;
+                      setSelectedPatientId(pId);
+                      const patient = outpatients.find(o => o.patientId === pId);
+                      if (patient) {
+                        setFullName(patient.name || "");
+                        setGender(patient.gender || "");
+                        setDob(patient.age ? "Age: " + patient.age : "");
+                      } else {
+                        setFullName("");
+                        setGender("");
+                        setDob("");
+                      }
+                    }}
+                    className="w-full rounded-[10px] border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-700 font-semibold outline-none focus:border-[#061E8A]"
+                  >
+                    <option value="">Select Pending Outpatient</option>
+                    {outpatients.map(o => (
+                      <option key={o.patientId} value={o.patientId}>
+                        {o.name} ({o.patientId})
+                      </option>
                     ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-400 mb-1.5">Full Name</label>
+                  <input
+                    type="text"
+                    value={fullName}
+                    onChange={e => setFullName(e.target.value)}
+                    className="w-full rounded-[10px] border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-700 font-semibold outline-none focus:border-[#061E8A]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-400 mb-1.5">Gender Selection</label>
+                  <div className="relative">
+                    <select
+                      value={gender}
+                      onChange={e => setGender(e.target.value)}
+                      className="w-full rounded-[10px] border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-500 font-semibold outline-none appearance-none cursor-pointer focus:border-[#061E8A]"
+                    >
+                      <option value="">Select Gender</option>
+                      <option>Male</option>
+                      <option>Female</option>
+                      <option>Other</option>
+                    </select>
+                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500">
+                      <ChevronDown size={16} />
+                    </div>
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Date of Birth</label>
+                  <label className="block text-xs font-semibold text-gray-400 mb-1.5">Age Details</label>
                   <input
-                    type="date"
-                    name="dob"
-                    value={form.dob}
-                    onChange={handleChange}
-                    className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-3 text-sm font-semibold text-gray-700 outline-none"
+                    type="text"
+                    placeholder="e.g. Age: 45"
+                    value={dob}
+                    onChange={e => setDob(e.target.value)}
+                    className="w-full rounded-[10px] border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-700 font-semibold outline-none focus:border-[#061E8A]"
                   />
                 </div>
               </div>
             </div>
 
-            {/* Ward Assignment & Triage */}
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm space-y-5">
-              <h2 className="text-base font-bold text-gray-800 border-b pb-3 mb-2 flex items-center gap-2">
-                🏥 Ward Assignment & Triage
-              </h2>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Ward/Department *</label>
-                  <select
-                    name="ward"
-                    value={form.ward}
-                    onChange={handleChange}
-                    className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-3 text-sm font-semibold text-gray-700 outline-none"
-                  >
-                    <option value="">Select Ward</option>
-                    {wards.map(w => (
-                      <option key={w.id} value={w.name}>{w.name}</option>
-                    ))}
-                  </select>
+            {/* Placement + Admission Reason Side-by-Side */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Placement */}
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+                <div className="flex items-center gap-2 mb-6">
+                  <FileText className="text-[#061E8A]" size={20} />
+                  <h2 className="text-lg font-bold text-[#061E8A]">Placement</h2>
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Room/Bed Assignment *</label>
-                  <select
-                    name="room"
-                    value={form.room}
-                    onChange={handleChange}
-                    className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-3 text-sm font-semibold text-gray-700 outline-none"
-                  >
-                    <option value="">Select Room/Bed</option>
-                    {beds.map(b => (
-                      <option key={b.id} value={String(b.bedNumber)}>Room {b.bedNumber}</option>
-                    ))}
-                  </select>
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-500 mb-1.5">Admission Date</label>
+                    <input
+                      type="text"
+                      placeholder="mm/dd/yyyy, --:-- --"
+                      value={admissionDate}
+                      onChange={e => setAdmissionDate(e.target.value)}
+                      className="w-full rounded-[10px] border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-700 font-semibold outline-none focus:border-[#061E8A]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-500 mb-1.5">Department</label>
+                    <div className="relative">
+                      <select
+                        value={department}
+                        onChange={handleDepartmentChange}
+                        className="w-full rounded-[10px] border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-700 font-semibold outline-none appearance-none cursor-pointer focus:border-[#061E8A]"
+                      >
+                        <option>Internal Medicine</option>
+                        <option>Cardiology</option>
+                        <option>Neurology</option>
+                        <option>Orthopedics</option>
+                      </select>
+                      <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500">
+                        <ChevronDown size={16} />
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-500 mb-1.5">Ward/Bed Assignment</label>
+                    <div className="relative">
+                      <select
+                        value={wardBed}
+                        onChange={e => setWardBed(e.target.value)}
+                        className="w-full rounded-[10px] border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-700 font-semibold outline-none appearance-none cursor-pointer focus:border-[#061E8A]"
+                      >
+                        <option value="">Select Available Bed</option>
+                        {beds.filter(b => b.wardUnit === department).length === 0 ? (
+                          <option value="" disabled>No beds available in {department}</option>
+                        ) : (
+                          beds.filter(b => b.wardUnit === department).map(b => (
+                            <option key={b.id} value={b.bedNumber}>
+                              Bed {b.bedNumber} ({b.roomType})
+                            </option>
+                          ))
+                        )}
+                      </select>
+                      <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500">
+                        <ChevronDown size={16} />
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Attending Doctor *</label>
-                <select
-                  name="doctorName"
-                  value={form.doctorName}
-                  onChange={handleChange}
-                  className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-3 text-sm font-semibold text-gray-700 outline-none"
-                >
-                  <option value="">Select Doctor</option>
-                  {doctors.map(d => (
-                    <option key={d.id} value={d.name}>{d.name} ({d.specialization || "OPD"})</option>
+              {/* Admission Reason */}
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+                <div className="flex items-center gap-2 mb-6">
+                  <FileEdit className="text-[#061E8A]" size={20} />
+                  <h2 className="text-lg font-bold text-[#061E8A]">Admission Reason</h2>
+                </div>
+                <div className="space-y-4">
+                  <textarea
+                    placeholder="Describe the primary reason for admission..."
+                    value={admissionReason}
+                    onChange={e => setAdmissionReason(e.target.value)}
+                    rows={4}
+                    className="w-full rounded-[10px] border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-700 font-semibold outline-none resize-none focus:border-[#061E8A]"
+                  />
+                  <div className="space-y-3 pt-1">
+                    <div 
+                      onClick={() => setSurgicalClearance(!surgicalClearance)} 
+                      className="flex items-center gap-3 text-xs text-gray-600 font-semibold cursor-pointer select-none"
+                    >
+                      <div className={`w-5 h-5 rounded-md border flex items-center justify-center transition-all ${
+                        surgicalClearance ? "border-[#061E8A] bg-[#061E8A] text-white" : "border-gray-300 bg-white"
+                      }`}>
+                        {surgicalClearance && <Check size={12} strokeWidth={3} />}
+                      </div>
+                      Surgical clearance obtained
+                    </div>
+                    <div 
+                      onClick={() => setEmergencyTransfer(!emergencyTransfer)} 
+                      className="flex items-center gap-3 text-xs text-gray-600 font-semibold cursor-pointer select-none"
+                    >
+                      <div className={`w-5 h-5 rounded-md border flex items-center justify-center transition-all ${
+                        emergencyTransfer ? "border-[#061E8A] bg-[#061E8A] text-white" : "border-gray-300 bg-white"
+                      }`}>
+                        {emergencyTransfer && <Check size={12} strokeWidth={3} />}
+                      </div>
+                      Emergency transfer paperwork attached
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Initial Clinical Checks */}
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+              <div className="flex justify-between items-center mb-6">
+                <div className="flex items-center gap-2">
+                  <span className="text-xl">🩺</span>
+                  <h2 className="text-lg font-bold text-[#061E8A]">Initial Clinical Checks</h2>
+                </div>
+                <span className="bg-[#E0E8FF] text-[#061E8A] text-[10px] font-bold px-3 py-1 rounded-[6px]">
+                  Pending Completion
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* Vital Signs Logging */}
+                <div className="bg-[#EEF4FC] rounded-[10px] border border-[#D2E2F5] p-4 flex flex-col justify-between min-h-[160px]">
+                  <p className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3">VITAL SIGNS LOGGING</p>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-[#061E8A]">Heart Rate</span>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          placeholder="--"
+                          value={heartRate}
+                          onChange={e => setHeartRate(e.target.value)}
+                          className="w-14 text-center rounded-[6px] border border-gray-300 bg-white py-1.5 text-xs font-bold text-gray-700 outline-none"
+                        />
+                        <span className="text-[10px] font-bold text-gray-500 w-8">BPM</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-[#061E8A]">Blood Pressure</span>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          placeholder="---/--"
+                          value={bloodPressure}
+                          onChange={e => setBloodPressure(e.target.value)}
+                          className="w-18 text-center rounded-[6px] border border-gray-300 bg-white py-1.5 text-xs font-bold text-gray-700 outline-none"
+                        />
+                        <span className="text-[10px] font-bold text-gray-500 w-8">mmHg</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-[#061E8A]">SpO2</span>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          placeholder="--"
+                          value={spo2}
+                          onChange={e => setSpo2(e.target.value)}
+                          className="w-14 text-center rounded-[6px] border border-gray-300 bg-white py-1.5 text-xs font-bold text-gray-700 outline-none"
+                        />
+                        <span className="text-[10px] font-bold text-gray-500 w-8">%</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Allergy & Infection Control */}
+                <div className="bg-white rounded-[10px] border border-[#FCA5A5] p-4 flex flex-col justify-between min-h-[160px]">
+                  <p className="text-[9px] font-black text-[#93000A] uppercase tracking-widest mb-3">ALLERGY & INFECTION CONTROL</p>
+                  <div className="space-y-3">
+                    <div>
+                      <span className="text-xs font-bold text-gray-500">Known Allergies</span>
+                      <input
+                        type="text"
+                        placeholder="List allergies or NKA"
+                        value={allergies}
+                        onChange={e => setAllergies(e.target.value)}
+                        className="w-full mt-1.5 rounded-[6px] border border-gray-300 bg-white px-3 py-1.5 text-xs text-gray-700 font-semibold outline-none focus:border-[#93000A]"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-xs font-bold text-gray-500">Infection Risk</span>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setInfectionRisk("LOW")}
+                          className={`px-3 py-1.5 rounded-[6px] text-xs font-bold border transition-all ${
+                            infectionRisk === "LOW"
+                              ? "bg-white border-[#061E8A] text-[#061E8A] shadow-sm"
+                              : "bg-gray-100 border-gray-200 text-gray-400 hover:bg-gray-50"
+                          }`}
+                        >
+                          LOW
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setInfectionRisk("HIGH")}
+                          className={`px-3 py-1.5 rounded-[6px] text-xs font-bold border transition-all ${
+                            infectionRisk === "HIGH"
+                              ? "bg-[#93000A] border-[#93000A] text-white shadow-sm"
+                              : "bg-gray-100 border-gray-200 text-gray-400 hover:bg-gray-50"
+                          }`}
+                        >
+                          HIGH
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Medication Reconciliation */}
+                <div className="bg-[#EEF4FC] rounded-[10px] border border-gray-200 p-4 flex flex-col items-center justify-center text-center min-h-[160px]">
+                  <p className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-3 self-start">MEDICATION RECONCILIATION</p>
+                  <input 
+                    type="file" 
+                    ref={medFileInputRef} 
+                    onChange={handleMedFileUpload} 
+                    className="hidden" 
+                    accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.txt"
+                  />
+                  <div 
+                    onClick={() => medFileInputRef.current?.click()}
+                    className="w-10 h-10 rounded-full bg-white flex items-center justify-center text-[#061E8A] shadow-sm mb-2 mt-1 cursor-pointer hover:bg-slate-100 transition-colors"
+                    title="Upload medication file"
+                  >
+                    <Upload size={16} />
+                  </div>
+                  <p 
+                    onClick={() => medFileInputRef.current?.click()}
+                    className="text-[10px] text-gray-500 font-bold leading-normal px-2 mb-2 cursor-pointer hover:text-[#061E8A] transition-colors"
+                  >
+                    {medsList ? `Meds: ${medsList.substring(0, 30)}${medsList.length > 30 ? '...' : ''}` : "Upload current medication list or scan prescription"}
+                  </p>
+                  <div className="flex gap-2 items-center">
+                    <button 
+                      type="button" 
+                      onClick={handleAddMedication}
+                      className="text-[10px] font-bold text-[#061E8A] uppercase tracking-wider hover:underline"
+                    >
+                      {medsList ? "EDIT LIST" : "ADD MANUALLY"}
+                    </button>
+                    <span className="text-[10px] text-gray-300">|</span>
+                    <button 
+                      type="button" 
+                      onClick={() => medFileInputRef.current?.click()}
+                      className="text-[10px] font-bold text-[#061E8A] uppercase tracking-wider hover:underline"
+                    >
+                      UPLOAD FILE
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Critical Protocol Checks */}
+              <div className="border-t border-gray-100 pt-6 mt-6">
+                <p className="text-xs font-black text-[#061E8A] uppercase tracking-widest mb-4">CRITICAL PROTOCOL CHECKS</p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {[
+                    { key: "idWristband", label: "ID Wristband Verified" },
+                    { key: "fallsRisk", label: "Falls Risk Assessment Completed" },
+                    { key: "consent", label: "Consent for Treatment Signed" },
+                    { key: "primaryRelatives", label: "Primary Relatives Contacted" }
+                  ].map(item => (
+                    <div
+                      key={item.key}
+                      onClick={() => setProtocols(p => ({ ...p, [item.key]: !p[item.key] }))}
+                      className="bg-[#F5F8FF] border border-[#E2E8F0] rounded-[10px] p-4 flex items-center justify-between cursor-pointer select-none hover:shadow-sm transition-all"
+                    >
+                      <span className="text-sm font-bold text-gray-700">{item.label}</span>
+                      <div className="flex-shrink-0 ml-4">
+                        {protocols[item.key] ? (
+                          <div className="w-6 h-6 rounded-full bg-[#061E8A] flex items-center justify-center text-white">
+                            <Check size={12} strokeWidth={3} />
+                          </div>
+                        ) : (
+                          <div className="w-6 h-6 rounded-full border-2 border-gray-300 bg-white" />
+                        )}
+                      </div>
+                    </div>
                   ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Reason for Admission *</label>
-                <textarea
-                  name="diagnosis"
-                  value={form.diagnosis}
-                  onChange={handleChange}
-                  rows={4}
-                  placeholder="Primary diagnosis and immediate symptoms..."
-                  className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-3 text-sm font-semibold text-gray-700 outline-none resize-none"
-                />
-              </div>
-            </div>
-          </form>
-
-          {/* Right Column: Widgets / Checklist */}
-          <div className="lg:col-span-4 space-y-6">
-            {/* Checklist Widget */}
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm space-y-4">
-              <h3 className="font-bold text-gray-800 text-sm border-b pb-2 mb-1 flex items-center gap-2">
-                📋 Admission Checklist
-              </h3>
-              <div className="space-y-3">
-                <ChecklistItem label="Initial Vitals Logged" checked={true} />
-                <ChecklistItem label="Allergy Verification" checked={false} />
-                <ChecklistItem label="Medication Reconciliation" checked={false} />
-                <ChecklistItem label="Infection Control Screen" checked={false} />
+                </div>
               </div>
             </div>
 
-            {/* Critical Protocols Widget */}
-            <div className="bg-red-50 border border-red-100 rounded-2xl p-6 shadow-sm space-y-4 text-red-950">
-              <div className="flex items-center gap-2 font-bold text-red-700 text-sm">
-                <ShieldAlert size={18} />
-                Critical Protocols
-              </div>
-              <p className="text-xs leading-relaxed">
-                Ensure Fall Risk assessment is completed within 2 hours of arrival for all patients over 65.
-              </p>
-              <button className="w-full py-2 bg-red-700 hover:bg-red-800 text-white rounded-xl text-xs font-bold shadow-sm active:scale-95 transition">
-                Open Protocol Manual
-              </button>
-            </div>
+          </div>
 
+          {/* ─── Right Column (Sidebar Widgets) ─── */}
+          <div className="lg:col-span-1 space-y-6">
+            
             {/* Primary Care Team */}
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm space-y-4">
-              <h3 className="font-bold text-gray-800 text-sm border-b pb-2 mb-1">
-                👥 Primary Care Team
-              </h3>
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-lg font-bold text-[#061E8A] flex items-center gap-2">
+                  <Users size={20} className="text-[#061E8A]" /> Primary Care Team
+                </h2>
+                <div className="flex items-center gap-0.5 text-gray-300">
+                  <div className="w-2.5 h-2.5 rounded-full bg-gray-200" />
+                  <div className="w-2.5 h-2.5 rounded-full bg-gray-200" />
+                  <div className="w-2.5 h-2.5 rounded-full bg-gray-200" />
+                </div>
+              </div>
               <div className="space-y-4">
-                <TeamMember name="Dr. Robert Chen" role="Attending Oncologist" initial="RC" />
-                <TeamMember name="Nurse Emily Walters" role="Assigned Lead Nurse" initial="EW" />
+                {careTeam.map((member, i) => (
+                  <div key={i} className="flex items-center gap-4 bg-[#F5F8FF] border border-[#D1E0FF] rounded-xl p-3 shadow-sm">
+                    <img src={member.image} alt={member.name} className="w-12 h-12 rounded-lg object-cover flex-shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-bold text-gray-900 leading-tight">{member.name}</p>
+                      <p className="text-[10px] text-gray-500 font-semibold mt-0.5">{member.role}</p>
+                    </div>
+                    <button 
+                      type="button" 
+                      onClick={() => alert(`Primary Care Team Member:\n\nName: ${member.name}\nRole: ${member.role}`)}
+                      className="text-[#061E8A] hover:opacity-80 flex-shrink-0"
+                    >
+                      <Info size={18} />
+                    </button>
+                  </div>
+                ))}
+                <button 
+                  type="button"
+                  onClick={handleAddTeamMember}
+                  className="w-full py-3.5 rounded-xl border-2 border-dashed border-gray-200 text-gray-500 text-xs font-bold hover:bg-gray-50 hover:border-gray-400 flex items-center justify-center gap-2 transition-all mt-2"
+                >
+                  <Plus size={14} /> Assign Additional Team Member
+                </button>
               </div>
             </div>
+
+            {/* Admission Checklist */}
+            <div className="bg-[#061E8A] text-white rounded-2xl p-6 shadow-md">
+              <div className="flex items-center gap-3 mb-3">
+                <div className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-xs">
+                  💡
+                </div>
+                <h3 className="text-lg font-bold">Admission Checklist</h3>
+              </div>
+              <p className="text-xs text-white/80 leading-relaxed mb-6">
+                Ensure all regulatory forms are completed before finalizing the admission.
+              </p>
+              <div className="space-y-4">
+                {checklist.map((item, i) => (
+                  <div 
+                    key={i} 
+                    onClick={() => toggleChecklistItem(i)}
+                    className="flex items-center gap-3 cursor-pointer select-none group"
+                  >
+                    {item.done ? (
+                      <div className="w-5 h-5 rounded-full bg-green-500 flex items-center justify-center text-white flex-shrink-0 group-hover:opacity-90 transition-all">
+                        <Check size={10} strokeWidth={3} />
+                      </div>
+                    ) : (
+                      <div className="w-5 h-5 rounded-full border border-white/40 bg-transparent flex-shrink-0 group-hover:border-white transition-colors" />
+                    )}
+                    <span className={`text-xs font-semibold transition-colors ${item.done ? 'text-white' : 'text-white/60 group-hover:text-white/80'}`}>{item.label}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Ward Card with Image */}
+            <div className="rounded-2xl overflow-hidden shadow-md border border-gray-100 relative h-40 bg-slate-900">
+              <img 
+                src="https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=400&h=200&fit=crop" 
+                alt="Ward" 
+                className="w-full h-full object-cover opacity-60" 
+              />
+              <div className="absolute top-4 left-4">
+                <span className={`${beds.filter(b => b.wardUnit === department).length > 0 ? "bg-green-500" : "bg-red-500"} text-white text-[10px] font-bold px-3 py-1 rounded-full flex items-center gap-1.5 shadow-sm`}>
+                  <span className="w-1.5 h-1.5 bg-white rounded-full animate-pulse" /> {beds.filter(b => b.wardUnit === department).length} Beds Available
+                </span>
+              </div>
+              <div className="absolute bottom-4 left-4 text-white">
+                <p className="font-bold text-sm tracking-wide">{department} Ward</p>
+                <p className="text-[10px] text-white/80 font-medium mt-0.5">St. Healthcare General Hospital</p>
+              </div>
+            </div>
+
           </div>
         </div>
       </div>
     </NurseLayout>
-  );
-}
-
-function ChecklistItem({ label, checked }) {
-  return (
-    <label className="flex items-center gap-3 cursor-pointer p-1">
-      <div className={`w-5 h-5 rounded-md border flex items-center justify-center transition ${
-        checked ? 'bg-blue-900 border-blue-900 text-white' : 'border-gray-300'
-      }`}>
-        {checked && <Check size={14} strokeWidth={3} />}
-      </div>
-      <span className="text-xs font-semibold text-gray-700">{label}</span>
-    </label>
-  );
-}
-
-function TeamMember({ name, role, initial }) {
-  return (
-    <div className="flex items-center gap-3">
-      <div className="w-9 h-9 rounded-full bg-blue-50 text-blue-700 flex items-center justify-center font-bold text-xs">
-        {initial}
-      </div>
-      <div>
-        <p className="text-xs font-bold text-gray-900">{name}</p>
-        <p className="text-[10px] text-gray-400 font-medium uppercase tracking-tight mt-0.5">{role}</p>
-      </div>
-    </div>
   );
 }

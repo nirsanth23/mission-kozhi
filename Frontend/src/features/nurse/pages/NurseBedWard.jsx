@@ -1,37 +1,32 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { Search, Plus, Calendar, FileText, ChevronDown, Check, X, ShieldAlert, MoreVertical, BedDouble, AlertCircle, Trash } from "lucide-react";
-import NurseLayout from "../component/layout/NurseLayout";
 import { useNavigate } from "react-router-dom";
+import {
+  BedDouble, CheckCircle2, LogOut, AlertTriangle,
+  ZoomIn, ZoomOut, UserPlus, ArrowRightLeft, Wrench,
+  Eye, MoreVertical, ClipboardCheck, FileEdit, XCircle, Info, X,
+  HeartPulse, Stethoscope, FileText
+} from "lucide-react";
 import axios from "axios";
-import Swal from "sweetalert2";
+import NurseLayout from "../component/layout/NurseLayout";
 
 export default function NurseBedWard() {
   const navigate = useNavigate();
+
   const [beds, setBeds] = useState([]);
+  const [inpatients, setInpatients] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [zoomScale, setZoomScale] = useState(1);
 
-  // Filters
-  const [statusFilter, setStatusFilter] = useState("All");
-
-  // Transfer Modal State
+  // Actions and Transfer State
+  const [showContextMenu, setShowContextMenu] = useState(null);
   const [showTransferModal, setShowTransferModal] = useState(false);
-  const [selectedBed, setSelectedBed] = useState(null);
-  
-  // Destination dropdown choices
-  const [destWards, setDestWards] = useState([]);
-  const [destBeds, setDestBeds] = useState([]);
-
-  const [transferForm, setTransferForm] = useState({
-    requestedDate: new Date().toISOString().split("T")[0],
-    requestedTime: "02:30 PM",
-    transferType: "Internal Ward Transfer",
-    reason: "",
-    toWard: "",
-    toBed: ""
-  });
-
-  // Three-dot menu open state
-  const [openMenuId, setOpenMenuId] = useState(null);
+  const [selectedTransferBed, setSelectedTransferBed] = useState(null);
+  const [toWard, setToWard] = useState("");
+  const [toBed, setToBed] = useState("");
+  const [transferReason, setTransferReason] = useState("");
+  const [transferDate, setTransferDate] = useState("11/20/2024");
+  const [transferTime, setTransferTime] = useState("02:30 PM");
+  const [transferType, setTransferType] = useState("Internal Ward Transfer");
 
   const getApiConfig = () => {
     const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
@@ -40,455 +35,657 @@ export default function NurseBedWard() {
     return { API_BASE_URL, headers };
   };
 
-  const fetchBeds = async () => {
+  const fetchData = async () => {
     setLoading(true);
     try {
       const { API_BASE_URL, headers } = getApiConfig();
-      const response = await axios.get(`${API_BASE_URL}/api/nurse/beds`, { headers });
-      setBeds(response.data);
-
-      // Fetch Wards for destination select options
-      const wardsRes = await axios.get(`${API_BASE_URL}/api/admin/wards`, { headers });
-      setDestWards(wardsRes.data);
+      const [bedsRes, inpatientsRes] = await Promise.all([
+        axios.get(`${API_BASE_URL}/api/nurse/beds`, { headers }),
+        axios.get(`${API_BASE_URL}/api/inpatient`, { headers })
+      ]);
+      setBeds(bedsRes.data);
+      setInpatients(inpatientsRes.data.filter(p => p.status !== "DISCHARGED"));
     } catch (error) {
-      console.error("Error fetching beds:", error);
+      console.error("Failed to fetch bed ward data:", error);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchBeds();
+    fetchData();
   }, []);
 
-  // Fetch target beds when destination ward changes
-  useEffect(() => {
-    const fetchDestBeds = async () => {
-      if (!transferForm.toWard) {
-        setDestBeds([]);
-        return;
-      }
-      try {
-        const { API_BASE_URL, headers } = getApiConfig();
-        const response = await axios.get(`${API_BASE_URL}/api/admin/beds`, { headers });
-        const filteredBeds = response.data.filter(b => b.wardUnit === transferForm.toWard && b.status === "Available");
-        setDestBeds(filteredBeds);
-      } catch (err) {
-        console.error("Error fetching destination beds:", err);
-      }
-    };
-    fetchDestBeds();
-  }, [transferForm.toWard]);
-
-  // Statistics counters for the tabs
-  const tabCounts = useMemo(() => {
-    return {
-      all: beds.length,
-      vacant: beds.filter(b => (b.status || "").toLowerCase() === "available" || (b.status || "").toLowerCase() === "vacant").length,
-      occupied: beds.filter(b => (b.status || "").toLowerCase() === "occupied").length,
-      reserved: beds.filter(b => (b.status || "").toLowerCase() === "reserved").length,
-      retained: beds.filter(b => (b.status || "").toLowerCase() === "retained").length,
-      maintenance: beds.filter(b => (b.status || "").toLowerCase() === "maintenance" || (b.status || "").toLowerCase() === "cleaning").length
-    };
+  const wardsList = useMemo(() => {
+    return [...new Set(beds.map(b => b.wardUnit))];
   }, [beds]);
 
-  // Filtered beds list
-  const filteredBeds = useMemo(() => {
-    if (statusFilter === "All") return beds;
-    if (statusFilter === "Vacant") {
-      return beds.filter(b => (b.status || "").toLowerCase() === "available" || (b.status || "").toLowerCase() === "vacant");
-    }
-    if (statusFilter === "Occupied") return beds.filter(b => (b.status || "").toLowerCase() === "occupied");
-    if (statusFilter === "Reserved") return beds.filter(b => (b.status || "").toLowerCase() === "reserved");
-    if (statusFilter === "Retained") return beds.filter(b => (b.status || "").toLowerCase() === "retained");
-    if (statusFilter === "Maintenance") {
-      return beds.filter(b => (b.status || "").toLowerCase() === "maintenance" || (b.status || "").toLowerCase() === "cleaning");
-    }
-    return beds;
-  }, [beds, statusFilter]);
+  const bedsInSelectedWard = useMemo(() => {
+    if (!toWard) return [];
+    return beds.filter(b => b.wardUnit === toWard && ((b.status || "").toLowerCase() === "available" || (b.status || "").toLowerCase() === "vacant"));
+  }, [beds, toWard]);
 
-  const handleOpenTransfer = (bed) => {
-    setSelectedBed(bed);
-    setTransferForm(p => ({
-      ...p,
-      toWard: "",
-      toBed: "",
-      reason: ""
+  // Bed grid data — mapped dynamically from database beds
+  const bedData = useMemo(() => {
+    return beds.map(b => {
+      const isOccupied = (b.status || "").toLowerCase() === "occupied";
+      const isUrgent = (b.status || "").toLowerCase() === "urgent" || (b.status || "").toLowerCase() === "critical";
+      const isAvailable = (b.status || "").toLowerCase() === "available" || (b.status || "").toLowerCase() === "vacant";
+      const isDischarging = (b.status || "").toLowerCase() === "retained" || (b.status || "").toLowerCase() === "pending discharge" || (b.status || "").toLowerCase() === "reserved";
+      
+      let status = "available";
+      if (isOccupied) status = "occupied";
+      else if (isUrgent) status = "urgent";
+      else if (isDischarging) status = "discharging";
+
+      let detail = null;
+      if (isUrgent) detail = "URGENT ACTION";
+      else if (isDischarging) detail = "DISCHARGE PROC.";
+      else if (isOccupied) detail = b.diagnosis || null;
+
+      return {
+        ...b,
+        bedCode: b.wardUnit + "-" + b.bedNumber,
+        patient: b.patientName || null,
+        status,
+        detail,
+        icon: isUrgent ? "alert" : isDischarging ? "exit" : "bed"
+      };
+    });
+  }, [beds]);
+
+  // Dynamic statistics computation
+  const stats = useMemo(() => {
+    const total = beds.length;
+    if (total === 0) return { pct: "0%", total: 0, occupied: 0, available: 0, discharging: 0, urgent: 0 };
+    const occupied = beds.filter(b => (b.status || "").toLowerCase() === "occupied").length;
+    const urgent = beds.filter(b => (b.status || "").toLowerCase() === "urgent" || (b.status || "").toLowerCase() === "critical").length;
+    const available = beds.filter(b => (b.status || "").toLowerCase() === "available" || (b.status || "").toLowerCase() === "vacant").length;
+    const discharging = total - occupied - urgent - available;
+    const pct = Math.round(((occupied + urgent) / total) * 100) + "%";
+    return { pct, total, occupied: occupied + urgent, available, discharging, urgent };
+  }, [beds]);
+
+  // Recent transitions derived from inpatients admissions
+  const transitions = useMemo(() => {
+    const sorted = [...inpatients].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    return sorted.slice(0, 3).map(p => ({
+      type: "admission",
+      icon: "user-plus",
+      color: "bg-blue-100 text-blue-700",
+      title: `Admission: Bed ${p.room}`,
+      desc: `Patient ${p.patientName} admitted by ${p.doctorName || "Attending Doctor"}`,
+      time: p.admissionDate || "Recently"
     }));
-    setShowTransferModal(true);
-    setOpenMenuId(null);
+  }, [inpatients]);
+
+  // Staff assignment overview derived dynamically
+  const staffAssignments = useMemo(() => {
+    return inpatients.map(p => {
+      return {
+        bed: p.room,
+        patient: p.patientName,
+        nurse: "Nurse Anjali",
+        nurseInitials: "NA",
+        nurseColor: "bg-blue-500",
+        doctor: p.doctorName || "Dr. Sarah Thompson",
+        lastRounds: "Today"
+      };
+    });
+  }, [inpatients]);
+
+  const getBorderColor = (status) => {
+    switch (status) {
+      case "occupied": return "border-l-[#3B5BDB]";
+      case "available": return "border-l-green-500";
+      case "discharging": return "border-l-orange-400";
+      case "urgent": return "border-l-[#C92A2A]";
+      default: return "border-l-gray-300";
+    }
   };
 
-  const executeTransfer = async (e) => {
-    e.preventDefault();
-    if (!transferForm.toWard || !transferForm.toBed) {
-      return alert("Please select a destination Ward and Bed.");
+  const getTextColor = (status) => {
+    switch (status) {
+      case "occupied": return "text-[#3B5BDB]";
+      case "available": return "text-green-600";
+      case "discharging": return "text-orange-500";
+      case "urgent": return "text-[#C92A2A]";
+      default: return "text-gray-500";
     }
+  };
+
+  const handleZoomIn = () => {
+    setZoomScale(prev => Math.min(prev + 0.1, 1.6));
+  };
+
+  const handleZoomOut = () => {
+    setZoomScale(prev => Math.max(prev - 0.1, 0.6));
+  };
+
+  const handleViewHistory = () => {
+    if (transitions.length === 0) {
+      alert("📋 Bed Management History:\nNo transitions logged recently.");
+      return;
+    }
+    const log = transitions.map(t => `• ${t.title}\n  ${t.desc} (${t.time})`).join("\n\n");
+    alert(`📋 Bed Management History Log:\n\n${log}`);
+  };
+
+  const contextMenuItems = [
+    { icon: ArrowRightLeft, label: "Bed Transfer", action: "transfer" },
+    { icon: ClipboardCheck, label: "Mark for Discharge", action: "discharge" },
+    { icon: FileEdit, label: "Update Case Details", action: "update" },
+    { icon: HeartPulse, label: "Vitals & Monitoring", action: "vitals" },
+    { icon: FileText, label: "Nursing Notes", action: "notes" },
+    { icon: Stethoscope, label: "Log Visit / Services", action: "services" },
+    { icon: XCircle, label: "Cancel Admission", action: "cancel", danger: true }
+  ];
+
+  const handleContextAction = async (action, bed) => {
+    setShowContextMenu(null);
+    if (action === "transfer") {
+      setSelectedTransferBed(bed);
+      setToWard(bed.wardUnit);
+      setShowTransferModal(true);
+    } else if (action === "discharge") {
+      if (bed.patientId) {
+        navigate(`/nurse/discharge-management?patientId=${bed.patientId}`);
+      } else {
+        alert("Patient ID not found for this bed.");
+      }
+    } else if (action === "vitals") {
+      if (bed.patientId) {
+        navigate(`/nurse/vitals/add/${bed.patientId}`);
+      } else {
+        navigate(`/nurse/vitals`);
+      }
+    } else if (action === "notes") {
+      if (bed.patientId) {
+        navigate(`/nurse/daily-notes?patientId=${bed.patientId}`);
+      } else {
+        navigate(`/nurse/daily-notes`);
+      }
+    } else if (action === "services") {
+      if (bed.patientId) {
+        navigate(`/nurse/inpatient-services?patientId=${bed.patientId}`);
+      } else {
+        navigate(`/nurse/inpatient-services`);
+      }
+    } else if (action === "update") {
+      const newDiag = prompt(`Update Diagnosis for ${bed.patient}:`, bed.diagnosis || "");
+      if (newDiag !== null && newDiag !== bed.diagnosis) {
+        if (!bed.inpatientId) {
+          alert("Inpatient ID not found.");
+          return;
+        }
+        const { API_BASE_URL, headers } = getApiConfig();
+        try {
+          const res = await axios.get(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, { headers });
+          const currentInpatient = res.data;
+          currentInpatient.diagnosis = newDiag;
+          await axios.put(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, currentInpatient, { headers });
+          alert("✅ Patient diagnosis updated successfully!");
+          fetchData();
+        } catch (err) {
+          console.error("Failed to update case details:", err);
+          alert("Failed to update case details.");
+        }
+      }
+    } else if (action === "cancel") {
+      if (window.confirm(`Are you sure you want to cancel the admission for ${bed.patient}? This will delete the admission record and set the bed status to Available.`)) {
+        if (!bed.inpatientId) {
+          alert("Inpatient ID not found.");
+          return;
+        }
+        const { API_BASE_URL, headers } = getApiConfig();
+        try {
+          await axios.delete(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, { headers });
+          alert("✅ Admission cancelled successfully!");
+          fetchData();
+        } catch (err) {
+          console.error("Failed to cancel admission:", err);
+          alert("Failed to cancel admission.");
+        }
+      }
+    }
+  };
+
+  const handleSaveTransfer = async () => {
+    if (!selectedTransferBed || !toWard || !toBed) {
+      alert("Please select destination ward and bed details.");
+      return;
+    }
+    const { API_BASE_URL, headers } = getApiConfig();
+    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+    const username = session.username || "nurse";
+    const payload = {
+      patientId: selectedTransferBed.patientId,
+      patientName: selectedTransferBed.patient,
+      fromWard: selectedTransferBed.wardUnit,
+      fromBed: String(selectedTransferBed.bedNumber),
+      toWard: toWard,
+      toBed: toBed,
+      reason: transferReason,
+      doctorApproved: true,
+      transferredBy: username
+    };
 
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      await axios.post(`${API_BASE_URL}/api/nurse/transfers`, {
-        patientId: selectedBed.patientId,
-        patientName: selectedBed.patientName,
-        fromWard: selectedBed.wardUnit,
-        fromBed: String(selectedBed.bedNumber),
-        toWard: transferForm.toWard,
-        toBed: transferForm.toBed,
-        reason: transferForm.reason,
-        doctorApproved: true,
-        transferredBy: "Nurse Anjali"
-      }, { headers });
-
-      Swal.fire({
-        title: "Success",
-        text: "Patient transferred successfully!",
-        icon: "success",
-        timer: 1500,
-        showConfirmButton: false
-      });
+      await axios.post(`${API_BASE_URL}/api/nurse/transfers`, payload, { headers });
+      alert("✅ Patient transferred successfully!");
       setShowTransferModal(false);
-      fetchBeds();
-    } catch (error) {
-      console.error(error);
-      alert("Failed to process transfer request.");
-    }
-  };
-
-  const handleCancelAdmission = async (bed) => {
-    setOpenMenuId(null);
-    const result = await Swal.fire({
-      title: "Cancel Admission?",
-      text: `Are you sure you want to cancel the admission of ${bed.patientName}?`,
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#d33",
-      cancelButtonColor: "#3085d6",
-      confirmButtonText: "Yes, cancel it!"
-    });
-
-    if (result.isConfirmed) {
-      try {
-        const { API_BASE_URL, headers } = getApiConfig();
-        // Delete or free bed
-        await axios.put(`${API_BASE_URL}/api/nurse/beds/${bed.id}/status`, { status: "Available" }, { headers });
-        Swal.fire("Cancelled", "Admission has been cancelled.", "success");
-        fetchBeds();
-      } catch (error) {
-        console.error(error);
-      }
+      fetchData();
+      setSelectedTransferBed(null);
+      setToWard("");
+      setToBed("");
+      setTransferReason("");
+    } catch (e) {
+      console.error("Transfer failed:", e);
+      alert("Error transferring patient: " + (e.response?.data || e.message));
     }
   };
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 px-6 py-4">
-        {/* Breadcrumb */}
-        <div className="text-xs font-semibold text-blue-600 uppercase tracking-widest">
-          patient discharge
-        </div>
-
+      <div className="flex flex-col gap-6 px-2 py-4">
         {/* Title */}
-        <div className="flex justify-between items-center mb-2">
-          <div>
-            <h1 className="text-3xl font-black text-gray-900">Ward & Bed Census</h1>
-            <p className="text-sm text-gray-500 mt-1">Manage bed locations, transfers, and patient discharge workflows.</p>
+        <h1 className="text-2xl font-black text-[#061E8A]">Bed Management</h1>
+
+        {/* ─── Top Row: 4 Stat Cards ─── */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
+          {/* Total Occupancy */}
+          <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+            <div className="flex justify-between items-start mb-3">
+              <div className="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center">
+                <BedDouble size={18} className="text-[#061E8A]" />
+              </div>
+              <span className="bg-green-100 text-green-700 text-[9px] font-bold px-2 py-0.5 rounded-full">Active</span>
+            </div>
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Total Occupancy</p>
+            <div className="flex items-baseline gap-2 mt-1">
+              <span className="text-3xl font-black text-[#041B83]">{stats.pct}</span>
+              <span className="text-xs text-gray-400 font-semibold">{stats.occupied}/{stats.total} Beds</span>
+            </div>
+          </div>
+
+          {/* Available Beds */}
+          <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+            <div className="w-9 h-9 rounded-xl bg-green-50 flex items-center justify-center mb-3">
+              <CheckCircle2 size={18} className="text-green-600" />
+            </div>
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Available Beds</p>
+            <p className="text-3xl font-black text-[#041B83] mt-1">{stats.available}</p>
+          </div>
+
+          {/* Pending Discharge */}
+          <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+            <div className="w-9 h-9 rounded-xl bg-green-50 flex items-center justify-center mb-3">
+              <LogOut size={18} className="text-green-600" />
+            </div>
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Pending Discharge</p>
+            <p className="text-3xl font-black text-[#041B83] mt-1">{stats.discharging}</p>
+          </div>
+
+          {/* High Alert Beds */}
+          <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+            <div className="w-9 h-9 rounded-xl bg-red-50 flex items-center justify-center mb-3">
+              <AlertTriangle size={18} className="text-[#C92A2A]" />
+            </div>
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">High Alert Beds</p>
+            <p className="text-3xl font-black text-[#041B83] mt-1">{stats.urgent}</p>
           </div>
         </div>
 
-        {/* Status Tabs */}
-        <div className="flex flex-wrap gap-2 border-b border-gray-100 pb-3">
-          {[
-            { key: "All", label: "All", count: tabCounts.all },
-            { key: "Vacant", label: "Vacant", count: tabCounts.vacant },
-            { key: "Occupied", label: "Occupied", count: tabCounts.occupied },
-            { key: "Reserved", label: "Reserved", count: tabCounts.reserved },
-            { key: "Retained", label: "Retained", count: tabCounts.retained },
-            { key: "Maintenance", label: "Maintenance", count: tabCounts.maintenance }
-          ].map(tab => (
-            <button
-              key={tab.key}
-              onClick={() => setStatusFilter(tab.key)}
-              className={`px-5 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
-                statusFilter === tab.key 
-                  ? "bg-blue-900 text-white shadow-sm" 
-                  : "bg-[#F4F7FC] text-gray-600 hover:bg-gray-100"
-              }`}
-            >
-              {tab.label}
-              <span className={`text-[10px] px-2 py-0.5 rounded-full ${
-                statusFilter === tab.key ? "bg-white/20 text-white" : "bg-gray-200 text-gray-500"
-              }`}>
-                {tab.count}
-              </span>
-            </button>
-          ))}
-        </div>
-
-        {/* Grid View */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {loading ? (
-            <p className="text-sm text-gray-400 italic col-span-4 py-8 text-center">Loading census grid...</p>
-          ) : filteredBeds.length === 0 ? (
-            <p className="text-sm text-gray-400 italic col-span-4 py-8 text-center">No beds match selected filters.</p>
-          ) : (
-            filteredBeds.map(bed => {
-              const status = (bed.status || "available").toLowerCase();
-              const isOccupied = status === "occupied";
-              const isVacant = status === "available" || status === "vacant";
-              const isMaintenance = status === "maintenance" || status === "cleaning";
-              const isReserved = status === "reserved";
-
-              return (
-                <div 
-                  key={bed.id} 
-                  className={`bg-white rounded-2xl border p-5 relative shadow-[0_4px_25px_rgb(0,0,0,0.01)] transition-all ${
-                    isOccupied ? 'border-red-100 hover:border-red-200' :
-                    isReserved ? 'border-blue-100 hover:border-blue-200' :
-                    isMaintenance ? 'border-amber-100 hover:border-amber-200 bg-amber-50/10' :
-                    'border-gray-100 hover:border-gray-200'
-                  }`}
-                >
-                  {/* Card Header */}
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <span className={`inline-flex px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider ${
-                        isOccupied ? 'bg-red-50 text-red-600' :
-                        isReserved ? 'bg-blue-50 text-blue-800' :
-                        isMaintenance ? 'bg-amber-50 text-amber-700' :
-                        'bg-green-50 text-green-700'
-                      }`}>
-                        {bed.status || 'AVAILABLE'}
-                      </span>
-                      <p className="text-xs text-gray-400 font-bold mt-1.5">Bed #{bed.wardUnit}-{bed.bedNumber}</p>
+        {/* ─── Middle: Ward Layout + Transitions (8:4) ─── */}
+        {loading ? (
+          <div className="flex justify-center items-center py-12">
+            <p className="text-[#061E8A] font-semibold animate-pulse">Syncing with Central Registry...</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left: Interactive Ward Layout */}
+            <div className="lg:col-span-8">
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 overflow-hidden">
+                <div className="flex justify-between items-center mb-1">
+                  <h2 className="text-base font-black text-gray-900">Interactive Ward Layout</h2>
+                  <div className="flex items-center gap-3">
+                    <button 
+                      onClick={() => navigate("/nurse/emergency-beds")}
+                      className="px-3 py-1.5 rounded-lg border border-red-200 text-xs font-bold text-[#C92A2A] bg-red-50 hover:bg-red-100 active:scale-95 transition flex items-center gap-1.5 uppercase tracking-wider"
+                    >
+                      <AlertTriangle size={12} /> View Emergency Rooms
+                    </button>
+                    <div className="flex gap-1.5">
+                      <button onClick={handleZoomIn} className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center hover:bg-gray-50 active:scale-90 transition"><ZoomIn size={14} className="text-gray-500" /></button>
+                      <button onClick={handleZoomOut} className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center hover:bg-gray-50 active:scale-90 transition"><ZoomOut size={14} className="text-gray-500" /></button>
                     </div>
-
-                    {/* Action Menu (Three dot) for Occupied */}
-                    {isOccupied && (
-                      <div className="relative">
-                        <button 
-                          onClick={() => setOpenMenuId(openMenuId === bed.id ? null : bed.id)}
-                          className="p-1 hover:bg-gray-100 rounded-lg text-gray-400"
-                        >
-                          <MoreVertical size={16} />
-                        </button>
-                        {openMenuId === bed.id && (
-                          <div className="absolute right-0 mt-1 w-44 rounded-xl border border-gray-100 bg-white shadow-xl py-1 z-30">
-                            <button
-                              onClick={() => handleOpenTransfer(bed)}
-                              className="w-full text-left px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-blue-50 hover:text-blue-900 border-b border-gray-50 transition"
-                            >
-                              Bed Transfer
-                            </button>
-                            <button
-                              onClick={() => navigate("/nurse/discharge-management")}
-                              className="w-full text-left px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-blue-50 hover:text-blue-900 border-b border-gray-50 transition"
-                            >
-                              Mark for Discharge
-                            </button>
-                            <button
-                              onClick={() => navigate("/nurse/admissions")}
-                              className="w-full text-left px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-blue-50 hover:text-blue-900 border-b border-gray-50 transition"
-                            >
-                              Update Case Details
-                            </button>
-                            <button
-                              onClick={() => handleCancelAdmission(bed)}
-                              className="w-full text-left px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 transition"
-                            >
-                              Cancel Admission
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Card Content */}
-                  <div className="mt-4 min-h-[90px] flex flex-col justify-between">
-                    {isOccupied ? (
-                      <div>
-                        <h4 className="font-black text-gray-900 text-sm">{bed.patientName}</h4>
-                        <p className="text-[11px] text-gray-400 mt-1">Attending: {bed.doctorName || "—"}</p>
-                        <p className="text-[10px] text-gray-400 font-bold mt-2">Admitted: {bed.admissionDate || "—"}</p>
-                      </div>
-                    ) : isReserved ? (
-                      <div>
-                        <h4 className="font-black text-gray-900 text-sm">Emily Davis</h4>
-                        <p className="text-[11px] text-blue-900 font-bold mt-1.5 uppercase tracking-wide">Reserved For: Pre-op</p>
-                        <p className="text-[10px] text-gray-400 font-bold mt-2">Admit Date: 30-Oct-2026</p>
-                      </div>
-                    ) : isMaintenance ? (
-                      <div className="space-y-1">
-                        <p className="text-xs text-amber-700 font-bold">Under Sanitization</p>
-                        <p className="text-[10px] text-gray-500 font-semibold leading-relaxed">Under routine sanitation & sterilization.</p>
-                        <p className="text-[10px] text-amber-700 font-bold mt-2">EST. READY: 6:00 PM</p>
-                      </div>
-                    ) : (
-                      <div className="flex flex-col items-center justify-center py-3">
-                        <p className="text-xs text-gray-400 font-bold uppercase tracking-wider mb-2">Vacant</p>
-                        <button 
-                          onClick={() => navigate("/nurse/admissions/intake")}
-                          className="px-4 py-1.5 bg-blue-900 text-white rounded-lg text-[10px] font-bold shadow-sm hover:bg-blue-800 transition"
-                        >
-                          + Assign Patient
-                        </button>
-                      </div>
-                    )}
                   </div>
                 </div>
-              );
-            })
-          )}
-        </div>
+                <p className="text-xs text-gray-400 mb-4">Ward 4C - Intensive Care Unit • Zoom: {Math.round(zoomScale * 100)}%</p>
+
+                {/* Legend */}
+                <div className="flex gap-5 mb-4 text-[10px] font-semibold text-gray-500">
+                  <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#3B5BDB]" /> Occupied</span>
+                  <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-green-500" /> Available</span>
+                  <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-orange-400" /> Discharging</span>
+                  <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#C92A2A]" /> Urgent</span>
+                </div>
+
+                {/* Bed Grid */}
+                <div 
+                  className="grid grid-cols-3 gap-3 transition-transform duration-200 ease-out"
+                  style={{ transform: `scale(${zoomScale})`, transformOrigin: "top left" }}
+                >
+                  {bedData.map(bed => (
+                    <div
+                      key={bed.id}
+                      className={`rounded-xl border border-gray-100 p-3.5 border-l-4 ${getBorderColor(bed.status)} hover:shadow-md transition min-h-[80px]`}
+                    >
+                      <div className="flex justify-between items-start relative">
+                        <span className={`text-xs font-bold ${getTextColor(bed.status)}`}>{bed.bedCode}</span>
+                        <div className="flex items-center gap-1.5">
+                          {bed.patient && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setShowContextMenu(showContextMenu === bed.bedCode ? null : bed.bedCode);
+                              }}
+                              className="text-gray-400 hover:text-gray-600 transition"
+                            >
+                              <MoreVertical size={14} />
+                            </button>
+                          )}
+                          {bed.icon === "bed" && <BedDouble size={14} className="text-gray-400" />}
+                          {bed.icon === "exit" && <LogOut size={14} className="text-orange-400" />}
+                          {bed.icon === "alert" && <AlertTriangle size={14} className="text-[#C92A2A]" />}
+                        </div>
+
+                        {/* Context Menu overlay */}
+                        {showContextMenu === bed.bedCode && (
+                          <>
+                            <div className="fixed inset-0 z-20" onClick={(e) => { e.stopPropagation(); setShowContextMenu(null); }} />
+                            <div className="absolute right-0 top-6 z-30 bg-white rounded-xl shadow-xl border border-gray-100 py-1.5 w-48 text-left">
+                              {contextMenuItems.map((item, i) => {
+                                const Icon = item.icon;
+                                return (
+                                  <button
+                                    key={i}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleContextAction(item.action, bed);
+                                    }}
+                                    className={`flex items-center gap-3 w-full px-4 py-2 text-xs font-semibold hover:bg-gray-50 transition text-left ${
+                                      item.danger ? "text-red-600" : "text-gray-700"
+                                    }`}
+                                  >
+                                    <Icon size={12} />
+                                    {item.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </>
+                        )}
+                      </div>
+                      {bed.patient ? (
+                        <>
+                          <p className="text-sm font-bold text-gray-900 mt-1">{bed.patient}</p>
+                          {bed.detail && <p className={`text-[9px] font-bold uppercase tracking-wider mt-0.5 ${getTextColor(bed.status)}`}>{bed.detail}</p>}
+                        </>
+                      ) : bed.status === "available" ? (
+                        <div className="mt-1 flex flex-col items-start gap-1">
+                          <p className={`text-xs font-semibold ${getTextColor(bed.status)}`}>Available</p>
+                          <button 
+                            onClick={(e) => { e.stopPropagation(); navigate("/nurse/admissions"); }}
+                            className="mt-1 px-2 py-0.5 border border-dashed border-green-200 rounded text-[9px] font-bold text-green-700 bg-green-50 hover:bg-green-100 transition uppercase tracking-wider"
+                          >
+                            Assign
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Right: Recent Transitions */}
+            <div className="lg:col-span-4">
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                <div className="flex justify-between items-center px-5 py-4 border-b border-gray-100">
+                  <h2 className="text-base font-black text-gray-900">Recent Transitions</h2>
+                  <button onClick={handleViewHistory} className="text-xs font-bold text-[#061E8A] hover:underline">View History</button>
+                </div>
+
+                <div className="px-5 py-4 space-y-4">
+                  {transitions.length === 0 ? (
+                    <p className="text-xs text-gray-400 italic text-center py-6">No recent transitions</p>
+                  ) : (
+                    transitions.map((t, i) => (
+                      <div key={i} className="flex items-start gap-3">
+                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${t.color}`}>
+                          {t.type === "admission" && <UserPlus size={14} />}
+                          {t.type === "transfer" && <ArrowRightLeft size={14} />}
+                          {t.type === "maintenance" && <Wrench size={14} />}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-bold text-gray-900">{t.title}</p>
+                          <p className="text-[10px] text-gray-500 mt-0.5">{t.desc}</p>
+                          <p className="text-[9px] text-gray-400 mt-0.5">{t.time}</p>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <div className="px-5 pb-4 flex flex-col gap-2">
+                  <button 
+                    onClick={() => navigate("/nurse/admissions")}
+                    className="w-full py-3 rounded-xl bg-[#061E8A] text-white text-xs font-bold shadow-md hover:bg-[#041B83] active:scale-95 transition flex items-center justify-center gap-2"
+                  >
+                    <UserPlus size={14} /> Add New Admission
+                  </button>
+                  <button 
+                    onClick={() => navigate("/nurse/patient-transfer")}
+                    className="w-full py-3 rounded-xl border border-gray-200 text-gray-750 text-xs font-bold hover:bg-gray-50 active:scale-95 transition flex items-center justify-center gap-2"
+                  >
+                    <ArrowRightLeft size={14} className="text-gray-500" /> Patient Transfer Desk
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ─── Bottom: Staff Assignment Overview ─── */}
+        {!loading && (
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+            <div className="px-6 py-4 border-b border-gray-100">
+              <h2 className="text-base font-black text-gray-900">Staff Assignment Overview</h2>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-gray-100 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+                    <th className="py-3 px-6">Bed No.</th>
+                    <th className="py-3 px-6">Patient Name</th>
+                    <th className="py-3 px-6">Primary Nurse</th>
+                    <th className="py-3 px-6">Attending Doctor</th>
+                    <th className="py-3 px-6">Last Rounds</th>
+                    <th className="py-3 px-6">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-50">
+                  {staffAssignments.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="text-center py-8 text-xs text-gray-400 italic">No staff assignments configured</td>
+                    </tr>
+                  ) : (
+                    staffAssignments.map((row, i) => (
+                      <tr key={i} className="hover:bg-gray-50/50">
+                        <td className="py-4 px-6 text-sm font-bold text-gray-900">{row.bed}</td>
+                        <td className="py-4 px-6 text-sm text-gray-700">{row.patient}</td>
+                        <td className="py-4 px-6">
+                          <div className="flex items-center gap-2">
+                            <div className={`w-6 h-6 rounded-full ${row.nurseColor} flex items-center justify-center text-white text-[8px] font-bold`}>{row.nurseInitials}</div>
+                            <span className="text-sm text-gray-700">{row.nurse}</span>
+                          </div>
+                        </td>
+                        <td className="py-4 px-6 text-sm text-gray-700">{row.doctor}</td>
+                        <td className="py-4 px-6 text-sm text-gray-500">{row.lastRounds}</td>
+                        <td className="py-4 px-6">
+                          <button className="text-[#061E8A] hover:text-[#041B83]"><Eye size={16} /></button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Bed Transfer Modal */}
-      {showTransferModal && selectedBed && (
-        <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
-            {/* Header */}
-            <div className="flex justify-between items-center bg-blue-900 text-white px-6 py-4">
-              <h3 className="font-bold text-lg">Bed Transfer</h3>
-              <button onClick={() => setShowTransferModal(false)} className="text-white">
+      {/* ─── Bed Transfer Modal ─── */}
+      {showTransferModal && selectedTransferBed && (
+        <div className="fixed inset-0 bg-black/50 z-[2000] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            {/* Modal Header */}
+            <div className="bg-[#061E8A] text-white px-6 py-4 flex justify-between items-center">
+              <h3 className="font-bold text-lg">Bed Transfer Request</h3>
+              <button onClick={() => setShowTransferModal(false)} className="text-white hover:text-gray-200">
                 <X size={20} />
               </button>
             </div>
 
-            {/* Form */}
-            <form onSubmit={executeTransfer} className="p-6 space-y-4">
-              {/* Patient Info Header */}
-              <div className="bg-[#F4F7FC] border border-gray-100 rounded-xl p-4 flex gap-4 text-xs font-semibold text-gray-700">
-                <div className="flex-1">
-                  <p className="text-gray-400 uppercase font-bold">Patient Name</p>
-                  <p className="font-bold text-gray-900 mt-0.5 text-sm">{selectedBed.patientName}</p>
+            <div className="p-6 space-y-5 max-h-[85vh] overflow-y-auto">
+              {/* Patient Info Bar */}
+              <div className="bg-[#F8FAFC] rounded-xl border border-gray-200 p-4 flex items-center gap-4">
+                <div className="w-12 h-12 rounded-lg bg-[#061E8A] flex items-center justify-center text-white font-bold text-sm">
+                  {selectedTransferBed.patient ? selectedTransferBed.patient.split(" ").map(n => n[0]).join("").toUpperCase().substring(0, 2) : "PT"}
                 </div>
-                <div className="flex-1">
-                  <p className="text-gray-400 uppercase font-bold">MRN / ID</p>
-                  <p className="font-bold text-gray-900 mt-0.5">{selectedBed.patientId}</p>
-                </div>
-                <div className="flex-1">
-                  <p className="text-gray-400 uppercase font-bold">Current Bed</p>
-                  <p className="font-bold text-gray-900 mt-0.5">{selectedBed.wardUnit}-{selectedBed.bedNumber}</p>
-                </div>
-              </div>
-
-              {/* Transfer Details */}
-              <h4 className="text-xs font-bold text-blue-950 uppercase tracking-widest border-b pb-2 mb-2">🔄 Transfer Details</h4>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1.5">Requested Date</label>
-                  <input
-                    type="date"
-                    value={transferForm.requestedDate}
-                    onChange={(e) => setTransferForm(p => ({ ...p, requestedDate: e.target.value }))}
-                    className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1.5">Requested Time</label>
-                  <input
-                    type="text"
-                    value={transferForm.requestedTime}
-                    onChange={(e) => setTransferForm(p => ({ ...p, requestedTime: e.target.value }))}
-                    className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1.5">Transfer Type</label>
-                  <select
-                    value={transferForm.transferType}
-                    onChange={(e) => setTransferForm(p => ({ ...p, transferType: e.target.value }))}
-                    className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none"
-                  >
-                    <option>Internal Ward Transfer</option>
-                    <option>Inter-Department Transfer</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1.5">Transfer Status</label>
-                  <div className="flex items-center gap-2 px-4 py-2.5 bg-[#F4F7FC] rounded-xl border border-gray-200 text-xs font-bold text-amber-700">
-                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-                    Pending Approval
+                <div className="grid grid-cols-4 gap-4 flex-1">
+                  <div>
+                    <p className="text-[9px] text-gray-400 font-bold uppercase">PATIENT NAME</p>
+                    <p className="text-sm font-black text-[#061E8A] truncate">{selectedTransferBed.patient}</p>
+                  </div>
+                  <div>
+                    <p className="text-[9px] text-gray-400 font-bold uppercase">MRN / ID</p>
+                    <p className="text-sm font-bold text-gray-700">{selectedTransferBed.patientId}</p>
+                  </div>
+                  <div>
+                    <p className="text-[9px] text-gray-400 font-bold uppercase">CURRENT BED</p>
+                    <p className="text-sm font-bold text-gray-700">WARD {selectedTransferBed.wardUnit}, BED {selectedTransferBed.bedNumber}</p>
+                  </div>
+                  <div>
+                    <p className="text-[9px] text-gray-400 font-bold uppercase">ADMISSION DATE</p>
+                    <p className="text-sm font-bold text-gray-700 truncate">{selectedTransferBed.admissionDate || "N/A"}</p>
                   </div>
                 </div>
               </div>
 
+              {/* Transfer Details */}
               <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase mb-1.5">Reason for Transfer</label>
-                <textarea
-                  placeholder="Specify clinical reason for bed movement..."
-                  rows={3}
-                  value={transferForm.reason}
-                  onChange={(e) => setTransferForm(p => ({ ...p, reason: e.target.value }))}
-                  className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2 outline-none resize-none"
-                />
-              </div>
-
-              {/* Destination Details */}
-              <h4 className="text-xs font-bold text-blue-950 uppercase tracking-widest border-b pb-2 mb-2">Destination Bed Details</h4>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="col-span-1">
-                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1.5">Ward *</label>
-                  <select
-                    value={transferForm.toWard}
-                    onChange={(e) => setTransferForm(p => ({ ...p, toWard: e.target.value }))}
-                    className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none"
-                    required
-                  >
-                    <option value="">Select Ward</option>
-                    {destWards.map(w => (
-                      <option key={w.id} value={w.name}>{w.name}</option>
-                    ))}
-                  </select>
+                <h4 className="text-sm font-black text-[#061E8A] flex items-center gap-2 mb-4">
+                  <ArrowRightLeft size={16} /> Transfer details
+                </h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-400 mb-1.5">Requested Date</label>
+                    <input type="text" value={transferDate} onChange={e => setTransferDate(e.target.value)} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-400 mb-1.5">Requested Time</label>
+                    <input type="text" value={transferTime} onChange={e => setTransferTime(e.target.value)} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-400 mb-1.5">Transfer Type</label>
+                    <select value={transferType} onChange={e => setTransferType(e.target.value)} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none appearance-none">
+                      <option>Internal Ward Transfer</option>
+                      <option>External Transfer</option>
+                      <option>ICU Transfer</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-400 mb-1.5">Transfer Request Status</label>
+                    <div className="w-full rounded-xl bg-[#F8FAFC] border border-gray-200 px-4 py-2.5 text-sm flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-green-500" />
+                      <span className="font-semibold text-gray-700">Pre-Approved (Attending)</span>
+                    </div>
+                  </div>
                 </div>
-                <div className="col-span-1">
-                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1.5">Room/Bed *</label>
-                  <select
-                    value={transferForm.toBed}
-                    disabled={!transferForm.toWard}
-                    onChange={(e) => setTransferForm(p => ({ ...p, toBed: e.target.value }))}
-                    className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none disabled:opacity-50"
-                    required
-                  >
-                    <option value="">Select Bed</option>
-                    {destBeds.map(b => (
-                      <option key={b.id} value={String(b.bedNumber)}>Bed {b.bedNumber}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="col-span-1">
-                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1.5">Hospital</label>
-                  <input
-                    type="text"
-                    disabled
-                    value="Main Medical Center - City"
-                    className="w-full rounded-xl border border-gray-200 bg-gray-50 text-gray-500 px-4 py-2.5 text-xs outline-none"
+                <div className="mt-4">
+                  <label className="block text-xs font-semibold text-gray-400 mb-1.5">Reason for Transfer</label>
+                  <textarea
+                    placeholder="Specify clinical reason for bed movement..."
+                    value={transferReason}
+                    onChange={e => setTransferReason(e.target.value)}
+                    rows={3}
+                    className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none resize-none"
                   />
                 </div>
               </div>
 
+              {/* Destination Bed Details */}
+              <div>
+                <h4 className="text-sm font-black text-[#061E8A] flex items-center gap-2 mb-4">
+                  🏥 Destination Bed Details
+                </h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-400 mb-1.5">Destination Ward</label>
+                    <select 
+                      value={toWard} 
+                      onChange={e => { setToWard(e.target.value); setToBed(""); }} 
+                      className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none cursor-pointer"
+                    >
+                      <option value="">-- Choose Ward --</option>
+                      {wardsList.map(w => (
+                        <option key={w} value={w}>{w}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-400 mb-1.5">Destination Bed</label>
+                    <select 
+                      value={toBed} 
+                      onChange={e => setToBed(e.target.value)} 
+                      className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none cursor-pointer"
+                      disabled={!toWard}
+                    >
+                      <option value="">-- Choose Vacant Bed --</option>
+                      {bedsInSelectedWard.map(b => (
+                        <option key={b.id} value={b.bedNumber}>Bed {b.bedNumber}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Info Note */}
+              <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 flex items-start gap-2.5">
+                <Info size={16} className="text-blue-500 flex-shrink-0 mt-0.5" />
+                <p className="text-xs text-blue-700 leading-relaxed font-sans">
+                  Note: Patient monitoring vitals must be synced and equipment recalibrated upon successful physical transfer. Ensure all nursing handover notes are completed in the Ward Management module.
+                </p>
+              </div>
+
               {/* Action Buttons */}
-              <div className="flex gap-4 pt-4 border-t border-gray-100 justify-end">
-                <button 
-                  type="button" 
+              <div className="flex justify-end gap-3 pt-2 border-t border-gray-100">
+                <button
                   onClick={() => setShowTransferModal(false)}
-                  className="px-6 py-2.5 rounded-xl border border-gray-300 text-gray-600 font-semibold hover:bg-gray-50 transition"
+                  className="px-6 py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-bold hover:bg-gray-50 transition uppercase tracking-wider"
                 >
                   CANCEL
                 </button>
                 <button 
-                  type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-blue-900 text-white font-bold shadow-md hover:bg-blue-800 active:scale-95 transition"
+                  onClick={handleSaveTransfer}
+                  className="px-6 py-2.5 rounded-xl bg-[#061E8A] text-white text-sm font-bold shadow-md hover:bg-[#041B83] active:scale-95 transition uppercase tracking-wider"
                 >
                   SAVE TRANSFER REQUEST
                 </button>
               </div>
-            </form>
+            </div>
           </div>
         </div>
       )}

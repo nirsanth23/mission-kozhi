@@ -1,451 +1,481 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { Search, Plus, Calendar, FileText, ChevronDown, Check, X, ShieldAlert, FileClock } from "lucide-react";
-import NurseLayout from "../component/layout/NurseLayout";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import {
+  User, FileText, ClipboardList, Paperclip, CheckCircle2, Circle, 
+  ChevronRight, Settings, Clock
+} from "lucide-react";
 import axios from "axios";
+import NurseLayout from "../component/layout/NurseLayout";
 
 export default function PatientDischargeManagement() {
-  const [patientSearch, setPatientSearch] = useState("");
-  const [patient, setPatient] = useState(null);
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const patientIdParam = searchParams.get("patientId") || "";
 
-  const [form, setForm] = useState({
-    dischargeDate: new Date().toISOString().split("T")[0],
-    dischargeType: "Routine / Recovered",
-    attendingPhysician: "Dr. Sarah Thompson",
-    clinicalSummary: "",
-    homeCareInstructions: ""
-  });
+  const [inpatients, setInpatients] = useState([]);
+  const [selectedPatientId, setSelectedPatientId] = useState(patientIdParam);
+  const [loading, setLoading] = useState(true);
 
+  // Discharge checklist state
   const [checklist, setChecklist] = useState({
+    patientId: "",
     markedForDischarge: false,
-    markedForDischargeBy: "",
+    markedForDischargeBy: null,
     markedForDischargeAt: null,
     pharmacyClearance: false,
-    pharmacyClearanceBy: "",
+    pharmacyClearanceBy: null,
     pharmacyClearanceAt: null,
     billingClearance: false,
-    billingClearanceBy: "",
+    billingClearanceBy: null,
     billingClearanceAt: null,
     physicalDischarge: false,
-    physicalDischargeBy: "",
-    physicalDischargeAt: null
+    physicalDischargeBy: null,
+    physicalDischargeAt: null,
+    clinicalSummary: "",
+    homeCareInstructions: "",
+    dischargeType: "Routine / Recovered",
+    dischargeDate: ""
   });
 
   const getApiConfig = () => {
     const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
     const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
     const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    return { API_BASE_URL, headers };
+    return { API_BASE_URL, headers, session };
   };
 
-  const handlePatientSearch = async () => {
-    if (!patientSearch.trim()) return;
+  const fetchInpatients = async () => {
     try {
       const { API_BASE_URL, headers } = getApiConfig();
-      const response = await axios.get(`${API_BASE_URL}/api/nurse/inpatient/${patientSearch.toUpperCase()}`, { headers });
-      setPatient({
-        id: response.data.patientId,
-        name: response.data.patientName,
-        ward: response.data.room, // Ward / Unit
-        room: response.data.bed    // Bed / Room
-      });
-      setForm(prev => ({
-        ...prev,
-        attendingPhysician: response.data.doctorName || "Dr. Sarah Thompson"
-      }));
-
-      // Fetch discharge checklist
-      try {
-        const checkRes = await axios.get(`${API_BASE_URL}/api/nurse/discharge-checklist/${response.data.patientId}`, { headers });
-        if (checkRes.data && checkRes.data.id) {
-          setChecklist(checkRes.data);
-          setForm({
-            dischargeDate: checkRes.data.dischargeDate || new Date().toISOString().split("T")[0],
-            dischargeType: checkRes.data.dischargeType || "Routine / Recovered",
-            attendingPhysician: response.data.doctorName || "Dr. Sarah Thompson",
-            clinicalSummary: checkRes.data.clinicalSummary || "",
-            homeCareInstructions: checkRes.data.homeCareInstructions || ""
-          });
-        } else {
-          // Reset checklist for new patient search
-          setChecklist({
-            markedForDischarge: false,
-            markedForDischargeBy: "",
-            markedForDischargeAt: null,
-            pharmacyClearance: false,
-            pharmacyClearanceBy: "",
-            pharmacyClearanceAt: null,
-            billingClearance: false,
-            billingClearanceBy: "",
-            billingClearanceAt: null,
-            physicalDischarge: false,
-            physicalDischargeBy: "",
-            physicalDischargeAt: null
-          });
-        }
-      } catch (err) {
-        console.error("Failed to load checklist from server:", err);
-      }
+      // Fetch all admitted patients from receptionist inpatient endpoint to get doctorName/dates
+      const res = await axios.get(`${API_BASE_URL}/api/inpatient`, { headers });
+      // Filter out discharged ones
+      const activeInpatients = res.data.filter(p => p.status !== "DISCHARGED");
+      setInpatients(activeInpatients);
     } catch (error) {
-      console.error("Failed to find inpatient details:", error);
-      alert("Active inpatient not found. Please verify the Patient ID.");
+      console.error("Failed to fetch inpatients:", error);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const toggleChecklist = (field) => {
-    setChecklist(prev => {
-      const newStatus = !prev[field];
-      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-      const author = session?.username || "Lead Nurse";
-      const timestampField = field + "At";
-      const authorField = field + "By";
-      return {
-        ...prev,
-        [field]: newStatus,
-        [timestampField]: newStatus ? new Date().toISOString() : null,
-        [authorField]: newStatus ? author : null
-      };
-    });
+  const fetchChecklist = async (patientId) => {
+    if (!patientId) return;
+    try {
+      const { API_BASE_URL, headers } = getApiConfig();
+      const res = await axios.get(`${API_BASE_URL}/api/nurse/discharge-checklist/${patientId}`, { headers });
+      if (res.data) {
+        setChecklist({
+          patientId: res.data.patientId || patientId,
+          markedForDischarge: res.data.markedForDischarge || false,
+          markedForDischargeBy: res.data.markedForDischargeBy || null,
+          markedForDischargeAt: res.data.markedForDischargeAt || null,
+          pharmacyClearance: res.data.pharmacyClearance || false,
+          pharmacyClearanceBy: res.data.pharmacyClearanceBy || null,
+          pharmacyClearanceAt: res.data.pharmacyClearanceAt || null,
+          billingClearance: res.data.billingClearance || false,
+          billingClearanceBy: res.data.billingClearanceBy || null,
+          billingClearanceAt: res.data.billingClearanceAt || null,
+          physicalDischarge: res.data.physicalDischarge || false,
+          physicalDischargeBy: res.data.physicalDischargeBy || null,
+          physicalDischargeAt: res.data.physicalDischargeAt || null,
+          clinicalSummary: res.data.clinicalSummary || "",
+          homeCareInstructions: res.data.homeCareInstructions || "",
+          dischargeType: res.data.dischargeType || "Routine / Recovered",
+          dischargeDate: res.data.dischargeDate || ""
+        });
+      }
+    } catch (e) {
+      console.error("Error fetching checklist:", e);
+    }
   };
 
-  const handleSaveDischarge = async (isFinal = false) => {
-    if (!patient) return alert("Please specify an active patient first.");
-    
-    // Build payload
-    const payload = {
+  useEffect(() => {
+    fetchInpatients();
+  }, []);
+
+  useEffect(() => {
+    if (selectedPatientId) {
+      fetchChecklist(selectedPatientId);
+    }
+  }, [selectedPatientId]);
+
+  const selectedPatient = useMemo(() => {
+    return inpatients.find(p => p.patientId === selectedPatientId);
+  }, [inpatients, selectedPatientId]);
+
+  const handlePatientChange = (e) => {
+    const pId = e.target.value;
+    setSelectedPatientId(pId);
+    if (!pId) {
+      setChecklist({
+        patientId: "",
+        markedForDischarge: false,
+        markedForDischargeBy: null,
+        markedForDischargeAt: null,
+        pharmacyClearance: false,
+        pharmacyClearanceBy: null,
+        pharmacyClearanceAt: null,
+        billingClearance: false,
+        billingClearanceBy: null,
+        billingClearanceAt: null,
+        physicalDischarge: false,
+        physicalDischargeBy: null,
+        physicalDischargeAt: null,
+        clinicalSummary: "",
+        homeCareInstructions: "",
+        dischargeType: "Routine / Recovered",
+        dischargeDate: ""
+      });
+    }
+  };
+
+  const handleToggleChecklist = (field) => {
+    const currentVal = !!checklist[field];
+    const newVal = !currentVal;
+    const { session } = getApiConfig();
+    const username = session.username || "Nurse";
+    const now = new Date().toISOString().substring(0, 19);
+
+    setChecklist(prev => ({
+      ...prev,
+      [field]: newVal,
+      [`${field}By`]: newVal ? username : null,
+      [`${field}At`]: newVal ? now : null
+    }));
+  };
+
+  const formatTimestamp = (isoString) => {
+    if (!isoString) return "--:--";
+    try {
+      const d = new Date(isoString);
+      return d.toLocaleDateString() + " " + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+      return isoString;
+    }
+  };
+
+  const handleSave = async (isFinal = false) => {
+    if (!selectedPatientId) {
+      alert("Please select a patient first.");
+      return;
+    }
+
+    const { API_BASE_URL, headers, session } = getApiConfig();
+    const username = session.username || "Nurse";
+    const now = new Date().toISOString().substring(0, 19);
+
+    let toSend = { 
       ...checklist,
-      patientId: patient.id,
-      clinicalSummary: form.clinicalSummary,
-      homeCareInstructions: form.homeCareInstructions,
-      dischargeType: form.dischargeType,
-      dischargeDate: form.dischargeDate
+      patientId: selectedPatientId
     };
 
     if (isFinal) {
-      if (!payload.markedForDischarge || !payload.pharmacyClearance || !payload.billingClearance) {
-        alert("Cannot finalize discharge. Please ensure Doctor Clearance, Pharmacy Clearance, and Billing Clearance are all checked.");
-        return;
-      }
-      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-      const author = session?.username || "Lead Nurse";
-      payload.physicalDischarge = true;
-      payload.physicalDischargeBy = author;
-      payload.physicalDischargeAt = new Date().toISOString();
+      toSend.physicalDischarge = true;
+      toSend.physicalDischargeBy = username;
+      toSend.physicalDischargeAt = now;
     }
 
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      await axios.post(`${API_BASE_URL}/api/nurse/discharge-checklist`, payload, { headers });
-      
+      await axios.post(`${API_BASE_URL}/api/nurse/discharge-checklist`, toSend, { headers });
+      alert(isFinal ? "✅ Discharge finalized successfully!" : "✅ Draft saved successfully!");
       if (isFinal) {
-        alert("Discharge finalized successfully! The bed has been marked as Available.");
-        setPatient(null);
-        setPatientSearch("");
-        setChecklist({
-          markedForDischarge: false,
-          markedForDischargeBy: "",
-          markedForDischargeAt: null,
-          pharmacyClearance: false,
-          pharmacyClearanceBy: "",
-          pharmacyClearanceAt: null,
-          billingClearance: false,
-          billingClearanceBy: "",
-          billingClearanceAt: null,
-          physicalDischarge: false,
-          physicalDischargeBy: "",
-          physicalDischargeAt: null
-        });
+        navigate("/nurse/beds");
       } else {
-        alert("Draft checklist saved successfully.");
+        fetchChecklist(selectedPatientId);
       }
-    } catch (error) {
-      console.error("Error saving discharge checklist:", error);
-      alert("Failed to save discharge checklist details.");
+    } catch (e) {
+      console.error("Error saving discharge checklist:", e);
+      alert("Failed to save discharge checklist.");
     }
   };
 
-  const checklistItems = useMemo(() => {
+  // Workflow items built dynamically from state
+  const workflowItems = useMemo(() => {
     return [
       { 
-        field: "markedForDischarge", 
-        item: "Marked for Discharge (Doctor Clearance)", 
-        timestamp: checklist.markedForDischargeAt ? new Date(checklist.markedForDischargeAt).toLocaleString() : "--:--", 
-        author: checklist.markedForDischargeBy || "PENDING", 
-        checked: !!checklist.markedForDischarge 
+        status: checklist.markedForDischarge, 
+        item: "Marked for Discharge", 
+        timestamp: formatTimestamp(checklist.markedForDischargeAt), 
+        authorizedBy: checklist.markedForDischargeBy || "Click to Authorize",
+        field: "markedForDischarge"
       },
       { 
-        field: "pharmacyClearance", 
+        status: checklist.pharmacyClearance, 
         item: "Pharmacy/Service Orders Clearance", 
-        timestamp: checklist.pharmacyClearanceAt ? new Date(checklist.pharmacyClearanceAt).toLocaleString() : "--:--", 
-        author: checklist.pharmacyClearanceBy || "PENDING", 
-        checked: !!checklist.pharmacyClearance 
+        timestamp: formatTimestamp(checklist.pharmacyClearanceAt), 
+        authorizedBy: checklist.pharmacyClearanceBy || "Click to Authorize",
+        field: "pharmacyClearance"
       },
       { 
-        field: "billingClearance", 
-        item: "Billing Clearance (Account Settlement)", 
-        timestamp: checklist.billingClearanceAt ? new Date(checklist.billingClearanceAt).toLocaleString() : "--:--", 
-        author: checklist.billingClearanceBy || "PENDING", 
-        checked: !!checklist.billingClearance 
+        status: checklist.billingClearance, 
+        item: "Billing Clearance", 
+        timestamp: formatTimestamp(checklist.billingClearanceAt), 
+        authorizedBy: checklist.billingClearanceBy || "Click to Authorize",
+        field: "billingClearance"
       },
       { 
-        field: "physicalDischarge", 
-        item: "Physical Discharge (Nurse Checklist complete)", 
-        timestamp: checklist.physicalDischargeAt ? new Date(checklist.physicalDischargeAt).toLocaleString() : "--:--", 
-        author: checklist.physicalDischargeBy || "PENDING", 
-        checked: !!checklist.physicalDischarge 
+        status: checklist.physicalDischarge, 
+        item: "Physical Discharge", 
+        timestamp: formatTimestamp(checklist.physicalDischargeAt), 
+        authorizedBy: checklist.physicalDischargeBy || "Click to Authorize",
+        field: "physicalDischarge"
       }
     ];
   }, [checklist]);
 
-  const completionPercentage = useMemo(() => {
-    let count = 0;
-    if (checklist.markedForDischarge) count += 25;
-    if (checklist.pharmacyClearance) count += 25;
-    if (checklist.billingClearance) count += 25;
-    if (checklist.physicalDischarge) count += 25;
-    return count;
+  const completionPct = useMemo(() => {
+    const doneCount = [
+      checklist.markedForDischarge,
+      checklist.pharmacyClearance,
+      checklist.billingClearance,
+      checklist.physicalDischarge
+    ].filter(Boolean).length;
+    return Math.round((doneCount / 4) * 100);
+  }, [checklist]);
+
+  const readinessItems = useMemo(() => {
+    return [
+      { label: "Clinical orders finalized", done: checklist.markedForDischarge },
+      { label: "Pharmacy clearance received", done: checklist.pharmacyClearance },
+      { label: "Billing clearance received", done: checklist.billingClearance },
+      { label: "Physical discharge completed", done: checklist.physicalDischarge }
+    ];
   }, [checklist]);
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 px-6 py-4">
-        {/* Breadcrumb */}
-        <div className="text-xs font-semibold text-blue-600 uppercase tracking-widest">
-          patient discharge
-        </div>
-
-        {/* Title Block */}
-        <div className="flex justify-between items-center">
+      <div className="flex flex-col gap-6 px-2 py-4">
+        {/* ─── Header ─── */}
+        <div className="flex justify-between items-start">
           <div>
-            <h1 className="text-3xl font-black text-gray-900">Patient Discharge Management</h1>
-            <p className="text-sm text-gray-500 mt-1">Manage clinical and administrative workflows for patient checkout.</p>
+            <h1 className="text-2xl font-black text-[#061E8A]">Patient Discharge Management</h1>
+            <p className="text-sm text-gray-400 mt-1">Manage clinical and administrative workflows for patient checkout.</p>
           </div>
-          <div className="flex gap-4">
+          <div className="flex gap-3">
             <button 
-              onClick={() => handleSaveDischarge(false)}
-              className="border border-gray-300 rounded-xl px-5 py-2.5 bg-white text-gray-700 text-sm font-semibold hover:bg-gray-50 transition"
+              onClick={() => handleSave(false)}
+              className="px-5 py-2.5 rounded-xl border-2 border-[#061E8A] text-[#061E8A] text-sm font-bold hover:bg-blue-50 transition"
             >
               Save Draft
             </button>
             <button 
-              onClick={() => handleSaveDischarge(true)}
-              className="rounded-xl bg-blue-900 px-6 py-2.5 text-white text-sm font-bold shadow-md hover:bg-blue-800 active:scale-95 transition"
+              onClick={() => handleSave(true)}
+              className="px-5 py-2.5 rounded-xl bg-[#061E8A] text-white text-sm font-bold shadow-md hover:bg-[#041B83] active:scale-95 transition"
             >
               Finalize Discharge
             </button>
           </div>
         </div>
 
-        {/* Search patient */}
-        <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex gap-4 max-w-xl">
-          <input 
-            placeholder="Type patient ID (e.g. HMS-PAT-001 or P001)..."
-            value={patientSearch}
-            onChange={(e) => setPatientSearch(e.target.value)}
-            className="flex-1 rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none"
-          />
-          <button 
-            onClick={handlePatientSearch}
-            className="bg-blue-900 text-white px-5 rounded-xl text-xs font-bold shadow-sm hover:bg-blue-800"
-          >
-            Search Inpatient
-          </button>
-        </div>
-
-        {/* Main Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left Panel */}
-          <div className="lg:col-span-8 space-y-6">
-            {/* Details Card */}
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <h3 className="font-bold text-gray-800 text-sm border-b pb-2 mb-4">Patient Location</h3>
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-[11px] font-bold text-gray-400 uppercase mb-1">Ward Name</label>
-                    <p className="font-bold text-gray-900">{patient ? patient.ward : "—"}</p>
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-gray-400 uppercase mb-1">Room / Bed No.</label>
-                    <p className="font-bold text-gray-900">{patient ? `Room ${patient.room}` : "—"}</p>
-                  </div>
-                </div>
-              </div>
-              <div>
-                <h3 className="font-bold text-gray-800 text-sm border-b pb-2 mb-4">Active Patient</h3>
-                {patient ? (
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-blue-50 text-blue-800 flex items-center justify-center font-bold text-sm">
-                      {patient.name.split(" ").map(n => n[0]).join("")}
+        {/* ─── Main Content (8:4) ─── */}
+        {loading ? (
+          <div className="flex justify-center items-center py-12">
+            <p className="text-[#061E8A] font-semibold animate-pulse">Loading patient and checklist details...</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* ─── Left Column ─── */}
+            <div className="lg:col-span-8 space-y-6">
+              {/* Patient Location + Active Patient */}
+              <div className="grid grid-cols-2 gap-6">
+                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+                  <h3 className="text-xs font-black text-[#061E8A] uppercase tracking-wider mb-4">Patient Location</h3>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-400 mb-1.5">Ward Name</label>
+                      <div className="w-full rounded-xl bg-[#F8FAFC] border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-700">
+                        {selectedPatient ? selectedPatient.ward : "N/A"}
+                      </div>
                     </div>
                     <div>
-                      <p className="font-bold text-gray-900">{patient.name}</p>
-                      <p className="text-xs text-gray-400 mt-0.5">ID: {patient.id}</p>
+                      <label className="block text-xs font-semibold text-gray-400 mb-1.5">Room / Bed No.</label>
+                      <div className="w-full rounded-xl bg-[#F8FAFC] border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-700">
+                        {selectedPatient ? selectedPatient.room : "N/A"}
+                      </div>
                     </div>
                   </div>
-                ) : (
-                  <p className="text-sm text-gray-400 italic">No active patient loaded</p>
-                )}
-              </div>
-            </div>
-
-            {/* Discharge Form details */}
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm space-y-5">
-              <h2 className="text-base font-bold text-gray-800 border-b pb-3 mb-2 flex items-center gap-2">
-                📋 Discharge Details
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Discharge Date & Time</label>
-                  <input
-                    type="date"
-                    value={form.dischargeDate}
-                    onChange={(e) => setForm(p => ({ ...p, dischargeDate: e.target.value }))}
-                    className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-3 text-sm font-semibold text-gray-700 outline-none"
-                  />
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Discharge Type</label>
-                  <select
-                    value={form.dischargeType}
-                    onChange={(e) => setForm(p => ({ ...p, dischargeType: e.target.value }))}
-                    className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-3 text-sm font-semibold text-gray-700 outline-none"
-                  >
-                    <option>Routine / Recovered</option>
-                    <option>Discharge Against Medical Advice (DAMA)</option>
-                    <option>Referral to Other Facility</option>
-                    <option>Expired</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Attending Physician</label>
-                  <input
-                    type="text"
-                    disabled
-                    value={form.attendingPhysician}
-                    className="w-full rounded-xl border border-gray-200 bg-gray-50 text-gray-500 px-4 py-3 text-sm font-semibold outline-none"
-                  />
+                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+                  <h3 className="text-xs font-black text-[#061E8A] uppercase tracking-wider mb-4">Active Patient</h3>
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center">
+                        <User size={18} className="text-[#061E8A]" />
+                      </div>
+                      <div className="flex-1">
+                        <select
+                          value={selectedPatientId}
+                          onChange={handlePatientChange}
+                          className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-700 outline-none"
+                        >
+                          <option value="">-- Select Admitted Patient --</option>
+                          {inpatients.map(p => (
+                            <option key={p.patientId} value={p.patientId}>
+                              {p.patientName} ({p.patientId})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    {selectedPatient && (
+                      <div className="text-xs text-gray-500 font-medium">
+                        Diagnosis: <span className="font-bold text-gray-700">{selectedPatient.diagnosis}</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* Discharge Workflow Tracking */}
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm space-y-4">
-              <h2 className="text-base font-bold text-gray-800 border-b pb-2 mb-1">
-                ⚙️ Discharge Workflow Tracking
-              </h2>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm border-collapse">
-                  <thead>
-                    <tr className="text-xs font-bold text-gray-400 uppercase border-b border-gray-100">
-                      <th className="py-2.5 px-3 text-center w-16">Status</th>
-                      <th className="py-2.5 px-3">Checklist Item</th>
-                      <th className="py-2.5 px-3">Timestamp</th>
-                      <th className="py-2.5 px-3">Authorized By</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-50 font-semibold text-gray-700">
-                    {checklistItems.map((item, idx) => (
-                      <tr key={idx} className="hover:bg-gray-50/20 transition-colors">
-                        <td className="py-4 px-3 text-center">
-                          <div 
-                            onClick={() => toggleChecklist(item.field)}
-                            className={`mx-auto w-5 h-5 rounded-md border flex items-center justify-center cursor-pointer transition ${
-                              item.checked ? 'bg-blue-900 border-blue-900 text-white' : 'border-gray-300 hover:border-blue-900'
-                            }`}
-                          >
-                            {item.checked && <Check size={14} strokeWidth={3} />}
-                          </div>
-                        </td>
-                        <td className="py-4 px-3 text-gray-900">{item.item}</td>
-                        <td className="py-4 px-3 text-xs text-gray-500">{item.timestamp}</td>
-                        <td className="py-4 px-3">
-                          <span className={`px-2.5 py-0.5 rounded-md text-[10px] uppercase font-black tracking-wider ${
-                            item.author === 'PENDING' ? 'bg-red-50 text-red-600' : 'bg-gray-100 text-gray-600'
-                          }`}>
-                            {item.author}
-                          </span>
-                        </td>
+              {/* Discharge Details */}
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                <div className="bg-[#061E8A] text-white px-6 py-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wider">DISCHARGE DETAILS</h3>
+                </div>
+                <div className="p-6 grid grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-400 mb-1.5">Discharge Date & Time</label>
+                    <input
+                      type="text"
+                      placeholder="YYYY-MM-DD, HH:mm"
+                      value={checklist.dischargeDate}
+                      onChange={e => setChecklist(prev => ({ ...prev, dischargeDate: e.target.value }))}
+                      className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-400 mb-1.5">Discharge Type</label>
+                    <select
+                      value={checklist.dischargeType}
+                      onChange={e => setChecklist(prev => ({ ...prev, dischargeType: e.target.value }))}
+                      className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none appearance-none"
+                    >
+                      <option>Routine / Recovered</option>
+                      <option>Against Medical Advice</option>
+                      <option>Transfer to Another Facility</option>
+                      <option>Deceased</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-400 mb-1.5">Attending Physician</label>
+                    <div className="w-full rounded-xl bg-[#F8FAFC] border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-700 flex items-center gap-2">
+                      <User size={14} className="text-gray-400" /> {selectedPatient ? selectedPatient.doctorName : "N/A"}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Discharge Workflow Tracking */}
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                <div className="bg-[#061E8A] text-white px-6 py-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wider">DISCHARGE WORKFLOW TRACKING</h3>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="border-b border-gray-100 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+                        <th className="py-3 px-6 w-16">Status</th>
+                        <th className="py-3 px-6">Checklist Item</th>
+                        <th className="py-3 px-6">Timestamp</th>
+                        <th className="py-3 px-6">Authorized By</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Panel */}
-          <div className="lg:col-span-4 space-y-6">
-            {/* Remarks Form */}
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm space-y-5">
-              <h3 className="font-bold text-gray-800 text-sm border-b pb-2 mb-1">
-                ✍️ Discharge Remarks
-              </h3>
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Clinical Summary</label>
-                  <textarea
-                    rows={3}
-                    placeholder="Enter clinical summary..."
-                    value={form.clinicalSummary}
-                    onChange={(e) => setForm(p => ({ ...p, clinicalSummary: e.target.value }))}
-                    className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none resize-none font-semibold"
-                  />
+                    </thead>
+                    <tbody className="divide-y divide-gray-50">
+                      {workflowItems.map((item, i) => (
+                        <tr 
+                          key={i} 
+                          onClick={() => handleToggleChecklist(item.field)}
+                          className="hover:bg-gray-50 cursor-pointer transition"
+                        >
+                          <td className="py-4 px-6">
+                            {item.status ? (
+                              <CheckCircle2 size={18} className="text-[#061E8A]" />
+                            ) : (
+                              <Circle size={18} className="text-gray-300" />
+                            )}
+                          </td>
+                          <td className="py-4 px-6">
+                            <span className={`text-sm font-semibold ${item.status ? 'text-[#061E8A]' : 'text-gray-500'}`}>
+                              {item.item}
+                            </span>
+                          </td>
+                          <td className="py-4 px-6 text-sm text-gray-500">{item.timestamp}</td>
+                          <td className="py-4 px-6">
+                            {!item.status ? (
+                              <span className="bg-gray-100 text-gray-500 text-[9px] font-bold px-2.5 py-0.5 rounded-full uppercase">
+                                PENDING
+                              </span>
+                            ) : (
+                              <span className="text-sm font-semibold text-gray-700">{item.authorizedBy}</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Home Care Instructions</label>
-                  <textarea
-                    rows={3}
-                    placeholder="Enter instructions for patient..."
-                    value={form.homeCareInstructions}
-                    onChange={(e) => setForm(p => ({ ...p, homeCareInstructions: e.target.value }))}
-                    className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none resize-none font-semibold"
-                  />
-                </div>
-                <button 
-                  type="button"
-                  className="w-full py-2.5 border border-dashed border-gray-300 hover:border-blue-900 rounded-xl text-xs font-bold text-gray-500 hover:text-blue-900 flex items-center justify-center gap-2 transition"
-                >
-                  <FileClock size={16} />
-                  Attach Patient Summary PDF
-                </button>
               </div>
             </div>
 
-            {/* Discharge Readiness Card */}
-            <div className="bg-blue-950 text-white rounded-2xl p-6 shadow-sm space-y-4">
-              <h3 className="font-bold text-sm border-b border-white/10 pb-2 mb-1">
-                Discharge Readiness
-              </h3>
-              <div>
-                <div className="flex justify-between items-center text-xs">
-                  <span className="text-white/60 font-semibold">Completion Status</span>
-                  <span className="font-bold">{completionPercentage}%</span>
-                </div>
-                <div className="w-full h-1.5 bg-white/15 rounded-full overflow-hidden mt-2">
-                  <div className="bg-blue-400 h-full transition-all duration-300" style={{ width: `${completionPercentage}%` }}></div>
+            {/* ─── Right Column ─── */}
+            <div className="lg:col-span-4 space-y-6">
+              {/* Vertical icons bar + Discharge Remarks */}
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+                <h3 className="text-base font-black text-[#061E8A] mb-1">Discharge Remarks</h3>
+                <p className="text-[10px] text-gray-400 mb-4">Add final clinical observations and discharge instructions.</p>
+
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-500 mb-1.5">Clinical Summary</label>
+                    <textarea
+                      placeholder="Enter clinical summary..."
+                      value={checklist.clinicalSummary}
+                      onChange={e => setChecklist(prev => ({ ...prev, clinicalSummary: e.target.value }))}
+                      rows={3}
+                      className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none resize-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-500 mb-1.5">Home Care Instructions</label>
+                    <textarea
+                      placeholder="Enter instructions for patient..."
+                      value={checklist.homeCareInstructions}
+                      onChange={e => setChecklist(prev => ({ ...prev, homeCareInstructions: e.target.value }))}
+                      rows={3}
+                      className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none resize-none"
+                    />
+                  </div>
+                  <button className="text-xs font-bold text-[#061E8A] flex items-center gap-1.5 hover:underline">
+                    <Paperclip size={14} /> Attach Patient Summary PDF
+                  </button>
                 </div>
               </div>
-              <div className="space-y-2 mt-4 text-xs font-semibold text-white/80">
-                <div className="flex items-center gap-2">
-                  <span className={checklist.markedForDischarge ? "text-green-400" : "text-white/40"}>✓</span>
-                  <span className={checklist.markedForDischarge ? "" : "line-through text-white/40"}>Doctor clearance (Marked)</span>
+
+              {/* Discharge Readiness Card */}
+              <div className="bg-[#061E8A] text-white rounded-2xl p-6 shadow-sm">
+                <h3 className="text-base font-black">Discharge Readiness</h3>
+                <div className="flex justify-between items-center mt-3 mb-2">
+                  <span className="text-xs text-white/70">Completion Status</span>
+                  <span className="text-sm font-bold">{completionPct}%</span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className={checklist.pharmacyClearance ? "text-green-400" : "text-white/40"}>✓</span>
-                  <span className={checklist.pharmacyClearance ? "" : "line-through text-white/40"}>Pharmacy clearance received</span>
+                <div className="w-full h-2 bg-white/20 rounded-full overflow-hidden">
+                  <div className="bg-blue-400 h-full rounded-full transition-all" style={{ width: `${completionPct}%` }} />
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className={checklist.billingClearance ? "text-green-400" : "text-white/40"}>✓</span>
-                  <span className={checklist.billingClearance ? "" : "line-through text-white/40"}>Billing clearance received</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className={checklist.physicalDischarge ? "text-green-400" : "text-white/40"}>✓</span>
-                  <span className={checklist.physicalDischarge ? "" : "line-through text-white/40"}>Physical discharge completed</span>
+                <div className="mt-4 space-y-2.5">
+                  {readinessItems.map((item, i) => (
+                    <div key={i} className="flex items-center gap-2">
+                      {item.done 
+                        ? <CheckCircle2 size={16} className="text-green-400" />
+                        : <Circle size={16} className="text-white/40" />
+                      }
+                      <span className={`text-xs font-semibold ${item.done ? 'text-white' : 'text-white/60'}`}>{item.label}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
     </NurseLayout>
   );
