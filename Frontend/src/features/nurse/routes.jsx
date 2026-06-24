@@ -1,5 +1,6 @@
 import { Route, Outlet } from "react-router-dom";
 import { NurseProfileProvider } from "./context/NurseProfileContext";
+import { ModalProvider } from "../../components/ModalProvider";
 import NurseDashboard from "./pages/NurseDashboard";
 import NurseBedWard from "./pages/NurseBedWard";
 import NurseSettings from "./pages/NurseSettings";
@@ -26,9 +27,11 @@ export default function NurseRoutes() {
   return (
     <Route path="/nurse" element={
       <NurseProfileProvider>
-        <div style={{ display: 'contents' }}>
-          <Outlet />
-        </div>
+        <ModalProvider>
+          <div style={{ display: 'contents' }}>
+            <Outlet />
+          </div>
+        </ModalProvider>
       </NurseProfileProvider>
     }>
       <Route index element={<NurseDashboard />} />
