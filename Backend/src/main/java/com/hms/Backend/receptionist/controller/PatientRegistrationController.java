@@ -57,6 +57,16 @@ public class PatientRegistrationController {
         return ResponseEntity.ok(patientRegistrationService.getAllPatients());
     }
 
+    // API to check if a patient exists by NIC
+    @GetMapping("/nic/{nic}")
+    public ResponseEntity<?> getPatientByNic(@PathVariable String nic) {
+        PatientRegistration patient = patientRegistrationService.getPatientByNic(nic);
+        if (patient != null) {
+            return ResponseEntity.ok(patient);
+        }
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Patient not found");
+    }
+
     @PutMapping("/{nic}")
     public ResponseEntity<?> updatePatient(@PathVariable String nic, @Valid @RequestBody PatientRegistration patient) {
         try {

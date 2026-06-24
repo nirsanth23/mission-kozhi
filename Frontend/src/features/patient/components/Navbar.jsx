@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Bell, Search, MessageSquare, User } from "lucide-react";
 import logoImage from "../../../assets/healing_nest_logo.png";
 
-export default function PatientNavbar({ patientName = "Anjali Perera", profilePic }) {
+export default function PatientNavbar({ patientName = "Anjali Perera", profilePic, searchQuery = "", onSearch }) {
   const navigate = useNavigate();
 
   return (
@@ -29,6 +29,8 @@ export default function PatientNavbar({ patientName = "Anjali Perera", profilePi
             <input
               type="text"
               placeholder="Search records..."
+              value={searchQuery}
+              onChange={(e) => onSearch && onSearch(e.target.value)}
               className="w-full bg-[#F3F7FA] border-none rounded-full py-2.5 pl-12 pr-4 text-sm focus:ring-2 focus:ring-[#0F2E6B]/10 transition-all outline-none text-gray-700 font-medium"
             />
           </div>

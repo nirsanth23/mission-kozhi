@@ -28,6 +28,7 @@ public class PrescriptionItem {
     private String morningDose;
     private String afternoonDose;
     private String nightDose;
+    private String duration;
 
 
 

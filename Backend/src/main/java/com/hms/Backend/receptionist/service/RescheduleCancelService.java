@@ -1,0 +1,54 @@
+package com.hms.Backend.receptionist.service;
+
+import com.hms.Backend.receptionist.model.RescheduleCancel;
+import com.hms.Backend.receptionist.model.PatientAppointment;
+import com.hms.Backend.receptionist.repository.RescheduleCancelRepository;
+import com.hms.Backend.receptionist.repository.PatientAppointmentRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class RescheduleCancelService {
+
+    @Autowired
+    private RescheduleCancelRepository rescheduleCancelRepository;
+
+    @Autowired
+    private PatientAppointmentRepository appointmentRepository;
+
+    @Transactional
+    public RescheduleCancel createLog(RescheduleCancel log) {
+        // Save the log record first
+        RescheduleCancel savedLog = rescheduleCancelRepository.save(log);
+
+        // Update the target appointment
+        Optional<PatientAppointment> apptOpt = appointmentRepository.findById(log.getAppointmentId());
+        if (apptOpt.isPresent()) {
+            PatientAppointment appt = apptOpt.get();
+            if ("RESCHEDULE".equalsIgnoreCase(log.getAction())) {
+                if (log.getNewDate() != null && !log.getNewDate().trim().isEmpty()) {
+                    appt.setAppointmentDate(log.getNewDate());
+                }
+                if (log.getNewTime() != null && !log.getNewTime().trim().isEmpty()) {
+                    appt.setAppointmentTime(log.getNewTime());
+                }
+                if (log.getRescheduleNotes() != null) {
+                    appt.setNotes(log.getRescheduleNotes());
+                }
+                // When rescheduled, we make sure it is not Cancelled anymore
+                appt.setStatus("Scheduled");
+            } else if ("CANCEL".equalsIgnoreCase(log.getAction())) {
+                appt.setStatus("Cancelled");
+            }
+            appointmentRepository.save(appt);
+        }
+        return savedLog;
+    }
+
+    public List<RescheduleCancel> getLogsByAppointment(String appointmentId) {
+        return rescheduleCancelRepository.findByAppointmentId(appointmentId);
+    }
+}

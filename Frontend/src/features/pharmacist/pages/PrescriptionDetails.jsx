@@ -52,8 +52,7 @@ export default function PrescriptionDetails() {
   const { pid } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { getPendingByPid, patientHistory, submitDispense } = usePrescription();
-  const { medicines } = useMedicines();
+  const { pendingPrescriptions, getPendingByPid, patientHistory, submitDispense } = usePrescription();
 
   const [patientDetails, setPatientDetails] = useState(null);
   const [doctorDetails, setDoctorDetails] = useState(null);
@@ -70,8 +69,9 @@ export default function PrescriptionDetails() {
         historyId,
         getPendingByPid,
         patientHistory,
+        pendingPrescriptions,
       }),
-    [pid, source, historyId, getPendingByPid, patientHistory]
+    [pid, source, historyId, getPendingByPid, patientHistory, pendingPrescriptions]
   );
 
   const subtotal = useMemo(() => {
@@ -434,18 +434,18 @@ export default function PrescriptionDetails() {
   const valCls = "text-xs font-bold text-slate-800";
 
   return (
-    <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+    <div className="bg-[#F2F4F7] min-h-screen p-8">
       <div className="max-w-7xl mx-auto">
 
         {/* Breadcrumb Header Nav */}
         <div className="text-xs font-bold text-slate-400 flex items-center gap-2">
           <Link to="/prescriptions" className="hover:text-slate-600 transition-colors">Prescriptions</Link>
           <span>/</span>
-          <span className="text-[#0F2E6B]">Prescription Details</span>
+          <span className="text-[#0F2E6B]">RX-{data?.dbId || data?.pid}</span>
         </div>
 
         {/* Prescription Metadata Sub-header Bar */}
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 bg-white p-6 rounded-2xl border border-slate-100 shadow-[0_4px_20px_-4px_rgba(15,46,107,0.04)]">
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 mb-8">
           <div>
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-extrabold text-[#0F2E6B]">Prescription Details</h1>
@@ -705,7 +705,6 @@ export default function PrescriptionDetails() {
                       <th className="px-6 py-4 text-[11px]">Medicine</th>
                       <th className="px-4 py-4 text-[11px]">Expiry Date</th>
                       <th className="px-4 py-4 text-[11px]">Form</th>
-                      <th className="px-6 py-4 text-[11px]">Dosage Instructions</th>
                       <th className="px-4 py-4 text-[11px]">Qty</th>
                       <th className="px-4 py-4 text-[11px]">Schedule Code</th>
                     </tr>
@@ -716,9 +715,6 @@ export default function PrescriptionDetails() {
                         <td className="px-6 py-4 font-bold text-slate-900 text-sm">{item.medicine}</td>
                         <td className="px-4 py-4 text-slate-500 font-medium text-xs">{item.expiryDate || "-"}</td>
                         <td className="px-4 py-4 text-slate-500 font-medium text-xs">{item.dosageForm || "-"}</td>
-                        <td className="px-6 py-4 text-slate-500 font-medium leading-relaxed text-xs">
-                          {formatDosageInstructions(item)}
-                        </td>
                         <td className="px-4 py-4 font-bold text-slate-900">
                           <span className="bg-slate-100 px-2.5 py-1 rounded text-xs">{item.qty}</span>
                         </td>

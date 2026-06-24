@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Accessibility, FolderHeart } from 'lucide-react';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { formatDoctorDisplayName } from '../utils/doctorName';
 import healingNestLogo from '../../../assets/healing_nest_logo.png';
+import Swal from 'sweetalert2';
 
 // The overarching layout template that provides the navigation sidebar and top menu.
 
@@ -258,15 +259,17 @@ const Layout = () => {
 
   const navItems = [
     { name: 'Dashboard', icon: DashboardIcon, path: '/doctor' },
-    { name: 'Appointment scheduling', icon: CalendarIcon, path: '/doctor/appointments' },
     { name: 'Active Patient Roster', icon: RosterIcon, path: '/doctor/roster' },
-    { name: 'My Patients', icon: PatientsIcon, path: '/doctor/patients' },
     { name: 'Medical Reports', icon: ReportsIcon, path: '/doctor/reports' },
-    { name: 'Prescriptions', icon: RxIcon, path: '/doctor/prescriptions' },
+    { name: 'Physiotherapy', icon: Accessibility, path: '/doctor/physiotherapy' },
     { name: 'Operation Theatre', icon: OTIcon, path: '/doctor/ot' },
+    { name: 'Medical Records', icon: FolderHeart, path: '/doctor/records' },
     { name: 'Blood Bank', icon: BloodIcon, path: '/doctor/blood-bank' },
     { name: 'Telemedicine', icon: VideoIcon, path: '/doctor/telemedicine' },
     { name: 'Dietary', icon: DietIcon, path: '/doctor/dietary' },
+    { name: 'Prescriptions', icon: RxIcon, path: '/doctor/prescriptions' },
+    { name: 'My Patients', icon: PatientsIcon, path: '/doctor/patients' },
+    { name: 'Appointment scheduling', icon: CalendarIcon, path: '/doctor/appointments' },
     { name: 'Doctor profile', icon: ProfileIcon, path: '/doctor/profile' },
   ];
 
@@ -297,16 +300,31 @@ const Layout = () => {
             />
           </div>
         </div>
+
+        {/* EMERGENCY ALERT BUTTON */}
+        <button 
+          onClick={() => Swal.fire({
+            title: 'Trigger Emergency Alert?',
+            text: 'This will notify the rapid response team immediately.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#BA1A1A',
+            confirmButtonText: 'Yes, trigger alert'
+          })}
+          className="bg-[#BA1A1A] hover:bg-[#A01212] text-white px-5 py-2.5 rounded-xl font-bold text-[13.5px] transition-all shadow-md cursor-pointer ml-4 outline-none"
+        >
+          Emergency Alert
+        </button>
       </header>
 
       <div className="flex flex-1 overflow-hidden">
         {/* SIDEBAR */}
-        <aside className="w-[251px] bg-[#061E8A] text-white flex flex-col shrink-0 z-10">
-          <div className="px-6 pt-6 pb-2">
+        <aside className="w-[251px] bg-[#061E8A] text-white flex flex-col shrink-0 z-10 h-full">
+          <div className="px-5 pt-5 pb-1 shrink-0">
             <div className="text-[10px] uppercase text-white/50 font-bold tracking-widest">Main Menu</div>
           </div>
 
-          <nav className="flex flex-col gap-1.5 pl-2 pr-0 pb-8 mt-2">
+          <nav className="flex flex-col gap-1 px-3.5 mt-1 shrink-0">
             {navItems.map((item) => {
               const isActive = item.path === '/doctor'
                 ? location.pathname === '/doctor' || location.pathname === '/doctor/'
@@ -315,13 +333,13 @@ const Layout = () => {
                 <Link
                   key={item.name}
                   to={item.path}
-                  className={`flex items-center gap-3.5 py-2.5 transition-all text-[13.5px] font-semibold ${
+                  className={`flex items-center gap-3 py-2 px-3.5 transition-all text-[13px] font-semibold rounded-xl ${
                     isActive 
-                      ? 'bg-white text-[#061E8A] pl-6 rounded-l-lg' 
-                      : 'text-white/80 hover:bg-white/5 hover:text-white pl-4 mr-2 rounded-lg'
+                      ? 'bg-white text-[#061E8A] shadow-sm' 
+                      : 'text-white/80 hover:bg-white/10 hover:text-white'
                   }`}
                 >
-                  <item.icon className={`w-5 h-5 ${isActive ? 'text-[#061E8A]' : 'text-white/80'}`} />
+                  <item.icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? 'text-[#061E8A]' : 'text-white/80'}`} />
                   <span className="truncate">{item.name}</span>
                 </Link>
               );
@@ -329,7 +347,7 @@ const Layout = () => {
           </nav>
 
           {/* PROFILE SECTION */}
-          <div className="mt-auto px-3 pb-6 relative" ref={profileMenuRef}>
+          <div className="mt-auto px-3 pb-5 shrink-0 relative" ref={profileMenuRef}>
             <button 
               onClick={() => setShowProfileMenu(!showProfileMenu)}
               className="w-full flex items-center justify-between p-2 rounded-xl hover:bg-white/5 transition-colors text-left outline-none"
@@ -338,7 +356,7 @@ const Layout = () => {
                 <div className="text-white/50 text-xs">Loading profile...</div>
               ) : doctor ? (
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full overflow-hidden bg-white/10 border border-white/20">
+                  <div className="w-9 h-9 rounded-full overflow-hidden bg-white/10 border border-white/20">
                     <img
                       src={doctor.profilePicture
                         ? (doctor.profilePicture.startsWith('http') ? doctor.profilePicture : `/uploads/${doctor.profilePicture}?t=${Date.now()}`)

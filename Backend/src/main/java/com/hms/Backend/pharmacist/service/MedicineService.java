@@ -16,8 +16,12 @@ import com.hms.Backend.pharmacist.dto.MedicineDto;
 import com.hms.Backend.pharmacist.dto.MedicineStockDto;
 import com.hms.Backend.pharmacist.model.Medicine;
 import com.hms.Backend.pharmacist.model.MedicineStock;
+import com.hms.Backend.pharmacist.model.Prescription;
+import com.hms.Backend.pharmacist.model.PrescriptionItem;
 import com.hms.Backend.pharmacist.repository.MedicineRepository;
 import com.hms.Backend.pharmacist.repository.MedicineStockRepository;
+import com.hms.Backend.pharmacist.repository.PrescriptionRepository;
+import java.time.format.DateTimeFormatter;
 
 @Service
 @Transactional
@@ -28,6 +32,9 @@ public class MedicineService {
 
     @Autowired
     private MedicineStockRepository medicineStockRepository;
+
+    @Autowired
+    private PrescriptionRepository prescriptionRepository;
 
     // Compute inventory totals server-side so every client sees identical stock and expiry calculations.
     public MedicineDto toDto(Medicine m) {
@@ -80,6 +87,9 @@ public class MedicineService {
                 : null
         );
         res.setLastUpdated(m.getLastUpdated());
+        res.setRefrigerated(m.getRefrigerated() != null ? m.getRefrigerated() : false);
+        res.setControlled(m.getControlled() != null ? m.getControlled() : false);
+        res.setFlammable(m.getFlammable() != null ? m.getFlammable() : false);
         res.setHowToUse(m.getHowToUse());
         res.setSideEffects(m.getSideEffects());
         res.setStock(totalStock);
@@ -128,6 +138,9 @@ public class MedicineService {
         medicine.setHowToUse(payload.getHowToUse());
         medicine.setSideEffects(payload.getSideEffects());
         medicine.setLastUpdated(payload.getLastUpdated() != null ? payload.getLastUpdated() : LocalDateTime.now());
+        medicine.setRefrigerated(payload.getRefrigerated() != null ? payload.getRefrigerated() : false);
+        medicine.setControlled(payload.getControlled() != null ? payload.getControlled() : false);
+        medicine.setFlammable(payload.getFlammable() != null ? payload.getFlammable() : false);
         Medicine saved = medicineRepository.save(medicine);
 
         MedicineStock batch = new MedicineStock();
@@ -222,9 +235,8 @@ public class MedicineService {
 
     public MedicineDto deleteStock(Long medicineId, Long stockId) {
         // Check parent first to return a clear 404 when the medicine itself was removed.
-        if (!medicineRepository.existsById(medicineId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Medicine not found");
-        }
+        Medicine medicine = medicineRepository.findById(medicineId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Medicine not found"));
 
         // Enforce parent-child ownership to prevent deleting a batch from another medicine by id.
         MedicineStock batch = medicineStockRepository.findById(stockId)
@@ -234,9 +246,13 @@ public class MedicineService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Stock batch does not belong to this medicine");
         }
 
-        medicineStockRepository.deleteById(stockId);
+        if (medicine.getStockBatches() != null) {
+            medicine.getStockBatches().remove(batch);
+        }
+        medicineStockRepository.delete(batch);
+        medicineStockRepository.flush();
 
-        return toDto(medicineRepository.findById(medicineId).get());
+        return toDto(medicine);
     }
 
     public MedicineDto updateMedicine(Long id, MedicineDto payload) {
@@ -249,10 +265,17 @@ public class MedicineService {
         existing.setDosageForm(payload.getDosageForm());
         existing.setStrength(payload.getStrength());
         existing.setPrice(payload.getPrice());
-        existing.setContractPrice(payload.getContractPrice());
+        existing.setContractPrice(
+            payload.getContractPrice() == null
+                ? existing.getContractPrice()
+                : payload.getContractPrice()
+        );
         existing.setHowToUse(payload.getHowToUse());
         existing.setSideEffects(payload.getSideEffects());
         existing.setLastUpdated(payload.getLastUpdated() != null ? payload.getLastUpdated() : LocalDateTime.now());
+        existing.setRefrigerated(payload.getRefrigerated() != null ? payload.getRefrigerated() : false);
+        existing.setControlled(payload.getControlled() != null ? payload.getControlled() : false);
+        existing.setFlammable(payload.getFlammable() != null ? payload.getFlammable() : false);
 
         return toDto(medicineRepository.save(existing));
     }
@@ -274,5 +297,135 @@ public class MedicineService {
         }
 
         return sku;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> getMedicineUsage(Long id, String timeframe) {
+        Medicine med = medicineRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Medicine not found"));
+
+        String name = med.getName();
+        String sku = med.getSku();
+        String codeVal = String.valueOf(med.getId());
+
+        List<Prescription> prescriptions = prescriptionRepository.findByMedicineNameOrCode(name, sku);
+
+        List<Map<String, Object>> result = new ArrayList<>();
+        LocalDate today = LocalDate.now();
+        DateTimeFormatter labelFormatter = DateTimeFormatter.ofPattern("MMM d");
+        DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+
+        boolean isWeekly = "WEEKLY".equalsIgnoreCase(timeframe);
+
+        if (isWeekly) {
+            // Generate last 12 weeks
+            for (int i = 11; i >= 0; i--) {
+                LocalDate startOfWeek = today.minusWeeks(i).with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
+                LocalDate endOfWeek = startOfWeek.plusDays(6);
+
+                Map<String, Object> entry = new java.util.HashMap<>();
+                entry.put("startDate", startOfWeek.format(dateFormatter));
+                entry.put("endDate", endOfWeek.format(dateFormatter));
+                entry.put("label", startOfWeek.format(labelFormatter) + " - " + endOfWeek.format(labelFormatter));
+                entry.put("count", 0);
+                entry.put("quantity", 0.0);
+                result.add(entry);
+            }
+
+            for (Prescription p : prescriptions) {
+                if (p.getSentToPharmacyAt() == null) continue;
+                LocalDate pDate = p.getSentToPharmacyAt().toLocalDate();
+
+                double qtyForPrescription = 0.0;
+                boolean matches = false;
+
+                for (PrescriptionItem item : p.getItems()) {
+                    if (isItemMatching(item, name, sku, codeVal)) {
+                        matches = true;
+                        qtyForPrescription += parseItemQuantity(item.getQuantity());
+                    }
+                }
+
+                if (matches) {
+                    for (Map<String, Object> entry : result) {
+                        LocalDate sW = LocalDate.parse((String) entry.get("startDate"));
+                        LocalDate eW = LocalDate.parse((String) entry.get("endDate"));
+                        if (!pDate.isBefore(sW) && !pDate.isAfter(eW)) {
+                            entry.put("count", (int) entry.get("count") + 1);
+                            entry.put("quantity", (double) entry.get("quantity") + qtyForPrescription);
+                            break;
+                        }
+                    }
+                }
+            }
+        } else {
+            // Generate last 30 days
+            for (int i = 29; i >= 0; i--) {
+                LocalDate d = today.minusDays(i);
+
+                Map<String, Object> entry = new java.util.HashMap<>();
+                entry.put("date", d.format(dateFormatter));
+                entry.put("label", d.format(labelFormatter));
+                entry.put("count", 0);
+                entry.put("quantity", 0.0);
+                result.add(entry);
+            }
+
+            for (Prescription p : prescriptions) {
+                if (p.getSentToPharmacyAt() == null) continue;
+                LocalDate pDate = p.getSentToPharmacyAt().toLocalDate();
+
+                double qtyForPrescription = 0.0;
+                boolean matches = false;
+
+                for (PrescriptionItem item : p.getItems()) {
+                    if (isItemMatching(item, name, sku, codeVal)) {
+                        matches = true;
+                        qtyForPrescription += parseItemQuantity(item.getQuantity());
+                    }
+                }
+
+                if (matches) {
+                    String formattedPDate = pDate.format(dateFormatter);
+                    for (Map<String, Object> entry : result) {
+                        if (entry.get("date").equals(formattedPDate)) {
+                            entry.put("count", (int) entry.get("count") + 1);
+                            entry.put("quantity", (double) entry.get("quantity") + qtyForPrescription);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        return result;
+    }
+
+    private boolean isItemMatching(PrescriptionItem item, String name, String sku, String codeVal) {
+        if (item.getMedicineName() != null && item.getMedicineName().trim().equalsIgnoreCase(name.trim())) {
+            return true;
+        }
+        if (item.getMedicineCode() != null) {
+            String code = item.getMedicineCode().trim();
+            if (code.equalsIgnoreCase(sku) || code.equalsIgnoreCase(codeVal)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private double parseItemQuantity(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return 0.0;
+        }
+        try {
+            java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("[0-9]+(?:\\.[0-9]+)?").matcher(value);
+            if (matcher.find()) {
+                return Double.parseDouble(matcher.group());
+            }
+        } catch (Exception e) {
+            // Ignore
+        }
+        return 0.0;
     }
 }

@@ -9,7 +9,7 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 
 // Represents a completed medical prescription for a patient.
-@JsonPropertyOrder({"id", "doctorCode", "doctorName", "patientCode", "patientName", "status", "sentToPharmacyAt", "updatedAt", "clientRequestId", "notes", "items"})
+@JsonPropertyOrder({"id", "doctorCode", "doctorName", "patientCode", "patientName", "status", "priority", "sentToPharmacyAt", "updatedAt", "clientRequestId", "notes", "items"})
 @Data
 public class DoctorPrescriptionDto {
 
@@ -19,6 +19,7 @@ public class DoctorPrescriptionDto {
     private String patientCode;
     private String patientName;
     private String status;
+    private String priority;
     private LocalDateTime sentToPharmacyAt;
     private LocalDateTime updatedAt;
     private String clientRequestId;

@@ -1,41 +1,55 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import {
   Users,
   Wallet,
   Download,
-  ChevronRight,
+  Eye,
 } from "lucide-react";
-import PharmacistButton from "../components/PharmacistButton.jsx";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
 import { useMedicines } from "../context/MedicineContext.jsx";
-import { formatBillAmount } from "../utils/prescriptionBilling.js";
+import { formatBillAmount, parseQuantity } from "../utils/prescriptionBilling.js";
 import { formatDispensedDateTime, parseDispensedDate } from "../utils/dateUtils.js";
 import {
-  LineChart,
-  Line,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   Tooltip,
   ResponsiveContainer,
   CartesianGrid,
-  
 } from "recharts";
+
+function StatCard({ label, value, subtext, icon }) {
+  return (
+    <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 transition-all text-left">
+      <div className="flex justify-between items-start mb-4">
+        <p className="text-[10px] font-black tracking-wider text-slate-400 uppercase">{label}</p>
+        {icon}
+      </div>
+      <div className="flex items-baseline gap-1.5">
+        <span className="text-3xl font-black text-[#0F2E6B]">{value}</span>
+      </div>
+      <p className="text-[10px] mt-2 font-bold text-blue-600 uppercase tracking-wider">{subtext}</p>
+    </div>
+  );
+}
 
 export default function ReportDetails() {
   // Fetch prescription history and medicines from global context so reports can filter/analyze all data.
   const { patientHistory } = usePrescription();
   const { medicines } = useMedicines();
-  
+
   // Track filter selections so the pharmacist can narrow down reports by specific medicine, patient, or doctor.
   const [selectedMedicine, setSelectedMedicine] = useState("");
   const [selectedPatientId, setSelectedPatientId] = useState("");
   const [selectedDoctorId, setSelectedDoctorId] = useState("");
+  const [dateRange, setDateRange] = useState("15days");
 
   // Check if a prescription entry matches all active filters so we can show only relevant transactions.
-  const matchesActiveFilters = (entry) => {
+  const matchesActiveFilters = useCallback((entry) => {
     if (selectedPatientId && entry.pid !== selectedPatientId) {
       return false;
     }
@@ -51,8 +65,37 @@ export default function ReportDetails() {
       }
     }
 
+    // Filter by Date Range
+    const dispensedDate = parseDispensedDate(entry);
+    if (!dispensedDate) {
+      return false;
+    }
+
+    const today = new Date();
+    const dispensedMs = dispensedDate.getTime();
+
+    if (dateRange === "15days") {
+      const startLimit = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 14, 0, 0, 0, 0);
+      if (dispensedMs < startLimit.getTime()) {
+        return false;
+      }
+    } else if (dateRange === "12weeks") {
+      const currentDay = today.getDay();
+      const distanceToMonday = currentDay === 0 ? -6 : 1 - currentDay;
+      const mondayOfThisWeek = new Date(today.getFullYear(), today.getMonth(), today.getDate() + distanceToMonday);
+      const startLimit = new Date(mondayOfThisWeek.getFullYear(), mondayOfThisWeek.getMonth(), mondayOfThisWeek.getDate() - 11 * 7, 0, 0, 0, 0);
+      if (dispensedMs < startLimit.getTime()) {
+        return false;
+      }
+    } else if (dateRange === "12months") {
+      const startLimit = new Date(today.getFullYear(), today.getMonth() - 11, 1, 0, 0, 0, 0);
+      if (dispensedMs < startLimit.getTime()) {
+        return false;
+      }
+    }
+
     return true;
-  };
+  }, [selectedPatientId, selectedDoctorId, selectedMedicine, dateRange]);
 
   // Extract unique medicine names from inventory, sorted alphabetically for the medicine filter dropdown.
   // Only cache when medicines change to avoid recalculating on every render.
@@ -75,32 +118,48 @@ export default function ReportDetails() {
       .sort((a, b) => a.localeCompare(b));
   }, [patientHistory]);
 
+  // Helper to calculate revenue for a list of medicine items (Selling Amount - Spent Amount)
+  const getRevenueForItems = useCallback((items) => {
+    return (items || []).reduce((sum, item) => {
+      if (selectedMedicine && item.medicine !== selectedMedicine) {
+        return sum;
+      }
+      const med = (medicines || []).find((m) => m.name === item.medicine);
+      const qty = parseQuantity(item.qty);
+
+      let sellingPrice = 0;
+      if (med) {
+        sellingPrice = Number(med.price);
+      } else {
+        sellingPrice = Number(item.unitPrice);
+      }
+      if (Number.isNaN(sellingPrice) || sellingPrice === undefined || sellingPrice === null) {
+        sellingPrice = 0;
+      }
+
+      let contractPrice = sellingPrice;
+      if (med && med.contractPrice !== undefined && med.contractPrice !== null && med.contractPrice !== "") {
+        contractPrice = Number(med.contractPrice);
+      }
+      if (Number.isNaN(contractPrice) || contractPrice === undefined || contractPrice === null) {
+        contractPrice = sellingPrice;
+      }
+
+      const revenue = (sellingPrice - contractPrice) * qty;
+      return sum + revenue;
+    }, 0);
+  }, [medicines, selectedMedicine]);
+
   // Apply all active filters to prescription history so charts and tables only show relevant transactions.
   // Recalculate whenever any filter or history changes to keep data synchronized.
   const filteredHistory = useMemo(() => {
     return (patientHistory || []).filter(matchesActiveFilters);
-  }, [patientHistory, selectedMedicine, selectedPatientId, selectedDoctorId]);
+  }, [patientHistory, matchesActiveFilters]);
 
   // Calculate yesterday's revenue and unique customers so the pharmacist sees key performance metrics.
   // Also find the most recent transaction date to show when the report was last updated.
   // Recalculate when filtered data changes to always show current numbers.
   const { lastDayRevenue, lastDayCustomers, lastUpdated } = useMemo(() => {
-    const now = new Date();
-    const lastDayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 0, 0, 0, 0);
-    const lastDayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-
-    const lastDayEntries = filteredHistory.filter((entry) => {
-      const dispensedDate = parseDispensedDate(entry);
-      return dispensedDate && dispensedDate >= lastDayStart && dispensedDate < lastDayEnd;
-    });
-
-    const revenue = lastDayEntries.reduce(
-      (sum, entry) => sum + Number(entry.billedAmount ?? 0),
-      0
-    );
-
-    const customers = new Set(lastDayEntries.map((entry) => entry.pid)).size;
-
     const latestDispensedDate = filteredHistory
       .map((entry) => parseDispensedDate(entry))
       .filter(Boolean)
@@ -108,54 +167,200 @@ export default function ReportDetails() {
 
     const updatedLabel = latestDispensedDate
       ? latestDispensedDate.toLocaleDateString("en-GB", {
-          day: "2-digit",
-          month: "long",
-          year: "numeric",
-        })
+        day: "2-digit",
+        month: "long",
+        year: "numeric",
+      })
       : "-";
+
+    let lastDayEntries = [];
+    if (latestDispensedDate) {
+      const lastDayStart = new Date(latestDispensedDate.getFullYear(), latestDispensedDate.getMonth(), latestDispensedDate.getDate(), 0, 0, 0, 0);
+      const lastDayEnd = new Date(latestDispensedDate.getFullYear(), latestDispensedDate.getMonth(), latestDispensedDate.getDate() + 1, 0, 0, 0, 0);
+
+      lastDayEntries = filteredHistory.filter((entry) => {
+        const dispensedDate = parseDispensedDate(entry);
+        return dispensedDate && dispensedDate >= lastDayStart && dispensedDate < lastDayEnd;
+      });
+    }
+
+    const revenue = lastDayEntries.reduce(
+      (sum, entry) => sum + getRevenueForItems(entry.items),
+      0
+    );
+
+    const customers = new Set(lastDayEntries.map((entry) => entry.pid)).size;
 
     return {
       lastDayRevenue: revenue,
       lastDayCustomers: customers,
       lastUpdated: updatedLabel,
     };
-  }, [filteredHistory]);
+  }, [filteredHistory, getRevenueForItems]);
 
 
-  // Group transactions by day and sum revenue to build a 7-day sales trend for the graph.
-  // Show the last 7 days only so the trend is clear and recent (not cluttered with old data).
-    const chartData = useMemo(() => {
-    // Group sales by date (YYYY-MM-DD) and accumulate revenue for each day.
-    // This groups multiple transactions on the same day into one chart point.
-    const byDate = new Map();
-    filteredHistory.forEach((entry) => {
-      const dispensedDate = parseDispensedDate(entry);
-      if (!dispensedDate) {
-        return;
+  // Group transactions by selected date range and aggregate Spent and Selling amounts.
+  const chartData = useMemo(() => {
+    const today = new Date();
+
+    const aggregateEntryItems = (entry, targetObj) => {
+      (entry.items || []).forEach((item) => {
+        if (selectedMedicine && item.medicine !== selectedMedicine) {
+          return;
+        }
+
+        const med = medicines.find((m) => m.name === item.medicine);
+        const qty = parseQuantity(item.qty);
+
+        let sellingPrice = 0;
+        if (med) {
+          sellingPrice = Number(med.price);
+        } else {
+          sellingPrice = Number(item.unitPrice);
+        }
+        if (Number.isNaN(sellingPrice) || sellingPrice === undefined || sellingPrice === null) {
+          sellingPrice = 0;
+        }
+
+        let contractPrice = sellingPrice;
+        if (med && med.contractPrice !== undefined && med.contractPrice !== null && med.contractPrice !== "") {
+          contractPrice = Number(med.contractPrice);
+        }
+        if (Number.isNaN(contractPrice) || contractPrice === undefined || contractPrice === null) {
+          contractPrice = sellingPrice;
+        }
+
+        targetObj["Spent Amount"] += contractPrice * qty;
+        targetObj["Selling Amount"] += sellingPrice * qty;
+      });
+    };
+
+    if (dateRange === "12weeks") {
+      const weeks = [];
+      const currentDay = today.getDay();
+      const distanceToMonday = currentDay === 0 ? -6 : 1 - currentDay;
+      const mondayOfThisWeek = new Date(today.getFullYear(), today.getMonth(), today.getDate() + distanceToMonday);
+
+      for (let i = 11; i >= 0; i--) {
+        const startOfWeek = new Date(mondayOfThisWeek.getTime());
+        startOfWeek.setDate(mondayOfThisWeek.getDate() - i * 7);
+
+        const endOfWeek = new Date(startOfWeek.getTime());
+        endOfWeek.setDate(startOfWeek.getDate() + 6);
+
+        weeks.push({
+          start: startOfWeek,
+          end: endOfWeek,
+          name: `${startOfWeek.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`,
+          "Spent Amount": 0,
+          "Selling Amount": 0,
+        });
       }
 
-      const dayKey = dispensedDate.toISOString().slice(0, 10);
-      const current = byDate.get(dayKey) || 0;
-      byDate.set(dayKey, current + Number(entry.billedAmount ?? 0));
-    });
+      filteredHistory.forEach((entry) => {
+        const dispensedDate = parseDispensedDate(entry);
+        if (!dispensedDate) return;
 
-    // Convert the map into chart-ready data points: take the last 7 days and format dates for display.
-    const points = Array.from(byDate.entries())
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .slice(-7)
-      .map(([dayKey, total]) => {
-        const dayDate = new Date(`${dayKey}T00:00:00`);
-        return {
-          name: dayDate.toLocaleDateString("en-GB", {
-            day: "numeric",
-            month: "short",
-          }),
-          value: Number(total.toFixed(2)),
-        };
+        const dispensedMs = dispensedDate.getTime();
+        const weekObj = weeks.find((w) => {
+          const startMs = new Date(w.start.getFullYear(), w.start.getMonth(), w.start.getDate(), 0, 0, 0, 0).getTime();
+          const endMs = new Date(w.end.getFullYear(), w.end.getMonth(), w.end.getDate(), 23, 59, 59, 999).getTime();
+          return dispensedMs >= startMs && dispensedMs <= endMs;
+        });
+
+        if (weekObj) {
+          aggregateEntryItems(entry, weekObj);
+        }
       });
 
-    return points.length > 0 ? points : [{ name: "No Data", value: 0 }];
-  }, [filteredHistory]);
+      return weeks.map((w) => ({
+        name: w.name,
+        "Spent Amount": Number((w["Spent Amount"] || 0).toFixed(2)),
+        "Selling Amount": Number((w["Selling Amount"] || 0).toFixed(2)),
+      }));
+    }
+
+    if (dateRange === "12months") {
+      const months = [];
+      for (let i = 11; i >= 0; i--) {
+        const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+        const year = d.getFullYear();
+        const monthIndex = d.getMonth();
+        const key = `${year}-${String(monthIndex + 1).padStart(2, "0")}`;
+
+        months.push({
+          key,
+          name: d.toLocaleDateString("en-GB", {
+            month: "short",
+            year: "2-digit",
+          }),
+          "Spent Amount": 0,
+          "Selling Amount": 0,
+        });
+      }
+
+      filteredHistory.forEach((entry) => {
+        const dispensedDate = parseDispensedDate(entry);
+        if (!dispensedDate) return;
+
+        const year = dispensedDate.getFullYear();
+        const month = String(dispensedDate.getMonth() + 1).padStart(2, "0");
+        const monthKey = `${year}-${month}`;
+
+        const monthObj = months.find((m) => m.key === monthKey);
+        if (monthObj) {
+          aggregateEntryItems(entry, monthObj);
+        }
+      });
+
+      return months.map((m) => ({
+        name: m.name,
+        "Spent Amount": Number((m["Spent Amount"] || 0).toFixed(2)),
+        "Selling Amount": Number((m["Selling Amount"] || 0).toFixed(2)),
+      }));
+    }
+
+    // Default: "15days"
+    const last15Days = [];
+    for (let i = 14; i >= 0; i--) {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      const key = `${year}-${month}-${day}`;
+
+      last15Days.push({
+        key,
+        name: d.toLocaleDateString("en-GB", {
+          day: "numeric",
+          month: "short",
+        }),
+        "Spent Amount": 0,
+        "Selling Amount": 0,
+      });
+    }
+
+    filteredHistory.forEach((entry) => {
+      const dispensedDate = parseDispensedDate(entry);
+      if (!dispensedDate) return;
+
+      const year = dispensedDate.getFullYear();
+      const month = String(dispensedDate.getMonth() + 1).padStart(2, "0");
+      const day = String(dispensedDate.getDate()).padStart(2, "0");
+      const dayKey = `${year}-${month}-${day}`;
+
+      const dayObj = last15Days.find((day) => day.key === dayKey);
+      if (dayObj) {
+        aggregateEntryItems(entry, dayObj);
+      }
+    });
+
+    return last15Days.map((day) => ({
+      name: day.name,
+      "Spent Amount": Number((day["Spent Amount"] || 0).toFixed(2)),
+      "Selling Amount": Number((day["Selling Amount"] || 0).toFixed(2)),
+    }));
+  }, [filteredHistory, medicines, selectedMedicine, dateRange]);
 
   // Transform filtered history into table rows with transaction IDs and formatted dates so the pharmacist
   // can quickly review and drill into recent transactions. Sort newest first so latest work appears on top.
@@ -174,6 +379,7 @@ export default function ReportDetails() {
 
         return Number(b.dbId || 0) - Number(a.dbId || 0);
       })
+      .slice(0, 5)
       .map((entry, index) => ({
         key: entry.dbId ? `rx-${entry.dbId}` : `rx-${entry.pid}-${index}`,
         id: entry.transactionId || (entry.dbId ? `T${String(entry.dbId).padStart(4, "0")}` : `T${String(index + 1).padStart(4, "0")}`),
@@ -212,7 +418,6 @@ export default function ReportDetails() {
     const rows = sortedEntries.flatMap((entry, index) => {
       const transactionId = entry.transactionId || (entry.dbId ? `T${String(entry.dbId).padStart(4, "0")}` : `T${String(index + 1).padStart(4, "0")}`);
       const dispensedAt = formatDispensedDateTime(entry);
-      const revenue = Number(entry.billedAmount ?? 0).toFixed(2);
 
       // Get all medicines in this prescription, or show a placeholder if there are none.
       const allItems = Array.isArray(entry.items) && entry.items.length > 0
@@ -225,13 +430,16 @@ export default function ReportDetails() {
         : allItems;
       const exportItems = items.length > 0 ? items : [{ medicine: "-", qty: "-", duration: "-" }];
 
-      return exportItems.map((item) => [
-        transactionId,
-        dispensedAt,
-        entry.pid || "-",
-        item.medicine || "-",
-        revenue,
-      ]);
+      return exportItems.map((item) => {
+        const itemRevenue = getRevenueForItems([item]);
+        return [
+          transactionId,
+          dispensedAt,
+          entry.pid || "-",
+          item.medicine || "-",
+          itemRevenue.toFixed(2),
+        ];
+      });
     });
 
     // Add the table to the PDF with styled headers and alternating row colors for readability.
@@ -251,61 +459,44 @@ export default function ReportDetails() {
   };
 
   return (
-    <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24" style={{ fontFamily: "'Poppins', sans-serif" }}>
+    <div className="bg-[#F2F4F7] min-h-screen p-8">
       <div className="max-w-7xl mx-auto">
 
-        {/* Navigation Breadcrumbs & Header */}
-        <div className="mb-8 flex items-center justify-between">
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-400">
-              <Link to="/inventory" className="hover:text-[#0F2E6B] transition-colors">Inventory</Link>
-              <span>/</span>
-              <span className="text-slate-600">Report Details</span>
-            </div>
-            <h1 className="text-3xl font-extrabold text-[#0F2E6B] tracking-tight">
-              Report Details
-            </h1>
-            <p className="text-slate-500 font-medium text-xs">
+        {/* TOP ACTIONS CONTROL HEADER ROW */}
+        <div className="flex justify-between items-start mb-8">
+          <div>
+            <h1 className="text-3xl font-extrabold text-[#0F2E6B] tracking-tight">Report Details</h1>
+            <p className="text-slate-500 font-medium text-xs mt-1">
               Last Updated on {lastUpdated}
             </p>
           </div>
 
-          <div className="flex gap-3">
-            <PharmacistButton
-              variant="primary"
-              className="shadow-lg shadow-blue-900/10 flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold"
+          <div>
+            <button
               onClick={handleDownloadReport}
               disabled={filteredHistory.length === 0}
+              className="flex items-center gap-2 bg-[#0F2E6B] px-4 py-2 rounded-lg font-bold text-white text-xs hover:bg-[#0A1F4D] shadow-md shadow-blue-900/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <Download size={18} />
+              <Download size={16} />
               Download Report
-            </PharmacistButton>
+            </button>
           </div>
         </div>
 
         {/* Summary Stat Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 max-w-4xl">
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 border-l-4 border-l-[#0F2E6B] flex justify-between items-center min-h-[120px]">
-            <div>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-2">Total Revenue</p>
-              <h2 className="text-3xl font-black text-[#0F2E6B] leading-none">{formatBillAmount(lastDayRevenue)}</h2>
-              <p className="text-[10px] text-slate-400 mt-2 font-bold">Last Day</p>
-            </div>
-            <div className="p-3 bg-blue-50 text-[#0F2E6B] rounded-xl">
-              <Wallet size={24} />
-            </div>
-          </div>
-
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 border-l-4 border-l-[#0F2E6B] flex justify-between items-center min-h-[120px]">
-            <div>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-2">Total Customers</p>
-              <h2 className="text-3xl font-black text-[#0F2E6B] leading-none">{lastDayCustomers}</h2>
-              <p className="text-[10px] text-slate-400 mt-2 font-bold">Last Day</p>
-            </div>
-            <div className="p-3 bg-blue-50 text-[#0F2E6B] rounded-xl">
-              <Users size={24} />
-            </div>
-          </div>
+          <StatCard
+            label="Total Revenue"
+            value={formatBillAmount(lastDayRevenue)}
+            subtext="Current Day"
+            icon={<Wallet size={20} className="text-slate-300" />}
+          />
+          <StatCard
+            label="Total Customers"
+            value={lastDayCustomers}
+            subtext="Current Day"
+            icon={<Users size={20} className="text-slate-300" />}
+          />
         </div>
 
         {/* Filter Controls */}
@@ -314,103 +505,141 @@ export default function ReportDetails() {
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
             <div>
               <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Date Range</label>
-              <select className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all">
-                <option>Last Week</option>
-                <option>Last Month</option>
-                <option>Last Year</option>
-              </select>
+              <div className="relative">
+                <select
+                  value={dateRange}
+                  onChange={(e) => setDateRange(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+                >
+                  <option value="15days">Last 15 Days</option>
+                  <option value="12weeks">Last 12 Weeks</option>
+                  <option value="12months">Last 12 Months</option>
+                </select>
+                <svg className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+                </svg>
+              </div>
             </div>
 
             <div>
               <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Medicine Name</label>
-              <select
-                value={selectedMedicine}
-                onChange={(e) => setSelectedMedicine(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
-              >
-                <option value="">- All Medicines -</option>
-                {medicineOptions.map((medicineName) => (
-                  <option key={medicineName} value={medicineName}>{medicineName}</option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  value={selectedMedicine}
+                  onChange={(e) => setSelectedMedicine(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+                >
+                  <option value="">- All Medicines -</option>
+                  {medicineOptions.map((medicineName) => (
+                    <option key={medicineName} value={medicineName}>{medicineName}</option>
+                  ))}
+                </select>
+                <svg className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+                </svg>
+              </div>
             </div>
 
             <div>
               <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Patient ID</label>
-              <select
-                value={selectedPatientId}
-                onChange={(e) => setSelectedPatientId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
-              >
-                <option value="">- All Patients -</option>
-                {patientIdOptions.map((patientId) => (
-                  <option key={patientId} value={patientId}>{patientId}</option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  value={selectedPatientId}
+                  onChange={(e) => setSelectedPatientId(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+                >
+                  <option value="">- All Patients -</option>
+                  {patientIdOptions.map((patientId) => (
+                    <option key={patientId} value={patientId}>{patientId}</option>
+                  ))}
+                </select>
+                <svg className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+                </svg>
+              </div>
             </div>
 
             <div>
               <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Doctor ID</label>
-              <select
-                value={selectedDoctorId}
-                onChange={(e) => setSelectedDoctorId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
-              >
-                <option value="">- All Doctors -</option>
-                {doctorIdOptions.map((doctorId) => (
-                  <option key={doctorId} value={doctorId}>{doctorId}</option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  value={selectedDoctorId}
+                  onChange={(e) => setSelectedDoctorId(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+                >
+                  <option value="">- All Doctors -</option>
+                  {doctorIdOptions.map((doctorId) => (
+                    <option key={doctorId} value={doctorId}>{doctorId}</option>
+                  ))}
+                </select>
+                <svg className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+                </svg>
+              </div>
             </div>
           </div>
         </div>
 
         {/* Graph + Table Section */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          
-          {/* Sales Line Graph */}
+
+          {/* Sales Grouped Bar Graph */}
           <div className="lg:col-span-6 bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col justify-between">
-            <div>
-              <div className="flex justify-between items-center mb-6">
-                <h3 className="font-extrabold text-[#0F2E6B] text-sm">7-Day Sales Trend</h3>
-                <span className="text-[10px] font-black bg-blue-50 text-[#0F2E6B] px-2 py-0.5 rounded border border-blue-100">REVENUE (RS)</span>
-              </div>
-              <div className="w-full">
-                <ResponsiveContainer width="100%" height={260}>
-                  <LineChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-                    <XAxis 
-                      dataKey="name" 
-                      axisLine={false} 
-                      tickLine={false} 
-                      tick={{ fill: "#94A3B8", fontSize: 10, fontWeight: "600" }} 
-                    />
-                    <YAxis 
-                      axisLine={false} 
-                      tickLine={false} 
-                      tick={{ fill: "#94A3B8", fontSize: 10, fontWeight: "600" }} 
-                    />
-                    <Tooltip 
-                      contentStyle={{ 
-                        backgroundColor: "#FFFFFF", 
-                        borderColor: "#E2E8F0", 
-                        borderRadius: "8px", 
-                        fontSize: "12px", 
-                        fontWeight: "600",
-                        boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)"
-                      }} 
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="value"
-                      stroke="#0F2E6B"
-                      strokeWidth={3}
-                      activeDot={{ r: 6, fill: "#0F2E6B", stroke: "#FFFFFF", strokeWidth: 2 }}
-                      dot={{ r: 3, fill: "#0F2E6B" }}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
+            <div className="flex justify-between items-center mb-6">
+              <h3 className="font-extrabold text-[#0F2E6B] text-sm">
+                {dateRange === "15days" ? "15-Day Transaction Summary" : dateRange === "12weeks" ? "12-Week Transaction Summary" : "12-Month Transaction Summary"}
+              </h3>
+              <span className="text-[10px] font-black bg-blue-50 text-[#0F2E6B] px-2 py-0.5 rounded border border-blue-100">AMOUNT (RS)</span>
+            </div>
+            {/* Custom legend */}
+            <div className="flex items-center gap-5 mb-4">
+              <span className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500">
+                <span className="inline-block w-3 h-3 rounded-sm" style={{ background: "#F97316" }} />
+                Spent Amount
+              </span>
+              <span className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500">
+                <span className="inline-block w-3 h-3 rounded-sm" style={{ background: "#0F2E6B" }} />
+                Selling Amount
+              </span>
+            </div>
+            <div className="w-full flex-1 min-h-[300px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={chartData}
+                  margin={{ top: 10, right: 5, left: 5, bottom: 5 }}
+                  barCategoryGap="30%"
+                  barGap={3}
+                >
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
+                  <XAxis
+                    dataKey="name"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: "#94A3B8", fontSize: 9, fontWeight: "600" }}
+                  />
+                  <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: "#94A3B8", fontSize: 9, fontWeight: "600" }}
+                    tickFormatter={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v}
+                  />
+                  <Tooltip
+                    cursor={{ fill: "#F8FAFC" }}
+                    formatter={(value, name) => [`Rs. ${Number(value).toFixed(2)}`, name]}
+                    contentStyle={{
+                      backgroundColor: "#FFFFFF",
+                      borderColor: "#E2E8F0",
+                      borderRadius: "12px",
+                      fontSize: "11px",
+                      fontWeight: "600",
+                      boxShadow: "0 10px 15px -3px rgb(0 0 0 / 0.1)"
+                    }}
+                    labelStyle={{ color: "#0F2E6B", fontWeight: "800", marginBottom: "4px" }}
+                  />
+                  <Bar dataKey="Spent Amount" fill="#F97316" radius={[4, 4, 0, 0]} maxBarSize={18} minPointSize={3} />
+                  <Bar dataKey="Selling Amount" fill="#0F2E6B" radius={[4, 4, 0, 0]} maxBarSize={18} minPointSize={3} />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
           </div>
 
@@ -422,7 +651,7 @@ export default function ReportDetails() {
                   Dispensed Transactions
                 </h2>
                 <span className="bg-slate-50 text-slate-500 text-[10px] font-black px-2 py-0.5 rounded border border-slate-100">
-                  {transactions.length} ITEMS
+                  {filteredHistory.length} ITEMS
                 </span>
               </div>
 
@@ -454,9 +683,10 @@ export default function ReportDetails() {
                           <td className="px-6 py-4 text-right">
                             <Link
                               to={`/pharmacist/transactions/${t.id}`}
-                              className="inline-flex items-center gap-1 text-[#0F2E6B] font-extrabold hover:underline"
+                              className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors inline-flex"
+                              title="View Transaction Details"
                             >
-                              View Detail <ChevronRight size={14} />
+                              <Eye size={15} />
                             </Link>
                           </td>
                         </tr>
@@ -468,8 +698,8 @@ export default function ReportDetails() {
             </div>
 
             <div className="p-3 bg-slate-50/50 border-t border-slate-50 flex justify-end">
-              <Link 
-                to="/pharmacist/transactions" 
+              <Link
+                to="/pharmacist/transactions"
                 className="text-xs font-extrabold text-[#0F2E6B] hover:underline"
               >
                 View All Transactions ↗

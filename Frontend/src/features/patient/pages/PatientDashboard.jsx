@@ -17,6 +17,7 @@ import {
 import PatientNavbar from "../components/Navbar";
 import PatientSidebar from "../components/Sidebar";
 import LabResultsView from "../components/LabResultsView";
+import MedicalRecordsView from "./MedicalRecordsView";
 import PatientProfilePicModal from "../components/PatientProfilePicModal";
 import { getSession } from "../../auth/services/authService";
 
@@ -36,6 +37,7 @@ export default function PatientDashboard() {
   const [activeSidebarItem, setActiveSidebarItem] = useState("Dashboard");
   const [activeQuickAccessTab, setActiveQuickAccessTab] = useState("Prescriptions");
   const [showProfilePicModal, setShowProfilePicModal] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   // Load patient session details dynamically if they log in
   useEffect(() => {
@@ -100,7 +102,12 @@ export default function PatientDashboard() {
     <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans overflow-x-hidden">
       
       {/* Top Navbar */}
-      <PatientNavbar patientName={patient.fullName} profilePic={patient.profilePic} />
+      <PatientNavbar 
+        patientName={patient.fullName} 
+        profilePic={patient.profilePic} 
+        searchQuery={searchQuery}
+        onSearch={setSearchQuery}
+      />
 
       {/* Frame: Sidebar + Main workspace */}
       <div className="flex flex-1 relative">
@@ -437,6 +444,14 @@ export default function PatientDashboard() {
 
           {activeSidebarItem === "Lab Results" && (
             <LabResultsView patient={patient} />
+          )}
+
+          {activeSidebarItem === "Medical Records" && (
+            <MedicalRecordsView 
+              patient={patient} 
+              setActiveSidebarItem={setActiveSidebarItem} 
+              searchQuery={searchQuery} 
+            />
           )}
 
         </main>

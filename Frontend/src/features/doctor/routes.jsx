@@ -18,6 +18,20 @@ import Consultation from './pages/Consultation';
 import ActivePatientRoster from './pages/ActivePatientRoster';
 import PatientRosterDetail from './pages/PatientRosterDetail';
 import Telemedicine from './pages/Telemedicine';
+import MedicalReports from './pages/MedicalReports';
+import MedicalRecords from './pages/MedicalRecords';
+import ReportDetails from './pages/ReportDetails';
+import Physiotherapy from './pages/Physiotherapy';
+import BloodBank from './pages/BloodBank';
+import Dietary from './pages/Dietary';
+import PatientDietaryDetail from './pages/PatientDietaryDetail';
+
+const PlaceholderPage = ({ title }) => (
+  <div className="p-8 bg-white rounded-3xl border border-gray-200 shadow-sm">
+    <h2 className="text-xl font-bold text-gray-900 tracking-tight">{title}</h2>
+    <p className="text-gray-400 mt-2 text-[13px] font-medium">This section is currently under development.</p>
+  </div>
+);
 
 function DoctorRoutes() {
   return (
@@ -34,6 +48,20 @@ function DoctorRoutes() {
         <Route path="telemedicine" element={<Telemedicine />} />
         <Route path="settings" element={<Settings />} />
         <Route path="notifications" element={<NotificationsPage />} />
+        
+        {/* New Navigation Routes */}
+        <Route path="reports" element={<MedicalReports />} />
+        <Route path="reports/:reportId" element={<ReportDetails />} />
+        <Route path="physiotherapy" element={<Physiotherapy />} />
+        <Route path="ot" element={<PlaceholderPage title="Operation Theatre" />} />
+        <Route path="records" element={<MedicalRecords />} />
+        <Route path="records/:reportId" element={<ReportDetails />} />
+        <Route path="blood-bank" element={<BloodBank />} />
+        <Route path="dietary" element={<Dietary />} />
+        <Route path="dietary/:patientId" element={<PatientDietaryDetail />} />
+        <Route path="prescriptions" element={<PlaceholderPage title="Prescriptions" />} />
+        <Route path="profile" element={<Navigate to="/doctor/settings" replace />} />
+
         <Route path="patients/:id" element={<PatientDetails />} />
         <Route path="patients/:id/consultation" element={<Consultation />} />
         <Route path="patients/:id/add-notes" element={<AddNotes />} />

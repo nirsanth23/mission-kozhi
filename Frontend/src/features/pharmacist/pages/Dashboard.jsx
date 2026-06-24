@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
 import { SHORTAGE_THRESHOLD, getInventoryMetrics } from "../utils/inventoryMetrics.js";
+import { derivePriority } from "../utils/prescriptionViewModels.js";
 import {
   FileText,
   ChevronRight,
@@ -82,16 +83,7 @@ function normalizeStatus(value) {
   return status;
 }
 
-function derivePriority(item) {
-  if (item?.priority && typeof item.priority === "string") return item.priority.trim().toUpperCase();
-  if (!item?.queuedAt) return "ROUTINE";
-  const queuedAt = new Date(item.queuedAt);
-  if (Number.isNaN(queuedAt.getTime())) return "ROUTINE";
-  const elapsedMinutes = (Date.now() - queuedAt.getTime()) / (1000 * 60);
-  if (elapsedMinutes >= 120) return "STAT";
-  if (elapsedMinutes >= 45) return "URGENT";
-  return "ROUTINE";
-}
+
 
 function getDurationSummary(items = []) {
   const durations = items
@@ -146,7 +138,7 @@ export default function Dashboard() {
               : "-",
             dt: formatDateTime(item.queuedAt),
             doctor: item.doctorName || item.doctorId || "-",
-            route: `/prescription/${item.pid}`,
+            route: `/prescription/${item.pid}?id=${item.dbId}`,
             priority: derivePriority(item),
             status: normalizeStatus(rawStatus),
             duration: getDurationSummary(item.items),
@@ -158,16 +150,36 @@ export default function Dashboard() {
   const criticalInventoryItems = useMemo(
     () =>
       [...medicines]
-        .sort((a, b) => (a.activeStock ?? 0) - (b.activeStock ?? 0))
+        .filter((m) => (m.activeStock ?? 0) < SHORTAGE_THRESHOLD || (m.expiredStock ?? 0) > 0)
+        .sort((a, b) => {
+          // Sort so expired or out-of-stock items come first
+          const aExpired = (a.expiredStock ?? 0) > 0;
+          const bExpired = (b.expiredStock ?? 0) > 0;
+          if (aExpired !== bExpired) return bExpired ? 1 : -1;
+
+          const aStock = a.activeStock ?? 0;
+          const bStock = b.activeStock ?? 0;
+          return aStock - bStock;
+        })
         .slice(0, 3)
         .map((medicine) => {
           const stock = medicine.activeStock ?? 0;
-          let statusMode = "ok";
-          if (stock === 0) statusMode = "out";
-          else if (stock < SHORTAGE_THRESHOLD) statusMode = "low";
+          const expired = medicine.expiredStock ?? 0;
+
+          let statusMode = "low";
+          let units = `${stock} UNITS`;
+
+          if (expired > 0) {
+            statusMode = "expired";
+            units = `${expired} EXPIRED`;
+          } else if (stock === 0) {
+            statusMode = "out";
+            units = "OUT OF STOCK";
+          }
+
           return {
             name: medicine.name,
-            units: `${stock} UNITS`,
+            units,
             statusMode,
           };
         }),
@@ -198,13 +210,13 @@ export default function Dashboard() {
   const maxThroughput = Math.max(...throughputBuckets.map((bucket) => bucket.count), 1);
 
   // Colors: show severity colors only when counts > 0, otherwise use default blue styling
-  const criticalFontColor = lowStockCount === 0 ? undefined : '#9F4200';
-  const criticalTrendColor = lowStockCount === 0 ? undefined : '#9F4200';
+  const criticalFontColor = lowStockCount === 0 ? undefined : 'text-orange-500';
+  const criticalTrendColor = lowStockCount === 0 ? undefined : 'text-orange-500';
   const expiredFontColor = expiredStockCount === 0 ? undefined : '#BA1A1A';
   const expiredTrendColor = expiredStockCount === 0 ? undefined : '#BA1A1A';
 
   return (
-    <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24">
+    <div className="bg-[#F2F4F7] min-h-screen p-8">
       {/* HEADER SECTION */}
       <div className="flex justify-between items-start mb-8">
         <div>
@@ -233,15 +245,16 @@ export default function Dashboard() {
           value={medicinesAvailable}
           trend={`${medicines.length} medicines`}
           fontColor="#0F2E6B"
-          onClick={() => navigate("/medicines")}
+          onClick={() => navigate("/inventory")}
         />
         <InventoryStatCard
-          label="CRITICAL STOCK-OUTS"
+          label="LOW STOCK ALERT"
           value={lowStockCount}
           trend={`${lowStockCount} low stocks`}
           fontColor={criticalFontColor}
           trendColor={criticalTrendColor}
-          onClick={() => navigate("/low-stocks")}
+          isOrangeBorder={lowStockCount > 0}
+          onClick={() => navigate("/inventory?tab=low-stock")}
         />
         <InventoryStatCard
           label="EXPIRED MEDICINES"
@@ -249,7 +262,8 @@ export default function Dashboard() {
           trend={`${expiredStockCount} expired stocks`}
           fontColor={expiredFontColor}
           trendColor={expiredTrendColor}
-          onClick={() => navigate("/expired-medicines")}
+          isRedBorder={expiredStockCount > 0}
+          onClick={() => navigate("/inventory?tab=expired")}
         />
         <InventoryStatCard
           label="TODAY'S DISPENSATIONS"
@@ -281,27 +295,21 @@ export default function Dashboard() {
                   <th className="px-6 py-4">PRIORITY</th>
                   <th className="px-4 py-4">PATIENT / ID</th>
                   <th className="px-4 py-4">MEDICATION</th>
-                  <th className="px-4 py-4">STATUS</th>
                   <th className="px-6 py-4 text-right">ACTION</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50 font-bold text-slate-700">
                 {queueRows.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-20 text-center font-semibold text-slate-400">
+                    <td colSpan={4} className="py-20 text-center font-semibold text-slate-400">
                       No pending prescriptions right now.
                     </td>
                   </tr>
                 ) : (
                   queueRows.map((row, index) => {
                     const priorityColors =
-                      row.priority === "STAT" ? "text-red-500" :
+                      row.priority === "CRITICAL" ? "text-red-500" :
                         row.priority === "URGENT" ? "text-orange-500" : "text-blue-500";
-
-                    const statusStyles =
-                      row.status.includes("AWAITING") ? "bg-red-50 text-red-500 border-red-100" :
-                        row.status.includes("READY") ? "bg-blue-50 text-blue-600 border-blue-100" :
-                          "bg-slate-100 text-slate-500 border-slate-200";
 
                     return (
                       <tr key={`${row.pid}-${index}`} className="hover:bg-slate-50/50 transition-colors">
@@ -315,11 +323,6 @@ export default function Dashboard() {
                         <td className="px-4 py-4">
                           <div className="text-blue-700 font-extrabold truncate max-w-[200px]">{row.medication}</div>
                           <div className="text-[10px] text-slate-400 font-medium mt-0.5">{row.duration}</div>
-                        </td>
-                        <td className="px-4 py-4">
-                          <span className={`text-[9px] font-black px-2 py-0.5 rounded border uppercase tracking-wide ${statusStyles}`}>
-                            {row.status}
-                          </span>
                         </td>
                         <td className="px-6 py-4 text-right">
                           <Link to={row.route} className="inline-block p-1.5 text-slate-400 hover:text-[#0F2E6B] hover:bg-slate-50 rounded-lg transition-colors">
@@ -366,7 +369,7 @@ export default function Dashboard() {
           <div className="bg-[#0F2E6B] p-6 rounded-2xl text-white shadow-lg shadow-blue-900/10">
             <h3 className="text-xs font-bold uppercase tracking-wider mb-4">Pharmacy Actions</h3>
             <div className="grid grid-cols-2 gap-2 text-[9px] font-black tracking-wider uppercase">
-              <button onClick={() => navigate("/medicines")} className="bg-white/10 hover:bg-white/20 p-3.5 rounded-xl flex flex-col items-center gap-2 transition-all">SCAN MED</button>
+              <button onClick={() => navigate("/inventory")} className="bg-white/10 hover:bg-white/20 p-3.5 rounded-xl flex flex-col items-center gap-2 transition-all">SCAN MED</button>
               <button onClick={() => navigate("/inventory")} className="bg-white/10 hover:bg-white/20 p-3.5 rounded-xl flex flex-col items-center gap-2 transition-all">ADJUST STOCK</button>
               <button className="bg-white/10 hover:bg-white/20 p-3.5 rounded-xl flex flex-col items-center gap-2 transition-all">PRINT LABELS</button>
               <button className="bg-white/10 hover:bg-white/20 p-3.5 rounded-xl flex flex-col items-center gap-2 transition-all">CLINICAL REVIEW</button>
@@ -408,20 +411,35 @@ export default function Dashboard() {
 }
 
 // Normalized StatCard profile layout subcomponent
-function InventoryStatCard({ label, value, trend, isBlueBorder, fontColor, trendColor, onClick }) {
+function InventoryStatCard({ label, value, trend, isBlueBorder, isRedBorder, isOrangeBorder, fontColor, trendColor, onClick }) {
+  const isFontClass = fontColor && fontColor.startsWith('text-');
+  const isTrendClass = trendColor && trendColor.startsWith('text-');
+  const borderLeftClass = isBlueBorder
+    ? 'border-l-blue-900'
+    : isRedBorder
+      ? 'border-l-red-600'
+      : isOrangeBorder
+        ? 'border-l-orange-500'
+        : 'border-l-transparent';
+
   return (
     <button
       onClick={onClick}
-      className={`bg-white p-6 rounded-2xl shadow-sm border border-slate-100 border-l-4 text-left transition-all hover:shadow-md flex flex-col justify-between min-h-[135px] ${isBlueBorder ? 'border-l-blue-900' : 'border-l-transparent'
-        }`}
+      className={`bg-white p-6 rounded-2xl shadow-sm border border-slate-100 border-l-4 text-left transition-all hover:shadow-md flex flex-col justify-between min-h-[135px] ${borderLeftClass}`}
     >
       <p className="text-[9px] font-black text-slate-400 uppercase tracking-wider mb-1">{label}</p>
       <div className="flex items-baseline justify-between gap-2 w-full mt-auto">
-        <span className="text-3xl font-black leading-none" style={{ color: fontColor || '#0F2E6B' }}>
+        <span
+          className={`text-3xl font-black leading-none ${isFontClass ? fontColor : ''}`}
+          style={fontColor && !isFontClass ? { color: fontColor } : (!fontColor ? { color: '#0F2E6B' } : undefined)}
+        >
           {value}
         </span>
       </div>
-      <p className="text-[10px] mt-2 font-bold leading-none" style={{ color: trendColor || '#64748B' }}>
+      <p
+        className={`text-[10px] mt-2 font-bold leading-none ${isTrendClass ? trendColor : ''}`}
+        style={trendColor && !isTrendClass ? { color: trendColor } : (!trendColor ? { color: '#64748B' } : undefined)}
+      >
         {trend}
       </p>
     </button>
@@ -431,7 +449,8 @@ function InventoryStatCard({ label, value, trend, isBlueBorder, fontColor, trend
 function InventoryItemCard({ name, units, statusMode }) {
   const styleMap = {
     out: { bg: "bg-red-50 text-red-600 border-red-100", labelBg: "bg-red-100 text-red-700" },
-    low: { bg: "bg-orange-50 text-orange-600 border-orange-100", labelBg: "bg-orange-100 text-orange-700" },
+    expired: { bg: "bg-red-50 text-red-600 border-red-100", labelBg: "bg-red-100 text-red-700" },
+    low: { bg: "bg-orange-50 text-orange-500 border-orange-100", labelBg: "bg-orange-100 text-orange-500" },
     ok: { bg: "bg-blue-50 text-blue-600 border-blue-100", labelBg: "bg-slate-100 text-slate-500" }
   };
   const currentStyle = styleMap[statusMode] || styleMap.ok;

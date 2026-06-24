@@ -39,10 +39,10 @@ public class DoctorDutyFeeController {
     @GetMapping("/doctors")
     public ResponseEntity<?> getDoctorGroups() {
         log.info("Fetching doctor groups for duty settings...");
-        Map<String, List<String>> grouped = doctorDutyFeeService.getDoctorGroups();
+        Map<String, List<Map<String, Object>>> grouped = doctorDutyFeeService.getDoctorGroups();
         
         List<Map<String, Object>> doctorGroups = new ArrayList<>();
-        for (Map.Entry<String, List<String>> entry : grouped.entrySet()) {
+        for (Map.Entry<String, List<Map<String, Object>>> entry : grouped.entrySet()) {
             Map<String, Object> groupObj = new java.util.LinkedHashMap<>();
             groupObj.put("title", entry.getKey());
             groupObj.put("doctors", entry.getValue());

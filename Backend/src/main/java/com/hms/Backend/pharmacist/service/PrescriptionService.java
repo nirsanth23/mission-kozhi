@@ -2,18 +2,23 @@ package com.hms.Backend.pharmacist.service;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.hms.Backend.pharmacist.dto.PrescriptionDto;
 import com.hms.Backend.pharmacist.dto.PrescriptionItemDto;
+import com.hms.Backend.pharmacist.model.Medicine;
+import com.hms.Backend.pharmacist.model.MedicineStock;
 import com.hms.Backend.pharmacist.model.Prescription;
+import com.hms.Backend.pharmacist.repository.MedicineStockRepository;
 import com.hms.Backend.pharmacist.repository.PrescriptionRepository;
 import com.hms.Backend.receptionist.repository.PatientRegistrationRepository;
 import com.hms.Backend.receptionist.model.PatientRegistration;
@@ -21,6 +26,7 @@ import com.hms.Backend.admin.repository.DoctorRepository;
 import com.hms.Backend.doctor.repository.DoctorPatientRepository;
 
 @Service
+@Transactional
 public class PrescriptionService {
 
     @Autowired
@@ -37,6 +43,9 @@ public class PrescriptionService {
 
     @Autowired
     private com.hms.Backend.pharmacist.repository.MedicineRepository medicineRepository;
+
+    @Autowired
+    private MedicineStockRepository medicineStockRepository;
 
     // Return a flat DTO graph to avoid exposing JPA entities and lazy-loading behavior to API clients.
     public PrescriptionDto toDto(Prescription p) {
@@ -62,6 +71,7 @@ public class PrescriptionService {
                             }
                             dto.setPatientPhone(dp.getMobileNumber());
                             dto.setPatientGender("-");
+                            dto.setAllergies(dp.getAllergies());
                         });
                 });
         }
@@ -76,6 +86,7 @@ public class PrescriptionService {
                 });
         }
         dto.setStatus(p.getStatus());
+        dto.setPriority(p.getPriority());
         dto.setNotes(p.getNotes());
         dto.setSentToPharmacyAt(p.getSentToPharmacyAt());
         dto.setUpdatedAt(p.getUpdatedAt());
@@ -90,6 +101,7 @@ public class PrescriptionService {
             itemDto.setMorningDose(item.getMorningDose());
             itemDto.setAfternoonDose(item.getAfternoonDose());
             itemDto.setNightDose(item.getNightDose());
+            itemDto.setDuration(item.getDuration());
 
             BigDecimal unitPrice = BigDecimal.ZERO;
             String strength = "";
@@ -164,6 +176,7 @@ public class PrescriptionService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Prescription not found"));
 
         // Stamp update time whenever pharmacy touches status so history views have a reliable timeline.
+        String previousStatus = prescription.getStatus();
         String status = extractStatus(payload);
         prescription.setStatus(status);
         prescription.setUpdatedAt(LocalDateTime.now());
@@ -173,7 +186,57 @@ public class PrescriptionService {
             prescription.setBilledAmount(billedAmount);
         }
 
+        // Deduct stock for every dispensed medicine only on the first DISPENSED transition
+        // to avoid double-deducting if the endpoint is called again on an already-dispensed prescription.
+        if ("DISPENSED".equalsIgnoreCase(status) && !"DISPENSED".equalsIgnoreCase(previousStatus)) {
+            deductStockForPrescription(prescription);
+        }
+
         return toDto(prescriptionRepository.save(prescription));
+    }
+
+    /**
+     * Deduct the dispensed quantity for each item from the medicine's stock batches
+     * using a FIFO strategy (smallest batch id consumed first).
+     * Batches are set to 0 rather than deleted to preserve the audit trail.
+     */
+    private void deductStockForPrescription(Prescription prescription) {
+        if (prescription.getItems() == null) return;
+
+        for (com.hms.Backend.pharmacist.model.PrescriptionItem item : prescription.getItems()) {
+            String medicineName = item.getMedicineName();
+            if (medicineName == null || medicineName.isBlank()) continue;
+
+            int qtyToDeduct = (int) Math.round(parseQuantity(item.getQuantity()));
+            if (qtyToDeduct <= 0) continue;
+
+            Optional<Medicine> medOpt = medicineRepository.findByNameIgnoreCase(medicineName.trim());
+            if (medOpt.isEmpty()) {
+                // Medicine not found in inventory — skip gracefully so dispense is not blocked.
+                continue;
+            }
+
+            Medicine medicine = medOpt.get();
+            List<MedicineStock> batches = medicine.getStockBatches();
+            if (batches == null || batches.isEmpty()) continue;
+
+            // Sort batches by id (ascending) for FIFO deduction; earliest batch is consumed first.
+            List<MedicineStock> sorted = batches.stream()
+                    .sorted(Comparator.comparingLong(MedicineStock::getId))
+                    .toList();
+
+            int remaining = qtyToDeduct;
+            for (MedicineStock batch : sorted) {
+                if (remaining <= 0) break;
+                int batchQty = batch.getQuantity() != null ? batch.getQuantity() : 0;
+                if (batchQty <= 0) continue;
+
+                int deduct = Math.min(batchQty, remaining);
+                batch.setQuantity(batchQty - deduct);
+                medicineStockRepository.save(batch);
+                remaining -= deduct;
+            }
+        }
     }
 
     private String extractStatus(JsonNode payload) {

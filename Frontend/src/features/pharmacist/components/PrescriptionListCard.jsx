@@ -24,7 +24,7 @@ export default function PrescriptionListCard({ item, isFinished }) {
   // Provide a short status label and color class so the list shows actionable state
   // without requiring users to open the prescription.
   const statusText = isFinished ? "Completed" : "Needs Dispensing";
-  const statusTextClass = isFinished ? "text-emerald-500" : "text-amber-500";
+  const statusTextClass = isFinished ? "text-emerald-500" : "text-blue-500";
 
   // Action area: finished items show a completed icon, pending items link into the
   // prescription detail view so the pharmacist can immediately act on it.

@@ -42,9 +42,9 @@ export default function AddNewGroup() {
   const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
 
   return (
-    <div className="bg-[#F2F4F7] min-h-screen p-8 pt-24" style={{ fontFamily: "'Poppins', sans-serif" }}>
+    <div className="bg-[#F2F4F7] min-h-screen p-8" style={{ fontFamily: "'Poppins', sans-serif" }}>
       <div className="max-w-7xl mx-auto">
-        
+
         {/* Navigation Breadcrumbs & Header */}
         <div className="mb-8 flex items-center justify-between">
           <div className="flex flex-col gap-2">
@@ -56,7 +56,7 @@ export default function AddNewGroup() {
               <span className="text-slate-600">Add New Group</span>
             </div>
             <h1 className="text-2xl font-extrabold text-slate-900 flex items-center gap-3">
-              <button 
+              <button
                 type="button"
                 onClick={() => navigate("/medicine-groups")}
                 className="p-1.5 hover:bg-slate-200 rounded-lg text-slate-600 transition-colors"
@@ -75,14 +75,14 @@ export default function AddNewGroup() {
         )}
 
         <form onSubmit={handleSubmit} className="grid grid-cols-12 gap-8">
-          
+
           {/* MAIN FORM AREA (Left 8 Columns) */}
           <div className="col-span-12 lg:col-span-8 space-y-6">
-            
+
             <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
               <div className="flex items-center gap-3 mb-6">
                 <div className="p-2 bg-blue-50 text-blue-600 rounded-lg">
-                  <FolderPlus size={20}/>
+                  <FolderPlus size={20} />
                 </div>
                 <h2 className="text-lg font-extrabold text-[#0F2E6B]">Group Specifications</h2>
               </div>
@@ -91,8 +91,8 @@ export default function AddNewGroup() {
                 {/* Group Name */}
                 <div>
                   <label className={labelCls}>Medicine Group Name <span className="text-red-500">*</span></label>
-                  <input 
-                    placeholder="e.g. Analgesics, Antibiotics, Antihypertensives" 
+                  <input
+                    placeholder="e.g. Analgesics, Antibiotics, Antihypertensives"
                     className={inputCls}
                     value={groupName}
                     onChange={(e) => setGroupName(e.target.value)}
@@ -102,9 +102,9 @@ export default function AddNewGroup() {
                 {/* Description */}
                 <div>
                   <label className={labelCls}>Group Description</label>
-                  <textarea 
-                    rows={6} 
-                    placeholder="Provide a clinical description of this group's primary therapeutic classification and chemical indications..." 
+                  <textarea
+                    rows={6}
+                    placeholder="Provide a clinical description of this group's primary therapeutic classification and chemical indications..."
                     className={inputCls + " resize-none"}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
@@ -117,7 +117,7 @@ export default function AddNewGroup() {
 
           {/* SIDEBAR AREA (Right 4 Columns) */}
           <div className="col-span-12 lg:col-span-4 space-y-6">
-            
+
             {/* Safety & Protocol Info */}
             <div className="bg-blue-50/50 p-6 rounded-2xl border border-blue-100 flex gap-4">
               <Info size={24} className="text-blue-600 shrink-0 mt-0.5" />
@@ -138,8 +138,8 @@ export default function AddNewGroup() {
               >
                 <Save size={18} /> {isSaving ? "Saving..." : "Save Details"}
               </button>
-              
-              <button 
+
+              <button
                 type="button"
                 onClick={() => navigate("/medicine-groups")}
                 className="w-full bg-white text-slate-500 py-3 rounded-xl font-bold flex items-center justify-center gap-2 border border-slate-200 hover:bg-slate-50 transition-all"

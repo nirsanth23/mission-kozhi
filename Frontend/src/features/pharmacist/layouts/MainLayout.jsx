@@ -15,7 +15,7 @@ export default function MainLayout() {
         <Sidebar />
 
         {/* MAIN CONTENT — pushed right by sidebar width */}
-        <main className="flex-1 ml-[280px] pt-12 px-10 pb-10">
+        <main className="flex-1 ml-[240px]">
           <Outlet />
         </main>
       </div>

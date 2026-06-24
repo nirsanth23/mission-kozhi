@@ -1,25 +1,33 @@
 import React, { useState, useEffect } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useNavigate, useLocation } from "react-router-dom";
 import {
   LayoutGrid,
   CalendarDays,
   CirclePlus,
   User,
   CreditCard,
-  MessageSquare,
-  Search,
   Ambulance,
-  Bell,
+  Archive,
   ChevronDown,
   Settings,
   LogOut,
+  Asterisk,
+  HelpCircle,
+  Activity,
+  Shield,
 } from "lucide-react";
 import { logout } from "../../auth/services/authService";
 import { useRef } from "react";
 import { getReceptionistProfile } from "../services/receptionistService";
+import Swal from "sweetalert2";
 
 const Sidebar = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Paths that should keep Dashboard highlighted in the sidebar
+  const dashboardSubPaths = ["/receptionist/patient-checkin"];
+  const isDashboardActive = location.pathname === "/receptionist" || dashboardSubPaths.includes(location.pathname);
 
   const [profile, setProfile] = useState({ name: "Loading...", profilePic: null });
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -52,45 +60,54 @@ const Sidebar = () => {
 
   const menuItems = [
     { icon: LayoutGrid, label: "Dashboard", path: "/receptionist" },
-    { icon: CalendarDays, label: "Appointment scheduling", path: "/receptionist/appointments", indent: true },
+    { icon: CalendarDays, label: "Appointments", path: "/receptionist/appointments", indent: true },
     { icon: CirclePlus, label: "Patient Registration", path: "/receptionist/registration", indent: true },
-    { icon: User, label: "Doctor availability", path: "/receptionist/doctors-schedule", indent: true },
+    { icon: User, label: "Doctor Schedule", path: "/receptionist/doctors-schedule", indent: true },
     { icon: CreditCard, label: "Billing", path: "/receptionist/payments/general-fee", indent: true },
-    { icon: MessageSquare, label: "Messages", path: "/receptionist/messages" },
-    { icon: Search, label: "Self-Service", path: "/receptionist/self-service" },
+    { icon: Activity, label: "Physiotherapy", path: "/receptionist/physiotherapy", indent: true },
+    { icon: Shield, label: "Insurance", path: "/receptionist/insurance", indent: true },
+    { icon: HelpCircle, label: "Visitor Inquiry", path: "/receptionist/visitor-inquiries", indent: true },
     { icon: Ambulance, label: "Ambulance", path: "/receptionist/ambulance" },
-    { icon: Bell, label: "Notifications", path: "/receptionist/notifications" },
+    { icon: Asterisk, label: "Accident & Emergency", path: "/receptionist/emergency", iconSize: 22, strokeWidth: 3 },
   ];
 
   return (
-    <aside className="h-full w-64 bg-[#061E8A] flex flex-col pt-8 pb-6 no-print overflow-hidden shadow-2xl font-['Poppins',sans-serif]">
+    <aside className="h-full w-64 bg-[#061E8A] flex flex-col pt-8 pb-6 no-print overflow-hidden shadow-2xl font-['Inter',sans-serif]">
       <nav className="flex-1">
-        <div className="px-10 mb-4">
+        <div className="px-[26px] mb-4">
           <span className="text-[12px] font-bold uppercase tracking-[1.2px] text-white/60">MAIN MENU</span>
         </div>
 
-        <ul className="space-y-0.5">
+        <ul className="space-y-1">
           {menuItems.map((item) => {
             const Icon = item.icon;
+            // Special case: Dashboard should also be active on visitor-inquiries page
+            const forceDashboardActive = item.path === "/receptionist" && isDashboardActive;
             return (
-              <li key={`${item.label}-${item.path}`} className={item.indent ? "pl-6" : "pl-4"}>
+              <li key={`${item.label}-${item.path}`} className="w-full pl-4">
                 <NavLink
                   to={item.path}
                   end={item.path === "/receptionist"}
-                    className={({ isActive }) =>
-                      isActive
-                        ? `flex items-center gap-3.5 px-5 py-2.5 w-full bg-white text-[#061E8A] rounded-l-[12px] cursor-pointer font-semibold`
-                        : `flex items-center gap-3.5 py-2.5 px-5 w-full text-white/80 rounded-none hover:text-white hover:bg-white/10 hover:rounded-l-[12px] hover:shadow-lg cursor-pointer`
-                    }
+                    className={({ isActive }) => {
+                      const active = forceDashboardActive || isActive;
+                      return active
+                        ? `flex items-center gap-3.5 px-4 h-[44px] w-full bg-white text-[#061E8A] rounded-l-[8px] cursor-pointer font-semibold`
+                        : `flex items-center gap-3.5 px-4 h-[44px] w-[224px] text-white hover:bg-white/10 rounded-[8px] cursor-pointer font-semibold`;
+                    }}
                 >
-                  {({ isActive }) => (
-                    <>
-                        <Icon className={isActive ? "text-[#061E8A]" : "text-white"} size={18} strokeWidth={2.2} />
-                        <span className={`${isActive ? "text-[#061E8A] font-semibold" : "text-white/95 font-normal"} text-[13px] leading-[19.5px] tracking-[-0.32px]`}>
-                        {item.label}
-                      </span>
-                    </>
-                  )}
+                  {({ isActive }) => {
+                    const active = forceDashboardActive || isActive;
+                    return (
+                      <>
+                        <div className="w-6 flex items-center justify-center shrink-0">
+                          <Icon className={active ? "text-[#061E8A]" : "text-white"} size={item.iconSize || 18} strokeWidth={item.strokeWidth || 2.2} />
+                        </div>
+                        <span className="text-[14px] font-semibold leading-[20px] tracking-normal">
+                          {item.label}
+                        </span>
+                      </>
+                    );
+                  }}
                 </NavLink>
               </li>
             );

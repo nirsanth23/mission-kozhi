@@ -138,7 +138,7 @@ export function buildPharmacistNotifications(medicines = [], options = {}) {
         title: "Low Stock Alert",
         message: `${medicineName} has only ${activeStock} active units left.`,
         medicineId,
-        route: medicineId ? `/medicines/${medicineId}` : "/medicines",
+        route: medicineId ? `/medicines/${medicineId}` : "/inventory",
       });
     }
 
@@ -151,7 +151,7 @@ export function buildPharmacistNotifications(medicines = [], options = {}) {
         title: "Expired Stock Alert",
         message: `${medicineName} has ${expiredStock} expired units that require immediate action.`,
         medicineId,
-        route: "/expired-medicines",
+        route: "/inventory?tab=expired",
       });
     }
 
