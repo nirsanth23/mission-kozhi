@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import Swal from "sweetalert2";
-import { getAllInventoryItems, deleteInventoryItem } from "../../../services/adminService";
+import { getAllInventoryItems, deleteInventoryItem, updateInventoryItem, getDepartments } from "../../../services/adminService";
 import {
   AlertCircle,
   AlertTriangle,
@@ -25,6 +25,17 @@ import {
   Zap
 } from "lucide-react";
 
+const FALLBACK_DEPARTMENTS = [
+  "Pharmacy",
+  "Cardiology",
+  "Radiology",
+  "ICU",
+  "Emergency",
+  "Pediatrics",
+  "General Ward",
+  "Outpatient Department (OPD)"
+];
+
 export default function InventoryControl() {
   const [activeTab, setActiveTab] = useState("All Items");
   const [searchQuery, setSearchQuery] = useState("");
@@ -36,6 +47,120 @@ export default function InventoryControl() {
 
   const [inventoryItems, setInventoryItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [departments, setDepartments] = useState([]);
+  const [isMovementModalOpen, setIsMovementModalOpen] = useState(false);
+  const [movementForm, setMovementForm] = useState({
+    itemId: "",
+    toDepartment: "",
+    quantity: 1,
+    purpose: ""
+  });
+
+  const loadDepartments = async () => {
+    try {
+      const data = await getDepartments();
+      if (Array.isArray(data) && data.length > 0) {
+        setDepartments(data.map(d => d.name || d));
+      } else {
+        setDepartments(FALLBACK_DEPARTMENTS);
+      }
+    } catch (err) {
+      console.warn("Failed to fetch departments from server, using fallback list:", err);
+      setDepartments(FALLBACK_DEPARTMENTS);
+    }
+  };
+
+  useEffect(() => {
+    loadDepartments();
+  }, []);
+
+  const handleOpenMovementModal = (selectedItem = null) => {
+    setMovementForm({
+      itemId: selectedItem ? selectedItem.id : (inventoryItems[0]?.id || ""),
+      toDepartment: departments[0] || "Pharmacy",
+      quantity: 1,
+      purpose: ""
+    });
+    setIsMovementModalOpen(true);
+  };
+
+  const handleTransferSubmit = async (e) => {
+    e.preventDefault();
+    const { itemId, toDepartment, quantity, purpose } = movementForm;
+    if (!itemId || !toDepartment || !quantity || !purpose) {
+      Swal.fire({
+        icon: "warning",
+        title: "Incomplete Fields",
+        text: "Please fill in all the details for stock transfer."
+      });
+      return;
+    }
+
+    const selectedItem = inventoryItems.find(item => String(item.id) === String(itemId));
+    if (!selectedItem) {
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: "Selected inventory item not found."
+      });
+      return;
+    }
+
+    const qtyNum = Number(quantity);
+    if (qtyNum <= 0) {
+      Swal.fire({
+        icon: "warning",
+        title: "Invalid Quantity",
+        text: "Transfer quantity must be greater than zero."
+      });
+      return;
+    }
+
+    if (qtyNum > selectedItem.stock) {
+      Swal.fire({
+        icon: "warning",
+        title: "Insufficient Stock",
+        text: `Cannot transfer ${qtyNum} units. Only ${selectedItem.stock} units of "${selectedItem.name}" are available in stock.`
+      });
+      return;
+    }
+
+    try {
+      const updatedStock = selectedItem.stock - qtyNum;
+      
+      let newStatus = selectedItem.status;
+      if (updatedStock === 0) {
+        newStatus = "CRITICAL";
+      } else if (updatedStock < 100) {
+        newStatus = "LOW STOCK";
+      } else {
+        newStatus = "OPTIMAL";
+      }
+
+      await updateInventoryItem(selectedItem.id, {
+        ...selectedItem,
+        stock: updatedStock,
+        status: newStatus
+      });
+
+      Swal.fire({
+        icon: "success",
+        title: "Transfer Successful",
+        html: `Successfully transferred <strong>${qtyNum}</strong> units of <strong>${selectedItem.name}</strong> to the <strong>${toDepartment}</strong> department.<br/><em>Purpose: ${purpose}</em>`,
+        confirmButtonColor: "#0B2265"
+      });
+
+      setIsMovementModalOpen(false);
+      loadInventory();
+    } catch (err) {
+      console.error("Failed to perform stock transfer:", err);
+      Swal.fire({
+        icon: "error",
+        title: "Transfer Failed",
+        text: "An error occurred while trying to process the stock transfer."
+      });
+    }
+  };
 
   const loadInventory = async () => {
     try {
@@ -91,12 +216,8 @@ export default function InventoryControl() {
     loadInventory();
   }, []);
 
-  const criticalAlerts = useMemo(() => {
-    return inventoryItems.filter(item => item.stock === 0);
-  }, [inventoryItems]);
-
-  const warningItems = useMemo(() => {
-    return inventoryItems.filter(item => item.stock > 0 && item.stock < 100);
+  const lowStockCount = useMemo(() => {
+    return inventoryItems.filter(item => item.stock < 100).length;
   }, [inventoryItems]);
 
   const handleDeleteItem = (id, name) => {
@@ -159,7 +280,10 @@ export default function InventoryControl() {
           <h1 className="text-[26px] font-extrabold text-[#0B2265] leading-tight">Inventory Control Module</h1>
         </div>
         <div className="flex items-center gap-3">
-          <button className="flex items-center gap-2 px-4 py-2 border border-gray-200 hover:border-[#0B2265] rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-slate-50 transition-all cursor-pointer">
+          <button
+            onClick={handleOpenMovementModal}
+            className="flex items-center gap-2 px-4 py-2 border border-gray-200 hover:border-[#0B2265] rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-slate-50 transition-all cursor-pointer"
+          >
             <TrendingUp size={14} className="text-[#0B2265]" />
             <span>Stock Movement</span>
           </button>
@@ -175,168 +299,32 @@ export default function InventoryControl() {
 
       {/* Grid: 4 Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
-
-        {/* Card 1: Critical Alerts */}
-        <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm relative overflow-hidden flex flex-col justify-between min-h-[260px]">
-          <div className="absolute top-0 left-0 bottom-0 w-1 bg-[#D84B4B]"></div>
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <AlertCircle className="text-[#D84B4B]" size={18} />
-                <h3 className="font-extrabold text-[15px] text-[#D84B4B]">Critical Alerts</h3>
-              </div>
-              <span className="bg-[#D84B4B] text-white text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full">
-                {criticalAlerts.length.toString().padStart(2, "0")}
-              </span>
-            </div>
-
-            <div className="space-y-4 max-h-[170px] overflow-y-auto pr-1">
-              {criticalAlerts.length === 0 ? (
-                <p className="text-xs text-gray-400 font-semibold mt-4">No critical stock alerts registered.</p>
-              ) : (
-                criticalAlerts.map((item, idx) => (
-                  <div key={item.id} className={idx > 0 ? "pt-3 border-t border-gray-100" : ""}>
-                    <p className="text-xs font-extrabold text-[#D84B4B]">{item.name}</p>
-                    <p className="text-[11px] text-gray-500 mt-0.5 leading-snug">
-                      Out of stock in {item.storageLocation || "ledger"}
-                    </p>
-                    <button className="mt-2 text-[9px] font-black text-white bg-[#D84B4B] hover:bg-red-700 px-4 py-1.5 rounded-lg transition-colors uppercase tracking-wider cursor-pointer">
-                      Urgent Restock
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Card 2: Equipment Status */}
-        <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between min-h-[260px]">
-          <div>
-            <div className="flex items-center justify-between mb-3.5">
-              <h3 className="font-extrabold text-[15px] text-slate-800">Equipment Status</h3>
-              <a href="#" className="text-xs font-bold text-[#0B2265] hover:underline">View Catalog</a>
-            </div>
-
-            <div className="space-y-2.5">
-              {[
-                { name: "Ventilator V1-X", desc: "Critical Care Equipment", status: "AVAILABLE", icon: Wind, iconColor: "text-[#0D7A5F]", iconBg: "bg-[#0D7A5F]/10", badgeColor: "bg-[#0D7A5F] text-white" },
-                { name: "Portable X-Ray", desc: "Diagnostic Equipment", status: "CRITICAL", icon: HardDrive, iconColor: "text-[#D84B4B]", iconBg: "bg-[#D84B4B]/10", badgeColor: "bg-[#FFEBEE] text-[#D84B4B]" },
-                { name: "ECG Monitor PRO", desc: "Patient Monitoring", status: "LOW STOCK", icon: Activity, iconColor: "text-[#0B2265]", iconBg: "bg-[#0B2265]/10", badgeColor: "bg-[#ECEFF1] text-[#78909C]" },
-                { name: "Defibrillator D2", desc: "Emergency Equipment", status: "AVAILABLE", icon: Zap, iconColor: "text-[#0D7A5F]", iconBg: "bg-[#0D7A5F]/10", badgeColor: "bg-[#0D7A5F] text-white" }
-              ].map((eq, i) => {
-                const Icon = eq.icon;
-                return (
-                  <div key={i} className="flex items-center justify-between text-xs py-1.5 border-b border-slate-50 last:border-0">
-                    <div className="flex items-center gap-2.5">
-                      <div className={`w-8 h-8 rounded-lg ${eq.iconBg} flex items-center justify-center`}>
-                        <Icon size={15} className={eq.iconColor} />
-                      </div>
-                      <div>
-                        <p className="font-extrabold text-slate-700 leading-tight">{eq.name}</p>
-                        <p className="text-[10px] text-gray-400 mt-0.5">{eq.desc}</p>
-                      </div>
-                    </div>
-                    <span className={`text-[8px] font-black px-2 py-0.5 rounded uppercase ${eq.badgeColor}`}>
-                      {eq.status}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Card 3: Supply Chain Pipeline */}
-        <div className="bg-[#0B2265] text-white rounded-2xl p-5 shadow-sm flex flex-col justify-between min-h-[260px]">
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="font-extrabold text-[15px] opacity-90">Supply Chain Pipeline</h3>
-              <Truck size={16} className="opacity-70" />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 mb-3 border-b border-white/10 pb-3">
-              <div>
-                <p className="text-[9px] uppercase tracking-wider text-blue-200 font-bold">Active Orders</p>
-                <p className="text-2xl font-black">08</p>
-              </div>
-              <div>
-                <p className="text-[9px] uppercase tracking-wider text-blue-200 font-bold">Pending Delivery</p>
-                <p className="text-2xl font-black">03</p>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              <div>
-                <div className="flex justify-between text-[11px] font-bold">
-                  <span className="opacity-95">PO #44192 - MedTech Inc.</span>
-                  <span className="text-blue-300">75% Shipped</span>
-                </div>
-                <div className="w-full bg-blue-950 rounded-full h-1.5 mt-1 overflow-hidden">
-                  <div className="bg-[#4FC3F7] h-full rounded-full" style={{ width: "75%" }}></div>
-                </div>
-                <div className="flex items-center gap-1 text-[9px] text-blue-200 mt-1">
-                  <Clock size={10} />
-                  <span>ETA: Oct 24, 2023</span>
-                </div>
-              </div>
-
-              <div>
-                <div className="flex justify-between text-[11px] font-bold">
-                  <span className="opacity-95">PO #44205 - PharmaLink</span>
-                  <span className="text-blue-300">20% Processing</span>
-                </div>
-                <div className="w-full bg-blue-950 rounded-full h-1.5 mt-1 overflow-hidden">
-                  <div className="bg-[#4FC3F7] h-full rounded-full" style={{ width: "20%" }}></div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 mt-4 pt-2">
-            <button className="text-[10px] font-black bg-white text-[#0B2265] py-2 px-2 rounded-lg hover:bg-slate-100 transition-all uppercase text-center truncate cursor-pointer">
-              Create Purchase Order
-            </button>
-            <button className="text-[10px] font-black border border-white/30 text-white py-2 px-2 rounded-lg hover:bg-white/10 transition-all uppercase text-center truncate cursor-pointer">
-              Track Shipments
-            </button>
-          </div>
-        </div>
-
-        {/* Card 4: Warnings */}
-        <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm relative overflow-hidden flex flex-col justify-between min-h-[260px]">
-          <div className="absolute top-0 left-0 bottom-0 w-1 bg-orange-500"></div>
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="text-slate-400" size={18} />
-                <h3 className="font-extrabold text-[15px] text-slate-800">Warnings</h3>
-              </div>
-              <span className="bg-[#ECEFF1] text-[#546E7A] text-[10px] font-bold px-2 py-0.5 rounded-full">
-                {warningItems.length.toString().padStart(2, "0")}
-              </span>
-            </div>
-
-            <div className="space-y-4 max-h-[170px] overflow-y-auto pr-1">
-              {warningItems.length === 0 ? (
-                <p className="text-xs text-gray-400 font-semibold mt-4">No stock level warnings active.</p>
-              ) : (
-                warningItems.map((item, idx) => (
-                  <div key={item.id} className={`flex justify-between items-start ${idx > 0 ? "pt-3 border-t border-slate-50" : ""}`}>
-                    <div>
-                      <p className="text-xs font-bold text-slate-800">{item.name}</p>
-                      <p className="text-[10px] text-gray-400 mt-0.5">{item.storageLocation || "ledger"}</p>
-                    </div>
-                    <span className="text-[10px] font-bold text-orange-500 whitespace-nowrap">
-                      Low ({item.stock} {item.unit})
-                    </span>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-
+        <InventoryStatCard
+          label="Total Inventory Items"
+          value={inventoryItems.length}
+          trend={`${inventoryItems.length} items cataloged`}
+          isBlueBorder
+        />
+        <InventoryStatCard
+          label="Low Stock Items"
+          value={lowStockCount}
+          trend={`${lowStockCount} items below threshold`}
+          fontColor={lowStockCount > 0 ? "text-orange-500" : undefined}
+          trendColor={lowStockCount > 0 ? "text-orange-500" : undefined}
+          isOrangeBorder={lowStockCount > 0}
+        />
+        <InventoryStatCard
+          label="Stock Movements"
+          value={24}
+          trend="24 entries this month"
+          isBlueBorder
+        />
+        <InventoryStatCard
+          label="Pending Requests"
+          value={8}
+          trend="8 requests pending approval"
+          isBlueBorder
+        />
       </div>
 
       {/* Tabs and Controls */}
@@ -449,8 +437,12 @@ export default function InventoryControl() {
                     </td>
                     <td className="py-4 px-6">
                       <div className="flex items-center justify-center gap-3">
-                        <button className="p-1.5 text-blue-500 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-all cursor-pointer" title="View details">
-                          <Eye size={14} />
+                        <button
+                          onClick={() => handleOpenMovementModal(item)}
+                          className="p-1.5 text-blue-500 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-all cursor-pointer"
+                          title="Stock Movement"
+                        >
+                          <TrendingUp size={14} />
                         </button>
                         <button className="p-1.5 text-gray-400 hover:text-slate-800 hover:bg-slate-50 rounded-lg transition-all cursor-pointer" title="Edit item">
                           <Edit2 size={13} />
@@ -497,6 +489,158 @@ export default function InventoryControl() {
 
       </div>
 
+      {/* Stock Movement Modal */}
+      {isMovementModalOpen && (
+        <div className="fixed inset-0 bg-[#0B2265]/40 backdrop-blur-sm flex items-center justify-center z-50 p-4 transition-all duration-300 animate-in fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-md w-full overflow-hidden animate-in fade-in zoom-in duration-200 font-sans">
+            {/* Modal Header */}
+            <div className="bg-[#0B2265] px-6 py-4 flex justify-between items-center text-white">
+              <div className="flex items-center gap-2">
+                <TrendingUp size={18} />
+                <h3 className="font-extrabold text-sm tracking-wide uppercase">Stock Movement / Transfer</h3>
+              </div>
+              <button 
+                type="button"
+                onClick={() => setIsMovementModalOpen(false)} 
+                className="text-white/80 hover:text-white transition-colors text-lg font-bold cursor-pointer"
+              >
+                &times;
+              </button>
+            </div>
+
+            {/* Modal Form */}
+            <form onSubmit={handleTransferSubmit} className="p-6 space-y-4">
+              <div>
+                <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
+                  Select Inventory Item
+                </label>
+                <select
+                  value={movementForm.itemId}
+                  onChange={(e) => {
+                    const selectedId = e.target.value;
+                    const selected = inventoryItems.find(item => String(item.id) === String(selectedId));
+                    setMovementForm(p => ({
+                      ...p,
+                      itemId: selectedId,
+                      quantity: selected ? Math.min(Number(p.quantity), selected.stock) || 1 : 1
+                    }));
+                  }}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 h-[40px] cursor-pointer"
+                  required
+                >
+                  <option value="" disabled>-- Choose Item --</option>
+                  {inventoryItems.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name} ({item.stock} {item.unit} available)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
+                    Target Department
+                  </label>
+                  <select
+                    value={movementForm.toDepartment}
+                    onChange={(e) => setMovementForm(p => ({ ...p, toDepartment: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 h-[40px] cursor-pointer"
+                    required
+                  >
+                    <option value="" disabled>-- Choose Dept --</option>
+                    {departments.map((dept) => (
+                      <option key={dept} value={dept}>{dept}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
+                    Quantity to Transfer
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={movementForm.quantity}
+                    onChange={(e) => setMovementForm(p => ({ ...p, quantity: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 h-[40px]"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
+                  Purpose / Reason
+                </label>
+                <textarea
+                  value={movementForm.purpose}
+                  onChange={(e) => setMovementForm(p => ({ ...p, purpose: e.target.value }))}
+                  placeholder="Describe the purpose of this stock movement (e.g. ward restock, clinical dispatch, emergency reserves)..."
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 min-h-[80px]"
+                  required
+                />
+              </div>
+
+              {/* Form Action Buttons */}
+              <div className="flex gap-3 pt-4 border-t border-slate-100 justify-end font-sans">
+                <button
+                  type="button"
+                  onClick={() => setIsMovementModalOpen(false)}
+                  className="px-4 py-2.5 bg-slate-50 text-slate-500 text-xs font-bold rounded-xl border border-slate-200 hover:bg-slate-100 transition-all cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 bg-[#0B2265] hover:bg-[#081a4d] text-white text-xs font-bold rounded-xl shadow-lg shadow-[#0B2265]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                >
+                  Confirm Transfer
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+}
+
+// ─── Shared Sub-components ────────────────────────────────────────────────────
+
+function InventoryStatCard({ label, value, trend, isBlueBorder, isRedBorder, isOrangeBorder, fontColor, trendColor, onClick }) {
+  const isFontClass  = fontColor  && fontColor.startsWith("text-");
+  const isTrendClass = trendColor && trendColor.startsWith("text-");
+  const borderLeftClass = isBlueBorder
+    ? "border-l-[#0B2265]"
+    : isRedBorder
+    ? "border-l-red-600"
+    : isOrangeBorder
+    ? "border-l-orange-500"
+    : "border-l-transparent";
+
+  return (
+    <div
+      onClick={onClick}
+      className={`bg-white p-6 rounded-2xl shadow-sm border border-slate-100 border-l-4 text-left transition-all hover:shadow-md flex flex-col justify-between min-h-[135px] ${borderLeftClass} ${onClick ? "cursor-pointer" : ""}`}
+    >
+      <p className="text-[9px] font-black text-slate-400 uppercase tracking-wider mb-1">{label}</p>
+      <div className="flex items-baseline justify-between gap-2 w-full mt-auto">
+        <span
+          className={`text-3xl font-black leading-none ${isFontClass ? fontColor : ""}`}
+          style={fontColor && !isFontClass ? { color: fontColor } : (!fontColor ? { color: "#0B2265" } : undefined)}
+        >
+          {value}
+        </span>
+      </div>
+      <p
+        className={`text-[10px] mt-2 font-bold leading-none ${isTrendClass ? trendColor : ""}`}
+        style={trendColor && !isTrendClass ? { color: trendColor } : (!trendColor ? { color: "#64748B" } : undefined)}
+      >
+        {trend}
+      </p>
     </div>
   );
 }

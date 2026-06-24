@@ -28,6 +28,9 @@ import AddInventoryStock from "./pages/AddInventoryStock";
 import BloodBank from "./pages/BloodBank";
 import AddBloodUnit from "./pages/AddBloodUnit";
 import Assets from "./pages/Assets";
+import SupplierManagement from "./pages/SupplierManagement";
+import PendingRequests from "./pages/PendingRequests";
+import ReportsAnalytics from "./pages/ReportsAnalytics";
 import { MedicineProvider } from "../pharmacist/context/MedicineContext.jsx";
 
 
@@ -129,6 +132,9 @@ export default function AdminRoutes() {
       {/* Figma Specific Module Routes */}
       <Route path="inventory-control" element={<InventoryControl />} />
       <Route path="inventory-control-add" element={<AddInventoryStock />} />
+      <Route path="inventory-control/pending-requests" element={<PendingRequests />} />
+      <Route path="inventory-control/reports-analytics" element={<ReportsAnalytics />} />
+      <Route path="inventory-control/suppliers" element={<SupplierManagement />} />
       <Route path="billing" element={<PlaceholderPage title="Billing & Financial Analytics" />} />
       <Route path="ambulance" element={<PlaceholderPage title="Ambulance Management" />} />
       <Route path="operation-theatre" element={<PlaceholderPage title="Operation Theatre" />} />
