@@ -4,10 +4,13 @@ import {
   Printer, RefreshCw, ChevronRight, MessageSquare, BarChart3, Send, Calendar
 } from "lucide-react";
 import axios from "axios";
+import toast from "react-hot-toast";
+import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
 
 export default function NursePhysicians() {
   const navigate = useNavigate();
+  const modal = useModal();
   const [staffData, setStaffData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedStaff, setSelectedStaff] = useState(null);
@@ -64,10 +67,10 @@ export default function NursePhysicians() {
 
   const handleSaveHandoff = () => {
     if (!handoffNotes.trim()) {
-      alert("Please enter handoff progress notes.");
+      toast.error("Please enter handoff progress notes.");
       return;
     }
-    alert("✅ Shift Handoff Report saved successfully!");
+    toast.success("Shift Handoff Report saved successfully!");
     setHandoffNotes("");
   };
 
@@ -75,24 +78,32 @@ export default function NursePhysicians() {
     window.print();
   };
 
-  const handleRequestShiftChange = () => {
-    const detail = prompt("Enter details of the shift change you want to request (e.g. swap Day Shift with Night Shift on Sunday):");
+  const handleRequestShiftChange = async () => {
+    const detail = await modal.prompt({
+      title: "Request Shift Change",
+      message: "Enter details of the shift change (e.g. swap Day Shift with Night Shift on Sunday):",
+      confirmText: "Submit Request"
+    });
     if (detail) {
-      alert(`✅ Shift Change request for "${detail}" submitted to Floor Manager!`);
+      toast.success(`Shift Change request submitted to Floor Manager!`);
     }
   };
 
-  const handleSendDM = () => {
+  const handleSendDM = async () => {
     if (!selectedStaff) return;
-    const msg = prompt(`Send direct message to ${selectedStaff.name}:`);
+    const msg = await modal.prompt({
+      title: `Message ${selectedStaff.name}`,
+      message: `Enter your message:`,
+      confirmText: "Send"
+    });
     if (msg) {
-      alert(`✅ Message sent to ${selectedStaff.name}: "${msg}"`);
+      toast.success(`Message sent to ${selectedStaff.name}!`);
     }
   };
 
   const handleViewPerfLog = () => {
     if (!selectedStaff) return;
-    alert(`📋 Performance Log for ${selectedStaff.name}:\n\n• Shift Compliance: 99.2%\n• Hourly Vitals Round Compliance: 100%\n• Patient Satisfaction Score: 4.9 / 5.0\n• Incidents Logged: 0\n• Active Credentials: Valid`);
+    toast(`Performance Log: ${selectedStaff.name} — Shift Compliance: 99.2% | Vitals Compliance: 100% | Satisfaction: 4.9/5.0`, { icon: "📋", duration: 5000 });
   };
 
   const currentFormattedDate = useMemo(() => {

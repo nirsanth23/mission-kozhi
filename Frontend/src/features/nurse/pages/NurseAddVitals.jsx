@@ -7,6 +7,7 @@ import {
   Paperclip, History, AlertCircle, Check
 } from "lucide-react";
 import NurseLayout from "../component/layout/NurseLayout";
+import toast from "react-hot-toast";
 
 const defaultVitals = [
   { key: "temperature", label: "Temperature", icon: <Thermometer className="text-orange-500" />, unit: "°F" },
@@ -91,7 +92,7 @@ export default function NurseAddVitals() {
 
   async function onSubmit() {
     if (!clinicalChecks.allergyVerified) {
-      alert("⚠️ Please verify patient allergies before submitting.");
+      toast.error("Please verify patient allergies before submitting.");
       return;
     }
     try {
@@ -113,10 +114,10 @@ export default function NurseAddVitals() {
       setNotes("");
       setMedications("");
       setAttachment(null);
-      alert("✅ Patient vitals recorded successfully!");
+      toast.success("Patient vitals recorded successfully!");
     } catch (error) {
       console.error("Error submitting vitals:", error);
-      alert("Failed to save data.");
+      toast.error("Failed to save data.");
     }
   }
 

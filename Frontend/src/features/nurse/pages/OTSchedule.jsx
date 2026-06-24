@@ -1,13 +1,35 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { useNavigate, Link } from "react-router-dom";
 import { 
   Users, User, AlertTriangle, Bell, Wifi, 
   CheckSquare, Square, Plus, ChevronRight
 } from "lucide-react";
 import axios from "axios";
+import toast from "react-hot-toast";
 import NurseLayout from "../component/layout/NurseLayout";
 
 export default function OTSchedule() {
+  const navigate = useNavigate();
   const [alerts, setAlerts] = useState([]);
+
+  // Click handlers for top statistic cards
+  const handleTotalPatientsClick = () => {
+    // Navigate to patient list showing all patients
+    navigate('/nurse/patients');
+  };
+
+  const handleMyAssignedClick = () => {
+    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+    const username = session?.username || '';
+    // Pass assignedTo query param to filter by logged-in nurse
+    navigate(`/nurse/patients?assignedTo=${username}`);
+  };
+
+  const handleUrgentClick = () => {
+    // Pass filter=urgent to display only urgent/critical patients
+    navigate('/nurse/patients?filter=urgent');
+  };
+
   const [beds, setBeds] = useState([]);
   const [stats, setStats] = useState({
     patientsUnderCare: 0,
@@ -51,6 +73,8 @@ export default function OTSchedule() {
 
   useEffect(() => {
     fetchData();
+    const interval = setInterval(fetchData, 15000); // poll every 15 seconds
+    return () => clearInterval(interval);
   }, []);
 
   // Daily Tasks
@@ -94,7 +118,7 @@ export default function OTSchedule() {
 
   const handleAddCustomTask = (e) => {
     e.preventDefault();
-    if (!newTask.label) return alert("Task title is required.");
+    if (!newTask.label) { toast.error("Task title is required."); return; }
     setDailyTasks(prev => [...prev, {
       id: Date.now(),
       label: newTask.label,
@@ -106,7 +130,7 @@ export default function OTSchedule() {
   };
 
   const handleRequestBreak = () => {
-    alert("✅ Shift break request submitted to Floor Manager!");
+    toast.success("Shift break request submitted to Floor Manager!");
   };
 
   const handleAcknowledgeAlert = async (id) => {
@@ -142,7 +166,7 @@ export default function OTSchedule() {
         {/* ─── Top Row: 3 Stat Cards ─── */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Total Patients */}
-          <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm">
+          <div onClick={handleTotalPatientsClick} className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm cursor-pointer hover:shadow-lg transition transform hover:scale-105">
             <div className="flex justify-between items-start">
               <div>
                 <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">TOTAL PATIENTS</p>
@@ -158,7 +182,7 @@ export default function OTSchedule() {
           </div>
 
           {/* My Assigned */}
-          <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm">
+          <div onClick={handleMyAssignedClick} className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm cursor-pointer hover:shadow-lg transition transform hover:scale-105">
             <div className="flex justify-between items-start">
               <div>
                 <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">MY ASSIGNED</p>
@@ -174,7 +198,7 @@ export default function OTSchedule() {
           </div>
 
           {/* Urgent/Critical */}
-          <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm">
+          <div onClick={handleUrgentClick} className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm cursor-pointer hover:shadow-lg transition transform hover:scale-105">
             <div className="flex justify-between items-start">
               <div>
                 <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">URGENT/CRITICAL</p>
@@ -315,12 +339,13 @@ export default function OTSchedule() {
                 {wardGrid.map((row, ri) => (
                   <div key={ri} className="grid grid-cols-8 gap-2">
                     {row.map((cell) => (
-                      <div
+                      <Link
+                        to={`/nurse/beds?room=${cell.room}`}
                         key={cell.room}
-                        className={`rounded-lg py-3 text-center text-sm font-bold ${getRoomColor(cell.status)}`}
+                        className={`rounded-lg py-3 text-center text-sm font-bold ${getRoomColor(cell.status)} cursor-pointer hover:shadow-md transition`}
                       >
                         {cell.room}
-                      </div>
+                      </Link>
                     ))}
                   </div>
                 ))}

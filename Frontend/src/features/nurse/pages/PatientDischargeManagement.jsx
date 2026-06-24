@@ -5,6 +5,7 @@ import {
   ChevronRight, Settings, Clock
 } from "lucide-react";
 import axios from "axios";
+import toast from "react-hot-toast";
 import NurseLayout from "../component/layout/NurseLayout";
 
 export default function PatientDischargeManagement() {
@@ -157,7 +158,7 @@ export default function PatientDischargeManagement() {
 
   const handleSave = async (isFinal = false) => {
     if (!selectedPatientId) {
-      alert("Please select a patient first.");
+      toast.error("Please select a patient first.");
       return;
     }
 
@@ -178,7 +179,7 @@ export default function PatientDischargeManagement() {
 
     try {
       await axios.post(`${API_BASE_URL}/api/nurse/discharge-checklist`, toSend, { headers });
-      alert(isFinal ? "✅ Discharge finalized successfully!" : "✅ Draft saved successfully!");
+      toast.success(isFinal ? "Discharge finalized successfully!" : "Draft saved successfully!");
       if (isFinal) {
         navigate("/nurse/beds");
       } else {
@@ -186,7 +187,7 @@ export default function PatientDischargeManagement() {
       }
     } catch (e) {
       console.error("Error saving discharge checklist:", e);
-      alert("Failed to save discharge checklist.");
+      toast.error("Failed to save discharge checklist.");
     }
   };
 

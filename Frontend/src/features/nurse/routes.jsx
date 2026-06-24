@@ -8,6 +8,7 @@ import NurseSettings from "./pages/NurseSettings";
 import PatientAdmissionIntake from "./pages/PatientAdmissionIntake";
 import OTSchedule from "./pages/OTSchedule";
 import PatientDischargeManagement from "./pages/PatientDischargeManagement";
+import NursePatientList from "./pages/NursePatientList";
 import NursePhysicians from "./pages/NursePhysicians";
 import NurseInventory from "./pages/NurseInventory";
 
@@ -38,6 +39,7 @@ export default function NurseRoutes() {
       <Route path="inventory" element={<NurseInventory />} />
       <Route path="discharge-management" element={<PatientDischargeManagement />} />
       <Route path="settings" element={<NurseSettings />} />
+      <Route path="patients" element={<NursePatientList />} />
       
       {/* Restored legacy routes */}
       <Route path="vitals" element={<NurseVitals />} />

@@ -5,10 +5,13 @@ import {
   Heart, Eye, MoreVertical, ChevronLeft, ChevronRight
 } from "lucide-react";
 import axios from "axios";
+import toast from "react-hot-toast";
+import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
 
 export default function NurseInventory() {
   const navigate = useNavigate();
+  const modal = useModal();
   const [activeFilter, setActiveFilter] = useState("All Patients");
   const [currentPage, setCurrentPage] = useState(1);
   const [allPatients, setAllPatients] = useState([]);
@@ -16,7 +19,7 @@ export default function NurseInventory() {
   const [onCallDoctors, setOnCallDoctors] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const filters = ["All Patients", "My Patients", "Critical Care", "Post-op"];
+  const filters = ["All Patients", "My Patients", "Critical Care", "Pending Discharges", "Post-op"];
 
   const getApiConfig = () => {
     const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
@@ -55,10 +58,14 @@ export default function NurseInventory() {
     window.print();
   };
 
-  const handlePrepareHandoverNotes = () => {
-    const notes = prompt("Enter Shift Handover Notes (e.g. status updates, medication changes, pending labs):");
+  const handlePrepareHandoverNotes = async () => {
+    const notes = await modal.prompt({
+      title: "Shift Handover Notes",
+      message: "Enter shift handover notes (status updates, medication changes, pending labs):",
+      confirmText: "Save Notes"
+    });
     if (notes) {
-      alert(`✅ Handover notes prepared:\n"${notes}"`);
+      toast.success("Handover notes prepared and saved!");
     }
   };
 
@@ -72,6 +79,11 @@ export default function NurseInventory() {
       list = allPatients.filter(p => {
         const stat = (p.status || "").toLowerCase();
         return stat === "critical" || stat === "urgent" || stat === "high alert";
+      });
+    } else if (activeFilter === "Pending Discharges") {
+      list = allPatients.filter(p => {
+        const stat = (p.status || "").toLowerCase();
+        return stat.includes("discharge");
       });
     } else if (activeFilter === "Post-op") {
       list = allPatients.filter(p => {
@@ -180,7 +192,10 @@ export default function NurseInventory() {
         {/* ─── Top Row: 3 Stat Cards ─── */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Total Patient Count */}
-          <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+          <div 
+            onClick={() => { setActiveFilter("All Patients"); setCurrentPage(1); }}
+            className={`rounded-2xl border p-5 shadow-sm cursor-pointer hover:shadow-md hover:scale-[1.02] transition-all ${activeFilter === "All Patients" ? "border-[#061E8A] bg-blue-50 ring-1 ring-[#061E8A]" : "bg-white border-gray-100"}`}
+          >
             <div className="flex justify-between items-start">
               <div className="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center">
                 <Users size={18} className="text-[#061E8A]" />
@@ -195,7 +210,10 @@ export default function NurseInventory() {
           </div>
 
           {/* Critical Care Alerts */}
-          <div className="bg-white rounded-2xl border border-red-100 p-5 shadow-sm">
+          <div 
+            onClick={() => { setActiveFilter(activeFilter === "Critical Care" ? "All Patients" : "Critical Care"); setCurrentPage(1); }}
+            className={`rounded-2xl border p-5 shadow-sm cursor-pointer hover:shadow-md hover:scale-[1.02] transition-all ${activeFilter === "Critical Care" ? "border-[#C92A2A] bg-red-50 ring-1 ring-[#C92A2A]" : "bg-white border-red-100"}`}
+          >
             <div className="flex justify-between items-start">
               <div className="w-9 h-9 rounded-xl bg-red-100 flex items-center justify-center">
                 <AlertTriangle size={18} className="text-[#C92A2A]" />
@@ -209,7 +227,10 @@ export default function NurseInventory() {
           </div>
 
           {/* Pending Discharges */}
-          <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+          <div 
+            onClick={() => { setActiveFilter(activeFilter === "Pending Discharges" ? "All Patients" : "Pending Discharges"); setCurrentPage(1); }}
+            className={`rounded-2xl border p-5 shadow-sm cursor-pointer hover:shadow-md hover:scale-[1.02] transition-all ${activeFilter === "Pending Discharges" ? "border-[#061E8A] bg-blue-50 ring-1 ring-[#061E8A]" : "bg-white border-gray-100"}`}
+          >
             <div className="flex justify-between items-start">
               <div className="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center">
                 <LogOut size={18} className="text-[#061E8A]" />

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Activity, Eye, Plus, ChevronDown, RefreshCw } from "lucide-react";
 import axios from "axios";
+import toast from "react-hot-toast";
 import NurseLayout from "../component/layout/NurseLayout";
 
 export default function NurseVitals() {
@@ -53,7 +54,7 @@ export default function NurseVitals() {
       setRows(prev => prev.map(r => (r.id === id ? { ...r, status: newStatus } : r)));
     } catch (error) {
       console.error("Error updating patient status:", error);
-      alert("Failed to update status on server.");
+      toast.error("Failed to update status on server.");
     }
   }
 

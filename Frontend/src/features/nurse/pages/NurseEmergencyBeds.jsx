@@ -3,6 +3,7 @@ import axios from "axios";
 import NurseLayout from "../component/layout/NurseLayout";
 import Modal from "../component/common/Modal";
 import { AlertTriangle, RefreshCw } from "lucide-react";
+import toast from "react-hot-toast";
 
 export default function NurseEmergencyBeds() {
   const [beds, setBeds] = useState([]);
@@ -68,7 +69,7 @@ export default function NurseEmergencyBeds() {
       setSelectedBed(null);
     } catch (error) {
       console.error("Error updating bed status:", error);
-      alert("Failed to update bed status!");
+      toast.error("Failed to update bed status!");
     }
   };
 

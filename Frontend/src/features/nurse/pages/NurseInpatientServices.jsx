@@ -8,12 +8,15 @@ import {
 import NurseLayout from "../component/layout/NurseLayout";
 import { nurseInpatientService } from "../api/nurseInpatientService";
 import { useNurseProfile } from "../context/NurseProfileContext";
+import toast from "react-hot-toast";
+import { useModal } from "../../../components/ModalProvider";
 
 const VISIT_TYPES = ["Routine Round", "Emergency", "Post-Op Check", "Medication"];
 
 export default function NurseInpatientServices() {
   const navigate = useNavigate();
   const { profile } = useNurseProfile();
+  const modal = useModal();
   const [searchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState("inpatients");
   const [patientTypeTab, setPatientTypeTab] = useState("INPATIENT");
@@ -119,7 +122,7 @@ export default function NurseInpatientServices() {
   };
 
   const submitVisit = async () => {
-    if (!visitForm.patientId) return alert("Please select a patient first!");
+    if (!visitForm.patientId) return toast.error("Please select a patient first!");
     try {
       const patient = inpatients.find(p => p.patientId === visitForm.patientId);
       await nurseInpatientService.addVisit({
@@ -142,9 +145,9 @@ export default function NurseInpatientServices() {
   };
 
   const submitService = async () => {
-    if (!serviceForm.patientId) return alert("Please select a patient first!");
+    if (!serviceForm.patientId) return toast.error("Please select a patient first!");
     if (!serviceForm.selectedServices || serviceForm.selectedServices.length === 0) {
-      return alert("Please select at least one service type!");
+      return toast.error("Please select at least one service type!");
     }
     try {
       const patient = serviceForm.patientType === "INPATIENT"
@@ -193,7 +196,7 @@ export default function NurseInpatientServices() {
       setTimeout(() => setStatusMsg(""), 3000);
     } catch (error) {
       console.error("Error discharging:", error);
-      alert("Failed to discharge patient.");
+      toast.error("Failed to discharge patient.");
       setConfirmDischarge(null);
     }
   };
@@ -211,12 +214,17 @@ export default function NurseInpatientServices() {
       setTimeout(() => setStatusMsg(""), 3000);
     } catch (error) {
       console.error("Error updating discharge date:", error);
-      alert("Failed to update date.");
+      toast.error("Failed to update date.");
     }
   };
 
   const onReAdmit = async (ip) => {
-    if (!window.confirm(`Are you sure you want to re-admit ${ip.patientName}?`)) return;
+    const confirmed = await modal.confirm({
+      title: "Re-admit Patient",
+      message: `Are you sure you want to re-admit ${ip.patientName}?`,
+      confirmText: "Re-admit",
+    });
+    if (!confirmed) return;
     try {
       await nurseInpatientService.reAdmitInpatient(ip.id);
       setStatusMsg("✅ Patient re-admitted successfully!");
@@ -224,7 +232,7 @@ export default function NurseInpatientServices() {
       setTimeout(() => setStatusMsg(""), 3000);
     } catch (error) {
       console.error("Error re-admitting:", error);
-      alert("Failed to re-admit patient.");
+      toast.error("Failed to re-admit patient.");
     }
   };
 

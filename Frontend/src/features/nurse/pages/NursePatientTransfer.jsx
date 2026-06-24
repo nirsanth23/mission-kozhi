@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import toast from "react-hot-toast";
 import { ArrowRightLeft, Check, RefreshCw } from "lucide-react";
 import NurseLayout from "../component/layout/NurseLayout";
 
@@ -70,11 +71,11 @@ export default function NursePatientTransfer() {
   };
 
   const handleTransfer = async () => {
-    if (!matched) return alert("Please enter a valid Patient ID first.");
-    if (!transferWard || !transferBed) return alert("Please select a target Ward and Bed.");
-    if (!doctorApproved) return alert("Transfer requires doctor approval confirmation.");
+    if (!matched) { toast.error("Please enter a valid Patient ID first."); return; }
+    if (!transferWard || !transferBed) { toast.error("Please select a target Ward and Bed."); return; }
+    if (!doctorApproved) { toast.error("Transfer requires doctor approval confirmation."); return; }
     if (matched.currentWard === transferWard && matched.currentBed === transferBed) {
-      return alert("Target bed cannot be the same as the current bed.");
+      toast.error("Target bed cannot be the same as the current bed."); return;
     }
     try {
       const { API_BASE_URL, headers } = getApiConfig();
@@ -89,7 +90,8 @@ export default function NursePatientTransfer() {
         doctorApproved: doctorApproved,
         transferredBy: "Nurse",
       }, { headers });
-      setSuccessMsg(`✅ Patient ${matched.name} (${patientId.toUpperCase()}) transferred to ${transferWard}-${transferBed}`);
+      setSuccessMsg(`Patient ${matched.name} (${patientId.toUpperCase()}) transferred to ${transferWard}-${transferBed}`);
+      toast.success(`${matched.name} successfully transferred to ${transferWard}-${transferBed}`);
       setTransferWard("");
       setTransferBed("");
       setDoctorApproved(false);
@@ -97,7 +99,7 @@ export default function NursePatientTransfer() {
       loadData();
     } catch (error) {
       console.error("Error creating transfer:", error);
-      alert("Failed to process transfer!");
+      toast.error("Failed to process transfer!");
     }
   };
 
