@@ -7,15 +7,19 @@ import {
   HeartPulse, Stethoscope, FileText
 } from "lucide-react";
 import axios from "axios";
+import toast from "react-hot-toast";
+import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
 
 export default function NurseBedWard() {
   const navigate = useNavigate();
+  const modal = useModal();
 
   const [beds, setBeds] = useState([]);
   const [inpatients, setInpatients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [zoomScale, setZoomScale] = useState(1);
+  const [bedFilter, setBedFilter] = useState("ALL");
 
   // Actions and Transfer State
   const [showContextMenu, setShowContextMenu] = useState(null);
@@ -94,6 +98,11 @@ export default function NurseBedWard() {
     });
   }, [beds]);
 
+  const filteredBedData = useMemo(() => {
+    if (bedFilter === "ALL") return bedData;
+    return bedData.filter(b => b.status === bedFilter);
+  }, [bedData, bedFilter]);
+
   // Dynamic statistics computation
   const stats = useMemo(() => {
     const total = beds.length;
@@ -164,11 +173,11 @@ export default function NurseBedWard() {
 
   const handleViewHistory = () => {
     if (transitions.length === 0) {
-      alert("📋 Bed Management History:\nNo transitions logged recently.");
+      toast("No transitions logged recently.", { icon: "📋" });
       return;
     }
-    const log = transitions.map(t => `• ${t.title}\n  ${t.desc} (${t.time})`).join("\n\n");
-    alert(`📋 Bed Management History Log:\n\n${log}`);
+    const log = transitions.map(t => `${t.title} — ${t.desc} (${t.time})`).join("\n");
+    toast(log.substring(0, 200), { icon: "📋", duration: 5000 });
   };
 
   const contextMenuItems = [
@@ -191,7 +200,7 @@ export default function NurseBedWard() {
       if (bed.patientId) {
         navigate(`/nurse/discharge-management?patientId=${bed.patientId}`);
       } else {
-        alert("Patient ID not found for this bed.");
+        toast.error("Patient ID not found for this bed.");
       }
     } else if (action === "vitals") {
       if (bed.patientId) {
@@ -212,10 +221,15 @@ export default function NurseBedWard() {
         navigate(`/nurse/inpatient-services`);
       }
     } else if (action === "update") {
-      const newDiag = prompt(`Update Diagnosis for ${bed.patient}:`, bed.diagnosis || "");
+      const newDiag = await modal.prompt({
+        title: "Update Diagnosis",
+        message: `Enter updated diagnosis for ${bed.patient}:`,
+        defaultValue: bed.diagnosis || "",
+        confirmText: "Save"
+      });
       if (newDiag !== null && newDiag !== bed.diagnosis) {
         if (!bed.inpatientId) {
-          alert("Inpatient ID not found.");
+          toast.error("Inpatient ID not found.");
           return;
         }
         const { API_BASE_URL, headers } = getApiConfig();
@@ -224,27 +238,33 @@ export default function NurseBedWard() {
           const currentInpatient = res.data;
           currentInpatient.diagnosis = newDiag;
           await axios.put(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, currentInpatient, { headers });
-          alert("✅ Patient diagnosis updated successfully!");
+          toast.success("Patient diagnosis updated successfully!");
           fetchData();
         } catch (err) {
           console.error("Failed to update case details:", err);
-          alert("Failed to update case details.");
+          toast.error("Failed to update case details.");
         }
       }
     } else if (action === "cancel") {
-      if (window.confirm(`Are you sure you want to cancel the admission for ${bed.patient}? This will delete the admission record and set the bed status to Available.`)) {
+      const confirmed = await modal.confirm({
+        title: "Cancel Admission",
+        message: `Are you sure you want to cancel the admission for ${bed.patient}? This will delete the admission record and set the bed status to Available.`,
+        confirmText: "Yes, Cancel Admission",
+        cancelText: "Keep Admission"
+      });
+      if (confirmed) {
         if (!bed.inpatientId) {
-          alert("Inpatient ID not found.");
+          toast.error("Inpatient ID not found.");
           return;
         }
         const { API_BASE_URL, headers } = getApiConfig();
         try {
           await axios.delete(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, { headers });
-          alert("✅ Admission cancelled successfully!");
+          toast.success("Admission cancelled successfully!");
           fetchData();
         } catch (err) {
           console.error("Failed to cancel admission:", err);
-          alert("Failed to cancel admission.");
+          toast.error("Failed to cancel admission.");
         }
       }
     }
@@ -252,7 +272,7 @@ export default function NurseBedWard() {
 
   const handleSaveTransfer = async () => {
     if (!selectedTransferBed || !toWard || !toBed) {
-      alert("Please select destination ward and bed details.");
+      toast.error("Please select destination ward and bed details.");
       return;
     }
     const { API_BASE_URL, headers } = getApiConfig();
@@ -272,7 +292,7 @@ export default function NurseBedWard() {
 
     try {
       await axios.post(`${API_BASE_URL}/api/nurse/transfers`, payload, { headers });
-      alert("✅ Patient transferred successfully!");
+      toast.success("Patient transferred successfully!");
       setShowTransferModal(false);
       fetchData();
       setSelectedTransferBed(null);
@@ -281,7 +301,7 @@ export default function NurseBedWard() {
       setTransferReason("");
     } catch (e) {
       console.error("Transfer failed:", e);
-      alert("Error transferring patient: " + (e.response?.data || e.message));
+      toast.error("Error transferring patient: " + (e.response?.data || e.message));
     }
   };
 
@@ -294,7 +314,10 @@ export default function NurseBedWard() {
         {/* ─── Top Row: 4 Stat Cards ─── */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
           {/* Total Occupancy */}
-          <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+          <div 
+            onClick={() => setBedFilter(prev => prev === 'occupied' ? 'ALL' : 'occupied')}
+            className={`rounded-2xl border p-5 shadow-sm cursor-pointer hover:shadow-md hover:scale-[1.02] transition-all ${bedFilter === 'occupied' ? 'border-[#061E8A] bg-blue-50 ring-1 ring-[#061E8A]' : 'bg-white border-gray-100'}`}
+          >
             <div className="flex justify-between items-start mb-3">
               <div className="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center">
                 <BedDouble size={18} className="text-[#061E8A]" />
@@ -309,7 +332,10 @@ export default function NurseBedWard() {
           </div>
 
           {/* Available Beds */}
-          <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+          <div 
+            onClick={() => setBedFilter(prev => prev === 'available' ? 'ALL' : 'available')}
+            className={`rounded-2xl border p-5 shadow-sm cursor-pointer hover:shadow-md hover:scale-[1.02] transition-all ${bedFilter === 'available' ? 'border-[#061E8A] bg-blue-50 ring-1 ring-[#061E8A]' : 'bg-white border-gray-100'}`}
+          >
             <div className="w-9 h-9 rounded-xl bg-green-50 flex items-center justify-center mb-3">
               <CheckCircle2 size={18} className="text-green-600" />
             </div>
@@ -318,7 +344,10 @@ export default function NurseBedWard() {
           </div>
 
           {/* Pending Discharge */}
-          <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+          <div 
+            onClick={() => setBedFilter(prev => prev === 'discharging' ? 'ALL' : 'discharging')}
+            className={`rounded-2xl border p-5 shadow-sm cursor-pointer hover:shadow-md hover:scale-[1.02] transition-all ${bedFilter === 'discharging' ? 'border-[#061E8A] bg-blue-50 ring-1 ring-[#061E8A]' : 'bg-white border-gray-100'}`}
+          >
             <div className="w-9 h-9 rounded-xl bg-green-50 flex items-center justify-center mb-3">
               <LogOut size={18} className="text-green-600" />
             </div>
@@ -327,7 +356,10 @@ export default function NurseBedWard() {
           </div>
 
           {/* High Alert Beds */}
-          <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+          <div 
+            onClick={() => setBedFilter(prev => prev === 'urgent' ? 'ALL' : 'urgent')}
+            className={`rounded-2xl border p-5 shadow-sm cursor-pointer hover:shadow-md hover:scale-[1.02] transition-all ${bedFilter === 'urgent' ? 'border-[#061E8A] bg-blue-50 ring-1 ring-[#061E8A]' : 'bg-white border-gray-100'}`}
+          >
             <div className="w-9 h-9 rounded-xl bg-red-50 flex items-center justify-center mb-3">
               <AlertTriangle size={18} className="text-[#C92A2A]" />
             </div>
@@ -376,7 +408,12 @@ export default function NurseBedWard() {
                   className="grid grid-cols-3 gap-3 transition-transform duration-200 ease-out"
                   style={{ transform: `scale(${zoomScale})`, transformOrigin: "top left" }}
                 >
-                  {bedData.map(bed => (
+                  {filteredBedData.length === 0 ? (
+                    <div className="col-span-3 py-10 text-center text-sm font-bold text-gray-400 border-2 border-dashed border-gray-200 rounded-xl">
+                      No beds match the current filter
+                    </div>
+                  ) : (
+                    filteredBedData.map(bed => (
                     <div
                       key={bed.id}
                       className={`rounded-xl border border-gray-100 p-3.5 border-l-4 ${getBorderColor(bed.status)} hover:shadow-md transition min-h-[80px]`}
@@ -444,7 +481,8 @@ export default function NurseBedWard() {
                         </div>
                       ) : null}
                     </div>
-                  ))}
+                  ))
+                  )}
                 </div>
               </div>
             </div>

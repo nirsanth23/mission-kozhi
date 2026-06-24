@@ -5,6 +5,7 @@ import NurseLayout from "../component/layout/NurseLayout";
 import Modal from "../component/common/Modal";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import { FileText, Image, Paperclip, Save } from "lucide-react";
+import toast from "react-hot-toast";
 
 export default function NurseDailyNotes() {
   const navigate = useNavigate();
@@ -93,7 +94,7 @@ export default function NurseDailyNotes() {
   const handleSave = async () => {
     const htmlContent = editorRef.current?.innerHTML || "";
     if (!htmlContent.trim() || htmlContent === "<br>") {
-      alert("Please write something before saving.");
+      toast.error("Please write something before saving.");
       return;
     }
     try {
@@ -113,7 +114,7 @@ export default function NurseDailyNotes() {
       fetchNotes();
     } catch (error) {
       console.error("Error saving note:", error);
-      alert("Failed to save note!");
+      toast.error("Failed to save note!");
     }
   };
 

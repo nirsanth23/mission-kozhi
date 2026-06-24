@@ -8,10 +8,13 @@ import {
   ClipboardList
 } from "lucide-react";
 import axios from "axios";
+import toast from "react-hot-toast";
+import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
 
 export default function NurseDashboard() {
   const navigate = useNavigate();
+  const modal = useModal();
 
   // State
   const [beds, setBeds] = useState([]);
@@ -117,7 +120,7 @@ export default function NurseDashboard() {
 
   const handleAddCustomTask = async (e) => {
     e.preventDefault();
-    if (!newTask.title || !newTask.time) return alert("Task title and time are required.");
+    if (!newTask.title || !newTask.time) return toast.error("Task title and time are required.");
     try {
       const { API_BASE_URL, headers, nurseId } = getApiConfig();
       await axios.post(`${API_BASE_URL}/api/nurse/tasks`, {
@@ -132,7 +135,7 @@ export default function NurseDashboard() {
       fetchTasks();
     } catch (error) {
       console.error("Error creating custom task:", error);
-      alert("Failed to add task.");
+      toast.error("Failed to add task.");
     }
   };
 
@@ -143,12 +146,18 @@ export default function NurseDashboard() {
       fetchTasks();
     } catch (error) {
       console.error("Error toggling task completion:", error);
-      alert("Failed to update task.");
+      toast.error("Failed to update task.");
     }
   };
 
   const handleDeleteTask = async (id) => {
-    if (!window.confirm("Are you sure you want to delete this task?")) return;
+    const confirmed = await modal.confirm({
+      title: "Delete Task",
+      message: "Are you sure you want to delete this task?",
+      confirmText: "Delete",
+      cancelText: "Cancel"
+    });
+    if (!confirmed) return;
     try {
       const { API_BASE_URL, headers } = getApiConfig();
       await axios.delete(`${API_BASE_URL}/api/nurse/tasks/${id}`, { headers });
@@ -156,7 +165,7 @@ export default function NurseDashboard() {
       fetchTasks();
     } catch (error) {
       console.error("Error deleting task:", error);
-      alert("Failed to delete task.");
+      toast.error("Failed to delete task.");
     }
   };
 

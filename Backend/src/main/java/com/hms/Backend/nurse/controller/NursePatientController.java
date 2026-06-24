@@ -123,8 +123,21 @@ public class NursePatientController {
     // ======= PATIENT LIST ENDPOINT (for Nurse portal) =======
 
     @GetMapping("/patients")
-    public ResponseEntity<List<com.hms.Backend.nurse.dto.NursePatientResponseDto>> getAllPatients(@RequestParam(required = false) String nurseId) {
-        return ResponseEntity.ok(nursePatientService.getPatientsForNurse(nurseId));
+    public ResponseEntity<List<com.hms.Backend.nurse.dto.NursePatientResponseDto>> getAllPatients(
+            @RequestParam(required = false) String assignedTo,
+            @RequestParam(required = false) String filter) {
+        // Fetch patients based on assigned nurse if provided, otherwise all
+        List<com.hms.Backend.nurse.dto.NursePatientResponseDto> patients = nursePatientService.getPatientsForNurse(assignedTo);
+        // Apply filter for urgent/critical patients if requested
+        if (filter != null && filter.equalsIgnoreCase("urgent")) {
+            patients = patients.stream()
+                    .filter(p -> {
+                        String status = p.getStatus();
+                        return status != null && (status.equalsIgnoreCase("Urgent") || status.equalsIgnoreCase("Critical"));
+                    })
+                    .collect(java.util.stream.Collectors.toList());
+        }
+        return ResponseEntity.ok(patients);
     }
 
     @GetMapping("/outpatients-list")

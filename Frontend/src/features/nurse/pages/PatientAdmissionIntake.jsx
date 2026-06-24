@@ -4,7 +4,9 @@ import {
   User, FileText, FileEdit, Upload, Plus, Info, Check, ChevronDown, Users
 } from "lucide-react";
 import axios from "axios";
+import toast from "react-hot-toast";
 import NurseLayout from "../component/layout/NurseLayout";
+import NurseActionDialog from "../component/common/NurseActionDialog";
 
 export default function PatientAdmissionIntake() {
   const navigate = useNavigate();
@@ -62,6 +64,11 @@ export default function PatientAdmissionIntake() {
   ]);
   const medFileInputRef = React.useRef(null);
 
+  const [medDialogOpen, setMedDialogOpen] = useState(false);
+  const [doctorSelectOpen, setDoctorSelectOpen] = useState(false);
+  const [doctorSelectOptions, setDoctorSelectOptions] = useState([]);
+  const [memberInfo, setMemberInfo] = useState(null);
+
   useEffect(() => {
     const loadIntakeData = async () => {
       try {
@@ -99,7 +106,7 @@ export default function PatientAdmissionIntake() {
 
   const handleCompleteAdmission = async () => {
     if (!selectedPatientId || !wardBed) {
-      alert("Please select a patient and a bed assignment.");
+      toast.error("Please select a patient and a bed assignment.");
       return;
     }
     try {
@@ -120,11 +127,11 @@ export default function PatientAdmissionIntake() {
         infectionRisk
       };
       await axios.post(`${API_BASE_URL}/api/nurse/admissions/complete`, payload, { headers });
-      alert("Admission completed successfully!");
+      toast.success("Admission completed successfully!");
       navigate("/nurse/beds");
     } catch (error) {
       console.error("Failed to complete admission:", error);
-      alert("Error completing admission: " + (error.response?.data || error.message));
+      toast.error("Error completing admission: " + (error.response?.data || error.message));
     }
   };
 
@@ -142,10 +149,10 @@ export default function PatientAdmissionIntake() {
         admissionReason
       };
       await axios.post(`${API_BASE_URL}/api/nurse/admissions/save-draft`, payload, { headers });
-      alert("Draft saved successfully!");
+      toast.success("Draft saved successfully!");
     } catch (error) {
       console.error("Failed to save draft:", error);
-      alert("Error saving draft: " + error.message);
+      toast.error("Error saving draft: " + error.message);
     }
   };
 
@@ -155,45 +162,56 @@ export default function PatientAdmissionIntake() {
   const [medsList, setMedsList] = useState("");
   
   const handleAddMedication = () => {
-    const meds = prompt("Enter current medication list or details:", medsList);
-    if (meds !== null) {
-      setMedsList(meds);
-      alert("✅ Medication list captured!");
-    }
+    setMedDialogOpen(true);
+  };
+
+  const confirmMedication = (meds) => {
+    setMedDialogOpen(false);
+    if (meds === null || meds === undefined) return;
+    setMedsList(meds);
+    toast.success("Medication list captured!");
   };
 
   const handleAddTeamMember = () => {
     const availableDocs = dbDoctors.filter(d => !careTeam.some(c => c.name === d.name));
     if (availableDocs.length === 0) {
-      alert("All on-call doctors have already been assigned to the care team.");
+      toast.error("All on-call doctors have already been assigned to the care team.");
       return;
     }
-    const docNames = availableDocs.map((d, i) => `${i + 1}. ${d.name} (${d.specialty})`).join("\n");
-    const choice = prompt(`Select a doctor to assign to the care team:\n\n${docNames}\n\nEnter the number:`);
-    if (choice) {
-      const idx = parseInt(choice) - 1;
-      if (idx >= 0 && idx < availableDocs.length) {
-        const doc = availableDocs[idx];
-        setCareTeam(prev => [
-          ...prev,
-          {
-            name: doc.name,
-            role: `${doc.specialty || "Consulting Doctor"}`,
-            image: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=80&h=80&fit=crop"
-          }
-        ]);
-        alert(`✅ ${doc.name} assigned to the care team!`);
-      } else {
-        alert("Invalid selection.");
-      }
+    setDoctorSelectOptions(
+      availableDocs.map((d) => ({
+        value: d.name,
+        label: `${d.name} (${d.specialty || "Consulting Doctor"})`,
+        doc: d,
+      }))
+    );
+    setDoctorSelectOpen(true);
+  };
+
+  const confirmDoctorSelect = (doctorName) => {
+    setDoctorSelectOpen(false);
+    if (!doctorName) return;
+    const doc = doctorSelectOptions.find((o) => o.value === doctorName)?.doc;
+    if (!doc) {
+      toast.error("Invalid selection.");
+      return;
     }
+    setCareTeam(prev => [
+      ...prev,
+      {
+        name: doc.name,
+        role: `${doc.specialty || "Consulting Doctor"}`,
+        image: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=80&h=80&fit=crop"
+      }
+    ]);
+    toast.success(`${doc.name} assigned to the care team!`);
   };
 
   const handleMedFileUpload = (e) => {
     const file = e.target.files[0];
     if (file) {
       setMedsList(`File: ${file.name}`);
-      alert(`✅ Medication list file "${file.name}" uploaded successfully!`);
+      toast.success(`Medication list file "${file.name}" uploaded successfully!`);
     }
   };
 
@@ -626,7 +644,7 @@ export default function PatientAdmissionIntake() {
                     </div>
                     <button 
                       type="button" 
-                      onClick={() => alert(`Primary Care Team Member:\n\nName: ${member.name}\nRole: ${member.role}`)}
+                      onClick={() => setMemberInfo(member)}
                       className="text-[#061E8A] hover:opacity-80 flex-shrink-0"
                     >
                       <Info size={18} />
@@ -695,6 +713,41 @@ export default function PatientAdmissionIntake() {
           </div>
         </div>
       </div>
+
+      <NurseActionDialog
+        isOpen={medDialogOpen}
+        onClose={() => setMedDialogOpen(false)}
+        title="Current Medications"
+        message="Enter current medication list or details:"
+        type="prompt"
+        defaultValue={medsList}
+        multiline
+        confirmText="Save"
+        cancelText="Cancel"
+        onConfirm={confirmMedication}
+      />
+
+      <NurseActionDialog
+        isOpen={doctorSelectOpen}
+        onClose={() => setDoctorSelectOpen(false)}
+        title="Assign Care Team Member"
+        message="Select a doctor to assign to the care team:"
+        type="select"
+        options={doctorSelectOptions}
+        confirmText="Assign"
+        cancelText="Cancel"
+        onConfirm={confirmDoctorSelect}
+      />
+
+      <NurseActionDialog
+        isOpen={!!memberInfo}
+        onClose={() => setMemberInfo(null)}
+        title="Primary Care Team Member"
+        message={memberInfo ? `Name: ${memberInfo.name}\nRole: ${memberInfo.role}` : ""}
+        type="info"
+        confirmText="Close"
+        onConfirm={() => setMemberInfo(null)}
+      />
     </NurseLayout>
   );
 }
