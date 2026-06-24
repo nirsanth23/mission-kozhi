@@ -83,6 +83,9 @@ public class NursePatientController {
     private DischargeChecklistRepository dischargeChecklistRepository;
 
     @Autowired
+    private NurseTaskRepository nurseTaskRepository;
+
+    @Autowired
     private NurseInventoryRepository nurseInventoryRepository;
 
     @Autowired
@@ -592,5 +595,81 @@ public class NursePatientController {
     @PostMapping("/admissions/save-draft")
     public ResponseEntity<?> saveAdmissionDraft(@RequestBody Map<String, Object> payload) {
         return ResponseEntity.ok(Map.of("message", "Draft saved successfully"));
+    }
+
+    // ======= NURSE TASKS ENDPOINTS =======
+    @GetMapping("/tasks")
+    public ResponseEntity<List<NurseTask>> getTasks(@RequestParam(required = false) String nurseId) {
+        String queryNurseId = (nurseId == null || nurseId.trim().isEmpty()) ? "nurse" : nurseId;
+        List<NurseTask> tasks = nurseTaskRepository.findByNurseIdOrderByCreatedAtAsc(queryNurseId);
+        
+        if (tasks.isEmpty()) {
+            // Auto-seed default tasks if the database is empty for this nurse
+            NurseTask t1 = new NurseTask();
+            t1.setNurseId(queryNurseId);
+            t1.setTaskTime("10:45 AM");
+            t1.setTitle("Wound Dressing");
+            t1.setSubtitle("Room 402 - Richardson, E.");
+            t1.setCompleted(false);
+
+            NurseTask t2 = new NurseTask();
+            t2.setNurseId(queryNurseId);
+            t2.setTaskTime("11:15 AM");
+            t2.setTitle("IV Bag Change");
+            t2.setSubtitle("Room 405 - Hernandez, J.");
+            t2.setCompleted(false);
+
+            NurseTask t3 = new NurseTask();
+            t3.setNurseId(queryNurseId);
+            t3.setTaskTime("12:00 PM");
+            t3.setTitle("Vitals Check");
+            t3.setSubtitle("All Assigned Patients");
+            t3.setCompleted(false);
+
+            NurseTask t4 = new NurseTask();
+            t4.setNurseId(queryNurseId);
+            t4.setTaskTime("12:30 PM");
+            t4.setTitle("Discharge Paperwork");
+            t4.setSubtitle("Room 410 - Bennett, G.");
+            t4.setCompleted(false);
+
+            tasks = List.of(
+                nurseTaskRepository.save(t1),
+                nurseTaskRepository.save(t2),
+                nurseTaskRepository.save(t3),
+                nurseTaskRepository.save(t4)
+            );
+        }
+        return ResponseEntity.ok(tasks);
+    }
+
+    @PostMapping("/tasks")
+    public ResponseEntity<NurseTask> createTask(@RequestBody NurseTask task) {
+        if (task.getNurseId() == null || task.getNurseId().trim().isEmpty()) {
+            task.setNurseId("nurse");
+        }
+        if (task.getTaskTime() == null || task.getTaskTime().trim().isEmpty()) {
+            task.setTaskTime("12:00 PM");
+        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(nurseTaskRepository.save(task));
+    }
+
+    @PutMapping("/tasks/{id}/toggle")
+    public ResponseEntity<?> toggleTask(@PathVariable Long id) {
+        return nurseTaskRepository.findById(id)
+                .map(task -> {
+                    task.setCompleted(!task.getCompleted());
+                    return ResponseEntity.ok(nurseTaskRepository.save(task));
+                })
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @DeleteMapping("/tasks/{id}")
+    public ResponseEntity<Void> deleteTask(@PathVariable Long id) {
+        if (!nurseTaskRepository.existsById(id)) {
+            return ResponseEntity.notFound().build();
+        }
+        nurseTaskRepository.deleteById(id);
+        return ResponseEntity.noContent().build();
     }
 }

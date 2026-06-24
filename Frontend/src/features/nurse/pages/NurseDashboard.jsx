@@ -29,12 +29,8 @@ export default function NurseDashboard() {
   });
 
   // Task list state
-  const [tasks, setTasks] = useState([
-    { id: 1, time: "10:45 AM", title: "Wound Dressing", subtitle: "Room 402 - Richardson, E.", completed: false },
-    { id: 2, time: "11:15 AM", title: "IV Bag Change", subtitle: "Room 405 - Hernandez, J.", completed: false },
-    { id: 3, time: "12:00 PM", title: "Vitals Check", subtitle: "All Assigned Patients", completed: false },
-    { id: 4, time: "12:30 PM", title: "Discharge Paperwork", subtitle: "Room 410 - Bennett, G.", completed: false }
-  ]);
+  const [tasks, setTasks] = useState([]);
+  const [activeTaskMenu, setActiveTaskMenu] = useState(null);
   const [showTaskModal, setShowTaskModal] = useState(false);
   const [newTask, setNewTask] = useState({ time: "", title: "", subtitle: "" });
 
@@ -46,6 +42,16 @@ export default function NurseDashboard() {
     return { API_BASE_URL, headers, nurseId };
   };
 
+  const fetchTasks = async () => {
+    try {
+      const { API_BASE_URL, headers, nurseId } = getApiConfig();
+      const res = await axios.get(`${API_BASE_URL}/api/nurse/tasks?nurseId=${nurseId}`, { headers });
+      setTasks(res.data || []);
+    } catch (e) {
+      console.error("Error fetching nurse tasks:", e);
+    }
+  };
+
   const fetchData = async () => {
     setLoading(true);
     try {
@@ -54,6 +60,8 @@ export default function NurseDashboard() {
       setBeds(bedsResponse.data);
       const patientsResponse = await axios.get(`${API_BASE_URL}/api/nurse/patients?nurseId=${nurseId}`, { headers });
       setPatients(patientsResponse.data);
+      
+      await fetchTasks();
 
       const statsResponse = await axios.get(`${API_BASE_URL}/api/nurse/dashboard/stats/${nurseId}`, { headers });
       setStats(statsResponse.data);
@@ -107,22 +115,49 @@ export default function NurseDashboard() {
     }
   };
 
-  const handleAddCustomTask = (e) => {
+  const handleAddCustomTask = async (e) => {
     e.preventDefault();
     if (!newTask.title || !newTask.time) return alert("Task title and time are required.");
-    setTasks(prev => [...prev, {
-      id: Date.now(),
-      time: newTask.time,
-      title: newTask.title,
-      subtitle: newTask.subtitle || "General Task",
-      completed: false
-    }]);
-    setShowTaskModal(false);
-    setNewTask({ time: "", title: "", subtitle: "" });
+    try {
+      const { API_BASE_URL, headers, nurseId } = getApiConfig();
+      await axios.post(`${API_BASE_URL}/api/nurse/tasks`, {
+        nurseId,
+        taskTime: newTask.time,
+        title: newTask.title,
+        subtitle: newTask.subtitle || "General Task",
+        completed: false
+      }, { headers });
+      setShowTaskModal(false);
+      setNewTask({ time: "", title: "", subtitle: "" });
+      fetchTasks();
+    } catch (error) {
+      console.error("Error creating custom task:", error);
+      alert("Failed to add task.");
+    }
   };
 
-  const toggleTaskCompleted = (id) => {
-    setTasks(prev => prev.map(t => t.id === id ? { ...t, completed: !t.completed } : t));
+  const toggleTaskCompleted = async (id) => {
+    try {
+      const { API_BASE_URL, headers } = getApiConfig();
+      await axios.put(`${API_BASE_URL}/api/nurse/tasks/${id}/toggle`, {}, { headers });
+      fetchTasks();
+    } catch (error) {
+      console.error("Error toggling task completion:", error);
+      alert("Failed to update task.");
+    }
+  };
+
+  const handleDeleteTask = async (id) => {
+    if (!window.confirm("Are you sure you want to delete this task?")) return;
+    try {
+      const { API_BASE_URL, headers } = getApiConfig();
+      await axios.delete(`${API_BASE_URL}/api/nurse/tasks/${id}`, { headers });
+      setActiveTaskMenu(null);
+      fetchTasks();
+    } catch (error) {
+      console.error("Error deleting task:", error);
+      alert("Failed to delete task.");
+    }
   };
 
   return (
@@ -261,17 +296,46 @@ export default function NurseDashboard() {
             <div className="bg-[#ECEFF4] rounded-2xl p-5 shadow-sm space-y-5">
               <div className="relative border-l-2 border-gray-300 ml-3 pl-6 space-y-6">
                 {tasks.map((t, idx) => (
-                  <div key={t.id} className="relative">
+                  <div key={t.id} className="relative text-left">
                     {/* Timeline dot */}
                     <div className={`absolute -left-[31px] top-1 w-3 h-3 rounded-full border-2 border-[#ECEFF4] ${
                       idx === 0 ? 'bg-[#061E8A]' : 'bg-gray-300'
                     }`} />
                     
                     <div className="flex justify-between items-start">
-                      <span className="text-[10px] font-bold text-[#061E8A]">{t.time}</span>
-                      <button className="text-gray-400 hover:text-gray-600">
-                        <MoreVertical size={16} />
-                      </button>
+                      <span className="text-[10px] font-bold text-[#061E8A]">{t.taskTime || t.time}</span>
+                      <div className="relative">
+                        <button 
+                          onClick={() => setActiveTaskMenu(activeTaskMenu === t.id ? null : t.id)}
+                          className="text-gray-400 hover:text-gray-600"
+                        >
+                          <MoreVertical size={16} />
+                        </button>
+                        {activeTaskMenu === t.id && (
+                          <>
+                            <div className="fixed inset-0 z-20" onClick={() => setActiveTaskMenu(null)} />
+                            <div className="absolute right-0 top-6 z-30 bg-white rounded-xl shadow-xl border border-gray-100 py-1 w-28 text-left">
+                              <button
+                                onClick={() => handleDeleteTask(t.id)}
+                                className="flex items-center gap-2 w-full px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50 transition"
+                              >
+                                Delete Task
+                              </button>
+                              {!t.completed && (
+                                <button
+                                  onClick={() => {
+                                    toggleTaskCompleted(t.id);
+                                    setActiveTaskMenu(null);
+                                  }}
+                                  className="flex items-center gap-2 w-full px-3 py-1.5 text-xs font-bold text-gray-700 hover:bg-gray-50 transition"
+                                >
+                                  Complete
+                                </button>
+                              )}
+                            </div>
+                          </>
+                        )}
+                      </div>
                     </div>
                     
                     <p className={`text-xs font-bold mt-0.5 ${t.completed ? 'text-gray-400 line-through' : 'text-gray-900'}`}>{t.title}</p>
@@ -287,6 +351,9 @@ export default function NurseDashboard() {
                     )}
                   </div>
                 ))}
+                {tasks.length === 0 && (
+                  <p className="text-xs text-gray-400 italic text-center py-4">No upcoming tasks scheduled.</p>
+                )}
               </div>
 
               <button 

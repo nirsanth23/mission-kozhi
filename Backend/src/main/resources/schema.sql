@@ -341,4 +341,12 @@ CREATE TABLE IF NOT EXISTS public.nurse_supply_requests (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
+CREATE TABLE IF NOT EXISTS public.nurse_tasks (
+    id BIGSERIAL PRIMARY KEY,
+    nurse_id VARCHAR(255) NOT NULL,
+    task_time VARCHAR(50) NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    subtitle VARCHAR(255),
+    completed BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
