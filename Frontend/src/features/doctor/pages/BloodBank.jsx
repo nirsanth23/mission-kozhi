@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Plus, 
   Send, 
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import bloodLabImg from '../../../assets/blood_lab.png';
+import { getAllBloodRequests, createBloodRequest, updateBloodRequestStatus } from '../../../services/adminService';
 
 const BloodBank = () => {
   // Live Blood Stock Inventory State
@@ -27,47 +28,74 @@ const BloodBank = () => {
   });
 
   // Pending Transfusion Requests List State
-  const [requests, setRequests] = useState([
-    {
-      id: '#BR-4421',
-      patientName: 'Mark Stevens',
-      initials: 'MS',
-      avatarBg: 'bg-[#EFF6FF] text-[#061E8A]',
-      group: 'B-',
-      units: 2,
-      urgency: 'Emergency',
-      urgencyClass: 'bg-[#FFF5F5] text-[#E53E3E] border-[#FED7D7]',
-      status: 'Processing',
-      statusDot: 'bg-blue-500',
-      statusClass: 'text-blue-600'
-    },
-    {
-      id: '#BR-4422',
-      patientName: 'Karen Lee',
-      initials: 'KL',
-      avatarBg: 'bg-gray-100 text-gray-700',
-      group: 'O+',
-      units: 1,
-      urgency: 'Scheduled',
-      urgencyClass: 'bg-[#EFF6FF] text-[#3182CE] border-[#BEE3F8]',
-      status: 'Queued',
-      statusDot: 'bg-gray-400',
-      statusClass: 'text-gray-500'
-    },
-    {
-      id: '#BR-4423',
-      patientName: 'Robert J.',
-      initials: 'RJ',
-      avatarBg: 'bg-[#FFFDF5] text-amber-800',
-      group: 'A+',
-      units: 3,
-      urgency: 'Urgent',
-      urgencyClass: 'bg-[#FFFAF0] text-[#DD6B20] border-[#FEEBC8]',
-      status: 'Awaiting Lab',
-      statusDot: 'bg-amber-500',
-      statusClass: 'text-amber-600'
+  const [requests, setRequests] = useState([]);
+  const [loadingRequests, setLoadingRequests] = useState(true);
+
+  // Helper to map backend requests to frontend display format
+  const mapBackendRequestToFrontend = (req) => {
+    const initials = req.patientName
+      ? req.patientName.split(' ').map(w => w[0]).join('').toUpperCase().substring(0, 2)
+      : 'PT';
+      
+    let avatarBg = 'bg-[#EFF6FF] text-[#061E8A]';
+    if (req.bloodGroup && req.bloodGroup.includes('-')) {
+      avatarBg = 'bg-gray-100 text-gray-700';
     }
-  ]);
+
+    let urgencyClass = 'bg-[#EFF6FF] text-[#3182CE] border-[#BEE3F8]'; // Scheduled
+    if (req.urgency === 'Emergency') {
+      urgencyClass = 'bg-[#FFF5F5] text-[#E53E3E] border-[#FED7D7]';
+    } else if (req.urgency === 'Urgent') {
+      urgencyClass = 'bg-[#FFFAF0] text-[#DD6B20] border-[#FEEBC8]';
+    }
+
+    let statusDot = 'bg-gray-400';
+    let statusClass = 'text-gray-500';
+    if (req.status === 'Processing') {
+      statusDot = 'bg-blue-500';
+      statusClass = 'text-blue-600';
+    } else if (req.status === 'Approved' || req.status === 'Issued') {
+      statusDot = 'bg-green-500';
+      statusClass = 'text-green-600';
+    } else if (req.status === 'Pending') {
+      statusDot = 'bg-amber-500';
+      statusClass = 'text-amber-600';
+    } else if (req.status === 'Awaiting Lab') {
+      statusDot = 'bg-amber-500';
+      statusClass = 'text-amber-600';
+    }
+
+    return {
+      dbId: req.id, // Database primary key
+      id: req.requestId,
+      patientName: req.patientName,
+      initials: initials,
+      avatarBg: avatarBg,
+      group: req.bloodGroup,
+      units: req.quantity,
+      urgency: req.urgency,
+      urgencyClass: urgencyClass,
+      status: req.status,
+      statusDot: statusDot,
+      statusClass: statusClass
+    };
+  };
+
+  const fetchRequests = async () => {
+    try {
+      setLoadingRequests(true);
+      const data = await getAllBloodRequests();
+      setRequests(data.map(mapBackendRequestToFrontend));
+    } catch (err) {
+      console.error('Error fetching blood requests:', err);
+    } finally {
+      setLoadingRequests(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchRequests();
+  }, []);
 
   // Form State
   const [formPatientName, setFormPatientName] = useState('');
@@ -75,7 +103,7 @@ const BloodBank = () => {
   const [formQuantity, setFormQuantity] = useState('1');
 
   // Request Submission Handler
-  const handleSubmitRequest = (e) => {
+  const handleSubmitRequest = async (e) => {
     e.preventDefault();
 
     if (!formPatientName.trim()) {
@@ -99,47 +127,39 @@ const BloodBank = () => {
       return;
     }
 
-    // Generate random request ID
-    const randomId = `#BR-${Math.floor(1000 + Math.random() * 9000)}`;
-    const initials = formPatientName
-      .split(' ')
-      .map(word => word[0])
-      .join('')
-      .toUpperCase()
-      .substring(0, 2);
+    const urgency = qty >= 3 ? 'Emergency' : 'Urgent';
 
-    const newRequest = {
-      id: randomId,
-      patientName: formPatientName,
-      initials: initials || 'PT',
-      avatarBg: 'bg-[#EAF6FF] text-[#061E8A]',
-      group: formBloodGroup,
-      units: qty,
-      urgency: qty >= 3 ? 'Emergency' : 'Urgent',
-      urgencyClass: qty >= 3 
-        ? 'bg-[#FFF5F5] text-[#E53E3E] border-[#FED7D7]' 
-        : 'bg-[#FFFAF0] text-[#DD6B20] border-[#FEEBC8]',
-      status: 'Processing',
-      statusDot: 'bg-blue-500',
-      statusClass: 'text-blue-600'
-    };
+    try {
+      // Create request on the backend
+      await createBloodRequest({
+        patientName: formPatientName,
+        bloodGroup: formBloodGroup,
+        quantity: qty,
+        urgency: urgency,
+        status: 'Processing'
+      });
 
-    setRequests(prev => [newRequest, ...prev]);
+      // Toast Notification
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        showConfirmButton: false,
+        timer: 3000,
+        icon: 'success',
+        title: `Critical Request Submitted`
+      });
 
-    // Toast Notification
-    Swal.fire({
-      toast: true,
-      position: 'top-end',
-      showConfirmButton: false,
-      timer: 3000,
-      icon: 'success',
-      title: `Critical Request ${randomId} Submitted`
-    });
+      // Reset Form
+      setFormPatientName('');
+      setFormBloodGroup('A+');
+      setFormQuantity('1');
 
-    // Reset Form
-    setFormPatientName('');
-    setFormBloodGroup('A+');
-    setFormQuantity('1');
+      // Refresh list
+      fetchRequests();
+    } catch (err) {
+      console.error('Error creating request:', err);
+      Swal.fire('Error', 'Failed to submit request.', 'error');
+    }
   };
 
   // Approval Handler
@@ -168,33 +188,31 @@ const BloodBank = () => {
       confirmButtonColor: '#061E8A',
       cancelButtonColor: '#718096',
       confirmButtonText: 'Yes, Approve'
-    }).then((result) => {
+    }).then(async (result) => {
       if (result.isConfirmed) {
-        // Subtract from stock
-        setInventory(prev => ({
-          ...prev,
-          [group]: prev[group] - req.units
-        }));
+        try {
+          // Update status in backend to 'Issued' (which means it's finalized/distributed)
+          await updateBloodRequestStatus(req.dbId, 'Issued');
 
-        // Update request status to Approved
-        setRequests(prev => prev.map(r => {
-          if (r.id === reqId) {
-            return {
-              ...r,
-              status: 'Approved',
-              statusDot: 'bg-green-500',
-              statusClass: 'text-green-600'
-            };
-          }
-          return r;
-        }));
+          // Subtract from stock
+          setInventory(prev => ({
+            ...prev,
+            [group]: prev[group] - req.units
+          }));
 
-        Swal.fire({
-          title: 'Transfusion Approved',
-          text: `Request ${req.id} is approved. Stock inventory updated.`,
-          icon: 'success',
-          confirmButtonColor: '#061E8A'
-        });
+          Swal.fire({
+            title: 'Transfusion Approved',
+            text: `Request ${req.id} is approved. Stock inventory updated.`,
+            icon: 'success',
+            confirmButtonColor: '#061E8A'
+          });
+
+          // Refresh list from backend
+          fetchRequests();
+        } catch (err) {
+          console.error('Error approving request:', err);
+          Swal.fire('Error', 'Failed to approve request.', 'error');
+        }
       }
     });
   };

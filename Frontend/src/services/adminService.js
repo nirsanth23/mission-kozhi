@@ -197,6 +197,21 @@ export const deleteDonor = async (id) => {
   return response.data;
 };
 
+export const getAllBloodRequests = async () => {
+  const response = await axios.get(`${API_BASE}/blood-requests`);
+  return response.data;
+};
+
+export const createBloodRequest = async (data) => {
+  const response = await axios.post(`${API_BASE}/blood-requests`, data);
+  return response.data;
+};
+
+export const updateBloodRequestStatus = async (id, status) => {
+  const response = await axios.put(`${API_BASE}/blood-requests/${id}/status`, { status });
+  return response.data;
+};
+
 // Admin Assets management endpoints
 export const getAllAssets = async () => {
   const response = await axios.get(`${API_BASE}/assets`);

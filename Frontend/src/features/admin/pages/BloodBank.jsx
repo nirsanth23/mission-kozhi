@@ -34,7 +34,7 @@ import {
   Trash2,
 } from "lucide-react";
 import Swal from "sweetalert2";
-import { getAllBloodUnits, deleteBloodUnit, getAllDonors, registerDonor, updateDonor, deleteDonor } from "../../../services/adminService";
+import { getAllBloodUnits, deleteBloodUnit, getAllDonors, registerDonor, updateDonor, deleteDonor, getAllBloodRequests } from "../../../services/adminService";
 
 // ─── Static Data ─────────────────────────────────────────────────────────────
 
@@ -65,11 +65,7 @@ const EXPIRY_ALERTS = [
   { id: "B2909-C", type: "B+", action: "FLAG", actionColor: "text-[#0B2265] bg-blue-50 border-blue-200", typeColor: "text-[#0B2265]", typeBg: "bg-blue-100", expiresIn: "Expires in 4 days", urgency: "low" },
 ];
 
-const DISTRIBUTION_HISTORY = [
-  { id: "TRX-99201", patient: "Johnathan Miller", pid: "8821", bloodGroup: "A+ Positive", bloodGroupColor: "bg-green-100 text-green-700 border-green-200", quantity: "450ml (1 Unit)", date: "Oct 24, 2023", time: "09:12 AM", status: "Issued", statusColor: "text-[#0B6E4F] bg-emerald-50 border-emerald-200", statusIcon: "check" },
-  { id: "TRX-99198", patient: "Sarah G. Thompson", pid: "1005", bloodGroup: "O- Universal", bloodGroupColor: "bg-red-100 text-red-700 border-red-200", quantity: "900ml (2 Units)", date: "Oct 24, 2023", time: "07:45 AM", status: "Issued", statusColor: "text-[#0B6E4F] bg-emerald-50 border-emerald-200", statusIcon: "check" },
-  { id: "TRX-99195", patient: "Robert Chen", pid: "4402", bloodGroup: "B- Negative", bloodGroupColor: "bg-slate-100 text-slate-700 border-slate-200", quantity: "450ml (1 Unit)", date: "Oct 23, 2023", time: "11:20 PM", status: "Pending", statusColor: "text-slate-500 bg-slate-50 border-slate-200", statusIcon: "timer" },
-];
+
 
 const FILTER_TYPES = ["All Types", "Issued", "Pending", "Returned"];
 
@@ -191,6 +187,25 @@ function DashboardTab({ samples = [], loading }) {
   const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [page, setPage] = useState(1);
 
+  // Loaded blood requests state
+  const [bloodRequests, setBloodRequests] = useState([]);
+  const [loadingRequests, setLoadingRequests] = useState(true);
+
+  useEffect(() => {
+    const fetchRequests = async () => {
+      try {
+        setLoadingRequests(true);
+        const data = await getAllBloodRequests();
+        setBloodRequests(data);
+      } catch (err) {
+        console.error("Failed to fetch blood requests:", err);
+      } finally {
+        setLoadingRequests(false);
+      }
+    };
+    fetchRequests();
+  }, []);
+
   const dynamicBloodGroups = useMemo(() => {
     const getUnits = (group) => samples.filter(s => s.bloodGroup === group && s.status !== "Discarded").length;
     return [
@@ -292,10 +307,77 @@ function DashboardTab({ samples = [], loading }) {
     return result;
   }, [samples]);
 
+  const formattedHistory = useMemo(() => {
+    return bloodRequests.map((req) => {
+      // Map blood group styling
+      let bloodGroupColor = "bg-slate-100 text-slate-700 border-slate-200";
+      let bloodGroupText = `${req.bloodGroup} Positive`;
+      if (req.bloodGroup && req.bloodGroup.includes("-")) {
+        bloodGroupText = `${req.bloodGroup} Negative`;
+        bloodGroupColor = "bg-red-50 text-red-700 border-red-200";
+      } else if (req.bloodGroup === "A+") {
+        bloodGroupColor = "bg-blue-50 text-blue-700 border-blue-200";
+      } else if (req.bloodGroup === "O+") {
+        bloodGroupColor = "bg-green-100 text-green-700 border-green-200";
+      }
+
+      if (req.bloodGroup === "O-") {
+        bloodGroupText = "O- Universal";
+        bloodGroupColor = "bg-red-100 text-red-700 border-red-200";
+      }
+
+      // Map status styling
+      let statusColor = "text-slate-500 bg-slate-50 border-slate-200";
+      let statusIcon = "timer";
+      if (req.status === "Issued" || req.status === "Approved") {
+        statusColor = "text-[#0B6E4F] bg-emerald-50 border-emerald-200";
+        statusIcon = "check";
+      }
+
+      // Format Date and Time
+      let dateText = "N/A";
+      let timeText = "";
+      if (req.createdAt) {
+        try {
+          const dateObj = new Date(req.createdAt);
+          dateText = dateObj.toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          });
+          timeText = dateObj.toLocaleTimeString("en-US", {
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true,
+          });
+        } catch (e) {
+          console.error("Date formatting error:", e);
+        }
+      }
+
+      // Quantity text
+      const quantityText = `450ml (${req.quantity} Unit${req.quantity > 1 ? 's' : ''})`;
+
+      return {
+        id: req.requestId,
+        patient: req.patientName,
+        pid: req.patientId || "N/A",
+        bloodGroup: bloodGroupText,
+        bloodGroupColor: bloodGroupColor,
+        quantity: quantityText,
+        date: dateText,
+        time: timeText,
+        status: req.status,
+        statusColor: statusColor,
+        statusIcon: statusIcon,
+      };
+    });
+  }, [bloodRequests]);
+
   const filteredHistory = useMemo(() => {
-    if (filterType === "All Types") return DISTRIBUTION_HISTORY;
-    return DISTRIBUTION_HISTORY.filter((r) => r.status === filterType);
-  }, [filterType]);
+    if (filterType === "All Types") return formattedHistory;
+    return formattedHistory.filter((r) => r.status === filterType);
+  }, [formattedHistory, filterType]);
 
   return (
     <div className="space-y-5">
@@ -397,7 +479,16 @@ function DashboardTab({ samples = [], loading }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
-              {filteredHistory.length === 0 ? (
+              {loadingRequests ? (
+                <tr>
+                  <td colSpan="6" className="py-14 text-center text-slate-400 font-semibold">
+                    <div className="flex items-center justify-center gap-2">
+                      <div className="w-4 h-4 rounded-full border-2 border-[#0B2265] border-t-transparent animate-spin" />
+                      <span>Loading distribution history...</span>
+                    </div>
+                  </td>
+                </tr>
+              ) : filteredHistory.length === 0 ? (
                 <tr><td colSpan="6" className="py-14 text-center text-slate-400 font-semibold">No records found for the selected filter.</td></tr>
               ) : (
                 filteredHistory.map((row) => (
@@ -424,7 +515,7 @@ function DashboardTab({ samples = [], loading }) {
           </table>
         </div>
         <div className="flex items-center justify-between px-6 py-4 border-t border-slate-100 bg-white">
-          <p className="text-[11px] text-slate-400 font-bold">Showing 1-{filteredHistory.length} of 284 distribution logs</p>
+          <p className="text-[11px] text-slate-400 font-bold">Showing 1-{filteredHistory.length} of {filteredHistory.length} distribution logs</p>
           <div className="flex items-center gap-1.5">
             <button className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:bg-slate-50 cursor-pointer transition-all"><ChevronLeft size={13} /></button>
             {[1, 2, 3].map((n) => (
