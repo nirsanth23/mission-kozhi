@@ -21,38 +21,29 @@ public class BillingController {
         return ResponseEntity.ok(billingService.getBillingSummary());
     }
 
+    @PutMapping("/summary")
+    public ResponseEntity<Billing> updateSummary(@RequestBody Billing billing) {
+        return ResponseEntity.ok(billingService.updateSummary(billing));
+    }
+
+    // Temporary stubs to prevent frontend from crashing until it's updated
     @GetMapping("/transactions")
-    public ResponseEntity<List<Billing>> getTransactions() {
-        return ResponseEntity.ok(billingService.getAllTransactions());
+    public ResponseEntity<List<Object>> getTransactions() {
+        return ResponseEntity.ok(List.of());
     }
 
     @PostMapping("/process")
-    public ResponseEntity<Billing> processPayment(@RequestBody Billing billing) {
-        try {
-            Billing saved = billingService.processPayment(billing);
-            return ResponseEntity.ok(saved);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().build();
-        }
+    public ResponseEntity<Object> processPayment(@RequestBody Object billing) {
+        return ResponseEntity.ok().build();
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Billing> updateBilling(@PathVariable Long id, @RequestBody Billing billing) {
-        try {
-            Billing updated = billingService.updateBilling(id, billing);
-            return ResponseEntity.ok(updated);
-        } catch (Exception e) {
-            return ResponseEntity.notFound().build();
-        }
+    public ResponseEntity<Object> updateBilling(@PathVariable Long id, @RequestBody Object billing) {
+        return ResponseEntity.ok().build();
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteBilling(@PathVariable Long id) {
-        try {
-            billingService.deleteBilling(id);
-            return ResponseEntity.ok().build();
-        } catch (Exception e) {
-            return ResponseEntity.notFound().build();
-        }
+        return ResponseEntity.ok().build();
     }
 }
