@@ -12,7 +12,10 @@ import {
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import bloodLabImg from '../../../assets/blood_lab.png';
-import { getAllBloodRequests, createBloodRequest, updateBloodRequestStatus } from '../../../services/adminService';
+
+import { getPendingTransfusionRequests, createTransfusionRequest } from '../api/bloodBankApi';
+import { getDoctorPatient, getAllRegisteredPatients } from '../api/patientsApi';
+
 
 const BloodBank = () => {
   // Live Blood Stock Inventory State
@@ -29,89 +32,171 @@ const BloodBank = () => {
 
   // Pending Transfusion Requests List State
   const [requests, setRequests] = useState([]);
-  const [loadingRequests, setLoadingRequests] = useState(true);
 
-  // Helper to map backend requests to frontend display format
-  const mapBackendRequestToFrontend = (req) => {
-    const initials = req.patientName
-      ? req.patientName.split(' ').map(w => w[0]).join('').toUpperCase().substring(0, 2)
-      : 'PT';
-      
-    let avatarBg = 'bg-[#EFF6FF] text-[#061E8A]';
-    if (req.bloodGroup && req.bloodGroup.includes('-')) {
-      avatarBg = 'bg-gray-100 text-gray-700';
-    }
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-    let urgencyClass = 'bg-[#EFF6FF] text-[#3182CE] border-[#BEE3F8]'; // Scheduled
-    if (req.urgency === 'Emergency') {
-      urgencyClass = 'bg-[#FFF5F5] text-[#E53E3E] border-[#FED7D7]';
-    } else if (req.urgency === 'Urgent') {
-      urgencyClass = 'bg-[#FFFAF0] text-[#DD6B20] border-[#FEEBC8]';
-    }
+  // Auto-complete suggestion states
+  const [allRegisteredPatients, setAllRegisteredPatients] = useState([]);
+  const [idSuggestions, setIdSuggestions] = useState([]);
+  const [nameSuggestions, setNameSuggestions] = useState([]);
+  const [showIdDropdown, setShowIdDropdown] = useState(false);
+  const [showNameDropdown, setShowNameDropdown] = useState(false);
 
-    let statusDot = 'bg-gray-400';
-    let statusClass = 'text-gray-500';
-    if (req.status === 'Processing') {
-      statusDot = 'bg-blue-500';
-      statusClass = 'text-blue-600';
-    } else if (req.status === 'Approved' || req.status === 'Issued') {
-      statusDot = 'bg-green-500';
-      statusClass = 'text-green-600';
-    } else if (req.status === 'Pending') {
-      statusDot = 'bg-amber-500';
-      statusClass = 'text-amber-600';
-    } else if (req.status === 'Awaiting Lab') {
-      statusDot = 'bg-amber-500';
-      statusClass = 'text-amber-600';
-    }
-
-    return {
-      dbId: req.id, // Database primary key
-      id: req.requestId,
-      patientName: req.patientName,
-      initials: initials,
-      avatarBg: avatarBg,
-      group: req.bloodGroup,
-      units: req.quantity,
-      urgency: req.urgency,
-      urgencyClass: urgencyClass,
-      status: req.status,
-      statusDot: statusDot,
-      statusClass: statusClass
-    };
-  };
-
-  const fetchRequests = async () => {
-    try {
-      setLoadingRequests(true);
-      const data = await getAllBloodRequests();
-      setRequests(data.map(mapBackendRequestToFrontend));
-    } catch (err) {
-      console.error('Error fetching blood requests:', err);
-    } finally {
-      setLoadingRequests(false);
-    }
-  };
-
+  // Fetch pending requests and all registered patients on mount
   useEffect(() => {
+    const fetchRequests = async () => {
+      try {
+        setLoading(true);
+        setError('');
+        const data = await getPendingTransfusionRequests();
+        setRequests(data);
+      } catch (err) {
+        console.error('Failed to fetch pending requests:', err);
+        setError('Failed to fetch pending requests from database.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    const fetchAllPatients = async () => {
+      try {
+        const patients = await getAllRegisteredPatients();
+        setAllRegisteredPatients(patients);
+      } catch (err) {
+        console.error('Failed to fetch registered patients:', err);
+      }
+    };
+
     fetchRequests();
+    fetchAllPatients();
+
   }, []);
 
   // Form State
+  const [formPatientId, setFormPatientId] = useState('');
   const [formPatientName, setFormPatientName] = useState('');
+  const [formUrgency, setFormUrgency] = useState('Urgent');
   const [formBloodGroup, setFormBloodGroup] = useState('A+');
   const [formQuantity, setFormQuantity] = useState('1');
+
+  // Input Handlers and Auto-fill matching logic
+  const handleIdInputChange = (val) => {
+    setFormPatientId(val);
+    const cleanId = val.trim();
+    if (!cleanId) {
+      setIdSuggestions(allRegisteredPatients);
+      setShowIdDropdown(true);
+      setFormPatientName('');
+      return;
+    }
+
+    // Filter suggestions based on typed value
+    const matches = allRegisteredPatients.filter(p => 
+      p.patientCode && p.patientCode.toLowerCase().includes(cleanId.toLowerCase())
+    );
+    setIdSuggestions(matches);
+    setShowIdDropdown(true);
+
+    // If there is an exact match typed, auto-fill the name
+    const exactMatch = allRegisteredPatients.find(p => 
+      p.patientCode && p.patientCode.toLowerCase() === cleanId.toLowerCase()
+    );
+    if (exactMatch) {
+      setFormPatientName(exactMatch.name);
+    } else {
+      setFormPatientName('');
+    }
+  };
+
+  const handleIdInputFocus = () => {
+    const cleanId = formPatientId.trim();
+    if (!cleanId) {
+      setIdSuggestions(allRegisteredPatients);
+    } else {
+      const matches = allRegisteredPatients.filter(p => 
+        p.patientCode && p.patientCode.toLowerCase().includes(cleanId.toLowerCase())
+      );
+      setIdSuggestions(matches);
+    }
+    setShowIdDropdown(true);
+  };
+
+  const handleSelectIdPatient = (patient) => {
+    setFormPatientId(patient.patientCode);
+    setFormPatientName(patient.name);
+    setIdSuggestions([]);
+    setShowIdDropdown(false);
+  };
+
+  const handleNameInputChange = (val) => {
+    setFormPatientName(val);
+    const cleanName = val.trim();
+    if (!cleanName) {
+      setNameSuggestions(allRegisteredPatients);
+      setShowNameDropdown(true);
+      setFormPatientId('');
+      return;
+    }
+
+    // Filter suggestions based on typed value
+    const matches = allRegisteredPatients.filter(p => 
+      p.name && p.name.toLowerCase().includes(cleanName.toLowerCase())
+    );
+    setNameSuggestions(matches);
+    setShowNameDropdown(true);
+
+    // If there is an exact match typed, auto-fill the ID
+    const exactMatch = allRegisteredPatients.find(p => 
+      p.name && p.name.toLowerCase() === cleanName.toLowerCase()
+    );
+    if (exactMatch) {
+      setFormPatientId(exactMatch.patientCode);
+    } else {
+      setFormPatientId('');
+    }
+  };
+
+  const handleNameInputFocus = () => {
+    const cleanName = formPatientName.trim();
+    if (!cleanName) {
+      setNameSuggestions(allRegisteredPatients);
+    } else {
+      const matches = allRegisteredPatients.filter(p => 
+        p.name && p.name.toLowerCase().includes(cleanName.toLowerCase())
+      );
+      setNameSuggestions(matches);
+    }
+    setShowNameDropdown(true);
+  };
+
+  const handleSelectNamePatient = (patient) => {
+    setFormPatientName(patient.name);
+    setFormPatientId(patient.patientCode);
+    setNameSuggestions([]);
+    setShowNameDropdown(false);
+  };
 
   // Request Submission Handler
   const handleSubmitRequest = async (e) => {
     e.preventDefault();
 
-    if (!formPatientName.trim()) {
+    if (!formPatientId.trim()) {
       Swal.fire({
         title: 'Missing Details',
-        text: 'Please input a Patient Name or ID to submit a request.',
+        text: 'Please enter a Patient ID to submit a request.',
         icon: 'warning',
         confirmButtonColor: '#061E8A'
+      });
+      return;
+    }
+
+    if (!formPatientName) {
+      Swal.fire({
+        title: 'Invalid Patient',
+        text: 'Cannot request transfusion for an unregistered patient. Please input a valid Patient ID.',
+        icon: 'error',
+        confirmButtonColor: '#BA1A1A'
       });
       return;
     }
@@ -127,17 +212,19 @@ const BloodBank = () => {
       return;
     }
 
-    const urgency = qty >= 3 ? 'Emergency' : 'Urgent';
 
     try {
-      // Create request on the backend
-      await createBloodRequest({
-        patientName: formPatientName,
+      const payload = {
+        patientId: formPatientId.trim(),
         bloodGroup: formBloodGroup,
-        quantity: qty,
-        urgency: urgency,
-        status: 'Processing'
-      });
+        units: qty,
+        urgency: formUrgency
+      };
+      
+      const newRequest = await createTransfusionRequest(payload);
+      
+      setRequests(prev => [newRequest, ...prev]);
+
 
       // Toast Notification
       Swal.fire({
@@ -146,75 +233,24 @@ const BloodBank = () => {
         showConfirmButton: false,
         timer: 3000,
         icon: 'success',
-        title: `Critical Request Submitted`
+        title: `Critical Request ${newRequest.id} Submitted`
       });
 
       // Reset Form
+      setFormPatientId('');
       setFormPatientName('');
+      setFormUrgency('Urgent');
       setFormBloodGroup('A+');
       setFormQuantity('1');
-
-      // Refresh list
-      fetchRequests();
     } catch (err) {
-      console.error('Error creating request:', err);
-      Swal.fire('Error', 'Failed to submit request.', 'error');
-    }
-  };
-
-  // Approval Handler
-  const handleApprove = (reqId) => {
-    const req = requests.find(r => r.id === reqId);
-    if (!req) return;
-
-    const group = req.group;
-    const currentStock = inventory[group];
-
-    if (currentStock < req.units) {
+      console.error('Failed to submit transfusion request:', err);
       Swal.fire({
-        title: 'Insufficient Stock',
-        text: `Only ${currentStock} units of ${group} are available. Cannot fulfill this transfusion request of ${req.units} units.`,
+        title: 'Submission Failed',
+        text: err?.response?.data?.message || 'Could not save the transfusion request to the database. Please try again.',
         icon: 'error',
         confirmButtonColor: '#BA1A1A'
       });
-      return;
     }
-
-    Swal.fire({
-      title: 'Approve Request?',
-      text: `Authorize transfusion of ${req.units} units of ${group} for ${req.patientName}?`,
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonColor: '#061E8A',
-      cancelButtonColor: '#718096',
-      confirmButtonText: 'Yes, Approve'
-    }).then(async (result) => {
-      if (result.isConfirmed) {
-        try {
-          // Update status in backend to 'Issued' (which means it's finalized/distributed)
-          await updateBloodRequestStatus(req.dbId, 'Issued');
-
-          // Subtract from stock
-          setInventory(prev => ({
-            ...prev,
-            [group]: prev[group] - req.units
-          }));
-
-          Swal.fire({
-            title: 'Transfusion Approved',
-            text: `Request ${req.id} is approved. Stock inventory updated.`,
-            icon: 'success',
-            confirmButtonColor: '#061E8A'
-          });
-
-          // Refresh list from backend
-          fetchRequests();
-        } catch (err) {
-          console.error('Error approving request:', err);
-          Swal.fire('Error', 'Failed to approve request.', 'error');
-        }
-      }
-    });
   };
 
   return (
@@ -303,17 +339,84 @@ const BloodBank = () => {
 
           {/* Form Fields */}
           <form onSubmit={handleSubmitRequest} className="relative z-10 flex flex-col gap-3.5 mt-5">
-            <div>
+            <div className="grid grid-cols-2 gap-3.5">
+              <div className="relative">
+                <label className="text-[9px] uppercase font-bold tracking-widest text-white/50 block mb-1.5">
+                  Patient ID
+                </label>
+                <input 
+                  type="text" 
+                  placeholder="e.g. HMS1" 
+                  value={formPatientId}
+                  onChange={(e) => handleIdInputChange(e.target.value)}
+                  onFocus={handleIdInputFocus}
+                  onBlur={() => setTimeout(() => setShowIdDropdown(false), 200)}
+                  className="w-full h-[40px] rounded-xl bg-white/10 border border-white/15 px-3.5 text-[13px] text-white placeholder-white/35 outline-none focus:ring-1 focus:ring-white/40 focus:border-white/40 transition-all font-medium"
+                />
+                
+                {showIdDropdown && idSuggestions.length > 0 && (
+                  <div className="absolute z-20 left-0 right-0 mt-1 max-h-40 overflow-y-auto bg-[#04166E] border border-white/20 rounded-xl shadow-lg divide-y divide-white/5 scrollbar-thin">
+                    {idSuggestions.map(p => (
+                      <div 
+                        key={p.patientCode}
+                        onMouseDown={() => handleSelectIdPatient(p)}
+                        className="px-3.5 py-2 text-[12.5px] text-white/90 hover:bg-white/10 cursor-pointer transition-colors flex justify-between items-center"
+                      >
+                        <span className="font-semibold text-white">{p.patientCode}</span>
+                        <span className="text-white/40 text-[11px]">{p.name}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="text-[9px] uppercase font-bold tracking-widest text-white/50 block mb-1.5">
+                  Urgency
+                </label>
+                <select 
+                  value={formUrgency}
+                  onChange={(e) => setFormUrgency(e.target.value)}
+                  className="w-full h-[40px] rounded-xl bg-white/10 border border-white/15 px-3 text-[13px] text-white outline-none focus:ring-1 focus:ring-white/40 cursor-pointer font-semibold"
+                  style={{ colorScheme: 'dark' }}
+                >
+                  {['Urgent', 'Emergency', 'Scheduled'].map(urg => (
+                    <option key={urg} value={urg} className="text-gray-900 bg-white font-medium">
+                      {urg}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="relative">
               <label className="text-[9px] uppercase font-bold tracking-widest text-white/50 block mb-1.5">
-                Patient Name / ID
+                Patient Name
               </label>
               <input 
                 type="text" 
-                placeholder="e.g. John Doe - #9921" 
+                placeholder="Type name to search..." 
                 value={formPatientName}
-                onChange={(e) => setFormPatientName(e.target.value)}
+                onChange={(e) => handleNameInputChange(e.target.value)}
+                onFocus={handleNameInputFocus}
+                onBlur={() => setTimeout(() => setShowNameDropdown(false), 200)}
                 className="w-full h-[40px] rounded-xl bg-white/10 border border-white/15 px-3.5 text-[13px] text-white placeholder-white/35 outline-none focus:ring-1 focus:ring-white/40 focus:border-white/40 transition-all font-medium"
               />
+              
+              {showNameDropdown && nameSuggestions.length > 0 && (
+                <div className="absolute z-20 left-0 right-0 mt-1 max-h-40 overflow-y-auto bg-[#04166E] border border-white/20 rounded-xl shadow-lg divide-y divide-white/5 scrollbar-thin">
+                  {nameSuggestions.map(p => (
+                    <div 
+                      key={p.patientCode}
+                      onMouseDown={() => handleSelectNamePatient(p)}
+                      className="px-3.5 py-2 text-[12.5px] text-white/90 hover:bg-white/10 cursor-pointer transition-colors flex justify-between items-center"
+                    >
+                      <span className="font-semibold text-white">{p.name}</span>
+                      <span className="text-white/40 text-[11px]">{p.patientCode}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-3.5">
@@ -406,73 +509,80 @@ const BloodBank = () => {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-[#061E8A] text-white text-[11px] font-bold uppercase tracking-wider">
-                <th className="py-4 px-6 font-semibold">Request ID</th>
-                <th className="py-4 px-6 font-semibold">Patient</th>
-                <th className="py-4 px-6 font-semibold">Group</th>
-                <th className="py-4 px-6 font-semibold">Units</th>
-                <th className="py-4 px-6 font-semibold">Urgency</th>
-                <th className="py-4 px-6 font-semibold">Status</th>
-                <th className="py-4 px-6 font-semibold">Action</th>
+                <th className="py-4 px-6 font-semibold w-[12%]">Request ID</th>
+                <th className="py-4 px-6 font-semibold w-[15%]">Patient ID</th>
+                <th className="py-4 px-6 font-semibold w-[28%]">Patient Name</th>
+                <th className="py-4 px-6 font-semibold w-[10%] text-center">Group</th>
+                <th className="py-4 px-6 font-semibold w-[10%] text-center">Units</th>
+                <th className="py-4 px-6 font-semibold w-[13%]">Urgency</th>
+                <th className="py-4 px-6 font-semibold w-[12%]">Status</th>
               </tr>
             </thead>
             
             <tbody className="divide-y divide-gray-100">
-              {requests.map((req) => (
-                <tr 
-                  key={req.id} 
-                  className="text-[13px] text-gray-600 hover:bg-gray-50/40 transition-colors"
-                >
-                  {/* Request ID */}
-                  <td className="py-4 px-6 font-bold text-gray-900">{req.id}</td>
-
-                  {/* Patient Name with Avatar Bubble */}
-                  <td className="py-4 px-6">
-                    <div className="flex items-center gap-3">
-                      <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-[12px] shrink-0 shadow-xs border border-gray-100 ${req.avatarBg}`}>
-                        {req.initials}
-                      </div>
-                      <span className="font-extrabold text-gray-950 text-[13.5px] tracking-tight">{req.patientName}</span>
-                    </div>
-                  </td>
-
-                  {/* Blood Group */}
-                  <td className="py-4 px-6 font-extrabold text-[#BA1A1A]">{req.group}</td>
-
-                  {/* Units Requested */}
-                  <td className="py-4 px-6 font-bold text-gray-900">{req.units}</td>
-
-                  {/* Urgency Badge */}
-                  <td className="py-4 px-6">
-                    <span className={`px-2.5 py-1 text-[10.5px] font-extrabold rounded-full tracking-wide inline-flex items-center uppercase ${req.urgencyClass}`}>
-                      {req.urgency}
-                    </span>
-                  </td>
-
-                  {/* Status Indicator */}
-                  <td className="py-4 px-6">
-                    <div className="flex items-center gap-2">
-                      <span className={`w-2 h-2 rounded-full ${req.statusDot} shrink-0`} />
-                      <span className={`font-bold text-[12.5px] ${req.statusClass}`}>{req.status}</span>
-                    </div>
-                  </td>
-
-                  {/* Action Trigger */}
-                  <td className="py-4 px-6">
-                    {req.status === 'Approved' ? (
-                      <span className="text-gray-400 font-bold text-[12.5px] cursor-not-allowed select-none">
-                        Approved
-                      </span>
-                    ) : (
-                      <button 
-                        onClick={() => handleApprove(req.id)}
-                        className="text-[#061E8A] hover:text-[#0A2BA8] font-black text-[12.5px] hover:underline cursor-pointer outline-none bg-transparent border-none"
-                      >
-                        Approve
-                      </button>
-                    )}
+              {loading ? (
+                <tr>
+                  <td colSpan="7" className="text-center py-12 text-gray-400 italic">
+                    Loading pending transfusion requests...
                   </td>
                 </tr>
-              ))}
+              ) : error ? (
+                <tr>
+                  <td colSpan="7" className="text-center py-12 text-[#BA1A1A] italic">
+                    {error}
+                  </td>
+                </tr>
+              ) : requests.length === 0 ? (
+                <tr>
+                  <td colSpan="7" className="text-center py-12 text-gray-400 italic">
+                    No pending transfusion requests.
+                  </td>
+                </tr>
+              ) : (
+                requests.map((req) => (
+                  <tr 
+                    key={req.id} 
+                    className="text-[13px] text-gray-600 hover:bg-gray-50/40 transition-colors"
+                  >
+                    {/* Request ID */}
+                    <td className="py-4 px-6 font-bold text-gray-900 w-[12%]">{req.id}</td>
+
+                    {/* Patient ID */}
+                    <td className="py-4 px-6 font-semibold text-gray-700 w-[15%]">{req.patientId}</td>
+
+                    {/* Patient Name with Avatar Bubble */}
+                    <td className="py-4 px-6 w-[28%]">
+                      <div className="flex items-center gap-3">
+                        <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-[12px] shrink-0 shadow-xs border border-gray-100 ${req.avatarBg}`}>
+                          {req.initials}
+                        </div>
+                        <span className="font-extrabold text-gray-950 text-[13.5px] tracking-tight">{req.patientName}</span>
+                      </div>
+                    </td>
+
+                    {/* Blood Group */}
+                    <td className="py-4 px-6 font-extrabold text-[#BA1A1A] text-center w-[10%]">{req.group}</td>
+
+                    {/* Units Requested */}
+                    <td className="py-4 px-6 font-bold text-gray-900 text-center w-[10%]">{req.units}</td>
+
+                    {/* Urgency Badge */}
+                    <td className="py-4 px-6 w-[13%]">
+                      <span className={`px-2.5 py-1 text-[10.5px] font-extrabold rounded-full tracking-wide inline-flex items-center uppercase ${req.urgencyClass}`}>
+                        {req.urgency}
+                      </span>
+                    </td>
+
+                    {/* Status Indicator */}
+                    <td className="py-4 px-6 w-[12%]">
+                      <div className="flex items-center gap-2">
+                        <span className={`w-2 h-2 rounded-full ${req.statusDot} shrink-0`} />
+                        <span className={`font-bold text-[12.5px] ${req.statusClass}`}>{req.status}</span>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
