@@ -1033,16 +1033,37 @@ function SuppliersTab() {
     });
   }, [fetchSuppliers]);
 
+  const pharmaceuticalSuppliers = useMemo(() => {
+    const keywords = [
+      "pharmaceutical",
+      "pharma",
+      "antibiotic",
+      "vaccine",
+      "tablet",
+      "injection",
+      "capsule",
+      "medicine",
+      "drug",
+      "syrup",
+      "medical supply",
+      "medical supplies"
+    ];
+    return suppliers.filter((s) => {
+      const category = (s.category || "").toLowerCase();
+      return keywords.some((kw) => category.includes(kw));
+    });
+  }, [suppliers]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return suppliers;
-    return suppliers.filter((s) =>
+    if (!q) return pharmaceuticalSuppliers;
+    return pharmaceuticalSuppliers.filter((s) =>
       (s.name || "").toLowerCase().includes(q) ||
       (s.contactPerson || "").toLowerCase().includes(q) ||
       (s.email || "").toLowerCase().includes(q) ||
       (s.phone || "").toLowerCase().includes(q)
     );
-  }, [suppliers, query]);
+  }, [pharmaceuticalSuppliers, query]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
 
@@ -1104,7 +1125,7 @@ function SuppliersTab() {
           <Truck size={14} className="text-[#0F2E6B]" />
           <span>Active Suppliers:</span>
           <span className="bg-[#0F2E6B] text-white rounded px-1.5 py-0.5 font-black">
-            {String(suppliers.filter((s) => s.status === "Active").length).padStart(2, "0")}
+            {String(pharmaceuticalSuppliers.filter((s) => (s.status || "").toLowerCase() === "active").length).padStart(2, "0")}
           </span>
         </div>
         <div className="flex items-center gap-2 max-w-md w-full">

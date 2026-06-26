@@ -61,21 +61,24 @@ export function MedicineProvider({ children }) {
   const [medicines, setMedicines] = useState([]);
   const [groups, setGroups]       = useState([]);
   const [suppliers, setSuppliers] = useState([]);
+  const [supplierRequests, setSupplierRequests] = useState([]);
 
   // Fetch medicines, groups, and suppliers once so the provider offers a ready inventory snapshot to consumers.
   useEffect(() => {
     const fetchAll = async () => {
       try {
-        const [medRes, grpRes, supRes] = await Promise.all([
+        const [medRes, grpRes, supRes, supReqRes] = await Promise.all([
           requestPharmacistApi(MEDICINES_PATH_CANDIDATES, (url) => axios.get(url, getAuthHeaders())),
           requestPharmacistApi(GROUPS_PATH_CANDIDATES, (url) => axios.get(url, getAuthHeaders())),
           requestPharmacistApi(['/api/suppliers'], (url) => axios.get(url, getAuthHeaders())).catch(() => ({ data: [] })),
+          requestPharmacistApi(['/api/supplier-requests'], (url) => axios.get(url, getAuthHeaders())).catch(() => ({ data: [] })),
         ]);
         setMedicines(Array.isArray(medRes.data) ? medRes.data : []);
         setGroups(Array.isArray(grpRes.data)    ? grpRes.data : []);
         setSuppliers(Array.isArray(supRes.data) ? supRes.data : []);
+        setSupplierRequests(Array.isArray(supReqRes.data) ? supReqRes.data : []);
       } catch (error) {
-        console.error("Failed to fetch medicines / groups / suppliers", error);
+        console.error("Failed to fetch medicines / groups / suppliers / requests", error);
       }
     };
     fetchAll();
@@ -159,6 +162,43 @@ export function MedicineProvider({ children }) {
     setSuppliers((prev) => prev.filter((s) => s.id !== id));
   }, []);
 
+  const fetchSupplierRequests = useCallback(async () => {
+    const res = await requestPharmacistApi(
+      ['/api/supplier-requests'],
+      (url) => axios.get(url, getAuthHeaders())
+    );
+    const nextRequests = Array.isArray(res.data) ? res.data : [];
+    setSupplierRequests(nextRequests);
+    return nextRequests;
+  }, []);
+
+  const createSupplierRequest = useCallback(async (payload) => {
+    const res = await requestPharmacistApi(
+      ['/api/supplier-requests'],
+      (url) => axios.post(url, payload, getAuthHeaders())
+    );
+    setSupplierRequests((prev) => [res.data, ...prev]);
+    return res.data;
+  }, []);
+
+  const approveSupplierRequest = useCallback(async (id) => {
+    const res = await requestPharmacistApi(
+      [`/api/supplier-requests/${id}/approve`],
+      (url) => axios.post(url, {}, getAuthHeaders())
+    );
+    setSupplierRequests((prev) => prev.filter((r) => r.id !== id));
+    setSuppliers((prev) => [res.data, ...prev]);
+    return res.data;
+  }, []);
+
+  const rejectSupplierRequest = useCallback(async (id) => {
+    await requestPharmacistApi(
+      [`/api/supplier-requests/${id}/reject`],
+      (url) => axios.post(url, {}, getAuthHeaders())
+    );
+    setSupplierRequests((prev) => prev.filter((r) => r.id !== id));
+  }, []);
+
   // prev - current medicine list
   const updateMedicine = useCallback(async (id, payload) => {
     const res = await requestPharmacistApi(
@@ -230,6 +270,7 @@ export function MedicineProvider({ children }) {
         medicines, 
         groups, 
         suppliers, 
+        supplierRequests,
         createMedicine, 
         fetchMedicines,
         fetchGroups,
@@ -244,12 +285,17 @@ export function MedicineProvider({ children }) {
         fetchSuppliers,
         fetchActiveSuppliers,
         updateSupplier,
-        deleteSupplier
+        deleteSupplier,
+        fetchSupplierRequests,
+        createSupplierRequest,
+        approveSupplierRequest,
+        rejectSupplierRequest
       }),
       [
         medicines, 
         groups, 
         suppliers, 
+        supplierRequests,
         createMedicine, 
         fetchMedicines,
         fetchGroups,
@@ -264,7 +310,11 @@ export function MedicineProvider({ children }) {
         fetchSuppliers,
         fetchActiveSuppliers,
         updateSupplier,
-        deleteSupplier
+        deleteSupplier,
+        fetchSupplierRequests,
+        createSupplierRequest,
+        approveSupplierRequest,
+        rejectSupplierRequest
       ]
   );
 

@@ -2,10 +2,11 @@ import React, { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Truck, Save, X, User, Mail, Phone, MapPin, Tag, Info } from "lucide-react";
 import { useMedicines } from "../context/MedicineContext.jsx";
+import Swal from "sweetalert2";
 
 export default function AddNewSupplier() {
   const navigate = useNavigate();
-  const { createSupplier, suppliers = [] } = useMedicines();
+  const { createSupplierRequest, suppliers = [] } = useMedicines();
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
@@ -95,17 +96,29 @@ export default function AddNewSupplier() {
         phone: form.phone.trim(),
         address: form.address.trim(),
         category: form.category.trim(),
-        status: form.status,
+        status: "PENDING",
         notes: form.notes.trim()
       };
 
-      await createSupplier(payload);
+      await createSupplierRequest(payload);
       setIsSaving(false);
-      navigate("/inventory");
+
+      Swal.fire({
+        title: "Request Submitted!",
+        text: "The new supplier has been submitted to the administrator for review and approval.",
+        icon: "success",
+        confirmButtonColor: "#0F2E6B",
+        background: "#ffffff",
+        customClass: {
+          popup: "rounded-2xl"
+        }
+      }).then(() => {
+        navigate("/inventory");
+      });
 
     } catch (err) {
       const apiMessage = err?.response?.data?.message || err?.response?.data?.error;
-      setError(apiMessage || "Failed to register supplier. Please check inputs.");
+      setError(apiMessage || "Failed to submit supplier request. Please check inputs.");
       setIsSaving(false);
     }
   };
@@ -298,7 +311,7 @@ export default function AddNewSupplier() {
               disabled={isSaving}
               className="w-full bg-[#0F2E6B] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#1a3a7a] transition-all shadow-lg shadow-blue-900/10 disabled:opacity-60 cursor-pointer"
             >
-              <Save size={18} /> {isSaving ? "Registering..." : "Save Supplier Details"}
+              <Save size={18} /> {isSaving ? "Submitting..." : "Submit for Approval"}
             </button>
             <button
               type="button"

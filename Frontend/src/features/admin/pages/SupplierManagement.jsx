@@ -77,7 +77,11 @@ export default function SupplierManagement() {
     fetchSuppliers,
     createSupplier,
     updateSupplier,
-    deleteSupplier
+    deleteSupplier,
+    supplierRequests = [],
+    fetchSupplierRequests,
+    approveSupplierRequest,
+    rejectSupplierRequest
   } = useMedicines();
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -107,7 +111,8 @@ export default function SupplierManagement() {
   // Load suppliers on mount
   useEffect(() => {
     fetchSuppliers();
-  }, [fetchSuppliers]);
+    fetchSupplierRequests?.();
+  }, [fetchSuppliers, fetchSupplierRequests]);
 
   // Seeding check: if database has 0 suppliers, seed default mock data
   useEffect(() => {
@@ -342,14 +347,17 @@ export default function SupplierManagement() {
   // Metrics Calculations
   const metrics = useMemo(() => {
     const total = activeSuppliersList.length;
-    const active = activeSuppliersList.filter((s) => s.status === "ACTIVE").length;
-    const pending = activeSuppliersList.filter((s) => s.status === "PENDING" || s.status === "VERIFYING").length;
+    const active = activeSuppliersList.filter((s) => (s.status || "").toUpperCase() === "ACTIVE").length;
+    const pending = activeSuppliersList.filter((s) => {
+      const st = (s.status || "").toUpperCase();
+      return st === "PENDING" || st === "VERIFYING";
+    }).length + (supplierRequests?.length || 0);
     return {
       total,
       active,
       pending
     };
-  }, [activeSuppliersList]);
+  }, [activeSuppliersList, supplierRequests]);
 
   // Export CSV helper
   const handleExportCSV = () => {
@@ -597,6 +605,81 @@ export default function SupplierManagement() {
     );
   }
 
+  const handleApproveRequest = async (req) => {
+    Swal.fire({
+      title: "Approve Supplier?",
+      text: `Are you sure you want to approve "${req.name}"? This will save the supplier to the active directory.`,
+      icon: "question",
+      showCancelButton: true,
+      confirmButtonColor: "#10B981",
+      cancelButtonColor: "#EF4444",
+      confirmButtonText: "Yes, Approve",
+      cancelButtonText: "Cancel",
+      background: "#ffffff",
+      customClass: {
+        popup: "rounded-2xl"
+      }
+    }).then(async (result) => {
+      if (result.isConfirmed) {
+        try {
+          await approveSupplierRequest(req.id);
+          Swal.fire({
+            title: "Approved!",
+            text: `Supplier "${req.name}" is now active in the directory.`,
+            icon: "success",
+            confirmButtonColor: "#0B2265",
+            background: "#ffffff",
+            customClass: {
+              popup: "rounded-2xl"
+            }
+          });
+          fetchSuppliers();
+          fetchSupplierRequests?.();
+        } catch (e) {
+          console.error("Failed to approve supplier:", e);
+          Swal.fire("Error", "Failed to approve supplier request.", "error");
+        }
+      }
+    });
+  };
+
+  const handleRejectRequest = async (req) => {
+    Swal.fire({
+      title: "Reject Request?",
+      text: `Are you sure you want to reject and delete the request for "${req.name}"?`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#EF4444",
+      cancelButtonColor: "#6B7280",
+      confirmButtonText: "Yes, Reject",
+      cancelButtonText: "Cancel",
+      background: "#ffffff",
+      customClass: {
+        popup: "rounded-2xl"
+      }
+    }).then(async (result) => {
+      if (result.isConfirmed) {
+        try {
+          await rejectSupplierRequest(req.id);
+          Swal.fire({
+            title: "Rejected",
+            text: `Supplier request for "${req.name}" was rejected and removed.`,
+            icon: "info",
+            confirmButtonColor: "#0B2265",
+            background: "#ffffff",
+            customClass: {
+              popup: "rounded-2xl"
+            }
+          });
+          fetchSupplierRequests?.();
+        } catch (e) {
+          console.error("Failed to reject supplier request:", e);
+          Swal.fire("Error", "Failed to reject supplier request.", "error");
+        }
+      }
+    });
+  };
+
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Breadcrumb & Header Title Section */}
@@ -643,6 +726,7 @@ export default function SupplierManagement() {
           value={metrics.active}
           trend={`${metrics.active} suppliers active`}
           isBlueBorder
+          trendColor="text-emerald-500"
         />
         <SupplierStatCard
           label="Pending Verifications"
@@ -779,9 +863,9 @@ export default function SupplierManagement() {
                     {/* Status badge pill */}
                     <td className="py-4 px-6">
                       <span
-                        className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide ${supplier.status === "ACTIVE"
+                        className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide ${(supplier.status || "").toUpperCase() === "ACTIVE"
                           ? "bg-[#0D7A5F] text-white"
-                          : supplier.status === "PENDING"
+                          : (supplier.status || "").toUpperCase() === "PENDING"
                             ? "bg-orange-50 text-orange-500 border border-orange-100"
                             : "bg-[#FFEBEE] text-[#D84B4B] border border-red-100"
                           }`}
@@ -862,7 +946,7 @@ export default function SupplierManagement() {
         </div>
       </div>
 
-      {/* Bottom widgets grid (Supply Chain Alerts & Automated Procurement) */}
+      {/* Bottom widgets grid (Supply Chain Alerts & Pending Supplier Requests) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
         {/* Widget 1: Supply Chain Alerts */}
         <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm flex flex-col justify-between">
@@ -904,43 +988,69 @@ export default function SupplierManagement() {
           </div>
         </div>
 
-        {/* Widget 2: Automated Procurement AI Banner */}
-        <div className="bg-[#0B2265] rounded-2xl p-6 text-white flex flex-col justify-between relative overflow-hidden shadow-lg shadow-[#0B2265]/10 min-h-[200px]">
-          {/* Decorative subtle background pattern */}
-          <div className="absolute right-[-20px] bottom-[-20px] opacity-10 pointer-events-none text-white scale-[1.5]">
-            <Cpu size={180} />
-          </div>
+        {/* Widget 2: Pending Supplier Requests */}
+        <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2 text-[#0B2265] select-none">
+                <Truck size={16} className="text-[#0B2265]" />
+                <h3 className="font-extrabold text-xs uppercase tracking-wider text-slate-800">
+                  Pending Supplier Requests
+                </h3>
+              </div>
+              {supplierRequests.length > 0 && (
+                <span className="bg-orange-100 text-orange-700 text-[10px] font-black px-2 py-0.5 rounded-full animate-pulse">
+                  {supplierRequests.length} PENDING
+                </span>
+              )}
+            </div>
 
-          <div className="space-y-3 relative z-10">
-            <span className="bg-[#4FC3F7]/25 text-[#4FC3F7] text-[9px] font-black tracking-widest px-2.5 py-0.5 rounded-md uppercase select-none inline-block">
-              AI Powered Feature
-            </span>
-            <h3 className="font-extrabold text-base tracking-wide mt-1">
-              Automated Procurement
-            </h3>
-            <p className="text-xs text-white/80 font-medium leading-relaxed max-w-[85%]">
-              HealthAdmin AI now monitors your stock levels and suggests optimal replenishment from your top-rated suppliers.
-            </p>
-          </div>
-
-          <div className="relative z-10 pt-4">
-            <button
-              onClick={() => {
-                Swal.fire({
-                  title: "AI Auto-Procurement",
-                  text: "AI replenishment rules are currently running in optimization mode based on current hospital demand forecasts.",
-                  icon: "info",
-                  confirmButtonColor: "#0B2265",
-                  confirmButtonText: "OK"
-                });
-              }}
-              className="px-5 py-2.5 bg-white text-[#0B2265] hover:bg-slate-100 transition-all font-bold text-xs rounded-xl shadow-md cursor-pointer inline-block"
-            >
-              Manage Rules
-            </button>
+            <div className="space-y-4 max-h-[300px] overflow-y-auto pr-1">
+              {supplierRequests.length === 0 ? (
+                <div className="py-12 text-center text-gray-400 font-medium flex flex-col items-center justify-center gap-2">
+                  <CheckCircle size={24} className="text-emerald-500" />
+                  <p className="text-xs">No pending supplier requests</p>
+                </div>
+              ) : (
+                supplierRequests.map((req) => (
+                  <div key={req.id} className="bg-slate-50 border border-slate-100 rounded-xl p-4 flex flex-col justify-between gap-3 hover:border-slate-200 transition-all">
+                    <div className="flex justify-between items-start gap-4">
+                      <div>
+                        <h4 className="font-bold text-xs text-[#0B2265]">
+                          {req.name}
+                        </h4>
+                        <p className="text-[10px] text-gray-400 font-semibold mt-0.5">
+                          Category: {req.category}
+                        </p>
+                        <div className="flex flex-col gap-0.5 mt-2 text-[10px] text-gray-500">
+                          <span className="font-medium">Contact: {req.contactPerson || "—"}</span>
+                          <span>Email: {req.email}</span>
+                          {req.phone && <span>Phone: {req.phone}</span>}
+                        </div>
+                      </div>
+                      <div className="flex flex-col gap-1.5 shrink-0">
+                        <button
+                          onClick={() => handleApproveRequest(req)}
+                          className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold shadow-sm transition-all cursor-pointer"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          onClick={() => handleRejectRequest(req)}
+                          className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-655 rounded-lg text-[10px] font-bold transition-all cursor-pointer"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         </div>
       </div>
+
 
       {/* View Details Modal */}
       {viewingSupplier && (
@@ -984,11 +1094,11 @@ export default function SupplierManagement() {
                 </div>
                 <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 font-semibold">
                   <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Status</span>
-                  <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide inline-block ${viewingSupplier.status === "ACTIVE"
-                      ? "bg-[#0D7A5F] text-white"
-                      : viewingSupplier.status === "PENDING"
-                        ? "bg-orange-50 text-orange-500 border border-orange-100"
-                        : "bg-[#FFEBEE] text-[#D84B4B] border border-red-100"
+                  <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide inline-block ${(viewingSupplier.status || "").toUpperCase() === "ACTIVE"
+                    ? "bg-[#0D7A5F] text-white"
+                    : (viewingSupplier.status || "").toUpperCase() === "PENDING"
+                      ? "bg-orange-50 text-orange-500 border border-orange-100"
+                      : "bg-[#FFEBEE] text-[#D84B4B] border border-red-100"
                     }`}>
                     {viewingSupplier.status || "ACTIVE"}
                   </span>
@@ -1059,13 +1169,16 @@ function SupplierStatCard({
   trendColor,
   isBlueBorder,
   isOrangeBorder,
+  isGreenBorder,
   onClick
 }) {
   const borderLeftClass = isBlueBorder
     ? "border-l-[#0B2265]"
     : isOrangeBorder
       ? "border-l-orange-500"
-      : "border-l-transparent";
+      : isGreenBorder
+        ? "border-l-emerald-500"
+        : "border-l-transparent";
 
   return (
     <div
