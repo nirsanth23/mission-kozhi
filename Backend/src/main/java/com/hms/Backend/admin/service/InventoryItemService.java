@@ -37,6 +37,7 @@ public class InventoryItemService {
         item.setStatus(payload.getStatus());
         item.setStorageLocation(payload.getStorageLocation());
         item.setExpirationDate(payload.getExpirationDate());
+        item.setSupplier(payload.getSupplier());
         return inventoryItemRepository.save(item);
     }
 
@@ -53,6 +54,7 @@ public class InventoryItemService {
         item.setStatus(payload.getStatus());
         item.setStorageLocation(payload.getStorageLocation());
         item.setExpirationDate(payload.getExpirationDate());
+        item.setSupplier(payload.getSupplier());
         return inventoryItemRepository.save(item);
     }
 

@@ -58,6 +58,9 @@ public class InventoryItem {
     @Column(name = "expiration_date")
     private LocalDate expirationDate;
 
+    @Column(name = "supplier", length = 150)
+    private String supplier;
+
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 

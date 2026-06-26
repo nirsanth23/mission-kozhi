@@ -2,6 +2,9 @@ import React, { useState, useMemo, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import Swal from "sweetalert2";
 import { getAllInventoryItems, deleteInventoryItem, updateInventoryItem, getDepartments } from "../../../services/adminService";
+import { useMedicines } from "../../pharmacist/context/MedicineContext";
+import InventoryItemDetails from "./InventoryItemDetails";
+import EditInventoryModal from "./EditInventoryModal";
 import {
   AlertCircle,
   AlertTriangle,
@@ -22,7 +25,15 @@ import {
   Clock,
   Wind,
   HardDrive,
-  Zap
+  Zap,
+  ArrowLeft,
+  DollarSign,
+  Tag,
+  Info,
+  X,
+  FileText,
+  Calendar,
+  ShoppingCart
 } from "lucide-react";
 
 const FALLBACK_DEPARTMENTS = [
@@ -40,21 +51,39 @@ export default function InventoryControl() {
   const [activeTab, setActiveTab] = useState("All Items");
   const [searchQuery, setSearchQuery] = useState("");
 
-  const tabs = ["All Items", "Pharmacy", "Consumables", "Equipment", "Lab Supplies"];
+  const tabs = ["All Items", "Consumables", "Equipment", "Lab Supplies", "Medicines"];
 
   const navigate = useNavigate();
 
 
+  const { medicines, fetchMedicines, fetchActiveSuppliers } = useMedicines();
   const [inventoryItems, setInventoryItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [departments, setDepartments] = useState([]);
+  const [activeSuppliers, setActiveSuppliers] = useState([]);
   const [isMovementModalOpen, setIsMovementModalOpen] = useState(false);
+  const [viewingItem, setViewingItem] = useState(null);
+  const [editingItem, setEditingItem] = useState(null);
   const [movementForm, setMovementForm] = useState({
     itemId: "",
     toDepartment: "",
     quantity: 1,
     purpose: ""
   });
+
+  useEffect(() => {
+    let active = true;
+    if (fetchActiveSuppliers) {
+      fetchActiveSuppliers()
+        .then((data) => {
+          if (active) setActiveSuppliers(data);
+        })
+        .catch((err) => console.error("Failed to load active suppliers:", err));
+    }
+    return () => {
+      active = false;
+    };
+  }, [fetchActiveSuppliers]);
 
   const loadDepartments = async () => {
     try {
@@ -127,15 +156,8 @@ export default function InventoryControl() {
 
     try {
       const updatedStock = selectedItem.stock - qtyNum;
-      
-      let newStatus = selectedItem.status;
-      if (updatedStock === 0) {
-        newStatus = "CRITICAL";
-      } else if (updatedStock < 100) {
-        newStatus = "LOW STOCK";
-      } else {
-        newStatus = "OPTIMAL";
-      }
+
+      const newStatus = updatedStock === 0 ? "CRITICAL" : (updatedStock < 100 ? "LOW STOCK" : "Active");
 
       await updateInventoryItem(selectedItem.id, {
         ...selectedItem,
@@ -169,28 +191,21 @@ export default function InventoryControl() {
       const mapped = data.map(item => {
         const stockVal = Number(item.stock);
         const isLow = stockVal < 100;
-        
-        let calculatedStatus = item.status;
-        if (stockVal === 0) {
-          calculatedStatus = "CRITICAL";
-        } else if (stockVal < 100) {
-          calculatedStatus = "LOW STOCK";
-        } else if (calculatedStatus === "CRITICAL" || calculatedStatus === "LOW STOCK") {
-          calculatedStatus = "OPTIMAL";
-        }
-        
+
+        const calculatedStatus = stockVal === 0 ? "CRITICAL" : (stockVal < 100 ? "LOW STOCK" : "Active");
+
         let progressCls = "w-[100%]";
         if (stockVal < 100) {
           progressCls = `w-[${stockVal}%]`;
         }
-        
+
         let colorCls = "bg-[#4FC3F7]";
         if (calculatedStatus === "CRITICAL") {
           colorCls = "bg-[#E57373]";
         } else if (calculatedStatus === "LOW STOCK") {
           colorCls = "bg-orange-500";
         }
-        
+
         return {
           ...item,
           status: calculatedStatus,
@@ -214,7 +229,34 @@ export default function InventoryControl() {
 
   useEffect(() => {
     loadInventory();
-  }, []);
+    fetchMedicines?.().catch(err => console.error("Failed to load medicines:", err));
+  }, [fetchMedicines]);
+
+  const uniqueCategories = useMemo(() => {
+    const cats = new Set(["Consumables", "Equipment", "Lab Supplies"]);
+    inventoryItems.forEach(item => {
+      if (item.category && item.category.trim().toLowerCase() !== "medicines" && item.category.trim().toLowerCase() !== "pharmacy") {
+        cats.add(item.category.trim());
+      }
+    });
+    return Array.from(cats);
+  }, [inventoryItems]);
+
+  const filteredMedicines = useMemo(() => {
+    if (activeTab !== "Medicines") return [];
+    return (medicines || []).filter(med => {
+      const name = med.name || "";
+      const group = med.group || "";
+      const sku = med.sku || "";
+      return name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        group.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        sku.toLowerCase().includes(searchQuery.toLowerCase());
+    });
+  }, [activeTab, searchQuery, medicines]);
+
+  const handleStartEdit = (item) => {
+    setEditingItem(item);
+  };
 
   const lowStockCount = useMemo(() => {
     return inventoryItems.filter(item => item.stock < 100).length;
@@ -241,6 +283,9 @@ export default function InventoryControl() {
         try {
           await deleteInventoryItem(id);
           setInventoryItems(prev => prev.filter(item => item.id !== id));
+          if (viewingItem && viewingItem.id === id) {
+            setViewingItem(null);
+          }
           Swal.fire({
             title: "Deleted!",
             text: "Item has been removed from records.",
@@ -271,6 +316,39 @@ export default function InventoryControl() {
     });
   }, [activeTab, searchQuery, inventoryItems]);
 
+  if (editingItem) {
+    return (
+      <EditInventoryModal
+        editingItem={editingItem}
+        setEditingItem={setEditingItem}
+        activeSuppliers={activeSuppliers}
+        uniqueCategories={uniqueCategories}
+        onSave={(updatedData) => {
+          setInventoryItems(prev => prev.map(item => item.id === editingItem.id ? updatedData : item));
+          if (viewingItem && viewingItem.id === editingItem.id) {
+            setViewingItem(updatedData);
+          }
+          loadInventory();
+        }}
+      />
+    );
+  }
+
+  if (viewingItem) {
+    return (
+      <InventoryItemDetails
+        viewingItem={viewingItem}
+        setViewingItem={setViewingItem}
+        handleStartEdit={handleStartEdit}
+        handleDeleteItem={handleDeleteItem}
+        onUpdate={(updatedData) => {
+          setInventoryItems(prev => prev.map(item => item.id === updatedData.id ? updatedData : item));
+          loadInventory();
+        }}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
 
@@ -287,7 +365,7 @@ export default function InventoryControl() {
             <TrendingUp size={14} className="text-[#0B2265]" />
             <span>Stock Movement</span>
           </button>
-          <Link 
+          <Link
             to="/admin/inventory-control-add"
             className="flex items-center gap-2 px-5 py-2.5 bg-[#0B2265] hover:bg-[#081a4d] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#0B2265]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
           >
@@ -306,7 +384,7 @@ export default function InventoryControl() {
           isBlueBorder
         />
         <InventoryStatCard
-          label="Low Stock Items"
+          label="Low Stock & Critical Items"
           value={lowStockCount}
           trend={`${lowStockCount} items below threshold`}
           fontColor={lowStockCount > 0 ? "text-orange-500" : undefined}
@@ -340,8 +418,8 @@ export default function InventoryControl() {
                 key={tab}
                 onClick={() => setActiveTab(tab)}
                 className={`text-xs font-bold pb-2 border-b-2 transition-all cursor-pointer whitespace-nowrap ${activeTab === tab
-                    ? "border-[#0B2265] text-[#0B2265]"
-                    : "border-transparent text-gray-400 hover:text-slate-800"
+                  ? "border-[#0B2265] text-[#0B2265]"
+                  : "border-transparent text-gray-400 hover:text-slate-800"
                   }`}
               >
                 {tab}
@@ -380,7 +458,6 @@ export default function InventoryControl() {
               <tr className="bg-[#0B2265] text-white text-[11px] font-bold uppercase tracking-wider">
                 <th className="py-3 px-6">Item Name</th>
                 <th className="py-3 px-6">Category</th>
-                <th className="py-3 px-6">Batch ID</th>
                 <th className="py-3 px-6">Current Stock</th>
                 <th className="py-3 px-6">Unit Cost</th>
                 <th className="py-3 px-6">Status</th>
@@ -394,6 +471,53 @@ export default function InventoryControl() {
                     Loading inventory ledger...
                   </td>
                 </tr>
+              ) : activeTab === "Medicines" ? (
+                filteredMedicines.length === 0 ? (
+                  <tr>
+                    <td colSpan="7" className="py-12 text-center text-gray-400 font-medium bg-white">
+                      No medicines found matching the search query.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredMedicines.map((medicine) => {
+                    const activeStock = medicine.activeStock ?? medicine.stock ?? 0;
+                    const isLow = activeStock < 100;
+                    const costVal = medicine.price ? parseFloat(medicine.price) : 0;
+                    const status = activeStock === 0 ? "CRITICAL" : (isLow ? "LOW STOCK" : "Active");
+
+                    return (
+                      <tr key={medicine.id} className="hover:bg-slate-50/50 transition-colors bg-white">
+                        <td className="py-4 px-6">
+                          <p className="font-bold text-[#0B2265] leading-tight">{medicine.name}</p>
+                          <p className="text-[10px] text-gray-400 mt-1 font-semibold">{medicine.sku || `MED-${medicine.id}`}</p>
+                        </td>
+                        <td className="py-4 px-6 font-semibold text-gray-450">{medicine.group || "Pharmacist Medicine"}</td>
+                        <td className="py-4 px-6">
+                          <div className="flex items-center gap-3">
+                            <span className={`font-bold min-w-[55px] ${isLow ? "text-[#D84B4B]" : "text-gray-700"}`}>
+                              {activeStock.toString().padStart(2, "0")} Units
+                            </span>
+                            <div className="w-16 bg-slate-100 rounded-full h-1 overflow-hidden hidden sm:block">
+                              <div className={`${isLow ? "bg-[#D84B4B]" : "bg-[#0D7A5F]"} h-full rounded-full`} style={{ width: `${Math.min(100, (activeStock / 200) * 100)}%` }}></div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-4 px-6 font-bold text-gray-600">${costVal.toFixed(2)}</td>
+                        <td className="py-4 px-6">
+                          <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide ${status === "Active"
+                            ? "bg-[#0D7A5F] text-white"
+                            : status === "LOW STOCK"
+                              ? "bg-orange-50 text-orange-500 border border-orange-100"
+                              : "bg-[#FFEBEE] text-[#D84B4B] border border-red-100"
+                            }`}>
+                            {status}
+                          </span>
+                        </td>
+                        <td className="py-4 px-6 text-center font-bold text-slate-350">—</td>
+                      </tr>
+                    );
+                  })
+                )
               ) : filteredItems.length === 0 ? (
                 <tr>
                   <td colSpan="7" className="py-12 text-center text-gray-400 font-medium bg-white">
@@ -404,11 +528,10 @@ export default function InventoryControl() {
                 filteredItems.map((item) => (
                   <tr key={item.id} className="hover:bg-slate-50/50 transition-colors bg-white">
                     <td className="py-4 px-6">
-                      <p className="font-bold text-[#0B2265] leading-tight hover:underline cursor-pointer">{item.name}</p>
+                      <p onClick={() => setViewingItem(item)} className="font-bold text-[#0B2265] leading-tight hover:underline cursor-pointer">{item.name}</p>
                       <p className="text-[10px] text-gray-400 mt-1 font-semibold">{item.sku}</p>
                     </td>
                     <td className="py-4 px-6 font-semibold text-gray-450">{item.category}</td>
-                    <td className="py-4 px-6 font-semibold text-gray-500">{item.batchId}</td>
                     <td className="py-4 px-6">
                       <div className="flex items-center gap-3">
                         <span className={`font-bold min-w-[55px] ${item.isLow ? "text-[#D84B4B]" : "text-gray-700"}`}>
@@ -426,11 +549,11 @@ export default function InventoryControl() {
                     </td>
                     <td className="py-4 px-6 font-bold text-gray-600">${item.cost.toFixed(2)}</td>
                     <td className="py-4 px-6">
-                      <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide ${item.status === "OPTIMAL"
-                          ? "bg-[#0D7A5F] text-white"
-                          : item.status === "LOW STOCK"
-                            ? "bg-orange-50 text-orange-500 border border-orange-100"
-                            : "bg-[#FFEBEE] text-[#D84B4B] border border-red-100"
+                      <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide ${item.status === "Active"
+                        ? "bg-[#0D7A5F] text-white"
+                        : item.status === "LOW STOCK"
+                          ? "bg-orange-50 text-orange-500 border border-orange-100"
+                          : "bg-[#FFEBEE] text-[#D84B4B] border border-red-100"
                         }`}>
                         {item.status}
                       </span>
@@ -438,18 +561,29 @@ export default function InventoryControl() {
                     <td className="py-4 px-6">
                       <div className="flex items-center justify-center gap-3">
                         <button
+                          onClick={() => setViewingItem(item)}
+                          className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-50 rounded-lg transition-all cursor-pointer"
+                          title="View Details"
+                        >
+                          <Eye size={13} />
+                        </button>
+                        <button
                           onClick={() => handleOpenMovementModal(item)}
                           className="p-1.5 text-blue-500 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-all cursor-pointer"
                           title="Stock Movement"
                         >
                           <TrendingUp size={14} />
                         </button>
-                        <button className="p-1.5 text-gray-400 hover:text-slate-800 hover:bg-slate-50 rounded-lg transition-all cursor-pointer" title="Edit item">
+                        <button
+                          onClick={() => handleStartEdit(item)}
+                          className="p-1.5 text-gray-400 hover:text-slate-800 hover:bg-slate-50 rounded-lg transition-all cursor-pointer"
+                          title="Edit item"
+                        >
                           <Edit2 size={13} />
                         </button>
-                        <button 
+                        <button
                           onClick={() => handleDeleteItem(item.id, item.name)}
-                          className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-all cursor-pointer" 
+                          className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-all cursor-pointer"
                           title="Delete item"
                         >
                           <Trash2 size={13} />
@@ -499,9 +633,9 @@ export default function InventoryControl() {
                 <TrendingUp size={18} />
                 <h3 className="font-extrabold text-sm tracking-wide uppercase">Stock Movement / Transfer</h3>
               </div>
-              <button 
+              <button
                 type="button"
-                onClick={() => setIsMovementModalOpen(false)} 
+                onClick={() => setIsMovementModalOpen(false)}
                 className="text-white/80 hover:text-white transition-colors text-lg font-bold cursor-pointer"
               >
                 &times;
@@ -604,6 +738,9 @@ export default function InventoryControl() {
         </div>
       )}
 
+
+
+
     </div>
   );
 }
@@ -611,15 +748,15 @@ export default function InventoryControl() {
 // ─── Shared Sub-components ────────────────────────────────────────────────────
 
 function InventoryStatCard({ label, value, trend, isBlueBorder, isRedBorder, isOrangeBorder, fontColor, trendColor, onClick }) {
-  const isFontClass  = fontColor  && fontColor.startsWith("text-");
+  const isFontClass = fontColor && fontColor.startsWith("text-");
   const isTrendClass = trendColor && trendColor.startsWith("text-");
   const borderLeftClass = isBlueBorder
     ? "border-l-[#0B2265]"
     : isRedBorder
-    ? "border-l-red-600"
-    : isOrangeBorder
-    ? "border-l-orange-500"
-    : "border-l-transparent";
+      ? "border-l-red-600"
+      : isOrangeBorder
+        ? "border-l-orange-500"
+        : "border-l-transparent";
 
   return (
     <div
