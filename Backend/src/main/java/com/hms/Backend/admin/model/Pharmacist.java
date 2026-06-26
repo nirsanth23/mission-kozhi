@@ -68,4 +68,7 @@ public class Pharmacist {
 
   @Column(name = "read_notification_ids", length = 4000)
   private String readNotificationIds;
+
+  @Column(name = "created_at", nullable = true, updatable = false)
+  private java.time.LocalDateTime createdAt = java.time.LocalDateTime.now();
 }

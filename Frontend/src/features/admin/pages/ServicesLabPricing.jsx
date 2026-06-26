@@ -10,6 +10,15 @@ const API_BASE_URL_NURSE = `${API_HOST}/api/admin/service-nurse-pricing`;
 const API_BASE_URL_LAB = `${API_HOST}/api/admin/service-lab-pricing`;
 const API_BASE_URL_OTHER = `${API_HOST}/api/admin/service-other-pricing`;
 
+const getAuthHeader = () => {
+  try {
+    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+    return session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+  } catch (e) {
+    return {};
+  }
+};
+
 function toSectionKey(title) {
   return String(title || "")
     .trim()
@@ -19,15 +28,15 @@ function toSectionKey(title) {
 
 function getSectionIcon(title) {
   const t = String(title || "").toLowerCase();
-  if (t.includes("ward")) return <Bed size={18} className="text-[#53B4E4]" />;
+  if (t.includes("ward")) return <Bed size={18} className="text-[#061E8A]" />;
   if (t.includes("scan") || t.includes("x-ray") || t.includes("mri")) {
-    return <ScanLine size={18} className="text-[#53B4E4]" />;
+    return <ScanLine size={18} className="text-[#061E8A]" />;
   }
-  if (t.includes("procedure")) return <Stethoscope size={18} className="text-[#53B4E4]" />;
+  if (t.includes("procedure")) return <Stethoscope size={18} className="text-[#061E8A]" />;
   if (t.includes("ambulance") || t.includes("service") || t.includes("other")) {
-    return <ArrowRight size={18} className="text-[#53B4E4]" />;
+    return <ArrowRight size={18} className="text-[#061E8A]" />;
   }
-  return <FlaskConical size={18} className="text-[#53B4E4]" />;
+  return <FlaskConical size={18} className="text-[#061E8A]" />;
 }
 
 function formatCharge(charge) {
@@ -78,7 +87,7 @@ function StatusBadge({ status }) {
 }
 
 /* ── summary card shown on the overview ── */
-function PricingCard({ title, items, onArrowClick, onEditHeading, onDeleteSection }) {
+function PricingCard({ title, items, activeTab, onArrowClick, onEditHeading, onDeleteSection }) {
   // Only show first 3 items as preview
   const previewItems = items.slice(0, 3);
   const remainingCount = items.length > 3 ? items.length - 3 : 0;
@@ -88,14 +97,14 @@ function PricingCard({ title, items, onArrowClick, onEditHeading, onDeleteSectio
       <div className="px-7 pt-6 pb-4 flex-1">
         <div className="mb-5 flex items-center justify-between gap-2">
           <div className="flex flex-col">
-            <h3 className="text-[17px] font-bold text-[#1E1E1E] group-hover:text-[#57b6e6] transition-colors">{title}</h3>
+            <h3 className="text-[17px] font-bold text-[#1E1E1E] group-hover:text-[#061E8A] transition-colors">{title}</h3>
             <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">{items.length} items</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-0.5">
             <button
               type="button"
               onClick={onEditHeading}
-              className="p-2 rounded-full hover:bg-orange-50 text-[#E89929] transition-colors"
+              className="p-1.5 rounded-full hover:bg-orange-50 text-[#E89929] transition-colors"
               title="Edit title"
             >
               <Pencil size={15} />
@@ -103,7 +112,7 @@ function PricingCard({ title, items, onArrowClick, onEditHeading, onDeleteSectio
             <button
               type="button"
               onClick={onDeleteSection}
-              className="p-2 rounded-full hover:bg-red-50 text-[#C40E0E] transition-colors"
+              className="p-1.5 rounded-full hover:bg-red-50 text-[#C40E0E] transition-colors"
               title="Delete section"
             >
               <Trash2 size={15} />
@@ -113,7 +122,7 @@ function PricingCard({ title, items, onArrowClick, onEditHeading, onDeleteSectio
 
         <div className="space-y-3.5">
           <div className="grid grid-cols-[1fr_auto] text-[11px] font-bold text-slate-400 uppercase tracking-widest px-1">
-            <span>Type / Test</span>
+            <span>{activeTab === "lab" ? "Test" : "Type"}</span>
             <span className="text-right">Charge (LKR)</span>
           </div>
           
@@ -121,7 +130,7 @@ function PricingCard({ title, items, onArrowClick, onEditHeading, onDeleteSectio
             previewItems.map((it, i) => (
               <div key={i} className="flex items-center justify-between group/item py-1">
                 <div className="flex items-center gap-2 overflow-hidden">
-                  <div className="w-1.5 h-1.5 rounded-full bg-[#57b6e6]/40 group-hover/item:bg-[#57b6e6] transition-colors" />
+                  <div className="w-1.5 h-1.5 rounded-full bg-[#061E8A]/40 group-hover/item:bg-[#001261] transition-colors" />
                   <span className="text-[14px] text-[#2B3442] truncate font-medium">{it.name}</span>
                 </div>
                 <span className="text-[14px] font-bold text-[#111318] tabular-nums">{it.charge}</span>
@@ -132,7 +141,7 @@ function PricingCard({ title, items, onArrowClick, onEditHeading, onDeleteSectio
           )}
 
           {remainingCount > 0 && (
-            <p className="text-[12px] font-medium text-[#57b6e6] px-1 pt-1">
+            <p className="text-[12px] font-medium text-[#061E8A] px-1 pt-1">
               + {remainingCount} more services...
             </p>
           )}
@@ -142,7 +151,7 @@ function PricingCard({ title, items, onArrowClick, onEditHeading, onDeleteSectio
       <button
         type="button"
         onClick={onArrowClick}
-        className="w-full py-4 bg-[#57b6e6]/5 group-hover:bg-[#57b6e6] transition-all duration-300 flex items-center justify-center gap-2 text-[#57b6e6] group-hover:text-white font-bold text-sm"
+        className="w-full py-4 bg-[#061E8A]/5 group-hover:bg-[#001261] transition-all duration-300 flex items-center justify-center gap-2 text-[#061E8A] group-hover:text-white font-bold text-sm"
       >
         Manage Pricing
         <ArrowRight size={18} className="transform group-hover:translate-x-1 transition-transform" />
@@ -247,7 +256,7 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
                 setAddStatus("Active");
                 setAddItemModal(true);
               }}
-              className="inline-flex items-center justify-center mr-1 h-8 w-8 text-[#53B4E4] cursor-pointer hover:opacity-80 "
+              className="inline-flex items-center justify-center mr-1 h-8 w-8 text-[#061E8A] cursor-pointer hover:opacity-80 "
             >
               <Plus size={20} />
             </button>
@@ -257,9 +266,9 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
         {/* table */}
         <div className="overflow-y-auto flex-1 px-7 pb-2">
           {/* column headings */}
-          <div className="grid grid-cols-[1.5fr_1fr_1fr_1.3fr_auto] bg-[#F4F6F8] rounded-xl px-4 py-3 mb-3 text-[13px] font-semibold text-[#1E1E1E] gap-4">
+          <div className={`grid ${activeTab === "lab" ? "grid-cols-[1.5fr_1fr_1fr_1.3fr_auto]" : "grid-cols-[1.5fr_1fr_1.3fr_auto]"} bg-[#F4F6F8] rounded-xl px-4 py-3 mb-3 text-[13px] font-semibold text-[#1E1E1E] gap-4`}>
             <span>Test Name</span>
-            <span>Test Code</span>
+            {activeTab === "lab" && <span>Test Code</span>}
             <span>Price(LKR)</span>
             <span className="text-center">Status</span>
             <span className="text-center pr-2">Action</span>
@@ -272,10 +281,12 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
           {items.map((item, idx) => (
             <div
               key={`detail-${idx}`}
-              className="grid grid-cols-[1.5fr_1fr_1fr_1.3fr_auto] items-center px-4 py-3 gap-4 border-b border-slate-50 last:border-0"
+              className={`grid ${activeTab === "lab" ? "grid-cols-[1.5fr_1fr_1fr_1.3fr_auto]" : "grid-cols-[1.5fr_1fr_1.3fr_auto]"} items-center px-4 py-3 gap-4 border-b border-slate-50 last:border-0`}
             >
               <span className="text-[14px] text-[#2B3442]">{item.name}</span>
-              <span className="text-[14px] text-gray-500 italic">{item.testCode || "-"}</span>
+              {activeTab === "lab" && (
+                <span className="text-[14px] text-gray-500 italic">{item.testCode || "-"}</span>
+              )}
               <span className="text-[14px] text-[#2B3442]">{item.charge}</span>
               <div className="flex justify-center">
                 <StatusBadge status={item.status} />
@@ -317,7 +328,7 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
             onClick={handleApply}
             disabled={isSaving}
             className="px-5 py-2 rounded-md text-white text-sm font-semibold cursor-pointer hover:opacity-90"
-            style={{ backgroundColor: "#53B4E4" }}
+            style={{ backgroundColor: "#001261" }}
           >
             {isSaving ? "Saving..." : "Save Changes"}
           </button>
@@ -340,16 +351,18 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
               />
             </div>
 
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Test Code (Optional)</label>
-              <input
-                type="text"
-                value={editTestCode}
-                onChange={(e) => setEditTestCode(e.target.value)}
-                placeholder="e.code CBC001"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
-              />
-            </div>
+            {activeTab === "lab" && (
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Test Code (Optional)</label>
+                <input
+                  type="text"
+                  value={editTestCode}
+                  onChange={(e) => setEditTestCode(e.target.value)}
+                  placeholder="e.code CBC001"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
+                />
+              </div>
+            )}
 
             <div className="mb-4">
               <label className="block text-sm font-medium text-gray-700 mb-1">Price (LKR)</label>
@@ -388,7 +401,7 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
                 type="button"
                 onClick={handleSaveEdit}
                 className="px-4 py-2 text-white rounded-md cursor-pointer text-sm font-semibold"
-                style={{ backgroundColor: "#53B4E4" }}
+                style={{ backgroundColor: "#001261" }}
               >
                 Save
               </button>
@@ -413,16 +426,18 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
               />
             </div>
 
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Test Code (Optional)</label>
-              <input
-                type="text"
-                value={addTestCode}
-                onChange={(e) => setAddTestCode(e.target.value)}
-                placeholder="e.code CBC001"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
-              />
-            </div>
+            {activeTab === "lab" && (
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Test Code (Optional)</label>
+                <input
+                  type="text"
+                  value={addTestCode}
+                  onChange={(e) => setAddTestCode(e.target.value)}
+                  placeholder="e.code CBC001"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
+                />
+              </div>
+            )}
 
             <div className="mb-4">
               <label className="block text-sm font-medium text-gray-700 mb-1">Price (LKR)</label>
@@ -461,7 +476,7 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
                 type="button"
                 onClick={handleAddItem}
                 className="px-4 py-2 text-white rounded-md cursor-pointer text-sm font-semibold"
-                style={{ backgroundColor: "#53B4E4" }}
+                style={{ backgroundColor: "#001261" }}
               >
                 Add charge
               </button>
@@ -526,7 +541,7 @@ export default function ServiceLabPricing() {
       setIsLoadingPricing(true);
       try {
         const fetchSections = async () => {
-          const response = await fetch(currentApiUrl);
+          const response = await fetch(currentApiUrl, { headers: getAuthHeader() });
           if (!response.ok) {
             throw new Error("Failed to load pricing sections");
           }
@@ -537,7 +552,7 @@ export default function ServiceLabPricing() {
         let sections = await fetchSections();
 
         if (sections.length === 0) {
-          const seedResponse = await fetch(`${currentApiUrl}/seed-defaults`, { method: "POST" });
+          const seedResponse = await fetch(`${currentApiUrl}/seed-defaults`, { method: "POST", headers: getAuthHeader() });
           if (!seedResponse.ok) {
             // Some controllers might not have seed-defaults yet, or it's empty
             console.warn("Seed defaults failed or not available for this tab.");
@@ -576,7 +591,7 @@ export default function ServiceLabPricing() {
     try {
       const res = await fetch(`${currentApiUrl}/${section.sectionKey}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: { ...getAuthHeader(), "Content-Type": "application/json" },
         body: JSON.stringify(buildSectionPayload(section.title, updatedItems)),
       });
 
@@ -608,7 +623,7 @@ export default function ServiceLabPricing() {
     try {
       const res = await fetch(`${currentApiUrl}/section`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { ...getAuthHeader(), "Content-Type": "application/json" },
         body: JSON.stringify({
           sectionKey,
           sectionTitle: normalizedTitle,
@@ -677,7 +692,7 @@ export default function ServiceLabPricing() {
     try {
       const res = await fetch(`${currentApiUrl}/section`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { ...getAuthHeader(), "Content-Type": "application/json" },
         body: JSON.stringify({
           sectionKey: section.sectionKey,
           sectionTitle: trimmedTitle,
@@ -721,6 +736,7 @@ export default function ServiceLabPricing() {
     try {
       const res = await fetch(`${currentApiUrl}/section/${encodeURIComponent(section.sectionKey)}`, {
         method: "DELETE",
+        headers: getAuthHeader(),
       });
 
       if (!res.ok && res.status !== 404) {
@@ -746,56 +762,67 @@ export default function ServiceLabPricing() {
   return (
     <div className="w-[calc(100%+3rem)] min-h-full bg-[#F9F9F9] -mx-6 -my-6 px-6 py-6">
       {/* Header */}
-      <div className="px-6 pt-3">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 text-[17px] font-semibold text-[#9097a1]">
-            <Link to="/admin/settings" className="transition hover:text-[#57b6e6]">Settings</Link>
-            <ChevronRight size={16} />
-            <h1 className="font-bold text-[#111318]">Service &amp; Lab Pricing</h1>
+      <div className="mb-6 px-6 pt-2">
+        <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#64748B] mb-2">
+          <Link to="/admin/settings" className="hover:text-[#001261] transition-colors">SETTINGS</Link>
+          <ChevronRight size={14} className="text-[#CBD5E1]" />
+          <span className="text-[#001261]">SERVICE &amp; LAB PRICING</span>
+        </div>
+        
+        <div className="flex items-end justify-between mb-8">
+          <div>
+            <h1 className="text-[26px] font-bold text-[#001261] tracking-tight mb-1.5">
+              Service &amp; Lab Pricing
+            </h1>
+            <p className="text-[14px] text-[#64748B] font-medium">
+              Manage hospital fees and pricing categories.
+            </p>
           </div>
 
-          <div className="flex bg-white p-1 rounded-xl shadow-sm border border-gray-100">
+          <div className="flex items-center gap-8">
+            <div className="flex bg-white p-1 rounded-xl shadow-sm border border-gray-100">
+              <button
+                onClick={() => setActiveTab("nurse")}
+                className={`px-5 py-2 text-sm font-semibold rounded-lg transition-all ${
+                  activeTab === "nurse"
+                    ? "bg-[#001261] text-white shadow-sm"
+                    : "text-gray-500 hover:text-[#001261] hover:bg-slate-50"
+                }`}
+              >
+                Nursing Services
+              </button>
+              <button
+                onClick={() => setActiveTab("lab")}
+                className={`px-5 py-2 text-sm font-semibold rounded-lg transition-all ${
+                  activeTab === "lab"
+                    ? "bg-[#001261] text-white shadow-sm"
+                    : "text-gray-500 hover:text-[#001261] hover:bg-slate-50"
+                }`}
+              >
+                Lab Test Pricing
+              </button>
+              <button
+                onClick={() => setActiveTab("other")}
+                className={`px-5 py-2 text-sm font-semibold rounded-lg transition-all ${
+                  activeTab === "other"
+                    ? "bg-[#001261] text-white shadow-sm"
+                    : "text-gray-500 hover:text-[#001261] hover:bg-slate-50"
+                }`}
+              >
+                Other Services
+              </button>
+            </div>
+
             <button
-              onClick={() => setActiveTab("nurse")}
-              className={`px-4 py-1.5 text-sm font-medium rounded-lg transition-all ${
-                activeTab === "nurse"
-                  ? "bg-[#57b6e6] text-white shadow-sm"
-                  : "text-gray-500 hover:text-gray-700"
-              }`}
+              type="button"
+              onClick={() => { setNewChargeType(""); setAddChargeModal(true); }}
+              className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white shadow-lg hover:shadow-xl transition-all active:scale-95 cursor-pointer h-[42px]"
+              style={{ backgroundColor: "#001261" }}
             >
-              Nursing Services
-            </button>
-            <button
-              onClick={() => setActiveTab("lab")}
-              className={`px-4 py-1.5 text-sm font-medium rounded-lg transition-all ${
-                activeTab === "lab"
-                  ? "bg-[#57b6e6] text-white shadow-sm"
-                  : "text-gray-500 hover:text-gray-700"
-              }`}
-            >
-              Lab Test Pricing
-            </button>
-            <button
-              onClick={() => setActiveTab("other")}
-              className={`px-4 py-1.5 text-sm font-medium rounded-lg transition-all ${
-                activeTab === "other"
-                  ? "bg-[#57b6e6] text-white shadow-sm"
-                  : "text-gray-500 hover:text-gray-700"
-              }`}
-            >
-              Other Services
+              <Plus size={18} />
+              {activeTab === "nurse" ? "Add Section" : activeTab === "lab" ? "Add Laboratory" : "Add Section"}
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => { setNewChargeType(""); setAddChargeModal(true); }}
-            className="inline-flex mr-3 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white shadow-lg hover:shadow-xl transition-all active:scale-95 cursor-pointer"
-            style={{ backgroundColor: "#57b6e6" }}
-          >
-            <Plus size={18} />
-            {activeTab === "nurse" ? "Add Section" : activeTab === "lab" ? "Add Laboratory" : "Add Section"}
-          </button>
         </div>
       </div>
 
@@ -814,6 +841,7 @@ export default function ServiceLabPricing() {
                   key={`${card.title}-${index}`}
                   title={card.title}
                   items={card.items}
+                  activeTab={activeTab}
                   onArrowClick={() => setDetailIndex(index)}
                   onEditHeading={() => openEditSectionModal(index)}
                   onDeleteSection={() => openDeleteSectionModal(index)}
@@ -853,7 +881,7 @@ export default function ServiceLabPricing() {
                 type="button"
                 onClick={handleEditSectionTitle}
                 className="px-4 py-2 text-white rounded-md cursor-pointer text-sm font-semibold"
-                style={{ backgroundColor: "#53B4E4" }}
+                style={{ backgroundColor: "#001261" }}
               >
                 Save
               </button>
@@ -931,7 +959,7 @@ export default function ServiceLabPricing() {
                 type="button"
                 onClick={handleSaveCharge}
                 className="px-4 py-2 text-white rounded-md cursor-pointer"
-                style={{ backgroundColor: "#53B4E4" }}
+                style={{ backgroundColor: "#001261" }}
               >
                 Save Changes
               </button>

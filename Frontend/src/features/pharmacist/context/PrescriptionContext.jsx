@@ -125,6 +125,7 @@ function mapPrescription(p) {
       strength: it.strength || "",
       dosageForm: it.dosageForm || "",
       expiryDate: it.expiryDate || "",
+      specialInstructions: it.specialInstructions || "",
     })),
   };
 }
@@ -174,6 +175,7 @@ function mapHistory(p) {
       strength: it.strength || "",
       dosageForm: it.dosageForm || "",
       expiryDate: it.expiryDate || "",
+      specialInstructions: it.specialInstructions || "",
     })),
   };
 }

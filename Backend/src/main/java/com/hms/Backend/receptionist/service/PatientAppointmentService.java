@@ -11,6 +11,10 @@ import com.hms.Backend.admin.model.Doctor;
 import com.hms.Backend.admin.repository.AdminDoctorFeeConfigRepository;
 import com.hms.Backend.admin.repository.DoctorRepository;
 import com.hms.Backend.admin.repository.AdminDoctorSlotOverrideRepository;
+import com.hms.Backend.admin.model.AdminServiceOtherPricing;
+import com.hms.Backend.admin.repository.AdminServiceOtherPricingRepository;
+import com.hms.Backend.receptionist.model.ConsultationBilling;
+import com.hms.Backend.receptionist.repository.ConsultationBillingRepository;
 
 import java.util.List;
 import java.util.Optional;
@@ -20,6 +24,9 @@ public class PatientAppointmentService {
 
     @Autowired
     private PatientAppointmentRepository appointmentRepository;
+
+    @Autowired
+    private ConsultationBillingRepository billingRepository;
 
     public String getNextAppointmentId() {
         Optional<PatientAppointment> lastAppt = appointmentRepository.findLastAppointmentByNumericId();
@@ -36,6 +43,23 @@ public class PatientAppointmentService {
         }
         return "API1";
     }
+
+    public String generateNextInvoiceId() {
+        Optional<ConsultationBilling> lastBilling = billingRepository.findFirstByOrderByIdDesc();
+        if (lastBilling.isPresent() && lastBilling.get().getInvoiceId() != null) {
+            String lastId = lastBilling.get().getInvoiceId();
+            if (lastId.startsWith("INV")) {
+                try {
+                    int num = Integer.parseInt(lastId.substring(3));
+                    return "INV" + (num + 1);
+                } catch (NumberFormatException e) {
+                    return "INV1";
+                }
+            }
+        }
+        return "INV1";
+    }
+
 
     public PatientAppointment saveAppointment(PatientAppointment appointment) {
         if (appointment.getAppointmentId() == null || appointment.getAppointmentId().isBlank()) {
@@ -70,17 +94,161 @@ public class PatientAppointmentService {
         }).orElseThrow(() -> new RuntimeException("Appointment not found with id " + id));
     }
 
-    public PatientAppointment checkInPatient(String id) {
+    @org.springframework.transaction.annotation.Transactional
+    public PatientAppointment checkInPatient(String id, String method) {
         return appointmentRepository.findById(id).map(appointment -> {
             appointment.setStatus("Checked In");
-            return appointmentRepository.save(appointment);
+            PatientAppointment savedAppt = appointmentRepository.save(appointment);
+            
+            try {
+                Optional<ConsultationBilling> billingOpt = billingRepository.findByAppointmentId(savedAppt.getAppointmentId());
+                if (billingOpt.isPresent()) {
+                    ConsultationBilling billing = billingOpt.get();
+                    billing.setStatus("Paid");
+                    if (method != null && !method.isBlank()) {
+                        billing.setMethod(method);
+                    } else if ("-".equals(billing.getMethod())) {
+                        billing.setMethod("Cash");
+                    }
+                    billingRepository.save(billing);
+                } else {
+                    // Straight to checkin from Scheduled
+                    ConsultationBilling billing = new ConsultationBilling();
+                    billing.setPatientName(savedAppt.getPatientName() != null ? savedAppt.getPatientName() : "Unknown");
+                    billing.setDoctorName(savedAppt.getDoctorName() != null ? savedAppt.getDoctorName() : "Unknown");
+                    billing.setAppointmentId(savedAppt.getAppointmentId());
+                    billing.setDate(java.time.LocalDate.now());
+                    billing.setInvoiceId(generateNextInvoiceId());
+                    
+                    if (method != null && !method.isBlank()) {
+                        billing.setMethod(method);
+                        billing.setStatus("Paid");
+                    } else {
+                        billing.setMethod("-");
+                        billing.setStatus("Pending");
+                    }
+                    
+                    Double doctorFee = 1500.0;
+                    String cleanName = cleanDoctorName(savedAppt.getDoctorName());
+                    Optional<AdminDoctorFeeConfig> configOpt = configRepository.findByDoctorNameIgnoreCase(cleanName);
+                    if (configOpt.isEmpty()) {
+                        configOpt = configRepository.findByDoctorNameIgnoreCase(savedAppt.getDoctorName());
+                    }
+                    if (configOpt.isPresent()) {
+                        if ("Follow-up".equalsIgnoreCase(savedAppt.getConsultationType())) {
+                            doctorFee = configOpt.get().getFollowUpFee() != null ? configOpt.get().getFollowUpFee().doubleValue() : 1500.0;
+                        } else {
+                            doctorFee = configOpt.get().getConsultationFee() != null ? configOpt.get().getConsultationFee().doubleValue() : 1500.0;
+                        }
+                    }
+                    
+                    Double hospitalFee = 0.0;
+                    for (AdminServiceOtherPricing p : otherPricingRepository.findAll()) {
+                        if ("Hospital Fee".equalsIgnoreCase(p.getItemName())) {
+                            hospitalFee = p.getCharge() != null ? p.getCharge().doubleValue() : 0.0;
+                            break;
+                        }
+                    }
+                    
+                    billing.setAmount(doctorFee + hospitalFee);
+                    billingRepository.save(billing);
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            
+            return savedAppt;
         }).orElseThrow(() -> new RuntimeException("Appointment not found with id " + id));
     }
     
+    public java.util.Map<String, Double> getFeesForAppointment(String id) {
+        return appointmentRepository.findById(id).map(savedAppt -> {
+            Double doctorFee = 1500.0;
+            String cleanName = cleanDoctorName(savedAppt.getDoctorName());
+            Optional<AdminDoctorFeeConfig> configOpt = configRepository.findByDoctorNameIgnoreCase(cleanName);
+            if (configOpt.isEmpty()) {
+                configOpt = configRepository.findByDoctorNameIgnoreCase(savedAppt.getDoctorName());
+            }
+            if (configOpt.isPresent()) {
+                if ("Follow-up".equalsIgnoreCase(savedAppt.getConsultationType())) {
+                    doctorFee = configOpt.get().getFollowUpFee() != null ? configOpt.get().getFollowUpFee().doubleValue() : 1500.0;
+                } else {
+                    doctorFee = configOpt.get().getConsultationFee() != null ? configOpt.get().getConsultationFee().doubleValue() : 1500.0;
+                }
+            }
+            Double hospitalFee = 0.0;
+            for (AdminServiceOtherPricing p : otherPricingRepository.findAll()) {
+                if ("Hospital Fee".equalsIgnoreCase(p.getItemName())) {
+                    hospitalFee = p.getCharge() != null ? p.getCharge().doubleValue() : 0.0;
+                    break;
+                }
+            }
+            java.util.Map<String, Double> fees = new java.util.HashMap<>();
+            fees.put("doctorFee", doctorFee);
+            fees.put("hospitalFee", hospitalFee);
+            fees.put("total", doctorFee + hospitalFee);
+            return fees;
+        }).orElseThrow(() -> new RuntimeException("Appointment not found with id " + id));
+    }
+    
+    @org.springframework.transaction.annotation.Transactional
     public PatientAppointment updateStatus(String id, String status) {
         return appointmentRepository.findById(id).map(appointment -> {
             appointment.setStatus(status);
-            return appointmentRepository.save(appointment);
+            PatientAppointment savedAppt = appointmentRepository.save(appointment);
+            
+            if ("Confirmed".equals(status)) {
+                try {
+                    Optional<ConsultationBilling> existingBilling = billingRepository.findByAppointmentId(savedAppt.getAppointmentId());
+                    if (existingBilling.isEmpty()) {
+                        ConsultationBilling billing = new ConsultationBilling();
+                        billing.setPatientName(savedAppt.getPatientName() != null ? savedAppt.getPatientName() : "Unknown");
+                        billing.setDoctorName(savedAppt.getDoctorName() != null ? savedAppt.getDoctorName() : "Unknown");
+                        billing.setAppointmentId(savedAppt.getAppointmentId());
+                        billing.setDate(java.time.LocalDate.now());
+                        billing.setInvoiceId(generateNextInvoiceId());
+                        billing.setMethod("-");
+                        billing.setStatus("Pending");
+                        
+                        Double doctorFee = 1500.0;
+                        String cleanName = cleanDoctorName(savedAppt.getDoctorName());
+                        Optional<AdminDoctorFeeConfig> configOpt = configRepository.findByDoctorNameIgnoreCase(cleanName);
+                        if (configOpt.isEmpty()) {
+                            configOpt = configRepository.findByDoctorNameIgnoreCase(savedAppt.getDoctorName());
+                        }
+                        if (configOpt.isPresent()) {
+                            if ("Follow-up".equalsIgnoreCase(savedAppt.getConsultationType())) {
+                                doctorFee = configOpt.get().getFollowUpFee() != null ? configOpt.get().getFollowUpFee().doubleValue() : 1500.0;
+                            } else {
+                                doctorFee = configOpt.get().getConsultationFee() != null ? configOpt.get().getConsultationFee().doubleValue() : 1500.0;
+                            }
+                        }
+                        
+                        Double hospitalFee = 0.0;
+                        for (AdminServiceOtherPricing p : otherPricingRepository.findAll()) {
+                            if ("Hospital Fee".equalsIgnoreCase(p.getItemName())) {
+                                hospitalFee = p.getCharge() != null ? p.getCharge().doubleValue() : 0.0;
+                                break;
+                            }
+                        }
+                        
+                        billing.setAmount(doctorFee + hospitalFee);
+                        billingRepository.save(billing);
+                    }
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            } else if ("Scheduled".equalsIgnoreCase(status) || "Cancelled".equalsIgnoreCase(status)) {
+                try {
+                    Optional<ConsultationBilling> existingBilling = billingRepository.findByAppointmentId(savedAppt.getAppointmentId());
+                    if (existingBilling.isPresent() && "Pending".equalsIgnoreCase(existingBilling.get().getStatus())) {
+                        billingRepository.delete(existingBilling.get());
+                    }
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            }
+            return savedAppt;
         }).orElseThrow(() -> new RuntimeException("Appointment not found with id " + id));
     }
 
@@ -94,6 +262,7 @@ public class PatientAppointmentService {
     @org.springframework.transaction.annotation.Transactional
     public void deleteAppointment(String id) {
         appointmentRepository.deleteById(id);
+        billingRepository.deleteByAppointmentId(id);
     }
 
     @Autowired
@@ -104,6 +273,9 @@ public class PatientAppointmentService {
 
     @Autowired
     private AdminDoctorSlotOverrideRepository overrideRepository;
+    
+    @Autowired
+    private AdminServiceOtherPricingRepository otherPricingRepository;
 
     private static final java.util.regex.Pattern TIME_PATTERN = java.util.regex.Pattern.compile("^(\\d{1,2}):(\\d{2})\\s*(AM|PM)?$", java.util.regex.Pattern.CASE_INSENSITIVE);
 

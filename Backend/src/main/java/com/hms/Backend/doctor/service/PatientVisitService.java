@@ -252,6 +252,7 @@ public class PatientVisitService {
             itemDto.setMorningDose(item.getMorningDose());
             itemDto.setAfternoonDose(item.getAfternoonDose());
             itemDto.setNightDose(item.getNightDose());
+            itemDto.setSpecialInstructions(item.getSpecialInstructions());
             return itemDto;
         }).toList());
         return dto;

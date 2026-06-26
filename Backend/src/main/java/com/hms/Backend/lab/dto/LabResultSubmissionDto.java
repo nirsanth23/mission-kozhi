@@ -40,4 +40,8 @@ public class LabResultSubmissionDto {
     // ── FILE (Biopsy, Cancer Detection) ───────────────────────────────────────
     // File itself is sent as multipart — not in this DTO
     private String diagnosisSummary;
+
+    // ── SHARED ─────────────────────────────────────────────────────────────────
+    // Overall technician comment — shown at the bottom of the report
+    private String overallComments;
 }

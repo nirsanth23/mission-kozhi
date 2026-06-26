@@ -110,7 +110,7 @@ export default function NurseSettings() {
                 rows={3}
                 value={formData.address}
                 onChange={handleChange}
-                className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 outline-none focus:ring-2 focus:ring-labBlue focus:border-transparent transition-all resize-none shadow-sm"
+                className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all resize-none shadow-sm"
               />
             </Field>
 
@@ -120,7 +120,7 @@ export default function NurseSettings() {
                 rows={3}
                 value={formData.description}
                 onChange={handleChange}
-                className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 outline-none focus:ring-2 focus:ring-labBlue focus:border-transparent transition-all resize-none shadow-sm"
+                className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all resize-none shadow-sm"
               />
             </Field>
 
@@ -132,7 +132,7 @@ export default function NurseSettings() {
               )}
               <button
                 onClick={handleSave}
-                className="px-8 py-2.5 rounded-xl bg-labBlue text-white font-semibold hover:bg-labBlueHover shadow-md transition active:scale-95"
+                className="px-8 py-2.5 rounded-xl bg-primary text-white font-semibold hover:bg-primary-dark shadow-md transition active:scale-95"
               >
                 Save Details
               </button>
@@ -149,7 +149,7 @@ export default function NurseSettings() {
                 {formData.profileImage ? (
                   <img src={formData.profileImage} alt="Profile" className="w-full h-full object-cover" />
                 ) : (
-                  <User size={56} className="text-labBlue" />
+                  <User size={56} className="text-primary" />
                 )}
               </div>
               <div className="absolute inset-0 bg-black/25 rounded-full opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
@@ -201,7 +201,7 @@ function Input({ disabled, ...props }) {
     <input
       {...props}
       disabled={disabled}
-      className={`w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 outline-none focus:ring-2 focus:ring-labBlue focus:border-transparent transition-all shadow-sm ${disabled ? "bg-gray-50 text-gray-500 cursor-not-allowed" : ""}`}
+      className={`w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all shadow-sm ${disabled ? "bg-gray-50 text-gray-500 cursor-not-allowed" : ""}`}
     />
   );
 }

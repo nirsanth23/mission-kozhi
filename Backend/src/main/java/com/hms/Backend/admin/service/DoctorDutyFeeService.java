@@ -139,7 +139,7 @@ public class DoctorDutyFeeService {
      * This handles both the monetary fees and the weekly working hours.
      */
     @Transactional
-    public Map<String, Object> upsertDoctorConfig(String doctorName, String specialization, BigDecimal consultationFee, BigDecimal followUpFee, BigDecimal emergencyFee, JsonNode schedule) {
+    public Map<String, Object> upsertDoctorConfig(String doctorName, String specialization, BigDecimal consultationFee, BigDecimal followUpFee, BigDecimal emergencyFee, JsonNode schedule, String roomNumber) {
         String normalizedDoctorName = normalizeValue(doctorName);
         String normalizedSpecialization = normalizeValue(specialization);
 
@@ -152,6 +152,7 @@ public class DoctorDutyFeeService {
         config.setConsultationFee(consultationFee);
         config.setFollowUpFee(followUpFee);
         config.setEmergencyFee(emergencyFee);
+        config.setRoomNumber(normalizeValue(roomNumber));
         
         applyScheduleJson(config, schedule);
 
@@ -308,6 +309,7 @@ public class DoctorDutyFeeService {
         response.put("consultationFee", config.getConsultationFee());
         response.put("followUpFee", config.getFollowUpFee());
         response.put("emergencyFee", config.getEmergencyFee());
+        response.put("roomNumber", config.getRoomNumber());
         response.put("schedule", scheduleList);
         response.put("updatedAt", config.getUpdatedAt());
         return response;

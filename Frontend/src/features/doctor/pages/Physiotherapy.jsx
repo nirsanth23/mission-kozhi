@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Activity, 
   CheckCircle, 
@@ -26,203 +26,35 @@ import therapyBenchImage from '../../../assets/therapy_bench.png';
 import quadSetsImage from '../../../assets/quad_sets.png';
 import heelSlidesImage from '../../../assets/heel_slides.png';
 import legRaisesImage from '../../../assets/leg_raises.png';
-
-// ─── Complete Mock Therapy Dataset for 12 Patients (3 Pages of 4 Patients) ───
-const ALL_THERAPY_PATIENTS = [
-  // Page 1
-  {
-    id: 1,
-    pid: '88219',
-    name: 'Sarah Jenkins',
-    initials: 'SJ',
-    image: 'https://randomuser.me/api/portraits/women/32.jpg',
-    avatarBg: 'bg-[#EAF6FF] text-[#061E8A]',
-    diagnosis: 'ACL Reconstruction',
-    bulletColor: 'bg-[#061E8A]',
-    status: 'Active',
-    statusClass: 'bg-[#EAF6FF] text-[#061E8A] border-[#D9EAFD]',
-    lastSession: 'Oct 24, 2023 10:30 AM',
-    sparkHeights: [20, 40, 60, 80, 100],
-    sparkColor: 'bg-[#061E8A]'
-  },
-  {
-    id: 2,
-    pid: '88342',
-    name: 'Robert Chen',
-    initials: 'RC',
-    image: 'https://randomuser.me/api/portraits/men/44.jpg',
-    avatarBg: 'bg-gray-150 text-gray-700',
-    diagnosis: 'Herniated Disc (L4-L5)',
-    bulletColor: 'bg-red-500',
-    status: 'Pending',
-    statusClass: 'bg-[#FEE2E2] text-[#EF4444] border-[#FCA5A5]/30',
-    lastSession: 'Oct 23, 2023 02:15 PM',
-    sparkHeights: [100, 80, 60, 40, 20],
-    sparkColor: 'bg-red-500'
-  },
-  {
-    id: 3,
-    pid: '88091',
-    name: 'Marcus Wright',
-    initials: 'MW',
-    avatarBg: 'bg-gray-100 text-gray-600',
-    diagnosis: 'Rotator Cuff Repair',
-    bulletColor: 'bg-green-500',
-    status: 'Completed',
-    statusClass: 'bg-[#DCFCE7] text-[#22C55E] border-[#BBF7D0]',
-    lastSession: 'Oct 20, 2023 09:00 AM',
-    sparkHeights: [40, 60, 80, 100, 100],
-    sparkColor: 'bg-green-500'
-  },
-  {
-    id: 4,
-    pid: '88410',
-    name: 'Elena Petrova',
-    initials: 'EP',
-    image: 'https://randomuser.me/api/portraits/women/68.jpg',
-    avatarBg: 'bg-[#EAF6FF] text-[#061E8A]',
-    diagnosis: 'Sciatica Management',
-    bulletColor: 'bg-[#061E8A]',
-    status: 'Active',
-    statusClass: 'bg-[#EAF6FF] text-[#061E8A] border-[#D9EAFD]',
-    lastSession: 'Oct 25, 2023 11:45 AM',
-    sparkHeights: [30, 50, 70, 90, 100],
-    sparkColor: 'bg-[#061E8A]'
-  },
-  // Page 2
-  {
-    id: 5,
-    pid: '88123',
-    name: 'David Miller',
-    initials: 'DM',
-    image: 'https://randomuser.me/api/portraits/men/45.jpg',
-    avatarBg: 'bg-orange-50 text-orange-700',
-    diagnosis: 'Knee Replacement Rehab',
-    bulletColor: 'bg-orange-500',
-    status: 'Active',
-    statusClass: 'bg-[#EAF6FF] text-[#061E8A] border-[#D9EAFD]',
-    lastSession: 'Oct 24, 2023 10:00 AM',
-    sparkHeights: [15, 30, 45, 65, 80],
-    sparkColor: 'bg-[#061E8A]'
-  },
-  {
-    id: 6,
-    pid: '88145',
-    name: 'Sarah Lee',
-    initials: 'SL',
-    image: 'https://randomuser.me/api/portraits/women/50.jpg',
-    avatarBg: 'bg-[#EAF6FF] text-[#061E8A]',
-    diagnosis: 'Shoulder Impingement',
-    bulletColor: 'bg-[#061E8A]',
-    status: 'Active',
-    statusClass: 'bg-[#EAF6FF] text-[#061E8A] border-[#D9EAFD]',
-    lastSession: 'Oct 24, 2023 02:30 PM',
-    sparkHeights: [20, 40, 50, 70, 90],
-    sparkColor: 'bg-[#061E8A]'
-  },
-  {
-    id: 7,
-    pid: '88204',
-    name: 'James Wilson',
-    initials: 'JW',
-    image: 'https://randomuser.me/api/portraits/men/62.jpg',
-    avatarBg: 'bg-purple-50 text-purple-700',
-    diagnosis: 'Chronic Sciatica',
-    bulletColor: 'bg-red-500',
-    status: 'Pending',
-    statusClass: 'bg-[#FEE2E2] text-[#EF4444] border-[#FCA5A5]/30',
-    lastSession: 'Oct 25, 2023 09:15 AM',
-    sparkHeights: [90, 70, 50, 30, 10],
-    sparkColor: 'bg-red-500'
-  },
-  {
-    id: 8,
-    pid: '88301',
-    name: 'John Doe',
-    initials: 'JD',
-    image: 'https://randomuser.me/api/portraits/men/65.jpg',
-    avatarBg: 'bg-gray-150 text-gray-700',
-    diagnosis: 'Carpal Tunnel Therapy',
-    bulletColor: 'bg-green-500',
-    status: 'Completed',
-    statusClass: 'bg-[#DCFCE7] text-[#22C55E] border-[#BBF7D0]',
-    lastSession: 'Oct 22, 2023 04:30 PM',
-    sparkHeights: [30, 50, 80, 100, 100],
-    sparkColor: 'bg-green-500'
-  },
-  // Page 3
-  {
-    id: 9,
-    pid: '88456',
-    name: 'Elena Martinez',
-    initials: 'EM',
-    image: 'https://randomuser.me/api/portraits/women/22.jpg',
-    avatarBg: 'bg-green-50 text-green-700',
-    diagnosis: 'Lumbar Strain Rehab',
-    bulletColor: 'bg-[#061E8A]',
-    status: 'Active',
-    statusClass: 'bg-[#EAF6FF] text-[#061E8A] border-[#D9EAFD]',
-    lastSession: 'Oct 23, 2023 03:45 PM',
-    sparkHeights: [10, 25, 40, 60, 75],
-    sparkColor: 'bg-[#061E8A]'
-  },
-  {
-    id: 10,
-    pid: '88512',
-    name: 'Robert Brown',
-    initials: 'RB',
-    image: 'https://randomuser.me/api/portraits/men/25.jpg',
-    avatarBg: 'bg-gray-150 text-gray-700',
-    diagnosis: 'Post-Op Hip Mobility',
-    bulletColor: 'bg-green-500',
-    status: 'Completed',
-    statusClass: 'bg-[#DCFCE7] text-[#22C55E] border-[#BBF7D0]',
-    lastSession: 'Oct 21, 2023 11:30 AM',
-    sparkHeights: [20, 50, 75, 100, 100],
-    sparkColor: 'bg-green-500'
-  },
-  {
-    id: 11,
-    pid: '88602',
-    name: 'Priya Sharma',
-    initials: 'PS',
-    image: 'https://randomuser.me/api/portraits/women/28.jpg',
-    avatarBg: 'bg-purple-50 text-purple-700',
-    diagnosis: 'Cervical Spondylosis',
-    bulletColor: 'bg-red-500',
-    status: 'Pending',
-    statusClass: 'bg-[#FEE2E2] text-[#EF4444] border-[#FCA5A5]/30',
-    lastSession: 'Oct 21, 2023 02:15 PM',
-    sparkHeights: [80, 60, 50, 40, 30],
-    sparkColor: 'bg-red-500'
-  },
-  {
-    id: 12,
-    pid: '88711',
-    name: 'Ramesh Patel',
-    initials: 'RP',
-    image: 'https://randomuser.me/api/portraits/men/82.jpg',
-    avatarBg: 'bg-[#EAF6FF] text-[#061E8A]',
-    diagnosis: 'Ankle Fracture Recovery',
-    bulletColor: 'bg-[#061E8A]',
-    status: 'Active',
-    statusClass: 'bg-[#EAF6FF] text-[#061E8A] border-[#D9EAFD]',
-    lastSession: 'Oct 20, 2023 09:45 AM',
-    sparkHeights: [40, 50, 65, 80, 95],
-    sparkColor: 'bg-[#061E8A]'
-  }
-];
+import { getDoctorPatients } from '../api/patientsApi';
+import { getTherapyPlans, createTherapyPlan } from '../api/therapyPlanApi';
+import { getDoctorProfile } from '../api/doctorProfileApi';
+import { useSearchParams } from 'react-router-dom';
 
 const Physiotherapy = () => {
-  const [view, setView] = useState('dashboard'); // 'dashboard', 'create', or 'exercise'
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = searchParams.get('view') || 'dashboard';
+  const patientIdParam = searchParams.get('patientId');
+
+  const setView = (newView) => {
+    if (newView === 'dashboard') {
+      setSearchParams({});
+    } else {
+      setSearchParams({ view: newView });
+    }
+  };
+
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 4;
-  const mockTotalPatients = 124;
-  const mockItemsPerPage = 10;
-  const totalPages = 13;
+  const mockItemsPerPage = 4;
+
+  const [patients, setPatients] = useState([]);
+  const [therapyPlans, setTherapyPlans] = useState([]);
+  const [doctor, setDoctor] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   // ─── Exercise View State ───
-  const [selectedPatientForExercise, setSelectedPatientForExercise] = useState(null);
+  const selectedPatientForExercise = therapyPlans.find(p => String(p.pid) === patientIdParam) || null;
   const [assignedExercises, setAssignedExercises] = useState([
     {
       id: 1,
@@ -280,6 +112,7 @@ const Physiotherapy = () => {
 
   // ─── Create Form State ───
   const [selectedPatient, setSelectedPatient] = useState('');
+  const [selectedPatientObj, setSelectedPatientObj] = useState(null);
   const [isPatientDropdownOpen, setIsPatientDropdownOpen] = useState(false);
   const [diagnosisText, setDiagnosisText] = useState('');
   const [goals, setGoals] = useState(['Pain Management', 'Range of Motion', 'Post-Op Recovery']);
@@ -290,15 +123,29 @@ const Physiotherapy = () => {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
-  const dropdownPatients = [
-    { name: 'Sarah Jenkins', pid: '88219' },
-    { name: 'Robert Chen', pid: '88342' },
-    { name: 'Marcus Wright', pid: '88091' },
-    { name: 'Elena Petrova', pid: '88410' },
-    { name: 'David Miller', pid: '88123' },
-    { name: 'Sarah Lee', pid: '88145' },
-    { name: 'James Wilson', pid: '88204' }
-  ];
+  const fetchInitialData = async () => {
+    try {
+      setLoading(true);
+      const [patientsData, plansData, profileData] = await Promise.all([
+        getDoctorPatients(),
+        getTherapyPlans(),
+        getDoctorProfile().catch(() => null)
+      ]);
+      setPatients(patientsData);
+      setTherapyPlans(plansData);
+      if (profileData) {
+        setDoctor(profileData);
+      }
+    } catch (error) {
+      console.error('Error fetching physiotherapy data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchInitialData();
+  }, []);
 
   const calculateDuration = () => {
     if (!startDate || !endDate) return { weeks: 12, sessions: 36 };
@@ -315,9 +162,10 @@ const Physiotherapy = () => {
 
   const { weeks, sessions } = calculateDuration();
 
-  // Slices mock registry (12 items) to show exactly 4 items per page, wrapping around to page 1 data if currentPage > 3
-  const pageIndex = (currentPage - 1) % 3;
-  const currentPatients = ALL_THERAPY_PATIENTS.slice(pageIndex * itemsPerPage, (pageIndex + 1) * itemsPerPage);
+  // Slices plans registry to show exactly 4 items per page
+  const totalPlans = therapyPlans.length;
+  const totalPages = Math.ceil(totalPlans / itemsPerPage) || 1;
+  const currentPatients = therapyPlans.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   const handlePrevPage = () => {
     if (currentPage > 1) setCurrentPage(currentPage - 1);
@@ -328,12 +176,15 @@ const Physiotherapy = () => {
   };
 
   const getPageNumbers = () => {
+    if (totalPages <= 5) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
     if (currentPage <= 3) {
-      return [1, 2, 3, '...', 13];
-    } else if (currentPage >= 11) {
-      return [1, '...', 11, 12, 13];
+      return [1, 2, 3, '...', totalPages];
+    } else if (currentPage >= totalPages - 2) {
+      return [1, '...', totalPages - 2, totalPages - 1, totalPages];
     } else {
-      return [1, '...', currentPage - 1, currentPage, currentPage + 1, '...', 13];
+      return [1, '...', currentPage - 1, currentPage, currentPage + 1, '...', totalPages];
     }
   };
 
@@ -349,32 +200,70 @@ const Physiotherapy = () => {
     setGoals(goals.filter((_, idx) => idx !== idxToRemove));
   };
 
-  const handleSavePlan = () => {
-    if (!selectedPatient) {
+  const handleSavePlan = async () => {
+    if (!selectedPatientObj || !diagnosisText.trim() || !startDate || !endDate || !frequency) {
       Swal.fire({
         title: 'Validation Error',
-        text: 'Please select a patient before saving.',
+        text: 'Please fill in all necessary fields: Patient, Diagnosis, Start Date, End Date, and Weekly Frequency.',
         icon: 'error',
         confirmButtonColor: '#061E8A'
       });
       return;
     }
 
-    Swal.fire({
-      title: 'Plan Saved Successfully',
-      text: `Therapy plan for ${selectedPatient.split(' (')[0]} has been registered.`,
-      icon: 'success',
-      confirmButtonColor: '#061E8A'
-    }).then(() => {
-      setSelectedPatient('');
-      setDiagnosisText('');
-      setGoals(['Pain Management', 'Range of Motion', 'Post-Op Recovery']);
-      setStartDate('');
-      setEndDate('');
-      setFrequency(3);
-      setTherapyType('Manual Therapy');
-      setView('dashboard');
-    });
+    if (new Date(endDate) < new Date(startDate)) {
+      Swal.fire({
+        title: 'Validation Error',
+        text: 'End Date cannot be earlier than Start Date.',
+        icon: 'error',
+        confirmButtonColor: '#061E8A'
+      });
+      return;
+    }
+
+    try {
+      const payload = {
+        patientCode: selectedPatientObj.patientCode,
+        patientName: selectedPatientObj.name,
+        doctorCode: doctor?.doctorCode || 'HMS-DOC-002',
+        diagnosis: diagnosisText,
+        therapyType: therapyType,
+        frequency: Number(frequency),
+        startDate: startDate,
+        endDate: endDate,
+        goals: goals.join(','),
+        status: 'Active'
+      };
+
+      await createTherapyPlan(payload);
+
+      Swal.fire({
+        title: 'Plan Saved Successfully',
+        text: `Therapy plan for ${selectedPatientObj.name} has been registered.`,
+        icon: 'success',
+        confirmButtonColor: '#061E8A'
+      }).then(() => {
+        setSelectedPatient('');
+        setSelectedPatientObj(null);
+        setDiagnosisText('');
+        setGoals(['Pain Management', 'Range of Motion', 'Post-Op Recovery']);
+        setStartDate('');
+        setEndDate('');
+        setFrequency(3);
+        setTherapyType('Manual Therapy');
+        setView('dashboard');
+        fetchInitialData();
+      });
+    } catch (error) {
+      console.error('Error saving therapy plan:', error);
+      const errorMessage = error?.response?.data?.message || 'Failed to save the therapy plan. Please check all fields.';
+      Swal.fire({
+        title: 'Error Saving Plan',
+        text: errorMessage,
+        icon: 'error',
+        confirmButtonColor: '#061E8A'
+      });
+    }
   };
 
   const handleDeletePlan = () => {
@@ -443,8 +332,7 @@ const Physiotherapy = () => {
     if (e.target.closest('button') || e.target.closest('svg') || e.target.closest('span.border')) {
       return;
     }
-    setSelectedPatientForExercise(patient);
-    setView('exercise');
+    setSearchParams({ view: 'exercise', patientId: patient.pid });
   };
 
   const handleActionMenu = (patient) => {
@@ -811,16 +699,17 @@ const Physiotherapy = () => {
 
                 {isPatientDropdownOpen && (
                   <div className="absolute top-[75px] left-0 right-0 bg-white border border-gray-200 rounded-xl shadow-lg z-50 overflow-hidden py-1 max-h-48 overflow-y-auto">
-                    {dropdownPatients.map((pat) => (
+                    {patients.map((pat) => (
                       <button
-                        key={pat.pid}
+                        key={pat.patientCode}
                         onClick={() => {
-                          setSelectedPatient(`${pat.name} (PID: #${pat.pid})`);
+                          setSelectedPatient(`${pat.name} (PID: #${pat.patientCode})`);
+                          setSelectedPatientObj(pat);
                           setIsPatientDropdownOpen(false);
                         }}
                         className="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-[13.5px] text-gray-700 font-medium transition-colors cursor-pointer"
                       >
-                        {pat.name} (PID: #{pat.pid})
+                        {pat.name} (PID: #{pat.patientCode})
                       </button>
                     ))}
                   </div>
@@ -1090,9 +979,11 @@ const Physiotherapy = () => {
             <span className="text-[13.5px] font-bold text-[#4B5563]">Active Patients</span>
           </div>
           <div className="flex items-center gap-2.5 mt-2">
-            <span className="text-[28px] font-extrabold text-[#111827] leading-none">124</span>
+            <span className="text-[28px] font-extrabold text-[#111827] leading-none">
+              {therapyPlans.filter(p => p.status === 'Active').length}
+            </span>
             <span className="text-[11px] font-bold text-[#15803D] bg-[#DCFCE7] border border-[#BBF7D0] px-2.5 py-0.5 rounded-full">
-              +12%
+              Active
             </span>
           </div>
         </div>
@@ -1106,9 +997,11 @@ const Physiotherapy = () => {
             <span className="text-[13.5px] font-bold text-[#4B5563]">Plans Completed</span>
           </div>
           <div className="flex items-center gap-2.5 mt-2">
-            <span className="text-[28px] font-extrabold text-[#111827] leading-none">48</span>
+            <span className="text-[28px] font-extrabold text-[#111827] leading-none">
+              {therapyPlans.filter(p => p.status === 'Completed').length}
+            </span>
             <span className="text-[11px] font-bold text-[#1D4ED8] bg-[#EFF6FF] border border-[#DBEAFE] px-2.5 py-0.5 rounded-full">
-              This Month
+              Done
             </span>
           </div>
         </div>
@@ -1122,7 +1015,9 @@ const Physiotherapy = () => {
             <span className="text-[13.5px] font-bold text-[#4B5563]">Avg. Progress Rate</span>
           </div>
           <div className="flex items-center gap-2.5 mt-2">
-            <span className="text-[28px] font-extrabold text-[#111827] leading-none">76%</span>
+            <span className="text-[28px] font-extrabold text-[#111827] leading-none">
+              {therapyPlans.length > 0 ? '76%' : '0%'}
+            </span>
             <span className="text-[11px] font-bold text-[#6B21A8] bg-[#F3E8FF] border border-[#E9D5FF] px-2.5 py-0.5 rounded-full">
               Optimum
             </span>
@@ -1138,7 +1033,9 @@ const Physiotherapy = () => {
             <span className="text-[13.5px] font-bold text-[#4B5563]">Pending Reviews</span>
           </div>
           <div className="flex items-center gap-2.5 mt-2">
-            <span className="text-[28px] font-extrabold text-[#111827] leading-none">15</span>
+            <span className="text-[28px] font-extrabold text-[#111827] leading-none">
+              {therapyPlans.filter(p => p.status === 'Pending').length}
+            </span>
             <span className="text-[11px] font-bold text-[#B91C1C] bg-[#FEE2E2] border border-[#FECACA] px-2.5 py-0.5 rounded-full">
               Urgent
             </span>
@@ -1263,7 +1160,7 @@ const Physiotherapy = () => {
         {/* Table Footer / Pagination */}
         <div className="p-4 px-6 border-t border-gray-100 bg-white flex items-center justify-between">
           <div className="text-[13px] text-gray-500 font-medium">
-            Showing {(currentPage - 1) * mockItemsPerPage + 1} to {Math.min(currentPage * mockItemsPerPage, mockTotalPatients)} of {mockTotalPatients} patients
+            Showing {totalPlans === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1} to {Math.min(currentPage * itemsPerPage, totalPlans)} of {totalPlans} therapy plans
           </div>
 
           <div className="flex items-center gap-1.5">
