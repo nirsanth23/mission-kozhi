@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { Image as ImageIcon, Paperclip, X } from 'lucide-react';
 import { getDoctorPatient } from '../api/patientsApi';
-import { createDoctorReferral, getReferableDoctors } from '../api/doctorReferralsApi';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { addVisitNote, createConsultationVisit, saveVisitConsultation } from '../api/patientVisitsApi';
 import { updateDoctorAppointment } from '../api/appointmentsApi';
@@ -38,44 +37,29 @@ const Consultation = () => {
   const [isSubmittingNote, setIsSubmittingNote] = useState(false);
   const [lastSavedNoteFingerprint, setLastSavedNoteFingerprint] = useState('');
 
-  const [specialistName, setSpecialistName] = useState(draft.specialistName || '');
-  const [showDropdown, setShowDropdown] = useState(false);
-  const [isSpecialistSelected, setIsSpecialistSelected] = useState(draft.isSpecialistSelected || false);
-  const [showReferSuccessPopup, setShowReferSuccessPopup] = useState(false);
-  const [showReferErrorPopup, setShowReferErrorPopup] = useState(false);
-  const [referErrorMessage, setReferErrorMessage] = useState('');
-  const [referableDoctors, setReferableDoctors] = useState([]);
-  const [selectedSpecialist, setSelectedSpecialist] = useState(draft.selectedSpecialist || null);
-  const [isSubmittingReferral, setIsSubmittingReferral] = useState(false);
   const [showEmptyConsultationModal, setShowEmptyConsultationModal] = useState(false);
   const [doctor, setDoctor] = useState(null);
   const [visitId, setVisitId] = useState(location.state?.visitId || null);
   const [prescriptionsHaveItems] = useState(Boolean(consultationActivityState.prescriptionsHaveItems));
   const [testsHaveItems] = useState(Boolean(consultationActivityState.testsHaveItems));
   const [notesHaveContent, setNotesHaveContent] = useState(Boolean(consultationActivityState.notesHaveContent));
-  const [referralHasBeenSent, setReferralHasBeenSent] = useState(Boolean(consultationActivityState.referralHasBeenSent));
 
   const hasConsultationActivity = () => (
     prescriptionsHaveItems ||
     testsHaveItems ||
-    notesHaveContent ||
-    referralHasBeenSent
+    notesHaveContent
   );
 
   useEffect(() => {
     const newDraft = {
       consultationNotes,
-      diagnosis,
-      specialistName,
-      isSpecialistSelected,
-      selectedSpecialist
+      diagnosis
     };
     localStorage.setItem(`consultationDraft_${id}`, JSON.stringify(newDraft));
-  }, [consultationNotes, diagnosis, specialistName, isSpecialistSelected, selectedSpecialist, id]);
+  }, [consultationNotes, diagnosis, id]);
 
   const imageInputRef = useRef(null);
   const fileInputRef = useRef(null);
-  const dropdownRef = useRef(null);
 
   useEffect(() => {
     const loadPatient = async () => {
@@ -92,19 +76,6 @@ const Consultation = () => {
 
     loadPatient();
   }, [id]);
-
-  useEffect(() => {
-    const loadReferableDoctors = async () => {
-      try {
-        const doctors = await getReferableDoctors();
-        setReferableDoctors(Array.isArray(doctors) ? doctors : []);
-      } catch {
-        setReferableDoctors([]);
-      }
-    };
-
-    loadReferableDoctors();
-  }, []);
 
   useEffect(() => {
     const loadDoctor = async () => {
@@ -151,18 +122,6 @@ const Consultation = () => {
   const patientDetailsLabel = patient?.patientCode && patient?.name
     ? `${patient.patientCode}-${patient.name}`
     : 'Patient Details';
-
-  const filteredSpecialists = referableDoctors.filter((doctor) => {
-    const query = specialistName.toLowerCase().trim();
-    if (!query) {
-      return true;
-    }
-
-    const doctorName = (doctor.doctorName || '').toLowerCase();
-    const doctorCode = (doctor.doctorCode || '').toLowerCase();
-    const specialization = (doctor.specialization || '').toLowerCase();
-    return doctorName.includes(query) || doctorCode.includes(query) || specialization.includes(query);
-  });
 
   const handleImageClick = () => imageInputRef.current?.click();
   const handleFileClick = () => fileInputRef.current?.click();
@@ -261,44 +220,6 @@ const Consultation = () => {
     }
   };
 
-  const handleReferClick = async () => {
-    if (!isSpecialistSelected) {
-      if (specialistName.trim() === '') {
-        setReferErrorMessage('Please search and select a valid specialist.');
-      } else {
-        setReferErrorMessage("This specialist doesn't exist in the system. Please select a valid option.");
-      }
-      setShowReferErrorPopup(true);
-      return;
-    }
-
-    const patientCode = patient?.patientCode || patient?.id;
-    const patientName = patient?.fullName || patient?.name;
-    if (!patientCode || !patientName || !selectedSpecialist?.doctorCode || !visitId) {
-      setReferErrorMessage('Missing patient or doctor details for referral. Please try again.');
-      setShowReferErrorPopup(true);
-      return;
-    }
-
-    try {
-      setIsSubmittingReferral(true);
-      await createDoctorReferral({
-        patientCode,
-        patientName,
-        toDoctorCode: selectedSpecialist.doctorCode,
-        notes: consultationNotes?.trim() || null,
-        visitId,
-      });
-      setReferralHasBeenSent(true);
-      setShowReferSuccessPopup(true);
-    } catch (error) {
-      const apiMessage = error?.response?.data?.message;
-      setReferErrorMessage(apiMessage || 'Failed to send referral. Please try again.');
-      setShowReferErrorPopup(true);
-    } finally {
-      setIsSubmittingReferral(false);
-    }
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -377,22 +298,7 @@ const Consultation = () => {
           <span className="text-gray-400 text-lg">&gt;</span>
           <span>Consultation</span>
         </h1>
-        <div className="flex gap-4">
-          <button
-            type="button"
-            onClick={() => navigate(`/doctor/patients/${patient.id}/prescribe`, { state: { fromLabel: 'Consultation', fromPath: location.pathname, visitId, consultationActivity: { prescriptionsHaveItems, testsHaveItems, notesHaveContent, referralHasBeenSent } } })}
-            className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white px-6 py-2 rounded-lg font-bold text-[13px] transition-colors shadow-sm outline-none"
-          >
-            Prescribe
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate(`/doctor/patients/${patient.id}/request-test`, { state: { fromLabel: 'Consultation', fromPath: location.pathname, visitId, consultationActivity: { prescriptionsHaveItems, testsHaveItems, notesHaveContent, referralHasBeenSent } } })}
-            className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white px-6 py-2 rounded-lg font-bold text-[13px] transition-colors shadow-sm outline-none"
-          >
-            Request Test
-          </button>
-        </div>
+
       </div>
 
       {/* ================= CONSULTATION FORM ================= */}
@@ -521,64 +427,7 @@ const Consultation = () => {
             </div>
           </div>
 
-          {/* Refer Flow */}
-          <div className="mb-8">
-            <h3 className="text-[16px] font-bold text-gray-900 mb-4 tracking-tight">Refer a Specialist</h3>
 
-            <div className="relative" ref={dropdownRef}>
-              <div className="bg-white rounded-full shadow-[4px_0_20px_rgba(0,0,0,0.05)] p-1.5 flex items-center relative z-10 border border-gray-100">
-                <input
-                  type="text"
-                  value={specialistName}
-                  onChange={(e) => {
-                    setSpecialistName(e.target.value);
-                    setSelectedSpecialist(null);
-                    setIsSpecialistSelected(false);
-                    setShowDropdown(true);
-                  }}
-                  onFocus={() => setShowDropdown(true)}
-                  onBlur={() => setShowDropdown(false)}
-                  placeholder="Search Specialist"
-                  className="flex-1 bg-transparent outline-none px-6 text-[14px] text-gray-800 placeholder-gray-400"
-                />
-                <button
-                  type="button"
-                  onClick={handleReferClick}
-                  disabled={isSubmittingReferral}
-                  className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white px-10 py-2.5 rounded-full font-bold text-[13px] transition-colors shadow-sm outline-none shrink-0"
-                >
-                  {isSubmittingReferral ? 'Referring...' : 'Refer'}
-                </button>
-              </div>
-
-              {showDropdown && specialistName && (
-                <ul className="absolute top-full mt-2 left-0 right-0 bg-white rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.1)] border border-gray-100 max-h-48 overflow-y-auto z-20 py-2">
-                  {filteredSpecialists.length > 0 ? (
-                    filteredSpecialists.map((doctor) => (
-                      <li
-                        key={doctor.doctorCode}
-                        onMouseDown={(e) => {
-                          e.preventDefault();
-                          setSpecialistName(`${doctor.doctorCode} - ${formatDoctorDisplayName(doctor.doctorName)}`);
-                          setSelectedSpecialist(doctor);
-                          setIsSpecialistSelected(true);
-                          setShowDropdown(false);
-                        }}
-                        className="px-6 py-2.5 text-[14px] text-gray-700 hover:bg-gray-50 hover:text-[#4DA3D4] cursor-pointer transition-colors"
-                      >
-                        <span className="font-semibold">{doctor.doctorCode}</span> - {formatDoctorDisplayName(doctor.doctorName)}
-                        {doctor.specialization ? ` (${doctor.specialization})` : ''}
-                      </li>
-                    ))
-                  ) : (
-                    <li className="px-6 py-3 text-[14px] text-gray-400 italic">
-                      No specialist found matching "{specialistName}"
-                    </li>
-                  )}
-                </ul>
-              )}
-            </div>
-          </div>
 
           {/* Success Message */}
           {submitted && (
@@ -643,43 +492,7 @@ const Consultation = () => {
         </div>
       )}
 
-      {showReferSuccessPopup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/30 backdrop-blur-[1px]">
-          <div className="bg-white rounded-[2rem] shadow-2xl flex flex-col items-center justify-center w-[450px] py-12 px-8">
-            <h2 className="text-[#00C853] text-[32px] font-extrabold tracking-tight mb-2">Success!</h2>
-            <p className="text-gray-500 text-[15px] mb-8 text-center leading-tight">
-              Reference sent to<br />the Specialist successfully
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setShowReferSuccessPopup(false);
-                setSpecialistName('');
-                setIsSpecialistSelected(false);
-              }}
-              className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white w-[200px] py-3 rounded-xl font-bold text-[15px] transition-colors shadow-sm outline-none"
-            >
-              Done
-            </button>
-          </div>
-        </div>
-      )}
 
-      {showReferErrorPopup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/30 backdrop-blur-[1px]">
-          <div className="bg-white rounded-[2rem] shadow-2xl flex flex-col items-center justify-center w-[450px] py-12 px-8">
-            <h2 className="text-[#D84B4B] text-[32px] font-extrabold tracking-tight mb-2">Failed!</h2>
-            <p className="text-gray-500 text-[15px] mb-8 text-center px-4">{referErrorMessage}</p>
-            <button
-              type="button"
-              onClick={() => setShowReferErrorPopup(false)}
-              className="bg-[#D84B4B] hover:bg-[#b83b3b] text-white w-[200px] py-3 rounded-xl font-bold text-[15px] transition-colors shadow-sm outline-none"
-            >
-              Try Again
-            </button>
-          </div>
-        </div>
-      )}
 
       {showEmptyConsultationModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/30 backdrop-blur-[1px]">
