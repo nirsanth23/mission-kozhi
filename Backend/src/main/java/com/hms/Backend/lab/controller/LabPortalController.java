@@ -192,4 +192,12 @@ public class LabPortalController {
             @RequestParam(required = false) String testName) {
         return ResponseEntity.ok(labPortalService.getMyReports(patientCode, fromDate, toDate, testName));
     }
+
+    // Get previous test results for a patient + test code — powers the History panel in Result Entry
+    @GetMapping("/patient/{patientCode}/test-history")
+    public ResponseEntity<List<LabTestHistoryDto>> getTestHistory(
+            @PathVariable String patientCode,
+            @RequestParam String testCode) {
+        return ResponseEntity.ok(labPortalService.getTestHistory(patientCode, testCode));
+    }
 }

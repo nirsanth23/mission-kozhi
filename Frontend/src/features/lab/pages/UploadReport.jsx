@@ -8,7 +8,7 @@ import {
 import Swal from 'sweetalert2';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
-import { getMyActiveTests, submitLabResult, getResultTemplate } from '../services/labService';
+import { getMyActiveTests, submitLabResult, getResultTemplate, getTestHistory, downloadFile } from '../services/labService';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -114,7 +114,23 @@ function UploadReport() {
   const [openCommentRow, setOpenCommentRow] = useState(null);
   const [unitMode, setUnitMode] = useState('Conventional');
   const [dragOver, setDragOver] = useState(false);
+  const [testHistory, setTestHistory] = useState([]);
   const fileInputRef = useRef(null);
+
+  const handleViewPdf = (pdfUrl) => {
+    try {
+      const fullUrl = `/api/lab/reports/file/${pdfUrl.replace('/lab-reports/', '')}`;
+      window.open(fullUrl, '_blank');
+    } catch (error) {
+      console.error('Failed to open PDF:', error);
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'Failed to open PDF. Please try again.',
+        confirmButtonColor: '#061E8A'
+      });
+    }
+  };
 
   useEffect(() => {
     if (itemId) {
@@ -127,9 +143,14 @@ function UploadReport() {
           ]);
 
           const item = tests.find(i => String(i.itemId) === String(itemId));
-          if (item) {
+            if (item) {
             setTargetItem(item);
             setTemplate(templateData);
+
+            // Fetch previous history in parallel once we know patientId + testCode
+            getTestHistory(item.patientId, templateData.testCode)
+              .then(h => setTestHistory(h || []))
+              .catch(() => setTestHistory([]));
 
             if (templateData.resultType === 'MULTIPLE_NUMERIC' && templateData.parameters) {
               setPanelResults(templateData.parameters.map(p => ({
@@ -879,25 +900,82 @@ function UploadReport() {
                       <div>Date & Time</div>
                       <div>Order ID</div>
                       <div>Result Status</div>
-                      {template?.resultType === 'MULTIPLE_NUMERIC' && panelResults.slice(0, 3).map(p => (
-                        <div key={p.parameter} className="text-center truncate">{p.parameter.split(' ')[0]}</div>
+                      {template?.resultType === 'MULTIPLE_NUMERIC' && panelResults.slice(0, 4).map(p => (
+                        <div key={p.parameter} className="text-center truncate" title={`${p.parameter} (${p.unit})`}>{p.parameter.split(' ')[0]} ({p.unit})</div>
                       ))}
-                      {!(template?.resultType === 'MULTIPLE_NUMERIC') && (
-                        <><div>Value</div><div>Unit</div><div>Flag</div></>
+                      {template?.resultType === 'NUMERIC' && (
+                        <><div>Value</div><div>Unit</div><div>Flag</div><div /></>
+                      )}
+                      {(template?.resultType !== 'MULTIPLE_NUMERIC' && template?.resultType !== 'NUMERIC') && (
+                        <div className="col-span-4">Summary</div>
                       )}
                       <div className="text-center">Action</div>
                     </div>
 
-                    {/* Empty state — NA until backend is ready */}
-                    <div className="py-12 text-center">
-                      <div className="w-12 h-12 bg-gray-50 rounded-2xl flex items-center justify-center mx-auto mb-3">
-                        <History size={22} className="text-gray-300" />
+                    {/* Data Rows or Empty State */}
+                    {testHistory.length === 0 ? (
+                      <div className="py-12 text-center">
+                        <div className="w-12 h-12 bg-gray-50 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                          <History size={22} className="text-gray-300" />
+                        </div>
+                        <p className="text-sm font-semibold text-gray-400">No previous history available</p>
+                        <p className="text-xs text-gray-300 mt-1">Patient has no past results for this test.</p>
                       </div>
-                      <p className="text-sm font-semibold text-gray-400">No previous history available</p>
-                      <p className="text-xs text-gray-300 mt-1">History will appear here once the backend feature is implemented</p>
-                      <span className="inline-block mt-2 text-[10px] bg-amber-50 text-amber-500 px-2.5 py-1 rounded-full font-bold border border-amber-100">NA — Backend Pending</span>
-                    </div>
+                    ) : (
+                      <div className="divide-y divide-gray-50">
+                        {testHistory.map(row => (
+                          <div key={row.itemId} className="grid grid-cols-[160px_160px_120px_1fr_1fr_1fr_1fr_60px] items-center px-5 py-3 hover:bg-gray-50/50 transition-colors">
+                            <div className="text-xs font-semibold text-gray-800">{new Date(row.submittedAt).toLocaleString()}</div>
+                            <div className="text-xs font-bold text-[#061E8A]">{row.orderId}</div>
+                            <div><span className="px-2 py-1 bg-emerald-50 text-emerald-600 rounded-lg text-[10px] font-bold border border-emerald-100">{row.resultStatus}</span></div>
+
+                            {/* Dynamic columns based on resultType */}
+                            {template?.resultType === 'MULTIPLE_NUMERIC' ? (
+                              panelResults.slice(0, 4).map((p, idx) => {
+                                const matchedParam = row.parameters?.find(param => param.parameter === p.parameter);
+                                const isAbnormal = matchedParam?.flag === 'HIGH' || matchedParam?.flag === 'LOW';
+                                return (
+                                  <div key={idx} className="text-center text-xs font-semibold">
+                                    <span className={isAbnormal ? (matchedParam.flag === 'HIGH' ? 'text-red-600 font-bold' : 'text-[#061E8A] font-bold') : 'text-gray-700'}>
+                                      {matchedParam?.value || '-'}
+                                    </span>
+                                  </div>
+                                );
+                              })
+                            ) : template?.resultType === 'NUMERIC' ? (
+                              <>
+                                <div className="text-xs font-semibold text-gray-800">{row.valueNumber ?? '-'}</div>
+                                <div className="text-xs text-gray-500">{row.unit ?? '-'}</div>
+                                <div className="text-xs">
+                                  {row.flag && row.flag !== 'NORMAL' ? (
+                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${row.flag === 'HIGH' ? 'bg-red-50 text-red-600' : 'bg-[#061E8A]/10 text-[#061E8A]'}`}>
+                                      {row.flag}
+                                    </span>
+                                  ) : <span className="text-gray-400">-</span>}
+                                </div>
+                                <div />
+                              </>
+                            ) : (
+                              <>
+                                <div className="col-span-4 text-xs font-semibold text-gray-800 truncate pr-4">
+                                  {row.resultValue || '-'}
+                                </div>
+                              </>
+                            )}
+
+                            <div className="text-center">
+                              {row.pdfUrl ? (
+                                <button onClick={() => handleViewPdf(row.pdfUrl)} className="text-[#061E8A] flex items-center justify-center hover:scale-110 transition-transform mx-auto" title="View PDF">
+                                  <Eye size={18} />
+                                </button>
+                              ) : <span className="text-gray-300 text-xs">-</span>}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
+
 
                 </div>
 
@@ -910,27 +988,32 @@ function UploadReport() {
                       <User size={15} className="text-[#061E8A]" />
                       <h3 className="text-sm font-bold text-gray-800">Patient Summary</h3>
                     </div>
-                    <div className="bg-gray-50 rounded-xl p-4 mb-4">
-                      <p className="text-sm font-bold text-gray-900">{targetItem.patientName}</p>
-                      <p className="text-xs text-gray-400 mt-0.5">{targetItem.patientAge ?? 'N/A'} Years / {targetItem.patientGender ?? 'N/A'}</p>
+                    
+                    <div className="bg-[#EFF4FF] rounded-xl p-4">
+                      <p className="text-sm font-bold text-[#061E8A]">{targetItem.patientName}</p>
+                      <p className="text-xs text-gray-500 mt-0.5 mb-4">{targetItem.patientAge ?? 'N/A'} Years / {targetItem.patientGender ?? 'N/A'}</p>
+
+                      <div className="space-y-3 mb-4">
+                        {[
+                          ['UHID', targetItem.patientId || 'N/A'],
+                          ['Contact', targetItem.patientPhone || 'N/A'],
+                          ['Visit Type', 'OPD'],
+                          ['Physician', `Dr. ${targetItem.doctorName || 'N/A'}`],
+                        ].map(([label, val]) => (
+                          <div key={label} className="flex items-center justify-between">
+                            <span className="text-xs text-gray-500 font-medium">{label}</span>
+                            <span className="text-xs font-bold text-gray-800 text-right">{val}</span>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="h-px bg-[#061E8A]/10 my-3" />
+
+                      <button className="w-full flex items-center justify-between text-xs font-bold text-[#061E8A] hover:opacity-80 transition-opacity group">
+                        View Full Profile
+                        <ArrowRight size={15} className="group-hover:translate-x-0.5 transition-transform" />
+                      </button>
                     </div>
-                    <div className="space-y-3">
-                      {[
-                        ['UHID', targetItem.patientId || 'N/A'],
-                        ['Contact', targetItem.patientPhone || 'N/A'],
-                        ['Visit Type', 'OPD'],
-                        ['Physician', `Dr. ${targetItem.doctorName || 'N/A'}`],
-                      ].map(([label, val]) => (
-                        <div key={label} className="flex items-center justify-between">
-                          <span className="text-xs text-gray-400 font-medium">{label}</span>
-                          <span className="text-xs font-bold text-gray-700 text-right">{val}</span>
-                        </div>
-                      ))}
-                    </div>
-                    <button className="w-full mt-4 flex items-center justify-between text-xs font-bold text-[#061E8A] border border-[#061E8A]/20 rounded-xl px-4 py-2.5 hover:bg-blue-50 transition-colors group">
-                      View Full Profile
-                      <ArrowRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
-                    </button>
                   </div>
 
                   {/* Critical Value Alert */}
