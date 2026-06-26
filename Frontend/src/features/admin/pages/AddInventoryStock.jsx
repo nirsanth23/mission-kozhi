@@ -1,29 +1,90 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Save, X, Plus, Calendar, Boxes, DollarSign, RefreshCw, Info, Tag } from "lucide-react";
+import { ArrowLeft, Save, X, Plus, Calendar, Boxes, DollarSign, RefreshCw, Info, Tag, Truck } from "lucide-react";
 import Swal from "sweetalert2";
 import { getAllInventoryItems, createInventoryItem } from "../../../services/adminService";
+import { useMedicines } from "../../pharmacist/context/MedicineContext";
 
 export default function AddInventoryStock() {
   console.log("AddInventoryStock component mounting/rendering!");
   const navigate = useNavigate();
+  const { fetchActiveSuppliers } = useMedicines();
   const [errors, setErrors] = useState({});
   const [isSaving, setIsSaving] = useState(false);
   const [allItems, setAllItems] = useState([]);
+  const [activeSuppliers, setActiveSuppliers] = useState([]);
   const [loadingCodes, setLoadingCodes] = useState(true);
+  const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
 
   const [form, setForm] = useState({
     name: "",
-    category: "Pharmacy",
+    category: "Consumables",
     sku: "",
     batchId: "",
     stock: "",
     unit: "Units",
     cost: "",
-    status: "OPTIMAL",
+    status: "Active",
     storageLocation: "",
-    expirationDate: ""
+    expirationDate: "",
+    supplier: ""
   });
+
+  useEffect(() => {
+    const draft = sessionStorage.getItem("addInventoryStockFormDraft");
+    if (draft) {
+      try {
+        const parsed = JSON.parse(draft);
+        if (parsed) {
+          setForm(parsed);
+        }
+      } catch (e) {
+        console.error("Error restoring inventory stock form draft:", e);
+      }
+      sessionStorage.removeItem("addInventoryStockFormDraft");
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (fetchActiveSuppliers) {
+      fetchActiveSuppliers()
+        .then((data) => {
+          if (active) setActiveSuppliers(data);
+        })
+        .catch((err) => console.error("Failed to load active suppliers:", err));
+    }
+    return () => {
+      active = false;
+    };
+  }, [fetchActiveSuppliers]);
+
+  const uniqueCategories = useMemo(() => {
+    const cats = new Set(["Consumables", "Equipment", "Lab Supplies"]);
+    allItems.forEach(item => {
+      if (item.category && item.category.trim().toLowerCase() !== "medicines" && item.category.trim().toLowerCase() !== "pharmacy") {
+        cats.add(item.category.trim());
+      }
+    });
+    return Array.from(cats);
+  }, [allItems]);
+
+  const filteredCategories = useMemo(() => {
+    const query = (form.category || "").toLowerCase().trim();
+    if (!query) return uniqueCategories;
+    return uniqueCategories.filter(cat => cat.toLowerCase().includes(query));
+  }, [uniqueCategories, form.category]);
+
+  const handleCategoryChange = (val) => {
+    setErrors(prev => ({ ...prev, category: null }));
+    const generated = generateAutoCodesForList(allItems, val);
+    setForm(prev => ({
+      ...prev,
+      category: val,
+      sku: generated.sku,
+      batchId: generated.batchId
+    }));
+  };
 
   // Premium Hospital-Themed Alert Mixin
   const HospitalAlert = Swal.mixin({
@@ -50,27 +111,27 @@ export default function AddInventoryStock() {
   // Auto-generation helpers
   const generateAutoCodesForList = (items, category) => {
     if (!category) return { sku: "", batchId: "" };
-    
+
     const catPrefix = category.toUpperCase().slice(0, 3);
-    
+
     const categoryCount = items.filter(item => item.category === category).length;
     let maxBatchNum = 0;
-    
+
     items.forEach(item => {
       if (item.batchId) {
-        const match = item.batchId.match(/^BAT-(\d{3})$/);
+        const match = item.batchId.match(/\d+/);
         if (match) {
-          const num = parseInt(match[1], 10);
+          const num = parseInt(match[0], 10);
           if (num > maxBatchNum) {
             maxBatchNum = num;
           }
         }
       }
     });
-    
+
     const skuNumber = String(categoryCount + 1).padStart(3, "0");
-    const batchNumber = String(maxBatchNum + 1).padStart(3, "0");
-    
+    const batchNumber = String(maxBatchNum + 1);
+
     return {
       sku: `SKU-${catPrefix}-${skuNumber}`,
       batchId: `BAT-${batchNumber}`
@@ -82,9 +143,9 @@ export default function AddInventoryStock() {
       try {
         const items = await getAllInventoryItems();
         setAllItems(items);
-        
+
         // Auto-generate codes for initial category
-        const generated = generateAutoCodesForList(items, "Pharmacy");
+        const generated = generateAutoCodesForList(items, "Consumables");
         setForm(prev => ({
           ...prev,
           sku: generated.sku,
@@ -102,11 +163,11 @@ export default function AddInventoryStock() {
   const update = (key) => (e) => {
     setErrors(prev => ({ ...prev, [key]: null }));
     const val = e.target.value;
-    
+
     if (key === "category") {
       const generated = generateAutoCodesForList(allItems, val);
-      setForm(prev => ({ 
-        ...prev, 
+      setForm(prev => ({
+        ...prev,
         category: val,
         sku: generated.sku,
         batchId: generated.batchId
@@ -124,7 +185,7 @@ export default function AddInventoryStock() {
     if (!form.batchId.trim()) newErrors.batchId = "Batch ID is required.";
     if (form.stock === "" || Number(form.stock) < 0) newErrors.stock = "Stock must be a positive number.";
     if (form.cost === "" || Number(form.cost) < 0) newErrors.cost = "Unit cost must be a positive number.";
-    
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -136,16 +197,9 @@ export default function AddInventoryStock() {
     setIsSaving(true);
     try {
       const stockVal = Number(form.stock);
-      
-      let calculatedStatus = form.status;
-      if (stockVal === 0) {
-        calculatedStatus = "CRITICAL";
-      } else if (stockVal < 100) {
-        calculatedStatus = "LOW STOCK";
-      } else if (calculatedStatus === "CRITICAL" || calculatedStatus === "LOW STOCK") {
-        calculatedStatus = "OPTIMAL";
-      }
-      
+
+      const calculatedStatus = stockVal === 0 ? "CRITICAL" : (stockVal < 100 ? "LOW STOCK" : "Active");
+
       const newStockItem = {
         name: form.name.trim(),
         sku: form.sku.trim(),
@@ -156,7 +210,8 @@ export default function AddInventoryStock() {
         cost: Number(form.cost),
         status: calculatedStatus,
         storageLocation: form.storageLocation.trim() || "N/A",
-        expirationDate: form.expirationDate || null
+        expirationDate: form.expirationDate || null,
+        supplier: form.supplier || null
       };
 
       await createInventoryItem(newStockItem);
@@ -188,11 +243,11 @@ export default function AddInventoryStock() {
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in duration-300">
-      
+
       {/* Navigation Breadcrumb */}
       <div className="flex items-center justify-between">
         <div>
-          <button 
+          <button
             onClick={() => navigate("/admin/inventory-control")}
             className="flex items-center gap-2 text-xs font-bold text-gray-500 hover:text-[#0B2265] transition-colors cursor-pointer"
           >
@@ -205,10 +260,10 @@ export default function AddInventoryStock() {
       </div>
 
       <form onSubmit={onSubmit} className="grid grid-cols-12 gap-8">
-        
+
         {/* Left Column - Form Fields (8 Columns) */}
         <div className="col-span-12 lg:col-span-8 space-y-6">
-          
+
           {/* Section 1: Item Info */}
           <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-5">
             <div className="flex items-center gap-3 border-b border-slate-50 pb-3">
@@ -232,20 +287,37 @@ export default function AddInventoryStock() {
               <div>
                 <label className={labelCls}>Category *</label>
                 <div className="relative">
-                  <select
+                  <input
+                    type="text"
+                    placeholder="e.g. Pharmacy, Consumables"
+                    className={errors.category ? inputErrorCls : inputCls}
                     value={form.category}
-                    onChange={update("category")}
-                    className={errors.category ? `${inputErrorCls} appearance-none pr-10` : `${inputCls} appearance-none pr-10 h-[42px] cursor-pointer bg-white`}
-                  >
-                    <option value="">Select Category</option>
-                    <option value="Pharmacy">Pharmacy</option>
-                    <option value="Consumables">Consumables</option>
-                    <option value="Equipment">Equipment</option>
-                    <option value="Lab Supplies">Lab Supplies</option>
-                  </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-400">
-                    <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" /></svg>
-                  </div>
+                    onChange={(e) => {
+                      handleCategoryChange(e.target.value);
+                      setShowCategoryDropdown(true);
+                    }}
+                    onFocus={() => setShowCategoryDropdown(true)}
+                    onBlur={() => {
+                      setTimeout(() => setShowCategoryDropdown(false), 200);
+                    }}
+                  />
+                  {showCategoryDropdown && filteredCategories.length > 0 && (
+                    <div className="absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg z-50 py-1.5 animate-in fade-in slide-in-from-top-1 duration-200">
+                      {filteredCategories.map((cat, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => {
+                            handleCategoryChange(cat);
+                            setShowCategoryDropdown(false);
+                          }}
+                          className="w-full text-left px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                        >
+                          {cat}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 {errors.category && <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.category}</p>}
               </div>
@@ -344,16 +416,6 @@ export default function AddInventoryStock() {
               </div>
 
               <div>
-                <label className={labelCls}>Batch / Lot ID *</label>
-                <input
-                  type="text"
-                  value={loadingCodes ? "Generating..." : form.batchId}
-                  readOnly
-                  className={`${inputCls} bg-slate-100 text-slate-500 font-semibold cursor-not-allowed`}
-                />
-              </div>
-
-              <div>
                 <label className={labelCls}>Expiration Date</label>
                 <input
                   type="date"
@@ -368,27 +430,46 @@ export default function AddInventoryStock() {
 
         {/* Right Column - Status, Notifications & Actions (4 Columns) */}
         <div className="col-span-12 lg:col-span-4 space-y-6">
-          
-          {/* Status Settings Card */}
+
+          {/* Supplier Information Card */}
           <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-4">
-            <h3 className="text-[11px] font-black text-[#0B2265] uppercase tracking-widest border-b border-slate-50 pb-2">Status Settings</h3>
+            <div className="flex items-center gap-2 mb-2 pb-2.5 border-b border-slate-50">
+              <Truck size={16} className="text-[#0B2265]" />
+              <h3 className="font-extrabold text-sm text-[#0B2265]">Supplier Information</h3>
+            </div>
             
-            <div>
-              <label className={labelCls}>Administrative Status</label>
-              <div className="relative">
-                <select
-                  value={form.status}
-                  onChange={update("status")}
-                  className={`${inputCls} appearance-none pr-10 h-[42px] cursor-pointer bg-white`}
-                >
-                  <option value="OPTIMAL">OPTIMAL</option>
-                  <option value="LOW STOCK">LOW STOCK</option>
-                  <option value="CRITICAL">CRITICAL</option>
-                </select>
-                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-400">
-                  <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" /></svg>
+            <div className="space-y-4">
+              <div>
+                <label className={labelCls}>Preferred Vendor</label>
+                <div className="relative">
+                  <select 
+                    className={`${inputCls} pr-10 h-[42px] appearance-none cursor-pointer bg-white`} 
+                    value={form.supplier || ""} 
+                    onChange={update("supplier")}
+                  >
+                    <option value="">Select Supplier</option>
+                    {activeSuppliers.map(s => (
+                      <option key={s.id} value={s.name}>
+                        {s.name} ({s.category})
+                      </option>
+                    ))}
+                  </select>
+                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-400">
+                    <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" /></svg>
+                  </div>
                 </div>
               </div>
+
+              <button 
+                type="button" 
+                onClick={() => {
+                  sessionStorage.setItem("addInventoryStockFormDraft", JSON.stringify(form));
+                  navigate("/admin/inventory-control/suppliers");
+                }}
+                className="w-full py-2.5 border border-dashed border-slate-300 hover:border-[#0B2265] rounded-xl text-[#0B2265] text-xs font-black hover:bg-slate-50 transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Plus size={14} /> ADD NEW SUPPLIER
+              </button>
             </div>
           </div>
 

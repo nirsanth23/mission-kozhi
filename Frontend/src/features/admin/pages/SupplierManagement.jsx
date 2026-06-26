@@ -22,7 +22,10 @@ import {
   CheckCircle,
   HelpCircle,
   User,
-  FileText
+  FileText,
+  Tag,
+  X,
+  Eye
 } from "lucide-react";
 
 const DEFAULT_MOCK_SUPPLIERS = [
@@ -82,6 +85,8 @@ export default function SupplierManagement() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState(null);
   const [seeding, setSeeding] = useState(false);
+  const [viewingSupplier, setViewingSupplier] = useState(null);
+  const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
 
   // Form state
   const [form, setForm] = useState({
@@ -135,6 +140,21 @@ export default function SupplierManagement() {
       }
     });
     return ["All Categories", ...Array.from(cats)];
+  }, [suppliers]);
+
+  const uniqueCategories = useMemo(() => {
+    const cats = new Set();
+    const listToProcess = suppliers.length > 0 ? suppliers : DEFAULT_MOCK_SUPPLIERS;
+    listToProcess.forEach((s) => {
+      if (s.category) {
+        s.category
+          .split(",")
+          .map((c) => c.trim())
+          .filter((c) => c.length > 0)
+          .forEach((c) => cats.add(c));
+      }
+    });
+    return Array.from(cats);
   }, [suppliers]);
 
   // Handle open modal for adding supplier
@@ -359,6 +379,224 @@ export default function SupplierManagement() {
     window.URL.revokeObjectURL(url);
   };
 
+  if (isModalOpen) {
+    const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 h-[42px]";
+    const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
+
+    return (
+      <div className="space-y-6 animate-in fade-in duration-300">
+        {/* Breadcrumb & Header Title Section */}
+        <div>
+          <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-1 select-none">
+            <span>Inventory</span>
+            <span className="text-[9px] text-slate-300">&#9658;</span>
+            <span className="cursor-pointer hover:underline text-slate-400 font-medium" onClick={() => setIsModalOpen(false)}>Supplier Directory</span>
+            <span className="text-[9px] text-slate-300">&#9658;</span>
+            <span className="text-[#0B2265] font-black">{editingSupplier ? "Edit Supplier" : "Register Supplier"}</span>
+          </div>
+          <h1 className="text-[26px] font-extrabold text-[#0B2265] leading-tight mt-1">
+            {editingSupplier ? "Edit Supplier Details" : "Register New Supplier"}
+          </h1>
+        </div>
+
+        <form onSubmit={handleSubmit} className="grid grid-cols-12 gap-8 mt-6">
+          {/* MAIN FORM AREA (Left 8 Columns) */}
+          <div className="col-span-12 lg:col-span-8 space-y-6">
+
+            {/* Section 1: Basic Supplier Info */}
+            <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><Truck size={20} /></div>
+                <h2 className="text-lg font-extrabold text-[#0B2265]">Supplier Registration</h2>
+              </div>
+
+              <div className="space-y-6">
+                {/* 1st: Company / Supplier Name */}
+                <div>
+                  <label className={labelCls}>Company / Supplier Name <span className="text-red-500">*</span></label>
+                  <div className="relative">
+                    <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      placeholder="e.g. Apex Pharmaceuticals Ltd"
+                      className={`${inputCls} pl-10`}
+                      value={form.name}
+                      onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+                      required
+                    />
+                  </div>
+                </div>
+
+                {/* 2nd: Full Office/Warehouse Address */}
+                <div>
+                  <label className={labelCls}>Full Office/Warehouse Address</label>
+                  <div className="relative">
+                    <MapPin size={16} className="absolute left-3 top-4 text-slate-400" />
+                    <textarea
+                      rows={3}
+                      placeholder="e.g. 104, Galle Road, Colombo 03, Sri Lanka"
+                      className={`${inputCls} pl-10 pt-3 resize-none h-auto`}
+                      value={form.address}
+                      onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
+                    />
+                  </div>
+                </div>
+
+                {/* 3rd: Categories Supplied */}
+                <div>
+                  <label className={labelCls}>Categories Supplied <span className="text-red-500">*</span></label>
+                  <div className="relative">
+                    <Tag size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      placeholder="e.g. Pharmaceuticals, Vaccines"
+                      className={`${inputCls} pl-10`}
+                      value={form.category}
+                      onChange={(e) => {
+                        setForm((p) => ({ ...p, category: e.target.value }));
+                        setShowCategoryDropdown(true);
+                      }}
+                      onFocus={() => setShowCategoryDropdown(true)}
+                      onBlur={() => {
+                        setTimeout(() => setShowCategoryDropdown(false), 200);
+                      }}
+                      required
+                    />
+                    {showCategoryDropdown && uniqueCategories.length > 0 && (
+                      <div className="absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg z-50 py-1.5 animate-in fade-in slide-in-from-top-1 duration-200">
+                        {uniqueCategories.map((cat, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => {
+                              const currentVal = form.category;
+                              const lastCommaIndex = currentVal.lastIndexOf(",");
+                              if (lastCommaIndex !== -1) {
+                                const prefix = currentVal.substring(0, lastCommaIndex + 1);
+                                setForm((p) => ({ ...p, category: prefix + " " + cat }));
+                              } else {
+                                setForm((p) => ({ ...p, category: cat }));
+                              }
+                            }}
+                            className="w-full text-left px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                          >
+                            {cat}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <span className="text-[10px] text-gray-400 mt-1 block select-none font-semibold">
+                    Separate multiple categories with commas
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Section 2: Contact Info */}
+            <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="p-2 bg-orange-50 text-orange-600 rounded-lg"><Mail size={20} /></div>
+                <h2 className="text-lg font-extrabold text-[#0B2265]">Contact Person Details</h2>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label className={labelCls}>Contact Person</label>
+                  <div className="relative">
+                    <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      placeholder="e.g. John Silva"
+                      className={`${inputCls} pl-10`}
+                      value={form.contactPerson}
+                      onChange={(e) => setForm((p) => ({ ...p, contactPerson: e.target.value }))}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className={labelCls}>Email Address <span className="text-red-500">*</span></label>
+                  <div className="relative">
+                    <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="email"
+                      placeholder="e.g. supply@apexpharma.lk"
+                      className={`${inputCls} pl-10`}
+                      value={form.email}
+                      onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
+                      required
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className={labelCls}>Phone Number</label>
+                  <div className="relative">
+                    <Phone size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="tel"
+                      placeholder="e.g. 0750937666"
+                      className={`${inputCls} pl-10`}
+                      value={form.phone}
+                      onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
+                    />
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          {/* SIDEBAR (Right 4 Columns) */}
+          <div className="col-span-12 lg:col-span-4 space-y-6">
+
+            {/* Status & Options */}
+            <div className="bg-slate-100/50 p-6 rounded-2xl border border-slate-200">
+              <h3 className="font-bold text-slate-800 mb-4 uppercase text-[10px] tracking-wider text-slate-400">Supplier Status</h3>
+              <div className="space-y-4">
+
+
+                <div>
+                  <label className={labelCls}>Internal Procurement Notes</label>
+                  <textarea
+                    rows={4}
+                    placeholder="Add any specific delivery policies, credit period or notes..."
+                    className={`${inputCls} resize-none h-auto`}
+                    value={form.notes}
+                    onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Safety Alert */}
+            <div className="bg-blue-50 p-4 rounded-xl border border-blue-100 flex gap-3">
+              <HelpCircle size={20} className="text-[#0B2265] shrink-0 mt-1" />
+              <p className="text-[11px] leading-relaxed text-blue-900 font-semibold">
+                <span className="font-bold">Procurement Protocol:</span> Registering a supplier registers them as an eligible vendor for purchase orders and new batch shipments across all inventory portals.
+              </p>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="space-y-3">
+              <button
+                type="submit"
+                className="w-full bg-[#0B2265] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#081a4d] transition-all shadow-lg shadow-blue-900/10 cursor-pointer"
+              >
+                <CheckCircle size={18} /> {editingSupplier ? "Update Supplier" : "Save Supplier Details"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="w-full bg-white text-slate-500 py-3 rounded-xl font-bold flex items-center justify-center gap-2 border border-slate-200 hover:bg-slate-50 transition-all cursor-pointer"
+              >
+                <X size={18} /> Discard
+              </button>
+            </div>
+
+          </div>
+        </form>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Breadcrumb & Header Title Section */}
@@ -466,7 +704,7 @@ export default function SupplierManagement() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-[#0B2265] text-white text-[11px] font-bold uppercase tracking-wider select-none">
-                <th className="py-3 px-6">Supplier Name</th>
+                <th className="py-3 px-6">Supplier </th>
                 <th className="py-3 px-6">Contact Details</th>
                 <th className="py-3 px-6">Categories Supplied</th>
                 <th className="py-3 px-6">Status</th>
@@ -541,13 +779,12 @@ export default function SupplierManagement() {
                     {/* Status badge pill */}
                     <td className="py-4 px-6">
                       <span
-                        className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide ${
-                          supplier.status === "ACTIVE"
-                            ? "bg-[#0D7A5F] text-white"
-                            : supplier.status === "PENDING"
+                        className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide ${supplier.status === "ACTIVE"
+                          ? "bg-[#0D7A5F] text-white"
+                          : supplier.status === "PENDING"
                             ? "bg-orange-50 text-orange-500 border border-orange-100"
                             : "bg-[#FFEBEE] text-[#D84B4B] border border-red-100"
-                        }`}
+                          }`}
                       >
                         {supplier.status}
                       </span>
@@ -556,6 +793,13 @@ export default function SupplierManagement() {
                     {/* Action buttons */}
                     <td className="py-4 px-6">
                       <div className="flex items-center justify-center gap-3">
+                        <button
+                          onClick={() => setViewingSupplier(supplier)}
+                          className="p-1.5 text-gray-400 hover:text-slate-800 hover:bg-slate-50 rounded-lg transition-all cursor-pointer"
+                          title="View Details"
+                        >
+                          <Eye size={13} />
+                        </button>
                         <button
                           onClick={() => handleOpenEditModal(supplier)}
                           className="p-1.5 text-gray-400 hover:text-slate-800 hover:bg-slate-50 rounded-lg transition-all cursor-pointer"
@@ -589,9 +833,8 @@ export default function SupplierManagement() {
             <button
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={currentPage === 1}
-              className={`p-1.5 rounded-lg border border-gray-200 transition-all ${
-                currentPage === 1 ? "text-gray-250 cursor-not-allowed" : "text-gray-500 hover:bg-slate-50 cursor-pointer"
-              }`}
+              className={`p-1.5 rounded-lg border border-gray-200 transition-all ${currentPage === 1 ? "text-gray-250 cursor-not-allowed" : "text-gray-500 hover:bg-slate-50 cursor-pointer"
+                }`}
             >
               <ChevronLeft size={13} />
             </button>
@@ -599,11 +842,10 @@ export default function SupplierManagement() {
               <button
                 key={idx}
                 onClick={() => setCurrentPage(idx + 1)}
-                className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  currentPage === idx + 1
-                    ? "bg-[#0B2265] text-white shadow-sm shadow-[#0B2265]/20"
-                    : "border border-gray-200 text-gray-600 hover:bg-slate-50"
-                }`}
+                className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-bold transition-all cursor-pointer ${currentPage === idx + 1
+                  ? "bg-[#0B2265] text-white shadow-sm shadow-[#0B2265]/20"
+                  : "border border-gray-200 text-gray-600 hover:bg-slate-50"
+                  }`}
               >
                 {idx + 1}
               </button>
@@ -611,9 +853,8 @@ export default function SupplierManagement() {
             <button
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={currentPage === totalPages}
-              className={`p-1.5 rounded-lg border border-gray-200 transition-all ${
-                currentPage === totalPages ? "text-gray-250 cursor-not-allowed" : "text-gray-500 hover:bg-slate-50 cursor-pointer"
-              }`}
+              className={`p-1.5 rounded-lg border border-gray-200 transition-all ${currentPage === totalPages ? "text-gray-250 cursor-not-allowed" : "text-gray-500 hover:bg-slate-50 cursor-pointer"
+                }`}
             >
               <ChevronRight size={13} />
             </button>
@@ -701,188 +942,110 @@ export default function SupplierManagement() {
         </div>
       </div>
 
-      {/* Add / Edit Supplier Dialog Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-[#0B2265]/40 backdrop-blur-sm flex items-center justify-center z-50 p-4 transition-all duration-300 animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-lg w-full overflow-hidden animate-in fade-in zoom-in duration-200 font-sans">
+      {/* View Details Modal */}
+      {viewingSupplier && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B2265]/40 backdrop-blur-sm p-4 animate-in fade-in" onClick={() => setViewingSupplier(null)}>
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-lg w-full overflow-hidden animate-in fade-in zoom-in duration-200 font-sans" onClick={(e) => e.stopPropagation()}>
             {/* Modal Header */}
             <div className="bg-[#0B2265] px-6 py-4 flex justify-between items-center text-white">
               <div className="flex items-center gap-2">
                 <Truck size={18} />
                 <h3 className="font-extrabold text-sm tracking-wide uppercase">
-                  {editingSupplier ? "Edit Supplier Details" : "Register New Supplier"}
+                  Supplier Details
                 </h3>
               </div>
               <button
                 type="button"
-                onClick={() => setIsModalOpen(false)}
+                onClick={() => setViewingSupplier(null)}
                 className="text-white/80 hover:text-white transition-colors text-lg font-bold cursor-pointer"
               >
                 &times;
               </button>
             </div>
 
-            {/* Modal Form */}
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              {/* Row 1: Supplier Name & Contact Person */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
-                    Supplier Name *
-                  </label>
-                  <div className="relative">
-                    <User className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={13} />
-                    <input
-                      type="text"
-                      placeholder="e.g. PharmaLink Int'l"
-                      value={form.name}
-                      onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 h-[40px]"
-                      required
-                    />
-                  </div>
+            {/* Modal Content */}
+            <div className="p-6 space-y-4 text-xs">
+              <div className="flex items-center gap-4 mb-2">
+                <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shadow-sm shrink-0 bg-blue-100 text-[#0B2265]`}>
+                  {viewingSupplier.name ? viewingSupplier.name.split(" ").map(n => n[0]).slice(0, 2).join("").toUpperCase() : "?"}
                 </div>
-
                 <div>
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
-                    Contact Person
-                  </label>
-                  <div className="relative">
-                    <User className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={13} />
-                    <input
-                      type="text"
-                      placeholder="e.g. John Doe"
-                      value={form.contactPerson}
-                      onChange={(e) => setForm((p) => ({ ...p, contactPerson: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 h-[40px]"
-                    />
-                  </div>
+                  <h4 className="text-sm font-extrabold text-[#0B2265] leading-tight">{viewingSupplier.name}</h4>
+                  <p className="text-[10px] text-gray-400 mt-1 font-semibold">
+                    {viewingSupplier.id ? `ID: SUP-${viewingSupplier.id.toString().padStart(4, "0")}` : "ID: MOCK"}
+                  </p>
                 </div>
               </div>
 
-              {/* Row 2: Email & Phone */}
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
-                    Email Address *
-                  </label>
-                  <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={13} />
-                    <input
-                      type="email"
-                      placeholder="e.g. info@supplier.com"
-                      value={form.email}
-                      onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 h-[40px]"
-                      required
-                    />
-                  </div>
+                <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 font-semibold">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Contact Person</span>
+                  <span className="text-slate-700">{viewingSupplier.contactPerson || "—"}</span>
                 </div>
-
-                <div>
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
-                    Phone Number
-                  </label>
-                  <div className="relative">
-                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={13} />
-                    <input
-                      type="text"
-                      placeholder="e.g. +1 (555) 012-3456"
-                      value={form.phone}
-                      onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 h-[40px]"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Row 3: Categories & Status */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
-                    Categories Supplied *
-                  </label>
-                  <div className="relative">
-                    <FileText className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={13} />
-                    <input
-                      type="text"
-                      placeholder="e.g. Pharmaceuticals, Vaccines"
-                      value={form.category}
-                      onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 h-[40px]"
-                      required
-                    />
-                  </div>
-                  <span className="text-[9px] text-gray-400 mt-1 block select-none">
-                    Separate multiple categories with commas
+                <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 font-semibold">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Status</span>
+                  <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide inline-block ${viewingSupplier.status === "ACTIVE"
+                      ? "bg-[#0D7A5F] text-white"
+                      : viewingSupplier.status === "PENDING"
+                        ? "bg-orange-50 text-orange-500 border border-orange-100"
+                        : "bg-[#FFEBEE] text-[#D84B4B] border border-red-100"
+                    }`}>
+                    {viewingSupplier.status || "ACTIVE"}
                   </span>
                 </div>
+              </div>
 
-                <div>
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
-                    Status
-                  </label>
-                  <select
-                    value={form.status}
-                    onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 h-[40px] cursor-pointer"
-                  >
-                    <option value="ACTIVE">ACTIVE</option>
-                    <option value="PENDING">PENDING</option>
-                    <option value="INACTIVE">INACTIVE</option>
-                  </select>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 font-semibold">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Email Address</span>
+                  <span className="text-slate-700">{viewingSupplier.email || "—"}</span>
+                </div>
+                <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 font-semibold">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Phone Number</span>
+                  <span className="text-slate-700">{viewingSupplier.phone || "—"}</span>
                 </div>
               </div>
 
-              {/* Row 4: Address */}
-              <div>
-                <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
-                  Office Address
-                </label>
-                <div className="relative">
-                  <MapPin className="absolute left-3 top-3 text-gray-400" size={13} />
-                  <textarea
-                    placeholder="e.g. 123 Pharma Way, Suite 100, New York, NY 10001"
-                    value={form.address}
-                    onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 min-h-[60px]"
-                  />
+              <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 font-semibold">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Categories Supplied</span>
+                <div className="flex flex-wrap gap-1.5 mt-1 font-semibold">
+                  {(viewingSupplier.category || "")
+                    .split(",")
+                    .map((cat) => cat.trim())
+                    .filter((cat) => cat.length > 0)
+                    .map((cat, i) => (
+                      <span key={i} className="text-[9px] font-extrabold px-2 py-0.5 rounded bg-white text-[#0B2265] border border-slate-200">
+                        {cat}
+                      </span>
+                    ))}
+                  {!viewingSupplier.category && <span className="text-slate-700">—</span>}
                 </div>
               </div>
 
-              {/* Row 5: Notes */}
-              <div>
-                <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
-                  Internal Notes
-                </label>
-                <textarea
-                  placeholder="Additional details, certificates, delivery schedule details..."
-                  value={form.notes}
-                  onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))}
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 min-h-[60px]"
-                />
+              <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 font-semibold">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Office Address</span>
+                <span className="text-slate-700 leading-relaxed">{viewingSupplier.address || "—"}</span>
               </div>
 
-              {/* Form Action Buttons */}
-              <div className="flex gap-3 pt-4 border-t border-slate-100 justify-end">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2.5 bg-slate-50 text-slate-500 text-xs font-bold rounded-xl border border-slate-200 hover:bg-slate-100 transition-all cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 bg-[#0B2265] hover:bg-[#081a4d] text-white text-xs font-bold rounded-xl shadow-lg shadow-[#0B2265]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
-                >
-                  {editingSupplier ? "Update Supplier" : "Register Supplier"}
-                </button>
+              <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 font-semibold">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Internal Notes</span>
+                <p className="text-slate-700 leading-relaxed whitespace-pre-wrap">{viewingSupplier.notes || "No internal notes recorded."}</p>
               </div>
-            </form>
+            </div>
+
+            <div className="flex gap-3 p-6 border-t border-slate-100 justify-end">
+              <button
+                type="button"
+                onClick={() => setViewingSupplier(null)}
+                className="px-5 py-2.5 bg-[#0B2265] hover:bg-[#081a4d] text-white text-xs font-bold rounded-xl shadow-lg shadow-[#0B2265]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+              >
+                Close Details
+              </button>
+            </div>
           </div>
         </div>
       )}
+
     </div>
   );
 }
@@ -901,15 +1064,14 @@ function SupplierStatCard({
   const borderLeftClass = isBlueBorder
     ? "border-l-[#0B2265]"
     : isOrangeBorder
-    ? "border-l-orange-500"
-    : "border-l-transparent";
+      ? "border-l-orange-500"
+      : "border-l-transparent";
 
   return (
     <div
       onClick={onClick}
-      className={`bg-white p-6 rounded-2xl shadow-sm border border-slate-100 border-l-4 text-left transition-all hover:shadow-md flex flex-col justify-between min-h-[135px] ${borderLeftClass} ${
-        onClick ? "cursor-pointer" : ""
-      }`}
+      className={`bg-white p-6 rounded-2xl shadow-sm border border-slate-100 border-l-4 text-left transition-all hover:shadow-md flex flex-col justify-between min-h-[135px] ${borderLeftClass} ${onClick ? "cursor-pointer" : ""
+        }`}
     >
       <p className="text-[9px] font-black text-slate-400 uppercase tracking-wider mb-1 select-none">
         {label}
