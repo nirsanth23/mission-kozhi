@@ -30,7 +30,7 @@ function StatCard({ label, value, subtext, icon }) {
         {icon}
       </div>
       <div className="flex items-baseline gap-1.5">
-        <span className="text-3xl font-black text-[#0F2E6B]">{value}</span>
+        <span className="text-3xl font-black text-[#061E8A]">{value}</span>
       </div>
       <p className="text-[10px] mt-2 font-bold text-blue-600 uppercase tracking-wider">{subtext}</p>
     </div>
@@ -465,7 +465,7 @@ export default function ReportDetails() {
         {/* TOP ACTIONS CONTROL HEADER ROW */}
         <div className="flex justify-between items-start mb-8">
           <div>
-            <h1 className="text-3xl font-extrabold text-[#0F2E6B] tracking-tight">Report Details</h1>
+            <h1 className="text-3xl font-extrabold text-[#061E8A] tracking-tight">Report Details</h1>
             <p className="text-slate-500 font-medium text-xs mt-1">
               Last Updated on {lastUpdated}
             </p>
@@ -475,7 +475,7 @@ export default function ReportDetails() {
             <button
               onClick={handleDownloadReport}
               disabled={filteredHistory.length === 0}
-              className="flex items-center gap-2 bg-[#0F2E6B] px-4 py-2 rounded-lg font-bold text-white text-xs hover:bg-[#0A1F4D] shadow-md shadow-blue-900/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex items-center gap-2 bg-[#061E8A] px-4 py-2 rounded-lg font-bold text-white text-xs hover:bg-[#04155f] shadow-md shadow-blue-900/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Download size={16} />
               Download Report
@@ -509,7 +509,7 @@ export default function ReportDetails() {
                 <select
                   value={dateRange}
                   onChange={(e) => setDateRange(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#061E8A] focus:bg-white transition-all"
                 >
                   <option value="15days">Last 15 Days</option>
                   <option value="12weeks">Last 12 Weeks</option>
@@ -527,7 +527,7 @@ export default function ReportDetails() {
                 <select
                   value={selectedMedicine}
                   onChange={(e) => setSelectedMedicine(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#061E8A] focus:bg-white transition-all"
                 >
                   <option value="">- All Medicines -</option>
                   {medicineOptions.map((medicineName) => (
@@ -546,7 +546,7 @@ export default function ReportDetails() {
                 <select
                   value={selectedPatientId}
                   onChange={(e) => setSelectedPatientId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#061E8A] focus:bg-white transition-all"
                 >
                   <option value="">- All Patients -</option>
                   {patientIdOptions.map((patientId) => (
@@ -565,7 +565,7 @@ export default function ReportDetails() {
                 <select
                   value={selectedDoctorId}
                   onChange={(e) => setSelectedDoctorId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#061E8A] focus:bg-white transition-all"
                 >
                   <option value="">- All Doctors -</option>
                   {doctorIdOptions.map((doctorId) => (
@@ -586,10 +586,10 @@ export default function ReportDetails() {
           {/* Sales Grouped Bar Graph */}
           <div className="lg:col-span-6 bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col justify-between">
             <div className="flex justify-between items-center mb-6">
-              <h3 className="font-extrabold text-[#0F2E6B] text-sm">
+              <h3 className="font-extrabold text-[#061E8A] text-sm">
                 {dateRange === "15days" ? "15-Day Transaction Summary" : dateRange === "12weeks" ? "12-Week Transaction Summary" : "12-Month Transaction Summary"}
               </h3>
-              <span className="text-[10px] font-black bg-blue-50 text-[#0F2E6B] px-2 py-0.5 rounded border border-blue-100">AMOUNT (RS)</span>
+              <span className="text-[10px] font-black bg-blue-50 text-[#061E8A] px-2 py-0.5 rounded border border-blue-100">AMOUNT (RS)</span>
             </div>
             {/* Custom legend */}
             <div className="flex items-center gap-5 mb-4">
@@ -598,7 +598,7 @@ export default function ReportDetails() {
                 Spent Amount
               </span>
               <span className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500">
-                <span className="inline-block w-3 h-3 rounded-sm" style={{ background: "#0F2E6B" }} />
+                <span className="inline-block w-3 h-3 rounded-sm" style={{ background: "#061E8A" }} />
                 Selling Amount
               </span>
             </div>
@@ -634,10 +634,10 @@ export default function ReportDetails() {
                       fontWeight: "600",
                       boxShadow: "0 10px 15px -3px rgb(0 0 0 / 0.1)"
                     }}
-                    labelStyle={{ color: "#0F2E6B", fontWeight: "800", marginBottom: "4px" }}
+                    labelStyle={{ color: "#061E8A", fontWeight: "800", marginBottom: "4px" }}
                   />
                   <Bar dataKey="Spent Amount" fill="#F97316" radius={[4, 4, 0, 0]} maxBarSize={18} minPointSize={3} />
-                  <Bar dataKey="Selling Amount" fill="#0F2E6B" radius={[4, 4, 0, 0]} maxBarSize={18} minPointSize={3} />
+                  <Bar dataKey="Selling Amount" fill="#061E8A" radius={[4, 4, 0, 0]} maxBarSize={18} minPointSize={3} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -647,7 +647,7 @@ export default function ReportDetails() {
           <div className="lg:col-span-6 bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden flex flex-col justify-between">
             <div>
               <div className="px-6 py-5 flex justify-between items-center border-b border-slate-100 bg-slate-50/20">
-                <h2 className="text-sm font-extrabold text-[#0F2E6B]">
+                <h2 className="text-sm font-extrabold text-[#061E8A]">
                   Dispensed Transactions
                 </h2>
                 <span className="bg-slate-50 text-slate-500 text-[10px] font-black px-2 py-0.5 rounded border border-slate-100">
@@ -674,7 +674,7 @@ export default function ReportDetails() {
                     ) : (
                       transactions.map((t) => (
                         <tr key={t.key} className="hover:bg-slate-50/50 transition-colors">
-                          <td className="px-6 py-4 text-[#0F2E6B] font-extrabold">
+                          <td className="px-6 py-4 text-[#061E8A] font-extrabold">
                             {t.id}
                           </td>
                           <td className="px-4 py-4 font-semibold text-slate-500">
@@ -700,7 +700,7 @@ export default function ReportDetails() {
             <div className="p-3 bg-slate-50/50 border-t border-slate-50 flex justify-end">
               <Link
                 to="/pharmacist/transactions"
-                className="text-xs font-extrabold text-[#0F2E6B] hover:underline"
+                className="text-xs font-extrabold text-[#061E8A] hover:underline"
               >
                 View All Transactions ↗
               </Link>

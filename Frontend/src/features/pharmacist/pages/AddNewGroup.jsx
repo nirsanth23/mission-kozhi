@@ -38,7 +38,7 @@ export default function AddNewGroup() {
     }
   };
 
-  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all";
+  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all";
   const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
 
   return (
@@ -49,9 +49,9 @@ export default function AddNewGroup() {
         <div className="mb-8 flex items-center justify-between">
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-slate-400">
-              <Link to="/inventory" className="hover:text-[#0F2E6B] transition-colors">Inventory</Link>
+              <Link to="/inventory" className="hover:text-[#061E8A] transition-colors">Inventory</Link>
               <span>/</span>
-              <Link to="/medicine-groups" className="hover:text-[#0F2E6B] transition-colors">Medicine Groups</Link>
+              <Link to="/medicine-groups" className="hover:text-[#061E8A] transition-colors">Medicine Groups</Link>
               <span>/</span>
               <span className="text-slate-600">Add New Group</span>
             </div>
@@ -84,7 +84,7 @@ export default function AddNewGroup() {
                 <div className="p-2 bg-blue-50 text-blue-600 rounded-lg">
                   <FolderPlus size={20} />
                 </div>
-                <h2 className="text-lg font-extrabold text-[#0F2E6B]">Group Specifications</h2>
+                <h2 className="text-lg font-extrabold text-[#061E8A]">Group Specifications</h2>
               </div>
 
               <div className="space-y-6">
@@ -134,7 +134,7 @@ export default function AddNewGroup() {
               <button
                 type="submit"
                 disabled={isSaving}
-                className="w-full bg-[#0F2E6B] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#1a3a7a] transition-all shadow-lg shadow-blue-900/10 disabled:opacity-60"
+                className="w-full bg-[#061E8A] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#04155f] transition-all shadow-lg shadow-blue-900/10 disabled:opacity-60"
               >
                 <Save size={18} /> {isSaving ? "Saving..." : "Save Details"}
               </button>

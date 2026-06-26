@@ -47,7 +47,7 @@ export default function Sidebar() {
 
 
     return (
-        <aside className="fixed left-0 top-20 h-[calc(100vh-80px)] w-[240px] bg-[#0F2E6B] text-white shadow-xl flex flex-col justify-between z-40 font-['Poppins',sans-serif]">
+        <aside className="fixed left-0 top-20 h-[calc(100vh-80px)] w-[240px] bg-[#061E8A] text-white shadow-xl flex flex-col justify-between z-40 font-['Poppins',sans-serif]">
             <div className="flex flex-col">
                 {/* Brand Spacer Area aligned cleanly beneath full-width Topbar wrapper */}
                 <div className="px-10 mb-4 pt-6 text-left">
@@ -153,7 +153,7 @@ function SidebarItem({ label, icon: Icon, to, forceActive = false, rightAdornmen
                 [
                     "flex items-center gap-3 py-2.5 px-6 transition-all duration-300 select-none text-left w-full cursor-pointer font-bold",
                     (isActive || forceActive)
-                        ? "bg-white text-[#0F2E6B] rounded-l-[12px] font-extrabold shadow-lg"
+                        ? "bg-white text-[#061E8A] rounded-l-[12px] font-extrabold shadow-lg"
                         : "text-white/80 hover:text-white hover:bg-white/10 rounded-l-[12px]"
                 ].join(" ")
             }

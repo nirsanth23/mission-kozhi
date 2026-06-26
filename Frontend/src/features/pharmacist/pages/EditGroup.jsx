@@ -38,7 +38,7 @@ export default function EditGroup() {
         }
     };
 
-    const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all font-semibold text-slate-800";
+    const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-800";
     const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
 
     return (
@@ -47,7 +47,7 @@ export default function EditGroup() {
             {/* AMENDMENT HEADER ACTIONS SECTION */}
             <div className="max-w-3xl mx-auto flex justify-between items-start mb-6">
                 <div>
-                    <h1 className="text-2xl font-extrabold text-[#0F2E6B] tracking-tight">Amend Group Record</h1>
+                    <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight">Amend Group Record</h1>
                     <p className="text-slate-500 text-xs font-medium">Update category criteria and classification rules for {group.groupName}.</p>
                 </div>
             </div>
@@ -56,7 +56,7 @@ export default function EditGroup() {
             <form onSubmit={handleSubmit} className="max-w-3xl mx-auto bg-white p-8 rounded-2xl shadow-sm border border-slate-100 space-y-6">
                 <div className="flex items-center gap-3 mb-2">
                     <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><FolderPlus size={18}/></div>
-                    <h2 className="text-sm font-extrabold text-[#0F2E6B]">Category Architecture Parameters</h2>
+                    <h2 className="text-sm font-extrabold text-[#061E8A]">Category Architecture Parameters</h2>
                 </div>
 
                 {/* Group Name input cell */}
@@ -97,7 +97,7 @@ export default function EditGroup() {
                     </button>
                     <button
                         type="submit"
-                        className="px-6 py-2.5 bg-[#0F2E6B] text-white rounded-xl text-xs font-bold shadow-lg shadow-blue-900/10 hover:bg-[#153b82] transition-all flex items-center gap-1.5"
+                        className="px-6 py-2.5 bg-[#061E8A] text-white rounded-xl text-xs font-bold shadow-lg shadow-blue-900/10 hover:bg-[#04155f] transition-all flex items-center gap-1.5"
                     >
                         <Save size={14}/> Commit Updates
                     </button>

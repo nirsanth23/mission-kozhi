@@ -228,8 +228,15 @@ export const updateAsset = async (id, data) => {
   return response.data;
 };
 
-export const deleteAsset = async (id) => {
-  const response = await axios.delete(`${API_BASE}/assets/${id}`);
+export const deleteAsset = async (id, reason) => {
+  const response = await axios.delete(`${API_BASE}/assets/${id}`, {
+    params: reason ? { reason } : {}
+  });
+  return response.data;
+};
+
+export const getAllDisposals = async () => {
+  const response = await axios.get(`${API_BASE}/disposals`);
   return response.data;
 };
 
@@ -237,6 +244,12 @@ export const getDepartments = async () => {
   const response = await axios.get(`${API_BASE}/settings/departments`);
   return response.data;
 };
+
+export const getAllUsers = async () => {
+  const response = await axios.get(`${API_BASE}/staff-directory/all-users`);
+  return response.data;
+};
+
 
 
 

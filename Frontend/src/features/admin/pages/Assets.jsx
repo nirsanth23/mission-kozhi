@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import Swal from "sweetalert2";
 import { getAllAssets, createAsset, updateAsset, deleteAsset } from "../../../services/adminService";
+import ConfirmDisposalModal from "../../pharmacist/components/ConfirmDisposalModal.jsx";
 
 const INITIAL_LOGS = [
   {
@@ -80,6 +81,7 @@ export default function Assets() {
   const [isAuditModalOpen, setIsAuditModalOpen] = useState(false);
   const [isActivityModalOpen, setIsActivityModalOpen] = useState(false);
   const [editingAsset, setEditingAsset] = useState(null);
+  const [disposalTarget, setDisposalTarget] = useState(null);
 
   // Form states
   const [form, setForm] = useState({
@@ -120,13 +122,19 @@ export default function Assets() {
   // Handle open modal for adding asset
   const handleAddClick = () => {
     setEditingAsset(null);
-    const randomDigits = Math.floor(1000 + Math.random() * 9000);
+    const assetNumbers = assets.map((a) => {
+      const match = String(a.assetId || a.id).match(/^Asset-(\d+)$/i);
+      return match ? Number(match[1]) : 0;
+    });
+    const nextNumber = assetNumbers.length > 0 ? Math.max(...assetNumbers) + 1 : 1;
+    const generatedId = `Asset-${nextNumber}`;
+
     setForm({
-      id: `ASSET-${new Date().getFullYear()}-${randomDigits}`,
+      id: generatedId,
       name: "",
       badge: "STANDARD",
       badgeType: "standard",
-      serialNumber: `SN: ${Math.floor(10000000 + Math.random() * 90000000)}`,
+      serialNumber: "",
       category: "Clinical Equipment",
       purchaseDate: new Date().toISOString().split("T")[0],
       purchaseValue: "",
@@ -144,7 +152,7 @@ export default function Assets() {
       name: asset.name,
       badge: asset.badge || "STANDARD",
       badgeType: asset.badgeType || "standard",
-      serialNumber: asset.serialNumber,
+      serialNumber: "",
       category: asset.category,
       purchaseDate: asset.purchaseDate,
       purchaseValue: String(asset.purchaseValue),
@@ -156,43 +164,7 @@ export default function Assets() {
 
   // Handle delete asset
   const handleDeleteClick = (assetDbId, assetName) => {
-    Swal.fire({
-      title: "Delete Asset?",
-      text: `Are you sure you want to permanently delete ${assetName}?`,
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#EF4444",
-      cancelButtonColor: "#0B2265",
-      confirmButtonText: "Yes, Delete",
-      cancelButtonText: "Cancel"
-    }).then(async (result) => {
-      if (result.isConfirmed) {
-        try {
-          await deleteAsset(assetDbId);
-
-          // Add delete entry to activity logs
-          const newLog = {
-            id: `LOG-${Math.floor(1000 + Math.random() * 9000)}-DEL`,
-            message: `Asset ${assetName} was decommissioned and deleted by ${getAdminName()}.`,
-            time: "Just now"
-          };
-          setLogs((prev) => [newLog, ...prev.slice(0, 49)]);
-
-          Swal.fire({
-            toast: true,
-            position: "top-end",
-            icon: "success",
-            title: `${assetName} deleted successfully.`,
-            showConfirmButton: false,
-            timer: 2000
-          });
-          fetchAssets();
-        } catch (err) {
-          console.error("Failed to delete asset:", err);
-          Swal.fire("Error", "Failed to delete asset from database.", "error");
-        }
-      }
-    });
+    setDisposalTarget({ id: assetDbId, name: assetName });
   };
 
   // Handle maintenance status toggle
@@ -215,7 +187,7 @@ export default function Assets() {
       icon: "warning",
       showCancelButton: true,
       confirmButtonColor,
-      cancelButtonColor: "#0B2265",
+      cancelButtonColor: "#061E8A",
       confirmButtonText,
       cancelButtonText: "Cancel"
     }).then(async (result) => {
@@ -227,7 +199,7 @@ export default function Assets() {
             name: asset.name,
             badge: isCurrentlyInMaintenance ? "STANDARD" : "MAINTENANCE DUE",
             badgeType: isCurrentlyInMaintenance ? "standard" : "warning",
-            serialNumber: asset.serialNumber,
+            serialNumber: "",
             category: asset.category,
             purchaseDate: asset.purchaseDate,
             purchaseValue: asset.purchaseValue,
@@ -279,7 +251,7 @@ export default function Assets() {
       name: form.name.trim(),
       badge: form.badge.trim().toUpperCase(),
       badgeType: form.badgeType,
-      serialNumber: form.serialNumber.trim(),
+      serialNumber: "",
       category: form.category,
       purchaseDate: form.purchaseDate,
       purchaseValue: parseFloat(form.purchaseValue) || 0,
@@ -337,11 +309,10 @@ export default function Assets() {
 
   // CSV Export
   const handleExport = () => {
-    const headers = ["Asset ID", "Asset Name", "Serial Number", "Category", "Purchase Date", "Purchase Value", "Location", "Sub-location", "Status/Badge"];
+    const headers = ["Asset ID", "Asset Name", "Category", "Purchase Date", "Purchase Value", "Location", "Sub-location", "Status/Badge"];
     const rows = assets.map((a) => [
       a.assetId || a.id,
       a.name,
-      a.serialNumber,
       a.category,
       a.purchaseDate,
       `$${Number(a.purchaseValue).toFixed(2)}`,
@@ -369,7 +340,6 @@ export default function Assets() {
       const matchesSearch =
         asset.name.toLowerCase().includes(term) ||
         (asset.assetId && asset.assetId.toLowerCase().includes(term)) ||
-        asset.serialNumber.toLowerCase().includes(term) ||
         asset.location.toLowerCase().includes(term);
 
       // Active Tab
@@ -476,7 +446,7 @@ export default function Assets() {
     const total = clinicalCount + furnitureCount + facilityCount + itCount || 1;
 
     return [
-      { name: "Medical Equipment", value: Math.round((clinicalCount / total) * 100), color: "bg-[#0B2265]" },
+      { name: "Medical Equipment", value: Math.round((clinicalCount / total) * 100), color: "bg-[#061E8A]" },
       { name: "IT Hardware", value: Math.round((itCount / total) * 100), color: "bg-sky-400" },
       { name: "Furniture", value: Math.round((furnitureCount / total) * 100), color: "bg-indigo-300" },
       { name: "Facility Assets", value: Math.round((facilityCount / total) * 100), color: "bg-emerald-500" }
@@ -498,7 +468,7 @@ export default function Assets() {
   };
 
   const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
-  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-sm outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-800";
+  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-800";
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
@@ -506,7 +476,7 @@ export default function Assets() {
       {/* Page Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-extrabold text-[#0B2265] leading-tight tracking-tight">Assets Management</h1>
+          <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight tracking-tight">Assets Management</h1>
           <p className="text-[11px] font-semibold text-slate-400 mt-0.5">Track, manage and audit clinical equipment and facility assets.</p>
         </div>
 
@@ -520,7 +490,7 @@ export default function Assets() {
 
           <button
             onClick={handleAddClick}
-            className="flex items-center gap-1.5 px-4 py-2 bg-[#0B2265] hover:bg-[#081a4d] text-white rounded-lg text-[12px] font-extrabold transition-all cursor-pointer shadow-md shadow-[#0B2265]/15 hover:scale-[1.02] active:scale-[0.98]"
+            className="flex items-center gap-1.5 px-4 py-2 bg-[#061E8A] hover:bg-[#04155f] text-white rounded-lg text-[12px] font-extrabold transition-all cursor-pointer shadow-md shadow-[#061E8A]/15 hover:scale-[1.02] active:scale-[0.98]"
           >
             <Plus size={14} /> Add New Asset
           </button>
@@ -533,12 +503,12 @@ export default function Assets() {
         <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between">
           <div>
             <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Assets</div>
-            <div className="text-3xl font-black text-[#0B2265] mt-1">{stats.total.toLocaleString()}</div>
+            <div className="text-3xl font-black text-[#061E8A] mt-1">{stats.total.toLocaleString()}</div>
             <div className="text-[10px] text-emerald-600 font-extrabold flex items-center gap-1 mt-1">
               <span>+{stats.addedThisMonth} this month</span>
             </div>
           </div>
-          <div className="w-11 h-11 bg-blue-50 text-[#0B2265] rounded-xl flex items-center justify-center">
+          <div className="w-11 h-11 bg-blue-50 text-[#061E8A] rounded-xl flex items-center justify-center">
             <HardDrive size={18} />
           </div>
         </div>
@@ -547,8 +517,8 @@ export default function Assets() {
         <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between">
           <div>
             <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Active Clinical</div>
-            <div className="text-3xl font-black text-[#0B2265] mt-1">{stats.activeClinical}</div>
-            <div className="text-[10px] text-[#0B2265] font-extrabold flex items-center gap-1 mt-1">
+            <div className="text-3xl font-black text-[#061E8A] mt-1">{stats.activeClinical}</div>
+            <div className="text-[10px] text-[#061E8A] font-extrabold flex items-center gap-1 mt-1">
               <span>{stats.clinicalPercent}% operational</span>
             </div>
           </div>
@@ -575,7 +545,7 @@ export default function Assets() {
         <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between">
           <div>
             <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Depreciation Rate</div>
-            <div className="text-3xl font-black text-[#0B2265] mt-1">{stats.depreciation}</div>
+            <div className="text-3xl font-black text-[#061E8A] mt-1">{stats.depreciation}</div>
             <div className="text-[10px] text-slate-400 font-semibold mt-1">Annual average</div>
           </div>
           <div className="w-11 h-11 bg-slate-50 text-slate-500 rounded-xl flex items-center justify-center">
@@ -597,7 +567,7 @@ export default function Assets() {
                   key={tab}
                   onClick={() => setActiveTab(tab)}
                   className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-[11px] font-extrabold transition-all cursor-pointer whitespace-nowrap ${active
-                    ? "bg-white text-[#0B2265] shadow-sm shadow-slate-200"
+                    ? "bg-white text-[#061E8A] shadow-sm shadow-slate-200"
                     : "text-slate-500 hover:text-slate-700"
                     }`}
                 >
@@ -613,7 +583,7 @@ export default function Assets() {
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className="w-full md:w-auto border border-slate-200 rounded-lg px-3 py-1.5 text-[11px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] bg-white cursor-pointer"
+                className="w-full md:w-auto border border-slate-200 rounded-lg px-3 py-1.5 text-[11px] font-semibold text-slate-700 outline-none focus:border-[#061E8A] bg-white cursor-pointer"
               >
                 <option value="All">All Categories</option>
                 <option value="Clinical Equipment">Clinical Equipment</option>
@@ -630,7 +600,7 @@ export default function Assets() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search asset serial, location..."
-                className="pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] w-full md:w-48 transition-all"
+                className="pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 outline-none focus:border-[#061E8A] w-full md:w-48 transition-all"
               />
             </div>
           </div>
@@ -642,7 +612,7 @@ export default function Assets() {
             <thead>
               <tr className="bg-slate-50 text-[10px] font-extrabold text-slate-500 uppercase tracking-wider border-b border-slate-100">
                 <th className="py-4 px-6">Asset Name</th>
-                <th className="py-4 px-6">Asset ID / Serial</th>
+                <th className="py-4 px-6">Asset ID</th>
                 <th className="py-4 px-6">Category</th>
                 <th className="py-4 px-6">Purchase Date</th>
                 <th className="py-4 px-6">Purchase Value</th>
@@ -655,7 +625,7 @@ export default function Assets() {
                 <tr>
                   <td colSpan="7" className="py-14 text-center text-slate-400 font-semibold">
                     <div className="flex items-center justify-center gap-2">
-                      <div className="w-4 h-4 rounded-full border-2 border-[#0B2265] border-t-transparent animate-spin" />
+                      <div className="w-4 h-4 rounded-full border-2 border-[#061E8A] border-t-transparent animate-spin" />
                       <span>Loading assets from database...</span>
                     </div>
                   </td>
@@ -679,10 +649,9 @@ export default function Assets() {
                       )}
                     </td>
 
-                    {/* Asset ID & Serial */}
+                    {/* Asset ID */}
                     <td className="py-4 px-6">
-                      <div className="font-bold text-[#0B2265]">{row.assetId || row.id}</div>
-                      <div className="text-[10px] text-slate-400 font-semibold mt-0.5">{row.serialNumber}</div>
+                      <div className="font-bold text-[#061E8A]">{row.assetId || row.id}</div>
                     </td>
 
                     {/* Category */}
@@ -761,7 +730,7 @@ export default function Assets() {
                 setItemsPerPage(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="border border-slate-200 rounded px-1.5 py-1 font-semibold text-slate-600 bg-white cursor-pointer focus:outline-none focus:border-[#0B2265]"
+              className="border border-slate-200 rounded px-1.5 py-1 font-semibold text-slate-600 bg-white cursor-pointer focus:outline-none focus:border-[#061E8A]"
             >
               <option value={10}>10 per page</option>
               <option value={20}>20 per page</option>
@@ -772,9 +741,9 @@ export default function Assets() {
           <div className="text-slate-500 font-semibold text-center sm:text-left">
             {filteredAssets.length > 0 ? (
               <>
-                Showing <span className="font-extrabold text-[#0B2265]">{(currentPage - 1) * itemsPerPage + 1}</span> to{" "}
-                <span className="font-extrabold text-[#0B2265]">{Math.min(filteredAssets.length, currentPage * itemsPerPage)}</span> of{" "}
-                <span className="font-extrabold text-[#0B2265]">{filteredAssets.length}</span> assets
+                Showing <span className="font-extrabold text-[#061E8A]">{(currentPage - 1) * itemsPerPage + 1}</span> to{" "}
+                <span className="font-extrabold text-[#061E8A]">{Math.min(filteredAssets.length, currentPage * itemsPerPage)}</span> of{" "}
+                <span className="font-extrabold text-[#061E8A]">{filteredAssets.length}</span> assets
               </>
             ) : (
               "No assets to show"
@@ -802,7 +771,7 @@ export default function Assets() {
                   onClick={() => setCurrentPage(pageNum)}
                   className={`px-3 py-1 border rounded transition-all cursor-pointer ${
                     isCurrent
-                      ? "bg-[#0B2265] text-white border-[#0B2265] shadow-sm shadow-[#0B2265]/10"
+                      ? "bg-[#061E8A] text-white border-[#061E8A] shadow-sm shadow-[#061E8A]/10"
                       : "border-slate-200 bg-white hover:bg-slate-50 text-slate-500"
                   }`}
                 >
@@ -830,12 +799,12 @@ export default function Assets() {
         <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b border-slate-50 pb-3">
             <div className="flex items-center gap-2">
-              <ClipboardList size={16} className="text-[#0B2265]" />
-              <h3 className="font-extrabold text-[#0B2265] text-sm">Recent Asset Log</h3>
+              <ClipboardList size={16} className="text-[#061E8A]" />
+              <h3 className="font-extrabold text-[#061E8A] text-sm">Recent Asset Log</h3>
             </div>
             <button
               onClick={() => setIsActivityModalOpen(true)}
-              className="text-[11px] font-extrabold text-[#0B2265] hover:underline cursor-pointer"
+              className="text-[11px] font-extrabold text-[#061E8A] hover:underline cursor-pointer"
             >
               View All Activity
             </button>
@@ -844,7 +813,7 @@ export default function Assets() {
           <div className="space-y-4">
             {logs.slice(0, 4).map((log) => (
               <div key={log.id} className="flex items-start gap-3 text-xs leading-relaxed">
-                <div className="w-1.5 h-1.5 rounded-full bg-[#0B2265] mt-1.5 shrink-0" />
+                <div className="w-1.5 h-1.5 rounded-full bg-[#061E8A] mt-1.5 shrink-0" />
                 <div className="flex-1">
                   <span className="font-bold text-slate-700">{log.message.split(" by ")[0]}</span>
                   {log.message.includes(" by ") && (
@@ -863,7 +832,7 @@ export default function Assets() {
         <div className="space-y-6">
 
           {/* Next Audit Card */}
-          <div className="bg-[#0B2265] text-white p-5 rounded-2xl shadow-md space-y-4 shadow-[#0B2265]/10">
+          <div className="bg-[#061E8A] text-white p-5 rounded-2xl shadow-md space-y-4 shadow-[#061E8A]/10">
             <div className="text-[10px] font-black tracking-widest text-blue-200 uppercase">Next System Audit</div>
             <div className="flex items-center gap-2.5">
               <Calendar size={18} className="text-blue-300" />
@@ -872,7 +841,7 @@ export default function Assets() {
 
             <button
               onClick={() => setIsAuditModalOpen(true)}
-              className="w-full bg-white hover:bg-slate-50 text-[#0B2265] py-2 rounded-xl text-[11px] font-black transition-all active:scale-[0.98] cursor-pointer text-center block"
+              className="w-full bg-white hover:bg-slate-50 text-[#061E8A] py-2 rounded-xl text-[11px] font-black transition-all active:scale-[0.98] cursor-pointer text-center block"
             >
               Review Checklist
             </button>
@@ -880,7 +849,7 @@ export default function Assets() {
 
           {/* Categories Share Card */}
           <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm space-y-4">
-            <h4 className="text-[11px] font-black text-[#0B2265] uppercase tracking-wider border-b border-slate-50 pb-2">Asset Categories Share</h4>
+            <h4 className="text-[11px] font-black text-[#061E8A] uppercase tracking-wider border-b border-slate-50 pb-2">Asset Categories Share</h4>
             <div className="space-y-3">
               {categoriesShare.map((cat) => (
                 <div key={cat.name}>
@@ -907,7 +876,7 @@ export default function Assets() {
 
           {/* Modal Content */}
           <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-100 overflow-hidden z-10 animate-in zoom-in-95 duration-200">
-            <div className="bg-[#0B2265] text-white px-6 py-4 flex items-center justify-between">
+            <div className="bg-[#061E8A] text-white px-6 py-4 flex items-center justify-between">
               <h3 className="font-extrabold text-sm">{editingAsset ? "Edit System Asset" : "Register New Asset"}</h3>
               <button onClick={() => setIsModalOpen(false)} className="text-white/80 hover:text-white cursor-pointer">
                 <X size={18} />
@@ -926,29 +895,16 @@ export default function Assets() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className={labelCls}>Asset Name *</label>
-                  <input
-                    type="text"
-                    required
-                    value={form.name}
-                    onChange={(e) => setForm(prev => ({ ...prev, name: e.target.value }))}
-                    className={inputCls}
-                    placeholder="e.g. Ventillator V-12"
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>Serial Number / LOT *</label>
-                  <input
-                    type="text"
-                    required
-                    value={form.serialNumber}
-                    onChange={(e) => setForm(prev => ({ ...prev, serialNumber: e.target.value }))}
-                    className={inputCls}
-                    placeholder="e.g. SN: 9928120"
-                  />
-                </div>
+              <div>
+                <label className={labelCls}>Asset Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={form.name}
+                  onChange={(e) => setForm(prev => ({ ...prev, name: e.target.value }))}
+                  className={inputCls}
+                  placeholder="e.g. Ventillator V-12"
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -1027,7 +983,7 @@ export default function Assets() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-[#0B2265] hover:bg-[#081a4d] text-white rounded-xl font-bold cursor-pointer text-xs"
+                  className="px-5 py-2 bg-[#061E8A] hover:bg-[#04155f] text-white rounded-xl font-bold cursor-pointer text-xs"
                 >
                   {editingAsset ? "Save Changes" : "Register Asset"}
                 </button>
@@ -1044,7 +1000,7 @@ export default function Assets() {
           <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={() => setIsAuditModalOpen(false)} />
 
           <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-100 overflow-hidden z-10 animate-in zoom-in-95 duration-200">
-            <div className="bg-[#0B2265] text-white px-6 py-4 flex items-center justify-between">
+            <div className="bg-[#061E8A] text-white px-6 py-4 flex items-center justify-between">
               <div>
                 <h3 className="font-extrabold text-sm">System Audit Checklist</h3>
                 <p className="text-[10px] text-blue-200 mt-0.5">Upcoming audit target: Feb 14, 2024</p>
@@ -1086,7 +1042,7 @@ export default function Assets() {
                 <button
                   type="button"
                   onClick={() => setIsAuditModalOpen(false)}
-                  className="px-5 py-2 bg-[#0B2265] hover:bg-[#081a4d] text-white rounded-xl font-bold cursor-pointer text-xs"
+                  className="px-5 py-2 bg-[#061E8A] hover:bg-[#04155f] text-white rounded-xl font-bold cursor-pointer text-xs"
                 >
                   Done
                 </button>
@@ -1102,7 +1058,7 @@ export default function Assets() {
           <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={() => setIsActivityModalOpen(false)} />
 
           <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-100 overflow-hidden z-10 animate-in zoom-in-95 duration-200">
-            <div className="bg-[#0B2265] text-white px-6 py-4 flex items-center justify-between">
+            <div className="bg-[#061E8A] text-white px-6 py-4 flex items-center justify-between">
               <div>
                 <h3 className="font-extrabold text-sm">Asset Activity Log</h3>
                 <p className="text-[10px] text-blue-200 mt-0.5">Logged activities for today</p>
@@ -1147,7 +1103,7 @@ export default function Assets() {
 
                     return (
                       <div key={log.id} className="flex items-start gap-3 p-3 border border-slate-100 rounded-xl hover:bg-slate-50/50 transition-colors">
-                        <div className="w-1.5 h-1.5 rounded-full bg-[#0B2265] mt-2 shrink-0" />
+                        <div className="w-1.5 h-1.5 rounded-full bg-[#061E8A] mt-2 shrink-0" />
                         <div className="flex-1 space-y-1">
                           <div className="text-xs leading-normal">
                             <span className="font-bold text-slate-700">{log.message.split(" by ")[0]}</span>
@@ -1174,7 +1130,7 @@ export default function Assets() {
                 <button
                   type="button"
                   onClick={() => setIsActivityModalOpen(false)}
-                  className="px-5 py-2 bg-[#0B2265] hover:bg-[#081a4d] text-white rounded-xl font-bold cursor-pointer text-xs"
+                  className="px-5 py-2 bg-[#061E8A] hover:bg-[#04155f] text-white rounded-xl font-bold cursor-pointer text-xs"
                 >
                   Done
                 </button>
@@ -1183,6 +1139,44 @@ export default function Assets() {
           </div>
         </div>
       )}
+
+      {/* Confirm Disposal Modal */}
+      <ConfirmDisposalModal
+        open={!!disposalTarget}
+        title={`Dispose / Dispatch ${disposalTarget?.name}`}
+        message={`Are you sure you want to delete ${disposalTarget?.name}? This action will soft-delete the record and log it in the Disposal Report.`}
+        type="asset"
+        onConfirm={async (reason) => {
+          if (!disposalTarget) return;
+          try {
+            await deleteAsset(disposalTarget.id, reason);
+
+            // Add delete entry to activity logs
+            const newLog = {
+              id: `LOG-${Math.floor(1000 + Math.random() * 9000)}-DEL`,
+              message: `Asset ${disposalTarget.name} was decommissioned and soft-deleted (reason: ${reason}) by ${getAdminName()}.`,
+              time: "Just now"
+            };
+            setLogs((prev) => [newLog, ...prev.slice(0, 49)]);
+
+            Swal.fire({
+              toast: true,
+              position: "top-end",
+              icon: "success",
+              title: `${disposalTarget.name} disposed successfully.`,
+              showConfirmButton: false,
+              timer: 2000
+            });
+            fetchAssets();
+          } catch (err) {
+            console.error("Failed to delete asset:", err);
+            Swal.fire("Error", "Failed to delete asset from database.", "error");
+          } finally {
+            setDisposalTarget(null);
+          }
+        }}
+        onCancel={() => setDisposalTarget(null)}
+      />
 
     </div>
   );

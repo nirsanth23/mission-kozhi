@@ -577,13 +577,13 @@ export default function Dashboard() {
                           <button 
                             onClick={(e) => {
                               e.stopPropagation();
-                              setActiveDropdown(activeDropdown === row.id ? null : row.id);
+                              setActiveDropdown(activeDropdown === row.dbId ? null : row.dbId);
                             }}
                             className="text-[#6B7280] hover:text-[#374151] bg-transparent border-none cursor-pointer flex items-center justify-center p-2 rounded-full hover:bg-gray-100"
                           >
                             <MoreVertical size={18} />
                           </button>
-                          {activeDropdown === row.id && (
+                          {activeDropdown === row.dbId && (
                             <div className="absolute right-6 top-10 w-44 bg-white border border-[#E5E7EB] rounded-[8px] shadow-lg z-10 py-1">
                               {row.status !== 'Checked In' && (
                                 <button 
