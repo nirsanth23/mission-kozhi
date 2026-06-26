@@ -90,7 +90,7 @@ export default function EditInventoryModal({
         icon: "success",
         title: "Item Updated",
         text: `"${updatedData.name}" has been updated successfully.`,
-        confirmButtonColor: "#0B2265",
+        confirmButtonColor: "#061E8A",
         timer: 1500,
         showConfirmButton: false
       });
@@ -104,7 +104,7 @@ export default function EditInventoryModal({
   };
 
   const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
-  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-800";
+  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-800";
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in duration-300 font-sans">
@@ -115,12 +115,12 @@ export default function EditInventoryModal({
           <button
             type="button"
             onClick={() => setEditingItem(null)}
-            className="flex items-center gap-2 text-xs font-bold text-gray-500 hover:text-[#0B2265] transition-colors cursor-pointer"
+            className="flex items-center gap-2 text-xs font-bold text-gray-500 hover:text-[#061E8A] transition-colors cursor-pointer"
           >
             <ArrowLeft size={14} />
             <span>Back to Inventory Control</span>
           </button>
-          <h1 className="text-2xl font-extrabold text-[#0B2265] mt-2 tracking-tight">Edit Inventory Item</h1>
+          <h1 className="text-2xl font-extrabold text-[#061E8A] mt-2 tracking-tight">Edit Inventory Item</h1>
           <p className="text-[13px] text-gray-500 mt-1">Update database records for {editForm.name || "this item"}.</p>
         </div>
       </div>
@@ -134,8 +134,8 @@ export default function EditInventoryModal({
           {/* Section 1: Item & Classification */}
           <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-5">
             <div className="flex items-center gap-3 border-b border-slate-50 pb-3">
-              <div className="p-2 bg-blue-50 text-[#0B2265] rounded-xl"><Boxes size={18} /></div>
-              <h2 className="text-sm font-extrabold text-[#0B2265]">Item & Classification</h2>
+              <div className="p-2 bg-blue-50 text-[#061E8A] rounded-xl"><Boxes size={18} /></div>
+              <h2 className="text-sm font-extrabold text-[#061E8A]">Item & Classification</h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -204,7 +204,7 @@ export default function EditInventoryModal({
           <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-5">
             <div className="flex items-center gap-3 border-b border-slate-50 pb-3">
               <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl"><DollarSign size={18} /></div>
-              <h2 className="text-sm font-extrabold text-[#0B2265]">Inventory Numbers & Cost</h2>
+              <h2 className="text-sm font-extrabold text-[#061E8A]">Inventory Numbers & Cost</h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -262,7 +262,7 @@ export default function EditInventoryModal({
           <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-5">
             <div className="flex items-center gap-3 border-b border-slate-50 pb-3">
               <div className="p-2 bg-indigo-50 text-indigo-600 rounded-xl"><Tag size={18} /></div>
-              <h2 className="text-sm font-extrabold text-[#0B2265]">Batch & Code Tracking</h2>
+              <h2 className="text-sm font-extrabold text-[#061E8A]">Batch & Code Tracking</h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -296,8 +296,8 @@ export default function EditInventoryModal({
           {/* Supplier Information Card */}
           <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-4">
             <div className="flex items-center gap-2 mb-2 pb-2.5 border-b border-slate-50">
-              <Truck size={16} className="text-[#0B2265]" />
-              <h3 className="font-extrabold text-sm text-[#0B2265]">Supplier Information</h3>
+              <Truck size={16} className="text-[#061E8A]" />
+              <h3 className="font-extrabold text-sm text-[#061E8A]">Supplier Information</h3>
             </div>
 
             <div>
@@ -334,7 +334,7 @@ export default function EditInventoryModal({
           <div className="space-y-3 pt-2">
             <button
               type="submit"
-              className="w-full bg-[#0B2265] hover:bg-[#081a4d] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-lg shadow-[#0B2265]/15 cursor-pointer text-xs"
+              className="w-full bg-[#061E8A] hover:bg-[#04155f] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-lg shadow-[#061E8A]/15 cursor-pointer text-xs"
             >
               <Save size={16} /> Save Changes
             </button>

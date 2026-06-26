@@ -11,6 +11,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import com.hms.Backend.admin.model.DisposalRecord;
+import com.hms.Backend.admin.repository.DisposalRecordRepository;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.hms.Backend.pharmacist.dto.PrescriptionDto;
@@ -31,6 +34,9 @@ public class PrescriptionService {
 
     @Autowired
     private PrescriptionRepository prescriptionRepository;
+
+    @Autowired
+    private DisposalRecordRepository disposalRecordRepository;
 
     @Autowired
     private PatientRegistrationRepository patientRegistrationRepository;
@@ -153,6 +159,7 @@ public class PrescriptionService {
         return prescriptionRepository
                 .findByStatusOrderBySentToPharmacyAtDesc("SENT_TO_PHARMACY")
                 .stream()
+                .filter(p -> p.getDeleted() == null || !p.getDeleted())
                 .map(this::toDto)
                 .toList();
     }
@@ -161,12 +168,14 @@ public class PrescriptionService {
         return prescriptionRepository
                 .findByStatusOrderBySentToPharmacyAtDesc("DISPENSED")
                 .stream()
+                .filter(p -> p.getDeleted() == null || !p.getDeleted())
                 .map(this::toDto)
                 .toList();
     }
 
     public PrescriptionDto getPrescriptionById(Long id) {
         return prescriptionRepository.findById(id)
+                .filter(p -> p.getDeleted() == null || !p.getDeleted())
                 .map(this::toDto)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Prescription not found"));
     }
@@ -293,5 +302,38 @@ public class PrescriptionService {
             // Ignore
         }
         return 0.0;
+    }
+
+    public void deletePrescription(Long id, String reason) {
+        Prescription p = prescriptionRepository.findById(id)
+                .filter(pres -> pres.getDeleted() == null || !pres.getDeleted())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Prescription not found"));
+        
+        p.setDeleted(true);
+        p.setUpdatedAt(LocalDateTime.now());
+        prescriptionRepository.save(p);
+
+        DisposalRecord record = new DisposalRecord();
+        record.setRecordType("PRESCRIPTION");
+        record.setOriginalId(p.getId());
+        record.setReferenceCode("T" + String.format("%04d", p.getId()));
+        record.setItemName("Prescription for " + p.getPatientName() + " (by Dr. " + p.getDoctorName() + ")");
+        record.setReason(reason != null && !reason.trim().isEmpty() ? reason : "Cancelled");
+        record.setDetails("Doctor: " + p.getDoctorName() + " (" + p.getDoctorCode() + "), Patient: " + p.getPatientName() + " (" + p.getPatientCode() + "), Notes: " + p.getNotes());
+        record.setDisposedAt(LocalDateTime.now());
+        record.setDisposedBy(getCurrentUsername());
+        disposalRecordRepository.save(record);
+    }
+
+    private String getCurrentUsername() {
+        try {
+            var auth = SecurityContextHolder.getContext().getAuthentication();
+            if (auth != null) {
+                return auth.getName();
+            }
+        } catch (Exception e) {
+            // Ignored
+        }
+        return "System";
     }
 }

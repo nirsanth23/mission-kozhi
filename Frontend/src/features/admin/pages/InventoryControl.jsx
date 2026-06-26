@@ -169,7 +169,7 @@ export default function InventoryControl() {
         icon: "success",
         title: "Transfer Successful",
         html: `Successfully transferred <strong>${qtyNum}</strong> units of <strong>${selectedItem.name}</strong> to the <strong>${toDepartment}</strong> department.<br/><em>Purpose: ${purpose}</em>`,
-        confirmButtonColor: "#0B2265"
+        confirmButtonColor: "#061E8A"
       });
 
       setIsMovementModalOpen(false);
@@ -290,7 +290,7 @@ export default function InventoryControl() {
             title: "Deleted!",
             text: "Item has been removed from records.",
             icon: "success",
-            confirmButtonColor: "#0B2265",
+            confirmButtonColor: "#061E8A",
             timer: 1500,
             showConfirmButton: false
           });
@@ -355,19 +355,19 @@ export default function InventoryControl() {
       {/* Title Section */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-extrabold text-[#0B2265] leading-tight">Inventory Control Module</h1>
+          <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight">Inventory Control Module</h1>
         </div>
         <div className="flex items-center gap-3">
           <button
             onClick={handleOpenMovementModal}
-            className="flex items-center gap-2 px-4 py-2 border border-gray-200 hover:border-[#0B2265] rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-slate-50 transition-all cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2 border border-gray-200 hover:border-[#061E8A] rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-slate-50 transition-all cursor-pointer"
           >
-            <TrendingUp size={14} className="text-[#0B2265]" />
+            <TrendingUp size={14} className="text-[#061E8A]" />
             <span>Stock Movement</span>
           </button>
           <Link
             to="/admin/inventory-control-add"
-            className="flex items-center gap-2 px-5 py-2.5 bg-[#0B2265] hover:bg-[#081a4d] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#0B2265]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+            className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
           >
             <Plus size={14} />
             <span>Add New Stock</span>
@@ -418,7 +418,7 @@ export default function InventoryControl() {
                 key={tab}
                 onClick={() => setActiveTab(tab)}
                 className={`text-xs font-bold pb-2 border-b-2 transition-all cursor-pointer whitespace-nowrap ${activeTab === tab
-                  ? "border-[#0B2265] text-[#0B2265]"
+                  ? "border-[#061E8A] text-[#061E8A]"
                   : "border-transparent text-gray-400 hover:text-slate-800"
                   }`}
               >
@@ -436,7 +436,7 @@ export default function InventoryControl() {
                 placeholder="Search..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-[#F3F6FA] border border-transparent rounded-xl py-1.5 pl-9 pr-4 text-xs focus:bg-white focus:border-gray-200 focus:ring-2 focus:ring-[#0B2265]/5 transition-all outline-none text-gray-700"
+                className="w-full bg-[#F3F6FA] border border-transparent rounded-xl py-1.5 pl-9 pr-4 text-xs focus:bg-white focus:border-gray-200 focus:ring-2 focus:ring-[#061E8A]/5 transition-all outline-none text-gray-700"
               />
             </div>
 
@@ -455,7 +455,7 @@ export default function InventoryControl() {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-[#0B2265] text-white text-[11px] font-bold uppercase tracking-wider">
+              <tr className="bg-[#061E8A] text-white text-[11px] font-bold uppercase tracking-wider">
                 <th className="py-3 px-6">Item Name</th>
                 <th className="py-3 px-6">Category</th>
                 <th className="py-3 px-6">Current Stock</th>
@@ -488,7 +488,7 @@ export default function InventoryControl() {
                     return (
                       <tr key={medicine.id} className="hover:bg-slate-50/50 transition-colors bg-white">
                         <td className="py-4 px-6">
-                          <p className="font-bold text-[#0B2265] leading-tight">{medicine.name}</p>
+                          <p className="font-bold text-[#061E8A] leading-tight">{medicine.name}</p>
                           <p className="text-[10px] text-gray-400 mt-1 font-semibold">{medicine.sku || `MED-${medicine.id}`}</p>
                         </td>
                         <td className="py-4 px-6 font-semibold text-gray-450">{medicine.group || "Pharmacist Medicine"}</td>
@@ -528,7 +528,7 @@ export default function InventoryControl() {
                 filteredItems.map((item) => (
                   <tr key={item.id} className="hover:bg-slate-50/50 transition-colors bg-white">
                     <td className="py-4 px-6">
-                      <p onClick={() => setViewingItem(item)} className="font-bold text-[#0B2265] leading-tight hover:underline cursor-pointer">{item.name}</p>
+                      <p onClick={() => setViewingItem(item)} className="font-bold text-[#061E8A] leading-tight hover:underline cursor-pointer">{item.name}</p>
                       <p className="text-[10px] text-gray-400 mt-1 font-semibold">{item.sku}</p>
                     </td>
                     <td className="py-4 px-6 font-semibold text-gray-450">{item.category}</td>
@@ -606,7 +606,7 @@ export default function InventoryControl() {
             <button className="p-1.5 rounded-lg border border-gray-200 text-gray-300 cursor-not-allowed hover:bg-slate-50">
               <ChevronLeft size={13} />
             </button>
-            <button className="w-7 h-7 flex items-center justify-center rounded-lg text-xs font-bold bg-[#0B2265] text-white shadow-sm shadow-[#0B2265]/20 cursor-pointer">
+            <button className="w-7 h-7 flex items-center justify-center rounded-lg text-xs font-bold bg-[#061E8A] text-white shadow-sm shadow-[#061E8A]/20 cursor-pointer">
               1
             </button>
             <button className="w-7 h-7 flex items-center justify-center rounded-lg border border-gray-200 text-xs font-bold text-gray-600 hover:bg-slate-50 cursor-pointer">
@@ -625,10 +625,10 @@ export default function InventoryControl() {
 
       {/* Stock Movement Modal */}
       {isMovementModalOpen && (
-        <div className="fixed inset-0 bg-[#0B2265]/40 backdrop-blur-sm flex items-center justify-center z-50 p-4 transition-all duration-300 animate-in fade-in">
+        <div className="fixed inset-0 bg-[#061E8A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-4 transition-all duration-300 animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-md w-full overflow-hidden animate-in fade-in zoom-in duration-200 font-sans">
             {/* Modal Header */}
-            <div className="bg-[#0B2265] px-6 py-4 flex justify-between items-center text-white">
+            <div className="bg-[#061E8A] px-6 py-4 flex justify-between items-center text-white">
               <div className="flex items-center gap-2">
                 <TrendingUp size={18} />
                 <h3 className="font-extrabold text-sm tracking-wide uppercase">Stock Movement / Transfer</h3>
@@ -659,7 +659,7 @@ export default function InventoryControl() {
                       quantity: selected ? Math.min(Number(p.quantity), selected.stock) || 1 : 1
                     }));
                   }}
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 h-[40px] cursor-pointer"
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-700 h-[40px] cursor-pointer"
                   required
                 >
                   <option value="" disabled>-- Choose Item --</option>
@@ -679,7 +679,7 @@ export default function InventoryControl() {
                   <select
                     value={movementForm.toDepartment}
                     onChange={(e) => setMovementForm(p => ({ ...p, toDepartment: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 h-[40px] cursor-pointer"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-700 h-[40px] cursor-pointer"
                     required
                   >
                     <option value="" disabled>-- Choose Dept --</option>
@@ -698,7 +698,7 @@ export default function InventoryControl() {
                     min="1"
                     value={movementForm.quantity}
                     onChange={(e) => setMovementForm(p => ({ ...p, quantity: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 h-[40px]"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-700 h-[40px]"
                     required
                   />
                 </div>
@@ -712,7 +712,7 @@ export default function InventoryControl() {
                   value={movementForm.purpose}
                   onChange={(e) => setMovementForm(p => ({ ...p, purpose: e.target.value }))}
                   placeholder="Describe the purpose of this stock movement (e.g. ward restock, clinical dispatch, emergency reserves)..."
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 min-h-[80px]"
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-700 min-h-[80px]"
                   required
                 />
               </div>
@@ -728,7 +728,7 @@ export default function InventoryControl() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 bg-[#0B2265] hover:bg-[#081a4d] text-white text-xs font-bold rounded-xl shadow-lg shadow-[#0B2265]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                  className="px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white text-xs font-bold rounded-xl shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
                 >
                   Confirm Transfer
                 </button>
@@ -751,7 +751,7 @@ function InventoryStatCard({ label, value, trend, isBlueBorder, isRedBorder, isO
   const isFontClass = fontColor && fontColor.startsWith("text-");
   const isTrendClass = trendColor && trendColor.startsWith("text-");
   const borderLeftClass = isBlueBorder
-    ? "border-l-[#0B2265]"
+    ? "border-l-[#061E8A]"
     : isRedBorder
       ? "border-l-red-600"
       : isOrangeBorder
@@ -767,7 +767,7 @@ function InventoryStatCard({ label, value, trend, isBlueBorder, isRedBorder, isO
       <div className="flex items-baseline justify-between gap-2 w-full mt-auto">
         <span
           className={`text-3xl font-black leading-none ${isFontClass ? fontColor : ""}`}
-          style={fontColor && !isFontClass ? { color: fontColor } : (!fontColor ? { color: "#0B2265" } : undefined)}
+          style={fontColor && !isFontClass ? { color: fontColor } : (!fontColor ? { color: "#061E8A" } : undefined)}
         >
           {value}
         </span>

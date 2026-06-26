@@ -18,6 +18,8 @@ import { usePrescription } from "../context/PrescriptionContext.jsx";
 import { resolvePrescriptionDetailsData } from "../utils/prescriptionViewModels.js";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import Swal from "sweetalert2";
+import ConfirmDisposalModal from "../components/ConfirmDisposalModal.jsx";
 
 const formatDosageInstructions = (item) => {
   const doses = [];
@@ -52,10 +54,11 @@ export default function PrescriptionDetails() {
   const { pid } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { pendingPrescriptions, getPendingByPid, patientHistory, submitDispense } = usePrescription();
+  const { pendingPrescriptions, getPendingByPid, patientHistory, submitDispense, cancelPrescription } = usePrescription();
 
   const [patientDetails, setPatientDetails] = useState(null);
   const [doctorDetails, setDoctorDetails] = useState(null);
+  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
 
   const source = searchParams.get("source");
   const historyIdParam = searchParams.get("id");
@@ -186,7 +189,7 @@ export default function PrescriptionDetails() {
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <div className="bg-white p-10 rounded-[32px] shadow-xl border border-slate-100 text-center max-w-md">
           <h2 className="text-2xl font-black text-slate-900">Prescription Not Found</h2>
-          <button onClick={() => navigate(-1)} className="mt-6 font-bold text-[#0F2E6B] underline">Go Back</button>
+          <button onClick={() => navigate(-1)} className="mt-6 font-bold text-[#061E8A] underline">Go Back</button>
         </div>
       </div>
     );
@@ -202,7 +205,7 @@ export default function PrescriptionDetails() {
 
     // --- HEADER ---
     // Top primary accent bar
-    doc.setFillColor(15, 46, 107); // #0F2E6B
+    doc.setFillColor(15, 46, 107); // #061E8A
     doc.rect(0, 0, 595, 15, "F");
 
     // Hospital Name & Contact Info
@@ -334,7 +337,7 @@ export default function PrescriptionDetails() {
         font: "Helvetica",
       },
       headStyles: {
-        fillColor: [15, 46, 107], // #0F2E6B
+        fillColor: [15, 46, 107], // #061E8A
         textColor: [255, 255, 255],
         fontStyle: "bold",
       },
@@ -426,29 +429,60 @@ export default function PrescriptionDetails() {
     }
 
     // Save File
-    const fileName = `prescription-receipt-RX-${data.dbId || data.pid || "unknown"}.pdf`;
+const fileName = `prescription-receipt-RX-${data.dbId || data.pid || "unknown"}.pdf`;
     doc.save(fileName);
+  };
+
+  const handleCancelPrescription = () => {
+    setIsCancelModalOpen(true);
   };
 
   const labelCls = "text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-0.5";
   const valCls = "text-xs font-bold text-slate-800";
 
   return (
-    <div className="bg-[#F2F4F7] min-h-screen p-8">
-      <div className="max-w-7xl mx-auto">
+    <div className="bg-[#F2F4F7] min-h-screen p-6 font-sans">
+      <div className="max-w-7xl mx-auto space-y-6 animate-fade-in">
+        
+        {/* TOP BREADCRUMB / GO BACK ROW */}
+        <div className="flex justify-between items-center bg-white border border-slate-100 rounded-2xl p-4 shadow-sm">
+          <Link
+            to={source === "finished" ? "/prescriptions?tab=finished" : "/prescriptions"}
+            className="flex items-center gap-2 text-slate-500 hover:text-slate-800 transition-colors text-xs font-bold"
+          >
+            <ArrowLeft size={16} /> Back to Prescription list
+          </Link>
+          <div className="flex gap-3">
+            {!isDispensed && (
+              <button
+                type="button"
+                onClick={handleCancelPrescription}
+                className="px-4 py-2 border border-red-200 bg-red-50 hover:bg-red-100 text-red-600 rounded-xl text-xs font-bold transition-all shadow-sm"
+              >
+                Cancel Prescription
+              </button>
+            )}
+            <button
+              onClick={() => navigate(-1)}
+              className="px-4 py-2 border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 rounded-xl text-xs font-bold transition-all shadow-sm"
+            >
+              Go Back
+            </button>
+          </div>
+        </div>
 
         {/* Breadcrumb Header Nav */}
         <div className="text-xs font-bold text-slate-400 flex items-center gap-2">
           <Link to="/prescriptions" className="hover:text-slate-600 transition-colors">Prescriptions</Link>
           <span>/</span>
-          <span className="text-[#0F2E6B]">RX-{data?.dbId || data?.pid}</span>
+          <span className="text-[#061E8A]">RX-{data?.dbId || data?.pid}</span>
         </div>
 
         {/* Prescription Metadata Sub-header Bar */}
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 mb-8">
           <div>
             <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-extrabold text-[#0F2E6B]">Prescription Details</h1>
+              <h1 className="text-2xl font-extrabold text-[#061E8A]">Prescription Details</h1>
               <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded border ${isDispensed
                 ? 'bg-emerald-50 text-emerald-600 border-emerald-100'
                 : 'bg-amber-50 text-amber-600 border-amber-100'
@@ -486,7 +520,7 @@ export default function PrescriptionDetails() {
               {/* Patient Block */}
               <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
                 <div className="flex justify-between items-start mb-4">
-                  <h3 className="text-xs font-extrabold text-[#0F2E6B] uppercase tracking-wider flex items-center gap-1.5">
+                  <h3 className="text-xs font-extrabold text-[#061E8A] uppercase tracking-wider flex items-center gap-1.5">
                     <User size={14} /> Patient Details
                   </h3>
                 </div>
@@ -506,7 +540,7 @@ export default function PrescriptionDetails() {
               {/* Doctor Block */}
               <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
                 <div className="flex justify-between items-start mb-4">
-                  <h3 className="text-xs font-extrabold text-[#0F2E6B] uppercase tracking-wider flex items-center gap-1.5">
+                  <h3 className="text-xs font-extrabold text-[#061E8A] uppercase tracking-wider flex items-center gap-1.5">
                     <Stethoscope size={14} /> Doctor Details
                   </h3>
                 </div>
@@ -527,7 +561,7 @@ export default function PrescriptionDetails() {
             {/* Medicine Items Data Table Sheet */}
             <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
               <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/40">
-                <h3 className="text-xs font-extrabold text-[#0F2E6B] uppercase tracking-wider flex items-center gap-1.5">
+                <h3 className="text-xs font-extrabold text-[#061E8A] uppercase tracking-wider flex items-center gap-1.5">
                   <FileText size={14} /> Medicine List
                 </h3>
               </div>
@@ -556,7 +590,7 @@ export default function PrescriptionDetails() {
             {/* Instruction Panels Split Deck */}
             <div className="grid grid-cols-2 gap-6">
               <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
-                <h4 className="text-xs font-extrabold text-[#0F2E6B] uppercase tracking-wider mb-4 flex items-center gap-1.5">
+                <h4 className="text-xs font-extrabold text-[#061E8A] uppercase tracking-wider mb-4 flex items-center gap-1.5">
                   <Info size={14} /> Dosage Instructions
                 </h4>
                 <ul className="space-y-3 text-xs text-slate-500 font-semibold">
@@ -576,7 +610,7 @@ export default function PrescriptionDetails() {
               </div>
 
               <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
-                <h4 className="text-xs font-extrabold text-[#0F2E6B] uppercase tracking-wider mb-4 flex items-center gap-1.5">
+                <h4 className="text-xs font-extrabold text-[#061E8A] uppercase tracking-wider mb-4 flex items-center gap-1.5">
                   <FileText size={14} /> Additional Notes
                 </h4>
                 <p className="text-xs text-slate-600 font-medium leading-relaxed bg-slate-50 p-3 rounded-lg border border-slate-100">
@@ -592,7 +626,7 @@ export default function PrescriptionDetails() {
 
             {/* Dispensing Checklist Module */}
             <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
-              <h3 className="text-xs font-black text-[#0F2E6B] uppercase tracking-wider mb-5 flex items-center gap-1.5">
+              <h3 className="text-xs font-black text-[#061E8A] uppercase tracking-wider mb-5 flex items-center gap-1.5">
                 <Clock size={14} /> Dispensing Checklist
               </h3>
               <div className="space-y-2">
@@ -671,7 +705,7 @@ export default function PrescriptionDetails() {
 
             {/* Invoiced Accounting Summary Panel Box */}
             <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
-              <h3 className="text-xs font-black text-[#0F2E6B] uppercase tracking-wider mb-4">Prescription Summary</h3>
+              <h3 className="text-xs font-black text-[#061E8A] uppercase tracking-wider mb-4">Prescription Summary</h3>
               <div className="space-y-2 text-xs font-medium text-slate-600 pb-3 border-b border-slate-100">
                 <div className="flex justify-between">
                   <span>Subtotal ({bill.lineItems.length} {bill.lineItems.length === 1 ? 'Item' : 'Items'})</span>
@@ -694,7 +728,7 @@ export default function PrescriptionDetails() {
           <div className="col-span-12 mt-6">
             <div className="bg-white rounded-2xl border border-slate-100 shadow-[0_4px_20px_-4px_rgba(15,46,107,0.04)] overflow-hidden">
               <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
-                <h3 className="text-xs font-black text-[#0F2E6B] uppercase tracking-wider flex items-center gap-1.5">
+                <h3 className="text-xs font-black text-[#061E8A] uppercase tracking-wider flex items-center gap-1.5">
                   <FileText size={14} className="text-blue-600" /> Prescribed Medications
                 </h3>
               </div>
@@ -749,10 +783,10 @@ export default function PrescriptionDetails() {
             <div className="flex gap-3">
               <button
                 type="button"
-                onClick={() => navigate(-1)}
-                className="px-5 py-2.5 bg-slate-50 text-slate-500 rounded-xl text-xs font-bold hover:bg-slate-100 transition-all"
+                onClick={handleCancelPrescription}
+                className="px-5 py-2.5 bg-red-50 text-red-600 hover:bg-red-100 rounded-xl text-xs font-bold transition-all border border-red-100"
               >
-                Cancel
+                Cancel Prescription
               </button>
               <button
                 type="button"
@@ -760,7 +794,7 @@ export default function PrescriptionDetails() {
                 disabled={!isVerified || !isPaid}
                 className={`px-6 py-2.5 text-white rounded-xl text-xs font-bold shadow-lg transition-all ${(!isVerified || !isPaid)
                   ? 'bg-slate-300 shadow-none cursor-not-allowed text-slate-500'
-                  : 'bg-[#0F2E6B] shadow-blue-900/10 hover:bg-[#153b82]'
+                  : 'bg-[#061E8A] shadow-blue-900/10 hover:bg-[#04155f]'
                   }`}
               >
                 Proceed to Dispense →
@@ -770,6 +804,33 @@ export default function PrescriptionDetails() {
         </div>
 
       </div>
+
+      {/* Confirm Disposal Modal */}
+      <ConfirmDisposalModal
+        open={isCancelModalOpen}
+        title="Cancel Prescription"
+        message="Are you sure you want to cancel this prescription? This action will soft-delete the record and log it in the Disposal Report."
+        type="prescription"
+        onConfirm={async (reason) => {
+          try {
+            await cancelPrescription(data.dbId, reason);
+            Swal.fire({
+              toast: true,
+              position: "top-end",
+              icon: "success",
+              title: "Prescription cancelled successfully.",
+              showConfirmButton: false,
+              timer: 2000
+            });
+            setIsCancelModalOpen(false);
+            navigate(-1);
+          } catch (error) {
+            console.error("Failed to cancel prescription", error);
+            Swal.fire("Error", "Failed to cancel prescription.", "error");
+          }
+        }}
+        onCancel={() => setIsCancelModalOpen(false)}
+      />
     </div>
   );
 }

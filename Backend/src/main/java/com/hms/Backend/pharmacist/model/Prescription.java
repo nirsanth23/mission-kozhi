@@ -44,6 +44,8 @@ public class Prescription {
     @Column(name = "visit_id")
     private Long visitId;
 
+    private Boolean deleted = false;
+
     @OneToMany(mappedBy = "prescription", fetch = FetchType.EAGER)
     // Leave write ownership with the doctor workflow to prevent pharmacy reads from mutating line items.
     private List<PrescriptionItem> items = new ArrayList<>();
