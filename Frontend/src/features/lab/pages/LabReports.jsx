@@ -142,7 +142,7 @@ const LabReports = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
             {/* Total reports summary */}
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 flex items-center gap-4">
-              <div className="p-3 bg-blue-50 rounded-xl text-[#2aa7ff]">
+              <div className="p-3 bg-blue-50 rounded-xl text-[#061E8A]">
                 <FileText size={24} />
               </div>
               <div>
@@ -172,7 +172,6 @@ const LabReports = () => {
             </div>
           </div>
 
-          {/* Search and filter controls */}
           <div className="flex flex-nowrap items-center gap-3 mb-6 bg-white p-3 rounded-2xl border border-gray-100 shadow-sm overflow-x-auto whitespace-nowrap scrollbar-hide">
             <div className="relative flex-shrink-0">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
@@ -181,14 +180,14 @@ const LabReports = () => {
                 placeholder="Patient code..."
                 value={filters.patientCode}
                 onChange={(e) => setFilters({ ...filters, patientCode: e.target.value })}
-                className="pl-10 pr-4 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#2aa7ff] transition w-60"
+                className="pl-10 pr-4 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#061E8A] transition w-60"
               />
             </div>
 
             <select
               value={filters.testName}
               onChange={(e) => setFilters({ ...filters, testName: e.target.value })}
-              className="px-4 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl text-sm font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#2aa7ff] transition w-55 flex-shrink-0 cursor-pointer"
+              className="px-4 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl text-sm font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#061E8A] transition w-55 flex-shrink-0 cursor-pointer"
             >
               <option value="">All Tests</option>
               {allTests.map(name => (
@@ -204,7 +203,7 @@ const LabReports = () => {
                 type="date"
                 value={filters.fromDate}
                 onChange={(e) => setFilters({ ...filters, fromDate: e.target.value })}
-                className="px-4 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#2aa7ff] transition"
+                className="px-4 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#061E8A] transition"
               />
             </div>
 
@@ -214,14 +213,14 @@ const LabReports = () => {
                 type="date"
                 value={filters.toDate}
                 onChange={(e) => setFilters({ ...filters, toDate: e.target.value })}
-                className="px-4 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#2aa7ff] transition"
+                className="px-4 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#061E8A] transition"
               />
             </div>
 
             <div className="flex items-center gap-2 ml-auto flex-shrink-0">
               <button
                 onClick={handleSearch}
-                className="bg-[#2aa7ff] text-white px-6 py-2.5 rounded-xl text-sm font-bold hover:bg-blue-600 transition flex items-center gap-2 shadow-md shadow-blue-100 active:scale-95"
+                className="bg-[#061E8A] text-white px-6 py-2.5 rounded-xl text-sm font-bold hover:bg-[#041357] transition flex items-center gap-2 shadow-md shadow-blue-100 active:scale-95"
               >
                 <Search size={16} /> Search
               </button>
@@ -274,7 +273,7 @@ const LabReports = () => {
                       key={report.id} 
                       className={`hover:bg-gray-50 transition ${idx % 2 === 1 ? 'bg-[#fafafa]' : 'bg-white'}`}
                     >
-                      <td className="px-6 py-4 font-mono text-sm font-bold text-[#2aa7ff]">LAB-{report.id}</td>
+                      <td className="px-6 py-4 font-mono text-sm font-bold text-[#061E8A]">LAB-{report.id}</td>
                       <td className="px-6 py-4 font-bold text-gray-900">{report.patientName}</td>
                       <td className="px-6 py-4 text-sm text-gray-600 font-medium">{report.patientCode}</td>
                       <td className="px-6 py-4 font-medium text-gray-800">{report.testName}</td>
@@ -344,7 +343,7 @@ const LabReports = () => {
                       onClick={() => setCurrentPage(page)}
                       className={`w-10 h-10 flex items-center justify-center rounded-xl text-sm font-bold transition-all ${
                         currentPage === page
-                          ? 'bg-[#2aa7ff] text-white shadow-lg shadow-blue-100'
+                          ? 'bg-[#061E8A] text-white shadow-lg shadow-blue-100'
                           : 'border border-gray-200 text-gray-600 hover:bg-gray-50'
                       }`}
                     >

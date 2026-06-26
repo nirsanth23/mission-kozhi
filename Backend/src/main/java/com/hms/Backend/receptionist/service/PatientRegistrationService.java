@@ -28,8 +28,11 @@ public class PatientRegistrationService {
         return patientRegistrationRepository.findAll();
     }
 
-    // Save a new patient. It first checks if the NIC is already there.
+    // Save a new patient. It first checks if the Patient ID is already there.
     public PatientRegistration registerPatient(PatientRegistration patient) {
+        if (patient.getPatientId() == null || patient.getPatientId().isBlank() || "Loading...".equals(patient.getPatientId())) {
+            patient.setPatientId(getNextPatientId());
+        }
         Optional<PatientRegistration> existing = patientRegistrationRepository.findById(patient.getNic());
         if (existing.isPresent()) {
             throw new RuntimeException("Patient with this NIC already exists.");
@@ -93,6 +96,9 @@ public class PatientRegistrationService {
             existing.setEmergencyContact(updatedDetails.getEmergencyContact());
             existing.setEmergencyName(updatedDetails.getEmergencyName());
             existing.setEmergencyRelationship(updatedDetails.getEmergencyRelationship());
+            existing.setDob(updatedDetails.getDob());
+            existing.setInsuranceProvider(updatedDetails.getInsuranceProvider());
+            existing.setInsurancePolicyNumber(updatedDetails.getInsurancePolicyNumber());
             return patientRegistrationRepository.save(existing);
         }
         throw new RuntimeException("Patient not found");

@@ -61,10 +61,6 @@ public class PatientPortalService {
         if (dto.getPassword() == null || dto.getPassword().length() < 8)
             throw new ResponseStatusException(BAD_REQUEST, "Password must be at least 8 characters");
 
-        // Check for duplicate NIC
-        if (patientRegistrationRepository.findById(dto.getNic()).isPresent())
-            throw new ResponseStatusException(CONFLICT, "A patient record with this NIC already exists");
-
         // Check for duplicate email in portal accounts
         if (portalAccountRepository.findByEmail(dto.getEmail()).isPresent())
             throw new ResponseStatusException(CONFLICT, "This email is already registered for portal access");

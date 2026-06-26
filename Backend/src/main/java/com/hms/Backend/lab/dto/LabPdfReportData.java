@@ -42,6 +42,9 @@ public class LabPdfReportData {
     private String colonyCount;
     private String interpretation;
 
+    // Technician's overall comment for the report
+    private String overallComments;
+
     @Data
     @Builder
     @NoArgsConstructor
@@ -52,5 +55,6 @@ public class LabPdfReportData {
         private String unit;
         private String refRange;
         private String flag; // NORMAL, HIGH, LOW
+        private String comment; // Per-parameter technician comment
     }
 }

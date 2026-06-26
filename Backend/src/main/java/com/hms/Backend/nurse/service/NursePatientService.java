@@ -107,26 +107,25 @@ public class NursePatientService {
                 return java.util.Collections.emptyList();
             }
 
-            List<String> assignedDoctorIds = assignments.stream()
-                    .map(com.hms.Backend.admin.model.OutpatientRoomAssignment::getDoctorId)
+            List<String> assignedDoctorNames = assignments.stream()
+                    .map(com.hms.Backend.admin.model.OutpatientRoomAssignment::getDoctorName)
                     .filter(java.util.Objects::nonNull)
                     .collect(Collectors.toList());
 
-            if (assignedDoctorIds.isEmpty()) {
+            if (assignedDoctorNames.isEmpty()) {
                 return java.util.Collections.emptyList();
             }
 
             // Fetch appointments for these doctors today
             List<com.hms.Backend.receptionist.model.PatientAppointment> appointments = 
-                    patientAppointmentRepository.findByDoctorDoctorIdInAndAppointmentDate(assignedDoctorIds, today.toString());
+                    patientAppointmentRepository.findByDoctorNameInAndAppointmentDate(assignedDoctorNames, today.toString());
 
             if (appointments == null || appointments.isEmpty()) {
                 return java.util.Collections.emptyList();
             }
 
             List<String> patientIds = appointments.stream()
-                    .filter(a -> a.getPatient() != null)
-                    .map(a -> a.getPatient().getPatientId())
+                    .map(a -> a.getPatientId())
                     .filter(java.util.Objects::nonNull)
                     .distinct()
                     .collect(Collectors.toList());
@@ -237,12 +236,12 @@ public class NursePatientService {
                 outpatientRoomAssignmentRepository.findByNurseIdAndAssignmentDate(nurseId, today);
         
         if (!opdAssignments.isEmpty()) {
-            List<String> assignedDoctorIds = opdAssignments.stream()
-                    .map(com.hms.Backend.admin.model.OutpatientRoomAssignment::getDoctorId)
+            List<String> assignedDoctorNames = opdAssignments.stream()
+                    .map(com.hms.Backend.admin.model.OutpatientRoomAssignment::getDoctorName)
                     .collect(Collectors.toList());
             
-            boolean hasAppointment = patientAppointmentRepository.findByDoctorDoctorIdInAndAppointmentDate(assignedDoctorIds, today.toString()).stream()
-                    .anyMatch(a -> a.getPatient() != null && patientId.equals(a.getPatient().getPatientId()));
+            boolean hasAppointment = patientAppointmentRepository.findByDoctorNameInAndAppointmentDate(assignedDoctorNames, today.toString()).stream()
+                    .anyMatch(a -> patientId.equals(a.getPatientId()));
             
             if (hasAppointment) return true;
         }
@@ -300,9 +299,11 @@ public class NursePatientService {
             if (ip != null) {
                 map.put("admissionDate", ip.getAdmissionDate());
                 map.put("patientId", ip.getPatientId());
+                map.put("inpatientId", ip.getId());
             } else {
                 map.put("admissionDate", null);
                 map.put("patientId", null);
+                map.put("inpatientId", null);
             }
             
             return map;

@@ -130,3 +130,113 @@ export const updateUserProfile = async (id, data) => {
   return response.data;
 };
 
+// Admin Inventory management endpoints
+export const getAllInventoryItems = async () => {
+  const response = await axios.get(`${API_BASE}/inventory`);
+  return response.data;
+};
+
+export const createInventoryItem = async (data) => {
+  const response = await axios.post(`${API_BASE}/inventory`, data);
+  return response.data;
+};
+
+export const updateInventoryItem = async (id, data) => {
+  const response = await axios.put(`${API_BASE}/inventory/${id}`, data);
+  return response.data;
+};
+
+export const deleteInventoryItem = async (id) => {
+  const response = await axios.delete(`${API_BASE}/inventory/${id}`);
+  return response.data;
+};
+
+// Admin Blood Bank management endpoints
+export const getAllBloodUnits = async () => {
+  const response = await axios.get(`${API_BASE}/blood-units`);
+  return response.data;
+};
+
+export const createBloodUnit = async (data) => {
+  const response = await axios.post(`${API_BASE}/blood-units`, data);
+  return response.data;
+};
+
+export const updateBloodUnit = async (id, data) => {
+  const response = await axios.put(`${API_BASE}/blood-units/${id}`, data);
+  return response.data;
+};
+
+export const deleteBloodUnit = async (id) => {
+  const response = await axios.delete(`${API_BASE}/blood-units/${id}`);
+  return response.data;
+};
+
+export const getBloodUnitById = async (id) => {
+  const response = await axios.get(`${API_BASE}/blood-units/${id}`);
+  return response.data;
+};
+
+export const getAllDonors = async () => {
+  const response = await axios.get(`${API_BASE}/donors`);
+  return response.data;
+};
+
+export const registerDonor = async (data) => {
+  const response = await axios.post(`${API_BASE}/donors`, data);
+  return response.data;
+};
+
+export const updateDonor = async (id, data) => {
+  const response = await axios.put(`${API_BASE}/donors/${id}`, data);
+  return response.data;
+};
+
+export const deleteDonor = async (id) => {
+  const response = await axios.delete(`${API_BASE}/donors/${id}`);
+  return response.data;
+};
+
+export const getAllBloodRequests = async () => {
+  const response = await axios.get(`${API_BASE}/blood-requests`);
+  return response.data;
+};
+
+export const createBloodRequest = async (data) => {
+  const response = await axios.post(`${API_BASE}/blood-requests`, data);
+  return response.data;
+};
+
+export const updateBloodRequestStatus = async (id, status) => {
+  const response = await axios.put(`${API_BASE}/blood-requests/${id}/status`, { status });
+  return response.data;
+};
+
+// Admin Assets management endpoints
+export const getAllAssets = async () => {
+  const response = await axios.get(`${API_BASE}/assets`);
+  return response.data;
+};
+
+export const createAsset = async (data) => {
+  const response = await axios.post(`${API_BASE}/assets`, data);
+  return response.data;
+};
+
+export const updateAsset = async (id, data) => {
+  const response = await axios.put(`${API_BASE}/assets/${id}`, data);
+  return response.data;
+};
+
+export const deleteAsset = async (id) => {
+  const response = await axios.delete(`${API_BASE}/assets/${id}`);
+  return response.data;
+};
+
+export const getDepartments = async () => {
+  const response = await axios.get(`${API_BASE}/settings/departments`);
+  return response.data;
+};
+
+
+

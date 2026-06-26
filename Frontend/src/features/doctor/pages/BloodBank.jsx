@@ -12,8 +12,10 @@ import {
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import bloodLabImg from '../../../assets/blood_lab.png';
+
 import { getPendingTransfusionRequests, createTransfusionRequest } from '../api/bloodBankApi';
 import { getDoctorPatient, getAllRegisteredPatients } from '../api/patientsApi';
+
 
 const BloodBank = () => {
   // Live Blood Stock Inventory State
@@ -30,6 +32,7 @@ const BloodBank = () => {
 
   // Pending Transfusion Requests List State
   const [requests, setRequests] = useState([]);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -67,6 +70,7 @@ const BloodBank = () => {
 
     fetchRequests();
     fetchAllPatients();
+
   }, []);
 
   // Form State
@@ -208,6 +212,7 @@ const BloodBank = () => {
       return;
     }
 
+
     try {
       const payload = {
         patientId: formPatientId.trim(),
@@ -219,6 +224,7 @@ const BloodBank = () => {
       const newRequest = await createTransfusionRequest(payload);
       
       setRequests(prev => [newRequest, ...prev]);
+
 
       // Toast Notification
       Swal.fire({

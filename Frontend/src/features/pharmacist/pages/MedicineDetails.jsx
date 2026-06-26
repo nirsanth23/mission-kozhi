@@ -576,11 +576,12 @@ export default function MedicineDetails() {
             />
 
             {/* GLOBAL ACTIONS DISPATCH FOOTER SHEET SECTION */}
-            <div className="mt-8 flex justify-start bg-white border border-slate-100 rounded-2xl p-4 shadow-sm">
+            {/* Actions Card */}
+            <div className="space-y-3 pt-2">
                 <button
                     type="button"
                     onClick={() => navigate(-1)}
-                    className="flex items-center gap-1.5 border border-slate-200 px-4 py-2 bg-white rounded-xl text-xs font-bold text-slate-600 shadow-sm hover:bg-slate-50 transition-colors"
+                    className="w-full bg-white hover:bg-slate-50 text-slate-500 py-3 rounded-xl font-bold flex items-center justify-center gap-2 border border-slate-200 transition-all active:scale-[0.98] shadow-sm cursor-pointer text-xs"
                 >
                     <ArrowLeft size={16} /> Back to Inventory List
                 </button>

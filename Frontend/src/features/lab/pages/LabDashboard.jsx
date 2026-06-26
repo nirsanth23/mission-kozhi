@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  ChevronLeft, 
-  ChevronRight, 
-  ClipboardList, 
-  Zap, 
-  RefreshCcw, 
+import {
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  LayoutList,
+  Zap,
+  RefreshCcw,
   CheckCircle2,
   Package
 } from 'lucide-react';
@@ -112,7 +113,7 @@ function LabDashboard() {
         <main className="flex-1 overflow-auto p-8">
           {/* Header Section */}
           <div className="mb-8">
-            <h1 className="text-3xl font-black text-[#0F2E6B] tracking-tight">Lab Operations</h1>
+            <h1 className="text-3xl font-black text-[#0F2E6B] tracking-tight">Lab Dashboard</h1>
             <p className="text-gray-500 mt-1 font-medium">
               Current session: <span className="text-[#0F2E6B] font-bold">08:00 AM - 04:00 PM</span> • {formattedDate}
             </p>
@@ -182,24 +183,26 @@ function LabDashboard() {
             <div className="col-span-12 lg:col-span-9">
               <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
                 <div className="p-6 border-b border-gray-50 flex items-center justify-between bg-white">
-                  <h2 className="text-lg font-black text-[#0F2E6B]">Work Queue Summary</h2>
-                  <button 
+                  <h2 className="text-lg font-semibold text-[#0F2E6B] flex items-center">
+                    <LayoutList size={20} className="mr-2" /> Today's Test Queue
+                  </h2>
+                  <button
                     onClick={() => navigate('/lab/tests')}
-                    className="text-xs font-bold text-blue-500 hover:underline"
+                    className="text-xs font-bold text-blue-500 hover:underline flex items-center"
                   >
-                    View All Requests
+                    View all orders <ChevronRight size={14} className="ml-1" />
                   </button>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full">
-                    <thead className="bg-[#F8F9FB] border-b border-gray-100">
+                    <thead className="bg-[#061E8A] border-b border-gray-100 text-white">
                       <tr>
-                        <th className="px-6 py-4 text-left text-[11px] font-black text-gray-400 uppercase tracking-wider">Patient ID</th>
-                        <th className="px-6 py-4 text-left text-[11px] font-black text-gray-400 uppercase tracking-wider">Test</th>
-                        <th className="px-6 py-4 text-left text-[11px] font-black text-gray-400 uppercase tracking-wider">Doctor</th>
-                        <th className="px-6 py-4 text-left text-[11px] font-black text-gray-400 uppercase tracking-wider">Availability</th>
-                        <th className="px-6 py-4 text-center text-[11px] font-black text-gray-400 uppercase tracking-wider">Status</th>
-                        <th className="px-6 py-4 text-right text-[11px] font-black text-gray-400 uppercase tracking-wider">Action</th>
+                        <th className="px-6 py-4 text-left text-[11px] font-black text-white uppercase tracking-wider">Patient ID</th>
+                        <th className="px-6 py-4 text-left text-[11px] font-black text-white uppercase tracking-wider">Patient</th>
+                        <th className="px-6 py-4 text-left text-[11px] font-black text-white uppercase tracking-wider">Test</th>
+                        <th className="px-6 py-4 text-left text-[11px] font-black text-white uppercase tracking-wider">Doctor</th>
+                        <th className="px-6 py-4 text-left text-[11px] font-black text-white uppercase tracking-wider">Availability</th>
+                        <th className="px-6 py-4 text-center text-[11px] font-black text-white uppercase tracking-wider">Status</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-50">
@@ -209,9 +212,19 @@ function LabDashboard() {
                         <tr><td colSpan="6" className="py-20 text-center text-gray-400 font-medium">No tests in queue.</td></tr>
                       ) : (
                         testData.slice(0, 10).map((test, idx) => (
-                          <tr key={`${test.itemId}-${idx}`} className="hover:bg-blue-50/30 transition-colors group">
+                          <tr
+                            key={`${test.itemId}-${idx}`}
+                            className="hover:bg-blue-50/30 transition-colors cursor-pointer group"
+                            onClick={() => navigate(`/lab/requests/${test.itemId}`)}
+                          >
                             <td className="px-6 py-4 whitespace-nowrap">
                               <span className="text-sm font-black text-[#0F2E6B]">{test.patientId || "P-N/A"}</span>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <div className="text-sm font-bold text-gray-900">{test.patientName || "-"}</div>
+                              <div className="text-[11px] text-gray-500 mt-0.5">
+                                {test.patientAge ? `${test.patientAge}/${test.patientGender ? test.patientGender.charAt(0).toUpperCase() : '-'}` : '-'}
+                              </div>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-700">{test.testName}</td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-500">{test.doctorName}</td>
@@ -226,14 +239,6 @@ function LabDashboard() {
                               <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${getStatusStyle(test.status)}`}>
                                 {test.status.replace(/_/g, " ")}
                               </span>
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-right">
-                              <button 
-                                onClick={() => navigate(`/lab/requests/${test.itemId}`)}
-                                className="text-[#0F2E6B] text-xs font-black hover:text-blue-700 group-hover:translate-x-1 transition-transform inline-flex items-center"
-                              >
-                                MANAGE ORDER <ChevronRight size={14} className="ml-1" />
-                              </button>
                             </td>
                           </tr>
                         ))
@@ -252,7 +257,7 @@ function LabDashboard() {
                   <h3 className="text-sm font-black text-[#0F2E6B] uppercase tracking-wider">Daily Volume</h3>
                   <span className="text-[10px] font-black uppercase bg-gray-100 px-2 py-1 rounded text-gray-500">This Week</span>
                 </div>
-                
+
                 {/* Dynamic Chart Area - Premium aesthetics with HSL styling & micro-animations */}
                 <div className="flex items-end justify-between gap-2 px-1 mb-4 h-24">
                   {stats.dailyVolumes && stats.dailyVolumes.length > 0 ? (
@@ -264,22 +269,21 @@ function LabDashboard() {
                           <div className="absolute bottom-full mb-1.5 bg-[#0F2E6B] text-white text-[9px] font-black py-1 px-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10 shadow-md">
                             {item.count} test{item.count !== 1 ? 's' : ''}
                           </div>
-                          <div 
-                            className={`w-full rounded-t-sm transition-all duration-500 ${
-                              isToday 
-                                ? 'bg-[#0F2E6B] shadow-sm' 
-                                : 'bg-blue-100 group-hover:bg-blue-200'
-                          }`}
-                          style={{ height: `${item.percentage}%` }}
-                        ></div>
-                      </div>
-                    );
-                  })
+                          <div
+                            className={`w-full rounded-t-sm transition-all duration-500 ${isToday
+                              ? 'bg-[#0F2E6B] shadow-sm'
+                              : 'bg-blue-100 group-hover:bg-blue-200'
+                              }`}
+                            style={{ height: `${item.percentage}%` }}
+                          ></div>
+                        </div>
+                      );
+                    })
                   ) : (
                     <div className="w-full text-center py-8 text-gray-400 text-xs font-medium">No volume data</div>
                   )}
                 </div>
-                
+
                 <div className="grid grid-cols-7 text-center text-[9px] font-black text-gray-300 uppercase tracking-widest mb-4">
                   {stats.dailyVolumes && stats.dailyVolumes.length > 0 ? (
                     stats.dailyVolumes.map((item, i) => {
@@ -309,13 +313,12 @@ function LabDashboard() {
                     <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Total Tests</p>
                   </div>
                   <div className="text-right">
-                    <p className={`text-xs font-black flex items-center justify-end ${
-                      stats.weeklyChangePercentage > 0 
-                        ? 'text-green-500' 
-                        : stats.weeklyChangePercentage < 0 
-                          ? 'text-red-500' 
-                          : 'text-gray-400'
-                    }`}>
+                    <p className={`text-xs font-black flex items-center justify-end ${stats.weeklyChangePercentage > 0
+                      ? 'text-green-500'
+                      : stats.weeklyChangePercentage < 0
+                        ? 'text-red-500'
+                        : 'text-gray-400'
+                      }`}>
                       <span className="mr-0.5">{stats.weeklyChangePercentage > 0 ? '↗' : stats.weeklyChangePercentage < 0 ? '↘' : '•'}</span>
                       {stats.weeklyChangePercentage > 0 ? '+' : ''}{stats.weeklyChangePercentage.toFixed(0)}%
                     </p>
@@ -338,18 +341,16 @@ function LabDashboard() {
                       const isCritical = alert.alertType === 'CRITICAL' || (alert.alertMessage && alert.alertMessage.toUpperCase().includes('CRITICAL'));
                       return (
                         <div key={alert.id} className="flex items-start gap-3 group">
-                          <div className={`w-1.5 h-10 rounded-full flex-shrink-0 mt-0.5 ${
-                            isCritical ? 'bg-red-500' : 'bg-orange-400'
-                          }`}></div>
+                          <div className={`w-1.5 h-10 rounded-full flex-shrink-0 mt-0.5 ${isCritical ? 'bg-red-500' : 'bg-orange-400'
+                            }`}></div>
                           <div className="flex-1">
                             <p className="text-[12px] font-bold text-[#0F2E6B] leading-tight">{alert.itemName}</p>
-                            <p className={`text-[10px] font-black uppercase tracking-wider mt-1 ${
-                              isCritical ? 'text-red-500' : 'text-orange-500'
-                            }`}>
+                            <p className={`text-[10px] font-black uppercase tracking-wider mt-1 ${isCritical ? 'text-red-500' : 'text-orange-500'
+                              }`}>
                               {alert.alertMessage}
                             </p>
                           </div>
-                          <button 
+                          <button
                             onClick={() => handleAcknowledge(alert.id)}
                             className="text-gray-400 hover:text-blue-600 transition-colors"
                             title="Acknowledge alert"
@@ -366,7 +367,7 @@ function LabDashboard() {
                   )}
                 </div>
 
-                <button 
+                <button
                   onClick={() => navigate('/lab/inventory')}
                   className="mt-auto w-full bg-[#F3F7FA] hover:bg-gray-100 text-[#0F2E6B] text-[10px] font-black uppercase tracking-widest py-3 rounded-xl transition-colors"
                 >
@@ -420,7 +421,7 @@ function LabDashboard() {
                 </div>
               </div>
             </div>
-            
+
             {/* Optional: Add another small card next to calendar for balance */}
             <div className="col-span-12 lg:col-span-8">
               <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 h-full flex flex-col justify-center items-center text-center">

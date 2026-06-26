@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Loader2, CheckCircle2, RefreshCcw } from 'lucide-react';
+import { Search, Loader2, CheckCircle2, RefreshCcw, Eye } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
 import { getMyActiveTests, collectSample } from '../services/labService';
 
 function SampleCollection() {
+  const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTests, setActiveTests] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -49,7 +51,7 @@ function SampleCollection() {
         icon: 'error',
         title: 'Error',
         text: 'Error collecting sample: ' + (error.response?.data?.message || "Unknown error"),
-        confirmButtonColor: '#2aa7ff'
+        confirmButtonColor: '#061E8A'
       });
     } finally {
       setProcessingId(null);
@@ -103,6 +105,12 @@ function SampleCollection() {
         <Sidebar />
         <div className="flex-1 overflow-auto">
           <div className="px-8 py-6">
+            {/* Breadcrumb */}
+            <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-3">
+              <span className="hover:text-[#061E8A] cursor-pointer transition-colors">Dashboard</span>
+              <span>›</span>
+              <span className="text-gray-600 font-semibold">Sample Collection</span>
+            </div>
             <h1 className="text-[22px] font-bold text-black mb-6">Specimen Collection</h1>
 
             <div className="flex flex-nowrap items-center gap-3 mb-6 bg-white p-3 rounded-2xl border border-gray-100 shadow-sm overflow-x-auto whitespace-nowrap scrollbar-hide">
@@ -111,7 +119,7 @@ function SampleCollection() {
                 <input
                   type="text"
                   placeholder="Search by Patient Name or Item ID..."
-                  className="w-full pl-10 pr-4 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#2aa7ff] transition"
+                  className="w-full pl-10 pr-4 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#061E8A] transition"
                   value={searchQuery}
                   onChange={(e) => {
                     setSearchQuery(e.target.value);
@@ -128,32 +136,33 @@ function SampleCollection() {
               </button>
             </div>
 
-            <div className="bg-white rounded-xl shadow-[0_8px_20px_rgba(0,0,0,0.08)] overflow-hidden">
-              <div className="px-4 py-3">
-                <div className="bg-gray-100 px-6 py-4 rounded-2xl">
-                  <div className="grid grid-cols-[100px_1fr_1fr_180px_140px_140px] items-center text-sm font-semibold text-gray-700 text-center">
-                    <div>Item ID</div>
-                    <div>Patient</div>
-                    <div>Test Name</div>
-                    <div>Barcode / Status</div>
-                    <div>Collection</div>
-                    <div>Action</div>
-                  </div>
-                </div>
-
-                <div className="px-6 py-2 max-h-[500px] overflow-y-auto">
-                  {loading ? (
-                    <div className="py-20 text-center text-gray-500 flex flex-col items-center gap-2">
-                      <Loader2 className="animate-spin text-[#2aa7ff]" />
-                      <p>Fetching active work list...</p>
+            <div className="bg-white rounded-xl shadow-[0_8px_20px_rgba(0,0,0,0.08)] overflow-hidden flex flex-col">
+              <div className="overflow-x-auto flex-1">
+                <div className="min-w-[800px]">
+                  <div className="bg-[#061E8A] px-6 py-4 rounded-t-xl">
+                    <div className="grid grid-cols-[100px_1fr_1fr_180px_140px_140px] items-center text-sm font-semibold text-white text-center">
+                      <div>Item ID</div>
+                      <div>Patient</div>
+                      <div>Test Name</div>
+                      <div>Barcode / Status</div>
+                      <div>Collection</div>
+                      <div>Action</div>
                     </div>
-                  ) : visibleRows.length > 0 ? (
-                    visibleRows.map((test) => (
-                      <div
-                        key={test.itemId}
-                        className="grid grid-cols-[100px_1fr_1fr_180px_140px_140px] items-center py-4 text-sm text-gray-700 border-b border-gray-100 last:border-b-0 text-center"
-                      >
-                        <div className="font-mono text-gray-500">#{test.itemId}</div>
+                  </div>
+
+                  <div className="py-2 max-h-[500px] overflow-y-auto">
+                    {loading ? (
+                      <div className="py-20 text-center text-gray-500 flex flex-col items-center gap-2">
+                        <Loader2 className="animate-spin text-[#061E8A]" />
+                        <p>Fetching active work list...</p>
+                      </div>
+                    ) : visibleRows.length > 0 ? (
+                      visibleRows.map((test) => (
+                        <div
+                          key={test.itemId}
+                          className="grid grid-cols-[100px_1fr_1fr_180px_140px_140px] items-center px-6 py-4 text-sm text-gray-700 border-b border-gray-100 last:border-b-0 text-center"
+                        >
+                        <div className="font-mono font-semibold text-gray-800">#{test.itemId}</div>
                         <div className="font-bold">{test.patientName}</div>
                         <div>{test.testName}</div>
                         <div className="flex flex-col gap-1 items-center">
@@ -176,17 +185,13 @@ function SampleCollection() {
                         </div>
 
                         <div className="flex justify-center">
-                          {!test.sampleCollected ? (
-                            <button
-                              onClick={() => handleMarkCollected(test.itemId)}
-                              disabled={processingId === test.itemId}
-                              className="bg-[#2aa7ff] text-white px-4 py-1.5 rounded-lg text-xs font-bold hover:bg-blue-600 transition flex items-center justify-center min-w-[120px]"
-                            >
-                              {processingId === test.itemId ? <Loader2 size={14} className="animate-spin" /> : "Mark Collected"}
-                            </button>
-                          ) : (
-                            <span className="text-gray-400 text-xs italic">Ready for Processing</span>
-                          )}
+                          <button
+                            onClick={() => navigate(`/lab/sample-collection/${test.itemId}`)}
+                            className="text-[#061E8A] hover:text-[#0b2bba] transition-colors p-1"
+                            title="View Details"
+                          >
+                            <Eye size={18} />
+                          </button>
                         </div>
                       </div>
                     ))
@@ -196,9 +201,11 @@ function SampleCollection() {
                     </div>
                   )}
                 </div>
+              </div>
+            </div>
 
-                {/* Controls for page navigation */}
-                {totalPages > 1 && (
+            {/* Controls for page navigation */}
+            {totalPages > 1 && (
                   <div className="px-6 py-8 border-t border-gray-50 bg-white">
                     <div className="flex flex-col items-center">
                       <div className="flex items-center gap-2 mb-4">
@@ -231,7 +238,7 @@ function SampleCollection() {
                               key={page}
                               onClick={() => setCurrentPage(page)}
                               className={`w-10 h-10 flex items-center justify-center rounded-xl text-sm font-bold transition-all ${currentPage === page
-                                  ? 'bg-[#2aa7ff] text-white shadow-lg shadow-blue-100'
+                                  ? 'bg-[#061E8A] text-white shadow-lg shadow-blue-100'
                                   : 'border border-gray-200 text-gray-600 hover:bg-gray-50'
                                 }`}
                             >
@@ -270,7 +277,6 @@ function SampleCollection() {
                     </div>
                   </div>
                 )}
-              </div>
             </div>
           </div>
         </div>

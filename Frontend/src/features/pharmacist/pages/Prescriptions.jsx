@@ -427,7 +427,7 @@ export default function Prescriptions() {
                 const isRowPending = !normStatus.includes("DISPENSED") && !normStatus.includes("FINISHED");
 
                 let statusLabel = "Pending";
-                let statusStyles = "bg-blue-50 text-blue-600 border border-blue-100";
+                let statusStyles = "bg-amber-50 text-amber-600 border-amber-100'";
 
                 if (normStatus.includes("DISPENSED") || normStatus.includes("FINISHED")) {
                   statusLabel = "Dispensed";

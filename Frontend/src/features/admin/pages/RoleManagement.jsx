@@ -269,58 +269,61 @@ function RoleManagement() {
 
   return (
     <section className="flex h-full w-full flex-col gap-4 overflow-hidden">
-      <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+      {/* Aligned Breadcrumbs and Create Button */}
+      <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between mb-2">
         <div>
-          <div className="flex items-center gap-2.5 text-[17px] font-semibold text-[#9097a1]">
-            <Link to="/admin/settings" className="transition hover:text-[#57b6e6]">Settings</Link>
-            <ChevronRight size={16} />
-            <h1 className="font-bold text-[#111318]">Role Management</h1>
+          <div className="flex items-center gap-2 text-[13px] font-semibold text-gray-400">
+            <span>User & Role Management</span>
+            <ChevronRight size={12} className="text-gray-300" />
+            <span className="text-gray-600">Role Management</span>
           </div>
-          <p className="mt-3 text-[15px] text-[#7c8592]">Manage user roles and their permissions in the system</p>
+          <h1 className="text-2xl font-bold text-[#0F2E6B] mt-1">Role Management</h1>
+          <p className="mt-1 text-[13px] text-gray-500">Manage user roles and their permissions in the system</p>
         </div>
 
         <button
           type="button"
           onClick={openCreateRoleModal}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#57b6e6] px-5 py-3 text-[15px] font-semibold text-white shadow-[0_10px_24px_rgba(87,182,230,0.28)] transition hover:bg-[#43aad9]"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0B2265] hover:bg-[#081a4d] px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-[#0B2265]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
         >
-          <Plus size={18} />
+          <Plus size={16} />
           Create Role
         </button>
       </header>
 
-      <section className="min-h-0 flex flex-1 flex-col rounded-[22px] border border-[#dce3ea] bg-white p-4 shadow-[0_8px_24px_rgba(24,39,75,0.08)]">
+      <section className="min-h-0 flex flex-1 flex-col rounded-2xl border border-[#dce3ea] bg-white p-5 shadow-sm">
+        {/* Filters */}
         <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex flex-1 flex-col gap-3 md:flex-row">
             <label className="relative min-w-0 flex-1">
-              <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#8d96a3]" />
+              <Search size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#8d96a3]" />
               <input
                 value={searchTerm}
                 onChange={(event) => setSearchTerm(event.target.value)}
                 placeholder="Search roles..."
-                className="h-12 w-full rounded-xl border border-[#dbe4ee] bg-[#f8fbfe] pl-11 pr-4 text-[14px] text-[#1d2632] outline-none transition focus:border-[#57b6e6]"
+                className="h-10 w-full rounded-xl border border-[#dbe4ee] bg-[#f8fbfe] pl-10 pr-4 text-xs text-[#1d2632] outline-none transition focus:bg-white focus:border-[#0B2265] focus:ring-2 focus:ring-[#0B2265]/5"
               />
             </label>
 
-            <label className="flex h-12 min-w-[160px] items-center gap-2 rounded-xl border border-[#dbe4ee] bg-[#f8fbfe] px-4 text-[14px] text-[#516071]">
-              <SlidersHorizontal size={18} className="text-[#57b6e6]" />
+            <label className="flex h-10 min-w-[160px] items-center gap-2 rounded-xl border border-[#dbe4ee] bg-[#f8fbfe] px-4 text-xs text-[#516071] focus-within:bg-white focus-within:border-[#0B2265]">
+              <SlidersHorizontal size={16} className="text-[#0B2265]" />
               <select
                 value={statusFilter}
                 onChange={(event) => setStatusFilter(event.target.value)}
-                className="w-full bg-transparent outline-none"
+                className="w-full bg-transparent outline-none cursor-pointer"
               >
-                <option>All</option>
-                <option>Active</option>
-                <option>Inactive</option>
+                <option value="All">All Statuses</option>
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
               </select>
             </label>
 
-            <label className="flex h-12 min-w-[190px] items-center gap-2 rounded-xl border border-[#dbe4ee] bg-[#f8fbfe] px-4 text-[14px] text-[#516071]">
-              <ShieldCheck size={18} className="text-[#57b6e6]" />
+            <label className="flex h-10 min-w-[190px] items-center gap-2 rounded-xl border border-[#dbe4ee] bg-[#f8fbfe] px-4 text-xs text-[#516071] focus-within:bg-white focus-within:border-[#0B2265]">
+              <ShieldCheck size={16} className="text-[#0B2265]" />
               <select
                 value={sortValue}
                 onChange={(event) => setSortValue(event.target.value)}
-                className="w-full bg-transparent outline-none"
+                className="w-full bg-transparent outline-none cursor-pointer"
               >
                 <option value="name-asc">Sort: Name A-Z</option>
                 <option value="name-desc">Sort: Name Z-A</option>
@@ -332,84 +335,84 @@ function RoleManagement() {
           </div>
         </div>
 
-        {pageError && <p className="mb-4 text-[14px] font-medium text-[#d73b3f]">{pageError}</p>}
-        {pageMessage && <p className="mb-4 text-[14px] font-medium text-[#2f9b67]">{pageMessage}</p>}
+        {pageError && <p className="mb-4 text-xs font-bold text-red-500">{pageError}</p>}
+        {pageMessage && <p className="mb-4 text-xs font-bold text-emerald-600">{pageMessage}</p>}
 
-        <div className="min-h-0 flex-1 overflow-hidden rounded-[18px] border border-[#e2e8ef]">
+        <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-[#e2e8ef]">
           <div className="h-full overflow-x-auto overflow-y-auto">
-            <table className="min-w-full text-left text-[15px] text-[#1f2937]">
+            <table className="min-w-full text-left text-xs text-[#1f2937]">
               <thead>
-                <tr className="bg-[#f4f8fb] text-[14px] font-semibold uppercase tracking-[0.03em] text-[#5d6a79]">
-                  <th className="px-5 py-4">Role Name</th>
-                  <th className="px-5 py-4">Description</th>
-                  <th className="px-5 py-4">Users Assigned</th>
-                  <th className="px-5 py-4">Permissions Summary</th>
-                  <th className="px-5 py-4">Status</th>
-                  <th className="px-5 py-4">Actions</th>
+                <tr className="bg-[#0B2265] text-white text-[11px] font-bold uppercase tracking-wider">
+                  <th className="px-5 py-3">Role Name</th>
+                  <th className="px-5 py-3">Description</th>
+                  <th className="px-5 py-3">Users Assigned</th>
+                  <th className="px-5 py-3">Permissions Summary</th>
+                  <th className="px-5 py-3">Status</th>
+                  <th className="px-5 py-3 text-center">Actions</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-gray-100 text-xs">
                 {loading && (
-                  <tr className="border-t border-[#edf2f6]">
-                    <td colSpan={6} className="px-5 py-12 text-center text-[15px] text-[#7c8794]">
+                  <tr>
+                    <td colSpan={6} className="px-5 py-12 text-center text-gray-400 font-medium bg-white">
                       Loading roles...
                     </td>
                   </tr>
                 )}
 
                 {!loading && filteredRoles.map((role) => (
-                  <tr key={role.id} className="border-t border-[#edf2f6] align-top">
-                    <td className="px-5 py-5">
-                      <div className="pt-1">
-                        <p className="text-[16px] font-semibold leading-6 text-[#18202a]">{role.name}</p>
-                      </div>
+                  <tr key={role.id} className="hover:bg-slate-50 transition-colors bg-white align-top">
+                    <td className="px-5 py-4 font-bold text-slate-800">
+                      <p className="text-slate-800 font-bold mt-1">{role.name}</p>
                     </td>
-                    <td className="max-w-[280px] px-5 py-5 align-top">
-                      <div className="pt-1 leading-6 text-[#4d5a69]">{role.description}</div>
+                    <td className="max-w-[280px] px-5 py-4 text-gray-500 font-medium">
+                      <p className="mt-1 leading-relaxed">{role.description}</p>
                     </td>
-                    <td className="px-5 py-5">
-                      <div className="inline-flex items-center gap-2 rounded-full bg-[#eef7fd] px-3 py-1.5 text-[14px] font-semibold text-[#2f84ae]">
-                        <Users size={15} />
+                    <td className="px-5 py-4">
+                      <div className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50/50 border border-blue-100 px-2.5 py-1 text-[11px] font-bold text-[#0B2265] mt-0.5">
+                        <Users size={12} />
                         {role.usersAssigned} users
                       </div>
                     </td>
-                    <td className="max-w-[260px] px-5 py-5 align-top">
-                      <div className="pt-1 leading-6 text-[#4d5a69]">{buildPermissionSummary(role.permissions)}</div>
+                    <td className="max-w-[260px] px-5 py-4 text-gray-500 font-medium">
+                      <p className="mt-1 leading-relaxed">{buildPermissionSummary(role.permissions)}</p>
                     </td>
-                    <td className="px-5 py-5">
+                    <td className="px-5 py-4">
                       <span
-                        className={`inline-flex rounded-full px-3.5 py-1.5 text-[14px] font-semibold ${
-                          role.status === 'Active' ? 'bg-[#2fb071] text-white' : 'bg-[#d73b3f] text-white'
+                        className={`inline-flex rounded-full px-3 py-0.5 text-[9px] font-black uppercase tracking-wide border mt-1 ${
+                          role.status === 'Active' 
+                            ? 'bg-emerald-50 text-emerald-600 border-emerald-100' 
+                            : 'bg-red-50 text-red-600 border-red-100'
                         }`}
                       >
                         {role.status}
                       </span>
                     </td>
-                    <td className="px-5 py-5">
-                      <div className="flex flex-col items-start gap-2">
+                    <td className="px-5 py-4">
+                      <div className="flex flex-col sm:flex-row items-center justify-center gap-2 mt-0.5">
                         <button
                           type="button"
                           onClick={() => openEditRoleModal(role)}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-[#d8e2eb] px-3 py-2 text-[13px] font-semibold text-[#325f7a] transition hover:border-[#57b6e6] hover:text-[#57b6e6]"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-200 text-gray-500 hover:border-[#0B2265] hover:text-[#0B2265] hover:bg-slate-50 transition-all text-[11px] font-semibold cursor-pointer"
                         >
-                          <SquarePen size={14} />
-                          Edit
+                          <SquarePen size={12} />
+                          <span>Edit</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => openPermissionsModal(role)}
-                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#d8e2eb] px-3 py-2 text-[13px] font-semibold text-[#325f7a] transition hover:border-[#57b6e6] hover:text-[#57b6e6]"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-200 text-gray-500 hover:border-[#0B2265] hover:text-[#0B2265] hover:bg-slate-50 transition-all text-[11px] font-semibold cursor-pointer"
                         >
-                          <Eye size={14} />
-                          View Permissions
+                          <Eye size={12} />
+                          <span>View</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => openDeleteModal(role)}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-[#f1c5c7] px-3 py-2 text-[13px] font-semibold text-[#cc4b50] transition hover:bg-[#fff1f1]"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-200 text-red-500 hover:bg-red-50 transition-all text-[11px] font-semibold cursor-pointer"
                         >
-                          <Trash2 size={14} />
-                          Delete
+                          <Trash2 size={12} />
+                          <span>Delete</span>
                         </button>
                       </div>
                     </td>
@@ -417,8 +420,8 @@ function RoleManagement() {
                 ))}
 
                 {!loading && !filteredRoles.length && (
-                  <tr className="border-t border-[#edf2f6]">
-                    <td colSpan={6} className="px-5 py-12 text-center text-[15px] text-[#7c8794]">
+                  <tr>
+                    <td colSpan={6} className="px-5 py-12 text-center text-gray-400 font-medium bg-white">
                       No roles match the current search and filter settings.
                     </td>
                   </tr>
@@ -429,38 +432,37 @@ function RoleManagement() {
         </div>
       </section>
 
+      {/* Permissions Modal */}
       {showPermissionsModal && selectedRole && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/20 p-4">
-          <div className="flex h-full w-full max-w-[560px] flex-col rounded-[28px] bg-white shadow-[0_24px_44px_rgba(15,23,42,0.24)]">
-            <div className="flex items-start justify-between border-b border-[#e3e8ef] px-7 py-6">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4">
+          <div className="flex h-full w-full max-w-[500px] max-h-[80vh] flex-col rounded-2xl bg-white shadow-2xl overflow-hidden border border-gray-100 animate-in fade-in duration-200">
+            <div className="flex items-start justify-between border-b border-gray-100 px-6 py-4 bg-slate-50">
               <div>
-                <h2 className="text-[28px] font-semibold text-[#111827]">{selectedRole.name} Permissions</h2>
-                <p className="mt-1 text-[14px] text-[#7f8896]">Grouped access control for this role.</p>
+                <h2 className="text-base font-bold text-[#0F2E6B]">{selectedRole.name} Permissions</h2>
+                <p className="text-[11px] text-gray-400 mt-0.5">Grouped access control details.</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowPermissionsModal(false)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#d8e2eb] text-[#556170]"
+                className="p-1 text-gray-400 hover:text-gray-600 rounded-lg border border-gray-200 bg-white shadow-sm cursor-pointer"
               >
-                <X size={17} />
+                <X size={15} />
               </button>
             </div>
 
-            <div className="space-y-4 overflow-y-auto px-7 py-6">
+            <div className="space-y-4 overflow-y-auto px-6 py-4">
               {Object.entries(selectedRole.permissions).map(([category, permissions]) => (
-                <section key={category} className="rounded-[20px] border border-[#e5edf4] bg-[#fbfdff] p-4">
-                  <h3 className="text-[16px] font-semibold text-[#18202a]">{category}</h3>
-                  <div className="mt-4 space-y-3">
+                <section key={category} className="rounded-xl border border-slate-100 bg-[#fbfdff] p-4">
+                  <h3 className="text-xs font-bold text-slate-800 border-b border-slate-50 pb-1.5">{category}</h3>
+                  <div className="mt-3 space-y-2">
                     {Object.entries(permissions).map(([permission, enabled]) => (
-                      <div key={permission} className="flex items-center justify-between gap-4 rounded-2xl bg-white px-4 py-3 shadow-[0_4px_18px_rgba(24,39,75,0.06)]">
-                        <span className="text-[14px] font-medium text-[#405062]">{permission}</span>
+                      <div key={permission} className="flex items-center justify-between gap-4 rounded-lg bg-white px-3 py-2 border border-slate-100 shadow-sm">
+                        <span className="text-[11px] font-semibold text-gray-600">{permission}</span>
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold ${
-                            enabled ? 'bg-[#e9f8ef] text-[#2c9862]' : 'bg-[#fdeeee] text-[#c44a4f]'
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wide ${
+                            enabled ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600'
                           }`}
-                          aria-label={`${permission} is ${enabled ? 'allowed' : 'denied'} (read only)`}
                         >
-                          {enabled ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
                           {enabled ? 'Allowed' : 'Denied'}
                         </span>
                       </div>
@@ -473,40 +475,41 @@ function RoleManagement() {
         </div>
       )}
 
+      {/* Role Create/Edit Modal */}
       {showRoleModal && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/20 px-4 py-6">
-          <div className="flex max-h-[92vh] w-full max-w-[860px] flex-col overflow-hidden rounded-[28px] bg-white shadow-[0_24px_44px_rgba(15,23,42,0.24)]">
-            <div className="flex items-start justify-between border-b border-[#e3e8ef] px-7 py-6">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4">
+          <div className="flex max-h-[85vh] w-full max-w-[750px] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl border border-gray-100 animate-in fade-in duration-200">
+            <div className="flex items-start justify-between border-b border-gray-100 px-6 py-4 bg-slate-50">
               <div>
-                <h2 className="text-[28px] font-semibold text-[#111827]">{roleForm.id ? 'Edit Role' : 'Create Role'}</h2>
-                <p className="mt-1 text-[14px] text-[#7f8896]">Define role details and select permission access for hospital teams.</p>
+                <h2 className="text-base font-bold text-[#0F2E6B]">{roleForm.id ? 'Edit Role' : 'Create Role'}</h2>
+                <p className="text-[11px] text-gray-400 mt-0.5">Define role parameters and assign permissions.</p>
               </div>
               <button
                 type="button"
                 onClick={closeRoleModal}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#d8e2eb] text-[#556170]"
+                className="p-1 text-gray-400 hover:text-gray-600 rounded-lg border border-gray-200 bg-white shadow-sm cursor-pointer"
               >
-                <X size={17} />
+                <X size={15} />
               </button>
             </div>
 
-            <div className="overflow-y-auto px-7 py-6">
+            <div className="overflow-y-auto px-6 py-4 space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
                 <label className="block">
-                  <span className="mb-2 block text-[15px] font-semibold text-[#25313f]">Role Name</span>
+                  <span className="mb-1 block text-xs font-semibold text-gray-700">Role Name</span>
                   <input
                     value={roleForm.name}
                     onChange={(event) => setRoleForm((current) => ({ ...current, name: event.target.value }))}
-                    className="h-12 w-full rounded-xl border border-[#dbe4ee] bg-[#f8fbfe] px-4 text-[14px] outline-none focus:border-[#57b6e6]"
+                    className="h-10 w-full rounded-xl border border-gray-300 bg-white px-4 text-xs outline-none focus:border-[#0B2265] focus:ring-2 focus:ring-[#0B2265]/5"
                   />
                 </label>
 
                 <label className="block">
-                  <span className="mb-2 block text-[15px] font-semibold text-[#25313f]">Status</span>
+                  <span className="mb-1 block text-xs font-semibold text-gray-700">Status</span>
                   <select
                     value={roleForm.status}
                     onChange={(event) => setRoleForm((current) => ({ ...current, status: event.target.value }))}
-                    className="h-12 w-full rounded-xl border border-[#dbe4ee] bg-[#f8fbfe] px-4 text-[14px] outline-none focus:border-[#57b6e6]"
+                    className="h-10 w-full rounded-xl border border-gray-300 bg-white px-4 text-xs outline-none focus:border-[#0B2265] focus:ring-2 focus:ring-[#0B2265]/5 cursor-pointer"
                   >
                     <option>Active</option>
                     <option>Inactive</option>
@@ -514,30 +517,30 @@ function RoleManagement() {
                 </label>
               </div>
 
-              <label className="mt-4 block">
-                <span className="mb-2 block text-[15px] font-semibold text-[#25313f]">Description</span>
+              <label className="block">
+                <span className="mb-1 block text-xs font-semibold text-gray-700">Description</span>
                 <textarea
                   value={roleForm.description}
                   onChange={(event) => setRoleForm((current) => ({ ...current, description: event.target.value }))}
-                  className="h-24 w-full resize-none rounded-xl border border-[#dbe4ee] bg-[#f8fbfe] p-4 text-[14px] outline-none focus:border-[#57b6e6]"
+                  className="h-20 w-full resize-none rounded-xl border border-gray-300 bg-white p-3 text-xs outline-none focus:border-[#0B2265] focus:ring-2 focus:ring-[#0B2265]/5"
                 />
               </label>
 
-              <div className="mt-6 space-y-4">
-                <h3 className="text-[17px] font-semibold text-[#18202a]">Permission Selection</h3>
+              <div className="space-y-3 pt-2">
+                <h3 className="text-xs font-bold text-[#0F2E6B]">Permission Selection</h3>
                 {Object.entries(roleForm.permissions).map(([category, permissions]) => (
-                  <section key={category} className="rounded-[20px] border border-[#e5edf4] bg-[#fbfdff] p-4">
-                    <h4 className="text-[15px] font-semibold text-[#25313f]">{category}</h4>
-                    <div className="mt-4 grid gap-3 md:grid-cols-2">
+                  <section key={category} className="rounded-xl border border-slate-100 bg-[#fbfdff] p-4">
+                    <h4 className="text-xs font-bold text-slate-800 border-b border-slate-50 pb-1.5">{category}</h4>
+                    <div className="mt-3 grid gap-3 md:grid-cols-2">
                       {Object.entries(permissions).map(([permission, checked]) => (
-                        <label key={permission} className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 text-[14px] text-[#405062] shadow-[0_4px_18px_rgba(24,39,75,0.06)]">
+                        <label key={permission} className="flex items-center gap-3 rounded-lg bg-white px-3 py-2 text-xs text-gray-600 border border-slate-100 shadow-sm cursor-pointer hover:bg-slate-50 transition-all select-none">
                           <input
                             type="checkbox"
                             checked={checked}
                             onChange={() => toggleRoleFormPermission(category, permission)}
-                            className="h-4 w-4 rounded border-[#aacfe0] accent-[#57b6e6]"
+                            className="h-4 w-4 rounded border-gray-300 accent-[#0B2265]"
                           />
-                          <span>{permission}</span>
+                          <span className="font-medium text-gray-600">{permission}</span>
                         </label>
                       ))}
                     </div>
@@ -545,14 +548,14 @@ function RoleManagement() {
                 ))}
               </div>
 
-              {saveError && <p className="mt-4 text-[14px] font-medium text-[#d73b3f]">{saveError}</p>}
+              {saveError && <p className="text-xs font-bold text-red-500">{saveError}</p>}
             </div>
 
-            <div className="flex justify-end gap-3 border-t border-[#e3e8ef] px-7 py-5">
+            <div className="flex justify-end gap-3 border-t border-gray-100 px-6 py-4 bg-slate-50">
               <button
                 type="button"
                 onClick={closeRoleModal}
-                className="h-12 rounded-xl border border-[#d0d9e4] bg-white px-5 text-[15px] font-semibold text-[#334155]"
+                className="h-10 rounded-xl border border-gray-300 bg-white px-5 text-xs font-semibold text-gray-700 hover:bg-slate-50 cursor-pointer"
               >
                 Cancel
               </button>
@@ -560,7 +563,7 @@ function RoleManagement() {
                 type="button"
                 onClick={saveRole}
                 disabled={submitting}
-                className="h-12 rounded-xl bg-[#57b6e6] px-6 text-[15px] font-semibold text-white shadow-[0_10px_24px_rgba(87,182,230,0.28)] disabled:cursor-not-allowed disabled:opacity-70"
+                className="h-10 rounded-xl bg-[#0B2265] hover:bg-[#081a4d] px-6 text-xs font-bold text-white shadow-lg shadow-[#0B2265]/10 disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
               >
                 {submitting ? 'Saving...' : 'Save'}
               </button>
@@ -569,21 +572,20 @@ function RoleManagement() {
         </div>
       )}
 
+      {/* Delete Modal */}
       {showDeleteModal && selectedRole && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-gray-900/30 px-4 backdrop-blur-[1px]">
-          <div className="flex w-[450px] max-w-full flex-col items-center justify-center rounded-[2rem] bg-white px-8 py-12 text-center shadow-2xl">
-            <h3 className="mb-2 text-[32px] font-extrabold tracking-tight text-[#D84B4B]">Delete?</h3>
-            <p className="mb-8 text-center text-[15px] leading-tight text-gray-500">
-              Delete the {selectedRole.name} role
-              <br />
-              from the system?
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 px-4">
+          <div className="flex w-[380px] max-w-full flex-col items-center justify-center rounded-2xl bg-white px-6 py-10 text-center shadow-2xl border border-gray-100 animate-in fade-in duration-200">
+            <h3 className="mb-2 text-xl font-bold text-red-500">Delete Role?</h3>
+            <p className="mb-6 text-center text-xs leading-relaxed text-gray-500 font-medium">
+              Are you sure you want to delete the <strong className="text-slate-800">{selectedRole.name}</strong> role? This action cannot be undone.
             </p>
-            <div className="grid w-full max-w-[320px] grid-cols-2 gap-4">
+            <div className="grid w-full grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setShowDeleteModal(false)}
                 disabled={submitting}
-                className="rounded-xl border border-[#c0c6ce] bg-white px-4 py-3 text-[15px] font-bold text-[#535a69] shadow-sm outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-70"
+                className="rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-xs font-bold text-gray-700 hover:bg-slate-50 shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
               >
                 Cancel
               </button>
@@ -591,7 +593,7 @@ function RoleManagement() {
                 type="button"
                 onClick={deleteRole}
                 disabled={submitting}
-                className="rounded-xl bg-[#D84B4B] px-4 py-3 text-[15px] font-bold text-white shadow-sm outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-70"
+                className="rounded-xl bg-red-500 hover:bg-red-650 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
               >
                 {submitting ? 'Deleting...' : 'Delete'}
               </button>

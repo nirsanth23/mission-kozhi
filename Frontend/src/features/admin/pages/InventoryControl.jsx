@@ -1,0 +1,783 @@
+import React, { useState, useMemo, useEffect } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import Swal from "sweetalert2";
+import { getAllInventoryItems, deleteInventoryItem, updateInventoryItem, getDepartments } from "../../../services/adminService";
+import { useMedicines } from "../../pharmacist/context/MedicineContext";
+import InventoryItemDetails from "./InventoryItemDetails";
+import EditInventoryModal from "./EditInventoryModal";
+import {
+  AlertCircle,
+  AlertTriangle,
+  Plus,
+  Eye,
+  Edit2,
+  Trash2,
+  Filter,
+  Download,
+  Search,
+  ChevronLeft,
+  ChevronRight,
+  TrendingUp,
+  Activity,
+  Boxes,
+  Truck,
+  Droplet,
+  Clock,
+  Wind,
+  HardDrive,
+  Zap,
+  ArrowLeft,
+  DollarSign,
+  Tag,
+  Info,
+  X,
+  FileText,
+  Calendar,
+  ShoppingCart
+} from "lucide-react";
+
+const FALLBACK_DEPARTMENTS = [
+  "Pharmacy",
+  "Cardiology",
+  "Radiology",
+  "ICU",
+  "Emergency",
+  "Pediatrics",
+  "General Ward",
+  "Outpatient Department (OPD)"
+];
+
+export default function InventoryControl() {
+  const [activeTab, setActiveTab] = useState("All Items");
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const tabs = ["All Items", "Consumables", "Equipment", "Lab Supplies", "Medicines"];
+
+  const navigate = useNavigate();
+
+
+  const { medicines, fetchMedicines, fetchActiveSuppliers } = useMedicines();
+  const [inventoryItems, setInventoryItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [departments, setDepartments] = useState([]);
+  const [activeSuppliers, setActiveSuppliers] = useState([]);
+  const [isMovementModalOpen, setIsMovementModalOpen] = useState(false);
+  const [viewingItem, setViewingItem] = useState(null);
+  const [editingItem, setEditingItem] = useState(null);
+  const [movementForm, setMovementForm] = useState({
+    itemId: "",
+    toDepartment: "",
+    quantity: 1,
+    purpose: ""
+  });
+
+  useEffect(() => {
+    let active = true;
+    if (fetchActiveSuppliers) {
+      fetchActiveSuppliers()
+        .then((data) => {
+          if (active) setActiveSuppliers(data);
+        })
+        .catch((err) => console.error("Failed to load active suppliers:", err));
+    }
+    return () => {
+      active = false;
+    };
+  }, [fetchActiveSuppliers]);
+
+  const loadDepartments = async () => {
+    try {
+      const data = await getDepartments();
+      if (Array.isArray(data) && data.length > 0) {
+        setDepartments(data.map(d => d.name || d));
+      } else {
+        setDepartments(FALLBACK_DEPARTMENTS);
+      }
+    } catch (err) {
+      console.warn("Failed to fetch departments from server, using fallback list:", err);
+      setDepartments(FALLBACK_DEPARTMENTS);
+    }
+  };
+
+  useEffect(() => {
+    loadDepartments();
+  }, []);
+
+  const handleOpenMovementModal = (selectedItem = null) => {
+    setMovementForm({
+      itemId: selectedItem ? selectedItem.id : (inventoryItems[0]?.id || ""),
+      toDepartment: departments[0] || "Pharmacy",
+      quantity: 1,
+      purpose: ""
+    });
+    setIsMovementModalOpen(true);
+  };
+
+  const handleTransferSubmit = async (e) => {
+    e.preventDefault();
+    const { itemId, toDepartment, quantity, purpose } = movementForm;
+    if (!itemId || !toDepartment || !quantity || !purpose) {
+      Swal.fire({
+        icon: "warning",
+        title: "Incomplete Fields",
+        text: "Please fill in all the details for stock transfer."
+      });
+      return;
+    }
+
+    const selectedItem = inventoryItems.find(item => String(item.id) === String(itemId));
+    if (!selectedItem) {
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: "Selected inventory item not found."
+      });
+      return;
+    }
+
+    const qtyNum = Number(quantity);
+    if (qtyNum <= 0) {
+      Swal.fire({
+        icon: "warning",
+        title: "Invalid Quantity",
+        text: "Transfer quantity must be greater than zero."
+      });
+      return;
+    }
+
+    if (qtyNum > selectedItem.stock) {
+      Swal.fire({
+        icon: "warning",
+        title: "Insufficient Stock",
+        text: `Cannot transfer ${qtyNum} units. Only ${selectedItem.stock} units of "${selectedItem.name}" are available in stock.`
+      });
+      return;
+    }
+
+    try {
+      const updatedStock = selectedItem.stock - qtyNum;
+
+      const newStatus = updatedStock === 0 ? "CRITICAL" : (updatedStock < 100 ? "LOW STOCK" : "Active");
+
+      await updateInventoryItem(selectedItem.id, {
+        ...selectedItem,
+        stock: updatedStock,
+        status: newStatus
+      });
+
+      Swal.fire({
+        icon: "success",
+        title: "Transfer Successful",
+        html: `Successfully transferred <strong>${qtyNum}</strong> units of <strong>${selectedItem.name}</strong> to the <strong>${toDepartment}</strong> department.<br/><em>Purpose: ${purpose}</em>`,
+        confirmButtonColor: "#0B2265"
+      });
+
+      setIsMovementModalOpen(false);
+      loadInventory();
+    } catch (err) {
+      console.error("Failed to perform stock transfer:", err);
+      Swal.fire({
+        icon: "error",
+        title: "Transfer Failed",
+        text: "An error occurred while trying to process the stock transfer."
+      });
+    }
+  };
+
+  const loadInventory = async () => {
+    try {
+      setLoading(true);
+      const data = await getAllInventoryItems();
+      const mapped = data.map(item => {
+        const stockVal = Number(item.stock);
+        const isLow = stockVal < 100;
+
+        const calculatedStatus = stockVal === 0 ? "CRITICAL" : (stockVal < 100 ? "LOW STOCK" : "Active");
+
+        let progressCls = "w-[100%]";
+        if (stockVal < 100) {
+          progressCls = `w-[${stockVal}%]`;
+        }
+
+        let colorCls = "bg-[#4FC3F7]";
+        if (calculatedStatus === "CRITICAL") {
+          colorCls = "bg-[#E57373]";
+        } else if (calculatedStatus === "LOW STOCK") {
+          colorCls = "bg-orange-500";
+        }
+
+        return {
+          ...item,
+          status: calculatedStatus,
+          isLow,
+          progress: progressCls,
+          color: colorCls
+        };
+      });
+      setInventoryItems(mapped);
+    } catch (err) {
+      console.error("Failed to load inventory:", err);
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'Failed to fetch inventory from the server.'
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadInventory();
+    fetchMedicines?.().catch(err => console.error("Failed to load medicines:", err));
+  }, [fetchMedicines]);
+
+  const uniqueCategories = useMemo(() => {
+    const cats = new Set(["Consumables", "Equipment", "Lab Supplies"]);
+    inventoryItems.forEach(item => {
+      if (item.category && item.category.trim().toLowerCase() !== "medicines" && item.category.trim().toLowerCase() !== "pharmacy") {
+        cats.add(item.category.trim());
+      }
+    });
+    return Array.from(cats);
+  }, [inventoryItems]);
+
+  const filteredMedicines = useMemo(() => {
+    if (activeTab !== "Medicines") return [];
+    return (medicines || []).filter(med => {
+      const name = med.name || "";
+      const group = med.group || "";
+      const sku = med.sku || "";
+      return name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        group.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        sku.toLowerCase().includes(searchQuery.toLowerCase());
+    });
+  }, [activeTab, searchQuery, medicines]);
+
+  const handleStartEdit = (item) => {
+    setEditingItem(item);
+  };
+
+  const lowStockCount = useMemo(() => {
+    return inventoryItems.filter(item => item.stock < 100).length;
+  }, [inventoryItems]);
+
+  const handleDeleteItem = (id, name) => {
+    Swal.fire({
+      title: "Are you sure?",
+      text: `Do you want to delete "${name}" from the inventory ledger?`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#D84B4B",
+      cancelButtonColor: "#78909C",
+      confirmButtonText: "Yes, delete it",
+      cancelButtonText: "Cancel",
+      borderRadius: "12px",
+      customClass: {
+        popup: 'shadow-2xl border border-gray-100 font-sans',
+        title: 'text-lg font-bold tracking-tight text-slate-800',
+        htmlContainer: 'text-sm text-gray-500 font-medium'
+      }
+    }).then(async (result) => {
+      if (result.isConfirmed) {
+        try {
+          await deleteInventoryItem(id);
+          setInventoryItems(prev => prev.filter(item => item.id !== id));
+          if (viewingItem && viewingItem.id === id) {
+            setViewingItem(null);
+          }
+          Swal.fire({
+            title: "Deleted!",
+            text: "Item has been removed from records.",
+            icon: "success",
+            confirmButtonColor: "#0B2265",
+            timer: 1500,
+            showConfirmButton: false
+          });
+        } catch (err) {
+          console.error("Failed to delete item:", err);
+          Swal.fire({
+            icon: "error",
+            title: "Delete Failed",
+            text: "Failed to remove the item from the server."
+          });
+        }
+      }
+    });
+  };
+
+  const filteredItems = useMemo(() => {
+    return inventoryItems.filter(item => {
+      const matchesTab = activeTab === "All Items" || item.category === activeTab;
+      const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (item.batchId && item.batchId.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (item.sku && item.sku.toLowerCase().includes(searchQuery.toLowerCase()));
+      return matchesTab && matchesSearch;
+    });
+  }, [activeTab, searchQuery, inventoryItems]);
+
+  if (editingItem) {
+    return (
+      <EditInventoryModal
+        editingItem={editingItem}
+        setEditingItem={setEditingItem}
+        activeSuppliers={activeSuppliers}
+        uniqueCategories={uniqueCategories}
+        onSave={(updatedData) => {
+          setInventoryItems(prev => prev.map(item => item.id === editingItem.id ? updatedData : item));
+          if (viewingItem && viewingItem.id === editingItem.id) {
+            setViewingItem(updatedData);
+          }
+          loadInventory();
+        }}
+      />
+    );
+  }
+
+  if (viewingItem) {
+    return (
+      <InventoryItemDetails
+        viewingItem={viewingItem}
+        setViewingItem={setViewingItem}
+        handleStartEdit={handleStartEdit}
+        handleDeleteItem={handleDeleteItem}
+        onUpdate={(updatedData) => {
+          setInventoryItems(prev => prev.map(item => item.id === updatedData.id ? updatedData : item));
+          loadInventory();
+        }}
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-6 animate-in fade-in duration-300">
+
+      {/* Title Section */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-[26px] font-extrabold text-[#0B2265] leading-tight">Inventory Control Module</h1>
+        </div>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={handleOpenMovementModal}
+            className="flex items-center gap-2 px-4 py-2 border border-gray-200 hover:border-[#0B2265] rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-slate-50 transition-all cursor-pointer"
+          >
+            <TrendingUp size={14} className="text-[#0B2265]" />
+            <span>Stock Movement</span>
+          </button>
+          <Link
+            to="/admin/inventory-control-add"
+            className="flex items-center gap-2 px-5 py-2.5 bg-[#0B2265] hover:bg-[#081a4d] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#0B2265]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+          >
+            <Plus size={14} />
+            <span>Add New Stock</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* Grid: 4 Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
+        <InventoryStatCard
+          label="Total Inventory Items"
+          value={inventoryItems.length}
+          trend={`${inventoryItems.length} items cataloged`}
+          isBlueBorder
+        />
+        <InventoryStatCard
+          label="Low Stock & Critical Items"
+          value={lowStockCount}
+          trend={`${lowStockCount} items below threshold`}
+          fontColor={lowStockCount > 0 ? "text-orange-500" : undefined}
+          trendColor={lowStockCount > 0 ? "text-orange-500" : undefined}
+          isOrangeBorder={lowStockCount > 0}
+        />
+        <InventoryStatCard
+          label="Stock Movements"
+          value={24}
+          trend="24 entries this month"
+          isBlueBorder
+        />
+        <InventoryStatCard
+          label="Pending Requests"
+          value={8}
+          trend="8 requests pending approval"
+          isBlueBorder
+        />
+      </div>
+
+      {/* Tabs and Controls */}
+      <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden mt-6">
+
+        {/* Toolbar Header */}
+        <div className="flex flex-col md:flex-row items-center justify-between px-6 py-4 gap-4 border-b border-slate-100">
+
+          {/* Tabs with bottom border line */}
+          <div className="flex items-center gap-6 overflow-x-auto w-full md:w-auto">
+            {tabs.map((tab) => (
+              <button
+                key={tab}
+                onClick={() => setActiveTab(tab)}
+                className={`text-xs font-bold pb-2 border-b-2 transition-all cursor-pointer whitespace-nowrap ${activeTab === tab
+                  ? "border-[#0B2265] text-[#0B2265]"
+                  : "border-transparent text-gray-400 hover:text-slate-800"
+                  }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+
+          {/* Search, Filter, Export */}
+          <div className="flex items-center gap-3 w-full md:w-auto justify-end">
+            <div className="relative w-full md:w-56">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
+              <input
+                type="text"
+                placeholder="Search..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full bg-[#F3F6FA] border border-transparent rounded-xl py-1.5 pl-9 pr-4 text-xs focus:bg-white focus:border-gray-200 focus:ring-2 focus:ring-[#0B2265]/5 transition-all outline-none text-gray-700"
+              />
+            </div>
+
+            <button className="flex items-center gap-1.5 px-3 py-1.5 border border-gray-200 rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-slate-50 transition-all cursor-pointer">
+              <Filter size={13} />
+              <span>Filter</span>
+            </button>
+            <button className="flex items-center gap-1.5 px-3 py-1.5 border border-gray-200 rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-slate-50 transition-all cursor-pointer">
+              <Download size={13} />
+              <span>Export</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Inventory Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-[#0B2265] text-white text-[11px] font-bold uppercase tracking-wider">
+                <th className="py-3 px-6">Item Name</th>
+                <th className="py-3 px-6">Category</th>
+                <th className="py-3 px-6">Current Stock</th>
+                <th className="py-3 px-6">Unit Cost</th>
+                <th className="py-3 px-6">Status</th>
+                <th className="py-3 px-6 text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100 text-xs text-gray-700">
+              {loading ? (
+                <tr>
+                  <td colSpan="7" className="py-12 text-center text-gray-400 font-medium bg-white">
+                    Loading inventory ledger...
+                  </td>
+                </tr>
+              ) : activeTab === "Medicines" ? (
+                filteredMedicines.length === 0 ? (
+                  <tr>
+                    <td colSpan="7" className="py-12 text-center text-gray-400 font-medium bg-white">
+                      No medicines found matching the search query.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredMedicines.map((medicine) => {
+                    const activeStock = medicine.activeStock ?? medicine.stock ?? 0;
+                    const isLow = activeStock < 100;
+                    const costVal = medicine.price ? parseFloat(medicine.price) : 0;
+                    const status = activeStock === 0 ? "CRITICAL" : (isLow ? "LOW STOCK" : "Active");
+
+                    return (
+                      <tr key={medicine.id} className="hover:bg-slate-50/50 transition-colors bg-white">
+                        <td className="py-4 px-6">
+                          <p className="font-bold text-[#0B2265] leading-tight">{medicine.name}</p>
+                          <p className="text-[10px] text-gray-400 mt-1 font-semibold">{medicine.sku || `MED-${medicine.id}`}</p>
+                        </td>
+                        <td className="py-4 px-6 font-semibold text-gray-450">{medicine.group || "Pharmacist Medicine"}</td>
+                        <td className="py-4 px-6">
+                          <div className="flex items-center gap-3">
+                            <span className={`font-bold min-w-[55px] ${isLow ? "text-[#D84B4B]" : "text-gray-700"}`}>
+                              {activeStock.toString().padStart(2, "0")} Units
+                            </span>
+                            <div className="w-16 bg-slate-100 rounded-full h-1 overflow-hidden hidden sm:block">
+                              <div className={`${isLow ? "bg-[#D84B4B]" : "bg-[#0D7A5F]"} h-full rounded-full`} style={{ width: `${Math.min(100, (activeStock / 200) * 100)}%` }}></div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-4 px-6 font-bold text-gray-600">${costVal.toFixed(2)}</td>
+                        <td className="py-4 px-6">
+                          <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide ${status === "Active"
+                            ? "bg-[#0D7A5F] text-white"
+                            : status === "LOW STOCK"
+                              ? "bg-orange-50 text-orange-500 border border-orange-100"
+                              : "bg-[#FFEBEE] text-[#D84B4B] border border-red-100"
+                            }`}>
+                            {status}
+                          </span>
+                        </td>
+                        <td className="py-4 px-6 text-center font-bold text-slate-350">—</td>
+                      </tr>
+                    );
+                  })
+                )
+              ) : filteredItems.length === 0 ? (
+                <tr>
+                  <td colSpan="7" className="py-12 text-center text-gray-400 font-medium bg-white">
+                    No items found matching the selected filters.
+                  </td>
+                </tr>
+              ) : (
+                filteredItems.map((item) => (
+                  <tr key={item.id} className="hover:bg-slate-50/50 transition-colors bg-white">
+                    <td className="py-4 px-6">
+                      <p onClick={() => setViewingItem(item)} className="font-bold text-[#0B2265] leading-tight hover:underline cursor-pointer">{item.name}</p>
+                      <p className="text-[10px] text-gray-400 mt-1 font-semibold">{item.sku}</p>
+                    </td>
+                    <td className="py-4 px-6 font-semibold text-gray-450">{item.category}</td>
+                    <td className="py-4 px-6">
+                      <div className="flex items-center gap-3">
+                        <span className={`font-bold min-w-[55px] ${item.isLow ? "text-[#D84B4B]" : "text-gray-700"}`}>
+                          {item.stock.toString().padStart(2, "0")} {item.unit}
+                        </span>
+
+                        {/* Custom visual progress bar matching Figma screenshot */}
+                        <div className="w-16 bg-slate-100 rounded-full h-1 overflow-hidden hidden sm:block">
+                          <div className={`${item.color} h-full rounded-full ${item.progress}`}></div>
+                        </div>
+
+                        {/* Small colored bullet to indicator */}
+                        <span className={`w-1.5 h-1.5 rounded-full ${item.isLow ? "bg-[#D84B4B]" : "bg-transparent"}`}></span>
+                      </div>
+                    </td>
+                    <td className="py-4 px-6 font-bold text-gray-600">${item.cost.toFixed(2)}</td>
+                    <td className="py-4 px-6">
+                      <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide ${item.status === "Active"
+                        ? "bg-[#0D7A5F] text-white"
+                        : item.status === "LOW STOCK"
+                          ? "bg-orange-50 text-orange-500 border border-orange-100"
+                          : "bg-[#FFEBEE] text-[#D84B4B] border border-red-100"
+                        }`}>
+                        {item.status}
+                      </span>
+                    </td>
+                    <td className="py-4 px-6">
+                      <div className="flex items-center justify-center gap-3">
+                        <button
+                          onClick={() => setViewingItem(item)}
+                          className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-50 rounded-lg transition-all cursor-pointer"
+                          title="View Details"
+                        >
+                          <Eye size={13} />
+                        </button>
+                        <button
+                          onClick={() => handleOpenMovementModal(item)}
+                          className="p-1.5 text-blue-500 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-all cursor-pointer"
+                          title="Stock Movement"
+                        >
+                          <TrendingUp size={14} />
+                        </button>
+                        <button
+                          onClick={() => handleStartEdit(item)}
+                          className="p-1.5 text-gray-400 hover:text-slate-800 hover:bg-slate-50 rounded-lg transition-all cursor-pointer"
+                          title="Edit item"
+                        >
+                          <Edit2 size={13} />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteItem(item.id, item.name)}
+                          className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-all cursor-pointer"
+                          title="Delete item"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Table Pagination */}
+        <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100 bg-white">
+          <p className="text-[11px] text-gray-400 font-bold">
+            Showing 1-{filteredItems.length} of {filteredItems.length} items across all categories
+          </p>
+          <div className="flex items-center gap-1.5">
+            <button className="p-1.5 rounded-lg border border-gray-200 text-gray-300 cursor-not-allowed hover:bg-slate-50">
+              <ChevronLeft size={13} />
+            </button>
+            <button className="w-7 h-7 flex items-center justify-center rounded-lg text-xs font-bold bg-[#0B2265] text-white shadow-sm shadow-[#0B2265]/20 cursor-pointer">
+              1
+            </button>
+            <button className="w-7 h-7 flex items-center justify-center rounded-lg border border-gray-200 text-xs font-bold text-gray-600 hover:bg-slate-50 cursor-pointer">
+              2
+            </button>
+            <button className="w-7 h-7 flex items-center justify-center rounded-lg border border-gray-200 text-xs font-bold text-gray-600 hover:bg-slate-50 cursor-pointer">
+              3
+            </button>
+            <button className="p-1.5 rounded-lg border border-gray-200 text-gray-500 hover:bg-slate-50 cursor-pointer">
+              <ChevronRight size={13} />
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      {/* Stock Movement Modal */}
+      {isMovementModalOpen && (
+        <div className="fixed inset-0 bg-[#0B2265]/40 backdrop-blur-sm flex items-center justify-center z-50 p-4 transition-all duration-300 animate-in fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-md w-full overflow-hidden animate-in fade-in zoom-in duration-200 font-sans">
+            {/* Modal Header */}
+            <div className="bg-[#0B2265] px-6 py-4 flex justify-between items-center text-white">
+              <div className="flex items-center gap-2">
+                <TrendingUp size={18} />
+                <h3 className="font-extrabold text-sm tracking-wide uppercase">Stock Movement / Transfer</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMovementModalOpen(false)}
+                className="text-white/80 hover:text-white transition-colors text-lg font-bold cursor-pointer"
+              >
+                &times;
+              </button>
+            </div>
+
+            {/* Modal Form */}
+            <form onSubmit={handleTransferSubmit} className="p-6 space-y-4">
+              <div>
+                <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
+                  Select Inventory Item
+                </label>
+                <select
+                  value={movementForm.itemId}
+                  onChange={(e) => {
+                    const selectedId = e.target.value;
+                    const selected = inventoryItems.find(item => String(item.id) === String(selectedId));
+                    setMovementForm(p => ({
+                      ...p,
+                      itemId: selectedId,
+                      quantity: selected ? Math.min(Number(p.quantity), selected.stock) || 1 : 1
+                    }));
+                  }}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 h-[40px] cursor-pointer"
+                  required
+                >
+                  <option value="" disabled>-- Choose Item --</option>
+                  {inventoryItems.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name} ({item.stock} {item.unit} available)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
+                    Target Department
+                  </label>
+                  <select
+                    value={movementForm.toDepartment}
+                    onChange={(e) => setMovementForm(p => ({ ...p, toDepartment: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 h-[40px] cursor-pointer"
+                    required
+                  >
+                    <option value="" disabled>-- Choose Dept --</option>
+                    {departments.map((dept) => (
+                      <option key={dept} value={dept}>{dept}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
+                    Quantity to Transfer
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={movementForm.quantity}
+                    onChange={(e) => setMovementForm(p => ({ ...p, quantity: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 h-[40px]"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
+                  Purpose / Reason
+                </label>
+                <textarea
+                  value={movementForm.purpose}
+                  onChange={(e) => setMovementForm(p => ({ ...p, purpose: e.target.value }))}
+                  placeholder="Describe the purpose of this stock movement (e.g. ward restock, clinical dispatch, emergency reserves)..."
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 min-h-[80px]"
+                  required
+                />
+              </div>
+
+              {/* Form Action Buttons */}
+              <div className="flex gap-3 pt-4 border-t border-slate-100 justify-end font-sans">
+                <button
+                  type="button"
+                  onClick={() => setIsMovementModalOpen(false)}
+                  className="px-4 py-2.5 bg-slate-50 text-slate-500 text-xs font-bold rounded-xl border border-slate-200 hover:bg-slate-100 transition-all cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 bg-[#0B2265] hover:bg-[#081a4d] text-white text-xs font-bold rounded-xl shadow-lg shadow-[#0B2265]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                >
+                  Confirm Transfer
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+
+
+
+    </div>
+  );
+}
+
+// ─── Shared Sub-components ────────────────────────────────────────────────────
+
+function InventoryStatCard({ label, value, trend, isBlueBorder, isRedBorder, isOrangeBorder, fontColor, trendColor, onClick }) {
+  const isFontClass = fontColor && fontColor.startsWith("text-");
+  const isTrendClass = trendColor && trendColor.startsWith("text-");
+  const borderLeftClass = isBlueBorder
+    ? "border-l-[#0B2265]"
+    : isRedBorder
+      ? "border-l-red-600"
+      : isOrangeBorder
+        ? "border-l-orange-500"
+        : "border-l-transparent";
+
+  return (
+    <div
+      onClick={onClick}
+      className={`bg-white p-6 rounded-2xl shadow-sm border border-slate-100 border-l-4 text-left transition-all hover:shadow-md flex flex-col justify-between min-h-[135px] ${borderLeftClass} ${onClick ? "cursor-pointer" : ""}`}
+    >
+      <p className="text-[9px] font-black text-slate-400 uppercase tracking-wider mb-1">{label}</p>
+      <div className="flex items-baseline justify-between gap-2 w-full mt-auto">
+        <span
+          className={`text-3xl font-black leading-none ${isFontClass ? fontColor : ""}`}
+          style={fontColor && !isFontClass ? { color: fontColor } : (!fontColor ? { color: "#0B2265" } : undefined)}
+        >
+          {value}
+        </span>
+      </div>
+      <p
+        className={`text-[10px] mt-2 font-bold leading-none ${isTrendClass ? trendColor : ""}`}
+        style={trendColor && !isTrendClass ? { color: trendColor } : (!trendColor ? { color: "#64748B" } : undefined)}
+      >
+        {trend}
+      </p>
+    </div>
+  );
+}

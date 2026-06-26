@@ -6,7 +6,17 @@ import Swal from "sweetalert2";
 const API_HOST = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 const DOCTOR_DUTY_FEE_API_BASE_URL = `${API_HOST}/api/admin/doctor-duty-fee`;
 
+const getAuthHeader = () => {
+  try {
+    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+    return session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+  } catch (e) {
+    return {};
+  }
+};
+
 const EMPTY_DOCTOR = {
+  id: null,
   name: "",
   specialization: "",
 };
@@ -34,6 +44,107 @@ export default function DutySchedule() {
   const [newSlotMaxSlots, setNewSlotMaxSlots] = useState("");
   const doctorDropdownRef = useRef(null);
   const skipNextScheduleSyncRef = useRef(true);
+
+  // Room Management State
+  const [currentRoom, setCurrentRoom] = useState(null);
+  const [rooms, setRooms] = useState([]);
+  const [isManageRoomsModalOpen, setIsManageRoomsModalOpen] = useState(false);
+  const [newRoomNumber, setNewRoomNumber] = useState("");
+  const [isRoomsLoading, setIsRoomsLoading] = useState(false);
+
+  const fetchRooms = async () => {
+    setIsRoomsLoading(true);
+    try {
+      const res = await fetch(`${API_HOST}/api/admin/consultation-rooms`, { headers: getAuthHeader() });
+      if (res.ok) {
+        const data = await res.json();
+        setRooms(data);
+      }
+    } catch (err) {
+      console.error("Failed to fetch rooms", err);
+    } finally {
+      setIsRoomsLoading(false);
+    }
+  };
+
+  const handleAddRoom = async () => {
+    if (!newRoomNumber.trim()) return;
+    try {
+      const res = await fetch(`${API_HOST}/api/admin/consultation-rooms`, {
+        method: "POST",
+        headers: { ...getAuthHeader(), "Content-Type": "application/json" },
+        body: JSON.stringify({ roomNumber: newRoomNumber.trim() })
+      });
+      if (res.ok) {
+        setNewRoomNumber("");
+        fetchRooms();
+        Swal.fire({ title: "Success", text: "Room created", icon: "success", timer: 1200, showConfirmButton: false });
+      } else {
+        const err = await res.json();
+        Swal.fire({ title: "Error", text: err.message || "Failed to create room", icon: "error" });
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleDeleteRoom = (roomId) => {
+    Swal.fire({
+      title: "Delete Room?",
+      text: "Are you sure you want to delete this room?",
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#DC2626",
+      cancelButtonColor: "#64748B",
+      confirmButtonText: "Yes, Delete",
+    }).then(async (result) => {
+      if (result.isConfirmed) {
+        try {
+          const res = await fetch(`${API_HOST}/api/admin/consultation-rooms/${roomId}`, {
+            method: "DELETE",
+            headers: getAuthHeader()
+          });
+          if (res.ok) {
+            fetchRooms();
+            Swal.fire({ title: "Deleted", text: "Room deleted", icon: "success", timer: 1200, showConfirmButton: false });
+          } else {
+            const err = await res.json();
+            Swal.fire({ title: "Error", text: err.message || "Failed to delete room", icon: "error" });
+          }
+        } catch (err) {
+          console.error(err);
+        }
+      }
+    });
+  };
+
+  const handleUnassignRoom = () => {
+    Swal.fire({
+      title: "Unassign Room?",
+      text: "Are you sure you want to remove the doctor from this room?",
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#DC2626",
+      cancelButtonColor: "#64748B",
+      confirmButtonText: "Yes, Unassign",
+    }).then((result) => {
+      if (result.isConfirmed) {
+        handleShiftRoom(null);
+      }
+    });
+  };
+
+  const handleShiftRoom = async (roomNumber) => {
+    setCurrentRoom(roomNumber);
+    setIsManageRoomsModalOpen(false);
+    Swal.fire({ 
+      title: "Success", 
+      text: roomNumber ? "Room assigned successfully" : "Room unassigned successfully", 
+      icon: "success", 
+      timer: 1500, 
+      showConfirmButton: false 
+    });
+  };
 
   // Calculate the Start of the Current Week (Monday)
   const [currentWeekStart, setCurrentWeekStart] = useState(() => {
@@ -96,7 +207,10 @@ export default function DutySchedule() {
       const encodedSpecialization = encodeURIComponent(selectedDoctor.specialization);
       
       try {
-        const res = await fetch(`${DOCTOR_DUTY_FEE_API_BASE_URL}/overrides?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}&startDate=${sDate}&endDate=${eDate}`);
+        const res = await fetch(
+          `${DOCTOR_DUTY_FEE_API_BASE_URL}/overrides?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}&startDate=${sDate}&endDate=${eDate}`,
+          { headers: getAuthHeader() }
+        );
         if (!isActive || !res.ok) return;
         
         const data = await res.json();
@@ -195,18 +309,22 @@ export default function DutySchedule() {
       `${DOCTOR_DUTY_FEE_API_BASE_URL}/config?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}`,
       {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          ...getAuthHeader(),
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({
           consultationFee: toFeeNumber(fees.consultation, 2000),
           followUpFee: toFeeNumber(fees.followUp, 1500),
           emergencyFee: toFeeNumber(fees.emergency, 5000),
+          roomNumber: currentRoom,
           schedule: nextSchedule,
         }),
       }
     );
 
     return res.ok;
-  }, [selectedDoctor.name, selectedDoctor.specialization]);
+  }, [selectedDoctor.name, selectedDoctor.specialization, currentRoom]);
 
   useEffect(() => {
     let isActive = true;
@@ -215,7 +333,9 @@ export default function DutySchedule() {
       setIsDoctorGroupsLoading(true);
 
       try {
-        const res = await fetch(`${DOCTOR_DUTY_FEE_API_BASE_URL}/doctors`);
+        const res = await fetch(`${DOCTOR_DUTY_FEE_API_BASE_URL}/doctors`, {
+          headers: getAuthHeader(),
+        });
         if (!isActive || !res.ok) {
           return;
         }
@@ -232,15 +352,17 @@ export default function DutySchedule() {
             (group) =>
               group.title === prev.specialization &&
               Array.isArray(group.doctors) &&
-              group.doctors.includes(prev.name)
+              group.doctors.some((d) => d.name === prev.name)
           );
 
           if (hasSelectedDoctor) {
             return prev;
           }
 
+          const firstDoctor = groups[0].doctors[0];
           return {
-            name: groups[0].doctors[0],
+            id: firstDoctor.id,
+            name: firstDoctor.name,
             specialization: groups[0].title,
           };
         });
@@ -282,7 +404,8 @@ export default function DutySchedule() {
 
       try {
         const res = await fetch(
-          `${DOCTOR_DUTY_FEE_API_BASE_URL}/config?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}`
+          `${DOCTOR_DUTY_FEE_API_BASE_URL}/config?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}`,
+          { headers: getAuthHeader() }
         );
 
         if (!isActive || !res.ok) {
@@ -303,11 +426,13 @@ export default function DutySchedule() {
         setSavedFees(nextFees);
         setDraftFees(nextFees);
         setSchedule(nextSchedule);
+        setCurrentRoom(data.roomNumber || null);
       } catch {
         if (isActive) {
           setSavedFees(EMPTY_FEES);
           setDraftFees(EMPTY_FEES);
           setSchedule([]);
+          setCurrentRoom(null);
         }
       } finally {
         if (isActive) {
@@ -344,7 +469,7 @@ export default function DutySchedule() {
     }, 600);
 
     return () => clearTimeout(timer);
-  }, [schedule, isConfigLoading, savedFees, upsertDoctorConfig]);
+  }, [schedule, currentRoom, isConfigLoading, savedFees, upsertDoctorConfig]);
 
   const handleRemoveSlot = (dayIndex, slotIndex) => {
     setSchedule((prev) =>
@@ -390,7 +515,10 @@ export default function DutySchedule() {
       
       const res = await fetch(`${DOCTOR_DUTY_FEE_API_BASE_URL}/override`, {
         method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        headers: {
+          ...getAuthHeader(),
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
         body: params
       });
       
@@ -530,12 +658,18 @@ export default function DutySchedule() {
   return (
     <div className="w-[calc(100%+3rem)] min-h-full bg-[#F9F9F9] -mx-6 -my-6 px-6 py-6">
       {/* Header */}
-      <div className="mb-3 px-6 -pt-1">
-        <div className="mb-4 flex items-center gap-2.5 text-[17px] font-semibold text-[#9097a1]">
-          <Link to="/admin/settings" className="transition hover:text-[#57b6e6]">Settings</Link>
-          <ChevronRight size={16} />
-          <h1 className="font-bold text-[#111318]">Doctor Duty & Fee Settings</h1>
+      <div className="mb-6 px-6 pt-2">
+        <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#64748B] mb-2">
+          <Link to="/admin/settings" className="hover:text-[#001261] transition-colors">SETTINGS</Link>
+          <ChevronRight size={14} className="text-[#CBD5E1]" />
+          <span className="text-[#001261]">DOCTOR DUTY & FEE SETTINGS</span>
         </div>
+        <h1 className="text-[26px] font-bold text-[#001261] tracking-tight mb-1.5">
+          Doctor Duty & Fee Settings
+        </h1>
+        <p className="text-[14px] text-[#64748B] font-medium">
+          Manage doctor consultation fees, weekly duty schedules, and room assignments.
+        </p>
       </div>
 
       {/* Doctor Selection */}
@@ -552,7 +686,7 @@ export default function DutySchedule() {
                 <button
                   type="button"
                   onClick={() => setIsDoctorDropdownOpen((prev) => !prev)}
-                  className="w-full h-[42px] rounded-md border border-[#bfc7d2] bg-[#eef3f8] px-3 pr-10 text-sm text-slate-800 outline-none flex items-center text-left cursor-pointer"
+                  className="w-full h-[42px] rounded-md border border-[#001261]/10 bg-[#001261]/[0.04] px-3 pr-10 text-sm text-slate-800 outline-none flex items-center text-left cursor-pointer transition-colors hover:bg-[#001261]/[0.06]"
                 >
                   <span className="truncate">
                     {formatDoctorLabel(
@@ -578,23 +712,24 @@ export default function DutySchedule() {
                         <div className="space-y-2">
                           {group.doctors.map((doctor) => (
                             <button
-                              key={`${group.title}-${doctor}`}
+                              key={`${group.title}-${doctor.id}`}
                               type="button"
                               onClick={() => {
                                 setSelectedDoctor({
-                                  name: doctor,
+                                  id: doctor.id,
+                                  name: doctor.name,
                                   specialization: group.title,
                                 });
                                 setIsDoctorDropdownOpen(false);
                               }}
-                              className={`block w-full text-left text-[15px] uppercase cursor-pointer transition-colors ${
-                                selectedDoctor.name === doctor &&
+                              className={`block w-full text-left text-[15px] uppercase cursor-pointer transition-all px-2 py-1.5 -ml-2 rounded-md ${
+                                selectedDoctor.name === doctor.name &&
                                 selectedDoctor.specialization === group.title
-                                  ? "font-semibold text-[#53B4E4]"
-                                  : "text-[#2f343b] hover:text-[#53B4E4]"
+                                  ? "font-bold text-[#001261] bg-[#eef3f8]"
+                                  : "text-[#2f343b] hover:text-[#061E8A] hover:bg-slate-50"
                               }`}
                             >
-                              {doctor}
+                              {doctor.name}
                             </button>
                           ))}
                         </div>
@@ -605,7 +740,23 @@ export default function DutySchedule() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#d9e2ee] bg-[#f7fbff] px-4 py-3 min-w-[300px]">
+            {/* Room Assignment Display */}
+            {selectedDoctor.name && (
+              <div className="px-4 bg-[#001261]/[0.04] rounded-lg border border-[#001261]/10 flex items-center justify-between min-w-[220px] gap-6 h-[74px]">
+                <div>
+                  <p className="text-[12px] font-semibold text-[#6b7280] uppercase tracking-[0.08em] mb-1">Assigned Room</p>
+                  <p className="text-[14px] font-bold text-[#0F172A]">{currentRoom ? currentRoom : "-"}</p>
+                </div>
+                <button 
+                  onClick={() => { fetchRooms(); setIsManageRoomsModalOpen(true); }} 
+                  className="px-3 py-1.5 bg-white border border-[#CBD5E1] rounded text-[12px] font-bold text-[#334155] hover:bg-slate-50 transition cursor-pointer shadow-sm"
+                >
+                  {currentRoom ? "Shift Room" : "Assign Room"}
+                </button>
+              </div>
+            )}
+
+            <div className="rounded-xl border border-[#001261]/10 bg-[#001261]/[0.04] px-4 min-w-[300px] h-[74px] flex flex-col justify-center">
               <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#6b7280] mb-2">
                 Weekly Snapshot
               </p>
@@ -683,8 +834,8 @@ export default function DutySchedule() {
           <button
             type="button"
             onClick={handleSaveFees}
-            className="w-full h-10 rounded-xl text-[15px] font-semibold text-white mb-3 cursor-pointer"
-            style={{ backgroundColor: "#52b7f0" }}
+            className="w-full h-10 rounded-xl text-[15px] font-semibold text-white mb-3 cursor-pointer transition-opacity hover:opacity-90"
+            style={{ backgroundColor: "#001261" }}
           >
             Save Changes
           </button>
@@ -711,7 +862,7 @@ export default function DutySchedule() {
                 <button
                   type="button"
                   onClick={goToPreviousWeek}
-                  className="text-[#425a75] hover:text-[#53B4E4] transition-colors cursor-pointer"
+                  className="text-[#425a75] hover:text-[#061E8A] transition-colors cursor-pointer"
                 >
                   <ChevronLeft size={16} className="stroke-[2px]" />
                 </button>
@@ -721,7 +872,7 @@ export default function DutySchedule() {
                 <button
                   type="button"
                   onClick={goToNextWeek}
-                  className="text-[#425a75] hover:text-[#53B4E4] transition-colors cursor-pointer"
+                  className="text-[#425a75] hover:text-[#061E8A] transition-colors cursor-pointer"
                 >
                   <ChevronRight size={16} className="stroke-[2px]" />
                 </button>
@@ -823,7 +974,7 @@ export default function DutySchedule() {
                                   <span
                                     className="absolute inset-0 rounded-full cursor-pointer transition-colors"
                                     style={{
-                                      backgroundColor: !isSlotOff ? "#53B4E4" : "#cbd5e1",
+                                      backgroundColor: !isSlotOff ? "#061E8A" : "#cbd5e1",
                                     }}
                                   >
                                     <span
@@ -937,10 +1088,106 @@ export default function DutySchedule() {
                 onClick={handleSaveAddedSlot}
                 disabled={!newSlotFrom || !newSlotTo || newSlotFrom >= newSlotTo}
                 className="px-4 py-2 text-white rounded-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-                style={{ backgroundColor: "#53B4E4" }}
+                style={{ backgroundColor: "#061E8A" }}
               >
                 {addSlotModal.slotIndex !== undefined ? "Save Slot" : "Add Slot"}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+      
+      {/* Manage Rooms Modal */}
+      {isManageRoomsModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border border-gray-200 rounded-[16px] shadow-2xl w-full max-w-[950px] max-h-[85vh] overflow-hidden flex flex-col relative">
+            <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-[#F8FAFC]">
+              <div className="flex items-center gap-2 text-[#061E8A]">
+                <h3 className="text-[16px] font-bold text-[#0F172A]">Manage Consultation Rooms</h3>
+              </div>
+              <button
+                onClick={() => setIsManageRoomsModalOpen(false)}
+                className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-gray-100 transition text-[#64748B] cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-6 flex-1 overflow-y-auto">
+              <div className="mb-6 flex gap-3 items-end">
+                <div className="flex-1">
+                  <label className="block text-[12px] font-semibold text-[#64748B] mb-1.5 uppercase tracking-wider">New Room Number</label>
+                  <input
+                    type="text"
+                    value={newRoomNumber}
+                    onChange={(e) => setNewRoomNumber(e.target.value)}
+                    placeholder="e.g. Room 101"
+                    className="w-full h-[40px] px-3 border border-[#CBD5E1] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#061E8A]/30 focus:border-[#061E8A] transition-all"
+                  />
+                </div>
+                <button
+                  onClick={handleAddRoom}
+                  disabled={!newRoomNumber.trim()}
+                  className="h-[40px] px-5 bg-[#001261] text-white rounded-lg text-[13px] font-bold hover:bg-[#001261]/90 transition shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                >
+                  <Plus size={16} /> Add Room
+                </button>
+              </div>
+
+              {isRoomsLoading ? (
+                <div className="flex justify-center py-10"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#001261]"></div></div>
+              ) : rooms.length === 0 ? (
+                <div className="text-center py-10 text-[#64748B] text-sm">No consultation rooms found. Create one above.</div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+                  {rooms.map(room => (
+                    <div key={room.id} className="border border-[#E2E8F0] rounded-xl p-3 flex flex-col justify-between bg-white hover:shadow-sm transition hover:border-[#CBD5E1]">
+                      <div className="flex justify-between items-start mb-3">
+                        <div>
+                          <h4 className="text-[14px] font-bold text-[#0F172A] truncate" title={room.roomNumber}>{room.roomNumber}</h4>
+                          {room.status === 'Occupied' ? (
+                            <p className="text-[11px] text-[#BA1A1A] font-medium mt-1 bg-[#FFDAD6] px-1.5 py-0.5 rounded inline-block whitespace-normal break-words" title={`Occupied by ${room.assignedDoctor}`}>
+                              Occupied by {room.assignedDoctor}
+                            </p>
+                          ) : (
+                            <p className="text-[11px] text-[#15803D] font-medium mt-1 bg-[#DCFCE7] px-1.5 py-0.5 rounded inline-block">
+                              Available
+                            </p>
+                          )}
+                        </div>
+                        {room.status === 'Available' && (
+                          <button 
+                            onClick={() => handleDeleteRoom(room.id)}
+                            className="text-[#94A3B8] hover:text-[#BA1A1A] transition cursor-pointer p-1"
+                            title="Delete Room"
+                          >
+                            <Trash size={16} />
+                          </button>
+                        )}
+                      </div>
+                      
+                      {room.status === 'Available' && currentRoom !== room.roomNumber && (
+                        <button 
+                          onClick={() => handleShiftRoom(room.roomNumber)}
+                          className="w-full py-2 bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] text-[13px] font-bold rounded-lg transition cursor-pointer mt-2 border border-[#CBD5E1]"
+                        >
+                          {currentRoom ? "Shift Here" : "Assign Here"}
+                        </button>
+                      )}
+                      
+                      {currentRoom === room.roomNumber && (
+                        <button 
+                          onClick={handleUnassignRoom}
+                          className="w-full py-2 bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#DC2626] text-[13px] font-bold rounded-lg mt-2 transition cursor-pointer border border-[#FECACA] flex items-center justify-center gap-1.5"
+                          title="Remove doctor from this room"
+                        >
+                          <X size={14} /> Unassign Room
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>

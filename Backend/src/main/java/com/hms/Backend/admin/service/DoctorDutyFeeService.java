@@ -54,13 +54,19 @@ public class DoctorDutyFeeService {
      * Groups all doctors based on their specialization.
      * This helps the frontend display doctors in categories like 'Cardiology', 'Pediatrics', etc.
      */
-    public Map<String, List<String>> getDoctorGroups() {
+    public Map<String, List<Map<String, Object>>> getDoctorGroups() {
         log.info("Fetching doctor groups for duty settings...");
         List<Doctor> allDoctors = doctorRepository.findAll();
-        Map<String, List<String>> grouped = new LinkedHashMap<>();
+        Map<String, List<Map<String, Object>>> grouped = new LinkedHashMap<>();
         for (Doctor doc : allDoctors) {
             String specialization = doc.getSpecialization() != null ? doc.getSpecialization() : "General";
-            grouped.computeIfAbsent(specialization, ignored -> new ArrayList<>()).add(doc.getName());
+            Map<String, Object> doctorInfo = new LinkedHashMap<>();
+            doctorInfo.put("id", doc.getId());
+            doctorInfo.put("doctorId", doc.getDoctorId());
+            doctorInfo.put("name", doc.getName());
+            doctorInfo.put("specialization", specialization);
+            doctorInfo.put("profilePic", doc.getProfilePic());
+            grouped.computeIfAbsent(specialization, ignored -> new ArrayList<>()).add(doctorInfo);
         }
         return grouped;
     }
@@ -133,7 +139,7 @@ public class DoctorDutyFeeService {
      * This handles both the monetary fees and the weekly working hours.
      */
     @Transactional
-    public Map<String, Object> upsertDoctorConfig(String doctorName, String specialization, BigDecimal consultationFee, BigDecimal followUpFee, BigDecimal emergencyFee, JsonNode schedule) {
+    public Map<String, Object> upsertDoctorConfig(String doctorName, String specialization, BigDecimal consultationFee, BigDecimal followUpFee, BigDecimal emergencyFee, JsonNode schedule, String roomNumber) {
         String normalizedDoctorName = normalizeValue(doctorName);
         String normalizedSpecialization = normalizeValue(specialization);
 
@@ -146,6 +152,7 @@ public class DoctorDutyFeeService {
         config.setConsultationFee(consultationFee);
         config.setFollowUpFee(followUpFee);
         config.setEmergencyFee(emergencyFee);
+        config.setRoomNumber(normalizeValue(roomNumber));
         
         applyScheduleJson(config, schedule);
 
@@ -302,6 +309,7 @@ public class DoctorDutyFeeService {
         response.put("consultationFee", config.getConsultationFee());
         response.put("followUpFee", config.getFollowUpFee());
         response.put("emergencyFee", config.getEmergencyFee());
+        response.put("roomNumber", config.getRoomNumber());
         response.put("schedule", scheduleList);
         response.put("updatedAt", config.getUpdatedAt());
         return response;

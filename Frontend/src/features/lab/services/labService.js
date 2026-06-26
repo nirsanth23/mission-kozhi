@@ -229,3 +229,12 @@ export const downloadFile = async (url) => {
     });
     return response.data;
 };
+
+// Fetch previous test results for a patient + test code
+export const getTestHistory = async (patientCode, testCode) => {
+    const response = await axios.get(`${API_BASE}/patient/${patientCode}/test-history`, {
+        params: { testCode },
+        headers: getAuthHeaders()
+    });
+    return response.data;
+};

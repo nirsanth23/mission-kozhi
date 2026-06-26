@@ -3,7 +3,7 @@ import { getAuthHeaders } from "../services/receptionistService";
 import { 
   Pencil, Trash2, ChevronLeft, ChevronRight, Check, X, 
   Calendar, UserPlus, LogIn, Search, Printer, HelpCircle,
-  MoreVertical, Filter, Download
+  MoreVertical, Filter, ListFilter, Download, AlertTriangle, ArrowRight, MoreHorizontal
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
@@ -22,6 +22,83 @@ export default function Dashboard() {
     billingQueue: 0,
     pharmacyQueue: 0
   });
+  
+  const [emergencies, setEmergencies] = useState([]);
+  const [activeDropdown, setActiveDropdown] = useState(null);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = () => setActiveDropdown(null);
+    document.addEventListener("click", handleClickOutside);
+    return () => document.removeEventListener("click", handleClickOutside);
+  }, []);
+
+  const handleStatusUpdate = async (id, status) => {
+    try {
+      const res = await fetch(`/api/appointments/${id}/status`, {
+        method: "PATCH",
+        headers: {
+          ...getAuthHeaders(),
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ status })
+      });
+      if (res.ok) {
+        fetchDashboardData();
+        Swal.fire({
+          title: "Status Updated",
+          text: `Appointment marked as ${status}`,
+          icon: "success",
+          timer: 1500,
+          showConfirmButton: false
+        });
+      } else {
+        Swal.fire("Error", "Failed to update status", "error");
+      }
+    } catch (e) {
+      Swal.fire("Error", "Network error", "error");
+    }
+  };
+
+  const fetchEmergencies = async () => {
+    try {
+      const res = await fetch("/api/receptionist/emergency/all", {
+        headers: getAuthHeaders()
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.length > 0) {
+          const activeCases = data.filter(item => item.status === "WAITING" || item.status === "CONFIRMED");
+          const mapped = activeCases.map(item => {
+            const initials = item.patientName ? item.patientName.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase() : "EM";
+            
+            let triageStatus = "STANDARD";
+            const cat = item.triageCategory ? item.triageCategory.toUpperCase() : "GREEN";
+            if (cat === "RED") triageStatus = "IMMEDIATE";
+            else if (cat === "ORANGE") triageStatus = "VERY URGENT";
+            else if (cat === "YELLOW") triageStatus = "URGENT";
+            else if (cat === "GREEN") triageStatus = "STANDARD";
+
+            return {
+              id: item.id,
+              initials,
+              patientName: item.patientName,
+              primaryComplaint: `${item.primaryComplaint || "Triage - General"} - Triage: ${triageStatus}`,
+              timeAgo: item.time ? `${item.time}` : "Just now"
+            };
+          });
+          setEmergencies(mapped);
+        } else {
+          setEmergencies([]);
+        }
+      } else {
+        setEmergencies([]);
+      }
+    } catch (err) {
+      console.error("Failed to fetch emergencies:", err);
+      setEmergencies([]);
+    }
+  };
 
   const [editingRow, setEditingRow] = useState(null);
   const [editForm, setEditForm] = useState({
@@ -30,6 +107,24 @@ export default function Dashboard() {
     bookingVia: ""
   });
   const [allDoctors, setAllDoctors] = useState([]);
+  const [showFilter, setShowFilter] = useState(false);
+  const [filters, setFilters] = useState({ doctor: '', department: '', status: '' });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [showFullCalendar, setShowFullCalendar] = useState(false);
+  const [selectedCalendarDay, setSelectedCalendarDay] = useState(new Date().getDate());
+  const [calendarDate, setCalendarDate] = useState(new Date());
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filters]);
+
+  const now = new Date();
+  const todayYear = now.getFullYear();
+  const todayMonth = now.getMonth();
+  const todayVal = now.getDate();
+
+  const calendarYear = calendarDate.getFullYear();
+  const calendarMonth = calendarDate.getMonth();
 
   // Get today's date in YYYY-MM-DD format based on local time
   const getTodayString = () => {
@@ -62,17 +157,18 @@ export default function Dashboard() {
         headers: getAuthHeaders()
       });
       let todayApps = [];
+      let tableFiltered = [];
       if (appRes.ok) {
         const data = await appRes.json();
         todayApps = data.filter(a => a.appointmentDate === todayStr);
         
-        const tableFiltered = todayApps
+        tableFiltered = todayApps
           .map(a => ({
-            dbId: a.id,
+            dbId: a.appointmentId || a.id,
             no: a.appointmentNo,
-            id: a.patient?.patientId || "N/A",
-            name: a.patient?.name || "N/A",
-            doctor: a.doctor?.name || "N/A",
+            id: a.patientId || a.patient?.patientId || "N/A",
+            name: a.patientName || a.patient?.name || "N/A",
+            doctor: a.doctorName || a.doctor?.name || "N/A",
             date: a.appointmentDate,
             time: a.appointmentTime,
             bookingVia: a.bookingType,
@@ -81,10 +177,12 @@ export default function Dashboard() {
             patientNic: a.patient?.nic,
             doctorId: a.doctor?.id,
             purpose: a.purpose || "Consultation",
-            department: a.doctor?.specialization || "General"
+            department: a.department || a.doctor?.specialization || "General"
           }));
-        setRows(tableFiltered);
       }
+
+      tableFiltered.sort((a, b) => (a.time || "").localeCompare(b.time || ""));
+      setRows(tableFiltered);
 
       // 2. Fetch Patients
       const patientRes = await fetch("/api/patients/all", { headers: getAuthHeaders() });
@@ -145,7 +243,11 @@ export default function Dashboard() {
 
   useEffect(() => {
     fetchDashboardData();
-    const interval = setInterval(fetchDashboardData, 60000);
+    fetchEmergencies();
+    const interval = setInterval(() => {
+      fetchDashboardData();
+      fetchEmergencies();
+    }, 60000);
     return () => clearInterval(interval);
   }, []);
 
@@ -220,7 +322,6 @@ export default function Dashboard() {
       {/* Header Section */}
       <div className="flex justify-between items-start mb-8">
         <div>
-          <p className="text-[#061E8A] text-sm font-medium mb-1 font-['Inter',sans-serif]">Dashboard</p>
           <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Inter',sans-serif]">Receptionist Dashboard</h1>
           <p className="text-[#6B7280] text-[14px] font-normal leading-[20px] font-['Inter',sans-serif]">Manage front-desk operations and ensure a seamless patient experience.</p>
         </div>
@@ -256,63 +357,286 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-12 gap-8">
         {/* Main Content - Left Column */}
-        <div className="col-span-12 lg:col-span-8">
-          <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
-            <div className="p-6 flex justify-between items-center bg-white">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-[#F0F4FF] rounded-xl flex items-center justify-center">
-                  <Calendar size={20} className="text-[#061E8A]" />
-                </div>
-                <h2 className="text-lg font-bold text-gray-900 font-['Inter',sans-serif]">Today's Appointments</h2>
+        <div className="col-span-12 lg:col-span-9 flex flex-col gap-6">
+          {/* Emergency Cases Section */}
+          <div className="bg-white rounded-2xl shadow-[0px_1px_3px_rgba(0,0,0,0.05)] border border-[#FECDD3] overflow-hidden flex flex-col">
+            {/* Header */}
+            <div className="bg-[#93000A] px-6 py-3.5 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-white">
+                <AlertTriangle size={20} className="text-white shrink-0" />
+                <h3 className="font-bold text-white text-[16px] leading-[24px] font-['Inter',sans-serif]">
+                  Emergency Cases ({String(emergencies.length).padStart(2, '0')})
+                </h3>
               </div>
-              <button className="text-[#061E8A] text-sm font-semibold hover:underline bg-transparent border-none cursor-pointer">
-                View all appointments
+              <button 
+                onClick={() => {
+                  Swal.fire({
+                    title: "🚨 Emergency Protocol",
+                    html: `
+                      <div style="text-align:left;font-family:'Inter',sans-serif;">
+                        <p style="color:#454652;font-size:13px;margin-bottom:16px;">Standard Operating Procedure for Emergency Cases</p>
+                        <div style="display:flex;flex-direction:column;gap:12px;">
+                          <div style="display:flex;align-items:flex-start;gap:12px;">
+                            <span style="background:#BA1A1A;color:#fff;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;">1</span>
+                            <div><strong style="color:#0B1C30;font-size:13px;">Triage Assessment</strong><p style="color:#454652;font-size:12px;margin:2px 0 0;">Assess patient severity using the Emergency Severity Index (ESI). Assign triage level 1–5.</p></div>
+                          </div>
+                          <div style="display:flex;align-items:flex-start;gap:12px;">
+                            <span style="background:#BA1A1A;color:#fff;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;">2</span>
+                            <div><strong style="color:#0B1C30;font-size:13px;">Notify Medical Team</strong><p style="color:#454652;font-size:12px;margin:2px 0 0;">Alert the on-call physician and assign an available nurse to the patient immediately.</p></div>
+                          </div>
+                          <div style="display:flex;align-items:flex-start;gap:12px;">
+                            <span style="background:#BA1A1A;color:#fff;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;">3</span>
+                            <div><strong style="color:#0B1C30;font-size:13px;">Register & Document</strong><p style="color:#454652;font-size:12px;margin:2px 0 0;">Register the patient in the system. Record vitals, primary complaint, and insurance details.</p></div>
+                          </div>
+                          <div style="display:flex;align-items:flex-start;gap:12px;">
+                            <span style="background:#BA1A1A;color:#fff;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;">4</span>
+                            <div><strong style="color:#0B1C30;font-size:13px;">Zone Assignment</strong><p style="color:#454652;font-size:12px;margin:2px 0 0;">Direct the patient to the appropriate emergency zone (A, B, or ICU) based on severity.</p></div>
+                          </div>
+                          <div style="display:flex;align-items:flex-start;gap:12px;">
+                            <span style="background:#BA1A1A;color:#fff;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;">5</span>
+                            <div><strong style="color:#0B1C30;font-size:13px;">Monitor & Escalate</strong><p style="color:#454652;font-size:12px;margin:2px 0 0;">Continuously monitor patient status. Escalate to senior staff if condition deteriorates.</p></div>
+                          </div>
+                        </div>
+                      </div>
+                    `,
+                    width: 520,
+                    confirmButtonText: "UNDERSTOOD",
+                    confirmButtonColor: "#BA1A1A",
+                    showCloseButton: true,
+                  });
+                }}
+                className="text-white text-xs font-bold tracking-[1.2px] hover:underline uppercase bg-transparent border-none cursor-pointer font-['Inter',sans-serif]"
+              >
+                View Protocol
               </button>
             </div>
 
+            {/* Content List */}
+            <div className="p-6 bg-[#FFF1F2] flex flex-col gap-4 max-h-[296px] overflow-y-auto">
+              {emergencies.length > 0 ? (
+                emergencies.map((caseItem, idx) => (
+                  <div 
+                    key={caseItem.id || idx} 
+                    className="flex items-center justify-between p-4 bg-white border-l-[4px] border-[#BA1A1A] rounded-[8px] shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition hover:shadow-md"
+                  >
+                    <div className="flex items-center gap-4">
+                      <div className="w-10 h-10 rounded-full bg-[#FFDAD6] text-[#BA1A1A] font-bold text-[14px] flex items-center justify-center shrink-0">
+                        {caseItem.initials}
+                      </div>
+                      <div>
+                        <h4 className="font-semibold text-[#0B1C30] text-[14px] leading-[20px] font-['Inter',sans-serif]">{caseItem.patientName}</h4>
+                        <p className="text-[12px] text-[#454652] leading-[16px] font-normal font-['Inter',sans-serif] mt-0.5">
+                          {caseItem.primaryComplaint} &bull; {caseItem.timeAgo}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <button 
+                        onClick={() => navigate("/receptionist/emergency")}
+                        className="bg-transparent border-none outline-none text-[#64748B] hover:text-[#061E8A] transition-colors cursor-pointer p-2 flex items-center justify-center"
+                        title="Go to Emergency Dashboard"
+                      >
+                        <ArrowRight size={20} />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="py-8 text-center text-[#BA1A1A] font-semibold text-[14px] italic bg-white rounded-[8px] border border-dashed border-[#FECDD3]">
+                  No active emergency cases. Standard operations normal.
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Today's Appointments Section */}
+          <div className="bg-white rounded-[12px] shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[#C5C5D4] overflow-hidden">
+            {/* Header with title and buttons */}
+            <div className="px-6 py-4 flex justify-between items-center bg-white">
+              <h2 className="text-[18px] font-bold text-[#0B1C30] font-['Inter',sans-serif]">Today's Appointments</h2>
+              <div className="flex items-center gap-3">
+                <button 
+                  onClick={() => setShowFilter(!showFilter)}
+                  className={`h-[38px] px-4 rounded-[8px] border bg-white text-[13px] font-semibold text-[#0B1C30] leading-[20px] font-['Inter',sans-serif] hover:bg-[#F0F4FF] transition cursor-pointer flex items-center gap-2 ${showFilter ? 'border-[#061E8A] bg-[#F0F4FF]' : 'border-[#C5C5D4]'}`}
+                >
+                  <ListFilter size={14} className="text-[#454652]" />
+                  Filter
+                </button>
+                <button 
+                  onClick={() => navigate("/receptionist/appointments/new")}
+                  className="h-[38px] px-4 rounded-[8px] bg-[#061E8A] text-[13px] font-bold text-white leading-[20px] font-['Inter',sans-serif] hover:bg-[#041566] transition cursor-pointer border-none flex items-center gap-2"
+                >
+                  <span className="text-[16px] font-light">+</span>
+                  New Appointment
+                </button>
+              </div>
+            </div>
+
+            {/* Filter Panel */}
+            {showFilter && (
+              <div className="px-6 py-4 bg-[#F8FAFC] border-t border-b border-[#E5E7EB] flex items-end gap-4 flex-wrap">
+                <div className="flex flex-col gap-1">
+                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Inter',sans-serif]">Doctor</label>
+                  <select
+                    value={filters.doctor}
+                    onChange={(e) => setFilters({ ...filters, doctor: e.target.value })}
+                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Inter',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[160px] cursor-pointer"
+                  >
+                    <option value="">All Doctors</option>
+                    {[...new Set(rows.map(r => r.doctor))].map(doc => (
+                      <option key={doc} value={doc}>{doc}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Inter',sans-serif]">Department</label>
+                  <select
+                    value={filters.department}
+                    onChange={(e) => setFilters({ ...filters, department: e.target.value })}
+                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Inter',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[160px] cursor-pointer"
+                  >
+                    <option value="">All Departments</option>
+                    {[...new Set(rows.map(r => r.department))].map(dept => (
+                      <option key={dept} value={dept}>{dept}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Inter',sans-serif]">Status</label>
+                  <select
+                    value={filters.status}
+                    onChange={(e) => setFilters({ ...filters, status: e.target.value })}
+                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Inter',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[140px] cursor-pointer"
+                  >
+                    <option value="">All Statuses</option>
+                    {[...new Set(rows.map(r => r.status))].map(s => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                </div>
+                <button
+                  onClick={() => setFilters({ doctor: '', department: '', status: '' })}
+                  className="h-[36px] px-4 rounded-[8px] bg-transparent border border-[#BA1A1A] text-[#BA1A1A] text-[12px] font-bold font-['Inter',sans-serif] hover:bg-[#FFF1F2] transition cursor-pointer"
+                >
+                  Clear
+                </button>
+              </div>
+            )}
+
+            {/* Table */}
+            {(() => {
+              const filteredRows = rows.filter(r => {
+                if (filters.doctor && r.doctor !== filters.doctor) return false;
+                if (filters.department && r.department !== filters.department) return false;
+                if (filters.status && r.status !== filters.status) return false;
+                return true;
+              });
+              const itemsPerPage = 5;
+              const totalPages = Math.ceil(filteredRows.length / itemsPerPage) || 1;
+              const displayRows = filteredRows.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+              return (
+                <>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#061E8A] text-white">
-                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider">Time</th>
-                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider">Patient Name</th>
-                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider">Doctor</th>
-                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider">Department</th>
-                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider">Purpose</th>
-                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider">Status</th>
+                  <tr className="bg-[#EFF4FF]">
+                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Inter',sans-serif]">Patient Name</th>
+                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Inter',sans-serif]">Doctor</th>
+                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Inter',sans-serif]">Department</th>
+                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Inter',sans-serif]">Time</th>
+                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Inter',sans-serif]">Status</th>
+                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Inter',sans-serif]">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {rows.length > 0 ? rows.slice(0, 5).map((row, idx) => (
-                    <tr key={idx} className="hover:bg-[#F8F9FD] transition">
-                      <td className="px-6 py-5 text-sm font-medium text-gray-600 font-['Inter',sans-serif]">{row.time}</td>
-                      <td className="px-6 py-5 text-sm font-bold text-gray-900 font-['Inter',sans-serif]">{row.name}</td>
-                      <td className="px-6 py-5 text-sm font-medium text-gray-500 font-['Inter',sans-serif]">Dr. {row.doctor}</td>
-                      <td className="px-6 py-5 text-sm text-gray-500 font-['Inter',sans-serif]">{row.department}</td>
-                      <td className="px-6 py-5 text-sm text-gray-500 font-['Inter',sans-serif]">{row.purpose}</td>
-                      <td className="px-6 py-5">
-                        <span style={{
-                            fontFamily: "'Inter', sans-serif",
-                            fontWeight: 700,
-                            fontSize: '10px',
-                            lineHeight: '20px',
-                            letterSpacing: '0px',
-                            padding: '0px 8px',
-                            borderRadius: '6px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            height: '20px',
-                            ...(row.status === 'Checked In'
-                              ? { background: '#E1F7ED', color: '#22C55E' }
+                  {displayRows.length > 0 ? displayRows.map((row, idx) => {
+                    return (
+                      <tr key={idx} className="hover:bg-[#F8F9FD] transition">
+                        <td className="px-6 py-4">
+                          <span className="text-[14px] font-normal text-[#0B1C30] font-['Inter',sans-serif]">{row.name}</span>
+                        </td>
+                        <td className="px-6 py-4 text-[14px] font-normal text-[#0B1C30] font-['Inter',sans-serif]">Dr. {row.doctor}</td>
+                        <td className="px-6 py-4 text-[14px] font-normal text-[#0B1C30] font-['Inter',sans-serif]">{row.department}</td>
+                        <td className="px-6 py-4 text-[12px] font-bold text-[#0B1C30] font-['Inter',sans-serif] whitespace-nowrap">{row.time}</td>
+                        <td className="px-6 py-4">
+                          <span className={`inline-flex items-center px-3 py-[3.5px] rounded-full text-[12px] font-bold font-['Inter',sans-serif]
+                            ${row.status === 'Checked In'
+                              ? 'bg-[#3B82F6]/10 text-[#1E40AF]' 
+                              : row.status === 'Confirmed'
+                              ? 'bg-[#22C55E]/10 text-[#166534]'
                               : row.status === 'Scheduled'
-                              ? { background: '#DBEAFE', color: '#061E8A' }
-                              : { background: '#FFF0E6', color: '#FF7A00' })
-                          }}>
-                          {row.status}
-                        </span>
-                      </td>
-                    </tr>
-                  )) : (
+                              ? 'bg-[#F97316]/10 text-[#C2410C]'
+                              : row.status === 'Cancelled'
+                              ? 'bg-[#EF4444]/10 text-[#991B1B]'
+                              : 'bg-[#FFF0E6] text-[#FF7A00]'}`}
+                          >
+                            {row.status === 'Checked In' ? 'Checked In' : row.status}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 relative" onClick={(e) => e.stopPropagation()}>
+                          <button 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveDropdown(activeDropdown === row.id ? null : row.id);
+                            }}
+                            className="text-[#6B7280] hover:text-[#374151] bg-transparent border-none cursor-pointer flex items-center justify-center p-2 rounded-full hover:bg-gray-100"
+                          >
+                            <MoreVertical size={18} />
+                          </button>
+                          {activeDropdown === row.id && (
+                            <div className="absolute right-6 top-10 w-44 bg-white border border-[#E5E7EB] rounded-[8px] shadow-lg z-10 py-1">
+                              {row.status !== 'Checked In' && (
+                                <button 
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    navigate("patient-checkin", { state: { autoPatientId: row.id } });
+                                    setActiveDropdown(null);
+                                  }}
+                                  className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Inter',sans-serif] bg-transparent border-none cursor-pointer"
+                                >
+                                  Check in
+                                </button>
+                              )}
+                              {row.status !== 'Checked In' && row.status !== 'Confirmed' && (
+                                <button 
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleStatusUpdate(row.dbId, 'Confirmed');
+                                    setActiveDropdown(null);
+                                  }}
+                                  className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Inter',sans-serif] bg-transparent border-none cursor-pointer"
+                                >
+                                  Mark as Confirmed
+                                </button>
+                              )}
+                              {row.status === 'Confirmed' && (
+                                <button 
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleStatusUpdate(row.dbId, 'Scheduled');
+                                    setActiveDropdown(null);
+                                  }}
+                                  className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Inter',sans-serif] bg-transparent border-none cursor-pointer"
+                                >
+                                  Mark as Scheduled
+                                </button>
+                              )}
+                              <button 
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  navigate(`appointments/reschedule-cancel/${row.dbId}`);
+                                  setActiveDropdown(null);
+                                }}
+                                className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Inter',sans-serif] bg-transparent border-none cursor-pointer"
+                              >
+                                Reschedule / Cancel
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  }) : (
                     <tr>
                       <td colSpan="6" className="px-6 py-10 text-center text-gray-400 text-sm italic">
                         No appointments found for today.
@@ -323,88 +647,129 @@ export default function Dashboard() {
               </table>
             </div>
 
-            <div className="p-4 border-t border-gray-100 flex justify-between items-center bg-white">
-              <span className="text-xs text-gray-400 font-['Inter',sans-serif]">Showing 1 to {Math.min(5, rows.length)} of {rows.length} appointments</span>
+            {/* Pagination */}
+            <div className="px-6 py-4 border-t border-[#C5C5D4] flex justify-between items-center bg-[#EFF4FF]">
+              <span className="text-[12px] text-[#454652] font-normal font-['Inter',sans-serif]">
+                Showing {filteredRows.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} to {Math.min(currentPage * itemsPerPage, filteredRows.length)} of {filteredRows.length} results
+              </span>
               <div className="flex gap-1">
-                <button className="w-8 h-8 rounded-[6px] border border-gray-200 flex items-center justify-center text-gray-400 hover:bg-gray-50 hover:text-[#061E8A] transition cursor-pointer bg-white">
+                <button 
+                  onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                  disabled={currentPage === 1}
+                  className="w-8 h-8 rounded-[6px] border border-[#C5C5D4] flex items-center justify-center text-[#454652] hover:bg-white transition cursor-pointer bg-transparent disabled:opacity-50 disabled:cursor-not-allowed"
+                >
                   <ChevronLeft size={16} />
                 </button>
-                {[1, 2, 3, 4, 5].map((page) => (
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
                   <button
                     key={page}
-                    className={`w-8 h-8 rounded-[6px] border flex items-center justify-center text-sm font-bold cursor-pointer font-['Inter',sans-serif] transition
-                      ${page === 1 ? 'bg-[#061E8A] text-white border-[#061E8A]' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'}`}
+                    onClick={() => setCurrentPage(page)}
+                    className={`w-8 h-8 rounded-[6px] border flex items-center justify-center text-[13px] font-bold cursor-pointer font-['Inter',sans-serif] transition
+                      ${page === currentPage ? 'bg-[#061E8A] text-white border-[#061E8A]' : 'bg-white text-[#454652] border-[#C5C5D4] hover:bg-gray-50'}`}
                   >
                     {page}
                   </button>
                 ))}
-                <button className="w-8 h-8 rounded-[6px] border border-gray-200 flex items-center justify-center text-gray-400 hover:bg-gray-50 hover:text-[#061E8A] transition cursor-pointer bg-white">
+                <button 
+                  onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                  disabled={currentPage === totalPages}
+                  className="w-8 h-8 rounded-[6px] border border-[#C5C5D4] flex items-center justify-center text-[#454652] hover:bg-white transition cursor-pointer bg-transparent disabled:opacity-50 disabled:cursor-not-allowed"
+                >
                   <ChevronRight size={16} />
                 </button>
               </div>
             </div>
+          </>
+        );
+      })()}
           </div>
         </div>
 
         {/* Sidebar - Right Column */}
-        <div className="col-span-12 lg:col-span-4 space-y-6">
-          {/* Queue Overview */}
-          <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6">
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-sm font-bold text-[#061E8A] uppercase tracking-wider">Queue Overview</h2>
-              <button className="text-[10px] font-bold text-gray-400 hover:text-[#061E8A] uppercase bg-transparent border-none cursor-pointer">View All</button>
-            </div>
-            <div className="space-y-4">
-              {[
-                { label: "Check-In Queue", value: counts.waitingCheckins },
-                { label: "Consultation Queue", value: counts.consultationQueue },
-                { label: "Billing Queue", value: counts.billingQueue },
-                { label: "Pharmacy Queue", value: counts.pharmacyQueue }
-              ].map((item, idx) => (
-                <div key={idx} className="flex justify-between items-center">
-                  <span className="text-sm font-medium text-gray-600 font-['Inter',sans-serif]">{item.label}</span>
-                  <span className="text-lg font-bold text-[#061E8A] font-['Inter',sans-serif]">{item.value}</span>
-                </div>
-              ))}
-              <div className="pt-4 border-t border-gray-100 flex justify-between items-center">
-                <span className="text-xs text-gray-400">Avg. waiting time</span>
-                <span className="text-xs font-bold text-gray-700">22 min</span>
+        <div className="col-span-12 lg:col-span-3 space-y-6">
+          {/* Calendar Card */}
+          <div className="bg-white rounded-[12px] shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[#C5C5D4] p-6 flex flex-col gap-6">
+            {/* Header */}
+            <div className="flex justify-between items-center">
+              <h2 className="text-[20px] font-bold text-[#061E8A] leading-[28px] font-['Inter',sans-serif]">
+                {calendarDate.toLocaleString('default', { month: 'long', year: 'numeric' })}
+              </h2>
+              <div className="flex items-center gap-1">
+                <button 
+                  onClick={() => {
+                    const newD = new Date(calendarDate);
+                    newD.setMonth(newD.getMonth() - 1);
+                    setCalendarDate(newD);
+                    setSelectedCalendarDay(1);
+                  }}
+                  className="p-1 hover:bg-gray-100 rounded text-gray-500 cursor-pointer flex items-center justify-center bg-transparent border-none"
+                >
+                  <ChevronLeft size={18} />
+                </button>
+                <button 
+                  onClick={() => {
+                    const newD = new Date(calendarDate);
+                    newD.setMonth(newD.getMonth() + 1);
+                    setCalendarDate(newD);
+                    setSelectedCalendarDay(1);
+                  }}
+                  className="p-1 hover:bg-gray-100 rounded text-gray-500 cursor-pointer flex items-center justify-center bg-transparent border-none"
+                >
+                  <ChevronRight size={18} />
+                </button>
               </div>
             </div>
+
+            {/* Calendar Grid */}
+            {(() => {
+              const now = new Date();
+              const todayYear = now.getFullYear();
+              const todayMonth = now.getMonth();
+              const todayVal = now.getDate();
+
+              const year = calendarDate.getFullYear();
+              const month = calendarDate.getMonth();
+
+              const firstDay = new Date(year, month, 1).getDay();
+              const daysInMonth = new Date(year, month + 1, 0).getDate();
+              const startOffset = firstDay === 0 ? 6 : firstDay - 1; // Monday start
+              const days = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+
+              const cells = [];
+              for (let i = 0; i < startOffset; i++) cells.push(null);
+              for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+              while (cells.length % 7 !== 0) cells.push(null);
+
+              return (
+                <div>
+                  <div className="grid grid-cols-7 gap-2 mb-2">
+                    {days.map(d => (
+                      <span key={d} className="text-center text-[12px] font-semibold text-[#454652] font-['Inter',sans-serif]">{d}</span>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-7 gap-2">
+                    {cells.map((day, idx) => (
+                      <div
+                        key={idx}
+                        onClick={() => day && setSelectedCalendarDay(day)}
+                        className={`py-2 flex items-center justify-center rounded-[8px] text-[12px] font-medium leading-[16px] font-['Inter',sans-serif] transition
+                          ${day === todayVal && month === todayMonth && year === todayYear
+                            ? 'bg-[#061E8A] text-white font-bold shadow-[0_1px_2px_rgba(0,0,0,0.05)]' 
+                            : day === selectedCalendarDay
+                            ? 'bg-[#E0E7FF] text-[#061E8A] font-bold ring-1 ring-[#061E8A]/50'
+                            : day 
+                              ? 'text-[#0B1C30] hover:bg-[#F0F4FF] cursor-pointer' 
+                              : ''}`}
+                      >
+                        {day || ''}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
-          {/* Quick Actions */}
-          <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center gap-3 mb-6">
-              <div className="flex flex-col gap-1">
-                <div className="w-5 h-0.5 bg-[#061E8A] rounded-full"></div>
-                <div className="w-3.5 h-0.5 bg-[#061E8A] rounded-full"></div>
-                <div className="w-2.5 h-0.5 bg-[#061E8A] rounded-full"></div>
-              </div>
-              <h2 className="text-base font-bold text-[#061E8A] uppercase tracking-wider font-['Inter',sans-serif]">Quick Actions</h2>
-            </div>
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-              {[
-                { label: "New Registration", icon: <UserPlus size={24} />, path: null },
-                { label: "Schedule Appointment", icon: <Calendar size={24} />, path: null },
-                { label: "Check-In Patient", icon: <LogIn size={24} />, path: "patient-checkin" },
-                { label: "Find Patient", icon: <Search size={24} />, path: null },
-                { label: "Print Token", icon: <Printer size={24} />, path: null },
-                { label: "Billing Support", icon: <HelpCircle size={24} />, path: null }
-              ].map((action, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => action.path && navigate(action.path)}
-                  className="flex flex-col items-center justify-center p-4 rounded-2xl transition gap-3 border-none cursor-pointer bg-[#F9FAFB] text-[#061E8A] hover:bg-[#F0F4FF]"
-                >
-                  <div className="text-[#061E8A]">
-                    {action.icon}
-                  </div>
-                  <span className="text-[11px] font-bold text-center leading-tight font-['Inter',sans-serif] text-gray-700">{action.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
       </div>
 

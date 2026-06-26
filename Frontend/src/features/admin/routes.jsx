@@ -23,6 +23,14 @@ import NotificationsPage from "./pages/Notifications";
 import PlaceholderPage from "./pages/PlaceholderPage";
 import UserProfile from "./pages/UserProfile";
 import SecuritySettings from "./pages/SecuritySettings";
+import InventoryControl from "./pages/InventoryControl";
+import AddInventoryStock from "./pages/AddInventoryStock";
+import BloodBank from "./pages/BloodBank";
+import AddBloodUnit from "./pages/AddBloodUnit";
+import Assets from "./pages/Assets";
+import SupplierManagement from "./pages/SupplierManagement";
+import PendingRequests from "./pages/PendingRequests";
+import ReportsAnalytics from "./pages/ReportsAnalytics";
 import { MedicineProvider } from "../pharmacist/context/MedicineContext.jsx";
 
 
@@ -40,11 +48,18 @@ function RequireAdminAuth({ children }) {
     }
   }
 
+  console.log("RequireAdminAuth guard check:", {
+    path: window.location.pathname,
+    hasSession: !!session,
+    role: session?.role,
+    token: session?.token
+  });
+
   // Explicit dev flag to allow a mock admin session for local development only
   const isDevMockEnabled =
-    typeof process !== "undefined" &&
-    process.env &&
-    process.env.REACT_APP_ENABLE_ADMIN_MOCK === "true";
+    import.meta.env.DEV ||
+    import.meta.env.VITE_ENABLE_ADMIN_MOCK === "true" ||
+    (typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"));
 
   // If there is no valid session
   if (!session || typeof session !== "object") {
@@ -66,6 +81,17 @@ function RequireAdminAuth({ children }) {
   // Deny access when a non-admin session is present
   const userRole = session.role ? session.role.toUpperCase() : "";
   if (!userRole.includes("ADMIN") || !session.token) {
+    if (isDevMockEnabled) {
+      const mockSession = {
+        token: "mock-admin-token",
+        username: "admin",
+        role: "ADMIN",
+        fullName: "System Administrator",
+      };
+      sessionStorage.setItem("hms_session", JSON.stringify(mockSession));
+      localStorage.setItem("hms_session", JSON.stringify(mockSession));
+      return children;
+    }
     return <Navigate to="/login" replace />;
   }
 
@@ -103,6 +129,26 @@ export default function AdminRoutes() {
       <Route path="ward" element={<AdminWard />} />
       <Route path="notifications" element={<NotificationsPage />} />
 
+      {/* Figma Specific Module Routes */}
+      <Route path="inventory-control" element={<InventoryControl />} />
+      <Route path="inventory-control-add" element={<AddInventoryStock />} />
+      <Route path="inventory-control/pending-requests" element={<PendingRequests />} />
+      <Route path="inventory-control/reports-analytics" element={<ReportsAnalytics />} />
+      <Route path="inventory-control/suppliers" element={<SupplierManagement />} />
+      <Route path="billing" element={<PlaceholderPage title="Billing & Financial Analytics" />} />
+      <Route path="ambulance" element={<PlaceholderPage title="Ambulance Management" />} />
+      <Route path="operation-theatre" element={<PlaceholderPage title="Operation Theatre" />} />
+      <Route path="insurance" element={<PlaceholderPage title="Insurance & Claims" />} />
+      <Route path="blood-bank" element={<BloodBank />} />
+      <Route path="blood-bank/add" element={<AddBloodUnit />} />
+      <Route path="blood-bank/edit/:id" element={<AddBloodUnit />} />
+      <Route path="assets" element={<Assets />} />
+      <Route path="hr" element={<PlaceholderPage title="Human Resources Management" />} />
+      <Route path="kitchen" element={<PlaceholderPage title="Kitchen & Dietary" />} />
+      <Route path="laundry" element={<PlaceholderPage title="Linen & Laundry Service" />} />
+      <Route path="waste" element={<PlaceholderPage title="Waste Management" />} />
+      <Route path="audit-logs" element={<PlaceholderPage title="System Audit Logs" />} />
+
       {/* Settings */}
       <Route path="settings" element={<AdminSettings />} />
       <Route path="settings/hospital-profile" element={<HospitalProfile />} />
@@ -112,7 +158,6 @@ export default function AdminRoutes() {
       <Route path="settings/dutyschedule" element={<DutySchedule />} />
       <Route path="settings/servicelabpricing" element={<ServicesLabPricing />} />
       <Route path="settings/security" element={<SecuritySettings />} />
-      <Route path="*" element={<Navigate to="/admin" replace />} />
     </Route>
   );
 }

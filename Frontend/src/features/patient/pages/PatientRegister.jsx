@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import DatePicker from "react-datepicker";
+import "react-datepicker/dist/react-datepicker.css";
 import {
   ArrowRight,
   ShieldCheck,
@@ -83,7 +85,7 @@ export default function PatientRegister() {
     if (!formData.email.trim()) next.email = "Email address is required";
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) next.email = "Enter a valid email address";
     if (!formData.phone.trim()) next.phone = "Phone number is required";
-    else if (!/^\d{10}$/.test(formData.phone.trim())) next.phone = "Must be exactly 10 digits";
+    else if (!/^\d{9,10}$/.test(formData.phone.trim())) next.phone = "Must be 9 or 10 digits";
     if (!formData.dob.trim()) {
       next.dob = "Date of birth is required";
     } else {
@@ -121,7 +123,7 @@ export default function PatientRegister() {
           fullName: formData.fullName.trim(),
           nic: formData.nic.trim(),
           email: formData.email.trim(),
-          phone: formData.phone.trim(),
+          phone: formData.phone.trim().length === 9 ? "0" + formData.phone.trim() : formData.phone.trim(),
           dob: formData.dob,
           gender: formData.gender,
           address: formData.address.trim(),
@@ -430,7 +432,28 @@ export default function PatientRegister() {
               </div>
               <div>
                 <label className="text-slate-500 font-semibold text-[11px] tracking-wider uppercase mb-1.5 block">Date of Birth <span className="text-red-500">*</span></label>
-                <input type="date" name="dob" className={inputClasses(errors.dob)} value={formData.dob} onChange={handleInputChange} />
+                <DatePicker
+                  selected={formData.dob ? new Date(formData.dob) : null}
+                  onChange={(date) => {
+                    if (date) {
+                      const yyyy = date.getFullYear();
+                      const mm = String(date.getMonth() + 1).padStart(2, '0');
+                      const dd = String(date.getDate()).padStart(2, '0');
+                      setFormData((prev) => ({ ...prev, dob: `${yyyy}-${mm}-${dd}` }));
+                      if (errors.dob) setErrors((prev) => ({ ...prev, dob: "" }));
+                    } else {
+                      setFormData((prev) => ({ ...prev, dob: "" }));
+                    }
+                  }}
+                  dateFormat="yyyy-MM-dd"
+                  showYearDropdown
+                  showMonthDropdown
+                  dropdownMode="select"
+                  maxDate={new Date()}
+                  className={inputClasses(errors.dob)}
+                  placeholderText="YYYY-MM-DD"
+                  wrapperClassName="w-full"
+                />
                 {errors.dob && <p className="text-red-500 text-sm font-semibold mt-1.5">{errors.dob}</p>}
               </div>
             </div>
@@ -439,14 +462,14 @@ export default function PatientRegister() {
             <div>
               <label className="text-slate-500 font-semibold text-[11px] tracking-wider uppercase mb-1.5 block">Phone Number <span className="text-red-500">*</span></label>
               <div className="flex gap-2">
-                <select name="countryCode" value={formData.countryCode} onChange={handleInputChange} className="rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-sky-500/10 focus:ring-4 px-3 h-11 bg-white text-sm text-slate-800 outline-none font-medium transition-all duration-200 w-28 flex-shrink-0">
+                <select name="countryCode" value={formData.countryCode} onChange={handleInputChange} className="rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-sky-500/10 focus:ring-4 px-3 h-11 bg-white text-sm text-slate-800 outline-none font-medium transition-all duration-200 w-24 flex-shrink-0">
                   <option value="+94">+94 (LK)</option>
                   <option value="+1">+1 (US)</option>
                   <option value="+44">+44 (UK)</option>
                   <option value="+91">+91 (IN)</option>
                   <option value="+61">+61 (AU)</option>
                 </select>
-                <input type="tel" name="phone" placeholder="(77) 000-0000" className={inputClasses(errors.phone)} value={formData.phone} onChange={handleInputChange} />
+                <input type="tel" name="phone" placeholder="(77) 000-0000" maxLength="10" className={inputClasses(errors.phone)} value={formData.phone} onChange={handleInputChange} />
               </div>
               {errors.phone && <p className="text-red-500 text-sm font-semibold mt-1.5">{errors.phone}</p>}
             </div>

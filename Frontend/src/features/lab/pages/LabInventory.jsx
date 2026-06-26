@@ -52,7 +52,7 @@ const TabButton = ({ active, label, onClick }) => (
   <button
     onClick={onClick}
     className={`px-6 py-3 text-sm font-bold transition-all border-b-2 ${active
-      ? 'border-[#2aa7ff] text-[#2aa7ff]'
+      ? 'border-[#061E8A] text-[#061E8A]'
       : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-200'
       }`}
   >
@@ -176,7 +176,7 @@ export default function LabInventory() {
           icon: 'warning',
           title: 'Warning',
           text: 'Failed to generate report: No URL returned.',
-          confirmButtonColor: '#2aa7ff'
+          confirmButtonColor: '#061E8A'
         });
       }
     } catch (err) {
@@ -185,7 +185,7 @@ export default function LabInventory() {
         icon: 'error',
         title: 'Error',
         text: 'Failed to generate professional PDF report. Check console for details.',
-        confirmButtonColor: '#2aa7ff'
+        confirmButtonColor: '#061E8A'
       });
     } finally {
       setIsGeneratingPdf(false);
@@ -209,7 +209,7 @@ export default function LabInventory() {
         icon: 'error',
         title: 'Error',
         text: 'Failed to update stock: ' + (err.response?.data?.message || err.message),
-        confirmButtonColor: '#2aa7ff'
+        confirmButtonColor: '#061E8A'
       });
     }
   };
@@ -231,7 +231,7 @@ export default function LabInventory() {
         icon: 'error',
         title: 'Error',
         text: 'Failed to log wastage: ' + (err.response?.data?.message || err.message),
-        confirmButtonColor: '#2aa7ff'
+        confirmButtonColor: '#061E8A'
       });
     }
   };
@@ -259,7 +259,7 @@ export default function LabInventory() {
         icon: 'error',
         title: 'Error',
         text: 'Failed to add item: ' + (err.response?.data?.message || err.message),
-        confirmButtonColor: '#2aa7ff'
+        confirmButtonColor: '#061E8A'
       });
     }
   };
@@ -279,7 +279,7 @@ export default function LabInventory() {
         icon: 'warning',
         title: 'Warning',
         text: 'Please select a test',
-        confirmButtonColor: '#2aa7ff'
+        confirmButtonColor: '#061E8A'
       });
       testCode = test.testCode;
       testName = test.testName;
@@ -307,7 +307,7 @@ export default function LabInventory() {
         icon: 'error',
         title: 'Error',
         text: 'Failed to save config: ' + (err.response?.data?.message || err.message),
-        confirmButtonColor: '#2aa7ff'
+        confirmButtonColor: '#061E8A'
       });
     }
   };
@@ -320,7 +320,7 @@ export default function LabInventory() {
       showCancelButton: true,
       confirmButtonText: 'Yes',
       cancelButtonText: 'Cancel',
-      confirmButtonColor: '#2aa7ff',
+      confirmButtonColor: '#061E8A',
       cancelButtonColor: '#ef4444'
     });
     if (!result.isConfirmed) return;
@@ -332,7 +332,7 @@ export default function LabInventory() {
         icon: 'error',
         title: 'Error',
         text: 'Failed to delete config',
-        confirmButtonColor: '#2aa7ff'
+        confirmButtonColor: '#061E8A'
       });
     }
   };
@@ -398,7 +398,7 @@ export default function LabInventory() {
         icon: 'error',
         title: 'Error',
         text: 'Failed to acknowledge alert',
-        confirmButtonColor: '#2aa7ff'
+        confirmButtonColor: '#061E8A'
       });
     }
   };
@@ -415,7 +415,7 @@ export default function LabInventory() {
         icon: 'error',
         title: 'Error',
         text: 'Failed to fetch history',
-        confirmButtonColor: '#2aa7ff'
+        confirmButtonColor: '#061E8A'
       });
     } finally {
       setLoading(false);
@@ -458,7 +458,7 @@ export default function LabInventory() {
                   <button
                     key={tab}
                     onClick={() => setActiveTab(tab)}
-                    className={`px-4 py-2 text-xs font-bold rounded-xl transition-all ${activeTab === tab ? 'bg-[#2aa7ff] text-white shadow-md shadow-blue-100' : 'text-gray-500 hover:text-gray-700'
+                    className={`px-4 py-2 text-xs font-bold rounded-xl transition-all ${activeTab === tab ? 'bg-[#061E8A] text-white shadow-md shadow-blue-100' : 'text-gray-500 hover:text-gray-700'
                       }`}
                   >
                     {tab}
@@ -472,7 +472,7 @@ export default function LabInventory() {
               <div className="space-y-6 animate-in fade-in duration-300">
                 {/* Stock statistics summary cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                  <StatCard icon={Package} label="Total Items" value={stats.total} color="bg-blue-50 text-[#2aa7ff]" />
+                  <StatCard icon={Package} label="Total Items" value={stats.total} color="bg-blue-50 text-[#061E8A]" />
                   <StatCard icon={AlertTriangle} label="Low Stock" value={stats.low} color="bg-orange-50 text-orange-500" />
                   <StatCard icon={XCircle} label="Critical" value={stats.critical} color="bg-red-50 text-red-500" />
                   <StatCard icon={Clock} label="Expiring Soon" value={stats.expiring} color="bg-purple-50 text-purple-500" />
@@ -485,14 +485,14 @@ export default function LabInventory() {
                       <input
                         type="text"
                         placeholder="Search items by name or code..."
-                        className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border-none rounded-xl text-sm font-medium focus:ring-2 focus:ring-[#2aa7ff]/20 outline-none"
+                        className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border-none rounded-xl text-sm font-medium focus:ring-2 focus:ring-[#061E8A]/20 outline-none"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                       />
                     </div>
                     <button
                       onClick={() => setAddItemModalOpen(true)}
-                      className="flex items-center gap-2 bg-[#2aa7ff] text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-lg shadow-blue-100 hover:bg-blue-600 active:scale-95 transition-all"
+                      className="flex items-center gap-2 bg-[#061E8A] text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-lg shadow-blue-100 hover:bg-[#041357] active:scale-95 transition-all"
                     >
                       <Plus size={18} /> Add Item
                     </button>
@@ -500,15 +500,15 @@ export default function LabInventory() {
 
                   <div className="overflow-x-auto">
                     <table className="w-full text-left">
-                      <thead className="bg-[#FAFBFD] border-b border-gray-50">
+                      <thead className="bg-[#061E8A] text-white">
                         <tr>
-                          <th className="px-6 py-4 text-xs font-black text-gray-400 uppercase tracking-widest">Item Code</th>
-                          <th className="px-6 py-4 text-xs font-black text-gray-400 uppercase tracking-widest">Item Name</th>
-                          <th className="px-6 py-4 text-xs font-black text-gray-400 uppercase tracking-widest">Quantity</th>
-                          <th className="px-6 py-4 text-xs font-black text-gray-400 uppercase tracking-widest">Unit</th>
-                          <th className="px-6 py-4 text-xs font-black text-gray-400 uppercase tracking-widest text-center">Expiry Date</th>
-                          <th className="px-6 py-4 text-xs font-black text-gray-400 uppercase tracking-widest text-center">Status</th>
-                          <th className="px-6 py-4 text-xs font-black text-gray-400 uppercase tracking-widest text-right">Actions</th>
+                          <th className="px-6 py-4 text-xs font-semibold text-white uppercase tracking-widest rounded-tl-xl">Item Code</th>
+                          <th className="px-6 py-4 text-xs font-semibold text-white uppercase tracking-widest">Item Name</th>
+                          <th className="px-6 py-4 text-xs font-semibold text-white uppercase tracking-widest">Quantity</th>
+                          <th className="px-6 py-4 text-xs font-semibold text-white uppercase tracking-widest">Unit</th>
+                          <th className="px-6 py-4 text-xs font-semibold text-white uppercase tracking-widest text-center">Expiry Date</th>
+                          <th className="px-6 py-4 text-xs font-semibold text-white uppercase tracking-widest text-center">Status</th>
+                          <th className="px-6 py-4 text-xs font-semibold text-white uppercase tracking-widest text-right rounded-tr-xl">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-50">
@@ -517,7 +517,7 @@ export default function LabInventory() {
                         ) : filteredItems.length > 0 ? (
                           filteredItems.map(item => (
                             <tr key={item.id} className="hover:bg-gray-50/50 transition-colors group">
-                              <td className="px-6 py-4 font-mono text-xs font-bold text-[#2aa7ff]">{item.itemCode}</td>
+                              <td className="px-6 py-4 font-mono text-xs font-bold text-[#061E8A]">{item.itemCode}</td>
                               <td className="px-6 py-4 font-bold text-gray-900 text-sm">{item.itemName}</td>
                               <td className="px-6 py-4 font-bold text-gray-900">{item.currentQuantity}</td>
                               <td className="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">{item.unit}</td>
@@ -572,7 +572,7 @@ export default function LabInventory() {
                       </div>
                       <button
                         onClick={() => handleAcknowledge(alert.id)}
-                        className="px-5 py-2 text-sm font-bold text-gray-400 hover:text-[#2aa7ff] hover:bg-blue-50 rounded-xl transition-all"
+                        className="px-5 py-2 text-sm font-bold text-gray-400 hover:text-[#061E8A] hover:bg-blue-50 rounded-xl transition-all"
                       >
                         Acknowledge
                       </button>
@@ -596,7 +596,7 @@ export default function LabInventory() {
             {activeTab === 'Reagent Config' && (
               <div className="space-y-6 animate-in fade-in duration-300">
                 <div className="bg-blue-50 border border-blue-200 p-4 rounded-2xl flex items-start gap-4">
-                  <Info className="text-[#2aa7ff] mt-0.5" size={20} />
+                  <Info className="text-[#061E8A] mt-0.5" size={20} />
                   <p className="text-sm font-medium text-blue-700 leading-relaxed">
                     This configuration controls automatic stock deduction when a test is completed. Ensure units match between config and inventory for accurate tracking.
                   </p>
@@ -605,15 +605,15 @@ export default function LabInventory() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {(testsWithConfigs || []).length > 0 ? (
                     (testsWithConfigs || []).map(group => (
-                      <div key={group.testCode} className="bg-white p-6 rounded-[32px] shadow-sm border border-gray-100 flex flex-col hover:border-[#2aa7ff]/30 transition-all group">
+                      <div key={group.testCode} className="bg-white p-6 rounded-[32px] shadow-sm border border-gray-100 flex flex-col hover:border-[#061E8A]/30 transition-all group">
                         <div className="flex items-center justify-between mb-4 pb-4 border-b border-gray-50">
                           <div className="flex flex-col">
                             <h4 className="font-black text-gray-900">{group.testName}</h4>
-                            <span className="text-xs font-black text-[#2aa7ff] uppercase tracking-wider">{group.testCode}</span>
+                            <span className="text-xs font-black text-[#061E8A] uppercase tracking-wider">{group.testCode}</span>
                           </div>
                           <button
                             onClick={() => { setSelectedTestForConfig(group); setSelectedConfigForEdit(null); setAddConfigModalOpen(true); }}
-                            className="p-2 bg-blue-50 text-[#2aa7ff] rounded-xl hover:bg-[#2aa7ff] hover:text-white transition-all shadow-sm"
+                            className="p-2 bg-blue-50 text-[#061E8A] rounded-xl hover:bg-[#061E8A] hover:text-white transition-all shadow-sm"
                             title="Add Reagent"
                           >
                             <Plus size={20} />
@@ -691,7 +691,7 @@ export default function LabInventory() {
                             icon: 'warning',
                             title: 'Warning',
                             text: 'Select date range',
-                            confirmButtonColor: '#2aa7ff'
+                            confirmButtonColor: '#061E8A'
                           });
                           try {
                             const res = await getConsumptionReport(reportDates.from, reportDates.to);
@@ -704,11 +704,11 @@ export default function LabInventory() {
                               icon: 'error',
                               title: 'Error',
                               text: 'Failed to fetch report',
-                              confirmButtonColor: '#2aa7ff'
+                              confirmButtonColor: '#061E8A'
                             });
                           }
                         }}
-                        className="w-full py-3 bg-[#2aa7ff] text-white rounded-xl text-sm font-black shadow-lg shadow-blue-100 hover:bg-blue-600 transition-all"
+                        className="w-full py-3 bg-[#061E8A] text-white rounded-xl text-sm font-black shadow-lg shadow-blue-100 hover:bg-[#041357] transition-all"
                       >
                         Generate Report
                       </button>
@@ -733,11 +733,11 @@ export default function LabInventory() {
                             icon: 'error',
                             title: 'Error',
                             text: 'Failed to fetch report',
-                            confirmButtonColor: '#2aa7ff'
+                            confirmButtonColor: '#061E8A'
                           });
                         }
                       }}
-                      className="w-full py-3 bg-[#2aa7ff] border border-gray-200 text-white rounded-xl text-sm font-black hover:bg-blue-600 transition-all mt-10"
+                      className="w-full py-3 bg-[#061E8A] border border-gray-200 text-white rounded-xl text-sm font-black hover:bg-[#041357] transition-all mt-10"
                     >
                       Generate Report
                     </button>
@@ -761,11 +761,11 @@ export default function LabInventory() {
                             icon: 'error',
                             title: 'Error',
                             text: 'Failed to fetch report',
-                            confirmButtonColor: '#2aa7ff'
+                            confirmButtonColor: '#061E8A'
                           });
                         }
                       }}
-                      className="w-full py-3 bg-[#2aa7ff] text-white rounded-xl text-sm font-black shadow-lg shadow-blue-100 hover:bg-blue-600 transition-all mt-10"
+                      className="w-full py-3 bg-[#061E8A] text-white rounded-xl text-sm font-black shadow-lg shadow-blue-100 hover:bg-[#041357] transition-all mt-10"
                     >
                       Generate Report
                     </button>
@@ -795,7 +795,7 @@ export default function LabInventory() {
                         <div className="mb-8 p-6 bg-blue-50/50 rounded-3xl border-2 border-dashed border-blue-100 animate-in zoom-in duration-300">
                           <div className="flex flex-col md:flex-row items-center justify-between gap-6">
                             <div className="flex items-center gap-4">
-                              <div className="p-4 bg-white text-[#2aa7ff] rounded-2xl shadow-sm">
+                              <div className="p-4 bg-white text-[#061E8A] rounded-2xl shadow-sm">
                                 <FileText size={32} />
                               </div>
                               <div>
@@ -806,7 +806,7 @@ export default function LabInventory() {
                             <div className="flex gap-3 w-full md:w-auto">
                               <button
                                 onClick={() => window.open(generatedPdfs.CONSUMPTION, '_blank')}
-                                className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-[#2aa7ff] text-white px-8 py-3 rounded-xl font-black text-xs shadow-lg shadow-blue-100 hover:bg-blue-600 transition-all active:scale-95"
+                                className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-[#061E8A] text-white px-8 py-3 rounded-xl font-black text-xs shadow-lg shadow-blue-100 hover:bg-[#041357] transition-all active:scale-95"
                               >
                                 <Printer size={14} /> View & Print PDF
                               </button>
@@ -822,26 +822,26 @@ export default function LabInventory() {
                       )}
                       <div className="overflow-x-auto">
                         <table className="w-full">
-                          <thead>
-                            <tr className="border-b border-gray-50">
-                              <th className="py-4 text-left text-xs font-black text-gray-400 uppercase tracking-widest">Item</th>
-                              <th className="py-4 text-right text-xs font-black text-gray-400 uppercase tracking-widest">Opening</th>
-                              <th className="py-4 text-right text-xs font-black text-gray-400 uppercase tracking-widest">Added</th>
-                              <th className="py-4 text-right text-xs font-black text-gray-400 uppercase tracking-widest">Consumed</th>
-                              <th className="py-4 text-right text-xs font-black text-gray-400 uppercase tracking-widest">Wastage</th>
-                              <th className="py-4 text-right text-xs font-black text-gray-400 uppercase tracking-widest">Closing</th>
+                          <thead className="bg-[#061E8A] text-white">
+                            <tr>
+                              <th className="px-4 py-4 text-left text-xs font-semibold text-white uppercase tracking-widest rounded-tl-xl">Item</th>
+                              <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest">Opening</th>
+                              <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest">Added</th>
+                              <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest">Consumed</th>
+                              <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest">Wastage</th>
+                              <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest rounded-tr-xl">Closing</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-gray-50">
                             {consumptionReport.items && consumptionReport.items.length > 0 ? (
                               consumptionReport.items.map((item, idx) => (
                                 <tr key={idx} className="hover:bg-gray-50 transition-colors">
-                                  <td className="py-4 text-sm font-bold text-gray-900">{item.itemName}</td>
-                                  <td className="py-4 text-right text-sm font-bold text-gray-500">{item.openingQuantity}</td>
-                                  <td className="py-4 text-right text-sm font-bold text-green-600">+{item.addedQuantity}</td>
-                                  <td className="py-4 text-right text-sm font-bold text-blue-600">-{item.consumedQuantity}</td>
-                                  <td className="py-4 text-right text-sm font-bold text-red-600">-{item.wastageQuantity}</td>
-                                  <td className="py-4 text-right text-sm font-black text-[#2aa7ff]">{item.closingQuantity}</td>
+                                  <td className="px-4 py-4 text-sm font-bold text-gray-900">{item.itemName}</td>
+                                  <td className="px-4 py-4 text-right text-sm font-bold text-gray-500">{item.openingQuantity}</td>
+                                  <td className="px-4 py-4 text-right text-sm font-bold text-green-600">+{item.addedQuantity}</td>
+                                  <td className="px-4 py-4 text-right text-sm font-bold text-blue-600">-{item.consumedQuantity}</td>
+                                  <td className="px-4 py-4 text-right text-sm font-bold text-red-600">-{item.wastageQuantity}</td>
+                                  <td className="px-4 py-4 text-right text-sm font-black text-[#061E8A]">{item.closingQuantity}</td>
                                 </tr>
                               ))
                             ) : (
@@ -884,7 +884,7 @@ export default function LabInventory() {
                             <div className="mb-8 p-6 bg-blue-50/50 rounded-3xl border-2 border-dashed border-blue-100 animate-in zoom-in duration-300">
                               <div className="flex flex-col md:flex-row items-center justify-between gap-6">
                                 <div className="flex items-center gap-4">
-                                  <div className="p-4 bg-white text-[#2aa7ff] rounded-2xl shadow-sm">
+                                  <div className="p-4 bg-white text-[#061E8A] rounded-2xl shadow-sm">
                                     <AlertTriangle size={32} />
                                   </div>
                                   <div>
@@ -895,7 +895,7 @@ export default function LabInventory() {
                                 <div className="flex gap-3 w-full md:w-auto">
                                   <button
                                     onClick={() => window.open(generatedPdfs.LOW_STOCK, '_blank')}
-                                    className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-[#2aa7ff] text-white px-8 py-3 rounded-xl font-black text-xs shadow-lg shadow-blue-100 hover:bg-blue-600 transition-all active:scale-95"
+                                    className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-[#061E8A] text-white px-8 py-3 rounded-xl font-black text-xs shadow-lg shadow-blue-100 hover:bg-[#041357] transition-all active:scale-95"
                                   >
                                     <Printer size={14} /> View & Print PDF
                                   </button>
@@ -911,21 +911,21 @@ export default function LabInventory() {
                           )}
                           <div className="overflow-x-auto">
                             <table className="w-full">
-                              <thead>
+                              <thead className="bg-[#061E8A] text-white">
                                 <tr>
-                                  <th className="py-4 text-left text-xs font-black text-gray-400 uppercase tracking-widest">Item Name</th>
-                                  <th className="py-4 text-center text-xs font-black text-gray-400 uppercase tracking-widest">Threshold</th>
-                                  <th className="py-4 text-right text-xs font-black text-gray-400 uppercase tracking-widest">Current Qty</th>
-                                  <th className="py-4 text-right text-xs font-black text-gray-400 uppercase tracking-widest">Status</th>
+                                  <th className="px-4 py-4 text-left text-xs font-semibold text-white uppercase tracking-widest rounded-tl-xl">Item Name</th>
+                                  <th className="px-4 py-4 text-center text-xs font-semibold text-white uppercase tracking-widest">Threshold</th>
+                                  <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest">Current Qty</th>
+                                  <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest rounded-tr-xl">Status</th>
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-gray-50">
                                 {lowStockReport.map((item, idx) => (
-                                  <tr key={idx}>
-                                    <td className="py-4 text-sm font-bold text-gray-900">{item.itemName}</td>
-                                    <td className="py-4 text-center text-sm font-bold text-gray-500">{item.minimumThreshold} {item.unit}</td>
-                                    <td className="py-4 text-right text-sm font-black text-red-600">{item.currentQuantity} {item.unit}</td>
-                                    <td className="py-4 text-right">
+                                  <tr key={idx} className="hover:bg-gray-50/50 transition-colors">
+                                    <td className="px-4 py-4 text-sm font-bold text-gray-900">{item.itemName}</td>
+                                    <td className="px-4 py-4 text-center text-sm font-bold text-gray-500">{item.minimumThreshold} {item.unit}</td>
+                                    <td className="px-4 py-4 text-right text-sm font-black text-red-600">{item.currentQuantity} {item.unit}</td>
+                                    <td className="px-4 py-4 text-right">
                                       <span className="px-3 py-1 rounded-full text-xs font-black uppercase bg-red-100 text-red-600">Low Stock</span>
                                     </td>
                                   </tr>
@@ -966,7 +966,7 @@ export default function LabInventory() {
                             <div className="mb-8 p-6 bg-blue-50/50 rounded-3xl border-2 border-dashed border-blue-100 animate-in zoom-in duration-300">
                               <div className="flex flex-col md:flex-row items-center justify-between gap-6">
                                 <div className="flex items-center gap-4">
-                                  <div className="p-4 bg-white text-[#2aa7ff] rounded-2xl shadow-sm">
+                                  <div className="p-4 bg-white text-[#061E8A] rounded-2xl shadow-sm">
                                     <Calendar size={32} />
                                   </div>
                                   <div>
@@ -977,7 +977,7 @@ export default function LabInventory() {
                                 <div className="flex gap-3 w-full md:w-auto">
                                   <button
                                     onClick={() => window.open(generatedPdfs.EXPIRY, '_blank')}
-                                    className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-[#2aa7ff] text-white px-8 py-3 rounded-xl font-black text-xs shadow-lg shadow-blue-100 hover:bg-blue-600 transition-all active:scale-95"
+                                    className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-[#061E8A] text-white px-8 py-3 rounded-xl font-black text-xs shadow-lg shadow-blue-100 hover:bg-[#041357] transition-all active:scale-95"
                                   >
                                     <Printer size={14} /> View & Print PDF
                                   </button>
@@ -993,25 +993,25 @@ export default function LabInventory() {
                           )}
                           <div className="overflow-x-auto">
                             <table className="w-full">
-                              <thead>
-                                <tr className="border-b border-gray-50">
-                                  <th className="py-4 text-left text-xs font-black text-gray-400 uppercase tracking-widest">Item Name</th>
-                                  <th className="py-4 text-center text-xs font-black text-gray-400 uppercase tracking-widest">Batch Number</th>
-                                  <th className="py-4 text-center text-xs font-black text-gray-400 uppercase tracking-widest">Expiry Date</th>
-                                  <th className="py-4 text-center text-xs font-black text-gray-400 uppercase tracking-widest">Days Remaining</th>
-                                  <th className="py-4 text-right text-xs font-black text-gray-400 uppercase tracking-widest">Status</th>
+                              <thead className="bg-[#061E8A] text-white">
+                                <tr>
+                                  <th className="px-4 py-4 text-left text-xs font-semibold text-white uppercase tracking-widest rounded-tl-xl">Item Name</th>
+                                  <th className="px-4 py-4 text-center text-xs font-semibold text-white uppercase tracking-widest">Batch Number</th>
+                                  <th className="px-4 py-4 text-center text-xs font-semibold text-white uppercase tracking-widest">Expiry Date</th>
+                                  <th className="px-4 py-4 text-center text-xs font-semibold text-white uppercase tracking-widest">Days Remaining</th>
+                                  <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest rounded-tr-xl">Status</th>
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-gray-50">
                                 {expiryReport.map((item, idx) => {
                                   const days = Math.ceil((new Date(item.expiryDate) - new Date()) / (1000 * 60 * 60 * 24));
                                   return (
-                                    <tr key={idx}>
-                                      <td className="py-4 text-sm font-bold text-gray-900">{item.itemName}</td>
-                                      <td className="py-4 text-center text-sm font-bold text-gray-500">{item.batchNumber || 'N/A'}</td>
-                                      <td className="py-4 text-center text-sm font-bold text-gray-900">{new Date(item.expiryDate).toLocaleDateString()}</td>
-                                      <td className={`py-4 text-center text-sm font-black ${days <= 30 ? 'text-red-500' : 'text-orange-500'}`}>{days} days</td>
-                                      <td className="py-4 text-right">
+                                    <tr key={idx} className="hover:bg-gray-50/50 transition-colors">
+                                      <td className="px-4 py-4 text-sm font-bold text-gray-900">{item.itemName}</td>
+                                      <td className="px-4 py-4 text-center text-sm font-bold text-gray-500">{item.batchNumber || 'N/A'}</td>
+                                      <td className="px-4 py-4 text-center text-sm font-bold text-gray-900">{new Date(item.expiryDate).toLocaleDateString()}</td>
+                                      <td className={`px-4 py-4 text-center text-sm font-black ${days <= 30 ? 'text-red-500' : 'text-orange-500'}`}>{days} days</td>
+                                      <td className="px-4 py-4 text-right">
                                         <span className={`px-3 py-1 rounded-full text-xs font-black uppercase ${days <= 0 ? 'bg-red-100 text-red-600' : 'bg-orange-100 text-orange-600'}`}>
                                           {days <= 0 ? 'Expired' : 'Expiring Soon'}
                                         </span>
@@ -1079,7 +1079,7 @@ export default function LabInventory() {
           <FormGroup label="Supplier Name" icon={Package}>
             <input name="supplierName" type="text" className="form-input-custom" />
           </FormGroup>
-          <button type="submit" className="w-full py-4 bg-[#2aa7ff] text-white rounded-2xl font-black shadow-lg shadow-blue-100 hover:bg-blue-600 transition-all mt-4">Save Item</button>
+          <button type="submit" className="w-full py-4 bg-[#061E8A] text-white rounded-2xl font-black shadow-lg shadow-blue-100 hover:bg-[#041357] transition-all mt-4">Save Item</button>
         </form>
       </Modal>
 
@@ -1120,7 +1120,7 @@ export default function LabInventory() {
         <form className="space-y-4" onSubmit={handleAddConfig}>
           {selectedTestForConfig ? (
             <div className="bg-blue-50 p-4 rounded-2xl border border-blue-100 mb-2">
-              <p className="text-xs font-black text-[#2aa7ff] uppercase tracking-widest mb-1">Target Lab Test</p>
+              <p className="text-xs font-black text-[#061E8A] uppercase tracking-widest mb-1">Target Lab Test</p>
               <h5 className="text-sm font-black text-gray-900">{selectedTestForConfig.testName}</h5>
               <p className="text-xs font-bold text-gray-400">{selectedTestForConfig.testCode}</p>
             </div>
@@ -1160,15 +1160,20 @@ export default function LabInventory() {
 
       <Modal isOpen={isHistoryModalOpen} title={`History: ${selectedItem?.itemName}`} onClose={() => setHistoryModalOpen(false)}>
         <div className="space-y-4">
-          {loading ? <div className="text-center py-8"><div className="animate-spin h-6 w-6 border-2 border-[#2aa7ff] rounded-full mx-auto"></div></div> : (
+          {loading ? <div className="text-center py-8"><div className="animate-spin h-6 w-6 border-2 border-[#061E8A] rounded-full mx-auto"></div></div> : (
             <div className="overflow-hidden rounded-2xl border border-gray-100">
               <table className="w-full text-xs">
-                <thead className="bg-[#FAFBFD] border-b border-gray-50">
-                  <tr><th className="p-3">Date</th><th className="p-3">Type</th><th className="p-3">Change</th><th className="p-3">After</th></tr>
+                <thead className="bg-[#061E8A] text-white">
+                  <tr>
+                    <th className="p-3 text-left font-semibold text-white uppercase tracking-widest rounded-tl-xl">Date</th>
+                    <th className="p-3 text-left font-semibold text-white uppercase tracking-widest">Type</th>
+                    <th className="p-3 text-left font-semibold text-white uppercase tracking-widest">Change</th>
+                    <th className="p-3 text-left font-semibold text-white uppercase tracking-widest rounded-tr-xl">After</th>
+                  </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-50">
                   {(history || []).map(tx => (
-                    <tr key={tx.id}>
+                    <tr key={tx.id} className="hover:bg-gray-50 transition-colors">
                       <td className="p-3 font-medium text-gray-500">{new Date(tx.performedAt).toLocaleDateString()}</td>
                       <td className="p-3 font-bold">{tx.transactionType}</td>
                       <td className={`p-3 font-black ${tx.quantityChanged > 0 ? 'text-green-500' : 'text-red-500'}`}>{tx.quantityChanged > 0 ? '+' : ''}{tx.quantityChanged}</td>
@@ -1209,8 +1214,8 @@ const IconButton = ({ icon: Icon, color, onClick, title }) => (
 );
 
 const ReportCard = ({ icon: Icon, title, description, children }) => (
-  <div className="bg-white p-6 rounded-[32px] shadow-sm border border-gray-100 flex flex-col h-full hover:border-[#2aa7ff]/30 transition-all group">
-    <div className="p-4 bg-gray-50 text-gray-400 rounded-2xl w-fit group-hover:bg-[#2aa7ff] group-hover:text-white transition-all mb-4">
+  <div className="bg-white p-6 rounded-[32px] shadow-sm border border-gray-100 flex flex-col h-full hover:border-[#061E8A]/30 transition-all group">
+    <div className="p-4 bg-gray-50 text-gray-400 rounded-2xl w-fit group-hover:bg-[#061E8A] group-hover:text-white transition-all mb-4">
       <Icon size={28} />
     </div>
     <h3 className="text-lg font-black text-gray-900 mb-1">{title}</h3>
@@ -1222,7 +1227,7 @@ const ReportCard = ({ icon: Icon, title, description, children }) => (
 const FormGroup = ({ label, icon: Icon, children }) => (
   <div className="space-y-1.5">
     <label className="text-xs font-black text-gray-400 uppercase tracking-widest flex items-center gap-2 px-1">
-      <Icon size={12} className="text-[#2aa7ff]" /> {label}
+      <Icon size={12} className="text-[#061E8A]" /> {label}
     </label>
     {children}
   </div>
