@@ -44,4 +44,7 @@ public class LabResult {
 
     @Column(name = "submitted_by", nullable = false)
     private String submittedBy;
+
+    @Column(name = "overall_comments", length = 2000)
+    private String overallComments;
 }
