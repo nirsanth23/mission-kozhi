@@ -52,17 +52,29 @@ export default function Billing() {
 
   const fetchTransactions = async () => {
     setIsLoading(true);
+    let endpoint = "/api/receptionist/billing/transactions";
+    if (activeTab === "Consultation") {
+      endpoint = "/api/receptionist/consultation-billing";
+    } else if (activeTab === "Lab & Extra Services") {
+      endpoint = "/api/receptionist/lab-billing";
+    } else if (activeTab === "Inpatient") {
+      endpoint = "/api/receptionist/inpatient-billing";
+    }
+
     try {
-      const res = await fetch("/api/receptionist/billing/transactions", {
+      const res = await fetch(endpoint, {
         headers: getAuthHeaders()
       });
       if (res.ok) {
         const data = await res.json();
         // Sort transactions to display newest first
         setTransactions(data.sort((a, b) => b.id - a.id));
+      } else {
+        setTransactions([]);
       }
     } catch (err) {
       console.error("Error fetching transactions:", err);
+      setTransactions([]);
     } finally {
       setIsLoading(false);
     }
@@ -70,8 +82,11 @@ export default function Billing() {
 
   useEffect(() => {
     fetchSummary();
-    fetchTransactions();
   }, []);
+
+  useEffect(() => {
+    fetchTransactions();
+  }, [activeTab]);
 
   const handleDataUpdate = () => {
     fetchSummary();

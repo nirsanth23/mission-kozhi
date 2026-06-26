@@ -59,6 +59,9 @@ public class AdminDoctorFeeConfig {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    @Column(name = "room_number", length = 50)
+    private String roomNumber;
+
     @OneToMany(mappedBy = "feeConfig", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<AdminDoctorDutyDay> dutyDays = new ArrayList<>();
 

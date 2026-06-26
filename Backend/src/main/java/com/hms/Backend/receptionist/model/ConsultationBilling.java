@@ -24,6 +24,9 @@ public class ConsultationBilling {
     @Column(name = "doctor_name", nullable = false)
     private String doctorName;
 
+    @Column(name = "appointment_id")
+    private String appointmentId;
+
     @Column(nullable = false)
     private LocalDate date;
 

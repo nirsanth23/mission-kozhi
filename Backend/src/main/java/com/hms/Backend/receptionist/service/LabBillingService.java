@@ -20,6 +20,13 @@ public class LabBillingService {
 
     @Transactional
     public LabBilling processPayment(LabBilling billing) {
+        if (billing.getTransactionId() == null || billing.getTransactionId().isEmpty()) {
+            int randomNum = (int) (Math.random() * 900000) + 100000;
+            billing.setTransactionId("#TXN-" + randomNum);
+        }
+        if (billing.getDate() == null) {
+            billing.setDate(java.time.LocalDate.now());
+        }
         return repository.save(billing);
     }
 
@@ -27,7 +34,14 @@ public class LabBillingService {
     public LabBilling updateBilling(Long id, LabBilling updated) {
         LabBilling existing = repository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Transaction not found with id: " + id));
-        // Columns to be added later as per user instruction
+        existing.setPatientName(updated.getPatientName());
+        existing.setTestService(updated.getTestService());
+        existing.setAmount(updated.getAmount());
+        existing.setMethod(updated.getMethod());
+        existing.setStatus(updated.getStatus());
+        if (updated.getDate() != null) {
+            existing.setDate(updated.getDate());
+        }
         return repository.save(existing);
     }
 

@@ -8,14 +8,30 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+import com.hms.Backend.receptionist.repository.PatientAppointmentRepository;
+import com.hms.Backend.receptionist.model.PatientAppointment;
+import java.util.stream.Collectors;
+
 @Service
 public class ConsultationBillingService {
 
     @Autowired
     private ConsultationBillingRepository repository;
 
+    @Autowired
+    private PatientAppointmentRepository appointmentRepository;
+
     public List<ConsultationBilling> getAllTransactions() {
-        return repository.findAllByOrderByIdDesc();
+        List<ConsultationBilling> allBillings = repository.findAllByOrderByIdDesc();
+        List<PatientAppointment> allAppointments = appointmentRepository.findAll();
+        
+        return allBillings.stream().filter(billing -> {
+            if (billing.getAppointmentId() != null) {
+                return allAppointments.stream().anyMatch(a -> a.getAppointmentId() != null && a.getAppointmentId().equals(billing.getAppointmentId()));
+            } else {
+                return allAppointments.stream().anyMatch(a -> a.getPatientName() != null && a.getPatientName().equalsIgnoreCase(billing.getPatientName()));
+            }
+        }).collect(Collectors.toList());
     }
 
     @Transactional

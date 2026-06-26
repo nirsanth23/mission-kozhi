@@ -11,6 +11,8 @@ import com.hms.Backend.admin.model.Doctor;
 import com.hms.Backend.admin.repository.AdminDoctorFeeConfigRepository;
 import com.hms.Backend.admin.repository.DoctorRepository;
 import com.hms.Backend.admin.repository.AdminDoctorSlotOverrideRepository;
+import com.hms.Backend.receptionist.model.ConsultationBilling;
+import com.hms.Backend.receptionist.repository.ConsultationBillingRepository;
 
 import java.util.List;
 import java.util.Optional;
@@ -20,6 +22,9 @@ public class PatientAppointmentService {
 
     @Autowired
     private PatientAppointmentRepository appointmentRepository;
+
+    @Autowired
+    private ConsultationBillingRepository billingRepository;
 
     public String getNextAppointmentId() {
         Optional<PatientAppointment> lastAppt = appointmentRepository.findLastAppointmentByNumericId();
@@ -73,14 +78,84 @@ public class PatientAppointmentService {
     public PatientAppointment checkInPatient(String id) {
         return appointmentRepository.findById(id).map(appointment -> {
             appointment.setStatus("Checked In");
-            return appointmentRepository.save(appointment);
+            PatientAppointment savedAppt = appointmentRepository.save(appointment);
+            
+            try {
+                Optional<ConsultationBilling> billingOpt = billingRepository.findByAppointmentId(savedAppt.getAppointmentId());
+                if (billingOpt.isPresent()) {
+                    ConsultationBilling billing = billingOpt.get();
+                    billing.setStatus("Paid");
+                    billing.setMethod("Cash");
+                    billingRepository.save(billing);
+                    billing.setTransactionId("TXN" + billing.getId());
+                    billingRepository.save(billing);
+                } else {
+                    // Fallback if not created during confirmation
+                    ConsultationBilling billing = new ConsultationBilling();
+                    billing.setPatientName(savedAppt.getPatientName() != null ? savedAppt.getPatientName() : "Unknown");
+                    billing.setDoctorName(savedAppt.getDoctorName() != null ? savedAppt.getDoctorName() : "Unknown");
+                    billing.setAppointmentId(savedAppt.getAppointmentId());
+                    billing.setDate(java.time.LocalDate.now());
+                    billing.setMethod("Cash");
+                    billing.setStatus("Paid");
+                    
+                    Double fee = 1500.0;
+                    String cleanName = cleanDoctorName(savedAppt.getDoctorName());
+                    Optional<AdminDoctorFeeConfig> configOpt = configRepository.findByDoctorNameIgnoreCase(cleanName);
+                    if (configOpt.isEmpty()) {
+                        configOpt = configRepository.findByDoctorNameIgnoreCase(savedAppt.getDoctorName());
+                    }
+                    if (configOpt.isPresent()) {
+                        fee = configOpt.get().getConsultationFee() != null ? configOpt.get().getConsultationFee().doubleValue() : 1500.0;
+                    }
+                    billing.setAmount(fee);
+                    billingRepository.save(billing);
+                    billing.setTransactionId("TXN" + billing.getId());
+                    billingRepository.save(billing);
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            
+            return savedAppt;
         }).orElseThrow(() -> new RuntimeException("Appointment not found with id " + id));
     }
     
     public PatientAppointment updateStatus(String id, String status) {
         return appointmentRepository.findById(id).map(appointment -> {
             appointment.setStatus(status);
-            return appointmentRepository.save(appointment);
+            PatientAppointment savedAppt = appointmentRepository.save(appointment);
+            
+            if ("Confirmed".equals(status)) {
+                try {
+                    Optional<ConsultationBilling> existingBilling = billingRepository.findByAppointmentId(savedAppt.getAppointmentId());
+                    if (existingBilling.isEmpty()) {
+                        ConsultationBilling billing = new ConsultationBilling();
+                        billing.setPatientName(savedAppt.getPatientName() != null ? savedAppt.getPatientName() : "Unknown");
+                        billing.setDoctorName(savedAppt.getDoctorName() != null ? savedAppt.getDoctorName() : "Unknown");
+                        billing.setAppointmentId(savedAppt.getAppointmentId());
+                        billing.setDate(java.time.LocalDate.now());
+                        billing.setTransactionId("-");
+                        billing.setMethod("-");
+                        billing.setStatus("Pending");
+                        
+                        Double fee = 1500.0;
+                        String cleanName = cleanDoctorName(savedAppt.getDoctorName());
+                        Optional<AdminDoctorFeeConfig> configOpt = configRepository.findByDoctorNameIgnoreCase(cleanName);
+                        if (configOpt.isEmpty()) {
+                            configOpt = configRepository.findByDoctorNameIgnoreCase(savedAppt.getDoctorName());
+                        }
+                        if (configOpt.isPresent()) {
+                            fee = configOpt.get().getConsultationFee() != null ? configOpt.get().getConsultationFee().doubleValue() : 1500.0;
+                        }
+                        billing.setAmount(fee);
+                        billingRepository.save(billing);
+                    }
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            }
+            return savedAppt;
         }).orElseThrow(() -> new RuntimeException("Appointment not found with id " + id));
     }
 
@@ -94,6 +169,7 @@ public class PatientAppointmentService {
     @org.springframework.transaction.annotation.Transactional
     public void deleteAppointment(String id) {
         appointmentRepository.deleteById(id);
+        billingRepository.deleteByAppointmentId(id);
     }
 
     @Autowired
