@@ -3,7 +3,9 @@ import { Search, ListFilter, MoreVertical, Edit, Trash2, X, CreditCard } from "l
 import Swal from "sweetalert2";
 import { getAuthHeaders } from "../services/receptionistService";
 
-export default function LabExtraServicesBilling({ transactions, onUpdate, isLoading }) {
+export default function LabExtraServicesBilling({ onUpdate }) {
+  const [transactions, setTransactions] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
@@ -14,10 +16,11 @@ export default function LabExtraServicesBilling({ transactions, onUpdate, isLoad
   const [editForm, setEditForm] = useState({
     id: null,
     patientName: "",
-    patientRef: "",
+    testService: "",
+    date: "",
     amount: "",
     method: "Credit Card",
-    status: "Completed"
+    status: "Paid"
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -25,11 +28,31 @@ export default function LabExtraServicesBilling({ transactions, onUpdate, isLoad
   const [isProcessModalOpen, setIsProcessModalOpen] = useState(false);
   const [processForm, setProcessForm] = useState({
     patientName: "",
-    patientRef: "",
+    testService: "",
+    date: "",
     amount: "",
     method: "Credit Card",
-    status: "Completed"
+    status: "Paid"
   });
+
+  const fetchTransactions = async () => {
+    setIsLoading(true);
+    try {
+      const res = await fetch("/api/receptionist/lab-billing");
+      if (res.ok) {
+        const data = await res.json();
+        setTransactions(data);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchTransactions();
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = () => setActionMenuOpenId(null);
@@ -51,13 +74,14 @@ export default function LabExtraServicesBilling({ transactions, onUpdate, isLoad
     });
     if (result.isConfirmed) {
       try {
-        const res = await fetch(`/api/receptionist/billing/${id}`, {
+        const res = await fetch(`/api/receptionist/lab-billing/${id}`, {
           method: "DELETE",
           headers: getAuthHeaders()
         });
         if (res.ok) {
           Swal.fire({ title: "Deleted", icon: "success", timer: 1200, showConfirmButton: false });
-          onUpdate();
+          fetchTransactions();
+          if (onUpdate) onUpdate();
         } else {
           throw new Error("Delete failed");
         }
@@ -72,7 +96,8 @@ export default function LabExtraServicesBilling({ transactions, onUpdate, isLoad
     setEditForm({
       id: tx.id,
       patientName: tx.patientName,
-      patientRef: tx.patientRef || "",
+      testService: tx.testService || "",
+      date: tx.date ? new Date(tx.date).toISOString().split('T')[0] : "",
       amount: tx.amount,
       method: tx.method,
       status: tx.status
@@ -90,12 +115,13 @@ export default function LabExtraServicesBilling({ transactions, onUpdate, isLoad
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      const res = await fetch(`/api/receptionist/billing/${editForm.id}`, {
+      const res = await fetch(`/api/receptionist/lab-billing/${editForm.id}`, {
         method: "PUT",
         headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
         body: JSON.stringify({
           patientName: editForm.patientName?.trim() || "",
-          patientRef: editForm.patientRef?.trim() || "",
+          testService: editForm.testService?.trim() || "",
+          date: editForm.date || null,
           amount: parseFloat(editForm.amount),
           method: editForm.method,
           status: editForm.status
@@ -104,7 +130,8 @@ export default function LabExtraServicesBilling({ transactions, onUpdate, isLoad
       if (res.ok) {
         Swal.fire({ title: "Updated", icon: "success", timer: 1200, showConfirmButton: false });
         setIsEditModalOpen(false);
-        onUpdate();
+        fetchTransactions();
+        if (onUpdate) onUpdate();
       } else {
         throw new Error("Update failed");
       }
@@ -123,7 +150,7 @@ export default function LabExtraServicesBilling({ transactions, onUpdate, isLoad
 
   const handleProcessPaymentSubmit = async (e) => {
     e.preventDefault();
-    if (!processForm.patientName.trim() || !processForm.patientRef.trim() || !processForm.amount) {
+    if (!processForm.patientName.trim() || !processForm.amount || !processForm.testService.trim()) {
       Swal.fire({
         title: "Validation Error",
         text: "Please fill in all required fields.",
@@ -137,13 +164,14 @@ export default function LabExtraServicesBilling({ transactions, onUpdate, isLoad
     try {
       const payload = {
         patientName: processForm.patientName.trim(),
-        patientRef: processForm.patientRef.trim(),
+        testService: processForm.testService.trim(),
+        date: processForm.date || null,
         amount: parseFloat(processForm.amount),
         method: processForm.method,
         status: processForm.status
       };
 
-      const res = await fetch("/api/receptionist/billing/process", {
+      const res = await fetch("/api/receptionist/lab-billing", {
         method: "POST",
         headers: {
           ...getAuthHeaders(),
@@ -163,12 +191,14 @@ export default function LabExtraServicesBilling({ transactions, onUpdate, isLoad
         setIsProcessModalOpen(false);
         setProcessForm({
           patientName: "",
-          patientRef: "",
+          testService: "",
+          date: "",
           amount: "",
           method: "Credit Card",
-          status: "Completed"
+          status: "Paid"
         });
-        onUpdate();
+        fetchTransactions();
+        if (onUpdate) onUpdate();
       } else {
         throw new Error("Failed to process payment");
       }
@@ -187,8 +217,7 @@ export default function LabExtraServicesBilling({ transactions, onUpdate, isLoad
 
   const filteredTransactions = transactions.filter(tx => {
     const matchesSearch = (tx.patientName?.toLowerCase() || "").includes(searchQuery.toLowerCase()) ||
-                          (tx.patientRef?.toLowerCase() || "").includes(searchQuery.toLowerCase()) ||
-                          (tx.transactionId?.toLowerCase() || "").includes(searchQuery.toLowerCase());
+                          (tx.testService?.toLowerCase() || "").includes(searchQuery.toLowerCase());
     const matchesStatus = statusFilter === "All" || tx.status.toLowerCase() === statusFilter.toLowerCase();
     return matchesSearch && matchesStatus;
   });
@@ -226,7 +255,7 @@ export default function LabExtraServicesBilling({ transactions, onUpdate, isLoad
             {isFilterDropdownOpen && (
               <div className="absolute right-0 mt-2 w-48 bg-white border border-gray-200 rounded-lg shadow-lg py-1 z-50">
                 <button onClick={() => { setStatusFilter("All"); setIsFilterDropdownOpen(false); }} className={`w-full text-left px-4 py-2 text-xs font-semibold ${statusFilter === "All" ? "bg-gray-100 text-[#061E8A]" : "text-gray-700 hover:bg-gray-50"}`}>All Statuses</button>
-                <button onClick={() => { setStatusFilter("Completed"); setIsFilterDropdownOpen(false); }} className={`w-full text-left px-4 py-2 text-xs font-semibold ${statusFilter === "Completed" ? "bg-gray-100 text-emerald-600" : "text-gray-700 hover:bg-gray-50"}`}>Completed</button>
+                <button onClick={() => { setStatusFilter("Paid"); setIsFilterDropdownOpen(false); }} className={`w-full text-left px-4 py-2 text-xs font-semibold ${statusFilter === "Paid" ? "bg-gray-100 text-emerald-600" : "text-gray-700 hover:bg-gray-50"}`}>Paid</button>
                 <button onClick={() => { setStatusFilter("Pending"); setIsFilterDropdownOpen(false); }} className={`w-full text-left px-4 py-2 text-xs font-semibold ${statusFilter === "Pending" ? "bg-gray-100 text-amber-600" : "text-gray-700 hover:bg-gray-50"}`}>Pending</button>
                 <button onClick={() => { setStatusFilter("Declined"); setIsFilterDropdownOpen(false); }} className={`w-full text-left px-4 py-2 text-xs font-semibold ${statusFilter === "Declined" ? "bg-gray-100 text-rose-600" : "text-gray-700 hover:bg-gray-50"}`}>Declined</button>
               </div>
@@ -249,10 +278,11 @@ export default function LabExtraServicesBilling({ transactions, onUpdate, isLoad
           <thead>
             <tr className="bg-[#001261] text-white">
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Patient Name</th>
-              <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Transaction ID</th>
+              <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Lab Test/ Services</th>
+              <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Date</th>
+              <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Amount</th>
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Method</th>
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Status</th>
-              <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Amount</th>
               <th className="px-3 py-4 text-[12px] font-semibold tracking-wider text-center">Action</th>
             </tr>
           </thead>
@@ -278,23 +308,26 @@ export default function LabExtraServicesBilling({ transactions, onUpdate, isLoad
                   <td className="px-6 py-4">
                     <span className="font-semibold text-[#0B1C30] leading-tight">{tx.patientName}</span>
                   </td>
-                  <td className="px-6 py-4 text-[#454652]">{tx.transactionId}</td>
+                  <td className="px-6 py-4 text-[#454652]">{tx.testService}</td>
+                  <td className="px-6 py-4 text-[#454652]">
+                    {tx.date ? new Date(tx.date).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "N/A"}
+                  </td>
+                  <td className="px-6 py-4 font-semibold text-[#0B1C30] w-[160px]">
+                    Rs. {tx.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </td>
                   <td className="px-6 py-4 text-[#454652]">{tx.method}</td>
                   <td className="px-6 py-4">
                     <span
-                      className={`inline-flex items-center justify-center px-3 h-[25px] rounded-full text-[12px] font-medium border ${
-                        tx.status.toLowerCase() === "completed"
-                          ? "bg-[#DCFCE7] text-[#15803D] border-[#BBF7D0]"
+                      className={`inline-flex items-center justify-center w-[64px] h-[19px] rounded-full text-[10px] font-bold uppercase tracking-wide ${
+                        tx.status.toLowerCase() === "paid" || tx.status.toLowerCase() === "completed"
+                          ? "bg-[#DCFCE7] text-[#15803D]"
                           : tx.status.toLowerCase() === "pending"
-                          ? "bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]"
-                          : "bg-[#FFDAD6] text-[#BA1A1A] border-[#BA1A1A]/20"
+                          ? "bg-[#FEF3C7] text-[#B45309]"
+                          : "bg-[#FFDAD6] text-[#BA1A1A]"
                       }`}
                     >
                       {tx.status}
                     </span>
-                  </td>
-                  <td className="px-6 py-4 font-semibold text-[#0B1C30] w-[160px]">
-                    Rs. {tx.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </td>
                   <td className="px-3 py-4 text-center w-[60px] relative">
                     <button
@@ -348,9 +381,14 @@ export default function LabExtraServicesBilling({ transactions, onUpdate, isLoad
                   className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A]" required />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">Patient Reference *</label>
-                <input type="text" name="patientRef" value={editForm.patientRef} onChange={handleEditInputChange}
-                  className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A]" required />
+                <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">Lab Test / Services *</label>
+                <input type="text" name="testService" value={editForm.testService} onChange={handleEditInputChange}
+                  placeholder="E.g. Blood Test, X-Ray" className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A]" required />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">Date</label>
+                <input type="date" name="date" value={editForm.date} onChange={handleEditInputChange}
+                  className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A]" />
               </div>
               <div className="space-y-1.5">
                 <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">Amount (Rs.) *</label>
@@ -371,7 +409,7 @@ export default function LabExtraServicesBilling({ transactions, onUpdate, isLoad
                 <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">Status</label>
                 <select name="status" value={editForm.status} onChange={handleEditInputChange}
                   className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A] cursor-pointer">
-                  <option value="Completed">Completed</option>
+                  <option value="Paid">Paid</option>
                   <option value="Pending">Pending</option>
                   <option value="Declined">Declined</option>
                 </select>
@@ -426,16 +464,29 @@ export default function LabExtraServicesBilling({ transactions, onUpdate, isLoad
 
               <div className="space-y-1.5">
                 <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">
-                  Patient Reference *
+                  Lab Test / Services *
                 </label>
                 <input
                   type="text"
-                  name="patientRef"
-                  value={processForm.patientRef}
+                  name="testService"
+                  value={processForm.testService}
                   onChange={handleProcessInputChange}
-                  placeholder="e.g. REF-12345"
+                  placeholder="E.g. Blood Test, X-Ray"
                   className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A]"
                   required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">
+                  Date
+                </label>
+                <input
+                  type="date"
+                  name="date"
+                  value={processForm.date}
+                  onChange={handleProcessInputChange}
+                  className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A]"
                 />
               </div>
 
@@ -482,7 +533,7 @@ export default function LabExtraServicesBilling({ transactions, onUpdate, isLoad
                   onChange={handleProcessInputChange}
                   className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A] cursor-pointer"
                 >
-                  <option value="Completed">Completed</option>
+                  <option value="Paid">Paid</option>
                   <option value="Pending">Pending</option>
                   <option value="Declined">Declined</option>
                 </select>

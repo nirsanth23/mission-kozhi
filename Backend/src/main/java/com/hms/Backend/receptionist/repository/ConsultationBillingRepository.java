@@ -6,7 +6,13 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
+import java.util.Optional;
+
 @Repository
 public interface ConsultationBillingRepository extends JpaRepository<ConsultationBilling, Long> {
     List<ConsultationBilling> findAllByOrderByIdDesc();
+    
+    Optional<ConsultationBilling> findByAppointmentId(String appointmentId);
+    
+    void deleteByAppointmentId(String appointmentId);
 }

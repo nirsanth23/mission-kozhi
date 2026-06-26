@@ -17,7 +17,7 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
     patientRef: "",
     amount: "",
     method: "Credit Card",
-    status: "Completed"
+    status: "Paid"
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -28,7 +28,7 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
     patientRef: "",
     amount: "",
     method: "Credit Card",
-    status: "Completed"
+    status: "Paid"
   });
 
   useEffect(() => {
@@ -166,7 +166,7 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
           patientRef: "",
           amount: "",
           method: "Credit Card",
-          status: "Completed"
+          status: "Paid"
         });
         onUpdate();
       } else {
@@ -226,7 +226,7 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
             {isFilterDropdownOpen && (
               <div className="absolute right-0 mt-2 w-48 bg-white border border-gray-200 rounded-lg shadow-lg py-1 z-50">
                 <button onClick={() => { setStatusFilter("All"); setIsFilterDropdownOpen(false); }} className={`w-full text-left px-4 py-2 text-xs font-semibold ${statusFilter === "All" ? "bg-gray-100 text-[#061E8A]" : "text-gray-700 hover:bg-gray-50"}`}>All Statuses</button>
-                <button onClick={() => { setStatusFilter("Completed"); setIsFilterDropdownOpen(false); }} className={`w-full text-left px-4 py-2 text-xs font-semibold ${statusFilter === "Completed" ? "bg-gray-100 text-emerald-600" : "text-gray-700 hover:bg-gray-50"}`}>Completed</button>
+                <button onClick={() => { setStatusFilter("Paid"); setIsFilterDropdownOpen(false); }} className={`w-full text-left px-4 py-2 text-xs font-semibold ${statusFilter === "Paid" ? "bg-gray-100 text-emerald-600" : "text-gray-700 hover:bg-gray-50"}`}>Paid</button>
                 <button onClick={() => { setStatusFilter("Pending"); setIsFilterDropdownOpen(false); }} className={`w-full text-left px-4 py-2 text-xs font-semibold ${statusFilter === "Pending" ? "bg-gray-100 text-amber-600" : "text-gray-700 hover:bg-gray-50"}`}>Pending</button>
                 <button onClick={() => { setStatusFilter("Declined"); setIsFilterDropdownOpen(false); }} className={`w-full text-left px-4 py-2 text-xs font-semibold ${statusFilter === "Declined" ? "bg-gray-100 text-rose-600" : "text-gray-700 hover:bg-gray-50"}`}>Declined</button>
               </div>
@@ -282,12 +282,12 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                   <td className="px-6 py-4 text-[#454652]">{tx.method}</td>
                   <td className="px-6 py-4">
                     <span
-                      className={`inline-flex items-center justify-center px-3 h-[25px] rounded-full text-[12px] font-medium border ${
-                        tx.status.toLowerCase() === "completed"
-                          ? "bg-[#DCFCE7] text-[#15803D] border-[#BBF7D0]"
+                      className={`inline-flex items-center justify-center w-[64px] h-[19px] rounded-full text-[10px] font-bold uppercase tracking-wide ${
+                        tx.status.toLowerCase() === "paid" || tx.status.toLowerCase() === "completed"
+                          ? "bg-[#DCFCE7] text-[#15803D]"
                           : tx.status.toLowerCase() === "pending"
-                          ? "bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]"
-                          : "bg-[#FFDAD6] text-[#BA1A1A] border-[#BA1A1A]/20"
+                          ? "bg-[#FEF3C7] text-[#B45309]"
+                          : "bg-[#FFDAD6] text-[#BA1A1A]"
                       }`}
                     >
                       {tx.status}
@@ -371,7 +371,7 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                 <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">Status</label>
                 <select name="status" value={editForm.status} onChange={handleEditInputChange}
                   className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A] cursor-pointer">
-                  <option value="Completed">Completed</option>
+                  <option value="Paid">Paid</option>
                   <option value="Pending">Pending</option>
                   <option value="Declined">Declined</option>
                 </select>
@@ -482,7 +482,7 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                   onChange={handleProcessInputChange}
                   className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A] cursor-pointer"
                 >
-                  <option value="Completed">Completed</option>
+                  <option value="Paid">Paid</option>
                   <option value="Pending">Pending</option>
                   <option value="Declined">Declined</option>
                 </select>

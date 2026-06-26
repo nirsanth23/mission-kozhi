@@ -101,7 +101,7 @@ public class DoctorDutyFeeController {
         if (emergencyFee == null) return badRequest("emergencyFee must be zero or positive");
 
         return ResponseEntity.ok(doctorDutyFeeService.upsertDoctorConfig(
-            doctorName, specialization, consultationFee, followUpFee, emergencyFee, request.getSchedule()
+            doctorName, specialization, consultationFee, followUpFee, emergencyFee, request.getSchedule(), request.getRoomNumber()
         ));
     }
 
@@ -179,6 +179,7 @@ public class DoctorDutyFeeController {
         private BigDecimal consultationFee;
         private BigDecimal followUpFee;
         private BigDecimal emergencyFee;
+        private String roomNumber;
         private JsonNode schedule;
 
         public BigDecimal getConsultationFee() { return consultationFee; }
@@ -187,6 +188,8 @@ public class DoctorDutyFeeController {
         public void setFollowUpFee(BigDecimal followUpFee) { this.followUpFee = followUpFee; }
         public BigDecimal getEmergencyFee() { return emergencyFee; }
         public void setEmergencyFee(BigDecimal emergencyFee) { this.emergencyFee = emergencyFee; }
+        public String getRoomNumber() { return roomNumber; }
+        public void setRoomNumber(String roomNumber) { this.roomNumber = roomNumber; }
         public JsonNode getSchedule() { return schedule; }
         public void setSchedule(JsonNode schedule) { this.schedule = schedule; }
     }

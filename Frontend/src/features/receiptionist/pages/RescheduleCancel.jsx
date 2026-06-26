@@ -52,7 +52,7 @@ export default function RescheduleCancel() {
 
   // Load appointment details
   const fetchAppointment = async (apptId) => {
-    if (!apptId || apptId === "-100" || apptId === "APT-2024-0510-0783") {
+    if (!apptId || apptId === "-100") {
       setAppointment(null);
       setLoading(false);
       return;
@@ -235,23 +235,6 @@ export default function RescheduleCancel() {
     }
   };
 
-  const formatAppointmentId = (appt) => {
-    if (!appt) return "";
-    if (appt.id === -100 || appt.appointmentNo === 783) {
-      return (
-        <>
-          APT-2024-<br />0510-0783
-        </>
-      );
-    }
-    const apptNoStr = appt.appointmentNo ? String(appt.appointmentNo).padStart(4, "0") : String(appt.id);
-    return (
-      <>
-        APT-2024-<br />0510-{apptNoStr}
-      </>
-    );
-  };
-
   const formatDoctorName = (name) => {
     if (!name) return "";
     const cleaned = name.startsWith("Dr.") ? name : `Dr. ${name}`;
@@ -275,12 +258,10 @@ export default function RescheduleCancel() {
     const docName = appointment.doctor?.name || "Doctor";
     const patientEmail = appointment.patient?.email || `${patientName.toLowerCase().replace(/\s+/g, ".")}@example.com`;
     
-    let apptId = "";
-    if (appointment.id === -100 || appointment.appointmentNo === 783) {
-      apptId = "APT-2024-0510-0783";
+    if (appointment.id === -100) {
+      apptId = "-100";
     } else {
-      const apptNoStr = appointment.appointmentNo ? String(appointment.appointmentNo).padStart(4, "0") : String(appointment.id);
-      apptId = `APT-2024-0510-${apptNoStr}`;
+      apptId = appointment.appointmentId || String(appointment.id);
     }
 
     const isCancelled = appointment.status === "Cancelled" || appointment.status === "CANCELLED";
@@ -631,7 +612,7 @@ export default function RescheduleCancel() {
                   <div className="flex flex-col gap-0.5">
                     <span className="text-[10px] font-normal text-[#94A3B8] uppercase leading-[15px] tracking-normal">APPOINTMENT ID</span>
                     <span className="text-[14px] font-semibold text-[#334155] whitespace-pre-line leading-[20px] tracking-normal">
-                      {formatAppointmentId(appointment)}
+                      {appointment.appointmentId || appointment.id}
                     </span>
                   </div>
                   <div className="flex flex-col gap-0.5">
