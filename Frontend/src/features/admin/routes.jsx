@@ -24,6 +24,7 @@ import PlaceholderPage from "./pages/PlaceholderPage";
 import UserProfile from "./pages/UserProfile";
 import UserRoleManagement from "./pages/UserRoleManagement";
 import SecuritySettings from "./pages/SecuritySettings";
+import SystemAuditLogs from "./pages/SystemAuditLogs";
 import InventoryControl from "./pages/InventoryControl";
 import AddInventoryStock from "./pages/AddInventoryStock";
 import BloodBank from "./pages/BloodBank";
@@ -149,7 +150,7 @@ export default function AdminRoutes() {
       <Route path="kitchen" element={<PlaceholderPage title="Kitchen & Dietary" />} />
       <Route path="laundry" element={<PlaceholderPage title="Linen & Laundry Service" />} />
       <Route path="waste" element={<PlaceholderPage title="Waste Management" />} />
-      <Route path="audit-logs" element={<PlaceholderPage title="System Audit Logs" />} />
+      <Route path="audit-logs" element={<SystemAuditLogs />} />
 
       {/* Settings */}
       <Route path="settings" element={<AdminSettings />} />
