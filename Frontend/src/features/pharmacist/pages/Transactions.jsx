@@ -113,9 +113,9 @@ export default function Transactions() {
         {/* TOP ACTIONS CONTROL HEADER ROW */}
         <div className="flex justify-between items-start mb-8">
           <div>
-            <h1 className="text-3xl font-extrabold text-[#0F2E6B] tracking-tight">Transactions</h1>
+            <h1 className="text-3xl font-extrabold text-[#061E8A] tracking-tight">Transactions</h1>
             <p className="text-slate-500 font-medium text-xs mt-1">
-              <Link to="/report-details" className="text-slate-400 hover:text-[#0F2E6B] transition-colors">Report Details</Link>
+              <Link to="/report-details" className="text-slate-400 hover:text-[#061E8A] transition-colors">Report Details</Link>
               <span className="text-slate-300 mx-2">/</span>
               Transactions
             </p>
@@ -132,7 +132,7 @@ export default function Transactions() {
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all"
               />
             </div>
 
@@ -142,7 +142,7 @@ export default function Transactions() {
                 <select
                   value={selectedMedicine}
                   onChange={(e) => setSelectedMedicine(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#061E8A] focus:bg-white transition-all"
                 >
                   <option value="">- All Medicines -</option>
                   {medicineOptions.map((medicineName) => (
@@ -161,7 +161,7 @@ export default function Transactions() {
                 <select
                   value={selectedPatientId}
                   onChange={(e) => setSelectedPatientId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#061E8A] focus:bg-white transition-all"
                 >
                   <option value="">- All Patients -</option>
                   {patientIdOptions.map((patientId) => (
@@ -180,7 +180,7 @@ export default function Transactions() {
                 <select
                   value={selectedDoctorId}
                   onChange={(e) => setSelectedDoctorId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 pr-10 py-2.5 text-sm h-[42px] appearance-none cursor-pointer outline-none focus:border-[#061E8A] focus:bg-white transition-all"
                 >
                   <option value="">- All Doctors -</option>
                   {doctorIdOptions.map((doctorId) => (
@@ -199,7 +199,7 @@ export default function Transactions() {
         <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden flex flex-col justify-between mb-8">
           <div>
             <div className="px-6 py-5 flex justify-between items-center border-b border-slate-100 bg-slate-50/20">
-              <h2 className="text-sm font-extrabold text-[#0F2E6B]">
+              <h2 className="text-sm font-extrabold text-[#061E8A]">
                 Transaction Records
               </h2>
               <span className="bg-slate-50 text-slate-500 text-[10px] font-black px-2 py-0.5 rounded border border-slate-100">
@@ -229,7 +229,7 @@ export default function Transactions() {
                   ) : (
                     paginatedTransactions.map((transaction) => (
                       <tr key={transaction.key} className="hover:bg-slate-50/50 transition-colors">
-                        <td className="px-6 py-4 text-[#0F2E6B] font-extrabold">
+                        <td className="px-6 py-4 text-[#061E8A] font-extrabold">
                           {transaction.id}
                         </td>
                         <td className="px-4 py-4 font-semibold text-slate-500">
@@ -241,7 +241,7 @@ export default function Transactions() {
                         <td className="px-4 py-4 font-semibold text-slate-500">
                           {transaction.date}
                         </td>
-                        <td className="px-4 py-4 text-right font-extrabold text-[#0F2E6B]">
+                        <td className="px-4 py-4 text-right font-extrabold text-[#061E8A]">
                           {formatBillAmount(transaction.revenue)}
                         </td>
                         <td className="px-6 py-4 text-right">
@@ -283,7 +283,7 @@ export default function Transactions() {
                       onClick={() => setCurrentPage(page)}
                       className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${
                         currentPage === page 
-                          ? "bg-[#0F2E6B] text-white" 
+                          ? "bg-[#061E8A] text-white" 
                           : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"
                       }`}
                     >

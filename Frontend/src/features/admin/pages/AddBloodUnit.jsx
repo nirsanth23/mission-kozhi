@@ -72,7 +72,7 @@ export default function AddBloodUnit() {
     padding: '1.5rem',
     color: '#0f172a',
     borderRadius: '12px',
-    confirmButtonColor: '#0B2265',
+    confirmButtonColor: '#061E8A',
     confirmButtonText: 'Continue',
     customClass: {
       popup: 'shadow-2xl border border-gray-100 font-sans',
@@ -247,7 +247,7 @@ export default function AddBloodUnit() {
   };
 
   const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
-  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-800";
+  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-800";
   const inputErrorCls = "w-full rounded-lg border border-red-500 bg-red-50 px-4 py-2.5 text-sm outline-none focus:ring-1 focus:ring-red-200 transition-all font-semibold text-red-950";
 
   return (
@@ -258,12 +258,12 @@ export default function AddBloodUnit() {
         <div>
           <button
             onClick={() => navigate("/admin/blood-bank")}
-            className="flex items-center gap-2 text-xs font-bold text-gray-500 hover:text-[#0B2265] transition-colors cursor-pointer"
+            className="flex items-center gap-2 text-xs font-bold text-gray-500 hover:text-[#061E8A] transition-colors cursor-pointer"
           >
             <ArrowLeft size={14} />
             <span>Back to Blood Bank Dashboard</span>
           </button>
-          <h1 className="text-2xl font-extrabold text-[#0B2265] mt-2 tracking-tight">{isEdit ? "Edit Blood Unit" : "Add New Blood Unit"}</h1>
+          <h1 className="text-2xl font-extrabold text-[#061E8A] mt-2 tracking-tight">{isEdit ? "Edit Blood Unit" : "Add New Blood Unit"}</h1>
           <p className="text-[13px] text-gray-500 mt-1">{isEdit ? "Update blood product parameters and storage configuration." : "Register verified blood products and components into repository storage."}</p>
         </div>
       </div>
@@ -276,8 +276,8 @@ export default function AddBloodUnit() {
           {/* Section 1: Blood Details */}
           <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-5">
             <div className="flex items-center gap-3 border-b border-slate-50 pb-3">
-              <div className="p-2 bg-blue-50 text-[#0B2265] rounded-xl"><Droplet size={18} /></div>
-              <h2 className="text-sm font-extrabold text-[#0B2265]">Blood Identification & Details</h2>
+              <div className="p-2 bg-blue-50 text-[#061E8A] rounded-xl"><Droplet size={18} /></div>
+              <h2 className="text-sm font-extrabold text-[#061E8A]">Blood Identification & Details</h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
@@ -354,7 +354,7 @@ export default function AddBloodUnit() {
           <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-5">
             <div className="flex items-center gap-3 border-b border-slate-50 pb-3">
               <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl"><ClipboardList size={18} /></div>
-              <h2 className="text-sm font-extrabold text-[#0B2265]">Donor Information</h2>
+              <h2 className="text-sm font-extrabold text-[#061E8A]">Donor Information</h2>
             </div>
 
             <div className="space-y-4">
@@ -391,7 +391,7 @@ export default function AddBloodUnit() {
           <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-5">
             <div className="flex items-center gap-3 border-b border-slate-50 pb-3">
               <div className="p-2 bg-indigo-50 text-indigo-600 rounded-xl"><Thermometer size={18} /></div>
-              <h2 className="text-sm font-extrabold text-[#0B2265]">Storage & Safety Parameters</h2>
+              <h2 className="text-sm font-extrabold text-[#061E8A]">Storage & Safety Parameters</h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -434,7 +434,7 @@ export default function AddBloodUnit() {
 
           {/* Unit Identification Card */}
           <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-4">
-            <h3 className="text-[11px] font-black text-[#0B2265] uppercase tracking-widest border-b border-slate-50 pb-2">Unit Details</h3>
+            <h3 className="text-[11px] font-black text-[#061E8A] uppercase tracking-widest border-b border-slate-50 pb-2">Unit Details</h3>
 
             <div>
               <label className={labelCls}>System Unit ID</label>
@@ -482,7 +482,7 @@ export default function AddBloodUnit() {
             <button
               type="submit"
               disabled={isSaving}
-              className="w-full bg-[#0B2265] hover:bg-[#081a4d] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-lg shadow-[#0B2265]/15 cursor-pointer disabled:opacity-60 text-xs"
+              className="w-full bg-[#061E8A] hover:bg-[#04155f] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-lg shadow-[#061E8A]/15 cursor-pointer disabled:opacity-60 text-xs"
             >
               <Save size={16} /> {isSaving ? (isEdit ? "Updating..." : "Logging Unit...") : (isEdit ? "Update Blood Unit" : "Register Blood Unit")}
             </button>

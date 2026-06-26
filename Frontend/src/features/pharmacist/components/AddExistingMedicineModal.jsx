@@ -87,7 +87,7 @@ export default function AddExistingMedicineModal({
               }}
               placeholder="Search by Name or ID..."
               className={`w-full rounded-xl bg-slate-50 px-4 py-3.5 pl-11 text-sm text-slate-900 outline-none transition-all ${
-                error ? "border border-red-300" : "border border-slate-200 focus:border-[#0F2E6B]"
+                error ? "border border-red-300" : "border border-slate-200 focus:border-[#061E8A]"
               }`}
             />
           </div>
@@ -117,12 +117,12 @@ export default function AddExistingMedicineModal({
                       }`}
                     >
                       <div className="flex flex-col">
-                        <span className={`text-sm font-semibold ${isSelected ? "text-[#0F2E6B]" : "text-slate-900"}`}>
+                        <span className={`text-sm font-semibold ${isSelected ? "text-[#061E8A]" : "text-slate-900"}`}>
                           {medicine.name}
                         </span>
                         <span className="text-[11px] text-slate-400 font-mono">#{medicine.id}</span>
                       </div>
-                      {isSelected && <CheckCircle2 size={18} className="text-[#0F2E6B]" />}
+                      {isSelected && <CheckCircle2 size={18} className="text-[#061E8A]" />}
                     </button>
                   );
                 })
@@ -140,7 +140,7 @@ export default function AddExistingMedicineModal({
                 const valueToSend = selectedMedicine?.id ?? q.trim();
                 onAdd?.(valueToSend, groupName).then((res) => res && onClose());
               }}
-              style={{ backgroundColor: canAdd ? '#0F2E6B' : '#E2E8F0' }}
+              style={{ backgroundColor: canAdd ? '#061E8A' : '#E2E8F0' }}
               className="w-full flex items-center justify-center gap-2 rounded-xl px-6 py-4 text-sm font-bold text-white transition-all shadow-md active:scale-[0.98] disabled:cursor-not-allowed disabled:text-slate-400"
             >
               + Add Existing Medicine

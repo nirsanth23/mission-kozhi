@@ -78,7 +78,7 @@ export default function AdminSidebar() {
   const isInventorySectionActive = location.pathname.startsWith("/admin/inventory-control");
 
   return (
-    <aside className="w-64 bg-[#0A1B44] text-slate-300 h-full overflow-y-auto border-r border-blue-950 flex flex-col select-none z-40">
+    <aside className="w-64 bg-[#061E8A] text-slate-300 h-full overflow-y-auto border-r border-white/10 flex flex-col select-none z-40">
       
       <div className="py-4 px-4 flex-1">
         {/* Main Menu Label */}
@@ -94,7 +94,7 @@ export default function AdminSidebar() {
             className={({ isActive }) =>
               `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                 isActive
-                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  ? "bg-white text-[#061E8A] shadow-md shadow-black/10"
                   : "hover:bg-white/5 hover:text-white"
               }`
             }
@@ -152,7 +152,7 @@ export default function AdminSidebar() {
             className={({ isActive }) =>
               `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                 isActive
-                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  ? "bg-white text-[#061E8A] shadow-md shadow-black/10"
                   : "hover:bg-white/5 hover:text-white"
               }`
             }
@@ -211,7 +211,7 @@ export default function AdminSidebar() {
             className={({ isActive }) =>
               `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                 isActive
-                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  ? "bg-white text-[#061E8A] shadow-md shadow-black/10"
                   : "hover:bg-white/5 hover:text-white"
               }`
             }
@@ -226,7 +226,7 @@ export default function AdminSidebar() {
             className={({ isActive }) =>
               `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                 isActive
-                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  ? "bg-white text-[#061E8A] shadow-md shadow-black/10"
                   : "hover:bg-white/5 hover:text-white"
               }`
             }
@@ -241,7 +241,7 @@ export default function AdminSidebar() {
             className={({ isActive }) =>
               `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                 isActive
-                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  ? "bg-white text-[#061E8A] shadow-md shadow-black/10"
                   : "hover:bg-white/5 hover:text-white"
               }`
             }
@@ -256,7 +256,7 @@ export default function AdminSidebar() {
             className={({ isActive }) =>
               `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                 isActive
-                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  ? "bg-white text-[#061E8A] shadow-md shadow-black/10"
                   : "hover:bg-white/5 hover:text-white"
               }`
             }
@@ -271,7 +271,7 @@ export default function AdminSidebar() {
             className={({ isActive }) =>
               `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                 isActive
-                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  ? "bg-white text-[#061E8A] shadow-md shadow-black/10"
                   : "hover:bg-white/5 hover:text-white"
               }`
             }
@@ -280,13 +280,28 @@ export default function AdminSidebar() {
             <span>Assets</span>
           </NavLink>
 
+          {/* Disposal & Dispatch */}
+          <NavLink
+            to="/admin/disposal-dispatch"
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                isActive
+                  ? "bg-white text-[#061E8A] shadow-md shadow-black/10"
+                  : "hover:bg-white/5 hover:text-white"
+              }`
+            }
+          >
+            <Trash2 size={16} />
+            <span>Disposal & Dispatch</span>
+          </NavLink>
+
           {/* Human Resources Management */}
           <NavLink
             to="/admin/hr"
             className={({ isActive }) =>
               `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                 isActive
-                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  ? "bg-white text-[#061E8A] shadow-md shadow-black/10"
                   : "hover:bg-white/5 hover:text-white"
               }`
             }
@@ -301,7 +316,7 @@ export default function AdminSidebar() {
             className={({ isActive }) =>
               `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                 isActive
-                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  ? "bg-white text-[#061E8A] shadow-md shadow-black/10"
                   : "hover:bg-white/5 hover:text-white"
               }`
             }
@@ -316,7 +331,7 @@ export default function AdminSidebar() {
             className={({ isActive }) =>
               `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                 isActive
-                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  ? "bg-white text-[#061E8A] shadow-md shadow-black/10"
                   : "hover:bg-white/5 hover:text-white"
               }`
             }
@@ -331,7 +346,7 @@ export default function AdminSidebar() {
             className={({ isActive }) =>
               `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                 isActive
-                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  ? "bg-white text-[#061E8A] shadow-md shadow-black/10"
                   : "hover:bg-white/5 hover:text-white"
               }`
             }
@@ -389,7 +404,7 @@ export default function AdminSidebar() {
             className={({ isActive }) =>
               `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                 isActive
-                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  ? "bg-white text-[#061E8A] shadow-md shadow-black/10"
                   : "hover:bg-white/5 hover:text-white"
               }`
             }

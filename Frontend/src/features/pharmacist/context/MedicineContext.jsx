@@ -210,10 +210,13 @@ export function MedicineProvider({ children }) {
   }, []);
 
 
-  const deleteMedicine = useCallback(async (id) => {
+  const deleteMedicine = useCallback(async (id, reason) => {
     await requestPharmacistApi(
       MEDICINES_PATH_CANDIDATES.map((path) => `${path}/${id}`),
-      (url) => axios.delete(url, getAuthHeaders())
+      (url) => axios.delete(url, {
+        ...getAuthHeaders(),
+        params: reason ? { reason } : {}
+      })
     );
     setMedicines((prev) => prev.filter((m) => m.id !== id));
   }, []);
@@ -239,10 +242,13 @@ export function MedicineProvider({ children }) {
   }, []);
 
 
-  const deleteStock = useCallback(async (medicineId, stockId) => {
+  const deleteStock = useCallback(async (medicineId, stockId, reason) => {
     const res = await requestPharmacistApi(
       MEDICINES_PATH_CANDIDATES.map((path) => `${path}/${medicineId}/stock/${stockId}`),
-      (url) => axios.delete(url, getAuthHeaders())
+      (url) => axios.delete(url, {
+        ...getAuthHeaders(),
+        params: reason ? { reason } : {}
+      })
     );
     setMedicines((prev) => prev.map((m) => (m.id === medicineId ? res.data : m)));
     return res.data;

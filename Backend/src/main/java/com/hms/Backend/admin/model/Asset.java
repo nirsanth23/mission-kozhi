@@ -58,6 +58,8 @@ public class Asset {
     @Column(name = "sub_location", length = 150)
     private String subLocation;
 
+    private Boolean deleted = false;
+
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 

@@ -213,7 +213,7 @@ export default function SupplierManagement() {
           icon: "success",
           title: "Supplier Updated",
           text: `Successfully updated supplier details for "${form.name}".`,
-          confirmButtonColor: "#0B2265"
+          confirmButtonColor: "#061E8A"
         });
       } else {
         await createSupplier(form);
@@ -221,7 +221,7 @@ export default function SupplierManagement() {
           icon: "success",
           title: "Supplier Created",
           text: `Successfully added supplier "${form.name}" to directory.`,
-          confirmButtonColor: "#0B2265"
+          confirmButtonColor: "#061E8A"
         });
       }
       setIsModalOpen(false);
@@ -262,7 +262,7 @@ export default function SupplierManagement() {
               title: "Deleted!",
               text: "Supplier has been removed from records.",
               icon: "success",
-              confirmButtonColor: "#0B2265",
+              confirmButtonColor: "#061E8A",
               timer: 1500,
               showConfirmButton: false
             });
@@ -294,7 +294,7 @@ export default function SupplierManagement() {
   // Initials badge color palette generator
   const getInitialsBadgeColor = (name) => {
     const colors = [
-      "bg-blue-100 text-[#0B2265]",
+      "bg-blue-100 text-[#061E8A]",
       "bg-purple-100 text-purple-700",
       "bg-emerald-100 text-emerald-700",
       "bg-amber-100 text-amber-700",
@@ -388,7 +388,7 @@ export default function SupplierManagement() {
   };
 
   if (isModalOpen) {
-    const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 h-[42px]";
+    const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-700 h-[42px]";
     const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
 
     return (
@@ -400,9 +400,9 @@ export default function SupplierManagement() {
             <span className="text-[9px] text-slate-300">&#9658;</span>
             <span className="cursor-pointer hover:underline text-slate-400 font-medium" onClick={() => setIsModalOpen(false)}>Supplier Directory</span>
             <span className="text-[9px] text-slate-300">&#9658;</span>
-            <span className="text-[#0B2265] font-black">{editingSupplier ? "Edit Supplier" : "Register Supplier"}</span>
+            <span className="text-[#061E8A] font-black">{editingSupplier ? "Edit Supplier" : "Register Supplier"}</span>
           </div>
-          <h1 className="text-[26px] font-extrabold text-[#0B2265] leading-tight mt-1">
+          <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight mt-1">
             {editingSupplier ? "Edit Supplier Details" : "Register New Supplier"}
           </h1>
         </div>
@@ -415,7 +415,7 @@ export default function SupplierManagement() {
             <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
               <div className="flex items-center gap-3 mb-6">
                 <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><Truck size={20} /></div>
-                <h2 className="text-lg font-extrabold text-[#0B2265]">Supplier Registration</h2>
+                <h2 className="text-lg font-extrabold text-[#061E8A]">Supplier Registration</h2>
               </div>
 
               <div className="space-y-6">
@@ -503,7 +503,7 @@ export default function SupplierManagement() {
             <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
               <div className="flex items-center gap-3 mb-6">
                 <div className="p-2 bg-orange-50 text-orange-600 rounded-lg"><Mail size={20} /></div>
-                <h2 className="text-lg font-extrabold text-[#0B2265]">Contact Person Details</h2>
+                <h2 className="text-lg font-extrabold text-[#061E8A]">Contact Person Details</h2>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -576,7 +576,7 @@ export default function SupplierManagement() {
 
             {/* Safety Alert */}
             <div className="bg-blue-50 p-4 rounded-xl border border-blue-100 flex gap-3">
-              <HelpCircle size={20} className="text-[#0B2265] shrink-0 mt-1" />
+              <HelpCircle size={20} className="text-[#061E8A] shrink-0 mt-1" />
               <p className="text-[11px] leading-relaxed text-blue-900 font-semibold">
                 <span className="font-bold">Procurement Protocol:</span> Registering a supplier registers them as an eligible vendor for purchase orders and new batch shipments across all inventory portals.
               </p>
@@ -586,7 +586,7 @@ export default function SupplierManagement() {
             <div className="space-y-3">
               <button
                 type="submit"
-                className="w-full bg-[#0B2265] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#081a4d] transition-all shadow-lg shadow-blue-900/10 cursor-pointer"
+                className="w-full bg-[#061E8A] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#04155f] transition-all shadow-lg shadow-blue-900/10 cursor-pointer"
               >
                 <CheckCircle size={18} /> {editingSupplier ? "Update Supplier" : "Save Supplier Details"}
               </button>
@@ -627,7 +627,7 @@ export default function SupplierManagement() {
             title: "Approved!",
             text: `Supplier "${req.name}" is now active in the directory.`,
             icon: "success",
-            confirmButtonColor: "#0B2265",
+            confirmButtonColor: "#061E8A",
             background: "#ffffff",
             customClass: {
               popup: "rounded-2xl"
@@ -665,7 +665,7 @@ export default function SupplierManagement() {
             title: "Rejected",
             text: `Supplier request for "${req.name}" was rejected and removed.`,
             icon: "info",
-            confirmButtonColor: "#0B2265",
+            confirmButtonColor: "#061E8A",
             background: "#ffffff",
             customClass: {
               popup: "rounded-2xl"
@@ -688,23 +688,23 @@ export default function SupplierManagement() {
           <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-1 select-none">
             <span>Inventory</span>
             <span className="text-[9px] text-slate-300">&#9658;</span>
-            <span className="text-[#0B2265]">Supplier Directory</span>
+            <span className="text-[#061E8A]">Supplier Directory</span>
           </div>
-          <h1 className="text-[26px] font-extrabold text-[#0B2265] leading-tight">
+          <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight">
             Supplier Management
           </h1>
         </div>
         <div className="flex items-center gap-3">
           <button
             onClick={handleExportCSV}
-            className="flex items-center gap-2 px-4 py-2 border border-gray-200 hover:border-[#0B2265] rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-slate-50 transition-all cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2 border border-gray-200 hover:border-[#061E8A] rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-slate-50 transition-all cursor-pointer"
           >
-            <Download size={14} className="text-[#0B2265]" />
+            <Download size={14} className="text-[#061E8A]" />
             <span>Export Data</span>
           </button>
           <button
             onClick={handleOpenAddModal}
-            className="flex items-center gap-2 px-5 py-2.5 bg-[#0B2265] hover:bg-[#081a4d] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#0B2265]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+            className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
           >
             <Plus size={14} />
             <span>Add New Supplier</span>
@@ -747,7 +747,7 @@ export default function SupplierManagement() {
       <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden mt-6">
         {/* Toolbar Header */}
         <div className="flex flex-col md:flex-row items-center justify-between px-6 py-4 gap-4 border-b border-slate-100">
-          <h2 className="text-xs font-black text-[#0B2265] uppercase tracking-wider select-none">
+          <h2 className="text-xs font-black text-[#061E8A] uppercase tracking-wider select-none">
             Supplier Directory
           </h2>
 
@@ -760,7 +760,7 @@ export default function SupplierManagement() {
                 placeholder="Search supplier, contact, email..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-[#F3F6FA] border border-transparent rounded-xl py-1.5 pl-9 pr-4 text-xs focus:bg-white focus:border-gray-200 focus:ring-2 focus:ring-[#0B2265]/5 transition-all outline-none text-gray-700 font-medium"
+                className="w-full bg-[#F3F6FA] border border-transparent rounded-xl py-1.5 pl-9 pr-4 text-xs focus:bg-white focus:border-gray-200 focus:ring-2 focus:ring-[#061E8A]/5 transition-all outline-none text-gray-700 font-medium"
               />
             </div>
 
@@ -787,7 +787,7 @@ export default function SupplierManagement() {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-[#0B2265] text-white text-[11px] font-bold uppercase tracking-wider select-none">
+              <tr className="bg-[#061E8A] text-white text-[11px] font-bold uppercase tracking-wider select-none">
                 <th className="py-3 px-6">Supplier </th>
                 <th className="py-3 px-6">Contact Details</th>
                 <th className="py-3 px-6">Categories Supplied</th>
@@ -816,7 +816,7 @@ export default function SupplierManagement() {
                           {getInitials(supplier.name)}
                         </div>
                         <div>
-                          <p className="font-bold text-[#0B2265] leading-tight hover:underline cursor-pointer">
+                          <p className="font-bold text-[#061E8A] leading-tight hover:underline cursor-pointer">
                             {supplier.name}
                           </p>
                           <p className="text-[10px] text-gray-400 mt-1 font-semibold">
@@ -852,7 +852,7 @@ export default function SupplierManagement() {
                           .map((cat, i) => (
                             <span
                               key={i}
-                              className="text-[9px] font-extrabold px-2 py-0.5 rounded-md bg-slate-100 text-[#0B2265]"
+                              className="text-[9px] font-extrabold px-2 py-0.5 rounded-md bg-slate-100 text-[#061E8A]"
                             >
                               {cat}
                             </span>
@@ -927,7 +927,7 @@ export default function SupplierManagement() {
                 key={idx}
                 onClick={() => setCurrentPage(idx + 1)}
                 className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-bold transition-all cursor-pointer ${currentPage === idx + 1
-                  ? "bg-[#0B2265] text-white shadow-sm shadow-[#0B2265]/20"
+                  ? "bg-[#061E8A] text-white shadow-sm shadow-[#061E8A]/20"
                   : "border border-gray-200 text-gray-600 hover:bg-slate-50"
                   }`}
               >
@@ -963,7 +963,7 @@ export default function SupplierManagement() {
               <div className="bg-[#FFF8F8] border-l-4 border-red-500 rounded-xl p-4 flex gap-3.5">
                 <div className="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0 mt-1"></div>
                 <div>
-                  <h4 className="font-bold text-xs text-[#0B2265] flex items-center gap-1.5">
+                  <h4 className="font-bold text-xs text-[#061E8A] flex items-center gap-1.5">
                     PharmaLink License Expiring
                   </h4>
                   <p className="text-[10px] text-gray-500 font-semibold mt-1 leading-relaxed">
@@ -976,7 +976,7 @@ export default function SupplierManagement() {
               <div className="bg-[#FFFDF3] border-l-4 border-amber-500 rounded-xl p-4 flex gap-3.5">
                 <div className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0 mt-1"></div>
                 <div>
-                  <h4 className="font-bold text-xs text-[#0B2265] flex items-center gap-1.5">
+                  <h4 className="font-bold text-xs text-[#061E8A] flex items-center gap-1.5">
                     Delayed Shipment
                   </h4>
                   <p className="text-[10px] text-gray-500 font-semibold mt-1 leading-relaxed">
@@ -992,8 +992,8 @@ export default function SupplierManagement() {
         <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2 text-[#0B2265] select-none">
-                <Truck size={16} className="text-[#0B2265]" />
+              <div className="flex items-center gap-2 text-[#061E8A] select-none">
+                <Truck size={16} className="text-[#061E8A]" />
                 <h3 className="font-extrabold text-xs uppercase tracking-wider text-slate-800">
                   Pending Supplier Requests
                 </h3>
@@ -1016,7 +1016,7 @@ export default function SupplierManagement() {
                   <div key={req.id} className="bg-slate-50 border border-slate-100 rounded-xl p-4 flex flex-col justify-between gap-3 hover:border-slate-200 transition-all">
                     <div className="flex justify-between items-start gap-4">
                       <div>
-                        <h4 className="font-bold text-xs text-[#0B2265]">
+                        <h4 className="font-bold text-xs text-[#061E8A]">
                           {req.name}
                         </h4>
                         <p className="text-[10px] text-gray-400 font-semibold mt-0.5">
@@ -1054,10 +1054,10 @@ export default function SupplierManagement() {
 
       {/* View Details Modal */}
       {viewingSupplier && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B2265]/40 backdrop-blur-sm p-4 animate-in fade-in" onClick={() => setViewingSupplier(null)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#061E8A]/40 backdrop-blur-sm p-4 animate-in fade-in" onClick={() => setViewingSupplier(null)}>
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-lg w-full overflow-hidden animate-in fade-in zoom-in duration-200 font-sans" onClick={(e) => e.stopPropagation()}>
             {/* Modal Header */}
-            <div className="bg-[#0B2265] px-6 py-4 flex justify-between items-center text-white">
+            <div className="bg-[#061E8A] px-6 py-4 flex justify-between items-center text-white">
               <div className="flex items-center gap-2">
                 <Truck size={18} />
                 <h3 className="font-extrabold text-sm tracking-wide uppercase">
@@ -1076,11 +1076,11 @@ export default function SupplierManagement() {
             {/* Modal Content */}
             <div className="p-6 space-y-4 text-xs">
               <div className="flex items-center gap-4 mb-2">
-                <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shadow-sm shrink-0 bg-blue-100 text-[#0B2265]`}>
+                <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shadow-sm shrink-0 bg-blue-100 text-[#061E8A]`}>
                   {viewingSupplier.name ? viewingSupplier.name.split(" ").map(n => n[0]).slice(0, 2).join("").toUpperCase() : "?"}
                 </div>
                 <div>
-                  <h4 className="text-sm font-extrabold text-[#0B2265] leading-tight">{viewingSupplier.name}</h4>
+                  <h4 className="text-sm font-extrabold text-[#061E8A] leading-tight">{viewingSupplier.name}</h4>
                   <p className="text-[10px] text-gray-400 mt-1 font-semibold">
                     {viewingSupplier.id ? `ID: SUP-${viewingSupplier.id.toString().padStart(4, "0")}` : "ID: MOCK"}
                   </p>
@@ -1124,7 +1124,7 @@ export default function SupplierManagement() {
                     .map((cat) => cat.trim())
                     .filter((cat) => cat.length > 0)
                     .map((cat, i) => (
-                      <span key={i} className="text-[9px] font-extrabold px-2 py-0.5 rounded bg-white text-[#0B2265] border border-slate-200">
+                      <span key={i} className="text-[9px] font-extrabold px-2 py-0.5 rounded bg-white text-[#061E8A] border border-slate-200">
                         {cat}
                       </span>
                     ))}
@@ -1147,7 +1147,7 @@ export default function SupplierManagement() {
               <button
                 type="button"
                 onClick={() => setViewingSupplier(null)}
-                className="px-5 py-2.5 bg-[#0B2265] hover:bg-[#081a4d] text-white text-xs font-bold rounded-xl shadow-lg shadow-[#0B2265]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                className="px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white text-xs font-bold rounded-xl shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
               >
                 Close Details
               </button>
@@ -1173,7 +1173,7 @@ function SupplierStatCard({
   onClick
 }) {
   const borderLeftClass = isBlueBorder
-    ? "border-l-[#0B2265]"
+    ? "border-l-[#061E8A]"
     : isOrangeBorder
       ? "border-l-orange-500"
       : isGreenBorder
@@ -1190,7 +1190,7 @@ function SupplierStatCard({
         {label}
       </p>
       <div className="flex items-baseline justify-between gap-2 w-full mt-auto">
-        <span className="text-3xl font-black leading-none text-[#0B2265]">{value}</span>
+        <span className="text-3xl font-black leading-none text-[#061E8A]">{value}</span>
       </div>
       <p className={`text-[10px] mt-2 font-bold leading-none ${trendColor ? trendColor : "text-gray-400"}`}>
         {trend}

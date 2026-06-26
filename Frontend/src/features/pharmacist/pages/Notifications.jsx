@@ -14,14 +14,14 @@ import useReadNotifications from "../hooks/useReadNotifications.js";
 
 function StatCard({ title, value, trend, isAlert, alertType, isBlueBorder, textColor, onClick }) {
   const borderClass = isBlueBorder
-    ? "border-[#0F2E6B]"
+    ? "border-[#061E8A]"
     : isAlert
       ? alertType === "low-stock"
         ? "border-orange-500"
         : "border-red-500"
       : "border-slate-200";
 
-  const colorStyle = textColor || (isAlert ? (alertType === "low-stock" ? "#EA580C" : "#DC2626") : "#0F2E6B");
+  const colorStyle = textColor || (isAlert ? (alertType === "low-stock" ? "#EA580C" : "#DC2626") : "#061E8A");
 
   return (
     <button
@@ -81,7 +81,7 @@ export default function Notifications() {
       {/* HEADER SECTION */}
       <div className="flex justify-between items-start mb-8 text-left">
         <div>
-          <h1 className="text-3xl font-extrabold text-[#0F2E6B]">Notifications</h1>
+          <h1 className="text-3xl font-extrabold text-[#061E8A]">Notifications</h1>
           <p className="text-slate-500 mt-1 font-medium text-sm">
             Alerts are generated automatically from inventory health checks and prescription updates.
           </p>
@@ -103,7 +103,7 @@ export default function Notifications() {
           trend="Stock items requiring replenishment"
           isAlert={lowStockCount > 0}
           alertType="low-stock"
-          textColor={lowStockCount > 0 ? "#EA580C" : "#0F2E6B"}
+          textColor={lowStockCount > 0 ? "#EA580C" : "#061E8A"}
           onClick={() => navigate("/inventory?tab=low-stock")}
         />
         <StatCard
@@ -112,7 +112,7 @@ export default function Notifications() {
           trend="Expired batches requiring immediate disposal"
           isAlert={expiredCount > 0}
           alertType="expired-stock"
-          textColor={expiredCount > 0 ? "#DC2626" : "#0F2E6B"}
+          textColor={expiredCount > 0 ? "#DC2626" : "#061E8A"}
           onClick={() => navigate("/inventory?tab=expired")}
         />
       </div>
@@ -120,7 +120,7 @@ export default function Notifications() {
       {/* SYSTEM ALERTS WINDOW */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 text-left">
         <div className="border-b border-slate-100 pb-4 mb-4 flex items-center justify-between">
-          <h2 className="text-sm font-extrabold text-[#0F2E6B] uppercase tracking-wider">System Alerts</h2>
+          <h2 className="text-sm font-extrabold text-[#061E8A] uppercase tracking-wider">System Alerts</h2>
           {notifications.length > 0 && (
             <span className="text-[10px] font-black text-blue-600 bg-blue-50 px-2.5 py-1 rounded-md uppercase">
               {notifications.length} Active

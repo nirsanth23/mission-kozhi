@@ -273,7 +273,7 @@ function SampleCollectionDetail() {
               >
                 <ArrowLeft size={14} /> Back to Collection Queue
               </button>
-              <h1 className="text-2xl font-bold text-[#0F2E6B] tracking-tight">Sample collection</h1>
+              <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight">Sample collection</h1>
               <p className="text-xs text-gray-500 font-semibold mt-0.5">Collect and register patient specimens accurately.</p>
             </div>
 

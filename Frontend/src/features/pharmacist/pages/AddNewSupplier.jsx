@@ -48,7 +48,7 @@ export default function AddNewSupplier() {
     setForm((p) => ({ ...p, [key]: e.target.value }));
   };
 
-  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all font-semibold text-slate-700 h-[42px]";
+  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-700 h-[42px]";
   const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
 
   const onSubmit = async (e) => {
@@ -107,7 +107,7 @@ export default function AddNewSupplier() {
         title: "Request Submitted!",
         text: "The new supplier has been submitted to the administrator for review and approval.",
         icon: "success",
-        confirmButtonColor: "#0F2E6B",
+        confirmButtonColor: "#061E8A",
         background: "#ffffff",
         customClass: {
           popup: "rounded-2xl"
@@ -139,7 +139,7 @@ export default function AddNewSupplier() {
           <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
             <div className="flex items-center gap-3 mb-6">
               <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><Truck size={20} /></div>
-              <h2 className="text-lg font-extrabold text-[#0F2E6B]">Supplier Registration</h2>
+              <h2 className="text-lg font-extrabold text-[#061E8A]">Supplier Registration</h2>
             </div>
 
             <div className="space-y-6">
@@ -228,7 +228,7 @@ export default function AddNewSupplier() {
           <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
             <div className="flex items-center gap-3 mb-6">
               <div className="p-2 bg-orange-50 text-orange-600 rounded-lg"><Mail size={20} /></div>
-              <h2 className="text-lg font-extrabold text-[#0F2E6B]">Contact Person Details</h2>
+              <h2 className="text-lg font-extrabold text-[#061E8A]">Contact Person Details</h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -298,7 +298,7 @@ export default function AddNewSupplier() {
 
           {/* Safety Alert */}
           <div className="bg-blue-50 p-4 rounded-xl border border-blue-100 flex gap-3">
-            <Info size={20} className="text-[#0F2E6B] shrink-0 mt-1" />
+            <Info size={20} className="text-[#061E8A] shrink-0 mt-1" />
             <p className="text-[11px] leading-relaxed text-blue-900 font-medium">
               <span className="font-bold">Procurement Protocol:</span> Registering a supplier registers them as an eligible vendor for purchase orders and new batch shipments across all inventory portals.
             </p>
@@ -309,7 +309,7 @@ export default function AddNewSupplier() {
             <button
               type="submit"
               disabled={isSaving}
-              className="w-full bg-[#0F2E6B] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#1a3a7a] transition-all shadow-lg shadow-blue-900/10 disabled:opacity-60 cursor-pointer"
+              className="w-full bg-[#061E8A] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#04155f] transition-all shadow-lg shadow-blue-900/10 disabled:opacity-60 cursor-pointer"
             >
               <Save size={18} /> {isSaving ? "Submitting..." : "Submit for Approval"}
             </button>
