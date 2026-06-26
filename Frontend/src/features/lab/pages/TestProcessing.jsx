@@ -87,6 +87,13 @@ function TestProcessing() {
         <Sidebar />
         <div className="flex-1 overflow-auto">
           <div className="px-8 py-6">
+            {/* Breadcrumb */}
+            <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-3">
+              <span className="hover:text-[#061E8A] cursor-pointer transition-colors">Dashboard</span>
+              <span>›</span>
+              <span className="text-gray-600 font-semibold">Machine Integration</span>
+            </div>
+
             <h1 className="text-[22px] font-bold text-black mb-6">Laboratory Analyzer Management</h1>
 
             {/* Search and filter bar for processing tests */}
@@ -119,7 +126,7 @@ function TestProcessing() {
                   <div className="bg-[#061E8A] px-6 py-4 rounded-t-xl">
                     <div className="grid grid-cols-[160px_1fr_1fr_120px_140px] items-center text-sm font-semibold text-white text-center">
                       <div>Barcode Number</div>
-                      <div>Specimen Type / Test</div>
+                      <div>Test / Category</div>
                       <div>Patient Name</div>
                       <div>Status</div>
                       <div>Machine Action</div>
@@ -141,7 +148,16 @@ function TestProcessing() {
                         <div className="text-center px-4">
                           <Link to={`/lab/requests/${test.itemId}`} className="hover:text-[#061E8A] transition">
                             <p className="font-bold text-gray-800">{test.testName}</p>
-                            <p className="text-xs text-gray-500">Item ID: #{test.itemId}</p>
+                            <div className="flex items-center justify-center gap-1.5 mt-1">
+                              <span className="text-[10px] font-bold bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full uppercase tracking-wide">
+                                {test.testName?.toLowerCase().includes('cbc') || test.testName?.toLowerCase().includes('blood count') ? 'HEMATOLOGY' :
+                                 test.testName?.toLowerCase().includes('urine') ? 'URINALYSIS' :
+                                 test.testName?.toLowerCase().includes('culture') ? 'MICROBIOLOGY' :
+                                 test.testName?.toLowerCase().includes('glucose') || test.testName?.toLowerCase().includes('lipid') ? 'BIOCHEMISTRY' :
+                                 'LABORATORY'}
+                              </span>
+                              <span className="text-[10px] text-gray-400">#{test.itemId}</span>
+                            </div>
                           </Link>
                         </div>
                         <div>{test.patientName}</div>

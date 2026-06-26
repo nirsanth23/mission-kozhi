@@ -267,14 +267,30 @@ function SampleCollectionDetail() {
             
             {/* Breadcrumb and Back */}
             <div className="mb-6">
-              <button
-                onClick={() => navigate('/lab/sample-collection')}
-                className="flex items-center gap-2 text-gray-500 hover:text-[#061E8A] text-xs font-bold uppercase tracking-wider transition mb-3"
-              >
-                <ArrowLeft size={14} /> Back to Collection Queue
-              </button>
-              <h1 className="text-2xl font-bold text-[#0F2E6B] tracking-tight">Sample collection</h1>
-              <p className="text-xs text-gray-500 font-semibold mt-0.5">Collect and register patient specimens accurately.</p>
+              <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-3">
+                <button onClick={() => navigate('/lab/dashboard')} className="hover:text-[#061E8A] transition-colors">Dashboard</button>
+                <span>›</span>
+                <button onClick={() => navigate('/lab/sample-collection')} className="hover:text-[#061E8A] transition-colors">Sample Collection</button>
+                <span>›</span>
+                <span className="text-gray-600 font-semibold">Collection Detail</span>
+              </div>
+              <div className="flex items-start justify-between">
+                <div>
+                  <h1 className="text-2xl font-bold text-[#0F2E6B] tracking-tight">Sample collection</h1>
+                  <p className="text-xs text-gray-500 font-semibold mt-0.5">Collect and register patient specimens accurately.</p>
+                </div>
+                {test && (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-xs font-bold bg-gray-100 text-gray-500 px-2.5 py-1 rounded-full border border-gray-200 uppercase tracking-wider">
+                      Priority: Normal
+                    </span>
+                    <span className="text-xs font-bold bg-amber-50 text-amber-600 px-2.5 py-1 rounded-full border border-amber-100 flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                      {test.status?.replace(/_/g, ' ') || 'Pending'}
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Main Layout Grid */}
