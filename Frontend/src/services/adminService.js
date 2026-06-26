@@ -238,5 +238,11 @@ export const getDepartments = async () => {
   return response.data;
 };
 
+export const getAllUsers = async () => {
+  const response = await axios.get(`${API_BASE}/staff-directory/all-users`);
+  return response.data;
+};
+
+
 
 
