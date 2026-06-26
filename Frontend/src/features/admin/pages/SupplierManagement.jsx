@@ -904,42 +904,6 @@ export default function SupplierManagement() {
           </div>
         </div>
 
-        {/* Widget 2: Automated Procurement AI Banner */}
-        <div className="bg-[#0B2265] rounded-2xl p-6 text-white flex flex-col justify-between relative overflow-hidden shadow-lg shadow-[#0B2265]/10 min-h-[200px]">
-          {/* Decorative subtle background pattern */}
-          <div className="absolute right-[-20px] bottom-[-20px] opacity-10 pointer-events-none text-white scale-[1.5]">
-            <Cpu size={180} />
-          </div>
-
-          <div className="space-y-3 relative z-10">
-            <span className="bg-[#4FC3F7]/25 text-[#4FC3F7] text-[9px] font-black tracking-widest px-2.5 py-0.5 rounded-md uppercase select-none inline-block">
-              AI Powered Feature
-            </span>
-            <h3 className="font-extrabold text-base tracking-wide mt-1">
-              Automated Procurement
-            </h3>
-            <p className="text-xs text-white/80 font-medium leading-relaxed max-w-[85%]">
-              HealthAdmin AI now monitors your stock levels and suggests optimal replenishment from your top-rated suppliers.
-            </p>
-          </div>
-
-          <div className="relative z-10 pt-4">
-            <button
-              onClick={() => {
-                Swal.fire({
-                  title: "AI Auto-Procurement",
-                  text: "AI replenishment rules are currently running in optimization mode based on current hospital demand forecasts.",
-                  icon: "info",
-                  confirmButtonColor: "#0B2265",
-                  confirmButtonText: "OK"
-                });
-              }}
-              className="px-5 py-2.5 bg-white text-[#0B2265] hover:bg-slate-100 transition-all font-bold text-xs rounded-xl shadow-md cursor-pointer inline-block"
-            >
-              Manage Rules
-            </button>
-          </div>
-        </div>
       </div>
 
       {/* View Details Modal */}
@@ -985,10 +949,10 @@ export default function SupplierManagement() {
                 <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 font-semibold">
                   <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Status</span>
                   <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide inline-block ${viewingSupplier.status === "ACTIVE"
-                      ? "bg-[#0D7A5F] text-white"
-                      : viewingSupplier.status === "PENDING"
-                        ? "bg-orange-50 text-orange-500 border border-orange-100"
-                        : "bg-[#FFEBEE] text-[#D84B4B] border border-red-100"
+                    ? "bg-[#0D7A5F] text-white"
+                    : viewingSupplier.status === "PENDING"
+                      ? "bg-orange-50 text-orange-500 border border-orange-100"
+                      : "bg-[#FFEBEE] text-[#D84B4B] border border-red-100"
                     }`}>
                     {viewingSupplier.status || "ACTIVE"}
                   </span>

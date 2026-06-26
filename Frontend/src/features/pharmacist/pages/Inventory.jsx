@@ -1104,7 +1104,7 @@ function SuppliersTab() {
           <Truck size={14} className="text-[#0F2E6B]" />
           <span>Active Suppliers:</span>
           <span className="bg-[#0F2E6B] text-white rounded px-1.5 py-0.5 font-black">
-            {String(suppliers.filter((s) => s.status === "Active").length).padStart(2, "0")}
+            {String(suppliers.filter((s) => (s.status || "").toLowerCase() === "active").length).padStart(2, "0")}
           </span>
         </div>
         <div className="flex items-center gap-2 max-w-md w-full">
