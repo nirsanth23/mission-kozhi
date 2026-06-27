@@ -1,172 +1,197 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import axios from "axios";
-import { Bell, RefreshCw } from "lucide-react";
+import toast from "react-hot-toast";
 import NurseLayout from "../component/layout/NurseLayout";
+import { Check } from "lucide-react";
+import { useNurseProfile } from "../context/NurseProfileContext";
 
 export default function NurseNotifications() {
+  const { profile } = useNurseProfile();
   const [notifications, setNotifications] = useState([]);
-  const [filter, setFilter] = useState("all");
   const [loading, setLoading] = useState(true);
 
   const getApiConfig = () => {
     const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
     const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
     const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    return { API_BASE_URL, headers };
+    const nurseId = session?.username || '';
+    return { API_BASE_URL, headers, nurseId };
   };
 
-  useEffect(() => { fetchNotifications(); }, []);
-
   const fetchNotifications = async () => {
-    setLoading(true);
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      const response = await axios.get(`${API_BASE_URL}/api/nurse/notifications`, { headers });
-      const mapped = response.data.map(n => ({
-        id: n.id,
-        type: n.type || "System Alert",
-        detail: n.detail || "",
-        time: n.createdAt ? new Date(n.createdAt).toLocaleString() : "N/A",
-        isRead: n.isRead || false,
-        isCritical: n.isCritical || false,
-      }));
-      setNotifications(mapped);
-    } catch (error) {
-      console.error("Error fetching notifications:", error);
+      const { API_BASE_URL, headers, nurseId } = getApiConfig();
+      if (!nurseId) return;
+      
+      const response = await axios.get(`${API_BASE_URL}/api/nurse/notifications/${nurseId}`, { headers });
+      setNotifications(response.data || []);
+    } catch (e) {
+      console.error("Error fetching notifications:", e);
+      toast.error("Failed to load notifications.");
     } finally {
       setLoading(false);
     }
   };
 
-  const summary = useMemo(() => ({
-    all: notifications.length,
-    unread: notifications.filter(n => !n.isRead).length,
-    critical: notifications.filter(n => n.isCritical).length
-  }), [notifications]);
+  useEffect(() => {
+    if (profile?.nurseId) {
+      fetchNotifications();
+    }
+  }, [profile?.nurseId]);
 
-  const filteredList = useMemo(() => {
-    if (filter === "unread") return notifications.filter(n => !n.isRead);
-    if (filter === "critical") return notifications.filter(n => n.isCritical);
-    return notifications;
-  }, [notifications, filter]);
-
-  const toggleReadStatus = async (id) => {
+  const handleMarkRead = async (id) => {
     try {
       const { API_BASE_URL, headers } = getApiConfig();
-      const response = await axios.put(`${API_BASE_URL}/api/nurse/notifications/${id}/read`, {}, { headers });
-      setNotifications(prev => prev.map(n =>
-        n.id === id ? { ...n, isRead: response.data.isRead } : n
-      ));
-    } catch (error) {
-      console.error("Error toggling read status:", error);
-      setNotifications(prev => prev.map(n =>
-        n.id === id ? { ...n, isRead: !n.isRead } : n
-      ));
+      await axios.put(`${API_BASE_URL}/api/nurse/notifications/${id}/read`, {}, { headers });
+      setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
+      toast.success("Notification marked as read");
+      window.dispatchEvent(new Event("nurse_notifications_updated"));
+    } catch (e) {
+      console.error("Error marking as read:", e);
+      toast.error("Failed to mark as read");
     }
   };
 
+  const handleRefresh = () => {
+    setLoading(true);
+    fetchNotifications();
+  };
+
+  const allCount = notifications.length;
+  const unreadCount = notifications.filter(n => !n.isRead).length;
+  const criticalCount = notifications.filter(n => n.isCritical).length;
+
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 px-2 py-4 font-sans">
-        {/* Header */}
-        <div className="flex justify-between items-start">
+      <div className="max-w-6xl mx-auto px-4 py-8 font-sans">
+        
+        {/* Header Section */}
+        <div className="flex justify-between items-start mb-8">
           <div>
-            <h1 className="text-[28px] font-bold text-[#061E8A]">Notifications</h1>
-            <p className="text-sm text-gray-500 mt-1">View system alerts, critical warnings, and read/unread statuses.</p>
+            <h1 className="text-3xl font-black text-[#041B83] mb-2">Notifications</h1>
+            <p className="text-sm font-medium text-gray-500">
+              View system alerts, critical warnings, and read/unread statuses.
+            </p>
           </div>
-          <button onClick={fetchNotifications} className="px-5 py-2.5 rounded-[10px] bg-[#061E8A] text-white text-sm font-semibold hover:bg-[#04155f] transition-colors shadow-sm flex items-center gap-2">
-            <RefreshCw size={14} /> Refresh
+          <button 
+            onClick={handleRefresh}
+            className="flex items-center gap-2 bg-[#061E8A] hover:bg-[#041B83] text-white px-5 py-2.5 rounded-xl font-bold shadow-md transition-all active:scale-95"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.59-9.21l5.67-1.36"/>
+            </svg>
+            Refresh
           </button>
         </div>
 
-        {/* Summary Cards */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-          <div className="grid grid-cols-3 gap-4">
-            {[
-              { label: "All", value: summary.all, key: "all", color: "text-[#061E8A]", bg: "bg-[#E8EDFF]" },
-              { label: "Unread", value: summary.unread, key: "unread", color: "text-amber-600", bg: "bg-amber-50" },
-              { label: "Critical", value: summary.critical, key: "critical", color: "text-red-600", bg: "bg-red-50" },
-            ].map((card) => (
-              <button
-                key={card.key}
-                onClick={() => setFilter(card.key)}
-                className={`flex items-center gap-4 p-4 rounded-xl border transition-all duration-200
-                  ${filter === card.key
-                    ? "border-[#061E8A] bg-[#F0F3FF] shadow-sm ring-1 ring-[#061E8A]/20"
-                    : "border-gray-100 hover:border-gray-200 hover:shadow-sm"
-                  }`}
-              >
-                <div className={`w-12 h-12 rounded-xl ${card.bg} ${card.color} flex items-center justify-center text-xl font-bold`}>
-                  {card.value}
-                </div>
-                <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">{card.label}</p>
-              </button>
-            ))}
+        {/* Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+          <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm flex items-center gap-6 cursor-pointer hover:shadow-md transition">
+            <div className="bg-[#EEF2FF] text-[#061E8A] w-12 h-12 rounded-xl flex items-center justify-center text-xl font-black">
+              {allCount}
+            </div>
+            <span className="font-bold text-gray-700 tracking-widest text-xs uppercase">ALL</span>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-blue-200 p-5 shadow-md flex items-center gap-6 cursor-pointer transform scale-105 z-10 ring-2 ring-blue-500/20">
+            <div className="bg-[#FFF8F0] text-[#D97706] w-12 h-12 rounded-xl flex items-center justify-center text-xl font-black shadow-sm">
+              {unreadCount}
+            </div>
+            <span className="font-bold text-gray-700 tracking-widest text-xs uppercase">UNREAD</span>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm flex items-center gap-6 cursor-pointer hover:shadow-md transition">
+            <div className="bg-[#FEF2F2] text-[#DC2626] w-12 h-12 rounded-xl flex items-center justify-center text-xl font-black">
+              {criticalCount}
+            </div>
+            <span className="font-bold text-gray-700 tracking-widest text-xs uppercase">CRITICAL</span>
           </div>
         </div>
 
-        {/* Notification Table */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-          {/* Header */}
-          <div className="bg-[#F5F8FF] px-6 py-4 grid grid-cols-[120px_1fr_160px_80px_100px] gap-4 text-[10px] font-black text-[#061E8A] uppercase tracking-widest items-center border-b border-gray-100">
-            <div>Type</div>
-            <div>Details</div>
-            <div>Time</div>
-            <div className="text-center">Status</div>
-            <div className="text-center">Action</div>
+        {/* Table Header */}
+        <div className="bg-white/60 border-b border-gray-100 rounded-t-2xl px-6 py-4 flex items-center justify-between mt-4">
+          <div className="w-[15%]">
+            <span className="text-[10px] font-black tracking-widest text-blue-900 uppercase">TYPE</span>
           </div>
+          <div className="flex-1 px-4">
+            <span className="text-[10px] font-black tracking-widest text-blue-900 uppercase">DETAILS</span>
+          </div>
+          <div className="w-[15%] text-right pr-4">
+            <span className="text-[10px] font-black tracking-widest text-blue-900 uppercase">TIME</span>
+          </div>
+          <div className="w-[10%] text-center">
+            <span className="text-[10px] font-black tracking-widest text-blue-900 uppercase">STATUS</span>
+          </div>
+          <div className="w-[15%] text-right">
+            <span className="text-[10px] font-black tracking-widest text-blue-900 uppercase">ACTION</span>
+          </div>
+        </div>
 
-          {/* Body */}
+        {/* Table Body */}
+        <div className="bg-white rounded-b-2xl shadow-sm border border-t-0 border-gray-100 divide-y divide-gray-50 mb-12">
           {loading ? (
-            <div className="py-20 flex flex-col items-center justify-center">
-              <div className="animate-spin h-8 w-8 border-4 border-[#061E8A] border-t-transparent rounded-full mb-3"></div>
-              <p className="text-xs text-gray-400 font-bold uppercase tracking-wider">Loading...</p>
-            </div>
-          ) : filteredList.length > 0 ? (
-            <div>
-              {filteredList.map((note) => (
-                <div
-                  key={note.id}
-                  className={`px-6 py-4 grid grid-cols-[120px_1fr_160px_80px_100px] gap-4 items-center border-b border-gray-50 last:border-0 hover:bg-[#FAFBFF] transition-colors text-sm
-                    ${note.isRead ? "text-gray-400" : "text-gray-800"}
-                    ${note.isCritical && !note.isRead ? "border-l-4 border-l-red-500" : ""}`}
-                >
-                  <div className="flex items-center gap-2">
-                    <span className={`w-2 h-2 rounded-full flex-shrink-0 ${note.isCritical ? "bg-red-500" : "bg-[#061E8A]"}`}></span>
-                    <span className={`font-bold text-xs ${note.isRead ? "text-gray-400" : "text-gray-800"}`}>{note.type}</span>
-                  </div>
-                  <div className={`text-xs leading-relaxed truncate ${note.isRead ? "" : "font-medium text-gray-700"}`}>
-                    {note.detail}
-                  </div>
-                  <div className="text-[10px] text-gray-400 font-medium">{note.time}</div>
-                  <div className="text-center">
-                    {note.isRead ? (
-                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-gray-100 text-gray-500">Read</span>
-                    ) : (
-                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">Unread</span>
-                    )}
-                  </div>
-                  <div className="text-center">
-                    <button
-                      onClick={() => toggleReadStatus(note.id)}
-                      className={`px-3 py-1.5 rounded-lg text-[10px] font-bold transition-all
-                        ${note.isRead
-                          ? "bg-[#061E8A] text-white shadow-sm hover:bg-[#04155f]"
-                          : "bg-[#F0F3FF] text-[#061E8A] hover:bg-[#E8EDFF]"
-                        }`}
-                    >
-                      {note.isRead ? "Unread" : "Mark Read"}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <div className="px-6 py-12 text-center text-sm font-semibold text-gray-400">Loading notifications...</div>
+          ) : notifications.length === 0 ? (
+            <div className="px-6 py-12 text-center text-sm font-semibold text-gray-400">No notifications found.</div>
           ) : (
-            <div className="text-center py-16 text-gray-400 font-medium text-sm">
-              No notifications found.
-            </div>
+            notifications.map((notif) => (
+              <div key={notif.id} className="px-6 py-5 flex items-center justify-between hover:bg-slate-50/50 transition group">
+                {/* Type */}
+                <div className="w-[15%] flex items-center gap-3">
+                  <div className={`w-2 h-2 rounded-full ${notif.isRead ? 'bg-gray-300' : (notif.isCritical ? 'bg-red-500' : 'bg-blue-600')}`} />
+                  <span className="text-xs font-black text-gray-800 uppercase tracking-wide">
+                    {notif.type || 'SYSTEM'}
+                  </span>
+                </div>
+                
+                {/* Details */}
+                <div className="flex-1 px-4 pr-12 min-w-0">
+                  <p className="text-sm font-bold text-gray-800 mb-1">
+                    {notif.title || (notif.isCritical ? 'Critical Alert' : 'System Notification')}
+                  </p>
+                  <p className="text-xs font-semibold text-gray-500 truncate leading-relaxed">
+                    {notif.detail || notif.message}
+                  </p>
+                </div>
+                
+                {/* Time */}
+                <div className="w-[15%] text-right pr-4">
+                  <span className="text-[10px] font-bold text-gray-400 tracking-wider">
+                    {new Date(notif.createdAt).toLocaleString('en-GB')}
+                  </span>
+                </div>
+
+                {/* Status */}
+                <div className="w-[10%] text-center flex justify-center">
+                  <span className={`px-3 py-1 rounded border text-[10px] font-black uppercase tracking-wider ${
+                    notif.isRead 
+                      ? 'border-gray-200 text-gray-400 bg-gray-50'
+                      : 'border-amber-200 text-amber-700 bg-amber-50'
+                  }`}>
+                    {notif.isRead ? 'READ' : 'UNREAD'}
+                  </span>
+                </div>
+
+                {/* Action */}
+                <div className="w-[15%] text-right flex justify-end">
+                  {!notif.isRead ? (
+                    <button 
+                      onClick={() => handleMarkRead(notif.id)}
+                      className="px-4 py-1.5 rounded-lg bg-[#EEF2FF] text-[#061E8A] hover:bg-blue-100 text-[10px] font-black tracking-wider uppercase transition shadow-sm"
+                    >
+                      Mark Read
+                    </button>
+                  ) : (
+                    <span className="px-4 py-1.5 text-gray-300 flex justify-end items-center">
+                      <Check size={16} strokeWidth={3} />
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))
           )}
         </div>
+
       </div>
     </NurseLayout>
   );

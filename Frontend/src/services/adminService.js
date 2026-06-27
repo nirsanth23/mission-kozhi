@@ -253,3 +253,28 @@ export const getAllUsers = async () => {
 
 
 
+
+export const getLabs = async () => {
+  const response = await axios.get('/api/admin/duty-schedule/labs');
+  return response;
+};
+
+export const validateDutyOverlap = async (staffId, date, time, _t) => {
+  const response = await axios.get('/api/admin/duty-schedule/validate-overlap', {
+    params: { staffId, date, time, _t }
+  });
+  return response;
+};
+
+export const sendUnitWeekNotification = async (staffType, unitName, weekStart, mainCategory = "", opdType = "") => {
+  const response = await axios.post('/api/admin/duty-schedule/notify-unit-week', null, {
+    params: {
+      staffType,
+      unitName,
+      weekStart,
+      mainCategory,
+      opdType
+    }
+  });
+  return response;
+};

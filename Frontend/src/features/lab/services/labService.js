@@ -230,6 +230,16 @@ export const downloadFile = async (url) => {
     return response.data;
 };
 
+// Notification Endpoints
+export const getMyNotifications = async () => {
+    const response = await axios.get(`${API_BASE}/notifications`, {
+        headers: getAuthHeaders()
+    });
+    return response.data;
+};
+
+export const markNotificationRead = async (id) => {
+    const response = await axios.post(`${API_BASE}/notifications/${id}/read`, null, {
 // Fetch previous test results for a patient + test code
 export const getTestHistory = async (patientCode, testCode) => {
     const response = await axios.get(`${API_BASE}/patient/${patientCode}/test-history`, {

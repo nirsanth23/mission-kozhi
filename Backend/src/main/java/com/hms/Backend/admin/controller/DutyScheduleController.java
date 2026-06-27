@@ -454,7 +454,7 @@ public class DutyScheduleController {
             @RequestParam(required = false) String opdType,
             @RequestParam String sectionTitle,
             @RequestParam String label,
-            @RequestParam String time) {
+            @RequestParam(required = false) String time) {
         dutyScheduleService.deleteShiftAcrossWeeks(staffType, mainCategory, opdType, sectionTitle, label, time);
         return ResponseEntity.ok(Map.of("message", "Shift deleted from all weeks"));
     }
@@ -505,5 +505,29 @@ public class DutyScheduleController {
 
     private ResponseEntity<Map<String, Object>> badRequest(String message) {
         return ResponseEntity.badRequest().body(Map.of("message", message));
+    }
+
+    @GetMapping("/labs")
+    public ResponseEntity<List<String>> getAvailableLabs() {
+        return ResponseEntity.ok(dutyScheduleService.getAvailableLabs());
+    }
+
+    @GetMapping("/validate-overlap")
+    public ResponseEntity<Map<String, Object>> validateOverlap(
+            @RequestParam(required = false) String staffId,
+            @RequestParam(required = false) String date,
+            @RequestParam(required = false) String time) {
+        return ResponseEntity.ok(dutyScheduleService.validateOverlap(staffId, date, time));
+    }
+
+    @PostMapping("/notify-unit-week")
+    public ResponseEntity<Map<String, Object>> notifyUnitWeek(
+            @RequestParam String staffType,
+            @RequestParam String weekStart,
+            @RequestParam String unitName,
+            @RequestParam(required = false) String mainCategory,
+            @RequestParam(required = false) String opdType) {
+        dutyScheduleService.notifyUnitWeek(staffType, weekStart, unitName, mainCategory, opdType);
+        return ResponseEntity.ok(Map.of("message", "Notifications sent successfully"));
     }
 }
