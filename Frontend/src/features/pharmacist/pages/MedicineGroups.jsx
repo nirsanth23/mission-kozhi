@@ -66,7 +66,7 @@ export default function MedicineGroups() {
       {/* HEADER SECTION */}
       <div className="flex justify-between items-start mb-8">
         <div>
-          <h1 className="text-3xl font-extrabold text-[#0F2E6B] tracking-tight">Medicine Groups</h1>
+          <h1 className="text-3xl font-extrabold text-[#061E8A] tracking-tight">Medicine Groups</h1>
           <p className="text-slate-500 mt-1 font-medium text-sm">
             Categorization and therapeutic partitioning of clinical inventory.
           </p>
@@ -77,7 +77,7 @@ export default function MedicineGroups() {
           </button>
           <Link
             to="/medicine-groups/new"
-            className="flex items-center gap-2 bg-[#0F2E6B] px-4 py-2 rounded-lg font-bold text-white text-xs hover:bg-[#0A1F4D] shadow-md shadow-blue-900/10 transition-colors"
+            className="flex items-center gap-2 bg-[#061E8A] px-4 py-2 rounded-lg font-bold text-white text-xs hover:bg-[#04155f] shadow-md shadow-blue-900/10 transition-colors"
           >
             <Plus size={16} /> Add New Group
           </Link>
@@ -86,22 +86,22 @@ export default function MedicineGroups() {
 
       {/* FILTER & TOOLBAR CARD MODULE */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-2 text-xs font-bold text-[#0F2E6B] bg-blue-50/50 border border-blue-100 px-3 py-1.5 rounded-lg">
-          <FolderHeart size={14} className="text-[#0F2E6B]" />
+        <div className="flex items-center gap-2 text-xs font-bold text-[#061E8A] bg-blue-50/50 border border-blue-100 px-3 py-1.5 rounded-lg">
+          <FolderHeart size={14} className="text-[#061E8A]" />
           <span>Active Sub-categories:</span>
-          <span className="bg-[#0F2E6B] text-white rounded px-1.5 py-0.5 font-black">{String(totalCount).padStart(2, "0")}</span>
+          <span className="bg-[#061E8A] text-white rounded px-1.5 py-0.5 font-black">{String(totalCount).padStart(2, "0")}</span>
         </div>
 
         {/* Search Field Box wrapper */}
         <div className="flex items-center gap-2 max-w-md w-full">
           <div className="relative flex-1 group">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-[#0F2E6B] transition-colors" size={16} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-[#061E8A] transition-colors" size={16} />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search therapeutic categories..."
-              className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-[#0F2E6B]/10 focus:border-[#0F2E6B] transition-all"
+              className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all"
             />
           </div>
           <button className="flex items-center gap-1.5 border border-slate-200 px-3 py-2 rounded-lg text-xs font-bold text-slate-600 bg-white shadow-sm hover:bg-slate-50">
@@ -203,7 +203,7 @@ export default function MedicineGroups() {
                     key={page}
                     onClick={() => setCurrentPage(page)}
                     className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${currentPage === page
-                      ? "bg-[#0F2E6B] text-white"
+                      ? "bg-[#061E8A] text-white"
                       : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"
                       }`}
                   >

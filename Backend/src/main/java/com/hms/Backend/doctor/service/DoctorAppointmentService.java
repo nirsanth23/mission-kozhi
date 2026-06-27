@@ -85,16 +85,47 @@ public class DoctorAppointmentService {
         dto.setPatientMobileNumber(resolvePatientMobileNumber(patientCode, appointment));
         dto.setDoctorCode(null);
         dto.setDoctorName(appointment.getDoctorName() != null ? appointment.getDoctorName() : "N/A");
-        
+
+        // Populate raw date and time strings
+        dto.setAppointmentDate(appointment.getAppointmentDate());
+        dto.setAppointmentTime(appointment.getAppointmentTime());
+        dto.setDepartment(appointment.getDepartment());
+        dto.setConsultationType(appointment.getConsultationType());
+        dto.setPriority(appointment.getPriority());
+
+        // Try to build a combined LocalDateTime
         try {
             if (appointment.getAppointmentDate() != null && appointment.getAppointmentTime() != null) {
-                String fullDateTime = appointment.getAppointmentDate() + "T" + appointment.getAppointmentTime();
+                String timeStr = appointment.getAppointmentTime().trim();
+                String time24;
+
+                // Handle "HH:MM AM/PM" or "HH.MM" formats
+                if (timeStr.toUpperCase().contains("AM") || timeStr.toUpperCase().contains("PM")) {
+                    // Parse 12-hour format like "10:10 AM" or "08.00 PM"
+                    String cleaned = timeStr.replace(".", ":").trim();
+                    String[] parts = cleaned.split("\\s+");
+                    String timePart = parts[0];
+                    String amPm = parts.length > 1 ? parts[1].toUpperCase() : "AM";
+                    String[] hm = timePart.split(":");
+                    int hour = Integer.parseInt(hm[0]);
+                    int minute = hm.length > 1 ? Integer.parseInt(hm[1]) : 0;
+                    if ("PM".equals(amPm) && hour != 12) hour += 12;
+                    if ("AM".equals(amPm) && hour == 12) hour = 0;
+                    time24 = String.format("%02d:%02d", hour, minute);
+                } else if (timeStr.contains(".")) {
+                    // Handle "08.00" format
+                    time24 = timeStr.replace(".", ":");
+                } else {
+                    time24 = timeStr;
+                }
+
+                String fullDateTime = appointment.getAppointmentDate() + "T" + time24;
                 dto.setAppointmentDateTime(LocalDateTime.parse(fullDateTime));
             }
         } catch (Exception e) {
-            // Fallback
+            // Fallback: appointmentDateTime stays null, raw date/time strings are still available
         }
-        
+
         dto.setStatus(appointment.getStatus());
         dto.setNotes(appointment.getNotes());
         dto.setDiagnosis(appointment.getNotes());

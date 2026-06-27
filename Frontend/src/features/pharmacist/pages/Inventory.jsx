@@ -23,8 +23,12 @@ import {
   ChevronDown,
   Pencil,
   X,
+  Mail,
+  Phone
 } from "lucide-react";
 import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
+import ConfirmDisposalModal from "../components/ConfirmDisposalModal.jsx";
+import Swal from "sweetalert2";
 
 // ─── Tabs Config ──────────────────────────────────────────────────────────────
 
@@ -43,8 +47,13 @@ function MedicinesTab({ medicines, groups, isLoading, loadError }) {
   const [searchQuery, setSearchQuery]       = useState("");
   const [selectedGroup, setSelectedGroup]   = useState(null);
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget]     = useState(null);
   const { deleteMedicine }                  = useMedicines();
+  const [disposalTarget, setDisposalTarget] = useState(null);
+
+  const promptDeleteMedicine = (medicine) => {
+    setDisposalTarget(medicine);
+  };
+
 
   const { medicinesAvailable, lowStockCount, expiredStockCount } = useMemo(
     () => getInventoryMetrics(medicines, groups),
@@ -86,16 +95,6 @@ function MedicinesTab({ medicines, groups, isLoading, loadError }) {
   const expiredFontColor   = expiredStockCount === 0 ? undefined : "#B91C1C";
   const expiredTrendColor  = expiredStockCount === 0 ? undefined : (expiredStockCount > 0 ? "#B91C1C" : "#15803D");
 
-  const handleDeleteMedicine = async () => {
-    if (!deleteTarget) return;
-    try {
-      await deleteMedicine(deleteTarget.id);
-      setDeleteTarget(null);
-    } catch (error) {
-      console.error("Failed to delete medicine", error);
-    }
-  };
-
   return (
     <div>
       {loadError && (
@@ -110,7 +109,7 @@ function MedicinesTab({ medicines, groups, isLoading, loadError }) {
           label="TOTAL STOCK ITEMS"
           value={medicinesAvailable}
           trend={`${medicines.length} medicines`}
-          fontColor="#0F2E6B"
+          fontColor="#061E8A"
         />
         <InventoryStatCard
           label="LOW STOCK ALERT"
@@ -161,7 +160,7 @@ function MedicinesTab({ medicines, groups, isLoading, loadError }) {
         </button>
         <button
           onClick={() => navigate("/medicines/new")}
-          className="flex items-center gap-2 bg-[#0F2E6B] px-4 py-2 rounded-lg font-bold text-white text-xs shadow-md shadow-blue-900/10 hover:bg-[#0A1F4D] transition-colors"
+          className="flex items-center gap-2 bg-[#061E8A] px-4 py-2 rounded-lg font-bold text-white text-xs shadow-md shadow-blue-900/10 hover:bg-[#04155f] transition-colors"
         >
           <Plus size={16} /> Add Medicine
         </button>
@@ -218,7 +217,7 @@ function MedicinesTab({ medicines, groups, isLoading, loadError }) {
                           })
                         : "N/A"
                     }
-                    onDelete={() => setDeleteTarget(medicine)}
+                    onDelete={() => promptDeleteMedicine(medicine)}
                   />
                 );
               })
@@ -234,7 +233,7 @@ function MedicinesTab({ medicines, groups, isLoading, loadError }) {
         <div className="px-6 py-4 flex justify-between items-center bg-slate-50/30 text-[10px] font-black tracking-wider text-slate-400 uppercase">
           <span>SHOWING {Math.min(10, filteredMedicines.length)} OF {filteredMedicines.length} ITEMS</span>
           <div className="flex gap-2">
-            <button className="h-7 w-7 flex items-center justify-center rounded bg-[#0F2E6B] text-white text-xs font-bold">1</button>
+            <button className="h-7 w-7 flex items-center justify-center rounded bg-[#061E8A] text-white text-xs font-bold">1</button>
             {filteredMedicines.length > 10 && (
               <button className="h-7 w-7 flex items-center justify-center rounded bg-white border border-slate-200 text-slate-600 font-bold text-xs hover:bg-slate-50 transition-colors">2</button>
             )}
@@ -247,13 +246,13 @@ function MedicinesTab({ medicines, groups, isLoading, loadError }) {
         <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
             <div className="flex justify-between items-center mb-6">
-              <h2 className="text-sm font-extrabold text-[#0F2E6B] uppercase tracking-wider">Filter by Group</h2>
+              <h2 className="text-sm font-extrabold text-[#061E8A] uppercase tracking-wider">Filter by Group</h2>
               <button onClick={() => setIsFilterModalOpen(false)} className="text-slate-400 hover:text-slate-600 text-xl font-bold">×</button>
             </div>
             <div className="space-y-1.5 mb-6 max-h-64 overflow-y-auto">
               <button
                 onClick={() => { setSelectedGroup(null); setIsFilterModalOpen(false); }}
-                className={`w-full text-left px-4 py-2.5 rounded-lg font-bold text-xs transition-colors ${selectedGroup === null ? "bg-[#0F2E6B] text-white" : "bg-slate-50 text-slate-700 hover:bg-slate-100"}`}
+                className={`w-full text-left px-4 py-2.5 rounded-lg font-bold text-xs transition-colors ${selectedGroup === null ? "bg-[#061E8A] text-white" : "bg-slate-50 text-slate-700 hover:bg-slate-100"}`}
               >
                 All Groups
               </button>
@@ -265,7 +264,7 @@ function MedicinesTab({ medicines, groups, isLoading, loadError }) {
                     <button
                       key={groupId}
                       onClick={() => { setSelectedGroup(groupName); setIsFilterModalOpen(false); }}
-                      className={`w-full text-left px-4 py-2.5 rounded-lg font-bold text-xs transition-colors ${selectedGroup === groupName ? "bg-[#0F2E6B] text-white" : "bg-slate-50 text-slate-700 hover:bg-slate-100"}`}
+                      className={`w-full text-left px-4 py-2.5 rounded-lg font-bold text-xs transition-colors ${selectedGroup === groupName ? "bg-[#061E8A] text-white" : "bg-slate-50 text-slate-700 hover:bg-slate-100"}`}
                     >
                       {groupName}
                     </button>
@@ -287,12 +286,32 @@ function MedicinesTab({ medicines, groups, isLoading, loadError }) {
         </div>
       )}
 
-      <ConfirmDeleteModal
-        open={!!deleteTarget}
-        title={deleteTarget ? `Delete ${deleteTarget.name}` : "Delete Medicine"}
-        message={deleteTarget ? `Remove "${deleteTarget.name}" from inventory? This cannot be undone.` : undefined}
-        onConfirm={handleDeleteMedicine}
-        onCancel={() => setDeleteTarget(null)}
+      {/* Confirm Disposal Modal */}
+      <ConfirmDisposalModal
+        open={!!disposalTarget}
+        title={`Dispose Pharmacy Item: ${disposalTarget?.name}`}
+        message={`Are you sure you want to delete ${disposalTarget?.name}? This action will soft-delete the record and log it in the Disposal Report.`}
+        type="medicine"
+        onConfirm={async (reason) => {
+          if (!disposalTarget) return;
+          try {
+            await deleteMedicine(disposalTarget.id, reason);
+            Swal.fire({
+              toast: true,
+              position: "top-end",
+              icon: "success",
+              title: `${disposalTarget.name} soft-deleted successfully.`,
+              showConfirmButton: false,
+              timer: 2000
+            });
+          } catch (error) {
+            console.error("Failed to delete medicine", error);
+            Swal.fire("Error", "Failed to delete medicine.", "error");
+          } finally {
+            setDisposalTarget(null);
+          }
+        }}
+        onCancel={() => setDisposalTarget(null)}
       />
     </div>
   );
@@ -337,20 +356,20 @@ function MedicineGroupsTab({ groups, medicines }) {
     <div>
       {/* TOOLBAR */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-2 text-xs font-bold text-[#0F2E6B] bg-blue-50/50 border border-blue-100 px-3 py-1.5 rounded-lg">
-          <FolderHeart size={14} className="text-[#0F2E6B]" />
+        <div className="flex items-center gap-2 text-xs font-bold text-[#061E8A] bg-blue-50/50 border border-blue-100 px-3 py-1.5 rounded-lg">
+          <FolderHeart size={14} className="text-[#061E8A]" />
           <span>Active Sub-categories:</span>
-          <span className="bg-[#0F2E6B] text-white rounded px-1.5 py-0.5 font-black">{String(totalCount).padStart(2, "0")}</span>
+          <span className="bg-[#061E8A] text-white rounded px-1.5 py-0.5 font-black">{String(totalCount).padStart(2, "0")}</span>
         </div>
         <div className="flex items-center gap-2 max-w-md w-full">
           <div className="relative flex-1 group">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-[#0F2E6B] transition-colors" size={16} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-[#061E8A] transition-colors" size={16} />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search therapeutic categories..."
-              className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-[#0F2E6B]/10 focus:border-[#0F2E6B] transition-all"
+              className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all"
             />
           </div>
           <button className="flex items-center gap-1.5 border border-slate-200 px-3 py-2 rounded-lg text-xs font-bold text-slate-600 bg-white shadow-sm hover:bg-slate-50">
@@ -361,7 +380,7 @@ function MedicineGroupsTab({ groups, medicines }) {
           </button>
           <Link
             to="/medicine-groups/new"
-            className="flex items-center gap-2 bg-[#0F2E6B] px-4 py-2 rounded-lg font-bold text-white text-xs hover:bg-[#0A1F4D] shadow-md shadow-blue-900/10 transition-colors"
+            className="flex items-center gap-2 bg-[#061E8A] px-4 py-2 rounded-lg font-bold text-white text-xs hover:bg-[#04155f] shadow-md shadow-blue-900/10 transition-colors"
           >
             <Plus size={16} /> Add Group
           </Link>
@@ -450,7 +469,7 @@ function MedicineGroupsTab({ groups, medicines }) {
                   <button
                     key={page}
                     onClick={() => setCurrentPage(page)}
-                    className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${currentPage === page ? "bg-[#0F2E6B] text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"}`}
+                    className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${currentPage === page ? "bg-[#061E8A] text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"}`}
                   >
                     {page}
                   </button>
@@ -543,13 +562,13 @@ function LowStockTab({ medicines }) {
         </div>
         <div className="flex items-center gap-2 max-w-md w-full">
           <div className="relative flex-1 group">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-[#0F2E6B] transition-colors" size={16} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-[#061E8A] transition-colors" size={16} />
             <input
               type="text"
               value={query}
               onChange={(e) => { setQuery(e.target.value); setCurrentPage(1); }}
               placeholder="Search shortages by name, ID or group..."
-              className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-[#0F2E6B]/10 focus:border-[#0F2E6B] transition-all"
+              className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all"
             />
           </div>
           <button className="flex items-center gap-1.5 border border-slate-200 px-3 py-2 rounded-lg text-xs font-bold text-slate-600 bg-white shadow-sm hover:bg-slate-50">
@@ -632,14 +651,21 @@ function LowStockTab({ medicines }) {
                             <div>Expiry Date</div>
                           </div>
                           <div className="divide-y divide-slate-50">
-                            {m.lowStockBatches.map((batch, idx) => (
-                              <div key={batch.id} className="grid grid-cols-4 px-6 py-3 text-xs text-slate-600 font-bold">
-                                <div className="font-extrabold text-slate-800">Batch Line {String(idx + 1).padStart(2, "0")}</div>
-                                <div>{batch.quantity} Units</div>
-                                <div className="text-slate-400 font-medium">{batch.manufacturingDate || "—"}</div>
-                                <div className="text-orange-600 font-black">{batch.expiryDate || "—"}</div>
-                              </div>
-                            ))}
+                            {m.lowStockBatches.map((batch) => {
+                              const sorted = [...(m.stockBatches || [])].sort((a, b) => (a.id || 0) - (b.id || 0));
+                              const originalIdx = sorted.findIndex(b => b.id === batch.id);
+                              const seq = originalIdx !== -1 ? originalIdx + 1 : 1;
+                              const sku = m.sku || `SKU-${m.id}`;
+                              const batchCode = `${sku}-B${seq}`;
+                              return (
+                                <div key={batch.id} className="grid grid-cols-4 px-6 py-3 text-xs text-slate-600 font-bold">
+                                  <div className="font-extrabold text-[#061E8A] font-mono">{batchCode}</div>
+                                  <div>{batch.quantity} Units</div>
+                                  <div className="text-slate-400 font-medium">{batch.manufacturingDate || "—"}</div>
+                                  <div className="text-orange-600 font-black">{batch.expiryDate || "—"}</div>
+                                </div>
+                              );
+                            })}
                           </div>
                         </div>
                       </td>
@@ -662,7 +688,7 @@ function LowStockTab({ medicines }) {
                   <ChevronLeft size={14} />
                 </button>
                 {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                  <button key={page} onClick={() => setCurrentPage(page)} className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${currentPage === page ? "bg-[#0F2E6B] text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"}`}>
+                  <button key={page} onClick={() => setCurrentPage(page)} className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${currentPage === page ? "bg-[#061E8A] text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"}`}>
                     {page}
                   </button>
                 ))}
@@ -739,13 +765,13 @@ function ExpiredTab({ medicines }) {
         </div>
         <div className="flex items-center gap-2 max-w-md w-full">
           <div className="relative flex-1 group">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-[#0F2E6B] transition-colors" size={16} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-[#061E8A] transition-colors" size={16} />
             <input
               type="text"
               value={query}
               onChange={(e) => { setQuery(e.target.value); setCurrentPage(1); }}
               placeholder="Search quarantine by name, ID or group..."
-              className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-[#0F2E6B]/10 focus:border-[#0F2E6B] transition-all"
+              className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all"
             />
           </div>
           <button className="flex items-center gap-1.5 border border-slate-200 px-3 py-2 rounded-lg text-xs font-bold text-slate-600 bg-white shadow-sm hover:bg-slate-50">
@@ -828,14 +854,21 @@ function ExpiredTab({ medicines }) {
                             <div>Disposal Due Expiry</div>
                           </div>
                           <div className="divide-y divide-slate-50">
-                            {m.expiredBatches.map((batch, idx) => (
-                              <div key={batch.id} className="grid grid-cols-4 px-6 py-3 text-xs text-slate-600 font-bold">
-                                <div className="font-extrabold text-slate-800">Batch Line {String(idx + 1).padStart(2, "0")}</div>
-                                <div>{batch.quantity} Units</div>
-                                <div className="text-slate-400 font-medium">{batch.manufacturingDate || "—"}</div>
-                                <div className="text-red-500 font-black">{batch.expiryDate || "—"}</div>
-                              </div>
-                            ))}
+                            {m.expiredBatches.map((batch) => {
+                              const sorted = [...(m.stockBatches || [])].sort((a, b) => (a.id || 0) - (b.id || 0));
+                              const originalIdx = sorted.findIndex(b => b.id === batch.id);
+                              const seq = originalIdx !== -1 ? originalIdx + 1 : 1;
+                              const sku = m.sku || `SKU-${m.id}`;
+                              const batchCode = `${sku}-B${seq}`;
+                              return (
+                                <div key={batch.id} className="grid grid-cols-4 px-6 py-3 text-xs text-slate-600 font-bold">
+                                  <div className="font-extrabold text-[#061E8A] font-mono">{batchCode}</div>
+                                  <div>{batch.quantity} Units</div>
+                                  <div className="text-slate-400 font-medium">{batch.manufacturingDate || "—"}</div>
+                                  <div className="text-red-500 font-black">{batch.expiryDate || "—"}</div>
+                                </div>
+                              );
+                            })}
                           </div>
                         </div>
                       </td>
@@ -858,7 +891,7 @@ function ExpiredTab({ medicines }) {
                   <ChevronLeft size={14} />
                 </button>
                 {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                  <button key={page} onClick={() => setCurrentPage(page)} className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${currentPage === page ? "bg-[#0F2E6B] text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"}`}>
+                  <button key={page} onClick={() => setCurrentPage(page)} className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${currentPage === page ? "bg-[#061E8A] text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"}`}>
                     {page}
                   </button>
                 ))}
@@ -904,7 +937,7 @@ function InventoryStatCard({ label, value, trend, isBlueBorder, isRedBorder, isO
       <div className="flex items-baseline justify-between gap-2 w-full mt-auto">
         <span
           className={`text-3xl font-black leading-none ${isFontClass ? fontColor : ""}`}
-          style={fontColor && !isFontClass ? { color: fontColor } : (!fontColor ? { color: "#0F2E6B" } : undefined)}
+          style={fontColor && !isFontClass ? { color: fontColor } : (!fontColor ? { color: "#061E8A" } : undefined)}
         >
           {value}
         </span>
@@ -990,10 +1023,40 @@ function SuppliersTab() {
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
 
+  // Generate circular initials badge helper
+  const getInitials = (name) => {
+    if (!name) return "?";
+    return name
+      .split(" ")
+      .map((n) => n[0])
+      .slice(0, 2)
+      .join("")
+      .toUpperCase();
+  };
+
+  // Initials badge color palette generator
+  const getInitialsBadgeColor = (name) => {
+    const colors = [
+      "bg-blue-100 text-[#061E8A]",
+      "bg-purple-100 text-purple-700",
+      "bg-emerald-100 text-emerald-700",
+      "bg-amber-100 text-amber-700",
+      "bg-indigo-100 text-indigo-700",
+      "bg-pink-100 text-pink-700"
+    ];
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) {
+      hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    const index = Math.abs(hash) % colors.length;
+    return colors[index];
+  };
+
   const [editing, setEditing] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [isSaving, setIsSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [viewingSupplier, setViewingSupplier] = useState(null);
 
   useEffect(() => {
     fetchSuppliers?.().catch((err) => {
@@ -1001,16 +1064,37 @@ function SuppliersTab() {
     });
   }, [fetchSuppliers]);
 
+  const pharmaceuticalSuppliers = useMemo(() => {
+    const keywords = [
+      "pharmaceutical",
+      "pharma",
+      "antibiotic",
+      "vaccine",
+      "tablet",
+      "injection",
+      "capsule",
+      "medicine",
+      "drug",
+      "syrup",
+      "medical supply",
+      "medical supplies"
+    ];
+    return suppliers.filter((s) => {
+      const category = (s.category || "").toLowerCase();
+      return keywords.some((kw) => category.includes(kw));
+    });
+  }, [suppliers]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return suppliers;
-    return suppliers.filter((s) =>
+    if (!q) return pharmaceuticalSuppliers;
+    return pharmaceuticalSuppliers.filter((s) =>
       (s.name || "").toLowerCase().includes(q) ||
       (s.contactPerson || "").toLowerCase().includes(q) ||
       (s.email || "").toLowerCase().includes(q) ||
       (s.phone || "").toLowerCase().includes(q)
     );
-  }, [suppliers, query]);
+  }, [pharmaceuticalSuppliers, query]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
 
@@ -1068,27 +1152,27 @@ function SuppliersTab() {
     <div>
       {/* TOOLBAR */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-2 text-xs font-bold text-[#0F2E6B] bg-blue-50/50 border border-blue-100 px-3 py-1.5 rounded-lg">
-          <Truck size={14} className="text-[#0F2E6B]" />
+        <div className="flex items-center gap-2 text-xs font-bold text-[#061E8A] bg-blue-50/50 border border-blue-100 px-3 py-1.5 rounded-lg">
+          <Truck size={14} className="text-[#061E8A]" />
           <span>Active Suppliers:</span>
-          <span className="bg-[#0F2E6B] text-white rounded px-1.5 py-0.5 font-black">
-            {String(suppliers.filter((s) => s.status === "Active").length).padStart(2, "0")}
+          <span className="bg-[#061E8A] text-white rounded px-1.5 py-0.5 font-black">
+            {String(pharmaceuticalSuppliers.filter((s) => (s.status || "").toLowerCase() === "active").length).padStart(2, "0")}
           </span>
         </div>
         <div className="flex items-center gap-2 max-w-md w-full">
           <div className="relative flex-1 group">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-[#0F2E6B] transition-colors" size={16} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-[#061E8A] transition-colors" size={16} />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search suppliers..."
-              className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-[#0F2E6B]/10 focus:border-[#0F2E6B] transition-all"
+              className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all"
             />
           </div>
           <button
             onClick={() => navigate("/inventory/suppliers/new")}
-            className="flex items-center gap-2 bg-[#0F2E6B] px-4 py-2 rounded-lg font-bold text-white text-xs hover:bg-[#0A1F4D] shadow-md shadow-blue-900/10 transition-colors"
+            className="flex items-center gap-2 bg-[#061E8A] px-4 py-2 rounded-lg font-bold text-white text-xs hover:bg-[#04155f] shadow-md shadow-blue-900/10 transition-colors"
           >
             <Plus size={16} /> Add Supplier
           </button>
@@ -1098,21 +1182,19 @@ function SuppliersTab() {
       {/* TABLE */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
         <table className="w-full text-xs text-left">
-          <thead className="bg-slate-50/50 text-slate-400 font-bold tracking-wider border-b border-slate-100 uppercase text-[10px]">
+          <thead className="bg-[#061E8A] text-white text-[11px] font-bold uppercase tracking-wider select-none border-b border-slate-100">
             <tr>
-              <th className="px-8 py-4">Name</th>
-              <th className="px-6 py-4">Contact</th>
-              <th className="px-6 py-4">Email</th>
-              <th className="px-6 py-4">Phone</th>
-              <th className="px-6 py-4">Category</th>
-              <th className="px-6 py-4">Status</th>
-              <th className="px-8 py-4 text-center">Actions</th>
+              <th className="py-3 px-8">Supplier Name</th>
+              <th className="py-3 px-6">Contact Details</th>
+              <th className="py-3 px-6">Categories Supplied</th>
+              <th className="py-3 px-6">Status</th>
+              <th className="py-3 px-8 text-center">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50 font-bold text-slate-700">
             {paginatedRows.length === 0 ? (
               <tr>
-                <td colSpan={7} className="py-20 text-center">
+                <td colSpan={5} className="py-20 text-center">
                   <div className="flex flex-col items-center justify-center">
                     <Truck size={40} className="text-slate-300 mb-2" />
                     <p className="text-sm font-bold text-slate-800">No Suppliers Found</p>
@@ -1123,37 +1205,99 @@ function SuppliersTab() {
             ) : (
               paginatedRows.map((s) => (
                 <tr key={s.id} className="hover:bg-slate-50/50 transition-colors">
+                  {/* Supplier Name with Avatar Initial Badge */}
                   <td className="px-8 py-4">
-                    <span className="text-slate-900 font-bold text-sm">{s.name}</span>
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shadow-sm shrink-0 ${getInitialsBadgeColor(
+                          s.name
+                        )}`}
+                      >
+                        {getInitials(s.name)}
+                      </div>
+                      <div>
+                        <p className="font-bold text-[#061E8A] leading-tight hover:underline cursor-pointer">
+                          {s.name}
+                        </p>
+                        <p className="text-[10px] text-slate-400 mt-1 font-semibold">
+                          {s.id ? `ID: SUP-${s.id.toString().padStart(4, "0")}` : "ID: MOCK"}
+                        </p>
+                      </div>
+                    </div>
                   </td>
-                  <td className="px-6 py-4 text-slate-500 font-medium">{s.contactPerson || "—"}</td>
-                  <td className="px-6 py-4 text-slate-500 font-medium">{s.email || "—"}</td>
-                  <td className="px-6 py-4 text-slate-500 font-medium">{s.phone || "—"}</td>
+
+                  {/* Contact Details */}
+                  <td className="px-6 py-4 font-semibold text-slate-650">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-1.5 text-slate-500 font-medium text-[11px]">
+                        <Mail size={12} className="text-slate-450 shrink-0" />
+                        <span>{s.email}</span>
+                      </div>
+                      {s.phone && (
+                        <div className="flex items-center gap-1.5 text-slate-400 font-medium text-[10px]">
+                          <Phone size={11} className="text-slate-450 shrink-0" />
+                          <span>{s.phone}</span>
+                        </div>
+                      )}
+                    </div>
+                  </td>
+
+                  {/* Categories tag list */}
                   <td className="px-6 py-4">
-                    <span className="bg-blue-50 text-blue-700 text-[11px] font-black px-2.5 py-0.5 rounded">
-                      {s.category || "General"}
+                    <div className="flex flex-wrap gap-1.5 max-w-[280px]">
+                      {(s.category || "")
+                        .split(",")
+                        .map((cat) => cat.trim())
+                        .filter((cat) => cat.length > 0)
+                        .map((cat, i) => (
+                          <span
+                            key={i}
+                            className="text-[9px] font-extrabold px-2 py-0.5 rounded-md bg-slate-100 text-[#061E8A]"
+                          >
+                            {cat}
+                          </span>
+                        ))}
+                    </div>
+                  </td>
+
+                  {/* Status badge pill */}
+                  <td className="px-6 py-4">
+                    <span
+                      className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide ${
+                        s.status?.toUpperCase() === "ACTIVE"
+                          ? "bg-[#0D7A5F] text-white"
+                          : s.status?.toUpperCase() === "PENDING"
+                          ? "bg-orange-50 text-orange-500 border border-orange-100"
+                          : "bg-[#FFEBEE] text-[#D84B4B] border border-red-100"
+                      }`}
+                    >
+                      {s.status || "Active"}
                     </span>
                   </td>
-                  <td className="px-6 py-4">
-                    <span className={`text-[11px] font-black px-2.5 py-0.5 rounded ${s.status === 'Active' ? 'bg-green-50 text-green-700 border border-green-100' : 'bg-slate-100 text-slate-400'}`}>
-                      {s.status || 'Active'}
-                    </span>
-                  </td>
+
+                  {/* Action buttons */}
                   <td className="px-8 py-4">
-                    <div className="flex items-center justify-center gap-4">
+                    <div className="flex items-center justify-center gap-3">
+                      <button
+                        onClick={() => setViewingSupplier(s)}
+                        className="p-1.5 text-slate-400 hover:text-slate-800 hover:bg-slate-50 rounded-lg transition-all cursor-pointer"
+                        title="View Details"
+                      >
+                        <Eye size={13} />
+                      </button>
                       <button
                         onClick={() => openEdit(s)}
-                        className="p-1.5 text-slate-400 hover:text-orange-500 hover:bg-orange-50 rounded-lg transition-colors"
-                        title="Edit"
+                        className="p-1.5 text-slate-400 hover:text-slate-800 hover:bg-slate-50 rounded-lg transition-all cursor-pointer"
+                        title="Edit Supplier"
                       >
-                        <Edit2 size={16} />
+                        <Edit2 size={13} />
                       </button>
                       <button
                         onClick={() => setDeleteTarget(s)}
-                        className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                        className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-all cursor-pointer"
                         title="Delete Supplier"
                       >
-                        <Trash2 size={16} />
+                        <Trash2 size={13} />
                       </button>
                     </div>
                   </td>
@@ -1177,7 +1321,7 @@ function SuppliersTab() {
                   <button
                     key={page}
                     onClick={() => setCurrentPage(page)}
-                    className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${currentPage === page ? "bg-[#0F2E6B] text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"}`}
+                    className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${currentPage === page ? "bg-[#061E8A] text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"}`}
                   >
                     {page}
                   </button>
@@ -1216,7 +1360,7 @@ function SuppliersTab() {
                 <Truck size={22} />
               </div>
               <div>
-                <h2 className="text-xl font-extrabold text-[#0F2E6B]">Edit Supplier</h2>
+                <h2 className="text-xl font-extrabold text-[#061E8A]">Edit Supplier</h2>
                 <p className="text-sm text-slate-500">Update supplier contact and procurement details.</p>
               </div>
             </div>
@@ -1242,7 +1386,94 @@ function SuppliersTab() {
 
             <div className="mt-6 flex justify-end gap-3">
               <button onClick={()=>setEditing(null)} className="px-4 py-2 bg-slate-50 text-slate-500 text-xs font-bold rounded-lg border border-slate-200 hover:bg-slate-100 transition-colors">Cancel</button>
-              <button onClick={saveEdit} disabled={isSaving} className="px-4 py-2 bg-[#0F2E6B] text-white text-xs font-bold rounded-lg hover:bg-[#0A1F4D] transition-colors">{isSaving ? 'Saving...' : 'Save Changes'}</button>
+              <button onClick={saveEdit} disabled={isSaving} className="px-4 py-2 bg-[#061E8A] text-white text-xs font-bold rounded-lg hover:bg-[#04155f] transition-colors">{isSaving ? 'Saving...' : 'Save Changes'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* View Details Modal */}
+      {viewingSupplier && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]" onClick={() => setViewingSupplier(null)}>
+          <div className="relative w-full max-w-lg rounded-2xl bg-white px-8 py-8 shadow-2xl border border-slate-200 font-sans" onClick={(e) => e.stopPropagation()}>
+            <button onClick={() => setViewingSupplier(null)} className="absolute right-5 top-5 text-slate-400 hover:text-slate-650 cursor-pointer">
+              <X size={20} />
+            </button>
+
+            <div className="flex items-center gap-4 mb-6">
+              <div className="h-12 w-12 flex items-center justify-center rounded-full bg-blue-50 text-[#061E8A] shrink-0">
+                <Truck size={22} />
+              </div>
+              <div>
+                <h2 className="text-xl font-extrabold text-[#061E8A] leading-tight">{viewingSupplier.name}</h2>
+                <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">
+                  {viewingSupplier.id ? `ID: SUP-${viewingSupplier.id.toString().padStart(4, "0")}` : "ID: MOCK"}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-4 text-xs">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Contact Person</span>
+                  <span className="font-bold text-slate-700">{viewingSupplier.contactPerson || "—"}</span>
+                </div>
+                <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Status</span>
+                  <span className={`text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wide inline-block ${
+                    viewingSupplier.status?.toUpperCase() === "ACTIVE"
+                      ? "bg-[#0D7A5F] text-white"
+                      : viewingSupplier.status?.toUpperCase() === "PENDING"
+                      ? "bg-orange-50 text-orange-500 border border-orange-100"
+                      : "bg-[#FFEBEE] text-[#D84B4B] border border-red-100"
+                  }`}>
+                    {viewingSupplier.status || "Active"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Email Address</span>
+                  <span className="font-bold text-slate-700">{viewingSupplier.email || "—"}</span>
+                </div>
+                <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Phone Number</span>
+                  <span className="font-bold text-slate-700">{viewingSupplier.phone || "—"}</span>
+                </div>
+              </div>
+
+              <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Categories Supplied</span>
+                <div className="flex flex-wrap gap-1.5 mt-1">
+                  {(viewingSupplier.category || "")
+                    .split(",")
+                    .map((cat) => cat.trim())
+                    .filter((cat) => cat.length > 0)
+                    .map((cat, i) => (
+                      <span key={i} className="text-[9px] font-extrabold px-2 py-0.5 rounded-md bg-white text-[#061E8A] border border-slate-200">
+                        {cat}
+                      </span>
+                    ))}
+                  {!viewingSupplier.category && <span className="font-bold text-slate-700">—</span>}
+                </div>
+              </div>
+
+              <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100 font-medium">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Office Address</span>
+                <span className="text-slate-650 leading-relaxed font-semibold">{viewingSupplier.address || "—"}</span>
+              </div>
+
+              <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100 font-medium">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Procurement Notes</span>
+                <p className="text-slate-650 leading-relaxed font-semibold whitespace-pre-wrap">{viewingSupplier.notes || "No internal notes recorded."}</p>
+              </div>
+            </div>
+
+            <div className="mt-6 flex justify-end">
+              <button onClick={() => setViewingSupplier(null)} className="px-5 py-2.5 bg-[#061E8A] text-white text-xs font-bold rounded-xl hover:bg-[#04155f] transition-colors cursor-pointer">
+                Close Details
+              </button>
             </div>
           </div>
         </div>
@@ -1316,7 +1547,7 @@ export default function Inventory() {
       {/* HEADER */}
       <div className="flex justify-between items-start mb-8">
         <div>
-          <h1 className="text-3xl font-extrabold text-[#0F2E6B] tracking-tight">Medicine Inventory</h1>
+          <h1 className="text-3xl font-extrabold text-[#061E8A] tracking-tight">Medicine Inventory</h1>
           <p className="text-slate-500 mt-1 font-medium text-sm">
             Real-time clinical stock monitoring and distribution.
           </p>
@@ -1333,7 +1564,7 @@ export default function Inventory() {
               onClick={() => handleTabChange(tab.id)}
               className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-[11px] font-extrabold transition-all cursor-pointer whitespace-nowrap ${
                 active
-                  ? "bg-white text-[#0F2E6B] shadow-sm shadow-slate-200"
+                  ? "bg-white text-[#061E8A] shadow-sm shadow-slate-200"
                   : "text-slate-500 hover:text-slate-700"
               }`}
             >

@@ -30,6 +30,9 @@ public class PrescriptionItem {
     private String nightDose;
     private String duration;
 
+    @Column(name = "special_instructions", nullable = true, length = 1000)
+    private String specialInstructions;
+
 
 
 

@@ -1,37 +1,33 @@
 // src/pages/Login.jsx
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { 
   User, 
   Lock, 
   Eye, 
   EyeOff, 
-  ChevronDown, 
-  ChevronUp, 
   ArrowRight, 
   ShieldCheck, 
   Users, 
   BarChart3, 
   Sparkles,
-  HeartPulse,
   Pill,
   FlaskConical,
   Calendar,
   LockKeyhole,
-  Clock,
-  UserCheck,
   AlertCircle,
   AlertTriangle
 } from "lucide-react";
 import bgImage from "../../../assets/login-bg.png";
 import docImage from "../../../assets/doc.jpg";
 import logoImage from "../../../assets/healing_nest_logo.png";
+import { useHospitalLogo } from "../../../hooks/useHospitalLogo";
 import { login, ROLE_HOME } from "../services/authService";
 
 
 export default function Login() {
   const navigate = useNavigate();
-  const dropdownRef = useRef(null);
+  const { logo: hospitalLogo, name: hospitalName } = useHospitalLogo();
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -43,23 +39,8 @@ export default function Login() {
   const [warningMessage, setWarningMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // Custom Dropdown State
-  const [selectedRole, setSelectedRole] = useState(null);
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-
-
-
   // Slideshow State
   const [activeSlide, setActiveSlide] = useState(0);
-
-  const roles = [
-    { id: "DOCTOR", name: "Doctor", icon: UserCheck },
-    { id: "NURSE", name: "Nurse", icon: HeartPulse },
-    { id: "PHARMACIST", name: "Pharmacist", icon: Pill },
-    { id: "LAB_TECHNICIAN", name: "Lab Technician", icon: FlaskConical },
-    { id: "ADMIN", name: "Administrator", icon: ShieldCheck },
-    { id: "RECEPTIONIST", name: "Receptionist", icon: Clock },
-  ];
 
   // Auto-scroll slideshow
   useEffect(() => {
@@ -68,23 +49,6 @@ export default function Login() {
     }, 6000);
     return () => clearInterval(timer);
   }, []);
-
-  // Close dropdown on click outside
-  useEffect(() => {
-    function handleClickOutside(event) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setIsDropdownOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const handleRoleSelect = (role) => {
-    setSelectedRole(role);
-    setIsDropdownOpen(false);
-    setGeneralError("");
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -245,11 +209,14 @@ export default function Login() {
         {/* Header - Brand Logo */}
         <div className="relative z-10 flex items-center gap-3">
           <img 
-            src={logoImage} 
-            alt="HealingNestCare Logo" 
+            src={hospitalLogo} 
+            alt={`${hospitalName} Logo`} 
             className="h-10 object-contain transition-transform duration-300 hover:scale-105"
-            style={{ filter: "brightness(0) invert(1)" }} 
+            style={typeof hospitalLogo === 'string' && hospitalLogo.includes('healing_nest_logo') ? { filter: "brightness(0) invert(1)" } : {}} 
           />
+          <span className="text-xl font-bold tracking-tight text-white border-l border-white/20 pl-3 hidden sm:inline-block">
+            {hospitalName}
+          </span>
         </div>
 
         {/* Slide Content Area */}
@@ -388,80 +355,6 @@ export default function Login() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Custom Dropdown Role Selector */}
-            <div className="relative" ref={dropdownRef}>
-              <label className="text-slate-600 font-semibold text-xs tracking-wider uppercase mb-1.5 block">
-                Select Role
-              </label>
-              
-              {/* Trigger Button */}
-              <button
-                type="button"
-                onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                className={`w-full flex items-center justify-between gap-3 px-4 py-3.5 bg-slate-50/50 hover:bg-slate-50 border rounded-xl cursor-pointer text-left transition-all duration-200 ${
-                  isDropdownOpen 
-                    ? "border-sky-500 ring-4 ring-sky-500/10 bg-white" 
-                    : "border-slate-200 hover:border-slate-300"
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  {selectedRole ? (
-                    <>
-                      <div className="p-1 rounded-lg bg-sky-500/10 text-sky-600">
-                        {React.createElement(selectedRole.icon, { className: "h-5 w-5" })}
-                      </div>
-                      <span className="font-semibold text-slate-800 text-sm">
-                        {selectedRole.name}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-slate-400 text-sm font-medium">
-                      Select your role
-                    </span>
-                  )}
-                </div>
-                {isDropdownOpen ? (
-                  <ChevronUp className="h-5 w-5 text-[#0a1e56] transition-transform duration-200" />
-                ) : (
-                  <ChevronDown className="h-5 w-5 text-[#0a1e56] transition-transform duration-200" />
-                )}
-              </button>
-
-              {/* Options list */}
-              {isDropdownOpen && (
-                <div className="absolute left-0 right-0 mt-2 bg-white border border-slate-100 rounded-2xl shadow-[0_15px_40px_-10px_rgba(10,30,86,0.18)] z-30 py-2 max-h-60 overflow-y-auto animate-fade-in-up">
-                  {roles.map((role) => {
-                    const RoleIcon = role.icon;
-                    const isSelected = selectedRole?.id === role.id;
-                    return (
-                      <button
-                        key={role.id}
-                        type="button"
-                        onClick={() => handleRoleSelect(role)}
-                        className={`w-full flex items-center justify-between px-4 py-3.5 text-left text-sm font-semibold transition-all cursor-pointer ${
-                          isSelected 
-                            ? "bg-sky-50/70 text-sky-600" 
-                            : "text-slate-700 hover:bg-slate-50 hover:text-sky-500"
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className={`p-1.5 rounded-lg ${
-                            isSelected ? "bg-sky-500/10 text-sky-600" : "bg-slate-100 text-slate-500"
-                          }`}>
-                            <RoleIcon className="h-4.5 w-4.5" />
-                          </div>
-                          <span>{role.name}</span>
-                        </div>
-                        {isSelected && (
-                          <div className="w-1.5 h-1.5 bg-sky-500 rounded-full" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
             {/* Email/Username field */}
             <div>
               <label className="text-slate-600 font-semibold text-xs tracking-wider uppercase mb-1.5 block">

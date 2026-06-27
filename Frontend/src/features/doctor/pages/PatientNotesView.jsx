@@ -189,7 +189,8 @@ const PatientNotesView = () => {
                           <th className="py-2 pr-3">Meal Time</th>
                           <th className="py-2 pr-3">Morning</th>
                           <th className="py-2 pr-3">Afternoon</th>
-                          <th className="py-2">Night</th>
+                          <th className="py-2 pr-3">Night</th>
+                          <th className="py-2">Instructions</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -200,7 +201,8 @@ const PatientNotesView = () => {
                             <td className="py-2 pr-3">{med.mealTime || '-'}</td>
                             <td className="py-2 pr-3">{med.morningDose || '-'}</td>
                             <td className="py-2 pr-3">{med.afternoonDose || '-'}</td>
-                            <td className="py-2">{med.nightDose || '-'}</td>
+                            <td className="py-2 pr-3">{med.nightDose || '-'}</td>
+                            <td className="py-2">{med.specialInstructions || '-'}</td>
                           </tr>
                         ))}
                       </tbody>

@@ -30,7 +30,6 @@ export default function AddNewMedicine() {
     name: "",
     group: "",
     sku: "",
-    vendorBatchId: "",
     contractPrice: "",
     manufactureDate: "",
     stock: "",
@@ -108,25 +107,14 @@ export default function AddNewMedicine() {
     return `SKU-${nextNumber}`;
   }, [medicines]);
 
-  const nextVendorBatchId = useMemo(() => {
-    const batchNumbers = medicines.flatMap((medicine) =>
-      (medicine?.stockBatches || [])
-        .map((batch) => Number(String(batch?.vendorBatchId || "").replace(/^VB-/, "")))
-        .filter(Number.isFinite)
-    );
-    const nextNumber = batchNumbers.length > 0 ? Math.max(...batchNumbers) + 1 : 1;
-    return `VB-${nextNumber}`;
-  }, [medicines]);
-
   useEffect(() => {
     setForm((current) => ({
       ...current,
       sku: current.sku || nextSku,
-      vendorBatchId: current.vendorBatchId || nextVendorBatchId,
     }));
-  }, [nextSku, nextVendorBatchId]);
+  }, [nextSku]);
 
-  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all";
+  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all";
   const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
 
   const onSubmit = async (e) => {
@@ -222,7 +210,7 @@ export default function AddNewMedicine() {
           <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
             <div className="flex items-center gap-3 mb-6">
               <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><Pill size={20}/></div>
-              <h2 className="text-lg font-extrabold text-[#0F2E6B]">Add Medicine</h2>
+              <h2 className="text-lg font-extrabold text-[#061E8A]">Add Medicine</h2>
             </div>
 
             <div className="space-y-6">
@@ -261,7 +249,7 @@ export default function AddNewMedicine() {
           <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
             <div className="flex items-center gap-3 mb-6">
               <div className="p-2 bg-orange-50 text-orange-600 rounded-lg"><DollarSign size={20}/></div>
-              <h2 className="text-lg font-extrabold text-[#0F2E6B]">Inventory & Pricing</h2>
+              <h2 className="text-lg font-extrabold text-[#061E8A]">Inventory & Pricing</h2>
             </div>
 
             <div className="grid grid-cols-3 gap-6">
@@ -310,7 +298,7 @@ export default function AddNewMedicine() {
           <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
             <div className="flex items-center gap-3 mb-6">
               <div className="p-2 bg-pink-50 text-pink-600 rounded-lg"><Activity size={20}/></div>
-              <h2 className="text-lg font-extrabold text-[#0F2E6B]">Storage Requirements</h2>
+              <h2 className="text-lg font-extrabold text-[#061E8A]">Storage Requirements</h2>
             </div>
 
             <div className="grid grid-cols-2 gap-6 mb-6">
@@ -375,10 +363,7 @@ export default function AddNewMedicine() {
                   </svg>
                 </div>
               </div>
-              <div>
-                <label className={labelCls}>Vendor Batch ID</label>
-                <input className={`${inputCls} bg-slate-100 text-slate-700 font-semibold`} value={form.vendorBatchId || nextVendorBatchId} readOnly />
-              </div>
+
               <div>
                 <label className={labelCls}>Contract Price (LKR) <span className="text-red-500">*</span></label>
                 <div className="relative">
@@ -419,7 +404,7 @@ export default function AddNewMedicine() {
             <button
               type="submit"
               disabled={isSaving}
-              className="w-full bg-[#0F2E6B] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#1a3a7a] transition-all shadow-lg shadow-blue-900/10 disabled:opacity-60"
+              className="w-full bg-[#061E8A] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#04155f] transition-all shadow-lg shadow-blue-900/10 disabled:opacity-60"
             >
               <Save size={18} /> {isSaving ? "Saving..." : "Save Medicine"}
             </button>
@@ -448,9 +433,9 @@ function Checkbox({ label, checked, onChange }) {
         type="checkbox" 
         checked={checked} 
         onChange={onChange}
-        className="w-5 h-5 rounded border-slate-300 text-[#0F2E6B] focus:ring-[#0F2E6B]" 
+        className="w-5 h-5 rounded border-slate-300 text-[#061E8A] focus:ring-[#061E8A]" 
       />
-      <span className="text-sm font-semibold text-slate-600 group-hover:text-[#0F2E6B] transition-colors">{label}</span>
+      <span className="text-sm font-semibold text-slate-600 group-hover:text-[#061E8A] transition-colors">{label}</span>
     </label>
   );
 }

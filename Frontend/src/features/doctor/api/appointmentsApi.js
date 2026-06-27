@@ -110,28 +110,56 @@ const formatDisplayDate = (value) => {
   });
 };
 
-const mapDoctorAppointment = (appointment) => ({
-  id: appointment?.id,
-  patientId: appointment?.patientId,
-  patientCode: appointment?.patientCode || '',
-  name: appointment?.patientName || '-',
-  patientName: appointment?.patientName || '-',
-  patientNic: appointment?.patientNic || '-',
-  patientMobileNumber: appointment?.patientMobileNumber || '-',
-  patientDateOfBirth: appointment?.patientDateOfBirth || null,
-  patientDateOfBirthLabel: formatDisplayDate(appointment?.patientDateOfBirth),
-  patientAdmittedOn: appointment?.patientAdmittedOn || null,
-  patientAdmittedOnLabel: formatDisplayDate(appointment?.patientAdmittedOn),
-  doctorCode: appointment?.doctorCode || '',
-  doctorName: appointment?.doctorName || '',
-  appointmentDateTime: appointment?.appointmentDateTime || null,
-  status: appointment?.status || 'Scheduled',
-  statusLabel: appointment?.status || 'Scheduled',
-  time: formatAppointmentTime(appointment?.appointmentDateTime),
-  type: appointment?.status || 'Scheduled',
-  notes: appointment?.notes || '',
-  diagnosis: appointment?.diagnosis || ''
-});
+const mapDoctorAppointment = (appointment) => {
+  // Build appointmentDateTime from raw date+time if the combined field is null
+  let dateTime = appointment?.appointmentDateTime || null;
+  if (!dateTime && appointment?.appointmentDate && appointment?.appointmentTime) {
+    const timeStr = (appointment.appointmentTime || '').trim();
+    let time24 = timeStr;
+    // Parse "10:10 AM" or "08.00 PM" format
+    if (/am|pm/i.test(timeStr)) {
+      const cleaned = timeStr.replace('.', ':');
+      const [timePart, amPm = 'AM'] = cleaned.split(/\s+/);
+      const [hStr, mStr = '0'] = timePart.split(':');
+      let h = parseInt(hStr, 10);
+      const m = parseInt(mStr, 10);
+      if (amPm.toUpperCase() === 'PM' && h !== 12) h += 12;
+      if (amPm.toUpperCase() === 'AM' && h === 12) h = 0;
+      time24 = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    } else if (timeStr.includes('.')) {
+      time24 = timeStr.replace('.', ':');
+    }
+    dateTime = `${appointment.appointmentDate}T${time24}:00`;
+  }
+
+  return {
+    id: appointment?.id,
+    patientId: appointment?.patientId,
+    patientCode: appointment?.patientCode || '',
+    name: appointment?.patientName || '-',
+    patientName: appointment?.patientName || '-',
+    patientNic: appointment?.patientNic || '-',
+    patientMobileNumber: appointment?.patientMobileNumber || '-',
+    patientDateOfBirth: appointment?.patientDateOfBirth || null,
+    patientDateOfBirthLabel: formatDisplayDate(appointment?.patientDateOfBirth),
+    patientAdmittedOn: appointment?.patientAdmittedOn || null,
+    patientAdmittedOnLabel: formatDisplayDate(appointment?.patientAdmittedOn),
+    doctorCode: appointment?.doctorCode || '',
+    doctorName: appointment?.doctorName || '',
+    appointmentDateTime: dateTime,
+    appointmentDate: appointment?.appointmentDate || null,
+    appointmentTime: appointment?.appointmentTime || null,
+    status: appointment?.status || 'Scheduled',
+    statusLabel: appointment?.status || 'Scheduled',
+    time: formatAppointmentTime(dateTime),
+    type: appointment?.status || 'Scheduled',
+    notes: appointment?.notes || '',
+    diagnosis: appointment?.diagnosis || '',
+    department: appointment?.department || '',
+    consultationType: appointment?.consultationType || 'Consultation',
+    priority: appointment?.priority || 'Routine'
+  };
+};
 
 const normalizeAppointmentStatus = (value) => String(value || '').trim().toLowerCase();
 
@@ -141,12 +169,22 @@ const isCompletedOrCancelled = (appointment) => {
 };
 
 export const getTodaysAppointments = (appointments, referenceDate = new Date()) => {
+  const refDateStr = [
+    referenceDate.getFullYear(),
+    String(referenceDate.getMonth() + 1).padStart(2, '0'),
+    String(referenceDate.getDate()).padStart(2, '0'),
+  ].join('-');
+
   return (Array.isArray(appointments) ? appointments : []).filter((appointment) => {
+    // Primary: match via appointmentDate string (most reliable)
+    if (appointment?.appointmentDate) {
+      return appointment.appointmentDate === refDateStr;
+    }
+    // Fallback: match via appointmentDateTime Date object
     const dateTime = new Date(appointment?.appointmentDateTime);
     if (Number.isNaN(dateTime.getTime())) {
       return false;
     }
-
     return (
       dateTime.getFullYear() === referenceDate.getFullYear() &&
       dateTime.getMonth() === referenceDate.getMonth() &&

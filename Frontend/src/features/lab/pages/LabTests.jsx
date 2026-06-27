@@ -357,7 +357,7 @@ const LabTests = () => {
         <div className="flex-1 overflow-auto">
           <div className="px-8 py-6">
             <div className="mb-6">
-              <h1 className="text-2xl font-bold text-[#0F2E6B]">Test orders</h1>
+              <h1 className="text-2xl font-bold text-[#061E8A]">Test orders</h1>
               <p className="text-sm text-gray-500 mt-1">View, filter, and manage incoming laboratory test requests.</p>
             </div>
 
@@ -443,9 +443,9 @@ const LabTests = () => {
 
                     <button
                       onClick={handleExport}
-                      className="flex items-center gap-2 border border-gray-200 bg-white hover:bg-gray-50 text-[#0F2E6B] px-5 py-2.5 rounded-xl text-sm font-bold transition-colors h-11"
+                      className="flex items-center gap-2 border border-gray-200 bg-white hover:bg-gray-50 text-[#061E8A] px-5 py-2.5 rounded-xl text-sm font-bold transition-colors h-11"
                     >
-                      <svg className="w-4 h-4 text-[#0F2E6B]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                      <svg className="w-4 h-4 text-[#061E8A]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
                       Export
                     </button>
                   </div>
@@ -621,7 +621,7 @@ const LabTests = () => {
 
                 {/* Test Distribution by Service Card */}
                 <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 flex flex-col h-[500px]">
-                  <h3 className="text-[14px] font-black text-[#0F2E6B] mb-2">Test Distribution by Service</h3>
+                  <h3 className="text-[14px] font-black text-[#061E8A] mb-2">Test Distribution by Service</h3>
                   <p className="text-[10px] font-bold text-gray-400 uppercase mb-4">Top requested tests in queue</p>
 
                   {testDistributionData.length > 0 ? (

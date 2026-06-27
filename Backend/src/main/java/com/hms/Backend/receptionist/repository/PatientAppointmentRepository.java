@@ -9,7 +9,7 @@ import java.util.List;
 @Repository
 public interface PatientAppointmentRepository extends JpaRepository<PatientAppointment, String> {
     
-    @org.springframework.data.jpa.repository.Query(value = "SELECT * FROM appointments WHERE appointment_id LIKE 'API%' ORDER BY CAST(SUBSTRING(appointment_id, 4) AS INTEGER) DESC LIMIT 1", nativeQuery = true)
+    @org.springframework.data.jpa.repository.Query(value = "SELECT * FROM appointments WHERE appointment_id ~ '^API[0-9]+$' ORDER BY CAST(SUBSTRING(appointment_id, 4) AS INTEGER) DESC LIMIT 1", nativeQuery = true)
     java.util.Optional<PatientAppointment> findLastAppointmentByNumericId();
 
     List<PatientAppointment> findByDoctorNameOrderByAppointmentDateAscAppointmentTimeAsc(String doctorName);

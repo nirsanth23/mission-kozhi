@@ -206,7 +206,7 @@ export default function Prescriptions() {
       {/* HEADER SECTION */}
       <div className="flex justify-between items-start mb-8">
         <div>
-          <h1 className="text-3xl font-extrabold text-[#0F2E6B]">Prescription list</h1>
+          <h1 className="text-3xl font-extrabold text-[#061E8A]">Prescription list</h1>
           <p className="text-slate-500 mt-1 font-medium text-sm">
             Overview for {formatOverviewDate()} • <span className="text-slate-400">Shift: {shiftLabel} (Inpatient)</span>
           </p>
@@ -239,7 +239,7 @@ export default function Prescriptions() {
             ) : null
           }
           isBlueBorder
-          textColor="#0F2E6B"
+          textColor="#061E8A"
         />
         <StatCard
           title="DISPENSED"
@@ -269,13 +269,13 @@ export default function Prescriptions() {
 
           <div className="flex items-center gap-2 max-w-md w-full">
             <div className="relative flex-1 group">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-[#0F2E6B] transition-colors" size={16} />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-[#061E8A] transition-colors" size={16} />
               <input
                 type="text"
                 placeholder="Search by patient, RX ID, doctor..."
                 value={searchTerm}
                 onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
-                className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-[#0F2E6B]/10 focus:border-[#0F2E6B] transition-all"
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all"
               />
             </div>
           </div>
@@ -295,14 +295,14 @@ export default function Prescriptions() {
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-lg h-[38px] px-3 text-[13px] font-medium text-slate-700 outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+                  className="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-lg h-[38px] px-3 text-[13px] font-medium text-slate-700 outline-none focus:border-[#061E8A] focus:bg-white transition-all"
                 />
                 <span className="text-slate-300 text-sm font-medium flex-shrink-0">—</span>
                 <input
                   type="date"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-lg h-[38px] px-3 text-[13px] font-medium text-slate-700 outline-none focus:border-[#0F2E6B] focus:bg-white transition-all"
+                  className="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-lg h-[38px] px-3 text-[13px] font-medium text-slate-700 outline-none focus:border-[#061E8A] focus:bg-white transition-all"
                 />
               </div>
             </div>
@@ -316,7 +316,7 @@ export default function Prescriptions() {
                 <select
                   value={selectedPriority}
                   onChange={(e) => { setSelectedPriority(e.target.value); setCurrentPage(1); }}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-lg h-[38px] px-3 pr-9 text-[13px] font-medium text-slate-700 outline-none focus:border-[#0F2E6B] focus:bg-white cursor-pointer transition-all appearance-none"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg h-[38px] px-3 pr-9 text-[13px] font-medium text-slate-700 outline-none focus:border-[#061E8A] focus:bg-white cursor-pointer transition-all appearance-none"
                 >
                   <option value="">All Priorities</option>
                   <option value="CRITICAL">CRITICAL</option>
@@ -338,7 +338,7 @@ export default function Prescriptions() {
                 <select
                   value={selectedDoctor}
                   onChange={(e) => { setSelectedDoctor(e.target.value); setCurrentPage(1); }}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-lg h-[38px] px-3 pr-9 text-[13px] font-medium text-slate-700 outline-none focus:border-[#0F2E6B] focus:bg-white cursor-pointer transition-all appearance-none"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg h-[38px] px-3 pr-9 text-[13px] font-medium text-slate-700 outline-none focus:border-[#061E8A] focus:bg-white cursor-pointer transition-all appearance-none"
                 >
                   <option value="">All Doctors</option>
                   {uniqueDoctors.map((doc) => (
@@ -360,7 +360,7 @@ export default function Prescriptions() {
                 <select
                   value={selectedPayment}
                   onChange={(e) => setSelectedPayment(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-lg h-[38px] px-3 pr-9 text-[13px] font-medium text-slate-700 outline-none focus:border-[#0F2E6B] focus:bg-white cursor-pointer transition-all appearance-none"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg h-[38px] px-3 pr-9 text-[13px] font-medium text-slate-700 outline-none focus:border-[#061E8A] focus:bg-white cursor-pointer transition-all appearance-none"
                 >
                   <option value="">All Types</option>
                   <option value="Insurance">Insurance</option>
@@ -476,7 +476,7 @@ export default function Prescriptions() {
                       </span>
                     </td>
                     <td className="px-8 py-4 text-right">
-                      <Link to={detailRoute} className="text-slate-400 hover:text-[#0F2E6B]">
+                      <Link to={detailRoute} className="text-slate-400 hover:text-[#061E8A]">
                         <ChevronRight size={16} />
                       </Link>
                     </td>
@@ -508,7 +508,7 @@ export default function Prescriptions() {
                     key={page}
                     onClick={() => setCurrentPage(page)}
                     className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${currentPage === page
-                      ? "bg-[#0F2E6B] text-white"
+                      ? "bg-[#061E8A] text-white"
                       : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
                       }`}
                   >
@@ -570,7 +570,7 @@ function FilterTab({ label, count, active, onClick }) {
       type="button"
       onClick={onClick}
       className={`px-4 py-2 text-xs font-bold rounded-lg flex items-center justify-center gap-2 transition-all border border-transparent ${active
-        ? "bg-white text-[#0F2E6B] shadow-sm border-slate-200/40"
+        ? "bg-white text-[#061E8A] shadow-sm border-slate-200/40"
         : "text-slate-500 hover:text-slate-800 bg-transparent"
         }`}
     >
@@ -592,7 +592,7 @@ function StatCard({ title, value, trend, isAlert, isBlueBorder, textColor }) {
         }`}
     >
       <p className="text-[10px] font-extrabold text-slate-400 mb-2 text-left">{title}</p>
-      <p className="text-3xl font-extrabold text-left" style={{ color: textColor || (isAlert ? '#EF4444' : '#0F2E6B') }}>
+      <p className="text-3xl font-extrabold text-left" style={{ color: textColor || (isAlert ? '#EF4444' : '#061E8A') }}>
         {value}
       </p>
       <p className="text-[11px] mt-2 font-bold text-left" style={{ color: textColor || (isAlert ? '#EF4444' : '#64748B') }}>

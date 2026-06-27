@@ -86,7 +86,6 @@ export default function EditMedicine() {
         stock: medicine.activeStock ?? medicine.stock ?? "",
         expiryDate: medicine.expiryDate || firstBatch?.expiryDate || "",
         manufacturingDate: medicine.manufacturingDate || firstBatch?.manufacturingDate || "",
-        vendorBatchId: medicine.vendorBatchId || firstBatch?.vendorBatchId || "",
         supplier: medicine.manufacturer || "",
         specialInstructions: medicine.howToUse || "",
         storage: medicine.storage || {
@@ -134,7 +133,6 @@ export default function EditMedicine() {
           quantity: Number(form.stock ?? 0),
           manufacturingDate: form.manufacturingDate,
           expiryDate: form.expiryDate,
-          vendorBatchId: form.vendorBatchId || firstBatch.vendorBatchId,
         });
       }
 
@@ -145,7 +143,7 @@ export default function EditMedicine() {
     }
   };
 
-  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all font-semibold text-slate-800";
+  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-800";
   const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
 
   if (isLoading && !medicine) {
@@ -156,7 +154,7 @@ export default function EditMedicine() {
     return (
       <div className="bg-[#F2F4F7] min-h-screen flex items-center justify-center p-6">
         <div className="bg-white p-10 rounded-2xl shadow-sm text-center max-w-sm border border-slate-100">
-          <h2 className="text-xl font-extrabold text-[#0F2E6B]">{error || "Medicine Record Not Found"}</h2>
+          <h2 className="text-xl font-extrabold text-[#061E8A]">{error || "Medicine Record Not Found"}</h2>
           <button onClick={() => navigate(-1)} className="mt-4 text-xs font-bold text-blue-600 underline">Return Back</button>
         </div>
       </div>
@@ -168,7 +166,7 @@ export default function EditMedicine() {
       {/* HEADER SECTION */}
       <div className="max-w-7xl mx-auto flex justify-between items-start mb-6">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#0F2E6B] tracking-tight">Edit Medicine Record</h1>
+          <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight">Edit Medicine Record</h1>
           <p className="text-slate-500 text-xs font-medium">Update clinical data and inventory parameters for {medicine.name}.</p>
         </div>
         <div className="flex gap-3">
@@ -184,7 +182,7 @@ export default function EditMedicine() {
             type="button"
             onClick={handleSave}
             disabled={isSaving}
-            className="px-6 py-2 bg-[#0F2E6B] text-white rounded-lg text-xs font-bold shadow-lg shadow-blue-900/20 hover:bg-[#1a3a7a] transition-all disabled:opacity-50"
+            className="px-6 py-2 bg-[#061E8A] text-white rounded-lg text-xs font-bold shadow-lg shadow-blue-900/20 hover:bg-[#04155f] transition-all disabled:opacity-50"
           >
             {isSaving ? "Saving..." : "Update Record"}
           </button>
@@ -207,7 +205,7 @@ export default function EditMedicine() {
           <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
             <div className="flex items-center gap-3 mb-6">
               <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><Pill size={18} /></div>
-              <h2 className="text-base font-extrabold text-[#0F2E6B]">Medicine Specifications</h2>
+              <h2 className="text-base font-extrabold text-[#061E8A]">Medicine Specifications</h2>
             </div>
 
             <div className="space-y-6">
@@ -251,7 +249,7 @@ export default function EditMedicine() {
           <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
             <div className="flex items-center gap-3 mb-6">
               <div className="p-2 bg-orange-50 text-orange-600 rounded-lg"><DollarSign size={18} /></div>
-              <h2 className="text-base font-extrabold text-[#0F2E6B]">Inventory & Pricing</h2>
+              <h2 className="text-base font-extrabold text-[#061E8A]">Inventory & Pricing</h2>
             </div>
 
             <div className="grid grid-cols-3 gap-6">
@@ -307,7 +305,7 @@ export default function EditMedicine() {
           <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
             <div className="flex items-center gap-3 mb-6">
               <div className="p-2 bg-pink-50 text-pink-600 rounded-lg"><Activity size={18} /></div>
-              <h2 className="text-base font-extrabold text-[#0F2E6B]">Storage Requirements</h2>
+              <h2 className="text-base font-extrabold text-[#061E8A]">Storage Requirements</h2>
             </div>
 
             <div className="grid grid-cols-2 gap-6 mb-6">
@@ -345,7 +343,7 @@ export default function EditMedicine() {
           <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 space-y-4">
             <div className="flex items-center gap-2 mb-2 pb-2 border-b border-slate-50">
               <Truck size={16} className="text-slate-500" />
-              <h3 className="text-xs font-black text-[#0F2E6B] uppercase tracking-wider">Supplier Information</h3>
+              <h3 className="text-xs font-black text-[#061E8A] uppercase tracking-wider">Supplier Information</h3>
             </div>
 
             <div>
@@ -367,15 +365,7 @@ export default function EditMedicine() {
               </div>
             </div>
 
-            <div>
-              <label className={labelCls}>Vendor Batch ID</label>
-              <input
-                className={`${inputCls} bg-slate-100 text-slate-500 font-bold`}
-                value={form.vendorBatchId || ""}
-                readOnly
-                disabled
-              />
-            </div>
+
 
             <div>
               <label className={labelCls}>Contract Price (LKR)</label>
@@ -406,9 +396,9 @@ function Checkbox({ label, checked, onChange }) {
         type="checkbox"
         checked={checked}
         onChange={onChange}
-        className="w-4.5 h-4.5 rounded border-slate-300 text-[#0F2E6B] focus:ring-[#0F2E6B]"
+        className="w-4.5 h-4.5 rounded border-slate-300 text-[#061E8A] focus:ring-[#061E8A]"
       />
-      <span className="text-xs font-bold text-slate-600 group-hover:text-[#0F2E6B] transition-colors">{label}</span>
+      <span className="text-xs font-bold text-slate-600 group-hover:text-[#061E8A] transition-colors">{label}</span>
     </label>
   );
 }

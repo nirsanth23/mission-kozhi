@@ -2,10 +2,11 @@ import React, { useState, useEffect } from "react";
 import { Bell, Search, MessageSquare } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { getLabProfile, getLabRequests, getInventoryAlerts, getMyNotifications, markNotificationRead } from "../services/labService";
-import logo from "../../../assets/healing_nest_logo.png";
+import { useHospitalLogo } from "../../../hooks/useHospitalLogo";
 
 const Navbar = () => {
   const navigate = useNavigate();
+  const { logo: hospitalLogo, name: hospitalName } = useHospitalLogo();
   const [profile, setProfile] = useState({
     name: "Loading...",
     profilePic: null
@@ -134,24 +135,27 @@ const Navbar = () => {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/lab/dashboard')}>
           <img 
-            src={logo} 
-            alt="HealingNestCare Logo" 
+            src={hospitalLogo} 
+            alt={`${hospitalName} Logo`} 
             className="object-contain" 
             style={{ width: "110px", height: "62px" }} 
           />
+          <div className="hidden lg:flex items-center border-l border-gray-150 pl-3 h-8">
+            <span className="text-[15px] font-bold text-[#0F2E6B] truncate max-w-[180px]" title={hospitalName}>{hospitalName}</span>
+          </div>
         </div>
 
         {/* Search Bar */}
         <div className="flex-1 max-w-xl mx-12">
           <div className="relative group">
             <Search
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#0F2E6B] transition-colors"
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#061E8A] transition-colors"
               size={18}
             />
             <input
               type="text"
               placeholder="Search patients, appointments, doctors..."
-              className="w-full bg-[#F3F7FA] border-none rounded-full py-2.5 pl-12 pr-4 text-sm focus:ring-2 focus:ring-[#0F2E6B]/10 transition-all outline-none text-gray-700"
+              className="w-full bg-[#F3F7FA] border-none rounded-full py-2.5 pl-12 pr-4 text-sm focus:ring-2 focus:ring-[#061E8A]/10 transition-all outline-none text-gray-700"
             />
           </div>
         </div>
@@ -165,7 +169,7 @@ const Navbar = () => {
                 onClick={() => setShowNotifications(!showNotifications)}
                 className="relative p-2.5 hover:bg-gray-100 rounded-full transition-colors group"
               >
-                <Bell size={20} className={showNotifications ? "text-[#0F2E6B]" : "group-hover:text-[#0F2E6B]"} />
+                <Bell size={20} className={showNotifications ? "text-[#061E8A]" : "group-hover:text-[#061E8A]"} />
                 {notifications.length > 0 && (
                   <span className="absolute top-1.5 right-1.5 bg-red-500 text-white text-[9px] font-black rounded-full w-4 h-4 flex items-center justify-center border-2 border-white animate-pulse">
                     {notifications.length}
@@ -180,7 +184,7 @@ const Navbar = () => {
                   
                   <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200">
                     <div className="p-4 border-b border-gray-50 flex items-center justify-between bg-white">
-                      <span className="text-xs font-black text-[#0F2E6B] uppercase tracking-wider">Notifications</span>
+                      <span className="text-xs font-black text-[#061E8A] uppercase tracking-wider">Notifications</span>
                       {notifications.length > 0 && (
                         <span className="text-[9px] font-black text-blue-500 bg-blue-50 px-2 py-0.5 rounded uppercase">
                           {notifications.length} Active
@@ -226,7 +230,7 @@ const Navbar = () => {
 
             {/* Message Square (Placeholder for now) */}
             <button className="relative p-2.5 hover:bg-gray-100 rounded-full transition-colors group">
-              <MessageSquare size={20} className="group-hover:text-[#0F2E6B]" />
+              <MessageSquare size={20} className="group-hover:text-[#061E8A]" />
               <span className="absolute top-1.5 right-1.5 bg-red-500 text-white text-[9px] font-black rounded-full w-4 h-4 flex items-center justify-center border-2 border-white">
                 3
               </span>
@@ -235,7 +239,7 @@ const Navbar = () => {
 
           {/* Profile Section */}
           <div className="flex items-center cursor-pointer group" onClick={() => navigate('/lab/settings')}>
-            <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-[#0F2E6B]/10 group-hover:border-[#0F2E6B]/30 transition-all shadow-sm">
+            <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-[#061E8A]/10 group-hover:border-[#061E8A]/30 transition-all shadow-sm">
               <img
                 src={profile.profilePic || "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop"}
                 alt="Profile"

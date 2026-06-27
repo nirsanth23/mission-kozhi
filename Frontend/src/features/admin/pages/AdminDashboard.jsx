@@ -251,11 +251,11 @@ export default function AdminDashboard() {
     }, []);
 
     const cards = [
-        { title: String(staffCounts.doctors), subtitle: "Doctors", icon: Stethoscope, to: "/admin/management/doctors", iconBg: "bg-[#E8F6FD]", iconColor: "text-primary" },
-        { title: String(staffCounts.nurses), subtitle: "Nurses", icon: Users, to: "/admin/management/nurses", iconBg: "bg-[#E8F6FD]", iconColor: "text-primary" },
-        { title: String(staffCounts.receptionists), subtitle: "Receptionists", icon: UserRound, to: "/admin/management/receptionists", iconBg: "bg-[#E8F6FD]", iconColor: "text-primary" },
-        { title: String(staffCounts.labTechnicians), subtitle: "Lab Technicians", icon: FlaskConical, to: "/admin/management/lab-technicians", iconBg: "bg-[#E8F6FD]", iconColor: "text-primary" },
-        { title: String(staffCounts.pharmacists), subtitle: "Pharmacists", icon: Pill, to: "/admin/management/pharmacists", iconBg: "bg-[#E8F6FD]", iconColor: "text-primary" },
+        { title: String(staffCounts.doctors), subtitle: "Doctors", icon: Stethoscope, to: "/admin/management/users?role=Doctor", iconBg: "bg-[#E8F6FD]", iconColor: "text-primary" },
+        { title: String(staffCounts.nurses), subtitle: "Nurses", icon: Users, to: "/admin/management/users?role=Nurse", iconBg: "bg-[#E8F6FD]", iconColor: "text-primary" },
+        { title: String(staffCounts.receptionists), subtitle: "Receptionists", icon: UserRound, to: "/admin/management/users?role=Receptionist", iconBg: "bg-[#E8F6FD]", iconColor: "text-primary" },
+        { title: String(staffCounts.labTechnicians), subtitle: "Lab Technicians", icon: FlaskConical, to: "/admin/management/users?role=Lab%20Technician", iconBg: "bg-[#E8F6FD]", iconColor: "text-primary" },
+        { title: String(staffCounts.pharmacists), subtitle: "Pharmacists", icon: Pill, to: "/admin/management/users?role=Pharmacist", iconBg: "bg-[#E8F6FD]", iconColor: "text-primary" },
     ];
 
     const formatMetricCount = (value, { pad = false } = {}) => {

@@ -4,10 +4,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -17,8 +20,12 @@ import org.springframework.web.bind.annotation.RestController;
 import com.hms.Backend.doctor.service.ObservationService;
 import com.hms.Backend.receptionist.model.PatientRegistration;
 import com.hms.Backend.receptionist.model.Inpatient;
+import com.hms.Backend.receptionist.model.PatientAppointment;
 import com.hms.Backend.receptionist.repository.InpatientRepository;
 import com.hms.Backend.receptionist.repository.PatientRegistrationRepository;
+import com.hms.Backend.receptionist.repository.PatientAppointmentRepository;
+import com.hms.Backend.admin.repository.DoctorRepository;
+import com.hms.Backend.admin.model.Doctor;
 
 @RestController
 @RequestMapping("/api/doctor/patients")
@@ -36,11 +43,52 @@ public class DoctorPatientsController {
     @Autowired
     private ObservationService observationService;
 
+    @Autowired
+    private PatientAppointmentRepository patientAppointmentRepository;
+
+    @Autowired
+    private DoctorRepository doctorRepository;
+
     @GetMapping
     public ResponseEntity<List<Map<String, Object>>> getAllPatients(
             @RequestParam(name = "filter", required = false) String filter) {
         
-        List<PatientRegistration> patients = patientRegistrationRepository.findAll();
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String currentDoctorCode = "HMS-DOC-002"; // default/fallback
+        if (authentication != null && authentication.isAuthenticated()
+                && authentication.getName() != null
+                && !"anonymousUser".equalsIgnoreCase(authentication.getName())) {
+            currentDoctorCode = authentication.getName().trim();
+        }
+
+        String doctorName = "";
+        Optional<Doctor> docOpt = doctorRepository.findByDoctorId(currentDoctorCode);
+        if (docOpt.isPresent()) {
+            doctorName = docOpt.get().getName();
+        }
+
+        List<PatientAppointment> appointments = java.util.Collections.emptyList();
+        if (doctorName != null && !doctorName.isEmpty()) {
+            appointments = patientAppointmentRepository
+                    .findByDoctorNameOrderByAppointmentDateAscAppointmentTimeAsc(doctorName);
+        }
+
+        List<String> patientIds = appointments.stream()
+                .map(PatientAppointment::getPatientId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+
+        List<PatientRegistration> patients = java.util.Collections.emptyList();
+        if (!patientIds.isEmpty()) {
+            patients = patientRegistrationRepository.findByPatientIdIn(patientIds).stream()
+                    .sorted((p1, p2) -> {
+                        String id1 = p1.getPatientId() != null ? p1.getPatientId() : "";
+                        String id2 = p2.getPatientId() != null ? p2.getPatientId() : "";
+                        return id2.compareTo(id1);
+                    })
+                    .collect(Collectors.toList());
+        }
         
         List<Map<String, Object>> response = patients.stream()
                 .map(this::convertToMap)

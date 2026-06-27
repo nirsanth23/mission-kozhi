@@ -52,7 +52,8 @@ public class UserRegistrationController {
 
   // Update user profile fields
   @PutMapping("/{id}")
-  public ResponseEntity<?> updateUserProfile(@PathVariable Long id, @RequestBody com.hms.Backend.admin.dto.UserProfileUpdateRequest request) {
+  public ResponseEntity<?> updateUserProfile(@PathVariable Long id,
+      @RequestBody com.hms.Backend.admin.dto.UserProfileUpdateRequest request) {
     try {
       Map<String, Object> result = registrationService.updateUserProfile(id, request);
       return ResponseEntity.ok(result);
@@ -67,4 +68,3 @@ public class UserRegistrationController {
     }
   }
 }
-
