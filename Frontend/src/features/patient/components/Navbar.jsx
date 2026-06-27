@@ -1,10 +1,11 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { Bell, Search, MessageSquare, User } from "lucide-react";
-import logoImage from "../../../assets/healing_nest_logo.png";
+import { useHospitalLogo } from "../../../hooks/useHospitalLogo";
 
 export default function PatientNavbar({ patientName = "Anjali Perera", profilePic, searchQuery = "", onSearch }) {
   const navigate = useNavigate();
+  const { logo: hospitalLogo, name: hospitalName } = useHospitalLogo();
 
   return (
     <nav className="bg-white border-b border-gray-100 px-8 py-1 no-print shadow-sm sticky top-0 z-50 font-['Poppins',sans-serif]">
@@ -12,11 +13,14 @@ export default function PatientNavbar({ patientName = "Anjali Perera", profilePi
         {/* Brand logo left */}
         <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/patient/dashboard')}>
           <img 
-            src={logoImage} 
-            alt="HealingNestCare Logo" 
+            src={hospitalLogo} 
+            alt={`${hospitalName} Logo`} 
             className="object-contain" 
             style={{ width: "110px", height: "62px" }} 
           />
+          <div className="hidden lg:flex items-center border-l border-gray-150 pl-3 h-8">
+            <span className="text-[15px] font-bold text-[#0F2E6B] truncate max-w-[180px]" title={hospitalName}>{hospitalName}</span>
+          </div>
         </div>
 
         {/* Search Bar */}

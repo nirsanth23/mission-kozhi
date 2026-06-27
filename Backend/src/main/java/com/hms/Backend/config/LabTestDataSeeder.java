@@ -3,6 +3,7 @@ package com.hms.Backend.config;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.hms.Backend.doctor.model.DoctorLabTest;
 import com.hms.Backend.doctor.repository.DoctorLabTestRepository;
@@ -18,9 +19,29 @@ import lombok.RequiredArgsConstructor;
 public class LabTestDataSeeder implements CommandLineRunner {
 
     private final DoctorLabTestRepository testRepository;
+    private final JdbcTemplate jdbcTemplate;
 
     @Override
     public void run(String... args) {
+        try {
+            jdbcTemplate.execute("ALTER TABLE doctor_lab_tests DROP CONSTRAINT IF EXISTS doctor_lab_tests_result_type_check");
+        } catch (Exception e) {
+            System.err.println("Could not drop doctor_lab_tests_result_type_check constraint: " + e.getMessage());
+        }
+
+        try {
+            Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.columns WHERE LOWER(table_name)='appointments' AND LOWER(column_name)='appointment_id'",
+                Integer.class
+            );
+            if (count == null || count == 0) {
+                System.out.println("⚠️ Column 'appointment_id' is missing in 'appointments' table. Dropping table to trigger clean schema creation.");
+                jdbcTemplate.execute("DROP TABLE IF EXISTS appointments CASCADE");
+            }
+        } catch (Exception e) {
+            System.err.println("Could not check/drop appointments table: " + e.getMessage());
+        }
+
         // We will now always run seed to ensure ResultTypes are updated
 
         // Hematology Lab

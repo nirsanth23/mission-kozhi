@@ -24,6 +24,8 @@ import com.hms.Backend.receptionist.model.PatientAppointment;
 import com.hms.Backend.receptionist.repository.InpatientRepository;
 import com.hms.Backend.receptionist.repository.PatientRegistrationRepository;
 import com.hms.Backend.receptionist.repository.PatientAppointmentRepository;
+import com.hms.Backend.admin.repository.DoctorRepository;
+import com.hms.Backend.admin.model.Doctor;
 
 @RestController
 @RequestMapping("/api/doctor/patients")
@@ -44,6 +46,9 @@ public class DoctorPatientsController {
     @Autowired
     private PatientAppointmentRepository patientAppointmentRepository;
 
+    @Autowired
+    private DoctorRepository doctorRepository;
+
     @GetMapping
     public ResponseEntity<List<Map<String, Object>>> getAllPatients(
             @RequestParam(name = "filter", required = false) String filter) {
@@ -56,19 +61,34 @@ public class DoctorPatientsController {
             currentDoctorCode = authentication.getName().trim();
         }
 
-        List<PatientAppointment> appointments = patientAppointmentRepository
-                .findByDoctorDoctorIdOrderByAppointmentDateAscAppointmentTimeAsc(currentDoctorCode);
+        String doctorName = "";
+        Optional<Doctor> docOpt = doctorRepository.findByDoctorId(currentDoctorCode);
+        if (docOpt.isPresent()) {
+            doctorName = docOpt.get().getName();
+        }
 
-        List<PatientRegistration> patients = appointments.stream()
-                .map(PatientAppointment::getPatient)
+        List<PatientAppointment> appointments = java.util.Collections.emptyList();
+        if (doctorName != null && !doctorName.isEmpty()) {
+            appointments = patientAppointmentRepository
+                    .findByDoctorNameOrderByAppointmentDateAscAppointmentTimeAsc(doctorName);
+        }
+
+        List<String> patientIds = appointments.stream()
+                .map(PatientAppointment::getPatientId)
                 .filter(Objects::nonNull)
                 .distinct()
-                .sorted((p1, p2) -> {
-                    String id1 = p1.getPatientId() != null ? p1.getPatientId() : "";
-                    String id2 = p2.getPatientId() != null ? p2.getPatientId() : "";
-                    return id2.compareTo(id1);
-                })
                 .collect(Collectors.toList());
+
+        List<PatientRegistration> patients = java.util.Collections.emptyList();
+        if (!patientIds.isEmpty()) {
+            patients = patientRegistrationRepository.findByPatientIdIn(patientIds).stream()
+                    .sorted((p1, p2) -> {
+                        String id1 = p1.getPatientId() != null ? p1.getPatientId() : "";
+                        String id2 = p2.getPatientId() != null ? p2.getPatientId() : "";
+                        return id2.compareTo(id1);
+                    })
+                    .collect(Collectors.toList());
+        }
         
         List<Map<String, Object>> response = patients.stream()
                 .map(this::convertToMap)

@@ -36,8 +36,17 @@ public class HospitalProfile {
     @Column(nullable = false, length = 1000)
     private String description;
 
-    @Column(length = 2000)
+    @Column(columnDefinition = "TEXT")
     private String logoUrl;
+
+    @Column(length = 50)
+    private String phone;
+
+    @Column(length = 150)
+    private String email;
+
+    @Column(length = 150)
+    private String website;
 
     @Column(nullable = false)
     private LocalDateTime updatedAt;

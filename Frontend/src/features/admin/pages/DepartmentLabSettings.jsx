@@ -1,394 +1,551 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { CheckCircle2, ChevronRight, PencilLine, Plus, X } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { 
+  ChevronRight, 
+  Plus, 
+  X, 
+  Filter, 
+  Download, 
+  Eye, 
+  Pencil, 
+  Building2, 
+  Users, 
+  UserCheck, 
+  BedDouble,
+  Calendar,
+  AlertCircle
+} from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import Swal from 'sweetalert2';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
 const emptyDepartment = {
   id: null,
   name: '',
-  type: '',
+  type: 'Clinical',
   description: '',
-  active: true,
+  status: 'active',
+  hodName: '',
+  totalDoctors: '',
+  totalNurses: '',
+};
+
+const HOD_AVATAR_COLORS = [
+  'bg-indigo-100 text-indigo-700',
+  'bg-purple-100 text-purple-700',
+  'bg-emerald-100 text-emerald-700',
+  'bg-sky-100 text-sky-700',
+  'bg-amber-100 text-amber-700',
+  'bg-rose-100 text-rose-700',
+];
+
+const BORDER_ACCENT_COLORS = [
+  'border-l-indigo-500',
+  'border-l-purple-500',
+  'border-l-emerald-500',
+  'border-l-sky-500',
+  'border-l-amber-500',
+  'border-l-rose-500',
+];
+
+const getHeaders = () => {
+  try {
+    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+    return session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+  } catch (e) {
+    return {};
+  }
 };
 
 function DepartmentLabSettings() {
+  const navigate = useNavigate();
   const [departments, setDepartments] = useState([]);
+  const [stats, setStats] = useState({
+    totalDepartments: 0,
+    activeStaff: 0,
+    hodsAppointed: '0/0',
+    avgBedUtilization: 0
+  });
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [showDeleteSuccess, setShowDeleteSuccess] = useState(false);
-  const [newDepartment, setNewDepartment] = useState(emptyDepartment);
-  const isEditing = newDepartment.id !== null;
+  const [statusFilter, setStatusFilter] = useState('All');
+  
+  // Local state for pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8; // changed from 6 to 8
 
-  const fetchDepartments = async () => {
+  const fetchData = async () => {
     setLoading(true);
     setError('');
-
     try {
-      const response = await axios.get(`${API_BASE_URL}/api/admin/settings/departments`);
-      setDepartments(Array.isArray(response.data) ? response.data : []);
-    } catch {
+      const [deptRes, statsRes] = await Promise.all([
+        axios.get(`${API_BASE_URL}/api/admin/settings/departments`, { headers: getHeaders() }),
+        axios.get(`${API_BASE_URL}/api/admin/settings/departments/dashboard`, { headers: getHeaders() }).catch(() => ({ data: null }))
+      ]);
+      
+      if (deptRes.data && Array.isArray(deptRes.data)) {
+        setDepartments(deptRes.data);
+      }
+      if (statsRes.data) {
+        setStats(statsRes.data);
+      }
+    } catch (err) {
+      console.error('Error fetching department data:', err);
       setError('Could not load departments. Please check backend connection.');
-      setDepartments([]);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchDepartments();
+    fetchData();
   }, []);
 
-  const openCreateModal = () => {
-    setMessage('');
-    setError('');
-    setNewDepartment(emptyDepartment);
-    setShowAddModal(true);
-  };
+  // Modal logic removed, handled by AddDepartment.jsx
 
-  const openEditModal = (department) => {
-    setMessage('');
-    setError('');
-    setNewDepartment({
-      id: department.id,
-      name: department.name || '',
-      type: department.type || '',
-      description: department.description || '',
-      active: department.status === 'active',
-    });
-    setShowAddModal(true);
-  };
-
-  const closeModal = () => {
-    if (saving) {
-      return;
-    }
-    setShowAddModal(false);
-    setNewDepartment(emptyDepartment);
-  };
-
-  const saveDepartment = async () => {
-    if (!newDepartment.name.trim() || !newDepartment.type.trim() || !newDepartment.description.trim()) {
-      setError('Please fill all department fields before saving.');
-      return;
-    }
-
-    setSaving(true);
-    setError('');
-    setMessage('');
-
-    const payload = {
-      name: newDepartment.name.trim(),
-      type: newDepartment.type.trim(),
-      description: newDepartment.description.trim(),
-      status: newDepartment.active ? 'active' : 'inactive',
-    };
-
-    try {
-      if (isEditing) {
-        await axios.put(`${API_BASE_URL}/api/admin/settings/departments/${newDepartment.id}`, payload);
-        setMessage('Department updated successfully.');
-      } else {
-        await axios.post(`${API_BASE_URL}/api/admin/settings/departments`, payload);
-        setMessage('Department added successfully.');
+  const deleteDepartment = async (id) => {
+    Swal.fire({
+      title: 'Are you sure?',
+      text: "You won't be able to revert this! All associated staff and data could be impacted.",
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#D84B4B',
+      cancelButtonColor: '#cbd5e1',
+      confirmButtonText: 'Yes, delete it!'
+    }).then(async (result) => {
+      if (result.isConfirmed) {
+        try {
+          await axios.delete(`${API_BASE_URL}/api/admin/settings/departments/${id}`, { headers: getHeaders() });
+          Swal.fire({
+            icon: 'success',
+            title: 'Deleted!',
+            text: 'Department has been deleted.',
+            timer: 2000,
+            showConfirmButton: false
+          });
+          await fetchData();
+        } catch {
+          Swal.fire({
+            icon: 'error',
+            title: 'Delete Failed',
+            text: 'Could not delete department.',
+            confirmButtonColor: '#D84B4B'
+          });
+        }
       }
-
-      setShowAddModal(false);
-      setNewDepartment(emptyDepartment);
-      await fetchDepartments();
-    } catch {
-      setError('Could not save department. Please try again.');
-    } finally {
-      setSaving(false);
-    }
+    });
   };
 
-  const enableDepartment = async (id) => {
-    setError('');
-    setMessage('');
-    try {
-      await axios.patch(`${API_BASE_URL}/api/admin/settings/departments/${id}/status`, { status: 'active' });
-      setMessage('Department enabled successfully.');
-      await fetchDepartments();
-    } catch {
-      setError('Could not enable department. Please try again.');
-    }
+  // Helper to extract initials for HOD
+  const getInitials = (name) => {
+    if (!name) return '??';
+    return name
+      .replace(/^Dr\.\s+/i, '')
+      .split(' ')
+      .map(part => part[0])
+      .join('')
+      .substring(0, 2)
+      .toUpperCase();
   };
 
-  const deleteDepartment = async () => {
-    if (!isEditing || !newDepartment.id || saving) {
-      return;
-    }
 
-    setShowDeleteConfirm(true);
-  };
 
-  const confirmDeleteDepartment = async () => {
-    if (!isEditing || !newDepartment.id) {
-      return;
-    }
+  // Filters
+  const filteredDepartments = departments.filter(d => {
+    if (statusFilter === 'All') return true;
+    if (!d.status) return false;
+    return d.status.toLowerCase() === statusFilter.toLowerCase();
+  });
 
-    setSaving(true);
-    setError('');
-    setMessage('');
+  // Pagination Logic
+  const totalPages = Math.ceil(filteredDepartments.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const paginatedDepts = filteredDepartments.slice(startIndex, startIndex + itemsPerPage);
 
-    try {
-      await axios.delete(`${API_BASE_URL}/api/admin/settings/departments/${newDepartment.id}`);
-      setShowDeleteConfirm(false);
-      setShowAddModal(false);
-      setNewDepartment(emptyDepartment);
-      setMessage('Department deleted successfully.');
-      setShowDeleteSuccess(true);
-      await fetchDepartments();
-    } catch {
-      setError('Could not delete department. Please try again.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const cancelDeleteDepartment = () => {
-    if (saving) {
-      return;
-    }
-    setShowDeleteConfirm(false);
-  };
+  // Fallback for Insights Row (Beds feature moved to backend/stats)
+  const generalUtilization = 72;
+  const icuUtilization = 85;
+  const otUtilization = 68;
+  const avgLoad = stats.avgBedUtilization || 0;
 
   return (
-    <section className="flex h-full w-full flex-col gap-4 overflow-hidden">
-      <header className="flex items-center justify-between">
-        <div className="flex items-center gap-2.5 text-[17px] font-semibold text-[#9097a1]">
-          <Link to="/admin/settings" className="transition hover:text-[#57b6e6]">Settings</Link>
-          <ChevronRight size={16} />
-          <h1 className="font-bold text-[#111318]">Manage Departments</h1>
+    <section className="flex w-full flex-col gap-6 font-['Poppins',sans-serif] px-1 py-1 overflow-y-auto">
+      
+      {/* Header Breadcrumb & Title Row */}
+      <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 text-[14px] font-medium text-slate-400">
+            <Link to="/admin" className="hover:text-[#0F2E6B] transition">Main Menu</Link>
+            <ChevronRight size={14} />
+            <span className="text-slate-600">Departments</span>
+          </div>
+          <h1 className="text-3xl font-extrabold text-[#0F2E6B] tracking-tight mt-1">Departments</h1>
+          <p className="text-[14px] text-slate-500 font-medium mt-0.5">
+            Manage hospital departments, staff allocation, and unit information.
+          </p>
         </div>
 
         <button
           type="button"
-          onClick={openCreateModal}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#57b6e6] px-5 py-2.5 text-[14px] font-semibold text-white"
+          onClick={() => navigate('/admin/settings/department-lab/add')}
+          className="inline-flex items-center gap-2 rounded-xl bg-[#0F2E6B] px-5 py-3 text-[14px] font-bold text-white shadow-sm hover:bg-[#081D47] transition active:scale-95 self-start md:self-auto cursor-pointer"
         >
           <Plus size={16} />
-          Add Department
+          Add New Department
         </button>
       </header>
 
-      <section className="min-h-0 flex-1 rounded-[18px] border border-[#dce3ea] bg-white p-3 shadow-[0_8px_24px_rgba(24,39,75,0.08)]">
-        <div className="h-full overflow-hidden rounded-[14px] border border-[#e2e8ef] bg-white">
-          <table className="w-full table-fixed text-left text-[16px]">
+      {/* Metrics Cards row */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        
+        {/* Total Departments */}
+        <div className="bg-white rounded-2xl border border-[#e2e8f0] p-6 flex items-center gap-4 shadow-sm hover:shadow-md transition">
+          <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600">
+            <Building2 size={24} />
+          </div>
+          <div>
+            <p className="text-[13px] font-semibold text-slate-400 uppercase tracking-wider">Total Departments</p>
+            <h3 className="text-3xl font-extrabold text-[#0F2E6B] leading-none mt-1">{stats.totalDepartments}</h3>
+          </div>
+        </div>
+
+        {/* Active Staff */}
+        <div className="bg-white rounded-2xl border border-[#e2e8f0] p-6 flex items-center gap-4 shadow-sm hover:shadow-md transition">
+          <div className="w-12 h-12 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600">
+            <Users size={24} />
+          </div>
+          <div>
+            <p className="text-[13px] font-semibold text-slate-400 uppercase tracking-wider">Active Staff</p>
+            <h3 className="text-3xl font-extrabold text-emerald-600 leading-none mt-1">{stats.activeStaff}</h3>
+          </div>
+        </div>
+
+        {/* HODs Appointed */}
+        <div className="bg-white rounded-2xl border border-[#e2e8f0] p-6 flex items-center gap-4 shadow-sm hover:shadow-md transition">
+          <div className="w-12 h-12 rounded-xl bg-indigo-50 flex items-center justify-center text-indigo-600">
+            <UserCheck size={24} />
+          </div>
+          <div>
+            <p className="text-[13px] font-semibold text-slate-400 uppercase tracking-wider">HODs Appointed</p>
+            <h3 className="text-3xl font-extrabold text-slate-700 leading-none mt-1">{stats.hodsAppointed}</h3>
+          </div>
+        </div>
+
+        {/* Bed Utilization */}
+        <div className="bg-white rounded-2xl border border-[#e2e8f0] p-6 flex items-center gap-4 shadow-sm hover:shadow-md transition">
+          <div className="w-12 h-12 rounded-xl bg-rose-50 flex items-center justify-center text-rose-500">
+            <BedDouble size={24} />
+          </div>
+          <div>
+            <p className="text-[13px] font-semibold text-slate-400 uppercase tracking-wider">Avg Bed Utilization</p>
+            <div className="flex items-end gap-2 mt-1">
+              <h3 className="text-3xl font-extrabold text-rose-500 leading-none">{stats.avgBedUtilization}%</h3>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      {/* Main Grid Wrapper for Table and Filters */}
+      <div className="bg-white rounded-2xl border border-[#e2e8f0] p-5 shadow-sm space-y-4">
+        
+        {/* Filter controls row */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="text-[14px] font-semibold text-slate-500">Status:</span>
+            <select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-[13.5px] font-bold text-slate-700 focus:outline-none focus:ring-1 focus:ring-[#0F2E6B] cursor-pointer"
+            >
+              <option value="All">All Status</option>
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button 
+              type="button" 
+              className="p-2 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-50 transition cursor-pointer"
+              title="Filters"
+            >
+              <Filter size={16} />
+            </button>
+            <button 
+              type="button" 
+              className="p-2 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-50 transition cursor-pointer"
+              title="Download Data"
+            >
+              <Download size={16} />
+            </button>
+          </div>
+        </div>
+
+        {/* Table representation */}
+        <div className="overflow-x-auto rounded-xl border border-slate-150">
+          <table className="w-full text-left text-[14px]">
             <thead>
-              <tr className="bg-[#f5f6f8] text-[#242938]">
-                <th className="w-[22%] px-5 py-3 font-semibold">Department Name</th>
-                <th className="w-[16%] px-5 py-3 font-semibold">Type</th>
-                <th className="w-[33%] px-5 py-3 font-semibold">Description</th>
-                <th className="w-[14%] px-5 py-3 font-semibold">Status</th>
-                <th className="w-[15%] px-5 py-3 font-semibold">Action</th>
+              <tr className="bg-[#0B2C68] text-white">
+                <th className="px-6 py-4 font-bold text-[13.5px] uppercase tracking-wider">Department Name</th>
+                <th className="px-6 py-4 font-bold text-[13.5px] uppercase tracking-wider">HOD / Incharge</th>
+                <th className="px-6 py-4 font-bold text-[13.5px] uppercase tracking-wider">Total Staff</th>
+                <th className="px-6 py-4 font-bold text-[13.5px] uppercase tracking-wider">Status</th>
+                <th className="px-6 py-4 font-bold text-[13.5px] uppercase tracking-wider text-right pr-10">Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100">
               {loading && (
-                <tr className="border-t border-[#edf0f4] text-[#2d3440]">
-                  <td className="px-5 py-5" colSpan={5}>Loading departments...</td>
+                <tr>
+                  <td colSpan={5} className="px-6 py-10 text-center text-slate-400 font-medium">
+                    Loading departments...
+                  </td>
                 </tr>
               )}
 
-              {!loading && departments.length === 0 && (
-                <tr className="border-t border-[#edf0f4] text-[#2d3440]">
-                  <td className="px-5 py-5" colSpan={5}>No departments yet.</td>
+              {!loading && filteredDepartments.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-6 py-10 text-center text-slate-400 font-medium">
+                    No departments matching filter.
+                  </td>
                 </tr>
               )}
 
-              {departments.map((row) => {
-                const active = row.status === 'active';
+              {paginatedDepts.map((row, idx) => {
+                const isActive = row.status === 'active';
+                const initials = getInitials(row.hodName);
+                const avatarColor = HOD_AVATAR_COLORS[idx % HOD_AVATAR_COLORS.length];
+                const borderAccent = BORDER_ACCENT_COLORS[idx % BORDER_ACCENT_COLORS.length];
+                const docs = row.totalDoctors || 0;
+                const nurses = row.totalNurses || 0;
 
                 return (
-                  <tr key={row.id} className="border-t border-[#edf0f4] text-[#2d3440]">
-                    <td className="px-5 py-5">{row.name}</td>
-                    <td className="px-5 py-5 text-[#4b5563]">{row.type}</td>
-                    <td className="px-5 py-5 text-[#4b5563]">{row.description}</td>
-                    <td className="px-5 py-5">
-                      <span
-                        className={`inline-flex rounded-full px-3 py-1 text-[15px] font-semibold ${
-                          active ? 'bg-[#2fb071] text-white' : 'bg-[#d73b3f] text-white'
-                        }`}
-                      >
-                        {active ? 'Active' : 'Inactive'}
+                  <tr key={row.id} className="hover:bg-slate-50/50 transition">
+                    
+                    {/* Department Name with left accent border */}
+                    <td className={`px-6 py-4 font-bold text-[#0F2E6B] border-l-4 ${borderAccent}`}>
+                      {row.name}
+                    </td>
+
+                    {/* HOD / Incharge */}
+                    <td className="px-6 py-4">
+                      {row.hodName ? (
+                        <div className="flex items-center gap-3">
+                          <div className={`w-8 h-8 rounded-full flex items-center justify-center font-extrabold text-[11px] ${avatarColor}`}>
+                            {initials}
+                          </div>
+                          <span className="font-semibold text-slate-700">{row.hodName}</span>
+                        </div>
+                      ) : (
+                        <span className="text-slate-400 italic">Not Assigned</span>
+                      )}
+                    </td>
+
+                    {/* Total Staff */}
+                    <td className="px-6 py-4 text-slate-500 font-medium">
+                      <span>
+                        <strong className="text-slate-700 font-bold">{row.totalStaff || (docs + nurses)}</strong> Staff 
+                        <span className="text-xs text-slate-400 font-medium ml-1.5">
+                          ({docs} Doctors, {nurses} Nurses)
+                        </span>
                       </span>
                     </td>
-                    <td className="px-5 py-5">
-                      <button
-                        type="button"
-                        onClick={() => (active ? openEditModal(row) : enableDepartment(row.id))}
-                        className={`inline-flex items-center gap-1.5 text-[16px] font-medium ${
-                          active ? 'text-[#57b6e6]' : 'text-[#2fb071]'
-                        }`}
-                      >
-                        {active ? <PencilLine size={15} /> : <CheckCircle2 size={15} />}
-                        {active ? 'Edit' : 'Enable'}
-                      </button>
+
+                    {/* Status badge */}
+                    <td className="px-6 py-4">
+                      <span className={`inline-flex px-3 py-1 rounded-full text-[12px] font-bold ${
+                        isActive 
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' 
+                          : 'bg-rose-50 text-rose-700 border border-rose-100'
+                      }`}>
+                        {isActive ? 'Active' : 'Inactive'}
+                      </span>
                     </td>
+
+                    {/* Action buttons */}
+                    <td className="px-6 py-4 text-right pr-6">
+                      <div className="flex items-center justify-end gap-3.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            Swal.fire({
+                              title: `Department: ${row.name}`,
+                              html: `
+                                <div class="text-left space-y-2 text-[14px]">
+                                  <p><strong>Type:</strong> ${row.type}</p>
+                                  <p><strong>HOD/Incharge:</strong> ${row.hodName || 'Not assigned'}</p>
+                                  <p><strong>Staff Breakdown:</strong> ${docs} Doctors, ${nurses} Nurses (Total: ${row.totalStaff || (docs+nurses)})</p>
+                                  <p><strong>Status:</strong> ${row.status.toUpperCase()}</p>
+                                  <p class="mt-2 text-slate-500"><strong>Description:</strong><br/>${row.description || 'No description provided.'}</p>
+                                </div>
+                              `,
+                              confirmButtonColor: '#0F2E6B',
+                              confirmButtonText: 'Close'
+                            });
+                          }}
+                          className="text-slate-400 hover:text-slate-600 transition cursor-pointer"
+                          title="View Details"
+                        >
+                          <Eye size={18} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/admin/settings/department-lab/edit/${row.id}`)}
+                          className="text-slate-400 hover:text-[#0F2E6B] transition cursor-pointer"
+                          title="Edit"
+                        >
+                          <Pencil size={17} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteDepartment(row.id)}
+                          className="text-slate-400 hover:text-[#D84B4B] transition cursor-pointer"
+                          title="Delete"
+                        >
+                          <X size={18} />
+                        </button>
+                      </div>
+                    </td>
+
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
-      </section>
 
-      {error && <p className="text-[14px] font-medium text-red-600">{error}</p>}
-      {message && <p className="text-[14px] font-medium text-green-700">{message}</p>}
-
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 px-4">
-          <div className="w-full max-w-[410px] rounded-[10px] border border-[#d8dbe0] bg-white shadow-[0_12px_30px_rgba(15,23,42,0.25)]">
-            <div className="flex items-center justify-between border-b border-[#dde3ea] px-5 py-4">
-              <h2 className="text-[36px] font-semibold text-[#111318]">{isEditing ? 'Edit Department' : 'Add Department'}</h2>
+        {/* Pagination Row */}
+        {!loading && filteredDepartments.length > 0 && (
+          <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+            <span className="text-[13px] font-semibold text-slate-400">
+              Showing {startIndex + 1}-{Math.min(startIndex + itemsPerPage, filteredDepartments.length)} of {filteredDepartments.length} departments
+            </span>
+            <div className="flex items-center gap-2">
               <button
-                type="button"
-                onClick={closeModal}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#98a2b3] text-[#374151]"
-                aria-label="Close add department modal"
+                disabled={currentPage === 1}
+                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                className="px-3 py-1.5 text-[13px] border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
-                <X size={16} />
+                Prev
+              </button>
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                <button
+                  key={page}
+                  onClick={() => setCurrentPage(page)}
+                  className={`w-8 h-8 rounded-lg text-[13px] font-bold transition ${
+                    currentPage === page
+                      ? 'bg-[#0F2E6B] text-white shadow-sm'
+                      : 'border border-slate-200 text-slate-600 hover:bg-slate-50'
+                  } cursor-pointer`}
+                >
+                  {page}
+                </button>
+              ))}
+              <button
+                disabled={currentPage === totalPages || totalPages === 0}
+                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                className="px-3 py-1.5 text-[13px] border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                Next
               </button>
             </div>
+          </div>
+        )}
 
-            <div className="space-y-4 px-5 py-4">
-              <label className="block">
-                <span className="mb-1.5 block text-[16px] font-semibold text-[#1f2937]">Department Name</span>
-                <input
-                  value={newDepartment.name}
-                  onChange={(e) => setNewDepartment((prev) => ({ ...prev, name: e.target.value }))}
-                  className="h-12 w-full rounded-md border border-[#b7c3cf] bg-[#e8eef5] px-3 text-[15px] outline-none"
-                />
-              </label>
+      </div>
 
-              <label className="block">
-                <span className="mb-1.5 block text-[16px] font-semibold text-[#1f2937]">Department Type</span>
-                <input
-                  value={newDepartment.type}
-                  onChange={(e) => setNewDepartment((prev) => ({ ...prev, type: e.target.value }))}
-                  className="h-12 w-full rounded-md border border-[#b7c3cf] bg-[#e8eef5] px-3 text-[15px] outline-none"
-                />
-              </label>
-
-              <label className="block">
-                <span className="mb-1.5 block text-[16px] font-semibold text-[#1f2937]">Description</span>
-                <textarea
-                  value={newDepartment.description}
-                  onChange={(e) => setNewDepartment((prev) => ({ ...prev, description: e.target.value }))}
-                  className="h-24 w-full resize-none rounded-md border border-[#b7c3cf] bg-[#e8eef5] px-3 py-2 text-[15px] outline-none"
-                />
-              </label>
-
-              <div className="flex items-center justify-between border-b border-[#dde3ea] pb-4">
-                <span className="text-[16px] font-semibold text-[#1f2937]">Status</span>
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setNewDepartment((prev) => ({ ...prev, active: !prev.active }))}
-                    className={`relative inline-flex h-7 w-12 items-center rounded-md border transition ${
-                      newDepartment.active ? 'border-[#57b6e6] bg-[#57b6e6]' : 'border-[#cbd5e1] bg-[#cbd5e1]'
-                    }`}
-                    aria-label="Toggle status"
-                  >
-                    <span
-                      className={`inline-block h-5 w-5 transform rounded-sm bg-white transition ${
-                        newDepartment.active ? 'translate-x-6' : 'translate-x-1'
-                      }`}
-                    />
-                  </button>
-                  <span className="text-[16px] font-semibold text-[#1f2937]">{newDepartment.active ? 'Active' : 'Inactive'}</span>
+      {/* Bottom Insights Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        {/* Department Utilization Overview */}
+        <div className="bg-white rounded-2xl border border-[#e2e8f0] p-6 shadow-sm lg:col-span-2 flex flex-col md:flex-row justify-between gap-6">
+          <div className="flex-1 space-y-4">
+            <h3 className="text-[16px] font-extrabold text-[#0F2E6B] uppercase tracking-wider">Department Utilization Overview</h3>
+            <div className="space-y-3">
+              {/* General Ward */}
+              <div>
+                <div className="flex justify-between text-[13.5px] font-bold text-slate-600 mb-1">
+                  <span>General Ward</span>
+                  <span>{generalUtilization}%</span>
+                </div>
+                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="bg-[#0F2E6B] h-full rounded-full" style={{ width: `${generalUtilization}%` }}></div>
                 </div>
               </div>
 
-              <div className={`grid gap-3 ${isEditing ? 'grid-cols-3' : 'grid-cols-2'}`}>
-                {isEditing && (
-                  <button
-                    type="button"
-                    onClick={deleteDepartment}
-                    disabled={saving}
-                    className="h-11 rounded-[10px] bg-[#d73b3f] text-[16px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
-                  >
-                    Delete
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={closeModal}
-                  className="h-11 rounded-[10px] border border-[#d0d7e1] bg-white text-[16px] font-semibold text-[#1f2937]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={saveDepartment}
-                  disabled={saving}
-                  className="h-11 rounded-[10px] bg-[#57b6e6] text-[16px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
-                >
-                  {saving ? 'Saving...' : 'Save'}
-                </button>
+              {/* ICU Units */}
+              <div>
+                <div className="flex justify-between text-[13.5px] font-bold text-slate-600 mb-1">
+                  <span>ICU Units</span>
+                  <span>{icuUtilization}%</span>
+                </div>
+                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="bg-[#0F2E6B] h-full rounded-full" style={{ width: `${icuUtilization}%` }}></div>
+                </div>
+              </div>
+
+              {/* Operation Theatre */}
+              <div>
+                <div className="flex justify-between text-[13.5px] font-bold text-slate-600 mb-1">
+                  <span>Operation Theatre / Emergency</span>
+                  <span>{otUtilization}%</span>
+                </div>
+                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="bg-[#0F2E6B] h-full rounded-full" style={{ width: `${otUtilization}%` }}></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* AVG Load Ring Chart representation */}
+          <div className="flex flex-col items-center justify-center shrink-0 pr-4">
+            <div className="relative w-32 h-32 flex items-center justify-center">
+              <svg className="absolute w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="40" stroke="#f1f5f9" strokeWidth="9" fill="transparent" />
+                <circle cx="50" cy="50" r="40" stroke="#0F2E6B" strokeWidth="9" fill="transparent" 
+                        strokeDasharray="251.2" strokeDashoffset={251.2 - (251.2 * avgLoad) / 100} />
+              </svg>
+              <div className="text-center">
+                <p className="text-2xl font-black text-[#0F2E6B]">{avgLoad}%</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase leading-none">Avg Load</p>
               </div>
             </div>
           </div>
         </div>
-      )}
 
-      {showDeleteConfirm && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-gray-900/30 px-4 backdrop-blur-[1px]">
-          <div className="flex w-[450px] max-w-full flex-col items-center justify-center rounded-[2rem] bg-white px-8 py-12 text-center shadow-2xl">
-            <h3 className="mb-2 text-[32px] font-extrabold tracking-tight text-[#D84B4B]">Delete?</h3>
-            <p className="mb-8 text-center text-[15px] leading-tight text-gray-500">
-              Delete this department from
-              <br />
-              hospital settings?
-            </p>
-            <div className="grid w-full max-w-[320px] grid-cols-2 gap-4">
-              <button
-                type="button"
-                onClick={cancelDeleteDepartment}
-                disabled={saving}
-                className="rounded-xl border border-[#c0c6ce] bg-white px-4 py-3 text-[15px] font-bold text-[#535a69] shadow-sm outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-70"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={confirmDeleteDepartment}
-                disabled={saving}
-                className="rounded-xl bg-[#D84B4B] px-4 py-3 text-[15px] font-bold text-white shadow-sm outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-70"
-              >
-                {saving ? 'Deleting...' : 'Delete'}
-              </button>
-            </div>
+        {/* Staffing Insights Card */}
+        <div className="bg-[#0F2E6B] rounded-2xl p-6 shadow-sm text-white flex flex-col justify-between relative overflow-hidden">
+          <div className="absolute right-0 bottom-0 opacity-10">
+            <Calendar size={180} />
           </div>
+          <div className="space-y-2">
+            <h3 className="text-[16px] font-extrabold uppercase tracking-wider">Staffing Insights</h3>
+            <p className="text-[13.5px] text-blue-100 font-medium leading-relaxed">
+              Currently 94% of hospital departments are fully staffed for the next shift.
+            </p>
+          </div>
+          <button 
+            type="button"
+            className="w-full mt-6 bg-white hover:bg-blue-50 text-[#0F2E6B] text-[13.5px] font-bold py-3 rounded-xl shadow-md transition active:scale-98 cursor-pointer"
+            onClick={() => Swal.fire({
+              title: 'Staffing Schedules',
+              text: 'Redirecting to duty schedules settings...',
+              icon: 'info',
+              confirmButtonColor: '#0F2E6B'
+            })}
+          >
+            View Schedules
+          </button>
         </div>
-      )}
 
-      {showDeleteSuccess && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-gray-900/30 px-4 backdrop-blur-[1px]">
-          <div className="flex w-[450px] max-w-full flex-col items-center justify-center rounded-[2rem] bg-white px-8 py-12 text-center shadow-2xl">
-            <h3 className="mb-2 text-[32px] font-extrabold tracking-tight text-[#00C853]">Success!</h3>
-            <p className="mb-8 text-center text-[15px] leading-tight text-gray-500">
-              Department deleted
-              <br />
-              successfully
-            </p>
-            <button
-              type="button"
-              onClick={() => setShowDeleteSuccess(false)}
-              className="w-[200px] rounded-xl bg-[#53B4E4] py-3 text-[15px] font-bold text-white shadow-sm outline-none transition-colors"
-            >
-              Done
-            </button>
-          </div>
-        </div>
-      )}
+      </div>
+
+      {/* Modal removed - now using dedicated AddDepartment page */}
+
     </section>
   );
 }

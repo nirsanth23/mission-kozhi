@@ -134,7 +134,15 @@ export default function AppointmentManagement() {
 
   const appointmentsWithNo = useMemo(() => {
     // Sort all appointments by id/createdAt to preserve booking order
-    const sorted = [...allAppointments].sort((a, b) => (a.appointmentId || a.id || 0) - (b.appointmentId || b.id || 0));
+    const sorted = [...allAppointments].sort((a, b) => {
+      const getNum = (appt) => {
+        const idStr = appt?.appointmentId || appt?.id || "";
+        if (typeof idStr === "number") return idStr;
+        const match = String(idStr).match(/\d+/);
+        return match ? parseInt(match[0], 10) : 0;
+      };
+      return getNum(a) - getNum(b);
+    });
     
     // Keep track of counts per doctorName + appointmentDate + appointmentTime
     const counts = {};
@@ -269,6 +277,7 @@ export default function AppointmentManagement() {
       } catch { }
     }
   };
+
 
   return (
     <div className="bg-[#F8FAFC] min-h-screen p-8 font-['Inter',sans-serif]">
