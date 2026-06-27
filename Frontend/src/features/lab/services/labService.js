@@ -240,6 +240,11 @@ export const getMyNotifications = async () => {
 
 export const markNotificationRead = async (id) => {
     const response = await axios.post(`${API_BASE}/notifications/${id}/read`, null, {
+        headers: getAuthHeaders()
+    });
+    return response.data;
+};
+
 // Fetch previous test results for a patient + test code
 export const getTestHistory = async (patientCode, testCode) => {
     const response = await axios.get(`${API_BASE}/patient/${patientCode}/test-history`, {
