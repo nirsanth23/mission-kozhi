@@ -560,7 +560,6 @@ export default function AppointmentScheduling() {
               >
                 <option>New Consultation</option>
                 <option>Follow-up</option>
-                <option>Procedure</option>
               </select>
             </div>
           </div>

@@ -113,9 +113,9 @@ function LabDashboard() {
         <main className="flex-1 overflow-auto p-8">
           {/* Header Section */}
           <div className="mb-8">
-            <h1 className="text-3xl font-black text-[#0F2E6B] tracking-tight">Lab Dashboard</h1>
+            <h1 className="text-3xl font-black text-[#061E8A] tracking-tight">Lab Dashboard</h1>
             <p className="text-gray-500 mt-1 font-medium">
-              Current session: <span className="text-[#0F2E6B] font-bold">08:00 AM - 04:00 PM</span> • {formattedDate}
+              Current session: <span className="text-[#061E8A] font-bold">08:00 AM - 04:00 PM</span> • {formattedDate}
             </p>
           </div>
 
@@ -130,7 +130,7 @@ function LabDashboard() {
                 <span className="text-[10px] font-black uppercase tracking-wider text-blue-800 bg-blue-50 px-2 py-1 rounded">Queued</span>
               </div>
               <div className="mt-2">
-                <span className="text-4xl font-black text-[#0F2E6B] tracking-tighter">{stats.pending.toString().padStart(2, '0')}</span>
+                <span className="text-4xl font-black text-[#061E8A] tracking-tighter">{stats.pending.toString().padStart(2, '0')}</span>
                 <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mt-1">Pending Tests</p>
               </div>
             </div>
@@ -172,7 +172,7 @@ function LabDashboard() {
                 <span className="text-[10px] font-black uppercase tracking-wider text-indigo-500 bg-indigo-50 px-2 py-1 rounded">Efficiency 94%</span>
               </div>
               <div className="mt-2">
-                <span className="text-4xl font-black text-[#0F2E6B] tracking-tighter">{stats.completed.toString().padStart(2, '0')}</span>
+                <span className="text-4xl font-black text-[#061E8A] tracking-tighter">{stats.completed.toString().padStart(2, '0')}</span>
                 <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mt-1">Completed Today</p>
               </div>
             </div>
@@ -183,7 +183,7 @@ function LabDashboard() {
             <div className="col-span-12 lg:col-span-9">
               <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
                 <div className="p-6 border-b border-gray-50 flex items-center justify-between bg-white">
-                  <h2 className="text-lg font-semibold text-[#0F2E6B] flex items-center">
+                  <h2 className="text-lg font-semibold text-[#061E8A] flex items-center">
                     <LayoutList size={20} className="mr-2" /> Today's Test Queue
                   </h2>
                   <button
@@ -218,7 +218,7 @@ function LabDashboard() {
                             onClick={() => navigate(`/lab/requests/${test.itemId}`)}
                           >
                             <td className="px-6 py-4 whitespace-nowrap">
-                              <span className="text-sm font-black text-[#0F2E6B]">{test.patientId || "P-N/A"}</span>
+                              <span className="text-sm font-black text-[#061E8A]">{test.patientId || "P-N/A"}</span>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
                               <div className="text-sm font-bold text-gray-900">{test.patientName || "-"}</div>
@@ -254,7 +254,7 @@ function LabDashboard() {
               {/* Daily Volume Chart */}
               <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col">
                 <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-sm font-black text-[#0F2E6B] uppercase tracking-wider">Daily Volume</h3>
+                  <h3 className="text-sm font-black text-[#061E8A] uppercase tracking-wider">Daily Volume</h3>
                   <span className="text-[10px] font-black uppercase bg-gray-100 px-2 py-1 rounded text-gray-500">This Week</span>
                 </div>
 
@@ -266,12 +266,12 @@ function LabDashboard() {
                       return (
                         <div key={i} className="flex flex-col justify-end items-center gap-1 group w-full relative h-full">
                           {/* Hover Tooltip showing count */}
-                          <div className="absolute bottom-full mb-1.5 bg-[#0F2E6B] text-white text-[9px] font-black py-1 px-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10 shadow-md">
+                          <div className="absolute bottom-full mb-1.5 bg-[#061E8A] text-white text-[9px] font-black py-1 px-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10 shadow-md">
                             {item.count} test{item.count !== 1 ? 's' : ''}
                           </div>
                           <div
                             className={`w-full rounded-t-sm transition-all duration-500 ${isToday
-                              ? 'bg-[#0F2E6B] shadow-sm'
+                              ? 'bg-[#061E8A] shadow-sm'
                               : 'bg-blue-100 group-hover:bg-blue-200'
                               }`}
                             style={{ height: `${item.percentage}%` }}
@@ -289,7 +289,7 @@ function LabDashboard() {
                     stats.dailyVolumes.map((item, i) => {
                       const isToday = item.isToday || item.today;
                       return (
-                        <span key={i} className={isToday ? 'text-[#0F2E6B] font-black' : ''}>
+                        <span key={i} className={isToday ? 'text-[#061E8A] font-black' : ''}>
                           {item.dayLabel}
                         </span>
                       );
@@ -309,7 +309,7 @@ function LabDashboard() {
 
                 <div className="flex items-end justify-between">
                   <div>
-                    <p className="text-xl font-black text-[#0F2E6B]">{stats.weeklyCompletedTests}</p>
+                    <p className="text-xl font-black text-[#061E8A]">{stats.weeklyCompletedTests}</p>
                     <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Total Tests</p>
                   </div>
                   <div className="text-right">
@@ -332,7 +332,7 @@ function LabDashboard() {
                   <div className="text-orange-800">
                     <Package size={18} />
                   </div>
-                  <h3 className="text-sm font-black text-[#0F2E6B] uppercase tracking-wider">Supply Alerts</h3>
+                  <h3 className="text-sm font-black text-[#061E8A] uppercase tracking-wider">Supply Alerts</h3>
                 </div>
 
                 <div className="space-y-4 mb-6">
@@ -344,7 +344,7 @@ function LabDashboard() {
                           <div className={`w-1.5 h-10 rounded-full flex-shrink-0 mt-0.5 ${isCritical ? 'bg-red-500' : 'bg-orange-400'
                             }`}></div>
                           <div className="flex-1">
-                            <p className="text-[12px] font-bold text-[#0F2E6B] leading-tight">{alert.itemName}</p>
+                            <p className="text-[12px] font-bold text-[#061E8A] leading-tight">{alert.itemName}</p>
                             <p className={`text-[10px] font-black uppercase tracking-wider mt-1 ${isCritical ? 'text-red-500' : 'text-orange-500'
                               }`}>
                               {alert.alertMessage}
@@ -369,7 +369,7 @@ function LabDashboard() {
 
                 <button
                   onClick={() => navigate('/lab/inventory')}
-                  className="mt-auto w-full bg-[#F3F7FA] hover:bg-gray-100 text-[#0F2E6B] text-[10px] font-black uppercase tracking-widest py-3 rounded-xl transition-colors"
+                  className="mt-auto w-full bg-[#F3F7FA] hover:bg-gray-100 text-[#061E8A] text-[10px] font-black uppercase tracking-widest py-3 rounded-xl transition-colors"
                 >
                   Inventory Management
                 </button>
@@ -382,7 +382,7 @@ function LabDashboard() {
             <div className="col-span-12 lg:col-span-4">
               <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                 <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-sm font-black text-[#0F2E6B] uppercase tracking-wider">
+                  <h3 className="text-sm font-black text-[#061E8A] uppercase tracking-wider">
                     {calendarMonth.toLocaleString('default', { month: 'long' })} {calendarMonth.getFullYear()}
                   </h3>
                   <div className="flex gap-2">
@@ -410,8 +410,8 @@ function LabDashboard() {
                       <div
                         className={`h-8 w-8 flex items-center justify-center text-xs font-bold rounded-full transition-all
                           ${isCurrentMonth && n === today.getDate()
-                            ? "bg-[#0F2E6B] text-white shadow-md"
-                            : "text-gray-600 hover:bg-blue-50 hover:text-[#0F2E6B]"
+                            ? "bg-[#061E8A] text-white shadow-md"
+                            : "text-gray-600 hover:bg-blue-50 hover:text-[#061E8A]"
                           }`}
                       >
                         {n}
@@ -428,7 +428,7 @@ function LabDashboard() {
                 <div className="p-4 bg-blue-50 rounded-full text-blue-600 mb-4">
                   <Zap size={24} />
                 </div>
-                <h4 className="text-lg font-black text-[#0F2E6B]">System Status: Operational</h4>
+                <h4 className="text-lg font-black text-[#061E8A]">System Status: Operational</h4>
                 <p className="text-sm text-gray-500 mt-2 max-w-md">All laboratory analyzers and reporting modules are currently online and functioning at optimal capacity.</p>
               </div>
             </div>

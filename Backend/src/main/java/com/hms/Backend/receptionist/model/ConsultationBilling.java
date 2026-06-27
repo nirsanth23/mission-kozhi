@@ -30,8 +30,8 @@ public class ConsultationBilling {
     @Column(nullable = false)
     private LocalDate date;
 
-    @Column(name = "transaction_id", nullable = false, unique = true)
-    private String transactionId;
+    @Column(name = "invoice_id", nullable = false, unique = true)
+    private String invoiceId;
 
     @Column(nullable = false)
     private String method;

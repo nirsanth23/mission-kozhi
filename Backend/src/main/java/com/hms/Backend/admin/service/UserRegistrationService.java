@@ -65,8 +65,10 @@ public class UserRegistrationService {
         doctor.setSpecialization(request.getSpecialization());
         doctor.setLicenseNumber(request.getLicenseNumber());
         doctor.setWardNumber(request.getWard()); // Added ward
-        if (request.getProfilePic() != null) doctor.setProfilePic(request.getProfilePic());
-        if (request.getNicImage() != null) doctor.setNicImage(request.getNicImage());
+        if (request.getProfilePic() != null)
+          doctor.setProfilePic(request.getProfilePic());
+        if (request.getNicImage() != null)
+          doctor.setNicImage(request.getNicImage());
         newId = generateNextId("HMS-DOC-", doctorRepository.findLastDoctorId());
         doctor.setDoctorId(newId);
         doctorRepository.save(doctor);
@@ -80,8 +82,10 @@ public class UserRegistrationService {
         nurse.setPhoneCode(request.getPhoneCode());
         nurse.setPhone(request.getPhone());
         nurse.setEmail(request.getEmail());
-        if (request.getProfilePic() != null) nurse.setProfilePic(request.getProfilePic());
-        if (request.getNicImage() != null) nurse.setNicImage(request.getNicImage());
+        if (request.getProfilePic() != null)
+          nurse.setProfilePic(request.getProfilePic());
+        if (request.getNicImage() != null)
+          nurse.setNicImage(request.getNicImage());
         nurse.setWardNumber(request.getWard()); // Added ward
 
         newId = generateNextId("HMS-NUR-", nurseRepository.findLastNurseId());
@@ -98,8 +102,10 @@ public class UserRegistrationService {
         pharmacist.setPhone(request.getPhone());
         pharmacist.setEmail(request.getEmail());
         pharmacist.setLicenseNumber(request.getLicenseNumber());
-        if (request.getProfilePic() != null) pharmacist.setProfilePic(request.getProfilePic());
-        if (request.getNicImage() != null) pharmacist.setNicImage(request.getNicImage());
+        if (request.getProfilePic() != null)
+          pharmacist.setProfilePic(request.getProfilePic());
+        if (request.getNicImage() != null)
+          pharmacist.setNicImage(request.getNicImage());
         newId = generateNextId("HMS-PHR-", pharmacistRepository.findLastPharmacistId());
         pharmacist.setPharmacistId(newId);
         pharmacistRepository.save(pharmacist);
@@ -114,8 +120,10 @@ public class UserRegistrationService {
         labTech.setPhone(request.getPhone());
         labTech.setEmail(request.getEmail());
         labTech.setAssignedLab(request.getLab());
-        if (request.getProfilePic() != null) labTech.setProfilePic(request.getProfilePic());
-        if (request.getNicImage() != null) labTech.setNicImage(request.getNicImage());
+        if (request.getProfilePic() != null)
+          labTech.setProfilePic(request.getProfilePic());
+        if (request.getNicImage() != null)
+          labTech.setNicImage(request.getNicImage());
         newId = generateNextId("HMS-LAB-", labTechnicianRepository.findLastLabTechId());
         labTech.setLabTechId(newId);
         labTechnicianRepository.save(labTech);
@@ -129,8 +137,10 @@ public class UserRegistrationService {
         receptionist.setPhoneCode(request.getPhoneCode());
         receptionist.setPhone(request.getPhone());
         receptionist.setEmail(request.getEmail());
-        if (request.getProfilePic() != null) receptionist.setProfilePic(request.getProfilePic());
-        if (request.getNicImage() != null) receptionist.setNicImage(request.getNicImage());
+        if (request.getProfilePic() != null)
+          receptionist.setProfilePic(request.getProfilePic());
+        if (request.getNicImage() != null)
+          receptionist.setNicImage(request.getNicImage());
 
         newId = generateNextId("HMS-REC-", receptionistRepository.findLastReceptionistId());
         receptionist.setReceptionistId(newId);
@@ -199,7 +209,8 @@ public class UserRegistrationService {
 
     switch (role) {
       case "Doctor":
-        Doctor doctor = doctorRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Doctor not found"));
+        Doctor doctor = doctorRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Doctor not found"));
         profile.put("id", doctor.getId());
         profile.put("doctorId", doctor.getDoctorId());
         profile.put("name", doctor.getName());
@@ -213,6 +224,9 @@ public class UserRegistrationService {
         profile.put("licenseNumber", doctor.getLicenseNumber());
         profile.put("profilePic", doctor.getProfilePic());
         profile.put("nicImage", doctor.getNicImage());
+        profile.put("createdAt", doctor.getCreatedAt());
+        profile.put("joinedYear",
+            doctor.getCreatedAt() != null ? String.valueOf(doctor.getCreatedAt().getYear()) : null);
         break;
 
       case "Nurse":
@@ -229,10 +243,13 @@ public class UserRegistrationService {
         profile.put("wardNumber", nurse.getWardNumber()); // Added ward
         profile.put("profilePic", nurse.getProfilePic());
         profile.put("nicImage", nurse.getNicImage());
+        profile.put("createdAt", nurse.getCreatedAt());
+        profile.put("joinedYear", nurse.getCreatedAt() != null ? String.valueOf(nurse.getCreatedAt().getYear()) : null);
         break;
 
       case "Pharmacist":
-        Pharmacist pharmacist = pharmacistRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Pharmacist not found"));
+        Pharmacist pharmacist = pharmacistRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Pharmacist not found"));
         profile.put("id", pharmacist.getId());
         profile.put("pharmacistId", pharmacist.getPharmacistId());
         profile.put("name", pharmacist.getName());
@@ -245,10 +262,14 @@ public class UserRegistrationService {
         profile.put("licenseNumber", pharmacist.getLicenseNumber());
         profile.put("profilePic", pharmacist.getProfilePic());
         profile.put("nicImage", pharmacist.getNicImage());
+        profile.put("createdAt", pharmacist.getCreatedAt());
+        profile.put("joinedYear",
+            pharmacist.getCreatedAt() != null ? String.valueOf(pharmacist.getCreatedAt().getYear()) : null);
         break;
 
       case "Lab Technician":
-        LabTechnician labTech = labTechnicianRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Lab Technician not found"));
+        LabTechnician labTech = labTechnicianRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Lab Technician not found"));
         profile.put("id", labTech.getId());
         profile.put("labTechId", labTech.getLabTechId());
         profile.put("name", labTech.getName());
@@ -261,10 +282,14 @@ public class UserRegistrationService {
         profile.put("assignedLab", labTech.getAssignedLab());
         profile.put("profilePic", labTech.getProfilePic());
         profile.put("nicImage", labTech.getNicImage());
+        profile.put("createdAt", labTech.getCreatedAt());
+        profile.put("joinedYear",
+            labTech.getCreatedAt() != null ? String.valueOf(labTech.getCreatedAt().getYear()) : null);
         break;
 
       case "Receptionist":
-        Receptionist receptionist = receptionistRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Receptionist not found"));
+        Receptionist receptionist = receptionistRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Receptionist not found"));
         profile.put("id", receptionist.getId());
         profile.put("receptionistId", receptionist.getReceptionistId());
         profile.put("name", receptionist.getName());
@@ -276,6 +301,9 @@ public class UserRegistrationService {
         profile.put("status", receptionist.getStatus());
         profile.put("profilePic", receptionist.getProfilePic());
         profile.put("nicImage", receptionist.getNicImage());
+        profile.put("createdAt", receptionist.getCreatedAt());
+        profile.put("joinedYear",
+            receptionist.getCreatedAt() != null ? String.valueOf(receptionist.getCreatedAt().getYear()) : null);
         break;
 
       default:
@@ -285,7 +313,7 @@ public class UserRegistrationService {
     // Default fields since they aren't modeled dynamically yet
     profile.put("mfaEnabled", false);
     profile.put("emailVerified", true);
-    
+
     return profile;
   }
 
@@ -293,61 +321,92 @@ public class UserRegistrationService {
   public Map<String, Object> updateUserProfile(Long id, UserProfileUpdateRequest request) {
     String role = request.getRole();
     String staffId = "";
-    
+
     switch (role) {
       case "Doctor":
-        Doctor doctor = doctorRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Doctor not found"));
-        if (request.getName() != null) doctor.setName(request.getName());
-        if (request.getEmail() != null) doctor.setEmail(request.getEmail());
-        if (request.getPhone() != null) doctor.setPhone(request.getPhone());
-        if (request.getPhoneCode() != null) doctor.setPhoneCode(request.getPhoneCode());
-        if (request.getProfilePic() != null) doctor.setProfilePic(request.getProfilePic());
+        Doctor doctor = doctorRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Doctor not found"));
+        if (request.getName() != null)
+          doctor.setName(request.getName());
+        if (request.getEmail() != null)
+          doctor.setEmail(request.getEmail());
+        if (request.getPhone() != null)
+          doctor.setPhone(request.getPhone());
+        if (request.getPhoneCode() != null)
+          doctor.setPhoneCode(request.getPhoneCode());
+        if (request.getProfilePic() != null)
+          doctor.setProfilePic(request.getProfilePic());
         staffId = doctor.getDoctorId();
         doctorRepository.save(doctor);
         break;
 
       case "Nurse":
         Nurse nurse = nurseRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Nurse not found"));
-        if (request.getName() != null) nurse.setName(request.getName());
-        if (request.getEmail() != null) nurse.setEmail(request.getEmail());
-        if (request.getPhone() != null) nurse.setPhone(request.getPhone());
-        if (request.getPhoneCode() != null) nurse.setPhoneCode(request.getPhoneCode());
-        if (request.getProfilePic() != null) nurse.setProfilePic(request.getProfilePic());
-        if (request.getWardNumber() != null) nurse.setWardNumber(request.getWardNumber());
+        if (request.getName() != null)
+          nurse.setName(request.getName());
+        if (request.getEmail() != null)
+          nurse.setEmail(request.getEmail());
+        if (request.getPhone() != null)
+          nurse.setPhone(request.getPhone());
+        if (request.getPhoneCode() != null)
+          nurse.setPhoneCode(request.getPhoneCode());
+        if (request.getProfilePic() != null)
+          nurse.setProfilePic(request.getProfilePic());
+        if (request.getWardNumber() != null)
+          nurse.setWardNumber(request.getWardNumber());
         staffId = nurse.getNurseId();
         nurseRepository.save(nurse);
         break;
 
       case "Pharmacist":
-        Pharmacist pharmacist = pharmacistRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Pharmacist not found"));
-        if (request.getName() != null) pharmacist.setName(request.getName());
-        if (request.getEmail() != null) pharmacist.setEmail(request.getEmail());
-        if (request.getPhone() != null) pharmacist.setPhone(request.getPhone());
-        if (request.getPhoneCode() != null) pharmacist.setPhoneCode(request.getPhoneCode());
-        if (request.getProfilePic() != null) pharmacist.setProfilePic(request.getProfilePic());
+        Pharmacist pharmacist = pharmacistRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Pharmacist not found"));
+        if (request.getName() != null)
+          pharmacist.setName(request.getName());
+        if (request.getEmail() != null)
+          pharmacist.setEmail(request.getEmail());
+        if (request.getPhone() != null)
+          pharmacist.setPhone(request.getPhone());
+        if (request.getPhoneCode() != null)
+          pharmacist.setPhoneCode(request.getPhoneCode());
+        if (request.getProfilePic() != null)
+          pharmacist.setProfilePic(request.getProfilePic());
         staffId = pharmacist.getPharmacistId();
         pharmacistRepository.save(pharmacist);
         break;
 
       case "Lab Technician":
-        LabTechnician labTech = labTechnicianRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Lab Technician not found"));
-        if (request.getName() != null) labTech.setName(request.getName());
-        if (request.getEmail() != null) labTech.setEmail(request.getEmail());
-        if (request.getPhone() != null) labTech.setPhone(request.getPhone());
-        if (request.getPhoneCode() != null) labTech.setPhoneCode(request.getPhoneCode());
-        if (request.getProfilePic() != null) labTech.setProfilePic(request.getProfilePic());
-        if (request.getAssignedLab() != null) labTech.setAssignedLab(request.getAssignedLab());
+        LabTechnician labTech = labTechnicianRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Lab Technician not found"));
+        if (request.getName() != null)
+          labTech.setName(request.getName());
+        if (request.getEmail() != null)
+          labTech.setEmail(request.getEmail());
+        if (request.getPhone() != null)
+          labTech.setPhone(request.getPhone());
+        if (request.getPhoneCode() != null)
+          labTech.setPhoneCode(request.getPhoneCode());
+        if (request.getProfilePic() != null)
+          labTech.setProfilePic(request.getProfilePic());
+        if (request.getAssignedLab() != null)
+          labTech.setAssignedLab(request.getAssignedLab());
         staffId = labTech.getLabTechId();
         labTechnicianRepository.save(labTech);
         break;
 
       case "Receptionist":
-        Receptionist receptionist = receptionistRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Receptionist not found"));
-        if (request.getName() != null) receptionist.setName(request.getName());
-        if (request.getEmail() != null) receptionist.setEmail(request.getEmail());
-        if (request.getPhone() != null) receptionist.setPhone(request.getPhone());
-        if (request.getPhoneCode() != null) receptionist.setPhoneCode(request.getPhoneCode());
-        if (request.getProfilePic() != null) receptionist.setProfilePic(request.getProfilePic());
+        Receptionist receptionist = receptionistRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Receptionist not found"));
+        if (request.getName() != null)
+          receptionist.setName(request.getName());
+        if (request.getEmail() != null)
+          receptionist.setEmail(request.getEmail());
+        if (request.getPhone() != null)
+          receptionist.setPhone(request.getPhone());
+        if (request.getPhoneCode() != null)
+          receptionist.setPhoneCode(request.getPhoneCode());
+        if (request.getProfilePic() != null)
+          receptionist.setProfilePic(request.getProfilePic());
         staffId = receptionist.getReceptionistId();
         receptionistRepository.save(receptionist);
         break;
@@ -358,10 +417,11 @@ public class UserRegistrationService {
 
     // Sync with User table for login
     if (staffId != null && !staffId.isEmpty()) {
-        userRepository.findByUsername(staffId).ifPresent(user -> {
-            if (request.getName() != null) user.setFullName(request.getName());
-            userRepository.save(user);
-        });
+      userRepository.findByUsername(staffId).ifPresent(user -> {
+        if (request.getName() != null)
+          user.setFullName(request.getName());
+        userRepository.save(user);
+      });
     }
 
     Map<String, Object> response = new HashMap<>();

@@ -211,7 +211,7 @@ export default function Topbar() {
         <div ref={searchContainerRef} className="flex-1 max-w-xl mx-12 relative">
           <div className="relative group">
             <Search
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#0F2E6B] transition-colors"
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#061E8A] transition-colors"
               size={18}
             />
             <input
@@ -225,7 +225,7 @@ export default function Topbar() {
               }}
               onFocus={() => setShowSearchResults(true)}
               onKeyDown={handleKeyDown}
-              className="w-full bg-[#F3F7FA] border-none rounded-full py-2.5 pl-12 pr-4 text-sm focus:ring-2 focus:ring-[#0F2E6B]/10 transition-all outline-none text-gray-700"
+              className="w-full bg-[#F3F7FA] border-none rounded-full py-2.5 pl-12 pr-4 text-sm focus:ring-2 focus:ring-[#061E8A]/10 transition-all outline-none text-gray-700"
             />
           </div>
 
@@ -256,7 +256,7 @@ export default function Topbar() {
                               }`}
                             >
                               <div>
-                                <p className={`text-xs font-bold ${flatIndex === activeIndex ? "text-[#0F2E6B]" : "text-slate-800"} group-hover:text-[#0F2E6B]`}>
+                                <p className={`text-xs font-bold ${flatIndex === activeIndex ? "text-[#061E8A]" : "text-slate-800"} group-hover:text-[#061E8A]`}>
                                   {p.patientName}
                                 </p>
                                 <p className="text-[10px] font-semibold text-slate-400 mt-0.5">
@@ -295,7 +295,7 @@ export default function Topbar() {
                               }`}
                             >
                               <div>
-                                <p className={`text-xs font-bold ${flatIndex === activeIndex ? "text-[#0F2E6B]" : "text-slate-800"} group-hover:text-[#0F2E6B]`}>
+                                <p className={`text-xs font-bold ${flatIndex === activeIndex ? "text-[#061E8A]" : "text-slate-800"} group-hover:text-[#061E8A]`}>
                                   {m.name}
                                 </p>
                                 <p className="text-[10px] font-semibold text-slate-400 mt-0.5">
@@ -330,7 +330,7 @@ export default function Topbar() {
                               }`}
                             >
                               <div>
-                                <p className={`text-xs font-bold ${flatIndex === activeIndex ? "text-[#0F2E6B]" : "text-slate-800"} group-hover:text-[#0F2E6B]`}>
+                                <p className={`text-xs font-bold ${flatIndex === activeIndex ? "text-[#061E8A]" : "text-slate-800"} group-hover:text-[#061E8A]`}>
                                   {s.name}
                                 </p>
                                 <p className="text-[10px] font-semibold text-slate-400 mt-0.5">
@@ -366,7 +366,7 @@ export default function Topbar() {
                 onClick={() => setShowNotifications(!showNotifications)}
                 className="relative p-2.5 hover:bg-gray-100 rounded-full transition-colors group cursor-pointer"
               >
-                <Bell size={20} className={showNotifications ? "text-[#0F2E6B]" : "group-hover:text-[#0F2E6B]"} />
+                <Bell size={20} className={showNotifications ? "text-[#061E8A]" : "group-hover:text-[#061E8A]"} />
                 {unreadCount > 0 && (
                   <span className="absolute top-1.5 right-1.5 bg-red-500 text-white text-[9px] font-black rounded-full w-4 h-4 flex items-center justify-center border-2 border-white animate-pulse">
                     {unreadCount}
@@ -381,7 +381,7 @@ export default function Topbar() {
                   
                   <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200">
                     <div className="p-4 border-b border-gray-50 flex items-center justify-between bg-white text-left">
-                      <span className="text-xs font-black text-[#0F2E6B] uppercase tracking-wider">Notifications</span>
+                      <span className="text-xs font-black text-[#061E8A] uppercase tracking-wider">Notifications</span>
                       {unreadCount > 0 && (
                         <span className="text-[9px] font-black text-blue-500 bg-blue-50 px-2 py-0.5 rounded uppercase">
                           {unreadCount} Active
@@ -438,7 +438,7 @@ export default function Topbar() {
 
             {/* Message Square */}
             <button className="relative p-2.5 hover:bg-gray-100 rounded-full transition-colors group cursor-pointer">
-              <MessageSquare size={20} className="group-hover:text-[#0F2E6B]" />
+              <MessageSquare size={20} className="group-hover:text-[#061E8A]" />
               <span className="absolute top-1.5 right-1.5 bg-red-500 text-white text-[9px] font-black rounded-full w-4 h-4 flex items-center justify-center border-2 border-white">
                 3
               </span>
@@ -451,7 +451,7 @@ export default function Topbar() {
               className="flex items-center cursor-pointer group" 
               onClick={() => setShowProfileDropdown(!showProfileDropdown)}
             >
-              <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-[#0F2E6B]/10 group-hover:border-[#0F2E6B]/30 transition-all shadow-sm">
+              <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-[#061E8A]/10 group-hover:border-[#061E8A]/30 transition-all shadow-sm">
                 <img
                   src={profile.profilePicture || "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop"}
                   alt="Profile"

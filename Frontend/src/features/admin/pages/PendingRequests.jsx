@@ -164,7 +164,7 @@ export default function PendingRequests() {
       text: `Are you sure you want to approve and send purchase request #${request.id}?`,
       icon: "question",
       showCancelButton: true,
-      confirmButtonColor: "#0B2265",
+      confirmButtonColor: "#061E8A",
       cancelButtonColor: "#78909C",
       confirmButtonText: "Yes, Approve & Send",
       cancelButtonText: "Cancel",
@@ -183,7 +183,7 @@ export default function PendingRequests() {
           icon: "success",
           title: "Request Approved",
           text: `Request #${request.id} for the ${request.department} department has been approved and sent to ${request.vendor}.`,
-          confirmButtonColor: "#0B2265"
+          confirmButtonColor: "#061E8A"
         });
       }
     });
@@ -217,7 +217,7 @@ export default function PendingRequests() {
           icon: "info",
           title: "Request Rejected",
           text: `Request #${request.id} has been rejected and cancelled.`,
-          confirmButtonColor: "#0B2265"
+          confirmButtonColor: "#061E8A"
         });
       }
     });
@@ -231,7 +231,7 @@ export default function PendingRequests() {
       case "HIGH":
         return "bg-orange-50 text-orange-500 border border-orange-100";
       default: // ROUTINE
-        return "bg-blue-50 text-[#0B2265] border border-blue-150";
+        return "bg-blue-50 text-[#061E8A] border border-blue-150";
     }
   };
 
@@ -254,9 +254,9 @@ export default function PendingRequests() {
         <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-1 select-none">
           <span>Inventory</span>
           <span className="text-[9px] text-slate-300">&#9658;</span>
-          <span className="text-[#0B2265]">Pending Approvals</span>
+          <span className="text-[#061E8A]">Pending Approvals</span>
         </div>
-        <h1 className="text-[26px] font-extrabold text-[#0B2265] leading-tight">
+        <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight">
           Pending Approvals
         </h1>
       </div>
@@ -295,7 +295,7 @@ export default function PendingRequests() {
         <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden xl:col-span-2">
           {/* Table Header toolbar */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 select-none">
-            <h2 className="text-xs font-black text-[#0B2265] uppercase tracking-wider">
+            <h2 className="text-xs font-black text-[#061E8A] uppercase tracking-wider">
               Pending Approvals
             </h2>
             <button
@@ -304,7 +304,7 @@ export default function PendingRequests() {
                   title: "Approvals Filter",
                   text: "Filter by department, request dates, or priority filters.",
                   icon: "info",
-                  confirmButtonColor: "#0B2265"
+                  confirmButtonColor: "#061E8A"
                 });
               }}
               className="flex items-center gap-1.5 px-3 py-1.5 border border-gray-200 rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-slate-50 transition-all cursor-pointer"
@@ -317,7 +317,7 @@ export default function PendingRequests() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#0B2265] text-white text-[11px] font-bold uppercase tracking-wider select-none">
+                <tr className="bg-[#061E8A] text-white text-[11px] font-bold uppercase tracking-wider select-none">
                   <th className="py-3 px-6">ID & Priority</th>
                   <th className="py-3 px-6">Department</th>
                   <th className="py-3 px-6">Value</th>
@@ -344,7 +344,7 @@ export default function PendingRequests() {
                       {/* ID and Priority Badge */}
                       <td className="py-4 px-6">
                         <div className="space-y-1.5">
-                          <p className="font-bold text-[#0B2265] text-xs">#{req.id}</p>
+                          <p className="font-bold text-[#061E8A] text-xs">#{req.id}</p>
                           <span
                             className={`text-[8px] font-black px-2 py-0.5 rounded uppercase tracking-wide select-none ${getPriorityStyle(
                               req.priority
@@ -403,7 +403,7 @@ export default function PendingRequests() {
           {selectedRequest ? (
             <div className="flex flex-col rounded-2xl shadow-sm border border-gray-200 overflow-hidden bg-white">
               {/* Sidebar Header */}
-              <div className="bg-[#0B2265] text-white p-5 flex flex-col gap-1.5 select-none relative">
+              <div className="bg-[#061E8A] text-white p-5 flex flex-col gap-1.5 select-none relative">
                 <p className="text-[9px] font-black text-slate-300 uppercase tracking-widest">
                   Request Details
                 </p>
@@ -464,7 +464,7 @@ export default function PendingRequests() {
                             {getItemIcon(item.name)}
                           </div>
                           <div>
-                            <p className="font-extrabold text-[#0B2265] text-[11px] leading-tight max-w-[150px] truncate">
+                            <p className="font-extrabold text-[#061E8A] text-[11px] leading-tight max-w-[150px] truncate">
                               {item.name}
                             </p>
                             <p className="text-[9px] text-gray-400 mt-0.5 font-bold">
@@ -502,7 +502,7 @@ export default function PendingRequests() {
                   </div>
                   <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs font-black">
                     <span className="text-slate-800 uppercase tracking-wide">Total Amount</span>
-                    <span className="text-[#0B2265] text-sm font-black">
+                    <span className="text-[#061E8A] text-sm font-black">
                       ${selectedRequest.value.toLocaleString("en-US", {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2
@@ -521,7 +521,7 @@ export default function PendingRequests() {
                   </button>
                   <button
                     onClick={() => handleApprove(selectedRequest)}
-                    className="flex-1 px-4 py-2.5 bg-[#0B2265] hover:bg-[#081a4d] text-white transition-all font-bold text-xs rounded-xl shadow-lg shadow-[#0B2265]/15 flex items-center justify-center cursor-pointer"
+                    className="flex-1 px-4 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white transition-all font-bold text-xs rounded-xl shadow-lg shadow-[#061E8A]/15 flex items-center justify-center cursor-pointer"
                   >
                     Approve & Send
                   </button>
@@ -547,7 +547,7 @@ export default function PendingRequests() {
 
 function PendingStatCard({ label, value, icon: Icon, isBlueBorder, isOrangeBorder }) {
   const borderClass = isBlueBorder
-    ? "border-l-[#0B2265]"
+    ? "border-l-[#061E8A]"
     : isOrangeBorder
     ? "border-l-orange-500"
     : "border-l-transparent";
@@ -560,11 +560,11 @@ function PendingStatCard({ label, value, icon: Icon, isBlueBorder, isOrangeBorde
         <p className="text-[9px] font-black text-slate-400 uppercase tracking-wider select-none">
           {label}
         </p>
-        <span className="text-3xl font-black text-[#0B2265] leading-none block select-none">
+        <span className="text-3xl font-black text-[#061E8A] leading-none block select-none">
           {value}
         </span>
       </div>
-      <div className="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-[#0B2265] shrink-0">
+      <div className="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-[#061E8A] shrink-0">
         <Icon size={18} />
       </div>
     </div>

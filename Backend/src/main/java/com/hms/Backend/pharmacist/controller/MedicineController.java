@@ -55,8 +55,9 @@ public class MedicineController {
 
     @DeleteMapping("/{id}/stock/{stockId}")
     public MedicineDto deleteStock(@PathVariable Long id,
-    @PathVariable Long stockId) {
-        return medicineService.deleteStock(id, stockId);
+    @PathVariable Long stockId,
+    @RequestParam(value = "reason", required = false) String reason) {
+        return medicineService.deleteStock(id, stockId, reason);
     }
 
     @PutMapping("/{id}")
@@ -66,8 +67,9 @@ public class MedicineController {
     }
 
     @DeleteMapping("/{id}")
-    public void deleteMedicine(@PathVariable Long id) {
-        medicineService.deleteMedicine(id);
+    public void deleteMedicine(@PathVariable Long id,
+    @RequestParam(value = "reason", required = false) String reason) {
+        medicineService.deleteMedicine(id, reason);
     }
 
     @GetMapping("/{id}/usage")

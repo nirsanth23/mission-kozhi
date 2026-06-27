@@ -36,9 +36,9 @@ public class ConsultationBillingService {
 
     @Transactional
     public ConsultationBilling processPayment(ConsultationBilling billing) {
-        if (billing.getTransactionId() == null || billing.getTransactionId().isEmpty()) {
+        if (billing.getInvoiceId() == null || billing.getInvoiceId().isEmpty()) {
             int randomNum = (int) (Math.random() * 900000) + 100000;
-            billing.setTransactionId("#TXN-" + randomNum);
+            billing.setInvoiceId("INV-" + randomNum);
         }
         if (billing.getDate() == null) {
             billing.setDate(java.time.LocalDate.now());

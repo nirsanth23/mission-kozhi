@@ -63,7 +63,7 @@ export default function AddMedicineStock() {
         return (
             <div className="bg-[#F2F4F7] min-h-screen flex items-center justify-center p-6">
                 <div className="bg-white p-10 rounded-2xl shadow-sm text-center border border-slate-100 max-w-sm">
-                    <h2 className="text-xl font-extrabold text-[#0F2E6B]">Medicine Record Not Found</h2>
+                    <h2 className="text-xl font-extrabold text-[#061E8A]">Medicine Record Not Found</h2>
                     <Link to="/inventory" className="mt-4 inline-block text-xs font-bold text-blue-600 hover:underline">
                         Return to Inventory
                     </Link>
@@ -73,7 +73,7 @@ export default function AddMedicineStock() {
     }
 
     const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
-    const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all font-semibold text-slate-800";
+    const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-800";
 
     return (
         <div className="bg-[#F2F4F7] min-h-screen p-8">
@@ -87,12 +87,12 @@ export default function AddMedicineStock() {
                     <span>/</span>
                     <Link to={`/medicines/${medicine.id}`} className="hover:text-slate-600 truncate max-w-[150px]">{medicine.name}</Link>
                     <span>/</span>
-                    <span className="text-[#0F2E6B]">Add Stock Batch</span>
+                    <span className="text-[#061E8A]">Add Stock Batch</span>
                 </div>
 
                 {/* HEADER TITLES */}
                 <div className="mb-6">
-                    <h1 className="text-2xl font-extrabold text-[#0F2E6B] tracking-tight">Add New Stock Batch</h1>
+                    <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight">Add New Stock Batch</h1>
                     <p className="text-slate-500 text-xs font-medium mt-0.5">Increment inventory logs with clean lot tracking metrics.</p>
                 </div>
 
@@ -109,7 +109,7 @@ export default function AddMedicineStock() {
                     <div className="col-span-12 lg:col-span-8 bg-white p-8 rounded-2xl shadow-sm border border-slate-100 space-y-6">
                         <div className="flex items-center gap-3 mb-2">
                             <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><PackagePlus size={18} /></div>
-                            <h2 className="text-sm font-extrabold text-[#0F2E6B]">Batch Tracking Parameters</h2>
+                            <h2 className="text-sm font-extrabold text-[#061E8A]">Batch Tracking Parameters</h2>
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -165,10 +165,10 @@ export default function AddMedicineStock() {
 
                         {/* Target Product Summary Sheet */}
                         <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
-                            <h3 className="text-[11px] font-black text-[#0F2E6B] uppercase tracking-widest mb-4">Target Formula Summary</h3>
+                            <h3 className="text-[11px] font-black text-[#061E8A] uppercase tracking-widest mb-4">Target Formula Summary</h3>
 
                             <div className="flex items-center gap-3 pb-4 mb-4 border-b border-slate-50">
-                                <div className="bg-blue-50 text-[#0F2E6B] p-2.5 rounded-xl border border-blue-100/50"><Layers size={18} /></div>
+                                <div className="bg-blue-50 text-[#061E8A] p-2.5 rounded-xl border border-blue-100/50"><Layers size={18} /></div>
                                 <div className="truncate">
                                     <p className="text-xs font-black text-slate-800 truncate">{medicine.name}</p>
                                     <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">ID: #{medicine.id}</p>
@@ -186,7 +186,7 @@ export default function AddMedicineStock() {
                         <div className="space-y-3">
                             <button
                                 type="submit"
-                                className="w-full bg-[#0F2E6B] text-white py-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5 hover:bg-[#1a3a7a] transition-all shadow-lg shadow-blue-900/10 text-xs"
+                                className="w-full bg-[#061E8A] text-white py-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5 hover:bg-[#04155f] transition-all shadow-lg shadow-blue-900/10 text-xs"
                             >
                                 <Plus size={16} /> Append Stock Batch
                             </button>

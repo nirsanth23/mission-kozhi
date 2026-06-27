@@ -64,4 +64,7 @@ public class Doctor {
 
   @Column(columnDefinition = "TEXT")
   private String scheduleGuidelines;
+
+  @Column(name = "created_at", nullable = true, updatable = false)
+  private java.time.LocalDateTime createdAt = java.time.LocalDateTime.now();
 }

@@ -27,7 +27,7 @@ export default function PatientNavbar({ patientName = "Anjali Perera", profilePi
         <div className="flex-1 max-w-xl mx-12">
           <div className="relative group">
             <Search
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#0F2E6B] transition-colors"
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#061E8A] transition-colors"
               size={18}
             />
             <input
@@ -35,7 +35,7 @@ export default function PatientNavbar({ patientName = "Anjali Perera", profilePi
               placeholder="Search records..."
               value={searchQuery}
               onChange={(e) => onSearch && onSearch(e.target.value)}
-              className="w-full bg-[#F3F7FA] border-none rounded-full py-2.5 pl-12 pr-4 text-sm focus:ring-2 focus:ring-[#0F2E6B]/10 transition-all outline-none text-gray-700 font-medium"
+              className="w-full bg-[#F3F7FA] border-none rounded-full py-2.5 pl-12 pr-4 text-sm focus:ring-2 focus:ring-[#061E8A]/10 transition-all outline-none text-gray-700 font-medium"
             />
           </div>
         </div>
@@ -46,7 +46,7 @@ export default function PatientNavbar({ patientName = "Anjali Perera", profilePi
             {/* Notifications Bell */}
             <div className="relative">
               <button className="relative p-2.5 hover:bg-gray-100 rounded-full transition-colors group cursor-pointer">
-                <Bell size={20} className="group-hover:text-[#0F2E6B]" />
+                <Bell size={20} className="group-hover:text-[#061E8A]" />
                 <span className="absolute top-1.5 right-1.5 bg-red-500 text-white text-[9px] font-black rounded-full w-4 h-4 flex items-center justify-center border-2 border-white animate-pulse">
                   1
                 </span>
@@ -55,7 +55,7 @@ export default function PatientNavbar({ patientName = "Anjali Perera", profilePi
 
             {/* Message Square */}
             <button className="relative p-2.5 hover:bg-gray-100 rounded-full transition-colors group cursor-pointer">
-              <MessageSquare size={20} className="group-hover:text-[#0F2E6B]" />
+              <MessageSquare size={20} className="group-hover:text-[#061E8A]" />
               <span className="absolute top-1.5 right-1.5 bg-red-500 text-white text-[9px] font-black rounded-full w-4 h-4 flex items-center justify-center border-2 border-white">
                 3
               </span>
@@ -64,7 +64,7 @@ export default function PatientNavbar({ patientName = "Anjali Perera", profilePi
 
           {/* Profile Section */}
           <div className="flex items-center cursor-pointer group" onClick={() => navigate('/patient/dashboard')}>
-            <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-[#0F2E6B]/10 group-hover:border-[#0F2E6B]/30 transition-all shadow-sm flex items-center justify-center bg-slate-100 text-slate-400">
+            <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-[#061E8A]/10 group-hover:border-[#061E8A]/30 transition-all shadow-sm flex items-center justify-center bg-slate-100 text-slate-400">
               {(!profilePic || profilePic === "DEFAULT") ? (
                 <User className="w-5 h-5" />
               ) : (

@@ -22,6 +22,9 @@ import com.hms.Backend.pharmacist.repository.MedicineRepository;
 import com.hms.Backend.pharmacist.repository.MedicineStockRepository;
 import com.hms.Backend.pharmacist.repository.PrescriptionRepository;
 import java.time.format.DateTimeFormatter;
+import com.hms.Backend.admin.model.DisposalRecord;
+import com.hms.Backend.admin.repository.DisposalRecordRepository;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 @Service
 @Transactional
@@ -32,6 +35,9 @@ public class MedicineService {
 
     @Autowired
     private MedicineStockRepository medicineStockRepository;
+
+    @Autowired
+    private DisposalRecordRepository disposalRecordRepository;
 
     @Autowired
     private PrescriptionRepository prescriptionRepository;
@@ -46,6 +52,9 @@ public class MedicineService {
 
         if (m.getStockBatches() != null) {
             for (MedicineStock batch : m.getStockBatches()) {
+                if (batch.getDeleted() != null && batch.getDeleted()) {
+                    continue;
+                }
                 Integer batchQty = batch.getQuantity();
                 int qty = batchQty != null ? batchQty : 0;
                 totalStock += qty;
@@ -104,13 +113,16 @@ public class MedicineService {
     public List<MedicineDto> getAllMedicines() {
         List<MedicineDto> result = new ArrayList<>();
         for (Medicine m : medicineRepository.findAll()) {
-            result.add(toDto(m));
+            if (m.getDeleted() == null || !m.getDeleted()) {
+                result.add(toDto(m));
+            }
         }
         return result;
     }
 
     public MedicineDto getMedicineById(Long id) {
         Medicine m = medicineRepository.findById(id)
+                .filter(med -> med.getDeleted() == null || !med.getDeleted())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Medicine not found"));
         return toDto(m);
     }
@@ -149,7 +161,8 @@ public class MedicineService {
         batch.setExpiryDate(payload.getExpiryDate());
         batch.setMedicine(saved);
         MedicineStock savedBatch = medicineStockRepository.save(batch);
-        savedBatch.setVendorBatchId("VB-" + savedBatch.getId());
+        String sku = saved.getSku() != null ? saved.getSku() : ("SKU-" + saved.getId());
+        savedBatch.setVendorBatchId(sku + "-B1");
         savedBatch = medicineStockRepository.save(savedBatch);
         medicineStockRepository.flush();
 
@@ -172,7 +185,17 @@ public class MedicineService {
         batch.setExpiryDate((String) payload.get("expiryDate"));
         batch.setMedicine(medicine);
         MedicineStock savedBatch = medicineStockRepository.save(batch);
-        savedBatch.setVendorBatchId("VB-" + savedBatch.getId());
+        int existingCount = 0;
+        if (medicine.getStockBatches() != null) {
+            for (MedicineStock ms : medicine.getStockBatches()) {
+                if (ms.getId() != null && !ms.getId().equals(savedBatch.getId())) {
+                    existingCount++;
+                }
+            }
+        }
+        int nextBatchNumber = existingCount + 1;
+        String sku = medicine.getSku() != null ? medicine.getSku() : ("SKU-" + medicine.getId());
+        savedBatch.setVendorBatchId(sku + "-B" + nextBatchNumber);
         medicineStockRepository.save(savedBatch);
 
         Object lastUpdatedVal = payload.get("lastUpdated");
@@ -233,24 +256,34 @@ public class MedicineService {
         return toDto(medicineRepository.findById(medicineId).get());
     }
 
-    public MedicineDto deleteStock(Long medicineId, Long stockId) {
+    public MedicineDto deleteStock(Long medicineId, Long stockId, String reason) {
         // Check parent first to return a clear 404 when the medicine itself was removed.
         Medicine medicine = medicineRepository.findById(medicineId)
+                .filter(m -> m.getDeleted() == null || !m.getDeleted())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Medicine not found"));
 
         // Enforce parent-child ownership to prevent deleting a batch from another medicine by id.
         MedicineStock batch = medicineStockRepository.findById(stockId)
+                .filter(b -> b.getDeleted() == null || !b.getDeleted())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Stock batch not found"));
 
         if (!batch.getMedicine().getId().equals(medicineId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Stock batch does not belong to this medicine");
         }
 
-        if (medicine.getStockBatches() != null) {
-            medicine.getStockBatches().remove(batch);
-        }
-        medicineStockRepository.delete(batch);
-        medicineStockRepository.flush();
+        batch.setDeleted(true);
+        medicineStockRepository.save(batch);
+
+        DisposalRecord record = new DisposalRecord();
+        record.setRecordType("STOCK_BATCH");
+        record.setOriginalId(batch.getId());
+        record.setReferenceCode(batch.getVendorBatchId());
+        record.setItemName(medicine.getName() + " (Batch " + batch.getVendorBatchId() + ")");
+        record.setReason(reason != null && !reason.trim().isEmpty() ? reason : "Deleted");
+        record.setDetails("Medicine ID: " + medicineId + ", Vendor Batch ID: " + batch.getVendorBatchId() + ", Quantity: " + batch.getQuantity() + ", Expiry: " + batch.getExpiryDate());
+        record.setDisposedAt(LocalDateTime.now());
+        record.setDisposedBy(getCurrentUsername());
+        disposalRecordRepository.save(record);
 
         return toDto(medicine);
     }
@@ -280,11 +313,35 @@ public class MedicineService {
         return toDto(medicineRepository.save(existing));
     }
 
-    public void deleteMedicine(Long id) {
-        if (!medicineRepository.existsById(id)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Medicine not found");
+    public void deleteMedicine(Long id, String reason) {
+        Medicine m = medicineRepository.findById(id)
+                .filter(med -> med.getDeleted() == null || !med.getDeleted())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Medicine not found"));
+        m.setDeleted(true);
+        medicineRepository.save(m);
+
+        DisposalRecord record = new DisposalRecord();
+        record.setRecordType("MEDICINE");
+        record.setOriginalId(m.getId());
+        record.setReferenceCode(m.getSku());
+        record.setItemName(m.getName());
+        record.setReason(reason != null && !reason.trim().isEmpty() ? reason : "Deleted");
+        record.setDetails("Group: " + m.getGroup() + ", Manufacturer: " + m.getManufacturer() + ", DosageForm: " + m.getDosageForm() + ", Strength: " + m.getStrength() + ", Price: " + m.getPrice());
+        record.setDisposedAt(LocalDateTime.now());
+        record.setDisposedBy(getCurrentUsername());
+        disposalRecordRepository.save(record);
+    }
+
+    private String getCurrentUsername() {
+        try {
+            var auth = SecurityContextHolder.getContext().getAuthentication();
+            if (auth != null) {
+                return auth.getName();
+            }
+        } catch (Exception e) {
+            // Ignored
         }
-        medicineRepository.deleteById(id);
+        return "System";
     }
 
     private String generateNextSku() {

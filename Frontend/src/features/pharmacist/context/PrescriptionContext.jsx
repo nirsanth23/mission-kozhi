@@ -295,12 +295,38 @@ export function PrescriptionProvider({ children }) {
     }
   };
 
+  const cancelPrescription = async (dbId, reason) => {
+    try {
+      const header = getAuthHeader();
+      const queryParam = reason ? `?reason=${encodeURIComponent(reason)}` : "";
+      const response = await requestPrescriptionApi(`/${dbId}${queryParam}`, {
+        method: "DELETE",
+        headers: {
+          ...(header || {}),
+        },
+      });
+
+      setPendingPrescriptions((prev) => prev.filter((p) => p.dbId !== dbId));
+      setPatientHistory((prev) => prev.filter((p) => p.dbId !== dbId));
+
+      try {
+        await reloadPrescriptions();
+      } catch (e) {
+        console.error('Failed to reload prescriptions after cancel', e);
+      }
+    } catch (err) {
+      console.error("Failed to cancel prescription:", err);
+      throw err;
+    }
+  };
+
   const value = useMemo(
       () => ({
         pendingPrescriptions,
         patientHistory,
         getPendingByPid,
         submitDispense,
+        cancelPrescription,
         loading,
         error,
       }),

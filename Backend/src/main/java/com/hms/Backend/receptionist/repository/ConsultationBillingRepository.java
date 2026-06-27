@@ -11,6 +11,7 @@ import java.util.Optional;
 @Repository
 public interface ConsultationBillingRepository extends JpaRepository<ConsultationBilling, Long> {
     List<ConsultationBilling> findAllByOrderByIdDesc();
+    Optional<ConsultationBilling> findFirstByOrderByIdDesc();
     
     Optional<ConsultationBilling> findByAppointmentId(String appointmentId);
     
