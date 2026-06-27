@@ -20,6 +20,17 @@ public class NurseNotification {
     @Column(length = 1000)
     private String detail;
 
+    private String title;
+
+    @Column(name = "unit_name")
+    private String unitName;
+
+    @Column(name = "week_start_date")
+    private java.time.LocalDate weekStartDate;
+
+    @Column(name = "schedule_hash")
+    private String scheduleHash;
+
     @Column(name = "is_critical")
     private Boolean isCritical = false;
 

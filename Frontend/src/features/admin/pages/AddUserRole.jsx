@@ -62,13 +62,13 @@ const AddUserRole = () => {
   });
 
   // List of available laboratories
-  const labs = [
+  const [labs, setLabs] = useState([
     "Hematology Lab",
     "Biochemistry Lab",
     "Microbiology Lab",
     "Pathology Lab",
     "Immunology Lab",
-  ];
+  ]);
 
   const [specializations, setSpecializations] = useState([]);
   
@@ -86,6 +86,18 @@ const AddUserRole = () => {
           "General Medicine", "Cardiology", "Neurology", "Pediatrics",
           "Orthopedics", "Dermatology", "Oncology", "Psychiatry"
         ]);
+      }
+
+      try {
+        const resLabs = await adminService.getLabs();
+        if (resLabs.data && resLabs.data.length > 0) {
+            setLabs(resLabs.data);
+            if (!formData.lab) {
+                setFormData(prev => ({ ...prev, lab: resLabs.data[0] }));
+            }
+        }
+      } catch (err) {
+        console.error("Failed to fetch labs", err);
       }
     };
     fetchMetadata();

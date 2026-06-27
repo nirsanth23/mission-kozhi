@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Bell, Search, MessageSquare } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { getLabProfile, getLabRequests, getInventoryAlerts } from "../services/labService";
+import { getLabProfile, getLabRequests, getInventoryAlerts, getMyNotifications, markNotificationRead } from "../services/labService";
 import logo from "../../../assets/healing_nest_logo.png";
 
 const Navbar = () => {
@@ -24,12 +24,29 @@ const Navbar = () => {
 
   const fetchNotifications = async () => {
     try {
-      const [requests, alertsRes] = await Promise.all([
+      const [requests, alertsRes, myNotifsRes] = await Promise.all([
         getLabRequests(),
-        getInventoryAlerts()
+        getInventoryAlerts(),
+        getMyNotifications().catch(() => []) // Catch error if endpoint not ready
       ]);
 
       const list = [];
+
+      // 0. Add duty schedule notifications
+      const myNotifs = Array.isArray(myNotifsRes) ? myNotifsRes : [];
+      myNotifs.forEach(notif => {
+        if (!notif.isRead) {
+          list.push({
+            id: `duty-${notif.id}`,
+            dbId: notif.id,
+            type: notif.type || 'duty_schedule',
+            title: notif.title,
+            message: notif.message,
+            time: new Date(notif.createdAt || Date.now()),
+            priority: notif.isCritical ? 'critical' : 'normal',
+          });
+        }
+      });
 
       // 1. Add newly incoming lab requests (status = SENT_TO_LAB)
       const newRequests = requests.filter(req => req.status === 'SENT_TO_LAB' && !req.assignedTo);
@@ -94,8 +111,17 @@ const Navbar = () => {
     return date.toLocaleDateString();
   };
 
-  const handleNotificationClick = (notif) => {
+  const handleNotificationClick = async (notif) => {
     setShowNotifications(false);
+    if (notif.dbId) {
+      try {
+        await markNotificationRead(notif.dbId);
+        fetchNotifications();
+      } catch (err) {
+        console.error("Failed to mark notification as read", err);
+      }
+    }
+    
     if (notif.type === 'new_request') {
       navigate(`/lab/requests/${notif.itemId}`);
     } else if (notif.type === 'inventory_alert') {
@@ -180,7 +206,7 @@ const Navbar = () => {
                             
                             <div className="flex-1 min-w-0">
                               <p className="text-[11px] font-bold text-gray-700 leading-tight truncate">{notif.title}</p>
-                              <p className="text-[10px] text-gray-400 font-medium mt-0.5 leading-snug">{notif.message}</p>
+                              <p className="text-[10px] text-gray-400 font-medium mt-0.5 leading-snug whitespace-pre-wrap">{notif.message}</p>
                               <span className="text-[8px] font-bold text-gray-300 uppercase tracking-widest mt-1 block">
                                 {formatTimeAgo(notif.time)}
                               </span>
