@@ -24,30 +24,32 @@ import {
   Pencil,
   X,
   Mail,
-  Phone
+  Phone,
+  Clock
 } from "lucide-react";
 import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
 import ConfirmDisposalModal from "../components/ConfirmDisposalModal.jsx";
 import Swal from "sweetalert2";
+import { usePendingRequests, findPendingRequestForMedicine } from "../utils/pendingRequestsHelper.js";
 
 // ─── Tabs Config ──────────────────────────────────────────────────────────────
 
 const TABS = [
-  { id: "medicines",       label: "Medicines",        icon: Pill },
-  { id: "medicine-groups", label: "Medicine Groups",  icon: FolderHeart },
-  { id: "low-stock",       label: "Low Stock",        icon: AlertTriangle },
-  { id: "expired",         label: "Expired",          icon: Trash2 },
-  { id: "suppliers",       label: "Suppliers",        icon: Truck },
+  { id: "medicines", label: "Medicines", icon: Pill },
+  { id: "medicine-groups", label: "Medicine Groups", icon: FolderHeart },
+  { id: "low-stock", label: "Low Stock", icon: AlertTriangle },
+  { id: "expired", label: "Expired", icon: Trash2 },
+  { id: "suppliers", label: "Suppliers", icon: Truck },
 ];
 
 // ─── Tab: Medicines ───────────────────────────────────────────────────────────
 
 function MedicinesTab({ medicines, groups, isLoading, loadError }) {
   const navigate = useNavigate();
-  const [searchQuery, setSearchQuery]       = useState("");
-  const [selectedGroup, setSelectedGroup]   = useState(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedGroup, setSelectedGroup] = useState(null);
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
-  const { deleteMedicine }                  = useMedicines();
+  const { deleteMedicine } = useMedicines();
   const [disposalTarget, setDisposalTarget] = useState(null);
 
   const promptDeleteMedicine = (medicine) => {
@@ -90,10 +92,10 @@ function MedicinesTab({ medicines, groups, isLoading, loadError }) {
     return result;
   }, [medicines, searchQuery, selectedGroup]);
 
-  const lowStockFontColor  = lowStockCount === 0 ? undefined : "text-orange-500";
+  const lowStockFontColor = lowStockCount === 0 ? undefined : "text-orange-500";
   const lowStockTrendColor = lowStockCount === 0 ? undefined : "text-orange-500";
-  const expiredFontColor   = expiredStockCount === 0 ? undefined : "#B91C1C";
-  const expiredTrendColor  = expiredStockCount === 0 ? undefined : (expiredStockCount > 0 ? "#B91C1C" : "#15803D");
+  const expiredFontColor = expiredStockCount === 0 ? undefined : "#B91C1C";
+  const expiredTrendColor = expiredStockCount === 0 ? undefined : (expiredStockCount > 0 ? "#B91C1C" : "#15803D");
 
   return (
     <div>
@@ -188,14 +190,14 @@ function MedicinesTab({ medicines, groups, isLoading, loadError }) {
               </tr>
             ) : filteredMedicines.length > 0 ? (
               filteredMedicines.slice(0, 10).map((medicine) => {
-                const batches = medicine.stockBatches ?? [];
+                const batches = (medicine.stockBatches ?? []).filter((b) => (b.quantity ?? 0) > 0);
                 const earliestExpiry =
                   batches.length > 0
                     ? new Date(Math.min(...batches.map((b) => new Date(b.expiryDate).getTime())))
                     : null;
                 const status =
                   medicine.activeStock === 0 ? "OUT" :
-                  medicine.activeStock < SHORTAGE_THRESHOLD ? "LOW" : "OK";
+                    medicine.activeStock < SHORTAGE_THRESHOLD ? "LOW" : "OK";
                 const unitPrice = medicine.price ? parseFloat(medicine.price) : 0;
                 return (
                   <MedicineRow
@@ -211,10 +213,10 @@ function MedicinesTab({ medicines, groups, isLoading, loadError }) {
                     expiry={
                       earliestExpiry
                         ? earliestExpiry.toLocaleDateString("en-GB", {
-                            year: "numeric",
-                            month: "short",
-                            day: "numeric",
-                          })
+                          year: "numeric",
+                          month: "short",
+                          day: "numeric",
+                        })
                         : "N/A"
                     }
                     onDelete={() => promptDeleteMedicine(medicine)}
@@ -258,7 +260,7 @@ function MedicinesTab({ medicines, groups, isLoading, loadError }) {
               </button>
               {groups && groups.length > 0 ? (
                 groups.map((group) => {
-                  const groupId   = typeof group === "object" ? group.id : group;
+                  const groupId = typeof group === "object" ? group.id : group;
                   const groupName = typeof group === "object" ? group.groupName : group;
                   return (
                     <button
@@ -321,10 +323,10 @@ function MedicinesTab({ medicines, groups, isLoading, loadError }) {
 
 function MedicineGroupsTab({ groups, medicines }) {
   const [deleteTarget, setDeleteTarget] = useState(null);
-  const [query, setQuery]               = useState("");
-  const [currentPage, setCurrentPage]   = useState(1);
-  const [rowsPerPage, setRowsPerPage]   = useState(10);
-  const { deleteGroup }                 = useMedicineGroups();
+  const [query, setQuery] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const { deleteGroup } = useMedicineGroups();
 
   const totalCount = groups.length;
 
@@ -338,7 +340,7 @@ function MedicineGroupsTab({ groups, medicines }) {
 
   React.useEffect(() => { setCurrentPage(1); }, [query]);
 
-  const totalPages    = Math.ceil(filteredRows.length / rowsPerPage) || 1;
+  const totalPages = Math.ceil(filteredRows.length / rowsPerPage) || 1;
   const paginatedRows = useMemo(() => {
     const startIndex = (currentPage - 1) * rowsPerPage;
     return filteredRows.slice(startIndex, startIndex + rowsPerPage);
@@ -411,7 +413,7 @@ function MedicineGroupsTab({ groups, medicines }) {
             ) : (
               paginatedRows.map((g, idx) => {
                 const displayName = g.groupName || g.name;
-                const count       = medicineCountByGroup[displayName] ?? 0;
+                const count = medicineCountByGroup[displayName] ?? 0;
                 return (
                   <tr key={`${displayName}-${idx}`} className="hover:bg-slate-50/50 transition-colors">
                     <td className="px-8 py-4">
@@ -512,8 +514,8 @@ function MedicineGroupsTab({ groups, medicines }) {
 // ─── Tab: Low Stock ───────────────────────────────────────────────────────────
 
 function LowStockTab({ medicines }) {
-  const [query, setQuery]             = useState("");
-  const [expand, setExpand]           = useState(null);
+  const [query, setQuery] = useState("");
+  const [expand, setExpand] = useState(null);
   const [rowsPerPage, setRowsPerPage] = useState(10);
 
   const lowStockMedicines = useMemo(
@@ -715,8 +717,8 @@ function LowStockTab({ medicines }) {
 // ─── Tab: Expired ─────────────────────────────────────────────────────────────
 
 function ExpiredTab({ medicines }) {
-  const [query, setQuery]             = useState("");
-  const [expand, setExpand]           = useState(null);
+  const [query, setQuery] = useState("");
+  const [expand, setExpand] = useState(null);
   const [rowsPerPage, setRowsPerPage] = useState(10);
 
   const expiredMedicines = useMemo(
@@ -918,15 +920,15 @@ function ExpiredTab({ medicines }) {
 // ─── Shared Sub-components ────────────────────────────────────────────────────
 
 function InventoryStatCard({ label, value, trend, isBlueBorder, isRedBorder, isOrangeBorder, fontColor, trendColor, onClick }) {
-  const isFontClass  = fontColor  && fontColor.startsWith("text-");
+  const isFontClass = fontColor && fontColor.startsWith("text-");
   const isTrendClass = trendColor && trendColor.startsWith("text-");
   const borderLeftClass = isBlueBorder
     ? "border-l-blue-900"
     : isRedBorder
-    ? "border-l-red-600"
-    : isOrangeBorder
-    ? "border-l-orange-500"
-    : "border-l-transparent";
+      ? "border-l-red-600"
+      : isOrangeBorder
+        ? "border-l-orange-500"
+        : "border-l-transparent";
 
   return (
     <button
@@ -953,13 +955,19 @@ function InventoryStatCard({ label, value, trend, isBlueBorder, isRedBorder, isO
 }
 
 function MedicineRow({ medicineId, medicineCode, name, group, stock, total, status, price, expiry, onDelete }) {
-  const navigate   = useNavigate();
+  const navigate = useNavigate();
   const percentage = total > 0 ? (stock / total) * 100 : 0;
 
+  const allPendingRequests = usePendingRequests();
+  const pendingReq = useMemo(
+    () => findPendingRequestForMedicine(allPendingRequests, medicineId, name),
+    [allPendingRequests, medicineId, name]
+  );
+
   const statusConfig = {
-    OK:  { bar: "bg-blue-900",   text: "text-blue-900" },
+    OK: { bar: "bg-blue-900", text: "text-blue-900" },
     LOW: { bar: "bg-orange-500", text: "text-orange-500" },
-    OUT: { bar: "bg-red-500",    text: "text-red-500" },
+    OUT: { bar: "bg-red-500", text: "text-red-500" },
   };
 
   const current = statusConfig[status] || statusConfig.OK;
@@ -972,7 +980,14 @@ function MedicineRow({ medicineId, medicineCode, name, group, stock, total, stat
             <Pill size={16} />
           </div>
           <div>
-            <div className="font-extrabold text-slate-900 text-sm">{name}</div>
+            <div className="flex items-center gap-2">
+              <span className="font-extrabold text-slate-900 text-sm">{name}</span>
+              {pendingReq && (
+                <span className="bg-amber-100 text-amber-800 border border-amber-200 text-[9px] font-black px-1.5 py-0.5 rounded flex items-center gap-0.5" title="Stock request pending admin approval">
+                  <Clock size={10} className="text-amber-600 animate-spin" /> Pending
+                </span>
+              )}
+            </div>
             <div className="text-[10px] text-slate-400 font-bold uppercase mt-0.5">Medicine ID: {medicineCode}</div>
           </div>
         </div>
@@ -991,8 +1006,16 @@ function MedicineRow({ medicineId, medicineCode, name, group, stock, total, stat
       <td className="px-6 py-4 font-extrabold text-slate-800">{price}</td>
       <td className="px-6 py-4">
         <div className="font-extrabold text-slate-800">{expiry}</div>
-        {status === "OUT" && <span className="text-red-500 text-[10px] font-bold block mt-0.5">⚠️ Action Required</span>}
-        {status === "LOW" && <span className="text-orange-500 text-[10px] font-bold block mt-0.5">⚠️ Reorder Soon</span>}
+        {pendingReq ? (
+          <span className="text-amber-600 text-[10px] font-extrabold block mt-0.5 flex items-center gap-1">
+            Request Pending for Review
+          </span>
+        ) : (
+          <>
+            {status === "OUT" && <span className="text-red-500 text-[10px] font-bold block mt-0.5">Reorder Soon</span>}
+            {status === "LOW" && <span className="text-orange-500 text-[10px] font-bold block mt-0.5">Reorder Soon</span>}
+          </>
+        )}
       </td>
       <td className="px-6 py-4 text-center">
         <div className="flex items-center justify-center gap-2.5">
@@ -1002,7 +1025,14 @@ function MedicineRow({ medicineId, medicineCode, name, group, stock, total, stat
           <button onClick={() => navigate(`/medicines/${medicineId}/edit`)} className="p-1.5 text-slate-400 hover:text-orange-500 hover:bg-orange-50 rounded-lg transition-colors" title="Edit Record">
             <Edit2 size={15} />
           </button>
-          <button onClick={() => navigate(`/medicines/${medicineId}/add-stock`)} className="p-1.5 text-slate-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors" title="Add Stock Batch">
+          <button
+            onClick={() => navigate(`/medicines/${medicineId}/add-stock`)}
+            className={`p-1.5 rounded-lg transition-colors ${pendingReq
+              ? "text-amber-600 bg-amber-50 hover:bg-amber-100"
+              : "text-slate-400 hover:text-green-600 hover:bg-green-50"
+              }`}
+            title={pendingReq ? `Stock Request Pending Admin Approval (${pendingReq.id})` : "Request Stock Supply from Admin"}
+          >
             <PackagePlus size={15} />
           </button>
           <button onClick={onDelete} className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Delete Medicine">
@@ -1263,13 +1293,12 @@ function SuppliersTab() {
                   {/* Status badge pill */}
                   <td className="px-6 py-4">
                     <span
-                      className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide ${
-                        s.status?.toUpperCase() === "ACTIVE"
-                          ? "bg-[#0D7A5F] text-white"
-                          : s.status?.toUpperCase() === "PENDING"
+                      className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide ${s.status?.toUpperCase() === "ACTIVE"
+                        ? "bg-[#0D7A5F] text-white"
+                        : s.status?.toUpperCase() === "PENDING"
                           ? "bg-orange-50 text-orange-500 border border-orange-100"
                           : "bg-[#FFEBEE] text-[#D84B4B] border border-red-100"
-                      }`}
+                        }`}
                     >
                       {s.status || "Active"}
                     </span>
@@ -1349,9 +1378,9 @@ function SuppliersTab() {
 
       {/* Edit Modal */}
       {editing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]" onClick={()=>setEditing(null)}>
-          <div className="relative w-full max-w-2xl rounded-2xl bg-white px-8 py-8 shadow-2xl border border-slate-200" onClick={(e)=>e.stopPropagation()}>
-            <button onClick={()=>setEditing(null)} className="absolute right-5 top-5 text-slate-400 hover:text-slate-600">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]" onClick={() => setEditing(null)}>
+          <div className="relative w-full max-w-2xl rounded-2xl bg-white px-8 py-8 shadow-2xl border border-slate-200" onClick={(e) => e.stopPropagation()}>
+            <button onClick={() => setEditing(null)} className="absolute right-5 top-5 text-slate-400 hover:text-slate-600">
               <X size={20} />
             </button>
 
@@ -1385,7 +1414,7 @@ function SuppliersTab() {
             </div>
 
             <div className="mt-6 flex justify-end gap-3">
-              <button onClick={()=>setEditing(null)} className="px-4 py-2 bg-slate-50 text-slate-500 text-xs font-bold rounded-lg border border-slate-200 hover:bg-slate-100 transition-colors">Cancel</button>
+              <button onClick={() => setEditing(null)} className="px-4 py-2 bg-slate-50 text-slate-500 text-xs font-bold rounded-lg border border-slate-200 hover:bg-slate-100 transition-colors">Cancel</button>
               <button onClick={saveEdit} disabled={isSaving} className="px-4 py-2 bg-[#061E8A] text-white text-xs font-bold rounded-lg hover:bg-[#04155f] transition-colors">{isSaving ? 'Saving...' : 'Save Changes'}</button>
             </div>
           </div>
@@ -1420,13 +1449,12 @@ function SuppliersTab() {
                 </div>
                 <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
                   <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Status</span>
-                  <span className={`text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wide inline-block ${
-                    viewingSupplier.status?.toUpperCase() === "ACTIVE"
-                      ? "bg-[#0D7A5F] text-white"
-                      : viewingSupplier.status?.toUpperCase() === "PENDING"
+                  <span className={`text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wide inline-block ${viewingSupplier.status?.toUpperCase() === "ACTIVE"
+                    ? "bg-[#0D7A5F] text-white"
+                    : viewingSupplier.status?.toUpperCase() === "PENDING"
                       ? "bg-orange-50 text-orange-500 border border-orange-100"
                       : "bg-[#FFEBEE] text-[#D84B4B] border border-red-100"
-                  }`}>
+                    }`}>
                     {viewingSupplier.status || "Active"}
                   </span>
                 </div>
@@ -1533,12 +1561,12 @@ export default function Inventory() {
 
   const renderTab = () => {
     switch (activeTab) {
-      case "medicines":       return <MedicinesTab medicines={medicines} groups={groups} isLoading={isLoading} loadError={loadError} />;
+      case "medicines": return <MedicinesTab medicines={medicines} groups={groups} isLoading={isLoading} loadError={loadError} />;
       case "medicine-groups": return <MedicineGroupsTab groups={groups} medicines={medicines} />;
-      case "low-stock":       return <LowStockTab medicines={medicines} />;
-      case "expired":         return <ExpiredTab medicines={medicines} />;
-      case "suppliers":       return <SuppliersTab />;
-      default:                return <MedicinesTab medicines={medicines} groups={groups} isLoading={isLoading} loadError={loadError} />;
+      case "low-stock": return <LowStockTab medicines={medicines} />;
+      case "expired": return <ExpiredTab medicines={medicines} />;
+      case "suppliers": return <SuppliersTab />;
+      default: return <MedicinesTab medicines={medicines} groups={groups} isLoading={isLoading} loadError={loadError} />;
     }
   };
 
@@ -1562,11 +1590,10 @@ export default function Inventory() {
             <button
               key={tab.id}
               onClick={() => handleTabChange(tab.id)}
-              className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-[11px] font-extrabold transition-all cursor-pointer whitespace-nowrap ${
-                active
-                  ? "bg-white text-[#061E8A] shadow-sm shadow-slate-200"
-                  : "text-slate-500 hover:text-slate-700"
-              }`}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-[11px] font-extrabold transition-all cursor-pointer whitespace-nowrap ${active
+                ? "bg-white text-[#061E8A] shadow-sm shadow-slate-200"
+                : "text-slate-500 hover:text-slate-700"
+                }`}
             >
               <tab.icon size={13} />
               {tab.label}

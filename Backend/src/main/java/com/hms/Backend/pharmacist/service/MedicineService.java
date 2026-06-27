@@ -139,7 +139,11 @@ public class MedicineService {
         }
 
         Medicine medicine = new Medicine();
-        medicine.setSku(generateNextSku());
+        if (payload.getSku() != null && !payload.getSku().isBlank() && medicineRepository.findBySku(payload.getSku()).isEmpty()) {
+            medicine.setSku(payload.getSku());
+        } else {
+            medicine.setSku(generateNextSku());
+        }
         medicine.setName(name);
         medicine.setGroup(payload.getGroup());
         medicine.setManufacturer(payload.getManufacturer());
@@ -345,7 +349,21 @@ public class MedicineService {
     }
 
     private String generateNextSku() {
-        long nextNumber = medicineRepository.count() + 1;
+        List<Medicine> all = medicineRepository.findAll();
+        long maxNum = 0;
+        for (Medicine m : all) {
+            if (m.getSku() != null) {
+                String s = m.getSku();
+                int idx = s.lastIndexOf('-');
+                if (idx != -1) {
+                    try {
+                        long n = Long.parseLong(s.substring(idx + 1));
+                        if (n > maxNum) maxNum = n;
+                    } catch (Exception e) {}
+                }
+            }
+        }
+        long nextNumber = maxNum + 1;
         String sku = "SKU-" + nextNumber;
 
         while (medicineRepository.findBySku(sku).isPresent()) {
