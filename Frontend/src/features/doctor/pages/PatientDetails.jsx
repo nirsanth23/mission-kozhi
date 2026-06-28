@@ -5,7 +5,7 @@ import { getDoctorPatient, getDoctorPatients } from '../api/patientsApi';
 import { getPatientVisits } from '../api/patientVisitsApi';
 import { getObservationsByPatient } from '../api/observationsApi';
 import { getDoctorProfile } from '../api/doctorProfileApi';
-import { getDoctorsDirectory, getReferableDoctors, createDoctorReferral } from '../api/doctorReferralsApi';
+import { getDoctorsDirectory } from '../api/doctorReferralsApi';
 import { formatDoctorDisplayName } from '../utils/doctorName';
 import Swal from 'sweetalert2';
 
@@ -21,19 +21,6 @@ const PatientDetails = () => {
   const [doctorNameByCode, setDoctorNameByCode] = useState({});
   const [rosterPatients, setRosterPatients] = useState([]);
 
-  // Specialist referral states
-  const [specialistName, setSpecialistName] = useState('');
-  const [showDropdown, setShowDropdown] = useState(false);
-  const [isSpecialistSelected, setIsSpecialistSelected] = useState(false);
-  const [selectedSpecialist, setSelectedSpecialist] = useState(null);
-  const [referableDoctors, setReferableDoctors] = useState([]);
-  const [isSubmittingReferral, setIsSubmittingReferral] = useState(false);
-  const [referralNotes, setReferralNotes] = useState('');
-
-  // Diagnosis state
-  const [diagnosis, setDiagnosis] = useState('');
-
-  const dropdownRef = useRef(null);
 
   useEffect(() => {
     const loadPatientData = async () => {
@@ -100,126 +87,6 @@ const PatientDetails = () => {
     loadDoctorDirectory();
   }, []);
 
-  useEffect(() => {
-    const loadReferableDoctors = async () => {
-      try {
-        const doctors = await getReferableDoctors();
-        setReferableDoctors(Array.isArray(doctors) ? doctors : []);
-      } catch {
-        setReferableDoctors([]);
-      }
-    };
-    loadReferableDoctors();
-  }, []);
-
-  useEffect(() => {
-    if (patient) {
-      setDiagnosis(localStorage.getItem(`patientDiagnosis_${patient.patientCode}`) || patient.diagnosis || '');
-    }
-  }, [patient]);
-
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setShowDropdown(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  const filteredSpecialists = referableDoctors.filter((doctor) => {
-    const query = specialistName.toLowerCase().trim();
-    if (!query) {
-      return true;
-    }
-    const docName = (doctor.doctorName || '').toLowerCase();
-    const docCode = (doctor.doctorCode || '').toLowerCase();
-    const specialization = (doctor.specialization || '').toLowerCase();
-    return docName.includes(query) || docCode.includes(query) || specialization.includes(query);
-  });
-
-  const handleReferClick = async () => {
-    if (!isSpecialistSelected) {
-      if (specialistName.trim() === '') {
-        Swal.fire({
-          title: 'Validation Error',
-          text: 'Please search and select a valid specialist.',
-          icon: 'warning',
-          confirmButtonColor: '#061E8A',
-        });
-      } else {
-        Swal.fire({
-          title: 'Validation Error',
-          text: "This specialist doesn't exist in the system. Please select a valid option.",
-          icon: 'warning',
-          confirmButtonColor: '#061E8A',
-        });
-      }
-      return;
-    }
-
-    const patientCode = patient?.patientCode || patient?.id;
-    const patientName = patient?.fullName || patient?.name;
-    if (!patientCode || !patientName || !selectedSpecialist?.doctorCode) {
-      Swal.fire({
-        title: 'Error',
-        text: 'Missing patient or doctor details for referral. Please try again.',
-        icon: 'error',
-        confirmButtonColor: '#061E8A',
-      });
-      return;
-    }
-
-    try {
-      setIsSubmittingReferral(true);
-      await createDoctorReferral({
-        patientCode,
-        patientName,
-        toDoctorCode: selectedSpecialist.doctorCode,
-        notes: referralNotes?.trim() || null,
-        visitId: null, // Backend automatically registers a visit if null
-      });
-
-      Swal.fire({
-        title: 'Success!',
-        text: 'Reference sent to the Specialist successfully',
-        icon: 'success',
-        confirmButtonColor: '#061E8A',
-      });
-
-      setSpecialistName('');
-      setReferralNotes('');
-      setIsSpecialistSelected(false);
-      setSelectedSpecialist(null);
-    } catch (error) {
-      const apiMessage = error?.response?.data?.message;
-      Swal.fire({
-        title: 'Error',
-        text: apiMessage || 'Failed to send referral. Please try again.',
-        icon: 'error',
-        confirmButtonColor: '#061E8A',
-      });
-    } finally {
-      setIsSubmittingReferral(false);
-    }
-  };
-
-  const handleSaveDiagnosis = () => {
-    if (patient?.patientCode) {
-      localStorage.setItem(`patientDiagnosis_${patient.patientCode}`, diagnosis);
-      Swal.fire({
-        title: 'Success!',
-        text: 'Clinical Diagnosis updated successfully',
-        icon: 'success',
-        confirmButtonColor: '#061E8A',
-        toast: true,
-        position: 'top-end',
-        timer: 3000,
-        showConfirmButton: false,
-      });
-    }
-  };
 
   const handleUrgentEscalation = () => {
     Swal.fire({
@@ -461,28 +328,6 @@ const PatientDetails = () => {
 
           </div>
 
-          {/* Clinical Diagnosis Card */}
-          <div className="bg-white rounded-[2rem] p-6 shadow-sm border border-gray-100">
-            <h3 className="text-[16px] font-bold text-gray-900 mb-4 tracking-tight">Clinical Diagnosis</h3>
-            <div className="flex flex-col gap-3">
-              <textarea
-                value={diagnosis}
-                onChange={(e) => setDiagnosis(e.target.value)}
-                placeholder="Enter clinical diagnoses, condition summary, or observations here..."
-                className="w-full bg-white border border-gray-200 rounded-xl p-4 text-[13.5px] text-gray-800 placeholder-gray-400 outline-none focus:border-[#061E8A] transition-colors resize-none font-medium"
-                rows="3"
-              />
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={handleSaveDiagnosis}
-                  className="bg-[#061E8A] hover:bg-[#0A2BA8] text-white px-6 py-2 rounded-lg font-bold text-[13px] transition-colors shadow-sm outline-none cursor-pointer"
-                >
-                  Update Diagnosis
-                </button>
-              </div>
-            </div>
-          </div>
 
           {/* Vitals Trends Chart */}
           <div className="bg-white rounded-[2rem] p-6 shadow-sm border border-gray-100">
@@ -561,82 +406,6 @@ const PatientDetails = () => {
             </div>
           </div>
 
-          {/* Refer a Specialist Card */}
-          <div className="bg-white rounded-[2rem] p-8 shadow-sm border border-gray-100">
-            <h3 className="text-[16px] font-bold text-gray-900 mb-4 tracking-tight">Refer a Specialist</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-              
-              {/* Left Column: Search dropdown */}
-              <div className="relative" ref={dropdownRef}>
-                <label className="block text-[12px] font-bold text-gray-500 mb-2 uppercase tracking-wide">Select Specialist</label>
-                <div className="bg-white rounded-xl border border-gray-200 p-2.5 flex items-center relative z-10">
-                  <input
-                    type="text"
-                    value={specialistName}
-                    onChange={(e) => {
-                      setSpecialistName(e.target.value);
-                      setSelectedSpecialist(null);
-                      setIsSpecialistSelected(false);
-                      setShowDropdown(true);
-                    }}
-                    onFocus={() => setShowDropdown(true)}
-                    placeholder="Search by Code, Name, or Specialty..."
-                    className="w-full bg-transparent outline-none px-3 text-[13.5px] text-gray-800 placeholder-gray-400"
-                  />
-                </div>
-                
-                {showDropdown && specialistName && (
-                  <ul className="absolute top-full mt-2 left-0 right-0 bg-white rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.1)] border border-gray-100 max-h-48 overflow-y-auto z-20 py-2">
-                    {filteredSpecialists.length > 0 ? (
-                      filteredSpecialists.map((doc) => (
-                        <li
-                          key={doc.doctorCode}
-                          onMouseDown={(e) => {
-                            e.preventDefault();
-                            setSpecialistName(`${doc.doctorCode} - ${formatDoctorDisplayName(doc.doctorName)}`);
-                            setSelectedSpecialist(doc);
-                            setIsSpecialistSelected(true);
-                            setShowDropdown(false);
-                          }}
-                          className="px-6 py-2.5 text-[13.5px] text-gray-700 hover:bg-gray-55 hover:text-[#4DA3D4] cursor-pointer transition-colors"
-                        >
-                          <span className="font-semibold">{doc.doctorCode}</span> - {formatDoctorDisplayName(doc.doctorName)}
-                          {doc.specialization ? ` (${doc.specialization})` : ''}
-                        </li>
-                      ))
-                    ) : (
-                      <li className="px-6 py-3 text-[13.5px] text-gray-400 italic">
-                        No specialist found matching "{specialistName}"
-                      </li>
-                    )}
-                  </ul>
-                )}
-              </div>
-
-              {/* Right Column: Reason/Notes & Button */}
-              <div className="flex flex-col gap-2">
-                <label className="block text-[12px] font-bold text-gray-500 mb-2 uppercase tracking-wide">Referral Notes / Reason</label>
-                <div className="flex flex-col sm:flex-row gap-3">
-                  <input
-                    type="text"
-                    value={referralNotes}
-                    onChange={(e) => setReferralNotes(e.target.value)}
-                    placeholder="Enter clinical reasons or comments (optional)..."
-                    className="flex-1 bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-[13.5px] text-gray-800 placeholder-gray-400 outline-none focus:border-[#53B4E4] transition-colors"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleReferClick}
-                    disabled={isSubmittingReferral}
-                    className="bg-[#53B4E4] hover:bg-[#459ec7] text-white px-8 py-2.5 rounded-xl font-bold text-[13.5px] transition-colors shadow-sm outline-none shrink-0 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    {isSubmittingReferral ? 'Referring...' : 'Refer Specialist'}
-                  </button>
-                </div>
-              </div>
-
-            </div>
-          </div>
 
         </div>
 
