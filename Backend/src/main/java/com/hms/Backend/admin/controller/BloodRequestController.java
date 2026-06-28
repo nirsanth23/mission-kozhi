@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.hms.Backend.admin.annotation.Auditable;
 import com.hms.Backend.admin.model.BloodRequest;
 import com.hms.Backend.admin.service.BloodRequestService;
 
@@ -31,17 +32,20 @@ public class BloodRequestController {
     }
 
     @PostMapping
+    @Auditable(action = "CREATE", module = "Blood Bank")
     public BloodRequest createRequest(@RequestBody BloodRequest request) {
         return service.createRequest(request);
     }
 
     @PutMapping("/{id}/status")
+    @Auditable(action = "UPDATE", module = "Blood Bank")
     public BloodRequest updateRequestStatus(@PathVariable Long id, @RequestBody Map<String, String> payload) {
         String status = payload.get("status");
         return service.updateRequestStatus(id, status);
     }
 
     @DeleteMapping("/{id}")
+    @Auditable(action = "DELETE", module = "Blood Bank")
     public void deleteRequest(@PathVariable Long id) {
         service.deleteRequest(id);
     }
