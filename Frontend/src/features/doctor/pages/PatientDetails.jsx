@@ -339,7 +339,15 @@ const PatientDetails = () => {
               <div className="flex flex-wrap gap-2.5">
                 <button
                   onClick={() => navigate(`/doctor/patients/${patient.id}/consultation`, { 
-                    state: { fromLabel: 'Patient Details', fromPath: location.pathname, patientDetailsBreadcrumb: breadcrumbState } 
+                    state: { 
+                      fromLabel: 'Patient Details', 
+                      fromPath: location.pathname, 
+                      patientDetailsBreadcrumb: breadcrumbState,
+                      breadcrumbs: [
+                        { label: breadcrumbLabel, path: breadcrumbPath },
+                        { label: 'Patient Details', path: location.pathname }
+                      ]
+                    } 
                   })}
                   className="bg-[#061E8A] hover:bg-[#0A2BA8] text-white px-5 py-2 rounded-xl font-bold text-[12.5px] transition-colors shadow-sm outline-none flex items-center gap-1.5 cursor-pointer"
                 >
@@ -348,7 +356,15 @@ const PatientDetails = () => {
                 </button>
                 <button
                   onClick={() => navigate(`/doctor/patients/${patient.id}/add-notes`, { 
-                    state: { fromLabel: 'Patient Details', fromPath: location.pathname, patientDetailsBreadcrumb: breadcrumbState } 
+                    state: { 
+                      fromLabel: 'Patient Details', 
+                      fromPath: location.pathname, 
+                      patientDetailsBreadcrumb: breadcrumbState,
+                      breadcrumbs: [
+                        { label: breadcrumbLabel, path: breadcrumbPath },
+                        { label: 'Patient Details', path: location.pathname }
+                      ]
+                    } 
                   })}
                   className="bg-white border border-gray-200 hover:bg-gray-50 text-[#061E8A] px-5 py-2 rounded-xl font-bold text-[12.5px] transition-colors shadow-sm outline-none flex items-center gap-1.5 cursor-pointer"
                 >
@@ -358,7 +374,15 @@ const PatientDetails = () => {
                 
                 <button
                   onClick={() => navigate(`/doctor/patients/${patient.id}/request-test`, { 
-                    state: { fromLabel: 'Patient Details', fromPath: location.pathname, patientDetailsBreadcrumb: breadcrumbState } 
+                    state: { 
+                      fromLabel: 'Patient Details', 
+                      fromPath: location.pathname, 
+                      patientDetailsBreadcrumb: breadcrumbState,
+                      breadcrumbs: [
+                        { label: breadcrumbLabel, path: breadcrumbPath },
+                        { label: 'Patient Details', path: location.pathname }
+                      ]
+                    } 
                   })}
                   className="bg-white border border-gray-200 hover:bg-gray-50 text-[#061E8A] px-5 py-2 rounded-xl font-bold text-[12.5px] transition-colors shadow-sm outline-none flex items-center gap-1.5 cursor-pointer"
                 >
@@ -368,7 +392,15 @@ const PatientDetails = () => {
 
                 <button
                   onClick={() => navigate(`/doctor/patients/${patient.id}/prescribe`, { 
-                    state: { fromLabel: 'Patient Details', fromPath: location.pathname, patientDetailsBreadcrumb: breadcrumbState } 
+                    state: { 
+                      fromLabel: 'Patient Details', 
+                      fromPath: location.pathname, 
+                      patientDetailsBreadcrumb: breadcrumbState,
+                      breadcrumbs: [
+                        { label: breadcrumbLabel, path: breadcrumbPath },
+                        { label: 'Patient Details', path: location.pathname }
+                      ]
+                    } 
                   })}
                   className="bg-white border border-gray-200 hover:bg-gray-50 text-[#061E8A] px-5 py-2 rounded-xl font-bold text-[12.5px] transition-colors shadow-sm outline-none flex items-center gap-1.5 cursor-pointer"
                 >

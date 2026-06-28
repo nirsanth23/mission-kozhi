@@ -353,6 +353,10 @@ export default function Consultation() {
                     state: {
                       fromLabel: 'Consultation',
                       fromPath: `/doctor/patients/${id}/consultation`,
+                      breadcrumbs: [
+                        ...(location.state?.breadcrumbs || [{ label: fromLabel, path: fromPath }]),
+                        { label: 'Consultation', path: `/doctor/patients/${id}/consultation` }
+                      ],
                       appointmentId,
                       visitId,
                       consultationActivity: { chiefComplaint, diagnosis }

@@ -257,16 +257,29 @@ const AddNotes = () => {
         {/* ================= HEADER / BREADCRUMB ================= */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shrink-0">
           <h1 className="text-[24px] font-bold text-gray-900 tracking-tight flex items-center gap-2">
-            {breadcrumbLabel !== 'Patient Details' && (
+            {location.state?.breadcrumbs ? (
+              location.state.breadcrumbs.map((crumb, idx) => (
+                <React.Fragment key={idx}>
+                  <Link to={crumb.path} className="text-gray-600 hover:text-gray-900 transition-colors">
+                    {crumb.label}
+                  </Link>
+                  <span className="text-gray-400 text-lg">&gt;</span>
+                </React.Fragment>
+              ))
+            ) : (
               <>
-                <Link to={breadcrumbPath} className="text-gray-600 hover:text-gray-900 transition-colors">{breadcrumbLabel}</Link> 
+                {breadcrumbLabel !== 'Patient Details' && (
+                  <>
+                    <Link to={breadcrumbPath} className="text-gray-600 hover:text-gray-900 transition-colors">{breadcrumbLabel}</Link> 
+                    <span className="text-gray-400 text-lg">&gt;</span> 
+                  </>
+                )}
+                <Link to={`/doctor/patients/${id}`} state={location.state?.patientDetailsBreadcrumb || breadcrumbState} className="text-gray-600 hover:text-gray-900 transition-colors">
+                  Patient Files
+                </Link>
                 <span className="text-gray-400 text-lg">&gt;</span> 
               </>
             )}
-            <Link to={`/doctor/patients/${id}`} state={location.state?.patientDetailsBreadcrumb || breadcrumbState} className="text-gray-600 hover:text-gray-900 transition-colors">
-              Patient Files
-            </Link>
-            <span className="text-gray-400 text-lg">&gt;</span> 
             <span>Refer Specialist</span>
           </h1>
         </div>
