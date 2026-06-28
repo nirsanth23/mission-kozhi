@@ -3,6 +3,7 @@ package com.hms.Backend.login.controller;
 import com.hms.Backend.login.dto.LoginRequest;
 import com.hms.Backend.login.dto.LoginResponse;
 import com.hms.Backend.login.service.AuthService;
+import com.hms.Backend.admin.annotation.Auditable;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -25,6 +26,12 @@ public class AuthController {
         } catch (RuntimeException e) {
             return ResponseEntity.status(401).body(Map.of("message", e.getMessage()));
         }
+    }
+
+    @PostMapping("/logout")
+    @Auditable(action = "LOGOUT", module = "Authentication")
+    public ResponseEntity<?> logout() {
+        return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
     }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)

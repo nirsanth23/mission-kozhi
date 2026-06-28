@@ -57,6 +57,8 @@ public class LabPortalService {
     private final LabInventoryService labInventoryService;
     private final LabTestBillingRepository billingRepository;
     private final ObjectMapper objectMapper;
+    private final LabEmailService labEmailService;
+    private final LabTechnicianNotificationRepository notificationRepository;
 
     @Value("${app.upload.dir:uploads/lab}")
     private String uploadDir;
@@ -372,10 +374,18 @@ public class LabPortalService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not in processing state.");
         }
 
-        LabResult result = new LabResult();
-        result.setRequestItem(item);
+        // Check if a result already exists — update it, otherwise create a new result
+        LabResult result = resultRepository
+                .findByRequestItemId(itemId)
+                .orElseGet(() -> {
+                    LabResult r = new LabResult();
+                    r.setRequestItem(item);
+                    return r;
+                });
+
         result.setSubmittedBy(username);
         result.setSubmittedAt(LocalDateTime.now());
+        result.setResultStatus(LabResultStatus.PENDING_VALIDATION);
 
         if (submission != null) {
             result.setValueNumber(submission.getValueNumber());
@@ -411,7 +421,7 @@ public class LabPortalService {
                     result.setResultData(objectMapper.writeValueAsString(complexData));
                 }
             } catch (Exception e) {
-                log.error("CRITICAL: Failed to serialize microbiology result data: {}", e.getMessage());
+                log.error("CRITICAL: Failed to serialize result data: {}", e.getMessage());
             }
         }
 
@@ -429,10 +439,8 @@ public class LabPortalService {
 
         resultRepository.save(result);
 
-        item.setStatus(STATUS_COMPLETED);
-        item.setCompletedAt(LocalDateTime.now());
-        itemRepository.save(item);
-        //Auto deduction of inventory for completed test
+        // Item stays PROCESSING — COMPLETED only when peer validates and releases
+        // Inventory auto-deduction and billing at submit time
         try {
             labInventoryService.autoDeductForCompletedTest(
                     item.getTestCode(),
@@ -442,7 +450,7 @@ public class LabPortalService {
             log.warn("Inventory auto-deduction failed for item {}: {}", item.getId(), e.getMessage());
         }
 
-        // Lab billing logic
+        // Lab billing logic at submit time
         try {
             BigDecimal testAmount = BigDecimal.ZERO;
             Optional<AdminServiceLabPricing> pricingOpt = pricingRepository
@@ -472,18 +480,239 @@ public class LabPortalService {
             log.error("Failed to create lab billing record for item {}: {}", item.getId(), e.getMessage());
         }
 
-        String testCategory = "General";
-        Optional<DoctorLabTest> testOpt = testRepository.findByTestCodeIgnoreCase(item.getTestCode());
-        if (testOpt.isPresent()) {
-            testCategory = testOpt.get().getLabCategory().name();
+        // PDF is NOT generated here — it is generated on validateAndRelease
+        return LabResultSubmissionResponseDto.builder()
+                .pdfUrl(null)
+                .pdfReportId(null)
+                .message("Result submitted for validation")
+                .build();
+    }
+
+    /**
+     * Save a partial result as DRAFT without affecting item status or generating PDF.
+     */
+    @Transactional
+    public LabResultSubmissionResponseDto saveDraft(Long itemId, LabResultSubmissionDto submission, MultipartFile file) {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        DoctorLabRequestItem item = itemRepository.findById(itemId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Test not found"));
+
+        // Check if a draft or pending result already exists — update it
+        Optional<LabResult> existingOpt = resultRepository.findByRequestItemId(itemId);
+        LabResult result;
+        if (existingOpt.isPresent() && existingOpt.get().getResultStatus() == LabResultStatus.DRAFT) {
+            result = existingOpt.get();
+        } else if (existingOpt.isPresent()) {
+            // Existing non-draft — create new draft is not allowed; just return
+            return LabResultSubmissionResponseDto.builder()
+                    .message("Cannot save draft: result is already submitted or released")
+                    .build();
+        } else {
+            result = new LabResult();
+            result.setRequestItem(item);
         }
 
-        // Pdf generation logic
+        result.setSubmittedBy(username);
+        result.setSubmittedAt(LocalDateTime.now());
+        result.setResultStatus(LabResultStatus.DRAFT);
+
+        if (submission != null) {
+            if (submission.getValueNumber() != null) result.setValueNumber(submission.getValueNumber());
+            if (submission.getUnit() != null) result.setUnit(submission.getUnit());
+            if (submission.getValueText() != null) result.setValueText(submission.getValueText());
+            if (submission.getOverallComments() != null) result.setOverallComments(submission.getOverallComments());
+
+            try {
+                Map<String, Object> complexData = new HashMap<>();
+                if (submission.getPanelResultsJson() != null)
+                    complexData.put("panelResults", submission.getPanelResultsJson());
+                if (submission.getSensitivityJson() != null)
+                    complexData.put("sensitivity", submission.getSensitivityJson());
+                if (submission.getStructuredFindingsJson() != null)
+                    complexData.put("structuredFindings", submission.getStructuredFindingsJson());
+                if (submission.getOrganism() != null)
+                    complexData.put("organism", submission.getOrganism());
+                if (submission.getColonyCount() != null)
+                    complexData.put("colonyCount", submission.getColonyCount());
+                if (submission.getInterpretation() != null)
+                    complexData.put("interpretation", submission.getInterpretation());
+                if (submission.getDiagnosisSummary() != null)
+                    complexData.put("diagnosisSummary", submission.getDiagnosisSummary());
+                if (submission.getResultValue() != null)
+                    complexData.put("resultValue", submission.getResultValue());
+                if (submission.getCtValue() != null)
+                    complexData.put("ctValue", submission.getCtValue());
+                if (!complexData.isEmpty()) {
+                    result.setResultData(objectMapper.writeValueAsString(complexData));
+                }
+            } catch (Exception e) {
+                log.error("Failed to serialize draft data: {}", e.getMessage());
+            }
+        }
+
+        if (file != null && !file.isEmpty()) {
+            try {
+                String fileName = UUID.randomUUID().toString() + "_" + file.getOriginalFilename();
+                Path path = Paths.get(uploadDir).resolve(fileName);
+                Files.createDirectories(path.getParent());
+                Files.copy(file.getInputStream(), path);
+                result.setFileUrl("/uploads/lab/" + fileName);
+            } catch (IOException e) {
+                log.warn("Failed to store draft file: {}", e.getMessage());
+            }
+        }
+
+        resultRepository.save(result);
+        // Item status stays as PROCESSING — no change
+
+        return LabResultSubmissionResponseDto.builder()
+                .message("Draft saved successfully")
+                .build();
+    }
+
+    /**
+     * Returns the existing LabResult (Draft, Pending Validation, or Released) mapped to LabResultSubmissionDto
+     * for verification or pre-population.
+     */
+    public Map<String, Object> getDraft(Long itemId) {
+        Optional<LabResult> draftOpt = resultRepository.findByRequestItemId(itemId);
+
+        if (draftOpt.isEmpty()) {
+            return null;
+        }
+
+        LabResult draft = draftOpt.get();
+        Map<String, Object> result = new HashMap<>();
+        result.put("savedAt", draft.getSubmittedAt());
+        result.put("overallComments", draft.getOverallComments());
+        result.put("valueNumber", draft.getValueNumber());
+        result.put("unit", draft.getUnit());
+        result.put("valueText", draft.getValueText());
+        result.put("fileUrl", draft.getFileUrl());
+        result.put("validationNotes", draft.getValidationNotes());
+
+        result.put("submittedBy", draft.getSubmittedBy());
+        if (draft.getSubmittedBy() != null) {
+            labTechnicianRepository.findByLabTechId(draft.getSubmittedBy()).ifPresentOrElse(tech -> {
+                result.put("submittedByName", tech.getName());
+                result.put("submittedBySignature", tech.getSignatureImage());
+            }, () -> {
+                result.put("submittedByName", draft.getSubmittedBy());
+            });
+        }
+
+        if (draft.getResultData() != null) {
+            try {
+                Map<String, Object> complexData = objectMapper.readValue(
+                        draft.getResultData(), new TypeReference<>() {});
+                result.putAll(complexData);
+            } catch (Exception e) {
+                log.debug("Could not parse draft result data: {}", e.getMessage());
+            }
+        }
+        return result;
+    }
+
+    public List<LabRequestItemDto> getTestsPendingValidation() {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        LabTechnicianDto profile = getCurrentlyLoggedInTechnicianProfile();
+        LabCategory category = normalizeLabCategory(profile.getAssignedLab());
+
+        List<LabResult> pending = resultRepository.findPendingValidationExcludingUserAndLabCategory(
+                LabResultStatus.PENDING_VALIDATION, username, category);
+
+        return pending.stream()
+                .map(r -> {
+                    LabRequestItemDto dto = toItemDto(r.getRequestItem());
+                    dto.setSubmittedBy(r.getSubmittedBy());
+                    dto.setSubmittedAt(r.getSubmittedAt());
+                    return dto;
+                })
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Validates and releases a lab result.
+     * - Checks peer rule: validator cannot be the same as submitter
+     * - Generates PDF with dual signatures
+     * - Sends email to patient
+     * - Marks item as COMPLETED
+     */
+    @Transactional
+    public LabResultSubmissionResponseDto validateAndRelease(Long itemId, String validatorNotes) {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+
+        DoctorLabRequestItem item = itemRepository.findById(itemId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Test order not found"));
+
+        LabResult result = resultRepository.findByRequestItemId(itemId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No result found for this item"));
+
+        // Strict peer validation rule
+        if (result.getSubmittedBy() != null && result.getSubmittedBy().equals(username)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You cannot validate your own result");
+        }
+
+        if (result.getResultStatus() != LabResultStatus.PENDING_VALIDATION) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Result is not pending validation. Current status: " + result.getResultStatus());
+        }
+
+        // Get validator's full name
+        String validatorFullName = userRepository.findByUsername(username)
+                .map(u -> u.getFullName() != null ? u.getFullName() : username)
+                .orElse(username);
+
+        // Set validation metadata
+        LocalDateTime validatedAt = LocalDateTime.now();
+        result.setValidatedBy(username);
+        result.setValidatedAt(validatedAt);
+        result.setResultStatus(LabResultStatus.RELEASED);
+
+        if (validatorNotes != null && !validatorNotes.isBlank()) {
+            String existingComments = result.getOverallComments() != null ? result.getOverallComments() : "";
+            result.setOverallComments(existingComments +
+                    (existingComments.isBlank() ? "" : "\n") +
+                    "[Validator note]: " + validatorNotes);
+        }
+
+        resultRepository.save(result);
+
+        // Mark item as COMPLETED
+        item.setStatus(STATUS_COMPLETED);
+        item.setCompletedAt(validatedAt);
+        itemRepository.save(item);
+
+        // Reconstruct submission DTO from stored data for PDF
+        LabResultSubmissionDto submissionDto = reconstructSubmissionDto(result);
+
+        // Generate PDF with dual signatures
         String pdfUrl = null;
         Long pdfId = null;
+        String absolutePdfPath = null;
+        String testCategory = "General";
         try {
-            LabPdfReportData pdfData = buildPdfData(item, result, submission, username);
+            Optional<DoctorLabTest> testOpt = testRepository.findByTestCodeIgnoreCase(item.getTestCode());
+            if (testOpt.isPresent()) {
+                testCategory = testOpt.get().getLabCategory().name();
+            }
+
+            LabPdfReportData pdfData = buildPdfData(item, result, submissionDto, result.getSubmittedBy());
+
+            // Set dual-signature fields
+            pdfData.setValidatorName(validatorFullName);
+            pdfData.setValidatedAt(validatedAt);
+            pdfData.setSubmittedAt(result.getSubmittedAt());
+            pdfData.setTechnicianSignatureImagePath(resolveTechnicianSignaturePath(result.getSubmittedBy()));
+            pdfData.setValidatorSignatureImagePath(resolveTechnicianSignaturePath(username));
+
             pdfUrl = pdfGeneratorService.generateAndSave(pdfData);
+
+            // Build absolute path for email attachment
+            String relPath = pdfUrl.startsWith("/") ? pdfUrl.substring(1) : pdfUrl;
+            absolutePdfPath = Paths.get("uploads").resolve(relPath.replace("lab-reports/", "lab-reports/")).toAbsolutePath().toString();
+            // Simpler: resolve from baseUploadDir via the relativeUrlPath structure
+            absolutePdfPath = Paths.get("uploads").resolve(relPath).toAbsolutePath().toString();
 
             LabReportPdf pdfReport = LabReportPdf.builder()
                     .requestItemId(item.getId())
@@ -497,22 +726,199 @@ public class LabPortalService {
                     .labCategory(testCategory)
                     .barcode(item.getBarcode())
                     .pdfUrl(pdfUrl)
-                    .generatedAt(LocalDateTime.now())
+                    .generatedAt(validatedAt)
                     .generatedBy(username)
-                    .status("GENERATED")
+                    .status("RELEASED")
                     .build();
 
             LabReportPdf saved = pdfRepository.save(pdfReport);
             pdfId = saved.getId();
         } catch (Exception e) {
-            // Silently handle or log properly in production if needed
+            log.error("PDF generation failed during validateAndRelease for item {}: {}", itemId, e.getMessage());
+        }
+
+        // Send email to patient (best-effort, non-blocking)
+        try {
+            String patientEmail = fetchPatientEmail(item);
+            if (patientEmail != null && !patientEmail.isBlank() && absolutePdfPath != null) {
+                labEmailService.sendLabReportToPatient(
+                        patientEmail,
+                        item.getRequest().getPatientName(),
+                        item.getTestName(),
+                        absolutePdfPath
+                );
+            }
+        } catch (Exception e) {
+            log.warn("Email dispatch failed for item {}: {}", itemId, e.getMessage());
         }
 
         return LabResultSubmissionResponseDto.builder()
                 .pdfUrl(pdfUrl)
                 .pdfReportId(pdfId)
-                .message("Result submitted successfully")
+                .message("Result validated and released successfully")
                 .build();
+    }
+
+    /**
+     * Returns a result to DRAFT status for correction by the original technician.
+     */
+    @Transactional
+    public LabResultSubmissionResponseDto returnForCorrection(Long itemId, String remarks) {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+
+        LabResult result = resultRepository.findByRequestItemId(itemId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No result found for this item"));
+
+        result.setResultStatus(LabResultStatus.DRAFT);
+        result.setValidationNotes(remarks);
+        resultRepository.save(result);
+
+        // Ensure the request item is still set to PROCESSING status
+        DoctorLabRequestItem item = result.getRequestItem();
+        item.setStatus(STATUS_PROCESSING);
+        itemRepository.save(item);
+
+        log.info("Result for item {} returned for correction by {} with remarks: {}", itemId, username, remarks);
+
+        // Send notification alert to the technician who entered/submitted the result
+        String technician = result.getSubmittedBy();
+        if (technician != null) {
+            try {
+                LabTechnicianNotification notification = new LabTechnicianNotification();
+                notification.setLabTechId(technician);
+                notification.setTitle("Result Returned for Correction");
+                notification.setMessage(String.format("Test '%s' for Patient %s was returned for correction. Reason: %s",
+                        item.getTestName(),
+                        item.getRequest().getPatientName(),
+                        remarks != null && !remarks.trim().isEmpty() ? remarks : "Review required"));
+                notification.setType("correction");
+                notification.setUnitName("Lab");
+                notification.setWeekStartDate(LocalDate.now());
+                notification.setScheduleHash(String.valueOf(itemId)); // scheduleHash maps directly to the test's itemId
+                notification.setIsCritical(true);
+                notification.setIsRead(false);
+                notificationRepository.save(notification);
+            } catch (Exception e) {
+                log.error("Failed to create return notification: {}", e.getMessage());
+            }
+        }
+
+        return LabResultSubmissionResponseDto.builder()
+                .message("Result returned for correction")
+                .build();
+    }
+
+    /**
+     * Uploads a signature image for the currently logged-in technician.
+     */
+    @Transactional
+    public Map<String, String> uploadSignature(MultipartFile file) {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        LabTechnician labTech = labTechnicianRepository.findByLabTechId(username)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Technician not found"));
+
+        try {
+            String sigDir = "uploads/signatures";
+            Files.createDirectories(Paths.get(sigDir));
+            String fileName = "sig_" + username + "_" + System.currentTimeMillis() +
+                    getExtension(file.getOriginalFilename());
+            Path filePath = Paths.get(sigDir).resolve(fileName);
+            Files.copy(file.getInputStream(), filePath);
+
+            String relativePath = sigDir + "/" + fileName;
+            labTech.setSignatureImage(relativePath);
+            labTechnicianRepository.save(labTech);
+
+            return Map.of("signaturePath", relativePath, "message", "Signature uploaded successfully");
+        } catch (IOException e) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to save signature", e);
+        }
+    }
+
+    /**
+     * Returns the current technician's signature URL/path.
+     */
+    public Map<String, String> getMySignature() {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        LabTechnician labTech = labTechnicianRepository.findByLabTechId(username)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Technician not found"));
+
+        String sig = labTech.getSignatureImage();
+        return Map.of("signatureUrl", sig != null ? sig : "");
+    }
+
+    /**
+     * Resolves the signature image path for a given username.
+     * Returns null if not found or no signature set.
+     */
+    private String resolveTechnicianSignaturePath(String username) {
+        if (username == null) return null;
+        return labTechnicianRepository.findByLabTechId(username)
+                .map(LabTechnician::getSignatureImage)
+                .orElse(null);
+    }
+
+    /**
+     * Fetches the patient's email from their patient registration record.
+     */
+    private String fetchPatientEmail(DoctorLabRequestItem item) {
+        try {
+            String patientCode = item.getRequest().getPatientCode();
+            return patientRepository.findByPatientId(patientCode)
+                    .map(p -> p.getEmail())
+                    .orElse(null);
+        } catch (Exception e) {
+            log.debug("Could not fetch patient email: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Reconstructs a LabResultSubmissionDto from stored LabResult data.
+     * Used when generating PDF at validation time.
+     */
+    private LabResultSubmissionDto reconstructSubmissionDto(LabResult result) {
+        LabResultSubmissionDto dto = new LabResultSubmissionDto();
+        dto.setValueNumber(result.getValueNumber());
+        dto.setUnit(result.getUnit());
+        dto.setValueText(result.getValueText());
+        dto.setOverallComments(result.getOverallComments());
+
+        if (result.getResultData() != null) {
+            try {
+                Map<String, Object> data = objectMapper.readValue(
+                        result.getResultData(), new TypeReference<>() {});
+                if (data.containsKey("panelResults"))
+                    dto.setPanelResultsJson(String.valueOf(data.get("panelResults")));
+                if (data.containsKey("sensitivity"))
+                    dto.setSensitivityJson(String.valueOf(data.get("sensitivity")));
+                if (data.containsKey("structuredFindings"))
+                    dto.setStructuredFindingsJson(String.valueOf(data.get("structuredFindings")));
+                if (data.containsKey("organism"))
+                    dto.setOrganism(String.valueOf(data.get("organism")));
+                if (data.containsKey("colonyCount")) {
+                    try { dto.setColonyCount(Integer.parseInt(String.valueOf(data.get("colonyCount")))); } catch (Exception ignored) {}
+                }
+                if (data.containsKey("interpretation"))
+                    dto.setInterpretation(String.valueOf(data.get("interpretation")));
+                if (data.containsKey("diagnosisSummary"))
+                    dto.setDiagnosisSummary(String.valueOf(data.get("diagnosisSummary")));
+                if (data.containsKey("resultValue"))
+                    dto.setResultValue(String.valueOf(data.get("resultValue")));
+                if (data.containsKey("ctValue")) {
+                    try { dto.setCtValue(Double.parseDouble(String.valueOf(data.get("ctValue")))); } catch (Exception ignored) {}
+                }
+            } catch (Exception e) {
+                log.debug("Could not reconstruct submission DTO from result data: {}", e.getMessage());
+            }
+        }
+        return dto;
+    }
+
+    private String getExtension(String filename) {
+        if (filename == null) return ".png";
+        int dot = filename.lastIndexOf('.');
+        return dot >= 0 ? filename.substring(dot) : ".png";
     }
 
     private LabPdfReportData buildPdfData(DoctorLabRequestItem item, LabResult result,
@@ -785,6 +1191,11 @@ public class LabPortalService {
         dto.setAvailable(STATUS_SENT.equals(item.getStatus()) && item.getAssignedTo() == null);
         dto.setNotes(item.getRequest().getNotes());
 
+        // Fetch sample collection time
+        sampleRepository.findByRequestItem(item).ifPresent(s -> {
+            dto.setCollectedAt(s.getCollectedAt());
+        });
+
         return dto;
     }
 
@@ -928,6 +1339,7 @@ public class LabPortalService {
         dto.setProfilePic(labTech.getProfilePic());
         dto.setNicImage(labTech.getNicImage());
         dto.setStatus(labTech.getStatus());
+        dto.setSignatureImage(labTech.getSignatureImage());
         return dto;
     }
 

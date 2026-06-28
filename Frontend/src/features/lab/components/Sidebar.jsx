@@ -12,13 +12,15 @@ import {
   Settings, 
   HelpCircle,
   LogOut,
-  ChevronDown
+  ChevronDown,
+  ShieldCheck
 } from "lucide-react";
-import { getLabProfile } from "../services/labService";
+import { getLabProfile, getPendingValidation } from "../services/labService";
 
 const Sidebar = () => {
   const navigate = useNavigate();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
   const [profile, setProfile] = useState({
     name: "Loading...",
     profilePic: null
@@ -33,10 +35,24 @@ const Sidebar = () => {
     }
   };
 
+  const fetchPendingCount = async () => {
+    try {
+      const data = await getPendingValidation();
+      setPendingCount(data.length);
+    } catch (error) {
+      console.error("Error fetching pending validations for sidebar:", error);
+    }
+  };
+
   useEffect(() => {
     fetchProfile();
+    fetchPendingCount();
     window.addEventListener('labProfileUpdated', fetchProfile);
-    return () => window.removeEventListener('labProfileUpdated', fetchProfile);
+    window.addEventListener('labPendingValidationUpdated', fetchPendingCount);
+    return () => {
+      window.removeEventListener('labProfileUpdated', fetchProfile);
+      window.removeEventListener('labPendingValidationUpdated', fetchPendingCount);
+    };
   }, []);
 
   const menuItems = [
@@ -45,6 +61,7 @@ const Sidebar = () => {
     { icon: Droplet, label: "Sample Collection", path: "/lab/sample-collection" },
     { icon: TestTube, label: "Test Processing", path: "/lab/test-processing" },
     { icon: FileText, label: "Report Entry", path: "/lab/upload" },
+    { icon: ShieldCheck, label: "Validate & Release", path: "/lab/validate-release", badge: true },
     { icon: FileStack, label: "Reports Archive", path: "/lab/reports-archive" },
     { icon: Microscope, label: "Lab Services", path: "/lab/availability" },
     { icon: Package, label: "Inventory", path: "/lab/inventory" },
@@ -71,14 +88,21 @@ const Sidebar = () => {
                 <NavLink
                   to={item.path}
                   className={({ isActive }) =>
-                    `flex items-center gap-4 py-2.5 px-6 transition-all duration-300
+                    `flex items-center justify-between py-2.5 px-6 transition-all duration-300 rounded-l-[12px]
                     ${isActive 
-                      ? "bg-white text-[#061E8A] rounded-l-[12px] font-bold shadow-lg" 
-                      : "text-white/80 hover:text-white hover:bg-white/10 rounded-l-[12px]"}`
+                      ? "bg-white text-[#061E8A] font-bold shadow-lg" 
+                      : "text-white/80 hover:text-white hover:bg-white/10"}`
                   }
                 >
-                  <Icon size={20} />
-                  <span className="text-[14px]">{item.label}</span>
+                  <div className="flex items-center gap-4">
+                    <Icon size={20} />
+                    <span className="text-[14px]">{item.label}</span>
+                  </div>
+                  {item.badge && pendingCount > 0 && (
+                    <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 mr-4 animate-pulse">
+                      {pendingCount}
+                    </span>
+                  )}
                 </NavLink>
               </li>
             );

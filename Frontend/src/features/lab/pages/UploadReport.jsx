@@ -8,7 +8,7 @@ import {
 import Swal from 'sweetalert2';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
-import { getMyActiveTests, submitLabResult, getResultTemplate, getTestHistory, downloadFile } from '../services/labService';
+import { getMyActiveTests, submitLabResult, getResultTemplate, getTestHistory, downloadFile, saveLabDraft, getLabDraft } from '../services/labService';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -115,6 +115,10 @@ function UploadReport() {
   const [unitMode, setUnitMode] = useState('Conventional');
   const [dragOver, setDragOver] = useState(false);
   const [testHistory, setTestHistory] = useState([]);
+  const [draftSavedAt, setDraftSavedAt] = useState(null);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [validationNotes, setValidationNotes] = useState('');
   const fileInputRef = useRef(null);
 
   const handleViewPdf = (pdfUrl) => {
@@ -143,7 +147,7 @@ function UploadReport() {
           ]);
 
           const item = tests.find(i => String(i.itemId) === String(itemId));
-            if (item) {
+          if (item) {
             setTargetItem(item);
             setTemplate(templateData);
 
@@ -152,8 +156,10 @@ function UploadReport() {
               .then(h => setTestHistory(h || []))
               .catch(() => setTestHistory([]));
 
+            // Initialize standard forms based on template
+            let initialPanelResults = [];
             if (templateData.resultType === 'MULTIPLE_NUMERIC' && templateData.parameters) {
-              setPanelResults(templateData.parameters.map(p => ({
+              initialPanelResults = templateData.parameters.map(p => ({
                 parameter: p.name,
                 value: '',
                 unit: p.unit,
@@ -161,24 +167,97 @@ function UploadReport() {
                 refHigh: p.refHigh,
                 flag: null,
                 comment: ''
-              })));
+              }));
             }
 
+            let initialStructuredFindings = {};
             if (templateData.resultType === 'STRUCTURED_TEXT') {
-              const initialFindings = {};
-              templateData.positiveNegativeOptions?.forEach(opt => { initialFindings[opt] = ''; });
-              setStructuredFindings(initialFindings);
+              templateData.positiveNegativeOptions?.forEach(opt => { initialStructuredFindings[opt] = ''; });
+            } else if (templateData.resultType === 'POSITIVE_NEGATIVE' && templateData.positiveNegativeOptions?.length > 1) {
+              initialStructuredFindings = Object.fromEntries(templateData.positiveNegativeOptions.map(opt => [opt, '']));
             }
 
+            let initialSensitivity = {};
             if (templateData.resultType === 'SENSITIVITY_TABLE' && templateData.antibiotics) {
-              const initialSens = {};
-              templateData.antibiotics.forEach(a => initialSens[a] = '');
-              setSensitivity(initialSens);
+              templateData.antibiotics.forEach(a => { initialSensitivity[a] = ''; });
             }
 
-            if (templateData.resultType === 'POSITIVE_NEGATIVE' && templateData.positiveNegativeOptions?.length > 1) {
-              setStructuredFindings(Object.fromEntries(templateData.positiveNegativeOptions.map(opt => [opt, ''])));
+            // Fetch draft and merge it into initial states
+            try {
+              const draft = await getLabDraft(itemId);
+              if (draft) {
+                // Restore numeric values
+                if (draft.valueNumber !== undefined && draft.valueNumber !== null) {
+                  setNumericValue(String(draft.valueNumber));
+                }
+                if (draft.valueText) setValueText(draft.valueText);
+                if (draft.overallComments) setOverallComments(draft.overallComments);
+                if (draft.savedAt) setDraftSavedAt(draft.savedAt);
+
+                // Restore panel results
+                if (draft.panelResults && templateData.resultType === 'MULTIPLE_NUMERIC') {
+                  try {
+                    const parsedPanel = typeof draft.panelResults === 'string'
+                      ? JSON.parse(draft.panelResults) : draft.panelResults;
+                    if (Array.isArray(parsedPanel) && parsedPanel.length > 0) {
+                      initialPanelResults = initialPanelResults.map(p => {
+                        const matched = parsedPanel.find(dp => dp.parameter === p.parameter);
+                        if (matched) {
+                          return {
+                            ...p,
+                            value: matched.value || '',
+                            flag: getFlag(matched.value, p.refLow, p.refHigh),
+                            comment: matched.comment || ''
+                          };
+                        }
+                        return p;
+                      });
+                    }
+                  } catch (e) { /* ignore parse errors */ }
+                }
+
+                // Restore sensitivity
+                if (draft.sensitivity && templateData.resultType === 'SENSITIVITY_TABLE') {
+                  try {
+                    const parsedSens = typeof draft.sensitivity === 'string'
+                      ? JSON.parse(draft.sensitivity) : draft.sensitivity;
+                    if (Array.isArray(parsedSens)) {
+                      parsedSens.forEach(s => {
+                        if (s.antibiotic in initialSensitivity) {
+                          initialSensitivity[s.antibiotic] = s.result;
+                        }
+                      });
+                    }
+                  } catch (e) { /* ignore parse errors */ }
+                }
+
+                // Restore structured findings
+                if (draft.structuredFindings && (templateData.resultType === 'STRUCTURED_TEXT' || templateData.resultType === 'POSITIVE_NEGATIVE')) {
+                  try {
+                    const parsed = typeof draft.structuredFindings === 'string'
+                      ? JSON.parse(draft.structuredFindings) : draft.structuredFindings;
+                    if (typeof parsed === 'object') {
+                      initialStructuredFindings = { ...initialStructuredFindings, ...parsed };
+                    }
+                  } catch (e) { /* ignore parse errors */ }
+                }
+
+                if (draft.organism) setOrganism(draft.organism);
+                if (draft.colonyCount) setColonyCount(String(draft.colonyCount));
+                if (draft.interpretation) setInterpretation(draft.interpretation);
+                if (draft.resultValue) setResultValue(draft.resultValue);
+                if (draft.diagnosisSummary) setDiagnosisSummary(draft.diagnosisSummary);
+                if (draft.validationNotes) setValidationNotes(draft.validationNotes);
+                setDraftRestored(true);
+              }
+            } catch (e) {
+              console.warn("No draft found or error restoring draft:", e);
             }
+
+            // Batch update state in React
+            setPanelResults(initialPanelResults);
+            setStructuredFindings(initialStructuredFindings);
+            setSensitivity(initialSensitivity);
           }
         } catch (e) {
           console.error('Error fetching data:', e);
@@ -306,11 +385,10 @@ function UploadReport() {
       const fileToUpload = attachments[0] || file;
       const response = await submitLabResult(targetItem.itemId, payload, fileToUpload || null);
 
-      const pdfUrl = response?.pdfUrl;
       Swal.fire({
         icon: 'success',
-        title: 'Results Submitted',
-        text: 'Lab results submitted successfully! Report generated.',
+        title: 'Submitted for Validation',
+        text: 'Results submitted. A peer will validate and release the report.',
         timer: 2500,
         timerProgressBar: true,
         showConfirmButton: false,
@@ -318,7 +396,7 @@ function UploadReport() {
         position: 'top-end'
       });
       navigate(`/lab/requests/${targetItem.itemId}`, {
-        state: { pdfUrl, justSubmitted: true },
+        state: { justSubmitted: true },
         replace: true
       });
     } catch (error) {
@@ -848,6 +926,25 @@ function UploadReport() {
                         </div>
                       )}
 
+                      {/* Correction notes from peer validator */}
+                      {validationNotes && (
+                        <div className="mt-4 p-4 bg-red-50 rounded-xl border border-red-200 flex items-start gap-3 text-red-800 text-xs font-semibold">
+                          <AlertCircle size={18} className="text-red-500 mt-0.5 flex-shrink-0" />
+                          <div>
+                            <span className="font-bold text-red-950 uppercase tracking-widest text-[9px] block mb-1">CORRECTION REQUIRED BY VALIDATOR</span>
+                            <p className="text-red-800 leading-normal">{validationNotes}</p>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Draft restored banner */}
+                      {draftRestored && (
+                        <div className="mt-4 p-3 bg-amber-50 rounded-xl border border-amber-200 flex items-center gap-2 text-amber-700 text-xs font-semibold">
+                          <CheckCircle2 size={14} className="text-amber-500" />
+                          Draft restored — last saved at {draftSavedAt ? new Date(draftSavedAt).toLocaleString('en-IN', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'}) : 'earlier'}. You can continue where you left off.
+                        </div>
+                      )}
+
                       {/* Action Buttons */}
                       <div className="flex items-center gap-3 mt-5">
                         <button
@@ -856,17 +953,7 @@ function UploadReport() {
                           className="bg-[#061E8A] text-white px-6 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2 hover:bg-[#041357] transition-all shadow-md shadow-blue-900/20 active:scale-95 disabled:opacity-60"
                         >
                           {loading ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-                          {loading ? 'Submitting...' : 'Submit Results'}
-                        </button>
-
-                        {/* Save Draft — NA placeholder */}
-                        <button
-                          disabled
-                          title="Save Draft — coming soon"
-                          className="border border-gray-200 text-gray-400 px-5 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2 cursor-not-allowed"
-                        >
-                          <Save size={15} /> Save Draft
-                          <span className="text-[9px] bg-gray-100 text-gray-400 px-1.5 py-0.5 rounded font-bold uppercase">NA</span>
+                          {loading ? 'Submitting...' : 'Submit for Validation'}
                         </button>
 
                         <button
@@ -1059,16 +1146,48 @@ function UploadReport() {
                     </div>
                     <div className="space-y-2.5">
 
-                      {/* Save Draft — NA */}
-                      <div className="flex items-start gap-3 p-3 rounded-xl border border-dashed border-gray-200 bg-gray-50/50 opacity-50 cursor-not-allowed select-none">
-                        <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center shrink-0">
-                          <Save size={15} className="text-gray-400" />
+                       {/* Save Draft — active button */}
+                      <div
+                        onClick={async () => {
+                          if (savingDraft || !targetItem) return;
+                          setSavingDraft(true);
+                          try {
+                            const payload = {};
+                            if (template.resultType === 'NUMERIC') payload.valueNumber = parseFloat(numericValue) || null;
+                            if (template.resultType === 'MULTIPLE_NUMERIC') payload.panelResultsJson = JSON.stringify(panelResults);
+                            if (template.resultType === 'POSITIVE_NEGATIVE') {
+                              if (template.positiveNegativeOptions?.length > 1) payload.panelResultsJson = JSON.stringify(Object.entries(structuredFindings).map(([k, v]) => ({ parameter: k, result: v })));
+                              else { payload.resultValue = resultValue; payload.ctValue = ctValue ? parseFloat(ctValue) : null; }
+                            }
+                            if (template.resultType === 'SENSITIVITY_TABLE') {
+                              payload.organism = noGrowth ? 'No Growth' : organism;
+                              payload.sensitivityJson = JSON.stringify(Object.entries(sensitivity).map(([k, v]) => ({ antibiotic: k, result: v })));
+                              payload.interpretation = interpretation;
+                            }
+                            if (template.resultType === 'STRUCTURED_TEXT') payload.structuredFindingsJson = JSON.stringify(structuredFindings);
+                            if (template.resultType === 'FILE') payload.diagnosisSummary = diagnosisSummary;
+                            if (overallComments) payload.overallComments = overallComments;
+                            await saveLabDraft(targetItem.itemId, payload, attachments[0] || null);
+                            const now = new Date();
+                            setDraftSavedAt(now.toISOString());
+                            setDraftRestored(false);
+                            Swal.fire({ icon: 'success', title: 'Draft Saved!', text: 'Your entries are saved. You can continue later.', timer: 2000, timerProgressBar: true, showConfirmButton: false, toast: true, position: 'top-end' });
+                          } catch (err) {
+                            Swal.fire({ icon: 'error', title: 'Save Failed', text: err.response?.data?.message || 'Could not save draft.', confirmButtonColor: '#061E8A' });
+                          } finally {
+                            setSavingDraft(false);
+                          }
+                        }}
+                        className={`flex items-start gap-3 p-3 rounded-xl border border-[#061E8A]/20 bg-[#EFF4FF] cursor-pointer hover:bg-[#E0EAFF] transition-all select-none ${savingDraft ? 'opacity-60 cursor-wait' : ''}`}
+                      >
+                        <div className="w-8 h-8 bg-[#061E8A] rounded-lg flex items-center justify-center shrink-0">
+                          {savingDraft ? <Loader2 size={15} className="text-white animate-spin" /> : <Save size={15} className="text-white" />}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-xs font-bold text-gray-600">Save Draft</p>
-                          <p className="text-[10px] text-gray-400 mt-0.5">Save current entries as draft</p>
+                          <p className="text-xs font-bold text-[#061E8A]">Save Draft</p>
+                          <p className="text-[10px] text-[#061E8A]/60 mt-0.5">{draftSavedAt ? `Saved at ${new Date(draftSavedAt).toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'})}` : 'Save current entries as draft'}</p>
                         </div>
-                        <span className="text-[9px] bg-gray-200 text-gray-400 px-1.5 py-0.5 rounded font-bold uppercase shrink-0 mt-0.5">NA</span>
+                        {draftSavedAt && <CheckCircle2 size={14} className="text-green-500 shrink-0 mt-0.5" />}
                       </div>
 
                       {/* Auto-Populate from Analyzer — NA */}

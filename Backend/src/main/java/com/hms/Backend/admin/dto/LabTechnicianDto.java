@@ -19,4 +19,5 @@ public class LabTechnicianDto {
   private String profilePic;
   private String nicImage;
   private String status = "Available";
+  private String signatureImage;
 }

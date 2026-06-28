@@ -6,6 +6,7 @@ import com.hms.Backend.lab.model.LabReportPdf;
 import com.hms.Backend.lab.repository.LabReportPdfRepository;
 import com.hms.Backend.lab.service.LabPortalService;
 import com.hms.Backend.lab.service.LabInventoryPdfService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
@@ -46,6 +47,18 @@ public class LabPortalController {
         return ResponseEntity.ok(labPortalService.updateCurrentlyLoggedInTechnicianProfile(dto));
     }
 
+    // Upload technician's signature image
+    @PostMapping("/profile/signature")
+    public ResponseEntity<?> uploadSignature(@RequestParam("file") MultipartFile file) {
+        return ResponseEntity.ok(labPortalService.uploadSignature(file));
+    }
+
+    // Get current technician's signature URL
+    @GetMapping("/profile/signature")
+    public ResponseEntity<?> getSignature() {
+        return ResponseEntity.ok(labPortalService.getMySignature());
+    }
+
     // Get list of lab test requests by status
     @GetMapping("/requests")
     public ResponseEntity<List<LabRequestItemDto>> getRequests(@RequestParam(required = false) String status) {
@@ -76,13 +89,57 @@ public class LabPortalController {
         return ResponseEntity.ok(labPortalService.sendToMachine(id));
     }
 
-    // Submit final test results and report
+    // Submit final test results for peer validation (no PDF yet)
     @PostMapping("/requests/{id}/submit-result")
     public ResponseEntity<LabResultSubmissionResponseDto> submitResult(
             @PathVariable Long id,
             @RequestPart(value = "result", required = false) LabResultSubmissionDto submission,
             @RequestPart(value = "file", required = false) MultipartFile file) {
         return ResponseEntity.ok(labPortalService.submitResult(id, submission, file));
+    }
+
+    // Save current form state as draft (no PDF, no status change)
+    @PostMapping("/requests/{id}/save-draft")
+    public ResponseEntity<LabResultSubmissionResponseDto> saveDraft(
+            @PathVariable Long id,
+            @RequestPart(value = "result", required = false) String resultJson,
+            @RequestPart(value = "file", required = false) MultipartFile file) throws Exception {
+        LabResultSubmissionDto submission = resultJson != null
+                ? new ObjectMapper().readValue(resultJson, LabResultSubmissionDto.class)
+                : new LabResultSubmissionDto();
+        return ResponseEntity.ok(labPortalService.saveDraft(id, submission, file));
+    }
+
+    // Get existing draft for this item (to pre-populate form)
+    @GetMapping("/requests/{id}/draft")
+    public ResponseEntity<?> getDraft(@PathVariable Long id) {
+        Object draft = labPortalService.getDraft(id);
+        if (draft == null) {
+            return ResponseEntity.noContent().build();
+        }
+        return ResponseEntity.ok(draft);
+    }
+
+    // Get list of tests pending peer validation (not submitted by current user)
+    @GetMapping("/pending-validation")
+    public ResponseEntity<List<LabRequestItemDto>> getPendingValidation() {
+        return ResponseEntity.ok(labPortalService.getTestsPendingValidation());
+    }
+
+    // Validate and release a result (generates PDF + sends email)
+    @PostMapping("/requests/{id}/validate-release")
+    public ResponseEntity<LabResultSubmissionResponseDto> validateAndRelease(
+            @PathVariable Long id,
+            @RequestParam(value = "notes", required = false) String validatorNotes) {
+        return ResponseEntity.ok(labPortalService.validateAndRelease(id, validatorNotes));
+    }
+
+    // Return a result to DRAFT for correction
+    @PostMapping("/requests/{id}/return-correction")
+    public ResponseEntity<LabResultSubmissionResponseDto> returnForCorrection(
+            @PathVariable Long id,
+            @RequestParam(value = "notes", required = false) String notes) {
+        return ResponseEntity.ok(labPortalService.returnForCorrection(id, notes));
     }
 
     // Get list of tests currently being processed
@@ -115,17 +172,26 @@ public class LabPortalController {
         return ResponseEntity.ok(labPortalService.getResultTemplate(itemId));
     }
 
-    // Download or view a generated lab report pdf
+    // Download or view a generated lab report pdf (also serves signatures via /reports/file/signatures/...)
     @GetMapping("/reports/file/**")
     public ResponseEntity<Resource> getReportFile(HttpServletRequest request) {
         String path = request.getRequestURI().split("/reports/file/")[1];
         try {
-            Path filePath = Paths.get(baseUploadDir).resolve("lab-reports").resolve(path);
+            // Handle signatures path vs lab-reports path
+            Path filePath;
+            if (path.startsWith("signatures/")) {
+                filePath = Paths.get(baseUploadDir).resolve(path);
+            } else {
+                filePath = Paths.get(baseUploadDir).resolve("lab-reports").resolve(path);
+            }
             Resource resource = new UrlResource(filePath.toUri());
 
             if (resource.exists() && resource.isReadable()) {
+                String contentType = path.endsWith(".pdf")
+                        ? MediaType.APPLICATION_PDF_VALUE
+                        : MediaType.IMAGE_PNG_VALUE;
                 return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_PDF)
+                        .contentType(MediaType.parseMediaType(contentType))
                         .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + resource.getFilename() + "\"")
                         .header(HttpHeaders.CONTENT_LENGTH, String.valueOf(resource.contentLength()))
                         .body(resource);
@@ -136,8 +202,6 @@ public class LabPortalController {
             return ResponseEntity.status(org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
-
-
 
     // Fetch report metadata for a specific test
     @GetMapping("/reports/item/{requestItemId}")
@@ -182,6 +246,7 @@ public class LabPortalController {
             return ResponseEntity.internalServerError().build();
         }
     }
+
     // Search and filter history of lab reports
     @GetMapping("/my-reports")
     @PreAuthorize("hasRole('LAB_TECHNICIAN')")
