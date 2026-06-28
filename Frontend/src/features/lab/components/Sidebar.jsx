@@ -87,12 +87,14 @@ const Sidebar = () => {
               <li key={item.label} className="pl-4">
                 <NavLink
                   to={item.path}
-                  className={({ isActive }) =>
-                    `flex items-center justify-between py-2.5 px-6 transition-all duration-300 rounded-l-[12px]
-                    ${isActive 
+                  className={({ isActive }) => {
+                    const isRequestDetail = item.path === "/lab/tests" && window.location.pathname.startsWith("/lab/requests/");
+                    const active = isActive || isRequestDetail;
+                    return `flex items-center justify-between py-2.5 px-6 transition-all duration-300 rounded-l-[12px]
+                    ${active 
                       ? "bg-white text-[#061E8A] font-bold shadow-lg" 
-                      : "text-white/80 hover:text-white hover:bg-white/10"}`
-                  }
+                      : "text-white/80 hover:text-white hover:bg-white/10"}`;
+                  }}
                 >
                   <div className="flex items-center gap-4">
                     <Icon size={20} />

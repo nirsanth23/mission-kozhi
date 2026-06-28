@@ -71,6 +71,11 @@ function SampleCollectionDetail() {
         getMyActiveTests().catch(() => [])
       ]);
 
+      if (testData.status === 'SAMPLE_COLLECTED' || testData.status === 'PROCESSING' || testData.status === 'COMPLETED') {
+        navigate(`/lab/requests/${itemId}`, { replace: true });
+        return;
+      }
+
       setTest(testData);
       setTechProfile(profileData);
       
@@ -236,7 +241,7 @@ function SampleCollectionDetail() {
         timer: 2000,
         showConfirmButton: false
       });
-      navigate('/lab/sample-collection');
+      navigate(`/lab/requests/${itemId}`);
     } catch (err) {
       Swal.fire({
         icon: 'error',
