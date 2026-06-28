@@ -308,36 +308,6 @@ export default function Consultation() {
             </div>
           </div>
 
-          {/* Vitals */}
-          <div className="bg-white rounded-[1.5rem] p-6 shadow-sm border border-gray-100">
-            <h4 className="text-[13px] font-bold text-gray-900 uppercase tracking-wider mb-4 flex items-center gap-2">
-              <Activity size={14} className="text-[#061E8A]" />
-              Vitals
-            </h4>
-            <div className="grid grid-cols-2 gap-3">
-              {[
-                { label: 'Blood Pressure', key: 'bp', placeholder: '120/80', icon: Heart, unit: 'mmHg' },
-                { label: 'Pulse Rate', key: 'pulse', placeholder: '72', icon: Activity, unit: 'bpm' },
-                { label: 'Temperature', key: 'temp', placeholder: '98.6', icon: Thermometer, unit: '°F' },
-                { label: 'SpO₂', key: 'spo2', placeholder: '98', icon: Activity, unit: '%' },
-              ].map((v) => (
-                <div key={v.key} className="flex flex-col gap-1">
-                  <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{v.label}</label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={vitals[v.key]}
-                      onChange={(e) => setVitals(prev => ({ ...prev, [v.key]: e.target.value }))}
-                      placeholder={v.placeholder}
-                      className="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-[13px] font-medium text-gray-700 outline-none focus:ring-1 focus:ring-[#061E8A] pr-12"
-                    />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-gray-400">{v.unit}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
           {/* Quick Actions */}
           <div className="bg-white rounded-[1.5rem] p-5 shadow-sm border border-gray-100">
             <h4 className="text-[12px] font-bold text-gray-900 uppercase tracking-wider mb-3">Quick Actions</h4>
@@ -390,6 +360,36 @@ export default function Consultation() {
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-[#10B981] animate-pulse" />
               <span className="text-[11px] font-bold uppercase tracking-wider text-white/80">Live</span>
+            </div>
+          </div>
+
+          {/* Vitals */}
+          <div className="bg-white rounded-[1.5rem] p-6 shadow-sm border border-gray-100">
+            <h4 className="text-[13px] font-bold text-gray-900 uppercase tracking-wider mb-4 flex items-center gap-2">
+              <Activity size={14} className="text-[#061E8A]" />
+              Vitals
+            </h4>
+            <div className="grid grid-cols-2 gap-3">
+              {[
+                { label: 'Blood Pressure', key: 'bp', placeholder: '120/80', icon: Heart, unit: 'mmHg' },
+                { label: 'Pulse Rate', key: 'pulse', placeholder: '72', icon: Activity, unit: 'bpm' },
+                { label: 'Temperature', key: 'temp', placeholder: '98.6', icon: Thermometer, unit: '°F' },
+                { label: 'SpO₂', key: 'spo2', placeholder: '98', icon: Activity, unit: '%' },
+              ].map((v) => (
+                <div key={v.key} className="flex flex-col gap-1">
+                  <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{v.label}</label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={vitals[v.key]}
+                      onChange={(e) => setVitals(prev => ({ ...prev, [v.key]: e.target.value }))}
+                      placeholder={v.placeholder}
+                      className="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-[13px] font-medium text-gray-700 outline-none focus:ring-1 focus:ring-[#061E8A] pr-12"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-gray-400">{v.unit}</span>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -446,29 +446,6 @@ export default function Consultation() {
                 />
               </div>
 
-              {/* Treatment Plan */}
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Treatment Plan</label>
-                <textarea
-                  value={treatmentPlan}
-                  onChange={(e) => setTreatmentPlan(e.target.value)}
-                  placeholder="Medications, procedures, follow-up instructions..."
-                  rows={3}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3.5 text-[13px] font-medium text-gray-700 outline-none focus:ring-1 focus:ring-[#061E8A] resize-none placeholder:text-gray-400"
-                />
-              </div>
-
-              {/* Additional Notes */}
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Additional Notes</label>
-                <textarea
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Any additional observations, recommendations, or reminders..."
-                  rows={2}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3.5 text-[13px] font-medium text-gray-700 outline-none focus:ring-1 focus:ring-[#061E8A] resize-none placeholder:text-gray-400"
-                />
-              </div>
             </div>
           </div>
 
