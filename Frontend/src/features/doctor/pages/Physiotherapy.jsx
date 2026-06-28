@@ -136,6 +136,13 @@ const Physiotherapy = () => {
       if (profileData) {
         setDoctor(profileData);
       }
+      if (patientIdParam && view === 'add-plan') {
+        const foundPatient = patientsData.find(p => String(p.id) === patientIdParam || String(p.patientCode) === patientIdParam);
+        if (foundPatient) {
+          setSelectedPatient(foundPatient.name);
+          setSelectedPatientObj(foundPatient);
+        }
+      }
     } catch (error) {
       console.error('Error fetching physiotherapy data:', error);
     } finally {
