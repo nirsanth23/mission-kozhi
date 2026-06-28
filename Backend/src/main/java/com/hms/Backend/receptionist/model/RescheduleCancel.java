@@ -30,6 +30,12 @@ public class RescheduleCancel {
     @Column(name = "reschedule_notes", length = 1000)
     private String rescheduleNotes;
 
+    @Column(name = "new_doctor_name")
+    private String newDoctorName;
+
+    @Column(name = "new_department")
+    private String newDepartment;
+
     @Column(name = "cancellation_reason")
     private String cancellationReason;
 

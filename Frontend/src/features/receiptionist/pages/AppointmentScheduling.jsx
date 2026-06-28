@@ -107,9 +107,14 @@ export default function AppointmentScheduling() {
   // Fetch Doctor Config (Fees) when doctor changes
   useEffect(() => {
     if (selectedDoctor) {
+      setDoctorConfig(null);
+      setAvailableShifts([]);
+      setSelectedTime(null);
       fetchDoctorConfig(selectedDoctor);
     } else {
       setDoctorConfig(null);
+      setAvailableShifts([]);
+      setSelectedTime(null);
     }
   }, [selectedDoctor]);
 
@@ -122,75 +127,82 @@ export default function AppointmentScheduling() {
     } catch (err) { console.error("Config fetch error:", err); }
   };
 
-  // Fetch available shifts and their remaining slots when date or doctor config changes
   useEffect(() => {
-    if (selectedDoctor && selectedDate && doctorConfig) {
+    let isActive = true;
+
+    const loadDoctorShifts = async () => {
+      setIsShiftsLoading(true);
+      try {
+        const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+        const dayName = days[selectedDate.getDay()];
+        const daySchedule = doctorConfig?.schedule?.find(s => s.day === dayName);
+        
+        if (!daySchedule || daySchedule.offDuty || !daySchedule.active) {
+          if (isActive) {
+            setAvailableShifts([]);
+            setIsShiftsLoading(false);
+          }
+          return;
+        }
+        
+        const slots = daySchedule.slots || [];
+        const dateStr = getLocalDateString(selectedDate);
+        
+        // Fetch overrides for this date
+        const overridesRes = await fetch(`/api/admin/doctor-duty-fee/overrides?doctorName=${encodeURIComponent(selectedDoctor.name)}&specialization=${encodeURIComponent(selectedDoctor.specialization)}&startDate=${dateStr}&endDate=${dateStr}`, {
+          headers: getAuthHeaders()
+        });
+        const overridesData = overridesRes.ok ? await overridesRes.json() : [];
+        const inactiveKeys = new Set(
+          overridesData.filter(o => o.isOff).map(o => `${o.startTime}_${o.endTime}`)
+        );
+        
+        // Filter out overridden shifts
+        const activeShifts = slots.filter(s => s.active && !inactiveKeys.has(`${s.from}_${s.to}`));
+        
+        // For each active shift, fetch the remaining slots
+        const shiftsWithSlots = await Promise.all(
+          activeShifts.map(async (shift) => {
+            const timeStr = formatTimeToBackend(shift.from);
+            try {
+              const res = await fetch(`/api/appointments/remaining-slots?doctorName=${encodeURIComponent(selectedDoctor.name)}&date=${dateStr}&time=${timeStr}`, {
+                headers: getAuthHeaders()
+              });
+              const remaining = res.ok ? await res.json() : shift.maxSlots;
+              return {
+                ...shift,
+                timeRange: `${shift.from} - ${shift.to}`,
+                remainingSlots: remaining
+              };
+            } catch (e) {
+              return {
+                ...shift,
+                timeRange: `${shift.from} - ${shift.to}`,
+                remainingSlots: shift.maxSlots
+              };
+            }
+          })
+        );
+        
+        if (isActive) setAvailableShifts(shiftsWithSlots);
+      } catch (err) {
+        console.error("Error loading doctor shifts", err);
+        if (isActive) setAvailableShifts([]);
+      } finally {
+        if (isActive) setIsShiftsLoading(false);
+      }
+    };
+
+    if (selectedDoctor && selectedDate && doctorConfig && doctorConfig.doctorName === selectedDoctor.name) {
       loadDoctorShifts();
     } else {
       setAvailableShifts([]);
     }
-  }, [selectedDoctor, selectedDate, doctorConfig]);
 
-  const loadDoctorShifts = async () => {
-    setIsShiftsLoading(true);
-    try {
-      const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-      const dayName = days[selectedDate.getDay()];
-      const daySchedule = doctorConfig?.schedule?.find(s => s.day === dayName);
-      
-      if (!daySchedule || daySchedule.offDuty || !daySchedule.active) {
-        setAvailableShifts([]);
-        setIsShiftsLoading(false);
-        return;
-      }
-      
-      const slots = daySchedule.slots || [];
-      const dateStr = getLocalDateString(selectedDate);
-      
-      // Fetch overrides for this date
-      const overridesRes = await fetch(`/api/admin/doctor-duty-fee/overrides?doctorName=${encodeURIComponent(selectedDoctor.name)}&specialization=${encodeURIComponent(selectedDoctor.specialization)}&startDate=${dateStr}&endDate=${dateStr}`, {
-        headers: getAuthHeaders()
-      });
-      const overridesData = overridesRes.ok ? await overridesRes.json() : [];
-      const inactiveKeys = new Set(
-        overridesData.filter(o => o.isOff).map(o => `${o.startTime}_${o.endTime}`)
-      );
-      
-      // Filter out overridden shifts
-      const activeShifts = slots.filter(s => s.active && !inactiveKeys.has(`${s.from}_${s.to}`));
-      
-      // For each active shift, fetch the remaining slots
-      const shiftsWithSlots = await Promise.all(
-        activeShifts.map(async (shift) => {
-          const timeStr = formatTimeToBackend(shift.from);
-          try {
-            const res = await fetch(`/api/appointments/remaining-slots?doctorName=${encodeURIComponent(selectedDoctor.name)}&date=${dateStr}&time=${timeStr}`, {
-              headers: getAuthHeaders()
-            });
-            const remaining = res.ok ? await res.json() : shift.maxSlots;
-            return {
-              ...shift,
-              timeRange: `${shift.from} - ${shift.to}`,
-              remainingSlots: remaining
-            };
-          } catch (e) {
-            return {
-              ...shift,
-              timeRange: `${shift.from} - ${shift.to}`,
-              remainingSlots: shift.maxSlots
-            };
-          }
-        })
-      );
-      
-      setAvailableShifts(shiftsWithSlots);
-    } catch (err) {
-      console.error("Error loading doctor shifts", err);
-      setAvailableShifts([]);
-    } finally {
-      setIsShiftsLoading(false);
-    }
-  };
+    return () => {
+      isActive = false;
+    };
+  }, [selectedDoctor, selectedDate, doctorConfig]);
 
   useEffect(() => {
     if (selectedTime && availableShifts.length > 0) {

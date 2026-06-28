@@ -322,7 +322,7 @@ public class AdminDutyScheduleService {
             docMsg.append("You have been assigned to Doctor Consultation\n");
             docMsg.append("Doctor name - Dr. ").append(extractDocName).append("\n");
             
-            Optional<AdminDoctorFeeConfig> docOpt = doctorFeeRepository.findByDoctorNameIgnoreCase(extractDocName);
+            Optional<AdminDoctorFeeConfig> docOpt = doctorFeeRepository.findFirstByDoctorNameIgnoreCase(extractDocName);
             if (docOpt.isPresent()) {
                 AdminDoctorFeeConfig doc = docOpt.get();
                 if (doc.getSpecialization() != null && !doc.getSpecialization().isEmpty()) {

@@ -70,6 +70,8 @@ public class PatientAppointmentService {
             if (remaining <= 0) {
                 throw new RuntimeException("No slots available for this time!");
             }
+            Integer maxQueue = appointmentRepository.findMaxQueueNumber(appointment.getDoctorName(), appointment.getAppointmentDate(), appointment.getAppointmentTime());
+            appointment.setQueueNumber(maxQueue + 1);
         }
         
         return appointmentRepository.save(appointment);
@@ -130,9 +132,9 @@ public class PatientAppointmentService {
                     
                     Double doctorFee = 1500.0;
                     String cleanName = cleanDoctorName(savedAppt.getDoctorName());
-                    Optional<AdminDoctorFeeConfig> configOpt = configRepository.findByDoctorNameIgnoreCase(cleanName);
+                    Optional<AdminDoctorFeeConfig> configOpt = configRepository.findFirstByDoctorNameIgnoreCase(cleanName);
                     if (configOpt.isEmpty()) {
-                        configOpt = configRepository.findByDoctorNameIgnoreCase(savedAppt.getDoctorName());
+                        configOpt = configRepository.findFirstByDoctorNameIgnoreCase(savedAppt.getDoctorName());
                     }
                     if (configOpt.isPresent()) {
                         if ("Follow-up".equalsIgnoreCase(savedAppt.getConsultationType())) {
@@ -165,9 +167,9 @@ public class PatientAppointmentService {
         return appointmentRepository.findById(id).map(savedAppt -> {
             Double doctorFee = 1500.0;
             String cleanName = cleanDoctorName(savedAppt.getDoctorName());
-            Optional<AdminDoctorFeeConfig> configOpt = configRepository.findByDoctorNameIgnoreCase(cleanName);
+            Optional<AdminDoctorFeeConfig> configOpt = configRepository.findFirstByDoctorNameIgnoreCase(cleanName);
             if (configOpt.isEmpty()) {
-                configOpt = configRepository.findByDoctorNameIgnoreCase(savedAppt.getDoctorName());
+                configOpt = configRepository.findFirstByDoctorNameIgnoreCase(savedAppt.getDoctorName());
             }
             if (configOpt.isPresent()) {
                 if ("Follow-up".equalsIgnoreCase(savedAppt.getConsultationType())) {
@@ -212,9 +214,9 @@ public class PatientAppointmentService {
                         
                         Double doctorFee = 1500.0;
                         String cleanName = cleanDoctorName(savedAppt.getDoctorName());
-                        Optional<AdminDoctorFeeConfig> configOpt = configRepository.findByDoctorNameIgnoreCase(cleanName);
+                        Optional<AdminDoctorFeeConfig> configOpt = configRepository.findFirstByDoctorNameIgnoreCase(cleanName);
                         if (configOpt.isEmpty()) {
-                            configOpt = configRepository.findByDoctorNameIgnoreCase(savedAppt.getDoctorName());
+                            configOpt = configRepository.findFirstByDoctorNameIgnoreCase(savedAppt.getDoctorName());
                         }
                         if (configOpt.isPresent()) {
                             if ("Follow-up".equalsIgnoreCase(savedAppt.getConsultationType())) {
@@ -362,7 +364,7 @@ public class PatientAppointmentService {
                                     List<PatientAppointment> apps = appointmentRepository.findByDoctorNameInAndAppointmentDate(
                                             java.util.List.of(cleanName, doctorName, doc.getName()), date);
                                     long current = apps.stream()
-                                            .filter(a -> a.getAppointmentTime() != null && normalizeTime(a.getAppointmentTime()).equals(normalizedSearchTime))
+                                            .filter(a -> a.getAppointmentTime() != null && normalizeTime(a.getAppointmentTime()).equals(normalizedSearchTime) && !"Cancelled".equalsIgnoreCase(a.getStatus()))
                                             .count();
 
                                     return Math.max(0, slot.getMaxSlots() - (int) current);
@@ -382,7 +384,7 @@ public class PatientAppointmentService {
                 java.util.List.of(cleanName, doctorName), date);
         String normalizedSearchTime = normalizeTime(time);
         long current = apps.stream()
-                .filter(a -> a.getAppointmentTime() != null && normalizeTime(a.getAppointmentTime()).equals(normalizedSearchTime))
+                .filter(a -> a.getAppointmentTime() != null && normalizeTime(a.getAppointmentTime()).equals(normalizedSearchTime) && !"Cancelled".equalsIgnoreCase(a.getStatus()))
                 .count();
         return (int) Math.max(0, 10 - current);
     }
