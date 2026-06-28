@@ -22,9 +22,20 @@ export default function Consultation() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const appointmentId = location.state?.appointmentId || null;
-  const fromLabel = location.state?.fromLabel || 'Appointments';
-  const fromPath = location.state?.fromPath || '/doctor/appointments';
+  const [storedOngoing] = useState(() => {
+    try {
+      const stored = localStorage.getItem('ongoingConsultation');
+      return stored ? JSON.parse(stored) : null;
+    } catch (e) {
+      return null;
+    }
+  });
+
+  const isCurrentPatient = storedOngoing && (storedOngoing.patientId === id || storedOngoing.patientId === Number(id));
+
+  const appointmentId = location.state?.appointmentId || (isCurrentPatient ? storedOngoing.appointmentId : null) || null;
+  const fromLabel = location.state?.fromLabel || (isCurrentPatient ? storedOngoing.fromLabel : 'Appointments');
+  const fromPath = location.state?.fromPath || (isCurrentPatient ? storedOngoing.fromPath : '/doctor/appointments');
 
   const [patient, setPatient] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -117,7 +128,10 @@ export default function Consultation() {
           patientId: patient.patientCode || patient.id,
           patientName: patient.name || patient.patientName || patient.fullName || 'Unknown Patient',
           path: location.pathname,
-          startTime: sessionStartTime
+          startTime: sessionStartTime,
+          fromLabel,
+          fromPath,
+          appointmentId
         }));
         window.dispatchEvent(new Event('consultationStatusChanged'));
 
