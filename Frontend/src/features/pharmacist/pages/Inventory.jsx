@@ -51,6 +51,7 @@ function MedicinesTab({ medicines, groups, isLoading, loadError }) {
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const { deleteMedicine } = useMedicines();
   const [disposalTarget, setDisposalTarget] = useState(null);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
 
   const promptDeleteMedicine = (medicine) => {
     setDisposalTarget(medicine);
@@ -91,6 +92,12 @@ function MedicinesTab({ medicines, groups, isLoading, loadError }) {
     }
     return result;
   }, [medicines, searchQuery, selectedGroup]);
+
+  const { currentPage, setCurrentPage, totalPages, paginatedItems: paginatedMedicines } = usePagination(filteredMedicines, 1, rowsPerPage);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, selectedGroup, setCurrentPage]);
 
   const lowStockFontColor = lowStockCount === 0 ? undefined : "text-orange-500";
   const lowStockTrendColor = lowStockCount === 0 ? undefined : "text-orange-500";
@@ -189,7 +196,7 @@ function MedicinesTab({ medicines, groups, isLoading, loadError }) {
                 </td>
               </tr>
             ) : filteredMedicines.length > 0 ? (
-              filteredMedicines.slice(0, 10).map((medicine) => {
+              paginatedMedicines.map((medicine) => {
                 const batches = (medicine.stockBatches ?? []).filter((b) => (b.quantity ?? 0) > 0);
                 const earliestExpiry =
                   batches.length > 0
@@ -232,15 +239,53 @@ function MedicinesTab({ medicines, groups, isLoading, loadError }) {
             )}
           </tbody>
         </table>
-        <div className="px-6 py-4 flex justify-between items-center bg-slate-50/30 text-[10px] font-black tracking-wider text-slate-400 uppercase">
-          <span>SHOWING {Math.min(10, filteredMedicines.length)} OF {filteredMedicines.length} ITEMS</span>
-          <div className="flex gap-2">
-            <button className="h-7 w-7 flex items-center justify-center rounded bg-[#061E8A] text-white text-xs font-bold">1</button>
-            {filteredMedicines.length > 10 && (
-              <button className="h-7 w-7 flex items-center justify-center rounded bg-white border border-slate-200 text-slate-600 font-bold text-xs hover:bg-slate-50 transition-colors">2</button>
-            )}
+        {filteredMedicines.length > 0 && (
+          <div className="px-6 py-4 flex flex-col sm:flex-row justify-between items-center bg-slate-50/30 gap-4 border-t border-slate-50 text-[10px] font-black tracking-wider text-slate-400 uppercase">
+            <span>
+              SHOWING {Math.min((currentPage - 1) * rowsPerPage + 1, filteredMedicines.length)} TO {Math.min(currentPage * rowsPerPage, filteredMedicines.length)} OF {filteredMedicines.length} ITEMS
+            </span>
+            <div className="flex items-center gap-6">
+              <div className="flex items-center gap-1">
+                <button
+                  disabled={currentPage === 1}
+                  onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                  className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm text-slate-600 cursor-pointer"
+                >
+                  <ChevronLeft size={14} />
+                </button>
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                  <button
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all cursor-pointer ${currentPage === page ? "bg-[#061E8A] text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"}`}
+                  >
+                    {page}
+                  </button>
+                ))}
+                <button
+                  disabled={currentPage === totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                  className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm text-slate-600 cursor-pointer"
+                >
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
+                <span>Rows:</span>
+                <select
+                  value={rowsPerPage}
+                  onChange={(e) => { setRowsPerPage(Number(e.target.value)); setCurrentPage(1); }}
+                  className="bg-white border border-slate-200 rounded px-1.5 py-1 outline-none text-slate-700 shadow-sm cursor-pointer"
+                >
+                  <option value={5}>5</option>
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                </select>
+              </div>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* FILTER MODAL */}

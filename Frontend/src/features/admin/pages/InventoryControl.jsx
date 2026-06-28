@@ -72,6 +72,8 @@ export default function InventoryControl() {
     quantity: 1,
     purpose: ""
   });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
 
   useEffect(() => {
     let active = true;
@@ -372,6 +374,20 @@ export default function InventoryControl() {
     });
   }, [activeTab, searchQuery, inventoryItems]);
 
+  const activeDataset = useMemo(() => {
+    return activeTab === "Medicines" ? filteredMedicines : filteredItems;
+  }, [activeTab, filteredMedicines, filteredItems]);
+
+  const totalPages = Math.max(1, Math.ceil(activeDataset.length / rowsPerPage));
+  const paginatedDataset = useMemo(() => {
+    const start = (currentPage - 1) * rowsPerPage;
+    return activeDataset.slice(start, start + rowsPerPage);
+  }, [activeDataset, currentPage, rowsPerPage]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activeTab, searchQuery]);
+
   if (editingItem) {
     return (
       <EditInventoryModal
@@ -535,14 +551,14 @@ export default function InventoryControl() {
                   </td>
                 </tr>
               ) : activeTab === "Medicines" ? (
-                filteredMedicines.length === 0 ? (
+                paginatedDataset.length === 0 ? (
                   <tr>
                     <td colSpan="7" className="py-12 text-center text-gray-400 font-medium bg-white">
                       No medicines found matching the search query.
                     </td>
                   </tr>
                 ) : (
-                  filteredMedicines.map((medicine) => {
+                  paginatedDataset.map((medicine) => {
                     const activeStock = medicine.activeStock ?? medicine.stock ?? 0;
                     const isLow = activeStock < 100;
                     const costVal = medicine.price ? parseFloat(medicine.price) : 0;
@@ -581,14 +597,14 @@ export default function InventoryControl() {
                     );
                   })
                 )
-              ) : filteredItems.length === 0 ? (
+              ) : paginatedDataset.length === 0 ? (
                 <tr>
                   <td colSpan="7" className="py-12 text-center text-gray-400 font-medium bg-white">
                     No items found matching the selected filters.
                   </td>
                 </tr>
               ) : (
-                filteredItems.map((item) => (
+                paginatedDataset.map((item) => (
                   <tr key={item.id} className="hover:bg-slate-50/50 transition-colors bg-white">
                     <td className="py-4 px-6">
                       <p onClick={() => setViewingItem(item)} className="font-bold text-[#061E8A] leading-tight hover:underline cursor-pointer">{item.name}</p>
@@ -661,28 +677,53 @@ export default function InventoryControl() {
         </div>
 
         {/* Table Pagination */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100 bg-white">
-          <p className="text-[11px] text-gray-400 font-bold">
-            Showing 1-{filteredItems.length} of {filteredItems.length} items across all categories
-          </p>
-          <div className="flex items-center gap-1.5">
-            <button className="p-1.5 rounded-lg border border-gray-200 text-gray-300 cursor-not-allowed hover:bg-slate-50">
-              <ChevronLeft size={13} />
-            </button>
-            <button className="w-7 h-7 flex items-center justify-center rounded-lg text-xs font-bold bg-[#061E8A] text-white shadow-sm shadow-[#061E8A]/20 cursor-pointer">
-              1
-            </button>
-            <button className="w-7 h-7 flex items-center justify-center rounded-lg border border-gray-200 text-xs font-bold text-gray-600 hover:bg-slate-50 cursor-pointer">
-              2
-            </button>
-            <button className="w-7 h-7 flex items-center justify-center rounded-lg border border-gray-200 text-xs font-bold text-gray-600 hover:bg-slate-50 cursor-pointer">
-              3
-            </button>
-            <button className="p-1.5 rounded-lg border border-gray-200 text-gray-500 hover:bg-slate-50 cursor-pointer">
-              <ChevronRight size={13} />
-            </button>
+        {activeDataset.length > 0 && (
+          <div className="flex flex-col sm:flex-row items-center justify-between px-6 py-4 border-t border-gray-100 bg-white gap-4 text-xs font-bold text-gray-500">
+            <p className="text-[11px] text-gray-400 font-bold uppercase">
+              Showing {Math.min((currentPage - 1) * rowsPerPage + 1, activeDataset.length)}-{Math.min(currentPage * rowsPerPage, activeDataset.length)} of {activeDataset.length} items across all categories
+            </p>
+            <div className="flex items-center gap-6">
+              <div className="flex items-center gap-1.5">
+                <button
+                  disabled={currentPage === 1}
+                  onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                  className="p-1.5 rounded-lg border border-gray-200 text-gray-600 disabled:text-gray-300 disabled:cursor-not-allowed hover:bg-slate-50 cursor-pointer"
+                >
+                  <ChevronLeft size={13} />
+                </button>
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                  <button
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-bold transition-all cursor-pointer ${currentPage === page ? "bg-[#061E8A] text-white shadow-sm shadow-[#061E8A]/20" : "border border-gray-200 text-gray-600 hover:bg-slate-50"}`}
+                  >
+                    {page}
+                  </button>
+                ))}
+                <button
+                  disabled={currentPage === totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                  className="p-1.5 rounded-lg border border-gray-200 text-gray-600 disabled:text-gray-300 disabled:cursor-not-allowed hover:bg-slate-50 cursor-pointer"
+                >
+                  <ChevronRight size={13} />
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                <span>Rows:</span>
+                <select
+                  value={rowsPerPage}
+                  onChange={(e) => { setRowsPerPage(Number(e.target.value)); setCurrentPage(1); }}
+                  className="bg-white border border-gray-200 rounded-lg px-2 py-1 outline-none text-gray-700 font-bold cursor-pointer"
+                >
+                  <option value={5}>5</option>
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                </select>
+              </div>
+            </div>
           </div>
-        </div>
+        )}
 
       </div>
 
