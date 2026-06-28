@@ -166,69 +166,7 @@ const AddNotes = () => {
     setAttachments((current) => current.filter((item) => item.id !== attachmentId));
   };
 
-  const handleAddNotesClick = async () => {
-    if (isSubmittingNote) {
-      return;
-    }
 
-    if (noteText.trim() === '' && attachments.length === 0) {
-      setNoteErrorMessage('Please enter a text note or attach a document before submitting.');
-      setShowNoteErrorPopup(true);
-      return;
-    }
-
-    try {
-      setIsSubmittingNote(true);
-
-      if (!visitId) {
-        throw new Error('visit_unavailable');
-      }
-
-      const toDataUrl = (file) => new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(new Error('file_read_error'));
-        reader.readAsDataURL(file);
-      });
-
-      const attachmentPayload = await Promise.all(
-        attachments
-          .filter((item) => item?.file)
-          .map(async (item) => ({
-            fileName: item.file.name,
-            fileType: item.file.type || null,
-            fileDataUrl: await toDataUrl(item.file),
-          }))
-      );
-
-      const nextFingerprint = JSON.stringify({
-        noteText: noteText.trim(),
-        attachments: attachmentPayload.map((item) => ({
-          fileName: item.fileName,
-          fileType: item.fileType,
-          fileDataUrl: item.fileDataUrl,
-        })),
-      });
-
-      if (lastSavedNoteFingerprint === nextFingerprint) {
-        setNoteErrorMessage('This note has already been saved.');
-        setShowNoteErrorPopup(true);
-        return;
-      }
-
-      await addVisitNote(visitId, {
-        noteText: noteText.trim(),
-        attachments: attachmentPayload,
-      });
-      setLastSavedNoteFingerprint(nextFingerprint);
-      setShowNoteSuccessPopup(true);
-    } catch {
-      setNoteErrorMessage('Failed to save note. Please try again.');
-      setShowNoteErrorPopup(true);
-    } finally {
-      setIsSubmittingNote(false);
-    }
-  };
 
   const handleReferClick = async () => {
     if (!isSpecialistSelected) {
@@ -251,6 +189,33 @@ const AddNotes = () => {
 
     try {
       setIsSubmittingReferral(true);
+
+      // Save visit note if there is any note text or attachments
+      if (noteText.trim() !== '' || attachments.length > 0) {
+        const toDataUrl = (file) => new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error('file_read_error'));
+          reader.readAsDataURL(file);
+        });
+
+        const attachmentPayload = await Promise.all(
+          attachments
+            .filter((item) => item?.file)
+            .map(async (item) => ({
+              fileName: item.file.name,
+              fileType: item.file.type || null,
+              fileDataUrl: await toDataUrl(item.file),
+            }))
+        );
+
+        await addVisitNote(visitId, {
+          noteText: noteText.trim(),
+          attachments: attachmentPayload,
+        });
+      }
+
+      // Send referral
       await createDoctorReferral({
         patientCode,
         patientName,
@@ -302,7 +267,7 @@ const AddNotes = () => {
               Patient Files
             </Link>
             <span className="text-gray-400 text-lg">&gt;</span> 
-            <span>Add Notes</span>
+            <span>Refer Specialist</span>
           </h1>
         </div>
 
@@ -332,58 +297,6 @@ const AddNotes = () => {
           {/* LEFT COLUMN: Clinical Notes and Referrals */}
           <div className="flex flex-col gap-5">
             
-            {/* ── CLINICAL NOTES CARD ── */}
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 flex flex-col gap-5">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-[#061E8A]/10 flex items-center justify-center shrink-0">
-                  <FileText size={15} className="text-[#061E8A]" />
-                </div>
-                <h2 className="text-[15px] font-extrabold text-gray-900 tracking-tight">Clinical Notes</h2>
-              </div>
-
-              <div className="relative bg-[#F7F9FF] border border-gray-150 rounded-xl p-4 min-h-[220px] flex flex-col justify-between">
-                <textarea 
-                  value={noteText}
-                  onChange={(e) => setNoteText(e.target.value)}
-                  placeholder="Enter medical notes, observations, diagnosis summary, or comments..." 
-                  className="w-full bg-transparent outline-none resize-none text-[13.5px] text-gray-800 placeholder-gray-400 font-medium leading-relaxed"
-                  rows="8"
-                ></textarea>
-                
-                <input type="file" accept="image/*" multiple ref={imageInputRef} onChange={handleImageChange} className="hidden" />
-                <input type="file" accept=".pdf,.doc,.docx,.txt" multiple ref={fileInputRef} onChange={handleFileChange} className="hidden" />
-
-                <div className="flex justify-between items-center mt-4 pt-3 border-t border-gray-100">
-                  <div className="flex flex-wrap gap-2 max-w-[70%]">
-                    {attachments.map((item) => (
-                      <span
-                        key={item.id}
-                        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F1F8FD] text-[#2B8FBF] text-[12px] font-semibold"
-                      >
-                        <span className="max-w-[150px] truncate">{item.file.name}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveAttachment(item.id)}
-                          className="text-[#2B8FBF] hover:text-[#1F6F95] outline-none"
-                          title="Remove attachment"
-                        >
-                          <X size={13} strokeWidth={2.5} />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                  <div className="flex gap-3 text-gray-400 shrink-0">
-                    <button type="button" onClick={handleImageClick} className="hover:text-[#4DA3D4] transition-colors outline-none p-1" title="Upload Image">
-                      <ImageIcon size={20} strokeWidth={2} />
-                    </button>
-                    <button type="button" onClick={handleFileClick} className="hover:text-[#4DA3D4] transition-colors outline-none p-1" title="Attach Document">
-                      <Paperclip size={20} strokeWidth={2} />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
             {/* ── REFER A SPECIALIST CARD ── */}
             <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 flex flex-col gap-5">
               <div className="flex items-center gap-2">
@@ -441,6 +354,58 @@ const AddNotes = () => {
               </div>
             </div>
 
+            {/* ── CLINICAL NOTES CARD ── */}
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 flex flex-col gap-5">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-[#061E8A]/10 flex items-center justify-center shrink-0">
+                  <FileText size={15} className="text-[#061E8A]" />
+                </div>
+                <h2 className="text-[15px] font-extrabold text-gray-900 tracking-tight">Note to the Specialist</h2>
+              </div>
+
+              <div className="relative bg-[#F7F9FF] border border-gray-150 rounded-xl p-4 min-h-[160px] flex flex-col justify-between">
+                <textarea 
+                  value={noteText}
+                  onChange={(e) => setNoteText(e.target.value)}
+                  placeholder="Enter medical notes, observations, diagnosis summary, or comments for the specialist..." 
+                  className="w-full bg-transparent outline-none resize-none text-[13.5px] text-gray-800 placeholder-gray-400 font-medium leading-relaxed"
+                  rows="4"
+                ></textarea>
+                
+                <input type="file" accept="image/*" multiple ref={imageInputRef} onChange={handleImageChange} className="hidden" />
+                <input type="file" accept=".pdf,.doc,.docx,.txt" multiple ref={fileInputRef} onChange={handleFileChange} className="hidden" />
+
+                <div className="flex justify-between items-center mt-4 pt-3 border-t border-gray-100">
+                  <div className="flex flex-wrap gap-2 max-w-[70%]">
+                    {attachments.map((item) => (
+                      <span
+                        key={item.id}
+                        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F1F8FD] text-[#2B8FBF] text-[12px] font-semibold"
+                      >
+                        <span className="max-w-[150px] truncate">{item.file.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveAttachment(item.id)}
+                          className="text-[#2B8FBF] hover:text-[#1F6F95] outline-none"
+                          title="Remove attachment"
+                        >
+                          <X size={13} strokeWidth={2.5} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                  <div className="flex gap-3 text-gray-400 shrink-0">
+                    <button type="button" onClick={handleImageClick} className="hover:text-[#4DA3D4] transition-colors outline-none p-1" title="Upload Image">
+                      <ImageIcon size={20} strokeWidth={2} />
+                    </button>
+                    <button type="button" onClick={handleFileClick} className="hover:text-[#4DA3D4] transition-colors outline-none p-1" title="Attach Document">
+                      <Paperclip size={20} strokeWidth={2} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
           </div>
 
           {/* RIGHT COLUMN: Note Summary and Guidelines */}
@@ -471,15 +436,7 @@ const AddNotes = () => {
               </div>
 
               <div className="flex flex-col gap-3">
-                <button
-                  type="button"
-                  onClick={handleAddNotesClick}
-                  disabled={isSubmittingNote}
-                  className="w-full bg-white text-[#061E8A] hover:bg-gray-100 py-2.5 rounded-xl font-bold text-[13px] transition-colors shadow-xs shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed border-0"
-                >
-                  {isSubmittingNote ? 'Saving...' : 'Save Clinical Note'}
-                </button>
-                
+
                 <button
                   type="button"
                   onClick={handleReferClick}
