@@ -7,7 +7,7 @@ const NotificationsPage = () => {
   return (
     <div className="flex flex-col gap-6 h-full">
       <div className="flex justify-between items-center shrink-0">
-        <h1 className="text-[24px] font-bold text-gray-900 tracking-tight">All Notifications</h1>
+        <h1 className="text-[26px] font-extrabold text-[#061E8A] tracking-tight leading-tight">All Notifications</h1>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
           <input 

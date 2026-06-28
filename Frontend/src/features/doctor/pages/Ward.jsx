@@ -31,7 +31,7 @@ const Ward = () => {
       
       {/* ================= HEADER ================= */}
       <div className="shrink-0">
-        <h1 className="text-[24px] font-bold text-gray-900 tracking-tight">
+        <h1 className="text-[26px] font-extrabold text-[#061E8A] tracking-tight leading-tight">
           Ward
         </h1>
         <h2 className="text-[16px] font-bold text-gray-800 mt-2">

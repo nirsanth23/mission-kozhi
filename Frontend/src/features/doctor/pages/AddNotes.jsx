@@ -255,33 +255,38 @@ const AddNotes = () => {
       <div className="flex flex-col gap-3 h-full pb-4">
         
         {/* ================= HEADER / BREADCRUMB ================= */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shrink-0">
-          <h1 className="text-[24px] font-bold text-gray-900 tracking-tight flex items-center gap-2">
-            {location.state?.breadcrumbs ? (
-              location.state.breadcrumbs.map((crumb, idx) => (
-                <React.Fragment key={idx}>
-                  <Link to={crumb.path} className="text-gray-600 hover:text-gray-900 transition-colors">
-                    {crumb.label}
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <nav className="flex items-center gap-1.5 text-[12.5px] text-gray-400 font-semibold mb-2">
+              {location.state?.breadcrumbs ? (
+                location.state.breadcrumbs.map((crumb, idx) => (
+                  <React.Fragment key={idx}>
+                    <Link to={crumb.path} className="hover:text-[#061E8A] transition-colors">
+                      {crumb.label}
+                    </Link>
+                    <span className="text-gray-300">›</span>
+                  </React.Fragment>
+                ))
+              ) : (
+                <>
+                  {breadcrumbLabel !== 'Patient Details' && (
+                    <>
+                      <Link to={breadcrumbPath} className="hover:text-[#061E8A] transition-colors">{breadcrumbLabel}</Link> 
+                      <span className="text-gray-300">›</span> 
+                    </>
+                  )}
+                  <Link to={`/doctor/patients/${id}`} state={location.state?.patientDetailsBreadcrumb || breadcrumbState} className="hover:text-[#061E8A] transition-colors">
+                    Patient Files
                   </Link>
-                  <span className="text-gray-400 text-lg">&gt;</span>
-                </React.Fragment>
-              ))
-            ) : (
-              <>
-                {breadcrumbLabel !== 'Patient Details' && (
-                  <>
-                    <Link to={breadcrumbPath} className="text-gray-600 hover:text-gray-900 transition-colors">{breadcrumbLabel}</Link> 
-                    <span className="text-gray-400 text-lg">&gt;</span> 
-                  </>
-                )}
-                <Link to={`/doctor/patients/${id}`} state={location.state?.patientDetailsBreadcrumb || breadcrumbState} className="text-gray-600 hover:text-gray-900 transition-colors">
-                  Patient Files
-                </Link>
-                <span className="text-gray-400 text-lg">&gt;</span> 
-              </>
-            )}
-            <span>Refer Specialist</span>
-          </h1>
+                  <span className="text-gray-300">›</span> 
+                </>
+              )}
+              <span className="text-[#061E8A]">Refer Specialist</span>
+            </nav>
+            <h1 className="text-[26px] font-extrabold text-[#061E8A] tracking-tight leading-tight">
+              Refer Specialist
+            </h1>
+          </div>
         </div>
 
         {/* ================= PATIENT IDENTITY STRIP ================= */}

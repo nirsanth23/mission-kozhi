@@ -290,12 +290,17 @@ const PatientDetails = () => {
     <div className="flex flex-col gap-6 pb-10">
       
       {/* ================= HEADER ================= */}
-      <div className="flex justify-between items-center">
-        <h1 className="text-[24px] font-bold text-gray-900 tracking-tight">
-          <Link to={breadcrumbPath} className="text-gray-600 hover:text-gray-900 transition-colors">{breadcrumbLabel}</Link> 
-          <span className="mx-2 text-gray-400">&gt;</span> 
-          {patient.patientCode}-{patient.name}
-        </h1>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <nav className="flex items-center gap-1.5 text-[12.5px] text-gray-400 font-semibold mb-2">
+            <Link to={breadcrumbPath} className="hover:text-[#061E8A] transition-colors">{breadcrumbLabel}</Link>
+            <span className="text-gray-300">›</span>
+            <span className="text-[#061E8A]">Patient Details</span>
+          </nav>
+          <h1 className="text-[26px] font-extrabold text-[#061E8A] tracking-tight leading-tight">
+            {patient.patientCode}-{patient.name}
+          </h1>
+        </div>
       </div>
 
       {/* ================= MAIN CONTENT GRID ================= */}

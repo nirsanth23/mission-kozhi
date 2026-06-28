@@ -282,11 +282,14 @@ export default function Consultation() {
     <div className="flex flex-col gap-6 pb-10">
 
       {/* Breadcrumb & Header */}
-      <div className="flex justify-between items-center">
+      <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-[24px] font-bold text-gray-900 tracking-tight">
-            <Link to={fromPath} className="text-gray-500 hover:text-gray-900 transition-colors">{fromLabel}</Link>
-            <span className="mx-2 text-gray-300">&gt;</span>
+          <nav className="flex items-center gap-1.5 text-[12.5px] text-gray-400 font-semibold mb-2">
+            <Link to={fromPath} className="hover:text-[#061E8A] transition-colors">{fromLabel}</Link>
+            <span className="text-gray-300">›</span>
+            <span className="text-[#061E8A]">Active Consultation</span>
+          </nav>
+          <h1 className="text-[26px] font-extrabold text-[#061E8A] tracking-tight leading-tight">
             Active Consultation
           </h1>
           <p className="text-sm text-gray-500 mt-1">Session with <span className="font-semibold text-gray-700">{patientName}</span></p>

@@ -46,7 +46,7 @@ const Patients = () => {
       
       {/* HEADER & SEARCH */}
       <div className="flex justify-between items-center shrink-0">
-        <h1 className="text-[24px] font-bold text-gray-900 tracking-tight">
+        <h1 className="text-[26px] font-extrabold text-[#061E8A] tracking-tight leading-tight">
           Patients
         </h1>
         

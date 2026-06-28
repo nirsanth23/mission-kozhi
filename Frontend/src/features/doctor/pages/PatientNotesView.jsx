@@ -99,15 +99,22 @@ const PatientNotesView = () => {
 
   return (
     <div className="flex flex-col gap-6 pb-10">
-      <h1 className="text-[24px] font-bold text-gray-900 tracking-tight flex items-center gap-2">
-        <Link to={breadcrumbPath} className="text-gray-600 hover:text-gray-900 transition-colors">{breadcrumbLabel}</Link>
-        <span className="text-gray-400 text-lg">&gt;</span>
-        <Link to={`/doctor/patients/${id}`} state={breadcrumbState} className="text-gray-600 hover:text-gray-900 transition-colors">
-          {patient.patientCode}-{patient.name}
-        </Link>
-        <span className="text-gray-400 text-lg">&gt;</span>
-        <span>Visit Details</span>
-      </h1>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <nav className="flex items-center gap-1.5 text-[12.5px] text-gray-400 font-semibold mb-2">
+            <Link to={breadcrumbPath} className="hover:text-[#061E8A] transition-colors">{breadcrumbLabel}</Link>
+            <span className="text-gray-300">›</span>
+            <Link to={`/doctor/patients/${id}`} state={breadcrumbState} className="hover:text-[#061E8A] transition-colors">
+              Patient Files
+            </Link>
+            <span className="text-gray-300">›</span>
+            <span className="text-[#061E8A]">Visit Details</span>
+          </nav>
+          <h1 className="text-[26px] font-extrabold text-[#061E8A] tracking-tight leading-tight">
+            Visit Details
+          </h1>
+        </div>
+      </div>
 
       <div className="bg-white rounded-[2rem] p-6 shadow-[4px_0_20px_rgba(0,0,0,0.05)]">
         <p className="text-[12px] uppercase tracking-[0.2em] text-[#53B4E4] font-extrabold mb-2">Consultation Visit</p>

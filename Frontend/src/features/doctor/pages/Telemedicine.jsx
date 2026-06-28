@@ -105,7 +105,7 @@ const Telemedicine = () => {
       {/* ── Page Header ── */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-[26px] font-extrabold text-gray-900 tracking-tight">Telemedicine Dashboard</h1>
+          <h1 className="text-[26px] font-extrabold text-[#061E8A] tracking-tight leading-tight">Telemedicine Dashboard</h1>
           <p className="text-[13px] text-gray-400 font-medium mt-0.5">Configure personalized nutritional guidelines for the patient.</p>
         </div>
         <button
