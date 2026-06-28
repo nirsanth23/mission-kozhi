@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
+import java.math.BigDecimal;
 
 @Component
 @Profile("dev-seeder") // Only runs if the 'dev-seeder' profile is active, ensuring safety in production
