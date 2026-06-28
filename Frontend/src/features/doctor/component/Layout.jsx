@@ -327,11 +327,11 @@ const Layout = () => {
           {ongoingConsultation && (
             <button 
               onClick={() => navigate(ongoingConsultation.path || `/doctor/patients/${ongoingConsultation.patientId}/consultation`)}
-              className="bg-[#FFF4E5] hover:bg-[#FFE0B2] text-[#E65100] px-4 py-2.5 rounded-xl font-bold text-[13px] transition-all shadow-sm outline-none flex items-center gap-2 border border-[#FFB74D] cursor-pointer"
+              className="bg-[#FFF4E5] hover:bg-[#FFE0B2] text-[#E65100] px-4 py-2.5 rounded-full font-bold text-[13px] transition-all shadow-sm outline-none flex items-center gap-2 border border-[#FFB74D] cursor-pointer"
               title="Click to return to active consultation"
             >
               <div className="w-2 h-2 rounded-full bg-[#E65100] animate-pulse"></div>
-              Pending Consultation: {ongoingConsultation.patientName}
+              Ongoing Consultation
             </button>
           )}
 
