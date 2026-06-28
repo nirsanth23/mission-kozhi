@@ -20,6 +20,7 @@ public class BloodTransfusionRequestService {
 
     private final BloodTransfusionRequestRepository repository;
     private final PatientRegistrationRepository patientRegistrationRepository;
+    private final com.hms.Backend.admin.repository.BloodRequestRepository bloodRequestRepository;
 
     @Transactional(readOnly = true)
     public List<BloodTransfusionRequest> getPendingRequests() {
@@ -39,7 +40,23 @@ public class BloodTransfusionRequestService {
         }
 
         request.setCreatedAt(LocalDateTime.now());
-        return repository.save(request);
+        BloodTransfusionRequest saved = repository.save(request);
+
+        try {
+            com.hms.Backend.admin.model.BloodRequest adminReq = new com.hms.Backend.admin.model.BloodRequest();
+            adminReq.setRequestId("TRX-" + (10000 + (int)(Math.random() * 90000)));
+            adminReq.setPatientName(saved.getPatientName());
+            adminReq.setPatientId(saved.getPatientId());
+            adminReq.setBloodGroup(saved.getBloodGroup());
+            adminReq.setQuantity(saved.getUnits());
+            adminReq.setUrgency(saved.getUrgency());
+            adminReq.setStatus(saved.getStatus());
+            bloodRequestRepository.save(adminReq);
+        } catch (Exception e) {
+            org.slf4j.LoggerFactory.getLogger(BloodTransfusionRequestService.class).error("Failed to sync to admin blood requests", e);
+        }
+
+        return saved;
     }
 
     private void validateRequest(BloodTransfusionRequest request) {

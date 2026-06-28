@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Save, X, Info, Droplet, Beaker, ClipboardList, Thermometer, Calendar } from "lucide-react";
+import { ArrowLeft, Save, X, Info, Droplet, Beaker, ClipboardList, Thermometer, Calendar, UserPlus, Plus } from "lucide-react";
 import Swal from "sweetalert2";
-import { createBloodUnit, getBloodUnitById, updateBloodUnit, getAllDonors } from "../../../services/adminService";
+import { createBloodUnit, getBloodUnitById, updateBloodUnit, getAllDonors, getAllBloodUnits, registerDonor } from "../../../services/adminService";
 
 export default function AddBloodUnit() {
   const navigate = useNavigate();
@@ -13,6 +13,20 @@ export default function AddBloodUnit() {
   const [isSaving, setIsSaving] = useState(false);
   const [donors, setDonors] = useState([]);
   const [loadingDonors, setLoadingDonors] = useState(true);
+
+  // Quick Register Donor Modal State
+  const [showRegisterDonorModal, setShowRegisterDonorModal] = useState(false);
+  const [newDonorForm, setNewDonorForm] = useState({
+    name: "",
+    nationalId: "",
+    dateOfBirth: "",
+    phone: "",
+    bloodGroup: "A+",
+    donorType: "Voluntary",
+    lastDonated: ""
+  });
+  const [registerDonorErrors, setRegisterDonorErrors] = useState({});
+  const [isRegisteringDonor, setIsRegisteringDonor] = useState(false);
 
   useEffect(() => {
     const fetchDonors = async () => {
@@ -58,13 +72,80 @@ export default function AddBloodUnit() {
     donorName: "",
     collectionDate: "",
     expirationDate: "",
-    unitCount: "1",
-    unitVolume: "450",
+    quantity: "1",
     temperature: "4.0",
     storageLocation: "Refrigerator A-1",
     testStatus: "Pending",
     remarks: ""
   });
+
+  const handleOpenRegisterDonorModal = () => {
+    setNewDonorForm({
+      name: "",
+      nationalId: "",
+      dateOfBirth: "",
+      phone: "",
+      bloodGroup: form.bloodGroup || "A+",
+      donorType: "Voluntary",
+      lastDonated: form.collectionDate || new Date().toISOString().split('T')[0]
+    });
+    setRegisterDonorErrors({});
+    setShowRegisterDonorModal(true);
+  };
+
+  const handleNewDonorFormChange = (key) => (e) => {
+    const val = e.target.value;
+    setRegisterDonorErrors((prev) => ({ ...prev, [key]: null }));
+    setNewDonorForm((prev) => ({ ...prev, [key]: val }));
+  };
+
+  const handleRegisterDonorSubmit = async (e) => {
+    e.preventDefault();
+    const errs = {};
+    if (!newDonorForm.name.trim()) errs.name = "Full name is required";
+    if (!newDonorForm.nationalId.trim()) errs.nationalId = "National ID is required";
+    if (!newDonorForm.dateOfBirth.trim()) errs.dateOfBirth = "Date of birth is required";
+    if (!newDonorForm.phone.trim()) errs.phone = "Phone number is required";
+
+    if (Object.keys(errs).length > 0) {
+      setRegisterDonorErrors(errs);
+      return;
+    }
+
+    setIsRegisteringDonor(true);
+    try {
+      const payload = { ...newDonorForm, bloodGroup: form.bloodGroup };
+      const createdDonor = await registerDonor(payload);
+      const freshDonors = await getAllDonors();
+      setDonors(freshDonors);
+
+      setForm((prev) => ({
+        ...prev,
+        donorId: createdDonor.donorId,
+        donorName: createdDonor.name,
+        bloodGroup: createdDonor.bloodGroup
+      }));
+      setErrors((prev) => ({ ...prev, donorId: null, donorName: null }));
+
+      setShowRegisterDonorModal(false);
+      HospitalAlert.fire({
+        icon: 'success',
+        title: 'Donor Registered',
+        text: `Donor ${createdDonor.name} (${createdDonor.donorId}) registered & selected!`,
+        timer: 1800,
+        showConfirmButton: false
+      });
+    } catch (err) {
+      console.error("Failed to register donor:", err);
+      HospitalAlert.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'Failed to register donor.'
+      });
+    } finally {
+      setIsRegisteringDonor(false);
+    }
+  };
 
   // Premium Hospital-Themed Alert Mixin
   const HospitalAlert = Swal.mixin({
@@ -94,22 +175,6 @@ export default function AddBloodUnit() {
       const loadDetails = async () => {
         try {
           const res = await getBloodUnitById(id);
-          const totalQty = res.quantity || 450;
-          
-          let deducedVolume = 450;
-          let deducedCount = 1;
-          
-          if (totalQty % 450 === 0) {
-            deducedVolume = 450;
-            deducedCount = totalQty / 450;
-          } else if (totalQty % 350 === 0) {
-            deducedVolume = 350;
-            deducedCount = totalQty / 350;
-          } else {
-            deducedVolume = 450;
-            deducedCount = totalQty / 450;
-          }
-
           setForm({
             unitId: res.unitId || "",
             bloodGroup: res.bloodGroup || "A+",
@@ -118,8 +183,7 @@ export default function AddBloodUnit() {
             donorName: res.donorName || "",
             collectionDate: res.collectionDate || "",
             expirationDate: res.expirationDate || "",
-            unitCount: String(deducedCount),
-            unitVolume: String(deducedVolume),
+            quantity: String(res.quantity || 1),
             temperature: String(res.temperature || "4.0"),
             storageLocation: res.storageLocation || "Refrigerator A-1",
             testStatus: res.testStatus || "Pending",
@@ -138,14 +202,40 @@ export default function AddBloodUnit() {
       };
       loadDetails();
     } else {
-      const randomDigits = Math.floor(1000 + Math.random() * 9000);
-      setForm(prev => ({
-        ...prev,
-        unitId: `UNT-${randomDigits}`,
-        collectionDate: new Date().toISOString().split('T')[0],
-        expirationDate: new Date(Date.now() + 35 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
-      }));
-      setInitialLoadDone(true);
+      const generateId = async () => {
+        try {
+          const units = await getAllBloodUnits();
+          let maxNum = 0;
+          if (Array.isArray(units)) {
+            units.forEach(u => {
+              if (u.unitId && u.unitId.startsWith("BLD-")) {
+                const num = parseInt(u.unitId.replace("BLD-", ""), 10);
+                if (!isNaN(num) && num > maxNum) {
+                  maxNum = num;
+                }
+              }
+            });
+          }
+          const nextId = `BLD-${maxNum + 1}`;
+          setForm(prev => ({
+            ...prev,
+            unitId: nextId,
+            collectionDate: new Date().toISOString().split('T')[0],
+            expirationDate: new Date(Date.now() + 35 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+          }));
+        } catch (e) {
+          console.error("Error generating BLD ID:", e);
+          setForm(prev => ({
+            ...prev,
+            unitId: `BLD-1`,
+            collectionDate: new Date().toISOString().split('T')[0],
+            expirationDate: new Date(Date.now() + 35 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+          }));
+        } finally {
+          setInitialLoadDone(true);
+        }
+      };
+      generateId();
     }
   }, [id, isEdit]);
 
@@ -170,8 +260,21 @@ export default function AddBloodUnit() {
   }, [form.componentType, form.collectionDate, initialLoadDone, isEdit]);
 
   const update = (key) => (e) => {
+    const val = e.target.value;
     setErrors(prev => ({ ...prev, [key]: null }));
-    setForm(prev => ({ ...prev, [key]: e.target.value }));
+    if (key === "bloodGroup") {
+      setForm(prev => {
+        const selectedDonor = donors.find(d => d.donorId === prev.donorId);
+        const isDonorGroupMismatch = selectedDonor && selectedDonor.bloodGroup !== val;
+        return {
+          ...prev,
+          bloodGroup: val,
+          ...(isDonorGroupMismatch ? { donorId: "", donorName: "" } : {})
+        };
+      });
+    } else {
+      setForm(prev => ({ ...prev, [key]: val }));
+    }
   };
 
   const validateForm = () => {
@@ -180,8 +283,8 @@ export default function AddBloodUnit() {
     if (!form.donorName.trim()) newErrors.donorName = "Donor Name is required.";
     if (!form.collectionDate) newErrors.collectionDate = "Collection date is required.";
     if (!form.expirationDate) newErrors.expirationDate = "Expiration date is required.";
-    if (!form.unitCount || isNaN(Number(form.unitCount)) || Number(form.unitCount) <= 0) {
-      newErrors.unitCount = "Unit count must be a positive number.";
+    if (!form.quantity || isNaN(Number(form.quantity)) || Number(form.quantity) <= 0) {
+      newErrors.quantity = "Quantity must be a positive number.";
     }
     if (form.temperature === "" || isNaN(Number(form.temperature))) newErrors.temperature = "Temperature must be a valid number.";
 
@@ -202,7 +305,7 @@ export default function AddBloodUnit() {
         calculatedStatus = "Discarded";
       }
 
-      const totalQty = Math.round(Number(form.unitCount) * Number(form.unitVolume));
+      const totalQty = Math.round(Number(form.quantity));
       const bloodUnitPayload = {
         unitId: form.unitId,
         bloodGroup: form.bloodGroup,
@@ -280,7 +383,7 @@ export default function AddBloodUnit() {
               <h2 className="text-sm font-extrabold text-[#061E8A]">Blood Identification & Details</h2>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
               <div>
                 <label className={labelCls}>Blood Group *</label>
                 <div className="relative">
@@ -318,43 +421,35 @@ export default function AddBloodUnit() {
               </div>
 
               <div>
-                <label className={labelCls}>Unit *</label>
+                <label className={labelCls}>Quantity (Units) *</label>
                 <input
                   type="number"
                   min="1"
                   max="100"
-                  value={form.unitCount}
-                  onChange={update("unitCount")}
-                  className={errors.unitCount ? inputErrorCls : inputCls}
+                  value={form.quantity}
+                  onChange={update("quantity")}
+                  className={errors.quantity ? inputErrorCls : inputCls}
                   placeholder="e.g. 1"
                 />
-                {errors.unitCount && <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.unitCount}</p>}
-              </div>
-
-              <div>
-                <label className={labelCls}>Unit Volume *</label>
-                <div className="relative">
-                  <select
-                    value={form.unitVolume}
-                    onChange={update("unitVolume")}
-                    className={`${inputCls} appearance-none pr-10 h-[42px] cursor-pointer bg-white`}
-                  >
-                    <option value="350">350ml</option>
-                    <option value="450">450ml</option>
-                  </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-400">
-                    <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" /></svg>
-                  </div>
-                </div>
+                {errors.quantity && <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.quantity}</p>}
               </div>
             </div>
           </div>
 
           {/* Section 2: Donor details */}
           <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-5">
-            <div className="flex items-center gap-3 border-b border-slate-50 pb-3">
-              <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl"><ClipboardList size={18} /></div>
-              <h2 className="text-sm font-extrabold text-[#061E8A]">Donor Information</h2>
+            <div className="flex items-center justify-between border-b border-slate-50 pb-3 flex-wrap gap-2">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl"><ClipboardList size={18} /></div>
+                <h2 className="text-sm font-extrabold text-[#061E8A]">Donor Information</h2>
+              </div>
+              <button
+                type="button"
+                onClick={handleOpenRegisterDonorModal}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl text-xs font-bold transition-all cursor-pointer shadow-sm shadow-emerald-600/20"
+              >
+                <UserPlus size={14} /> Register New Donor
+              </button>
             </div>
 
             <div className="space-y-4">
@@ -366,12 +461,14 @@ export default function AddBloodUnit() {
                     onChange={handleDonorSelect}
                     className={`${errors.donorId ? inputErrorCls : inputCls} appearance-none pr-10 h-[42px] cursor-pointer bg-white`}
                   >
-                    <option value="">-- Choose Registered Donor --</option>
-                    {donors.map(d => (
-                      <option key={d.id} value={d.donorId}>
-                        {d.donorId} — {d.name} ({d.bloodGroup})
-                      </option>
-                    ))}
+                    <option value="">-- Choose Registered Donor ({form.bloodGroup || 'All'}) --</option>
+                    {donors
+                      .filter(d => !form.bloodGroup || d.bloodGroup === form.bloodGroup)
+                      .map(d => (
+                        <option key={d.id} value={d.donorId}>
+                          {d.donorId} — {d.name} ({d.bloodGroup})
+                        </option>
+                      ))}
                     {form.donorId && !donors.some(d => d.donorId === form.donorId) && (
                       <option value={form.donorId}>
                         {form.donorId} — {form.donorName} (Current)
@@ -437,7 +534,7 @@ export default function AddBloodUnit() {
             <h3 className="text-[11px] font-black text-[#061E8A] uppercase tracking-widest border-b border-slate-50 pb-2">Unit Details</h3>
 
             <div>
-              <label className={labelCls}>System Unit ID</label>
+              <label className={labelCls}>Blood Sample ID</label>
               <input
                 type="text"
                 value={form.unitId}
@@ -497,6 +594,118 @@ export default function AddBloodUnit() {
 
         </div>
       </form>
+
+      {/* Quick Register New Donor Modal */}
+      {showRegisterDonorModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-200">
+          <div className="bg-white rounded-3xl shadow-2xl border border-slate-100 w-full max-w-xl overflow-hidden animate-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between px-7 py-5 border-b border-slate-100">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-blue-50 text-[#061E8A] flex items-center justify-center font-bold">
+                  <UserPlus size={18} />
+                </div>
+                <h3 className="text-lg font-extrabold text-slate-900 tracking-tight">Register New Donor</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRegisterDonorModal(false)}
+                className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 cursor-pointer transition-colors"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleRegisterDonorSubmit} className="p-7 space-y-6">
+              <div className="grid grid-cols-2 gap-5">
+                <div>
+                  <label className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider block mb-2">Full Name</label>
+                  <input
+                    type="text"
+                    value={newDonorForm.name}
+                    onChange={handleNewDonorFormChange("name")}
+                    placeholder="e.g. Amara Perera"
+                    className={`w-full rounded-xl border ${registerDonorErrors.name ? 'border-red-500 bg-red-50' : 'border-slate-200'} px-4 py-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-[#061E8A] transition-all`}
+                  />
+                  {registerDonorErrors.name && <p className="text-red-500 text-[10px] mt-1 font-bold">{registerDonorErrors.name}</p>}
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider block mb-2">National ID</label>
+                  <input
+                    type="text"
+                    value={newDonorForm.nationalId}
+                    onChange={handleNewDonorFormChange("nationalId")}
+                    placeholder="e.g. 199012345678"
+                    className={`w-full rounded-xl border ${registerDonorErrors.nationalId ? 'border-red-500 bg-red-50' : 'border-slate-200'} px-4 py-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-[#061E8A] transition-all`}
+                  />
+                  {registerDonorErrors.nationalId && <p className="text-red-500 text-[10px] mt-1 font-bold">{registerDonorErrors.nationalId}</p>}
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider block mb-2">Date of Birth</label>
+                  <input
+                    type="date"
+                    value={newDonorForm.dateOfBirth}
+                    onChange={handleNewDonorFormChange("dateOfBirth")}
+                    className={`w-full rounded-xl border ${registerDonorErrors.dateOfBirth ? 'border-red-500 bg-red-50' : 'border-slate-200'} px-4 py-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-[#061E8A] transition-all`}
+                  />
+                  {registerDonorErrors.dateOfBirth && <p className="text-red-500 text-[10px] mt-1 font-bold">{registerDonorErrors.dateOfBirth}</p>}
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider block mb-2">Contact</label>
+                  <input
+                    type="text"
+                    value={newDonorForm.phone}
+                    onChange={handleNewDonorFormChange("phone")}
+                    placeholder="07X-XXX-XXXX"
+                    className={`w-full rounded-xl border ${registerDonorErrors.phone ? 'border-red-500 bg-red-50' : 'border-slate-200'} px-4 py-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-[#061E8A] transition-all`}
+                  />
+                  {registerDonorErrors.phone && <p className="text-red-500 text-[10px] mt-1 font-bold">{registerDonorErrors.phone}</p>}
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider block mb-2">Blood Group</label>
+                  <select
+                    value={form.bloodGroup}
+                    disabled
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-extrabold text-slate-800 cursor-not-allowed appearance-none"
+                  >
+                    <option value={form.bloodGroup}>{form.bloodGroup}</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider block mb-2">Last Donated Date</label>
+                  <input
+                    type="date"
+                    value={newDonorForm.lastDonated}
+                    onChange={handleNewDonorFormChange("lastDonated")}
+                    className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-[#061E8A] transition-all"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-5 border-t border-slate-100 mt-6">
+                <button
+                  type="button"
+                  onClick={() => setShowRegisterDonorModal(false)}
+                  className="px-6 py-2.5 text-xs font-bold text-slate-700 border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isRegisteringDonor}
+                  className="px-7 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded-xl cursor-pointer transition-all disabled:opacity-60 shadow-md shadow-emerald-600/20 active:scale-95"
+                >
+                  {isRegisteringDonor ? "Registering..." : "Register Donor"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
