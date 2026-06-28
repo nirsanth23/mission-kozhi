@@ -136,10 +136,10 @@ const Physiotherapy = () => {
       if (profileData) {
         setDoctor(profileData);
       }
-      if (patientIdParam && view === 'add-plan') {
+      if (patientIdParam && (view === 'add-plan' || view === 'create')) {
         const foundPatient = patientsData.find(p => String(p.id) === patientIdParam || String(p.patientCode) === patientIdParam);
         if (foundPatient) {
-          setSelectedPatient(foundPatient.name);
+          setSelectedPatient(`${foundPatient.name} (PID: #${foundPatient.patientCode})`);
           setSelectedPatientObj(foundPatient);
         }
       }
@@ -943,7 +943,7 @@ const Physiotherapy = () => {
   };
 
   // ─── RENDER METHOD: DASHBOARD VIEW ───
-  if (view === 'create') {
+  if (view === 'create' || view === 'add-plan') {
     return renderCreatePlanForm();
   }
 
