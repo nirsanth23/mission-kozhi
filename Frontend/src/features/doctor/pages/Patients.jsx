@@ -69,71 +69,72 @@ const Patients = () => {
         </div>
       </div>
 
-      {/* PATIENT LIST - NEW SRS DESIGN */}
-      <div className="bg-white rounded-[2rem] p-6 shadow-[4px_0_20px_rgba(0,0,0,0.05)] flex flex-col flex-1 min-h-0 border border-gray-100">
-        <div className="overflow-y-auto flex-1 pr-2 flex flex-col gap-3">
-          
-          {loading ? (
-            <div className="text-center py-20 text-gray-400 italic">Loading patients...</div>
-          ) : error ? (
-            <div className="text-center py-20 text-[#D84B4B] italic">{error}</div>
-          ) : filteredPatients.length > 0 ? (
-            filteredPatients.map((patient) => (
+      {/* PATIENT LIST - NEW SRS GRID DESIGN */}
+      <div className="flex-1 overflow-y-auto pr-2 pb-6">
+        {loading ? (
+          <div className="bg-white rounded-[2rem] p-6 shadow-sm border border-gray-100 h-full flex items-center justify-center">
+            <div className="text-center text-gray-400 italic">Loading patients...</div>
+          </div>
+        ) : error ? (
+          <div className="bg-white rounded-[2rem] p-6 shadow-sm border border-gray-100 h-full flex items-center justify-center">
+            <div className="text-center text-[#D84B4B] italic">{error}</div>
+          </div>
+        ) : filteredPatients.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {filteredPatients.map((patient) => (
               <div 
                 key={patient.id} 
-                className="flex items-center justify-between py-4 px-6 border rounded-2xl bg-white border-gray-100 hover:shadow-sm hover:border-gray-200 transition-all"
+                className="group flex flex-col bg-white border border-gray-100 rounded-[1.5rem] overflow-hidden shadow-[4px_0_20px_rgba(0,0,0,0.03)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.08)] hover:-translate-y-1 transition-all duration-300"
               >
-                <div className="flex items-center gap-6 flex-1 min-w-0">
-                  {/* Avatar */}
-                  <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-100 flex items-center justify-center border border-gray-200 shrink-0">
-                    <div className="w-full h-full bg-[#EAF6FF] text-[#4DA3D4] font-bold flex items-center justify-center text-[15px]">
-                      {getInitials(patient.name)}
-                    </div>
+                {/* Header / Avatar Area */}
+                <div className="bg-[#F4F5F7]/60 p-6 flex flex-col items-center justify-center relative border-b border-gray-100/50">
+                  <div className="w-16 h-16 rounded-full bg-white shadow-sm border-2 border-white flex items-center justify-center text-[#061E8A] font-extrabold text-[18px] mb-3">
+                    {getInitials(patient.name)}
                   </div>
+                  <h4 className="font-extrabold text-gray-900 text-[16px] text-center leading-tight truncate w-full">{patient.name}</h4>
+                  <p className="text-[12px] text-[#4DA3D4] font-bold mt-1">ID: {patient.patientCode}</p>
+                </div>
 
-                  {/* Patient Info */}
-                  <div className="flex-1 min-w-0">
-                    <h4 className="font-bold text-gray-900 text-[15px] truncate">{patient.name}</h4>
-                    <p className="text-[11px] text-gray-400 font-bold uppercase tracking-wider mt-1 truncate">
-                      ID: <span className="text-gray-600">{patient.patientCode}</span> &nbsp;•&nbsp; Age: <span className="text-gray-600">{patient.age}</span>
-                    </p>
+                {/* Patient Details */}
+                <div className="p-5 flex-1 flex flex-col gap-3">
+                  <div className="flex justify-between items-center text-[12px] border-b border-gray-50 pb-2">
+                    <span className="text-gray-400 font-bold uppercase tracking-wider">Age</span>
+                    <span className="font-extrabold text-gray-800">{patient.age}</span>
                   </div>
-                  
-                  {/* Stats (Hidden on small) */}
-                  <div className="hidden md:flex flex-col items-end mr-6">
-                    <span className="text-[13px] font-extrabold text-gray-700">{patient.mobileNumber || 'N/A'}</span>
-                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mt-0.5">Mobile</span>
+                  <div className="flex justify-between items-center text-[12px] border-b border-gray-50 pb-2">
+                    <span className="text-gray-400 font-bold uppercase tracking-wider">Mobile</span>
+                    <span className="font-extrabold text-gray-800">{patient.mobileNumber || 'N/A'}</span>
                   </div>
-                  
-                  <div className="hidden lg:flex flex-col items-end mr-6">
-                    <span className="text-[13px] font-extrabold text-gray-700">{patient.registeredDate}</span>
-                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mt-0.5">Registered</span>
+                  <div className="flex justify-between items-center text-[12px]">
+                    <span className="text-gray-400 font-bold uppercase tracking-wider">Registered</span>
+                    <span className="font-extrabold text-gray-800">{patient.registeredDate}</span>
                   </div>
                 </div>
 
-                <button 
-                  onClick={() => navigate(`/doctor/patients/${patient.id}`, {
-                    state: {
-                      fromLabel: 'Patients',
-                      fromPath: '/doctor/patients'
-                    }
-                  })}
-                  className="bg-[#061E8A] hover:bg-[#0A2BA8] text-white px-5 py-2.5 rounded-xl font-bold text-[12px] transition-all shadow-sm outline-none flex items-center gap-2 shrink-0 cursor-pointer"
-                >
-                  <Eye size={16} strokeWidth={2.5} />
-                  View Files
-                </button>
+                {/* Action Button */}
+                <div className="p-5 pt-0 mt-auto">
+                  <button 
+                    onClick={() => navigate(`/doctor/patients/${patient.id}`, {
+                      state: { fromLabel: 'Patients', fromPath: '/doctor/patients' }
+                    })}
+                    className="w-full bg-[#F4F5F7] hover:bg-[#061E8A] text-[#061E8A] hover:text-white py-3 rounded-xl font-bold text-[13px] transition-all flex items-center justify-center gap-2 group-hover:shadow-md cursor-pointer outline-none"
+                  >
+                    <Eye size={16} strokeWidth={2.5} />
+                    View Patient Files
+                  </button>
+                </div>
               </div>
-            ))
-          ) : (
-            <div className="text-center py-20 text-gray-400 italic">
+            ))}
+          </div>
+        ) : (
+          <div className="bg-white rounded-[2rem] p-6 shadow-sm border border-gray-100 h-full flex items-center justify-center">
+            <div className="text-center text-gray-400 italic">
               {searchTerm.trim()
                 ? `No patients found matching "${searchTerm}"`
                 : 'No patients yet.'}
             </div>
-          )}
-
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );
