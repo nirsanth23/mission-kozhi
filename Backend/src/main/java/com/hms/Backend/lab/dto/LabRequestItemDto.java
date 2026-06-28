@@ -32,4 +32,9 @@ public class LabRequestItemDto {
     private String barcode;
     private String notes;
 
+    // Populated for pending validation list
+    private String submittedBy;
+    private LocalDateTime submittedAt;
+    private LocalDateTime collectedAt;
+
 }

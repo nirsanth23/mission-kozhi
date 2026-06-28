@@ -253,3 +253,65 @@ export const getTestHistory = async (patientCode, testCode) => {
     });
     return response.data;
 };
+
+// Save current form entries as a draft (no PDF generated)
+export const saveLabDraft = async (id, resultData, file = null) => {
+    const formData = new FormData();
+    formData.append('result', JSON.stringify(resultData));
+    if (file) formData.append('file', file);
+    const response = await axios.post(`${API_BASE}/requests/${id}/save-draft`, formData, {
+        headers: { ...getAuthHeaders(), 'Content-Type': 'multipart/form-data' }
+    });
+    return response.data;
+};
+
+// Get existing draft for a test item
+export const getLabDraft = async (id) => {
+    try {
+        const response = await axios.get(`${API_BASE}/requests/${id}/draft`, { headers: getAuthHeaders() });
+        return response.data;
+    } catch (e) {
+        if (e.response?.status === 204) return null;
+        throw e;
+    }
+};
+
+// Get all tests pending peer validation (excludes own submissions)
+export const getPendingValidation = async () => {
+    const response = await axios.get(`${API_BASE}/pending-validation`, { headers: getAuthHeaders() });
+    return response.data;
+};
+
+// Validate and release a lab result (generates PDF + sends email)
+export const validateAndRelease = async (id, notes = '') => {
+    const params = notes ? { notes } : {};
+    const response = await axios.post(`${API_BASE}/requests/${id}/validate-release`, null, {
+        params,
+        headers: getAuthHeaders()
+    });
+    return response.data;
+};
+
+// Return a result to DRAFT for correction
+export const returnForCorrection = async (id, notes) => {
+    const response = await axios.post(`${API_BASE}/requests/${id}/return-correction${notes ? `?notes=${encodeURIComponent(notes)}` : ''}`, null, {
+        headers: getAuthHeaders()
+    });
+    return response.data;
+};
+
+// Upload technician's signature image (expects a File/Blob)
+export const uploadSignature = async (file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await axios.post(`${API_BASE}/profile/signature`, formData, {
+        headers: { ...getAuthHeaders(), 'Content-Type': 'multipart/form-data' }
+    });
+    return response.data;
+};
+
+// Get current technician's signature URL/path
+export const getMySignature = async () => {
+    const response = await axios.get(`${API_BASE}/profile/signature`, { headers: getAuthHeaders() });
+    return response.data;
+};

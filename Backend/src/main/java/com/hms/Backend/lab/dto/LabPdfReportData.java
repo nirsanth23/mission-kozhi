@@ -45,6 +45,13 @@ public class LabPdfReportData {
     // Technician's overall comment for the report
     private String overallComments;
 
+    // Dual-signature and validation fields
+    private String validatorName;                   // name of the tech who validated
+    private String validatorSignatureImagePath;     // file path to validator's signature image
+    private String technicianSignatureImagePath;    // file path to submitter's signature image
+    private LocalDateTime validatedAt;
+    private LocalDateTime submittedAt;
+
     @Data
     @Builder
     @NoArgsConstructor

@@ -45,6 +45,7 @@ const Navbar = () => {
             message: notif.message,
             time: new Date(notif.createdAt || Date.now()),
             priority: notif.isCritical ? 'critical' : 'normal',
+            itemId: notif.scheduleHash
           });
         }
       });
@@ -127,6 +128,8 @@ const Navbar = () => {
       navigate(`/lab/requests/${notif.itemId}`);
     } else if (notif.type === 'inventory_alert') {
       navigate('/lab/inventory');
+    } else if (notif.type === 'correction' && notif.itemId) {
+      navigate(`/lab/upload/${notif.itemId}`);
     }
   };
 

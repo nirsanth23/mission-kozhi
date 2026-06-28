@@ -45,6 +45,9 @@ public class LabTechnician {
   @Column(nullable = false)
   private String status = "Available";
 
+  @Column(name = "signature_image", columnDefinition = "TEXT")
+  private String signatureImage; // base64 or file path/URL stored here
+
   @Column(name = "created_at", nullable = true, updatable = false)
   private java.time.LocalDateTime createdAt = java.time.LocalDateTime.now();
 }

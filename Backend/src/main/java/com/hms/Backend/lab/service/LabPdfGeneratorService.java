@@ -403,9 +403,9 @@ public class LabPdfGeneratorService {
     private void addFooter(Document document, LabPdfReportData data) {
         float margin = 36;
         float width = PageSize.A4.getWidth() - (2 * margin);
-        float bottomY = 20; // Starting from bottom
-        
-        // Disclaimer
+        float bottomY = 20;
+
+        // Disclaimer at very bottom
         Paragraph disclaimer = new Paragraph("This is a computer-generated report. Verify with authorized personnel.")
                 .setFontSize(8)
                 .setItalic()
@@ -413,26 +413,110 @@ public class LabPdfGeneratorService {
                 .setTextAlignment(TextAlignment.CENTER)
                 .setFixedPosition(margin, bottomY, width);
         document.add(disclaimer);
-        
-        // Info table
-        Table footerTable = new Table(UnitValue.createPercentArray(new float[]{1, 1, 1})).useAllAvailableWidth();
-        footerTable.setFontSize(9).setFontColor(ColorConstants.DARK_GRAY);
-        
-        footerTable.addCell(new Cell().add(new Paragraph("Reported by: " + (data.getTechnicianName() != null ? data.getTechnicianName() : "Technician")))
-                .setBorder(Border.NO_BORDER));
-        
-        footerTable.addCell(new Cell().add(new Paragraph("Verified by: Pathologist"))
-                .setBorder(Border.NO_BORDER).setTextAlignment(TextAlignment.CENTER));
-        
-        footerTable.addCell(new Cell().add(new Paragraph("Date: " + data.getGeneratedAt().format(DateTimeFormatter.ofPattern("dd-MMM-yyyy"))))
-                .setBorder(Border.NO_BORDER).setTextAlignment(TextAlignment.RIGHT));
-        
-        footerTable.setFixedPosition(margin, bottomY + 15, width);
-        document.add(footerTable);
-        
-        // Line divider
+
+        // Divider line above signature block
         LineSeparator line = new LineSeparator(new SolidLine(1));
-        line.setFixedPosition(margin, bottomY + 35, width);
+        line.setFixedPosition(margin, bottomY + 100, width);
         document.add(line);
+
+        // Dual-signature table (2 columns: Reported By | Validated By)
+        Table sigTable = new Table(UnitValue.createPercentArray(new float[]{1, 1})).useAllAvailableWidth();
+        sigTable.setFontSize(9);
+
+        // ── Left column: Reported By ──
+        Cell leftCell = new Cell().setBorder(Border.NO_BORDER).setPaddingRight(10);
+
+        leftCell.add(new Paragraph("REPORTED BY")
+                .setFontSize(7).setBold()
+                .setFontColor(ColorConstants.GRAY)
+                .setMarginBottom(2));
+
+        String techName = data.getTechnicianName() != null ? data.getTechnicianName() : "Lab Technician";
+        leftCell.add(new Paragraph(techName)
+                .setFontSize(10).setBold()
+                .setFontColor(DARK_BLUE)
+                .setMarginBottom(1));
+
+        leftCell.add(new Paragraph("Lab Technician")
+                .setFontSize(8).setFontColor(ColorConstants.GRAY).setMarginBottom(2));
+
+        // Submission date
+        String submittedDateStr = data.getSubmittedAt() != null
+                ? data.getSubmittedAt().format(displayDateFormatter)
+                : (data.getGeneratedAt() != null ? data.getGeneratedAt().format(displayDateFormatter) : "N/A");
+        leftCell.add(new Paragraph(submittedDateStr)
+                .setFontSize(8).setFontColor(ColorConstants.DARK_GRAY).setMarginBottom(4));
+
+        // Technician signature image or italic fallback
+        addSignatureToCell(leftCell, data.getTechnicianSignatureImagePath(), techName);
+
+        sigTable.addCell(leftCell);
+
+        // ── Right column: Validated By ──
+        Cell rightCell = new Cell().setBorder(Border.NO_BORDER).setPaddingLeft(10)
+                .setBorderLeft(new SolidBorder(BORDER_GRAY, 0.5f));
+
+        rightCell.add(new Paragraph("VALIDATED BY")
+                .setFontSize(7).setBold()
+                .setFontColor(ColorConstants.GRAY)
+                .setMarginBottom(2));
+
+        String validatorName = data.getValidatorName() != null ? data.getValidatorName() : "Pending Validation";
+        rightCell.add(new Paragraph(validatorName)
+                .setFontSize(10).setBold()
+                .setFontColor(DARK_BLUE)
+                .setMarginBottom(1));
+
+        rightCell.add(new Paragraph("Lab Technician (Validator)")
+                .setFontSize(8).setFontColor(ColorConstants.GRAY).setMarginBottom(2));
+
+        // Validation date
+        String validatedDateStr = data.getValidatedAt() != null
+                ? data.getValidatedAt().format(displayDateFormatter)
+                : "Pending";
+        rightCell.add(new Paragraph(validatedDateStr)
+                .setFontSize(8).setFontColor(ColorConstants.DARK_GRAY).setMarginBottom(4));
+
+        // Validator signature image or italic fallback
+        if (data.getValidatorName() != null) {
+            addSignatureToCell(rightCell, data.getValidatorSignatureImagePath(), validatorName);
+        } else {
+            rightCell.add(new Paragraph("Awaiting validation")
+                    .setFontSize(9).setItalic().setFontColor(ColorConstants.GRAY));
+        }
+
+        sigTable.addCell(rightCell);
+
+        sigTable.setFixedPosition(margin, bottomY + 15, width);
+        document.add(sigTable);
+    }
+
+    /**
+     * Adds a signature image to a cell, or falls back to italic cursive-style name if no image available.
+     */
+    private void addSignatureToCell(Cell cell, String signatureImagePath, String fallbackName) {
+        if (signatureImagePath != null && !signatureImagePath.isBlank()) {
+            try {
+                File sigFile = new File(signatureImagePath);
+                if (!sigFile.isAbsolute()) {
+                    // Try relative path
+                    sigFile = new File(signatureImagePath.startsWith("/")
+                            ? signatureImagePath.substring(1) : signatureImagePath);
+                }
+                if (sigFile.exists()) {
+                    Image sigImg = new Image(ImageDataFactory.create(sigFile.getAbsolutePath()));
+                    sigImg.setWidth(120).setHeight(50);
+                    cell.add(sigImg);
+                    return;
+                }
+            } catch (Exception e) {
+                // Fall through to text fallback
+            }
+        }
+        // Italic cursive fallback
+        cell.add(new Paragraph(fallbackName)
+                .setFontSize(13)
+                .setItalic()
+                .setFontColor(DARK_BLUE));
     }
 }
