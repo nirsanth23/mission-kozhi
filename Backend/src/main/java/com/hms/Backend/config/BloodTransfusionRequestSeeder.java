@@ -6,7 +6,6 @@ import com.hms.Backend.receptionist.model.PatientRegistration;
 import com.hms.Backend.receptionist.repository.PatientRegistrationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
@@ -20,17 +19,9 @@ public class BloodTransfusionRequestSeeder implements CommandLineRunner {
 
     private final BloodTransfusionRequestRepository repository;
     private final PatientRegistrationRepository patientRegistrationRepository;
-    private final JdbcTemplate jdbcTemplate;
 
     @Override
     public void run(String... args) {
-        try {
-            jdbcTemplate.execute("DROP TABLE IF EXISTS blood_transfusion_requests");
-            log.info("Dropped legacy table blood_transfusion_requests");
-        } catch (Exception e) {
-            log.warn("Could not drop legacy table: {}", e.getMessage());
-        }
-
         if (repository.count() == 0) {
             log.info("Seeding default blood transfusion requests...");
 

@@ -104,3 +104,30 @@ export const createTransfusionRequest = async (payload) => {
   }));
   return mapTransfusionRequest(response.data);
 };
+
+export const getBloodInventory = async () => {
+  const response = await requestDoctorApi((base, headers) => axios.get(buildUrl(base, '/api/admin/blood-units'), {
+    headers: { ...headers },
+    timeout: 5000
+  }));
+  
+  const inventory = {
+    'A+': 0, 'O+': 0, 'B+': 0, 'AB+': 0,
+    'A-': 0, 'O-': 0, 'B-': 0, 'AB-': 0
+  };
+  
+  if (Array.isArray(response.data)) {
+    response.data.forEach(unit => {
+      const group = unit.bloodGroup;
+      if (group) {
+        if (inventory[group] !== undefined) {
+          inventory[group]++;
+        } else {
+          inventory[group] = 1;
+        }
+      }
+    });
+  }
+  
+  return inventory;
+};
