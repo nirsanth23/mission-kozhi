@@ -19,7 +19,6 @@ import RescheduleCancel from "./pages/RescheduleCancel";
 import VisitorInquiries from "./pages/VisitorInquiries";
 
 import Billing from "./pages/Billing";
-import Physiotherapy from "./pages/Physiotherapy";
 import Insurance from "./pages/Insurance";
 
 import NewAppointment from "./pages/NewAppointment";
@@ -50,7 +49,6 @@ function ReceptionistLayout() {
             <Route path="settings" element={<Settings />} />
             <Route path="ambulance" element={<Ambulance />} />
             <Route path="payments/general-fee" element={<Billing />} />
-            <Route path="physiotherapy" element={<Physiotherapy />} />
             <Route path="insurance" element={<Insurance />} />
             <Route path="appointments/new" element={<NewAppointment />} />
             <Route path="inpatient/new" element={<NewInpatient />} />
