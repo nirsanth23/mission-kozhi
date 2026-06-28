@@ -2,12 +2,12 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   ClipboardList, Pill, FlaskConical, Stethoscope, Clock,
-  CheckCircle, AlertTriangle, FileText, ArrowLeft, User,
-  Activity, Heart, Thermometer, ChevronRight, Phone
+  CheckCircle, AlertTriangle, FileText, ArrowLeft, User, Users,
+  Activity, Heart, Thermometer, ChevronRight, Phone, Accessibility
 } from 'lucide-react';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { updateDoctorAppointment } from '../api/appointmentsApi';
-import { createConsultationVisit, saveVisitConsultation } from '../api/patientVisitsApi';
+import { createConsultationVisit, saveVisitConsultation, addVisitNote } from '../api/patientVisitsApi';
 import Swal from 'sweetalert2';
 
 const getAuthHeader = () => {
@@ -22,15 +22,38 @@ export default function Consultation() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const appointmentId = location.state?.appointmentId || null;
-  const fromLabel = location.state?.fromLabel || 'Appointments';
-  const fromPath = location.state?.fromPath || '/doctor/appointments';
+  const [storedOngoing] = useState(() => {
+    try {
+      const stored = localStorage.getItem('ongoingConsultation');
+      return stored ? JSON.parse(stored) : null;
+    } catch (e) {
+      return null;
+    }
+  });
+
+  const isCurrentPatient = storedOngoing && (storedOngoing.patientId === id || storedOngoing.patientId === Number(id));
+
+  const appointmentId = location.state?.appointmentId || (isCurrentPatient ? storedOngoing.appointmentId : null) || null;
+  const fromLabel = location.state?.fromLabel || (isCurrentPatient ? storedOngoing.fromLabel : 'Appointments');
+  const fromPath = location.state?.fromPath || (isCurrentPatient ? storedOngoing.fromPath : '/doctor/appointments');
 
   const [patient, setPatient] = useState(null);
   const [loading, setLoading] = useState(true);
   const [doctor, setDoctor] = useState(null);
   const [elapsed, setElapsed] = useState(0);
-  const [sessionStartTime] = useState(Date.now());
+  const [visitId, setVisitId] = useState(null);
+  const [sessionStartTime, setSessionStartTime] = useState(() => {
+    try {
+      const stored = localStorage.getItem('ongoingConsultation');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed.patientId === id || parsed.patientId === Number(id)) {
+          return parsed.startTime || Date.now();
+        }
+      }
+    } catch (e) {}
+    return Date.now();
+  });
 
   // Consultation state
   const [chiefComplaint, setChiefComplaint] = useState('');
@@ -56,17 +79,17 @@ export default function Consultation() {
     return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
   };
 
-  // Load patient
+
   useEffect(() => {
     const fetchPatient = async () => {
       try {
-        const res = await fetch(`/api/patients/${id}`, { headers: getAuthHeader() });
-        if (res.ok) {
-          const data = await res.json();
-          setPatient(data);
-        }
+        // dynamically import getDoctorPatient if not imported at top
+        const { getDoctorPatient } = await import('../api/patientsApi');
+        const data = await getDoctorPatient(id);
+        setPatient(data || { id, patientCode: `P${String(id).padStart(3, '0')}`, name: 'Unknown Patient' });
       } catch (err) {
         console.error('Error fetching patient:', err);
+        setPatient({ id, patientCode: `P${String(id).padStart(3, '0')}`, name: 'Unknown Patient' });
       } finally {
         setLoading(false);
       }
@@ -76,8 +99,49 @@ export default function Consultation() {
 
   // Load doctor
   useEffect(() => {
-    getDoctorProfile().then(setDoctor).catch(() => {});
+    getDoctorProfile().then(res => {
+      setDoctor(res || { doctorCode: 'DOC-001', fullName: 'Doctor' });
+    }).catch(() => {
+      setDoctor({ doctorCode: 'DOC-001', fullName: 'Doctor' });
+    });
   }, []);
+
+  // Create consultation visit in backend
+  useEffect(() => {
+    if (!patient || !doctor || visitId) return;
+
+    const initVisit = async () => {
+      try {
+        const payload = {
+          patientCode: patient.patientCode || patient.id,
+          doctorCode: doctor.doctorCode || `D${String(doctor.id || '001').padStart(3, '0')}`,
+          visitType: 'Consultation'
+        };
+        console.log("Creating consultation with payload:", payload);
+        const newVisit = await createConsultationVisit(payload);
+        if (newVisit?.visitId) {
+          setVisitId(newVisit.visitId);
+        }
+
+        // Set ongoing consultation in local storage
+        localStorage.setItem('ongoingConsultation', JSON.stringify({
+          patientId: patient.patientCode || patient.id,
+          patientName: patient.name || patient.patientName || patient.fullName || 'Unknown Patient',
+          path: location.pathname,
+          startTime: sessionStartTime,
+          fromLabel,
+          fromPath,
+          appointmentId
+        }));
+        window.dispatchEvent(new Event('consultationStatusChanged'));
+
+      } catch (err) {
+        console.error('Failed to initialize consultation visit:', err);
+      }
+    };
+
+    initVisit();
+  }, [patient, doctor, visitId, location.pathname]);
 
   const getInitials = (name) => {
     if (!name) return '??';
@@ -86,15 +150,44 @@ export default function Consultation() {
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   };
 
-  const handleEndSession = async () => {
+  const handleCancelSession = async () => {
     const result = await Swal.fire({
-      title: 'End Consultation?',
+      title: 'Cancel Consultation?',
+      text: 'This will end the session without saving notes or time duration.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#DC2626',
+      cancelButtonColor: '#6B7280',
+      confirmButtonText: 'Yes, Cancel',
+    });
+
+    if (!result.isConfirmed) return;
+
+    localStorage.removeItem('ongoingConsultation');
+    window.dispatchEvent(new Event('consultationStatusChanged'));
+    navigate(fromPath);
+  };
+
+  const handleEndSession = async () => {
+    // Validation check: ensure notes are entered
+    if (!chiefComplaint.trim() && !symptoms.trim() && !diagnosis.trim()) {
+      Swal.fire({
+        title: 'Notes Required',
+        text: 'Consultation notes must be entered before completing the session.',
+        icon: 'warning',
+        confirmButtonColor: '#061E8A',
+      });
+      return;
+    }
+
+    const result = await Swal.fire({
+      title: 'Complete Consultation?',
       text: 'This will mark the session as complete.',
       icon: 'question',
       showCancelButton: true,
       confirmButtonColor: '#061E8A',
       cancelButtonColor: '#6B7280',
-      confirmButtonText: 'Yes, End Session',
+      confirmButtonText: 'Yes, Complete',
     });
 
     if (!result.isConfirmed) return;
@@ -104,6 +197,15 @@ export default function Consultation() {
       // Update appointment status
       if (appointmentId) {
         await updateDoctorAppointment(appointmentId, { status: 'completed' });
+      }
+
+      if (visitId) {
+        await saveVisitConsultation(visitId, { diagnosis, status: 'Completed' });
+        
+        const combinedNotes = [chiefComplaint, symptoms, diagnosis, treatmentPlan, notes, `Duration: ${formatElapsed(elapsed)}`].filter(Boolean).join(' | ');
+        if (combinedNotes) {
+          await addVisitNote(visitId, { noteText: combinedNotes, attachments: [] });
+        }
       }
 
       // Clear ongoing consultation from storage
@@ -128,14 +230,35 @@ export default function Consultation() {
   };
 
   const handleSaveNotes = async () => {
+    // Validation check: ensure notes are entered
+    if (!chiefComplaint.trim() && !symptoms.trim() && !diagnosis.trim()) {
+      Swal.fire({
+        title: 'Notes Required',
+        text: 'Consultation notes must be entered before saving.',
+        icon: 'warning',
+        confirmButtonColor: '#061E8A',
+      });
+      return;
+    }
+
     setSaving(true);
     try {
+      const combinedNotes = [chiefComplaint, symptoms, diagnosis, `Duration: ${formatElapsed(elapsed)}`].filter(Boolean).join(' | ');
+      
       if (appointmentId) {
         await updateDoctorAppointment(appointmentId, {
-          notes: [chiefComplaint, symptoms, diagnosis, treatmentPlan, notes].filter(Boolean).join(' | '),
+          notes: combinedNotes,
           diagnosis: diagnosis,
         });
       }
+
+      if (visitId) {
+        await saveVisitConsultation(visitId, { diagnosis, status: 'In Progress' });
+        if (combinedNotes) {
+          await addVisitNote(visitId, { noteText: combinedNotes, attachments: [] });
+        }
+      }
+      
       Swal.fire({ title: 'Saved', text: 'Consultation notes saved.', icon: 'success', timer: 1200, showConfirmButton: false });
     } catch (err) {
       Swal.fire('Error', 'Failed to save notes.', 'error');
@@ -159,11 +282,14 @@ export default function Consultation() {
     <div className="flex flex-col gap-6 pb-10">
 
       {/* Breadcrumb & Header */}
-      <div className="flex justify-between items-center">
+      <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-[24px] font-bold text-gray-900 tracking-tight">
-            <Link to={fromPath} className="text-gray-500 hover:text-gray-900 transition-colors">{fromLabel}</Link>
-            <span className="mx-2 text-gray-300">&gt;</span>
+          <nav className="flex items-center gap-1.5 text-[12.5px] text-gray-400 font-semibold mb-2">
+            <Link to={fromPath} className="hover:text-[#061E8A] transition-colors">{fromLabel}</Link>
+            <span className="text-gray-300">›</span>
+            <span className="text-[#061E8A]">Active Consultation</span>
+          </nav>
+          <h1 className="text-[26px] font-extrabold text-[#061E8A] tracking-tight leading-tight">
             Active Consultation
           </h1>
           <p className="text-sm text-gray-500 mt-1">Session with <span className="font-semibold text-gray-700">{patientName}</span></p>
@@ -173,14 +299,6 @@ export default function Consultation() {
             <Clock size={16} className="text-[#FF9800]" />
             <span className="text-[13px] font-bold text-[#FF9800] tabular-nums">{formatElapsed(elapsed)}</span>
           </div>
-          <button
-            onClick={handleEndSession}
-            disabled={saving}
-            className="flex items-center gap-2 bg-[#DC2626] hover:bg-[#B91C1C] text-white px-5 py-2.5 rounded-xl font-bold text-[12px] transition-all shadow-sm outline-none disabled:opacity-50"
-          >
-            <CheckCircle size={14} />
-            End Session
-          </button>
         </div>
       </div>
 
@@ -221,44 +339,15 @@ export default function Consultation() {
             </div>
           </div>
 
-          {/* Vitals */}
-          <div className="bg-white rounded-[1.5rem] p-6 shadow-sm border border-gray-100">
-            <h4 className="text-[13px] font-bold text-gray-900 uppercase tracking-wider mb-4 flex items-center gap-2">
-              <Activity size={14} className="text-[#061E8A]" />
-              Vitals
-            </h4>
-            <div className="grid grid-cols-2 gap-3">
-              {[
-                { label: 'Blood Pressure', key: 'bp', placeholder: '120/80', icon: Heart, unit: 'mmHg' },
-                { label: 'Pulse Rate', key: 'pulse', placeholder: '72', icon: Activity, unit: 'bpm' },
-                { label: 'Temperature', key: 'temp', placeholder: '98.6', icon: Thermometer, unit: '°F' },
-                { label: 'SpO₂', key: 'spo2', placeholder: '98', icon: Activity, unit: '%' },
-              ].map((v) => (
-                <div key={v.key} className="flex flex-col gap-1">
-                  <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{v.label}</label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={vitals[v.key]}
-                      onChange={(e) => setVitals(prev => ({ ...prev, [v.key]: e.target.value }))}
-                      placeholder={v.placeholder}
-                      className="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-[13px] font-medium text-gray-700 outline-none focus:ring-1 focus:ring-[#061E8A] pr-12"
-                    />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-gray-400">{v.unit}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
           {/* Quick Actions */}
           <div className="bg-white rounded-[1.5rem] p-5 shadow-sm border border-gray-100">
             <h4 className="text-[12px] font-bold text-gray-900 uppercase tracking-wider mb-3">Quick Actions</h4>
             <div className="flex flex-col gap-2">
               {[
-                { label: 'Add Clinical Notes', icon: ClipboardList, path: `/doctor/patients/${id}/add-notes`, color: 'text-[#061E8A]' },
+                { label: 'Refer Specialist', icon: Users, path: `/doctor/patients/${id}/add-notes`, color: 'text-[#061E8A]' },
                 { label: 'Prescribe Medication', icon: Pill, path: `/doctor/patients/${id}/prescribe`, color: 'text-[#059669]' },
                 { label: 'Request Lab Test', icon: FlaskConical, path: `/doctor/patients/${id}/request-test`, color: 'text-[#D97706]' },
+                { label: 'Add Physiotherapy Plan', icon: Accessibility, path: `/doctor/physiotherapy?view=add-plan&patientId=${id}`, color: 'text-[#E11D48]' },
                 { label: 'View Patient Details', icon: User, path: `/doctor/patients/${id}`, color: 'text-[#7C3AED]' },
               ].map((action) => (
                 <button
@@ -267,7 +356,12 @@ export default function Consultation() {
                     state: {
                       fromLabel: 'Consultation',
                       fromPath: `/doctor/patients/${id}/consultation`,
+                      breadcrumbs: [
+                        ...(location.state?.breadcrumbs || [{ label: fromLabel, path: fromPath }]),
+                        { label: 'Consultation', path: `/doctor/patients/${id}/consultation` }
+                      ],
                       appointmentId,
+                      visitId,
                       consultationActivity: { chiefComplaint, diagnosis }
                     }
                   })}
@@ -303,6 +397,36 @@ export default function Consultation() {
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-[#10B981] animate-pulse" />
               <span className="text-[11px] font-bold uppercase tracking-wider text-white/80">Live</span>
+            </div>
+          </div>
+
+          {/* Vitals */}
+          <div className="bg-white rounded-[1.5rem] p-6 shadow-sm border border-gray-100">
+            <h4 className="text-[13px] font-bold text-gray-900 uppercase tracking-wider mb-4 flex items-center gap-2">
+              <Activity size={14} className="text-[#061E8A]" />
+              Vitals
+            </h4>
+            <div className="grid grid-cols-2 gap-3">
+              {[
+                { label: 'Blood Pressure', key: 'bp', placeholder: '120/80', icon: Heart, unit: 'mmHg' },
+                { label: 'Pulse Rate', key: 'pulse', placeholder: '72', icon: Activity, unit: 'bpm' },
+                { label: 'Temperature', key: 'temp', placeholder: '98.6', icon: Thermometer, unit: '°F' },
+                { label: 'SpO₂', key: 'spo2', placeholder: '98', icon: Activity, unit: '%' },
+              ].map((v) => (
+                <div key={v.key} className="flex flex-col gap-1">
+                  <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{v.label}</label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={vitals[v.key]}
+                      onChange={(e) => setVitals(prev => ({ ...prev, [v.key]: e.target.value }))}
+                      placeholder={v.placeholder}
+                      className="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-[13px] font-medium text-gray-700 outline-none focus:ring-1 focus:ring-[#061E8A] pr-12"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-gray-400">{v.unit}</span>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -359,29 +483,6 @@ export default function Consultation() {
                 />
               </div>
 
-              {/* Treatment Plan */}
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Treatment Plan</label>
-                <textarea
-                  value={treatmentPlan}
-                  onChange={(e) => setTreatmentPlan(e.target.value)}
-                  placeholder="Medications, procedures, follow-up instructions..."
-                  rows={3}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3.5 text-[13px] font-medium text-gray-700 outline-none focus:ring-1 focus:ring-[#061E8A] resize-none placeholder:text-gray-400"
-                />
-              </div>
-
-              {/* Additional Notes */}
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Additional Notes</label>
-                <textarea
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Any additional observations, recommendations, or reminders..."
-                  rows={2}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3.5 text-[13px] font-medium text-gray-700 outline-none focus:ring-1 focus:ring-[#061E8A] resize-none placeholder:text-gray-400"
-                />
-              </div>
             </div>
           </div>
 
@@ -395,6 +496,13 @@ export default function Consultation() {
               Back to {fromLabel}
             </button>
             <div className="flex items-center gap-3">
+              <button
+                onClick={handleCancelSession}
+                disabled={saving}
+                className="bg-white hover:bg-gray-50 border border-red-200 text-red-600 px-5 py-2.5 rounded-xl font-bold text-[12px] transition-all outline-none disabled:opacity-50"
+              >
+                Cancel Session
+              </button>
               <button
                 onClick={handleSaveNotes}
                 disabled={saving}

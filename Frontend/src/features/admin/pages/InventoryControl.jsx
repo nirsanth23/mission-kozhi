@@ -9,6 +9,7 @@ import {
   AlertCircle,
   AlertTriangle,
   Plus,
+  Pill,
   Eye,
   Edit2,
   Trash2,
@@ -56,12 +57,13 @@ export default function InventoryControl() {
   const navigate = useNavigate();
 
 
-  const { medicines, fetchMedicines, fetchActiveSuppliers } = useMedicines();
+  const { medicines, fetchMedicines, updateMedicine, fetchActiveSuppliers } = useMedicines();
   const [inventoryItems, setInventoryItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [departments, setDepartments] = useState([]);
   const [activeSuppliers, setActiveSuppliers] = useState([]);
   const [isMovementModalOpen, setIsMovementModalOpen] = useState(false);
+  const [movementTab, setMovementTab] = useState("All Items");
   const [viewingItem, setViewingItem] = useState(null);
   const [editingItem, setEditingItem] = useState(null);
   const [movementForm, setMovementForm] = useState({
@@ -70,6 +72,8 @@ export default function InventoryControl() {
     quantity: 1,
     purpose: ""
   });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
 
   useEffect(() => {
     let active = true;
@@ -103,9 +107,56 @@ export default function InventoryControl() {
     loadDepartments();
   }, []);
 
+  const combinedMovementItems = useMemo(() => {
+    const list = [];
+    const addedNames = new Set();
+
+    (inventoryItems || []).forEach(item => {
+      const cat = item.category || "Consumables";
+      list.push({
+        id: String(item.id),
+        source: "inventory",
+        name: item.name,
+        category: (cat === "Pharmacy" ? "Medicines" : cat),
+        stock: Number(item.stock) || 0,
+        unit: item.unit || "Units",
+        sku: item.sku || `SKU-${item.id}`,
+        rawItem: item
+      });
+      addedNames.add(item.name.toLowerCase().trim());
+    });
+
+    (medicines || []).forEach(med => {
+      if (!addedNames.has(med.name?.toLowerCase()?.trim())) {
+        const activeStock = Number(med.activeStock ?? med.stock ?? 0);
+        list.push({
+          id: `med-${med.id}`,
+          originalMedId: med.id,
+          source: "medicine",
+          name: med.name,
+          category: "Medicines",
+          stock: activeStock,
+          unit: med.dosageForm || "Units",
+          sku: med.sku || `MED-${med.id}`,
+          rawItem: med
+        });
+      }
+    });
+
+    return list;
+  }, [inventoryItems, medicines]);
+
+  const filteredMovementItems = useMemo(() => {
+    if (movementTab === "All Items") return combinedMovementItems;
+    return combinedMovementItems.filter(item => item.category === movementTab);
+  }, [combinedMovementItems, movementTab]);
+
   const handleOpenMovementModal = (selectedItem = null) => {
+    const initialTab = selectedItem ? (selectedItem.category === "Pharmacy" ? "Medicines" : selectedItem.category || "All Items") : "All Items";
+    setMovementTab(initialTab);
+    const defaultItem = selectedItem ? String(selectedItem.id) : (combinedMovementItems[0]?.id || "");
     setMovementForm({
-      itemId: selectedItem ? selectedItem.id : (inventoryItems[0]?.id || ""),
+      itemId: defaultItem,
       toDepartment: departments[0] || "Pharmacy",
       quantity: 1,
       purpose: ""
@@ -125,7 +176,7 @@ export default function InventoryControl() {
       return;
     }
 
-    const selectedItem = inventoryItems.find(item => String(item.id) === String(itemId));
+    const selectedItem = combinedMovementItems.find(item => item.id === itemId);
     if (!selectedItem) {
       Swal.fire({
         icon: "error",
@@ -156,14 +207,20 @@ export default function InventoryControl() {
 
     try {
       const updatedStock = selectedItem.stock - qtyNum;
-
       const newStatus = updatedStock === 0 ? "CRITICAL" : (updatedStock < 100 ? "LOW STOCK" : "Active");
 
-      await updateInventoryItem(selectedItem.id, {
-        ...selectedItem,
-        stock: updatedStock,
-        status: newStatus
-      });
+      if (selectedItem.source === "inventory") {
+        await updateInventoryItem(selectedItem.rawItem.id, {
+          ...selectedItem.rawItem,
+          stock: updatedStock,
+          status: newStatus
+        });
+      } else if (selectedItem.source === "medicine") {
+        await updateMedicine(selectedItem.originalMedId, {
+          ...selectedItem.rawItem,
+          stock: updatedStock
+        });
+      }
 
       Swal.fire({
         icon: "success",
@@ -174,6 +231,7 @@ export default function InventoryControl() {
 
       setIsMovementModalOpen(false);
       loadInventory();
+      fetchMedicines?.();
     } catch (err) {
       console.error("Failed to perform stock transfer:", err);
       Swal.fire({
@@ -316,6 +374,20 @@ export default function InventoryControl() {
     });
   }, [activeTab, searchQuery, inventoryItems]);
 
+  const activeDataset = useMemo(() => {
+    return activeTab === "Medicines" ? filteredMedicines : filteredItems;
+  }, [activeTab, filteredMedicines, filteredItems]);
+
+  const totalPages = Math.max(1, Math.ceil(activeDataset.length / rowsPerPage));
+  const paginatedDataset = useMemo(() => {
+    const start = (currentPage - 1) * rowsPerPage;
+    return activeDataset.slice(start, start + rowsPerPage);
+  }, [activeDataset, currentPage, rowsPerPage]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activeTab, searchQuery]);
+
   if (editingItem) {
     return (
       <EditInventoryModal
@@ -367,10 +439,17 @@ export default function InventoryControl() {
           </button>
           <Link
             to="/admin/inventory-control-add"
-            className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2.5  border border-slate-300 hover:border-slate-400 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-all cursor-pointer"
           >
             <Plus size={14} />
-            <span>Add New Stock</span>
+            <span>Add New Inventory</span>
+          </Link>
+          <Link
+            to="/admin/inventory-control-add-medicine"
+            className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+          >
+            <Pill size={14} />
+            <span>Add New Medicine</span>
           </Link>
         </div>
       </div>
@@ -472,14 +551,14 @@ export default function InventoryControl() {
                   </td>
                 </tr>
               ) : activeTab === "Medicines" ? (
-                filteredMedicines.length === 0 ? (
+                paginatedDataset.length === 0 ? (
                   <tr>
                     <td colSpan="7" className="py-12 text-center text-gray-400 font-medium bg-white">
                       No medicines found matching the search query.
                     </td>
                   </tr>
                 ) : (
-                  filteredMedicines.map((medicine) => {
+                  paginatedDataset.map((medicine) => {
                     const activeStock = medicine.activeStock ?? medicine.stock ?? 0;
                     const isLow = activeStock < 100;
                     const costVal = medicine.price ? parseFloat(medicine.price) : 0;
@@ -518,14 +597,14 @@ export default function InventoryControl() {
                     );
                   })
                 )
-              ) : filteredItems.length === 0 ? (
+              ) : paginatedDataset.length === 0 ? (
                 <tr>
                   <td colSpan="7" className="py-12 text-center text-gray-400 font-medium bg-white">
                     No items found matching the selected filters.
                   </td>
                 </tr>
               ) : (
-                filteredItems.map((item) => (
+                paginatedDataset.map((item) => (
                   <tr key={item.id} className="hover:bg-slate-50/50 transition-colors bg-white">
                     <td className="py-4 px-6">
                       <p onClick={() => setViewingItem(item)} className="font-bold text-[#061E8A] leading-tight hover:underline cursor-pointer">{item.name}</p>
@@ -598,91 +677,204 @@ export default function InventoryControl() {
         </div>
 
         {/* Table Pagination */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100 bg-white">
-          <p className="text-[11px] text-gray-400 font-bold">
-            Showing 1-{filteredItems.length} of {filteredItems.length} items across all categories
-          </p>
-          <div className="flex items-center gap-1.5">
-            <button className="p-1.5 rounded-lg border border-gray-200 text-gray-300 cursor-not-allowed hover:bg-slate-50">
-              <ChevronLeft size={13} />
-            </button>
-            <button className="w-7 h-7 flex items-center justify-center rounded-lg text-xs font-bold bg-[#061E8A] text-white shadow-sm shadow-[#061E8A]/20 cursor-pointer">
-              1
-            </button>
-            <button className="w-7 h-7 flex items-center justify-center rounded-lg border border-gray-200 text-xs font-bold text-gray-600 hover:bg-slate-50 cursor-pointer">
-              2
-            </button>
-            <button className="w-7 h-7 flex items-center justify-center rounded-lg border border-gray-200 text-xs font-bold text-gray-600 hover:bg-slate-50 cursor-pointer">
-              3
-            </button>
-            <button className="p-1.5 rounded-lg border border-gray-200 text-gray-500 hover:bg-slate-50 cursor-pointer">
-              <ChevronRight size={13} />
-            </button>
+        {activeDataset.length > 0 && (
+          <div className="flex flex-col sm:flex-row items-center justify-between px-6 py-4 border-t border-gray-100 bg-white gap-4 text-xs font-bold text-gray-500">
+            <p className="text-[11px] text-gray-400 font-bold uppercase">
+              Showing {Math.min((currentPage - 1) * rowsPerPage + 1, activeDataset.length)}-{Math.min(currentPage * rowsPerPage, activeDataset.length)} of {activeDataset.length} items across all categories
+            </p>
+            <div className="flex items-center gap-6">
+              <div className="flex items-center gap-1.5">
+                <button
+                  disabled={currentPage === 1}
+                  onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                  className="p-1.5 rounded-lg border border-gray-200 text-gray-600 disabled:text-gray-300 disabled:cursor-not-allowed hover:bg-slate-50 cursor-pointer"
+                >
+                  <ChevronLeft size={13} />
+                </button>
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                  <button
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-bold transition-all cursor-pointer ${currentPage === page ? "bg-[#061E8A] text-white shadow-sm shadow-[#061E8A]/20" : "border border-gray-200 text-gray-600 hover:bg-slate-50"}`}
+                  >
+                    {page}
+                  </button>
+                ))}
+                <button
+                  disabled={currentPage === totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                  className="p-1.5 rounded-lg border border-gray-200 text-gray-600 disabled:text-gray-300 disabled:cursor-not-allowed hover:bg-slate-50 cursor-pointer"
+                >
+                  <ChevronRight size={13} />
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                <span>Rows:</span>
+                <select
+                  value={rowsPerPage}
+                  onChange={(e) => { setRowsPerPage(Number(e.target.value)); setCurrentPage(1); }}
+                  className="bg-white border border-gray-200 rounded-lg px-2 py-1 outline-none text-gray-700 font-bold cursor-pointer"
+                >
+                  <option value={5}>5</option>
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                </select>
+              </div>
+            </div>
           </div>
-        </div>
+        )}
 
       </div>
 
       {/* Stock Movement Modal */}
       {isMovementModalOpen && (
         <div className="fixed inset-0 bg-[#061E8A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-4 transition-all duration-300 animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-md w-full overflow-hidden animate-in fade-in zoom-in duration-200 font-sans">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-lg w-full overflow-hidden animate-in fade-in zoom-in duration-200 font-sans">
             {/* Modal Header */}
             <div className="bg-[#061E8A] px-6 py-4 flex justify-between items-center text-white">
-              <div className="flex items-center gap-2">
-                <TrendingUp size={18} />
-                <h3 className="font-extrabold text-sm tracking-wide uppercase">Stock Movement / Transfer</h3>
+              <div className="flex items-center gap-2.5">
+                <div className="p-1.5 bg-white/10 rounded-lg">
+                  <TrendingUp size={18} />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-sm tracking-wide uppercase leading-tight">Stock Movement / Transfer</h3>
+                  <p className="text-[11px] text-blue-100 font-medium">Select category and item to transfer inventory</p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsMovementModalOpen(false)}
-                className="text-white/80 hover:text-white transition-colors text-lg font-bold cursor-pointer"
+                className="text-white/80 hover:text-white transition-colors text-xl font-bold cursor-pointer"
               >
                 &times;
               </button>
             </div>
 
-            {/* Modal Form */}
-            <form onSubmit={handleTransferSubmit} className="p-6 space-y-4">
+            {/* Modal Content */}
+            <form onSubmit={handleTransferSubmit} className="p-6 space-y-5">
+              
+              {/* Category Selector Tabs */}
               <div>
                 <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
-                  Select Inventory Item
+                  1. Select Category
                 </label>
-                <select
-                  value={movementForm.itemId}
-                  onChange={(e) => {
-                    const selectedId = e.target.value;
-                    const selected = inventoryItems.find(item => String(item.id) === String(selectedId));
-                    setMovementForm(p => ({
-                      ...p,
-                      itemId: selectedId,
-                      quantity: selected ? Math.min(Number(p.quantity), selected.stock) || 1 : 1
-                    }));
-                  }}
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-700 h-[40px] cursor-pointer"
-                  required
-                >
-                  <option value="" disabled>-- Choose Item --</option>
-                  {inventoryItems.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name} ({item.stock} {item.unit} available)
-                    </option>
-                  ))}
-                </select>
+                <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl overflow-x-auto custom-scrollbar">
+                  {["All Items", "Medicines", "Consumables", "Equipment", "Lab Supplies"].map((tab) => {
+                    const count = tab === "All Items" 
+                      ? combinedMovementItems.length 
+                      : combinedMovementItems.filter(i => i.category === tab).length;
+                    const isActive = movementTab === tab;
+                    return (
+                      <button
+                        key={tab}
+                        type="button"
+                        onClick={() => {
+                          setMovementTab(tab);
+                          const itemsForTab = tab === "All Items" 
+                            ? combinedMovementItems 
+                            : combinedMovementItems.filter(i => i.category === tab);
+                          if (itemsForTab.length > 0) {
+                            setMovementForm(p => ({
+                              ...p,
+                              itemId: itemsForTab[0].id,
+                              quantity: Math.min(Number(p.quantity), itemsForTab[0].stock) || 1
+                            }));
+                          } else {
+                            setMovementForm(p => ({ ...p, itemId: "" }));
+                          }
+                        }}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                          isActive 
+                            ? "bg-[#061E8A] text-white shadow-sm" 
+                            : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
+                        }`}
+                      >
+                        <span>{tab}</span>
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                          isActive ? "bg-white/20 text-white" : "bg-slate-200 text-slate-600"
+                        }`}>
+                          {count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
+              {/* Item Dropdown */}
+              <div>
+                <div className="flex justify-between items-center mb-2">
+                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider block">
+                    2. Choose Item in {movementTab}
+                  </label>
+                  <span className="text-[11px] font-bold text-slate-400">
+                    {filteredMovementItems.length} items found
+                  </span>
+                </div>
+                {filteredMovementItems.length === 0 ? (
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-center text-xs font-semibold text-slate-400">
+                    No items available under "{movementTab}" category.
+                  </div>
+                ) : (
+                  <select
+                    value={movementForm.itemId}
+                    onChange={(e) => {
+                      const selectedId = e.target.value;
+                      const selected = combinedMovementItems.find(item => item.id === selectedId);
+                      setMovementForm(p => ({
+                        ...p,
+                        itemId: selectedId,
+                        quantity: selected ? Math.min(Number(p.quantity), selected.stock) || 1 : 1
+                      }));
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#061E8A] focus:bg-white transition-all font-bold text-slate-800 h-[42px] cursor-pointer"
+                    required
+                  >
+                    <option value="" disabled>-- Select an item to transfer --</option>
+                    {filteredMovementItems.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name} [{item.sku}] — {item.stock} {item.unit} available
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              {/* Selected Item Detail Card */}
+              {(() => {
+                const selectedItem = combinedMovementItems.find(i => i.id === movementForm.itemId);
+                if (!selectedItem) return null;
+                return (
+                  <div className="bg-blue-50/70 border border-blue-100 rounded-xl p-3.5 flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] font-extrabold text-blue-600 uppercase tracking-wider px-2 py-0.5 bg-blue-100/80 rounded-md">
+                        {selectedItem.category}
+                      </span>
+                      <h4 className="font-extrabold text-xs text-slate-800 mt-1">{selectedItem.name}</h4>
+                      <p className="text-[10px] font-semibold text-slate-400 mt-0.5">ID/SKU: {selectedItem.sku}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[10px] font-bold text-slate-400 uppercase">Available Stock</p>
+                      <p className="text-sm font-black text-[#061E8A]">{selectedItem.stock} {selectedItem.unit}</p>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Target Department & Quantity */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
-                    Target Department
+                    3. Target Department
                   </label>
                   <select
                     value={movementForm.toDepartment}
                     onChange={(e) => setMovementForm(p => ({ ...p, toDepartment: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-700 h-[40px] cursor-pointer"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#061E8A] focus:bg-white transition-all font-bold text-slate-800 h-[42px] cursor-pointer"
                     required
                   >
-                    <option value="" disabled>-- Choose Dept --</option>
+                    <option value="" disabled>-- Select Dept --</option>
                     {departments.map((dept) => (
                       <option key={dept} value={dept}>{dept}</option>
                     ))}
@@ -691,46 +883,48 @@ export default function InventoryControl() {
 
                 <div>
                   <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
-                    Quantity to Transfer
+                    4. Quantity to Transfer
                   </label>
                   <input
                     type="number"
                     min="1"
                     value={movementForm.quantity}
                     onChange={(e) => setMovementForm(p => ({ ...p, quantity: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-700 h-[40px]"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#061E8A] focus:bg-white transition-all font-bold text-slate-800 h-[42px]"
                     required
                   />
                 </div>
               </div>
 
+              {/* Purpose */}
               <div>
                 <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
-                  Purpose / Reason
+                  5. Transfer Purpose / Reason
                 </label>
                 <textarea
                   value={movementForm.purpose}
                   onChange={(e) => setMovementForm(p => ({ ...p, purpose: e.target.value }))}
-                  placeholder="Describe the purpose of this stock movement (e.g. ward restock, clinical dispatch, emergency reserves)..."
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-700 min-h-[80px]"
+                  placeholder="Reason for transfer (e.g., OPD daily refill, emergency surgery allocation)..."
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-800 min-h-[70px] resize-none"
                   required
                 />
               </div>
 
               {/* Form Action Buttons */}
-              <div className="flex gap-3 pt-4 border-t border-slate-100 justify-end font-sans">
+              <div className="flex gap-3 pt-3 border-t border-slate-100 justify-end font-sans">
                 <button
                   type="button"
                   onClick={() => setIsMovementModalOpen(false)}
-                  className="px-4 py-2.5 bg-slate-50 text-slate-500 text-xs font-bold rounded-xl border border-slate-200 hover:bg-slate-100 transition-all cursor-pointer"
+                  className="px-4 py-2.5 bg-slate-100 text-slate-600 text-xs font-bold rounded-xl hover:bg-slate-200 transition-all cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white text-xs font-bold rounded-xl shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                  className="px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white text-xs font-bold rounded-xl shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer flex items-center gap-2"
                 >
-                  Confirm Transfer
+                  <TrendingUp size={14} />
+                  <span>Confirm Transfer</span>
                 </button>
               </div>
             </form>

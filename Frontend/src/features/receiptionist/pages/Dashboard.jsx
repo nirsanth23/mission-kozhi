@@ -589,7 +589,7 @@ export default function Dashboard() {
                                 <button 
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    navigate("patient-checkin", { state: { autoPatientId: row.id } });
+                                    navigate("patient-checkin", { state: { autoPatientId: row.id, source: "Dashboard" } });
                                     setActiveDropdown(null);
                                   }}
                                   className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Inter',sans-serif] bg-transparent border-none cursor-pointer"

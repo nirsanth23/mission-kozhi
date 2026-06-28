@@ -28,6 +28,7 @@ import SecuritySettings from "./pages/SecuritySettings";
 import SystemAuditLogs from "./pages/SystemAuditLogs";
 import InventoryControl from "./pages/InventoryControl";
 import AddInventoryStock from "./pages/AddInventoryStock";
+import AddNewMedicine from "./pages/AddNewMedicine";
 import BloodBank from "./pages/BloodBank";
 import AddBloodUnit from "./pages/AddBloodUnit";
 import Assets from "./pages/Assets";
@@ -142,6 +143,8 @@ export default function AdminRoutes() {
       {/* Figma Specific Module Routes */}
       <Route path="inventory-control" element={<InventoryControl />} />
       <Route path="inventory-control-add" element={<AddInventoryStock />} />
+      <Route path="inventory-control-add-medicine" element={<AddNewMedicine />} />
+      <Route path="inventory-control/add-medicine" element={<AddNewMedicine />} />
       <Route path="inventory-control/pending-requests" element={<PendingRequests />} />
       <Route path="inventory-control/reports-analytics" element={<ReportsAnalytics />} />
       <Route path="inventory-control/suppliers" element={<SupplierManagement />} />

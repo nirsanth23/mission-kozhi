@@ -465,7 +465,7 @@ export default function DutySchedule() {
                         <button
                           type="button"
                           onClick={() => handleOpenAddModal(sectionIndex, dayIndex, shift.label, shift.originalIndex)}
-                          className="mt-1 p-1 hover:bg-blue-50 rounded-md text-[#53B4E4] transition-colors cursor-pointer"
+                          className="mt-1 p-1 hover:bg-blue-50 rounded-md text-[#061E8A] transition-colors cursor-pointer"
                         >
                           <Plus size={12} />
                         </button>
@@ -476,7 +476,7 @@ export default function DutySchedule() {
                       <button
                         type="button"
                         onClick={() => handleOpenAddModal(sectionIndex, dayIndex, shift.label, shift.originalIndex)}
-                        className="p-1 hover:bg-blue-50 rounded-md text-[#53B4E4] transition-colors cursor-pointer"
+                        className="p-1 hover:bg-blue-50 rounded-md text-[#061E8A] transition-colors cursor-pointer"
                       >
                         <Plus size={12} />
                       </button>
@@ -499,7 +499,7 @@ export default function DutySchedule() {
             setNewShiftLabel("");
             setNewShiftTime("");
           }}
-          className="w-full py-3 text-center text-sm font-semibold text-[#53B4E4] hover:bg-[#53B4E4]/5 transition-colors cursor-pointer border-t border-slate-100"
+          className="w-full py-3 text-center text-sm font-semibold text-[#061E8A] hover:bg-blue-50 transition-colors cursor-pointer border-t border-slate-100"
         >
           + Add Shift Row {isDirectShiftView ? "" : `to ${activeRoomsBySection[sectionIndex]}`}
         </button>
@@ -1239,11 +1239,11 @@ export default function DutySchedule() {
       {/* Header */}
       <div className="mb-6 px-6 pt-2">
         <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#64748B] mb-2">
-          <Link to="/admin/settings" className="hover:text-[#001261] transition-colors">SETTINGS</Link>
+          <Link to="/admin/settings" className="hover:text-[#061E8A] transition-colors">SETTINGS</Link>
           <ChevronRight size={14} className="text-[#CBD5E1]" />
-          <span className="text-[#001261]">DUTY SCHEDULE</span>
+          <span className="text-[#061E8A]">DUTY SCHEDULE</span>
         </div>
-        <h1 className="text-[26px] font-bold text-[#001261] tracking-tight mb-1.5">
+        <h1 className="text-[26px] font-bold text-[#061E8A] tracking-tight mb-1.5">
           Duty Schedule
         </h1>
         <p className="text-[14px] text-[#64748B] font-medium">
@@ -1299,8 +1299,7 @@ export default function DutySchedule() {
                     setNewWardName("");
                     setNewWardNumber("");
                   }}
-                  className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:opacity-90 cursor-pointer mb-0.5"
-                  style={{ backgroundColor: "#53B4E4" }}
+                  className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors  cursor-pointer mb-0.5 bg-[#061E8A] hover:bg-[#04155f] transition-all"
                 >
                   <Plus size={16} />
                   {`Add ${dynamicSectionEntityLabel}`}
@@ -1464,8 +1463,8 @@ export default function DutySchedule() {
                                 className={`block w-full text-left text-[15px] uppercase cursor-pointer transition-colors ${
                                   selectedDoctor.name === doctor &&
                                   selectedDoctor.specialization === group.title
-                                    ? "font-bold text-[#53B4E4] scale-105 origin-left"
-                                    : "text-[#2f343b] hover:text-[#53B4E4]"
+                                    ? "font-bold text-[#061E8A] scale-105 origin-left"
+                                    : "text-[#2f343b] hover:text-[#061E8A]"
                                 }`}
                               >
                                 {doctor}
@@ -1514,7 +1513,7 @@ export default function DutySchedule() {
             {/* 2. Schedule Grid Area */}
             {isScheduleLoading ? (
               <div className="py-20 text-center animate-pulse">
-                <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-solid border-[#53B4E4] border-r-transparent mb-3"></div>
+                <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-solid border-[#061E8A] border-r-transparent mb-3"></div>
                 <p className="text-sm font-medium text-slate-400">Loading schedule details...</p>
               </div>
             ) : filteredSections.length === 0 ? (
@@ -1540,7 +1539,7 @@ export default function DutySchedule() {
           <div className="flex flex-col gap-6">
             {isScheduleLoading ? (
               <div className="mx-6 rounded-2xl border border-slate-200 bg-white px-6 py-20 text-center text-sm font-medium text-slate-500 shadow-sm">
-                <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-solid border-[#53B4E4] border-r-transparent mb-3"></div>
+                <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-solid border-[#061E8A] border-r-transparent mb-3"></div>
                 <p>Syncing saved schedule...</p>
               </div>
             ) : sections.length === 0 ? (
@@ -1654,7 +1653,7 @@ export default function DutySchedule() {
                   <select
                     value={newStaffId}
                     onChange={(e) => setNewStaffId(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-[#53B4E4] transition-all"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-[#061E8A] transition-all"
                   >
                     <option value="">Select Member...</option>
                     {(addStaffModal ? getFilteredStaffForSection(addStaffModal.sectionIndex) : (staffByType[selectedStaff] || [])).map((staff) => {
@@ -1673,7 +1672,7 @@ export default function DutySchedule() {
                     <select
                       value={selectedShift}
                       onChange={(e) => setSelectedShift(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-[#53B4E4] transition-all"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-[#061E8A] transition-all"
                     >
                       <option value="">Choose shift...</option>
                       {(sections[addStaffModal.sectionIndex]?.shifts || []).map((s) => (
@@ -1694,8 +1693,7 @@ export default function DutySchedule() {
                 <button
                   type="button"
                   onClick={handleSaveStaff}
-                  className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white shadow-md hover:opacity-90 cursor-pointer"
-                  style={{ backgroundColor: "#53B4E4" }}
+                  className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white shadow-md  cursor-pointer bg-[#061E8A] hover:bg-[#04155f] transition-all"
                 >
                   Add Staff
                 </button>
@@ -1762,8 +1760,7 @@ export default function DutySchedule() {
                 <button
                   type="button"
                   onClick={handleAddShiftRow}
-                  className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white shadow-md hover:opacity-90 cursor-pointer"
-                  style={{ backgroundColor: "#53B4E4" }}
+                  className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white shadow-md  cursor-pointer bg-[#061E8A] hover:bg-[#04155f] transition-all"
                 >
                   Create Row
                 </button>
@@ -1905,8 +1902,7 @@ export default function DutySchedule() {
                 <button
                   type="button"
                   onClick={handleAddWard}
-                  className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white shadow-md hover:opacity-90 cursor-pointer"
-                  style={{ backgroundColor: "#53B4E4" }}
+                  className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white shadow-md  cursor-pointer bg-[#061E8A] hover:bg-[#04155f] transition-all"
                 >
                   Add {dynamicSectionEntityLabel}
                 </button>
@@ -1924,7 +1920,7 @@ export default function DutySchedule() {
                   <select
                     value={multipleStaffInput}
                     onChange={(e) => setMultipleStaffInput(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-[#53B4E4] transition-all"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-[#061E8A] transition-all"
                   >
                     <option value="">Select Member...</option>
                     {filteredStaffForAssign.map((staff) => {
@@ -1940,7 +1936,7 @@ export default function DutySchedule() {
                     <select
                       value={selectedShiftForAssign}
                       onChange={(e) => setSelectedShiftForAssign(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-[#53B4E4] transition-all"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-[#061E8A] transition-all"
                     >
                       <option value="ALL">All Available Shifts</option>
                       {(sections[assignMultipleModal.sectionIndex]?.shifts || []).map((s) => (
@@ -1964,8 +1960,7 @@ export default function DutySchedule() {
                 <button
                   type="button"
                   onClick={() => handleAssignMultiple(multipleStaffInput)}
-                  className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white shadow-md hover:opacity-90 cursor-pointer"
-                  style={{ backgroundColor: "#53B4E4" }}
+                  className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white shadow-md  cursor-pointer bg-[#061E8A] hover:bg-[#04155f] transition-all"
                 >
                   Confirm
                 </button>

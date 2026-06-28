@@ -288,18 +288,31 @@ const Prescribe = () => {
         <div>
           {/* breadcrumb */}
           <nav className="flex items-center gap-1.5 text-[12.5px] text-gray-400 font-semibold mb-2">
-            {breadcrumbLabel !== 'Patient Details' && (
+            {location.state?.breadcrumbs ? (
+              location.state.breadcrumbs.map((crumb, idx) => (
+                <React.Fragment key={idx}>
+                  <Link to={crumb.path} className="hover:text-[#061E8A] transition-colors">
+                    {crumb.label}
+                  </Link>
+                  <span className="text-gray-300">›</span>
+                </React.Fragment>
+              ))
+            ) : (
               <>
-                <Link to={breadcrumbPath} className="hover:text-[#061E8A] transition-colors">
-                  {breadcrumbLabel}
+                {breadcrumbLabel !== 'Patient Details' && (
+                  <>
+                    <Link to={breadcrumbPath} className="hover:text-[#061E8A] transition-colors">
+                      {breadcrumbLabel}
+                    </Link>
+                    <span className="text-gray-300">›</span>
+                  </>
+                )}
+                <Link to={`/doctor/patients/${id}`} state={location.state?.patientDetailsBreadcrumb || breadcrumbState} className="hover:text-[#061E8A] transition-colors">
+                  Patient Files
                 </Link>
                 <span className="text-gray-300">›</span>
               </>
             )}
-            <Link to={`/doctor/patients/${id}`} state={location.state?.patientDetailsBreadcrumb || breadcrumbState} className="hover:text-[#061E8A] transition-colors">
-              Patient Files
-            </Link>
-            <span className="text-gray-300">›</span>
             <span className="text-[#061E8A]">New Prescription</span>
           </nav>
           <h1 className="text-[26px] font-extrabold text-[#061E8A] tracking-tight leading-tight">

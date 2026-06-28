@@ -41,12 +41,19 @@ const Patients = () => {
     });
   }, [patients, searchTerm]);
 
+  const getInitials = (name) => {
+    if (!name) return '??';
+    const parts = name.trim().split(/\s+/);
+    if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  };
+
   return (
     <div className="flex flex-col gap-6 h-full">
       
       {/* HEADER & SEARCH */}
       <div className="flex justify-between items-center shrink-0">
-        <h1 className="text-[24px] font-bold text-gray-900 tracking-tight">
+        <h1 className="text-[26px] font-extrabold text-[#061E8A] tracking-tight leading-tight">
           Patients
         </h1>
         
@@ -62,62 +69,89 @@ const Patients = () => {
         </div>
       </div>
 
-      {/* PATIENT TABLE - MATCHING SCREENSHOT EXACTLY */}
-      <div className="bg-white rounded-[2rem] p-4 shadow-[4px_0_20px_rgba(0,0,0,0.05)] flex flex-col flex-1 min-h-0">
+      {/* PATIENT LIST - PREMIUM TABLE DESIGN */}
+      <div className="bg-white rounded-[2rem] p-4 shadow-[4px_0_20px_rgba(0,0,0,0.05)] flex flex-col flex-1 min-h-0 border border-gray-100">
         <div className="overflow-y-auto flex-1 pr-2">
           <table className="w-full text-left border-collapse">
             
             <thead className="sticky top-0 bg-white z-10">
-              <tr className="bg-[#F4F5F7] text-gray-800 text-[13px] font-bold tracking-wide">
-                <th className="py-4 px-6 rounded-l-xl">Patient ID</th>
-                <th className="py-4 px-6">Patient Name</th>
-                <th className="py-4 px-6">Registered Date</th>
-                <th className="py-4 px-6">Mobile Number</th>
+              <tr className="bg-[#F4F5F7] text-gray-500 text-[11px] font-extrabold uppercase tracking-wider">
+                <th className="py-4 px-6 rounded-l-xl">Patient</th>
+                <th className="py-4 px-6">Contact</th>
                 <th className="py-4 px-6">Age</th>
-                <th className="py-4 px-6">Admitted on</th>
-                <th className="py-4 px-6 text-center rounded-r-xl">Activity</th>
+                <th className="py-4 px-6">Registered</th>
+                <th className="py-4 px-6">Admitted On</th>
+                <th className="py-4 px-6 text-center rounded-r-xl">Action</th>
               </tr>
             </thead>
             
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="7" className="text-center py-20 text-gray-400 italic">Loading patients...</td>
+                  <td colSpan="6" className="text-center py-20 text-gray-400 italic">Loading patients...</td>
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan="7" className="text-center py-20 text-[#D84B4B] italic">{error}</td>
+                  <td colSpan="6" className="text-center py-20 text-[#D84B4B] italic">{error}</td>
                 </tr>
               ) : filteredPatients.length > 0 ? (
                 filteredPatients.map((patient) => (
                   <tr 
                     key={patient.id} 
-                    className="text-[13px] text-gray-600 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors"
+                    className="border-b border-gray-50 last:border-0 hover:bg-[#F9FAFB] transition-colors group"
                   >
-                    <td className="py-4 px-6 font-medium text-gray-800">{patient.patientCode}</td>
-                    <td className="py-4 px-6">{patient.name}</td>
-                    <td className="py-4 px-6">{patient.registeredDate}</td>
-                    <td className="py-4 px-6">{patient.mobileNumber}</td>
-                    <td className="py-4 px-6">{patient.age}</td>
-                    <td className="py-4 px-6">{patient.admittedOnLabel}</td>
-                    <td className="py-4 px-6 flex justify-center items-center">
+                    {/* Combined Name, Avatar and ID */}
+                    <td className="py-4 px-6">
+                      <div className="flex items-center gap-4">
+                        <div className="w-10 h-10 rounded-full bg-[#EAF6FF] text-[#4DA3D4] font-bold flex items-center justify-center text-[13px] border border-[#D0EFFF] shrink-0">
+                          {getInitials(patient.name)}
+                        </div>
+                        <div className="flex flex-col">
+                          <span className="font-extrabold text-gray-900 text-[14.5px]">{patient.name}</span>
+                          <span className="text-[10.5px] text-gray-400 font-bold uppercase tracking-wider mt-0.5">{patient.patientCode}</span>
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* Contact */}
+                    <td className="py-4 px-6">
+                      <span className="text-[13px] font-bold text-gray-700">{patient.mobileNumber || 'N/A'}</span>
+                    </td>
+
+                    {/* Age */}
+                    <td className="py-4 px-6">
+                      <span className="text-[13px] font-bold text-gray-700">{patient.age}</span>
+                    </td>
+
+                    {/* Registered */}
+                    <td className="py-4 px-6">
+                      <span className="inline-flex items-center px-3 py-1 rounded-md bg-gray-50 text-[12px] font-bold text-gray-600 border border-gray-100">
+                        {patient.registeredDate}
+                      </span>
+                    </td>
+
+                    {/* Admitted On */}
+                    <td className="py-4 px-6">
+                      <span className="text-[13px] font-bold text-gray-600">{patient.admittedOnLabel}</span>
+                    </td>
+
+                    {/* Action */}
+                    <td className="py-4 px-6 text-center">
                       <button 
                         onClick={() => navigate(`/doctor/patients/${patient.id}`, {
-                          state: {
-                            fromLabel: 'Patients',
-                            fromPath: '/doctor/patients'
-                          }
+                          state: { fromLabel: 'Patients', fromPath: '/doctor/patients' }
                         })}
-                        className="text-[#53B4E4] hover:text-[#53B4E4] transition-colors p-1"
+                        className="text-[#061E8A] bg-[#F4F5F7] hover:bg-[#061E8A] hover:text-white px-4 py-2 rounded-xl text-[12px] font-bold transition-all inline-flex items-center gap-1.5 shadow-sm outline-none cursor-pointer"
                       >
-                        <Eye size={20} strokeWidth={2.5} />
+                        <Eye size={15} strokeWidth={2.5} />
+                        View
                       </button>
                     </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan="7" className="text-center py-20 text-gray-400 italic">
+                  <td colSpan="6" className="text-center py-20 text-gray-400 italic">
                     {searchTerm.trim()
                       ? `No patients found matching "${searchTerm}"`
                       : 'No patients yet.'}
@@ -129,7 +163,6 @@ const Patients = () => {
           </table>
         </div>
       </div>
-
     </div>
   );
 };

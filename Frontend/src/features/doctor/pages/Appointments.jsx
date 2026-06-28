@@ -363,7 +363,7 @@ const Appointments = () => {
         {/* ================= LEFT COLUMN ================= */}
         <div className="lg:col-span-8 flex flex-col gap-6">
           <div>
-            <h1 className="text-[24px] font-bold text-gray-900 tracking-tight">Appointment & Scheduling</h1>
+            <h1 className="text-[26px] font-extrabold text-[#061E8A] tracking-tight leading-tight">Appointment & Scheduling</h1>
             <p className="text-sm text-gray-500 mt-1">
               Manage hospital consultations and specialist availability for {selectedDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}.
             </p>

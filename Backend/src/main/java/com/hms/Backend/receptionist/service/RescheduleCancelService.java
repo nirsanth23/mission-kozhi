@@ -38,8 +38,20 @@ public class RescheduleCancelService {
                 if (log.getRescheduleNotes() != null) {
                     appt.setNotes(log.getRescheduleNotes());
                 }
+                if (log.getNewDoctorName() != null && !log.getNewDoctorName().trim().isEmpty()) {
+                    appt.setDoctorName(log.getNewDoctorName());
+                }
+                if (log.getNewDepartment() != null && !log.getNewDepartment().trim().isEmpty()) {
+                    appt.setDepartment(log.getNewDepartment());
+                }
+
                 // When rescheduled, we make sure it is not Cancelled anymore
                 appt.setStatus("Scheduled");
+                appt.setScheduledAt(java.time.LocalDateTime.now());
+                
+                // Assign a new queue number for the new slot
+                Integer maxQueue = appointmentRepository.findMaxQueueNumber(appt.getDoctorName(), appt.getAppointmentDate(), appt.getAppointmentTime());
+                appt.setQueueNumber(maxQueue + 1);
             } else if ("CANCEL".equalsIgnoreCase(log.getAction())) {
                 appt.setStatus("Cancelled");
             }

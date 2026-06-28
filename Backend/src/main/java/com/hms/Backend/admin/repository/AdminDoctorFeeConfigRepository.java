@@ -19,7 +19,16 @@ public interface AdminDoctorFeeConfigRepository extends JpaRepository<AdminDocto
         String doctorName
     );
 
+    Optional<AdminDoctorFeeConfig> findFirstByDoctorNameIgnoreCase(
+        String doctorName
+    );
+
     Optional<AdminDoctorFeeConfig> findByDoctorNameIgnoreCaseAndSpecializationIgnoreCase(
+        String doctorName,
+        String specialization
+    );
+
+    Optional<AdminDoctorFeeConfig> findFirstByDoctorNameIgnoreCaseAndSpecializationIgnoreCase(
         String doctorName,
         String specialization
     );

@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { AlertTriangle, AlertOctagon, Bell, ChevronRight } from "lucide-react";
+import { AlertTriangle, AlertOctagon, Bell, ChevronRight, CheckCircle } from "lucide-react";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
 import {
@@ -149,30 +149,40 @@ export default function Notifications() {
                 // Map alert urgency to visual styling so severity is immediately clear.
                 const isExpired = notification.type === "expired-stock";
                 const isLowStock = notification.type === "low-stock";
+                const isApproved = notification.type === "approved-stock";
+                const isMissingExpiry = notification.type === "missing-expiry";
 
                 const rowClass = isExpired
                   ? "border-red-200 bg-red-50/50"
-                  : isLowStock
-                    ? "border-orange-200 bg-orange-50/50"
-                    : "border-blue-200 bg-blue-50/50";
+                  : isLowStock || isMissingExpiry
+                    ? "border-amber-200 bg-amber-50/50"
+                    : isApproved
+                      ? "border-emerald-200 bg-emerald-50/50"
+                      : "border-blue-200 bg-blue-50/50";
 
                 const iconClass = isExpired
                   ? "mt-0.5 shrink-0 text-red-700"
-                  : isLowStock
-                    ? "mt-0.5 shrink-0 text-orange-600"
-                    : "mt-0.5 shrink-0 text-blue-700";
+                  : isLowStock || isMissingExpiry
+                    ? "mt-0.5 shrink-0 text-amber-600"
+                    : isApproved
+                      ? "mt-0.5 shrink-0 text-emerald-600"
+                      : "mt-0.5 shrink-0 text-blue-700";
 
                 const titleClass = isExpired
                   ? "text-red-950 font-black"
-                  : isLowStock
-                    ? "text-orange-950 font-black"
-                    : "text-blue-950 font-black";
+                  : isLowStock || isMissingExpiry
+                    ? "text-amber-950 font-black"
+                    : isApproved
+                      ? "text-emerald-950 font-black"
+                      : "text-blue-950 font-black";
 
                 const messageClass = isExpired
-                  ? "text-red-1000 font-semibold"
-                  : isLowStock
-                    ? "text-orange-1000 font-semibold"
-                    : "text-blue-1000 font-semibold";
+                  ? "text-red-900 font-semibold"
+                  : isLowStock || isMissingExpiry
+                    ? "text-amber-900 font-semibold"
+                    : isApproved
+                      ? "text-emerald-900 font-semibold"
+                      : "text-blue-900 font-semibold";
 
                 return (
                   <div
@@ -184,7 +194,9 @@ export default function Notifications() {
                   >
                     <div className="flex min-w-0 items-start gap-3">
                       {/* Use different icons for different severity levels. */}
-                      {isExpired ? (
+                      {isApproved ? (
+                        <CheckCircle size={18} className={iconClass} />
+                      ) : isExpired ? (
                         <AlertOctagon size={18} className={iconClass} />
                       ) : (
                         <AlertTriangle size={18} className={iconClass} />
@@ -218,7 +230,9 @@ export default function Notifications() {
                           ? "bg-white text-red-800 border-red-300 hover:bg-red-50 hover:text-red-950"
                           : isLowStock
                             ? "bg-white text-orange-800 border-orange-300 hover:bg-orange-50 hover:text-orange-950"
-                            : "bg-white text-blue-800 border-blue-300 hover:bg-blue-50 hover:text-blue-950"
+                            : isApproved
+                              ? "bg-white text-emerald-800 border-emerald-300 hover:bg-emerald-50 hover:text-emerald-950"
+                              : "bg-white text-blue-800 border-blue-300 hover:bg-blue-50 hover:text-blue-950"
                         }`}
                     >
                       View Detail

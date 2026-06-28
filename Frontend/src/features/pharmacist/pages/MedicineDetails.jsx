@@ -14,13 +14,15 @@ import {
     Trash2,
     User,
     ArrowLeft,
-    Info
+    Info,
+    Clock
 } from "lucide-react";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
 import ConfirmDisposalModal from "../components/ConfirmDisposalModal.jsx";
 import Swal from "sweetalert2";
 import { SHORTAGE_THRESHOLD } from "../utils/inventoryMetrics.js";
+import { usePendingRequests, findPendingRequestForMedicine } from "../utils/pendingRequestsHelper.js";
 
 const formatDate = (value) => {
     if (!value) return "N/A";
@@ -133,11 +135,17 @@ export default function MedicineDetails() {
     }, [usageData]);
 
     const medicine = remoteMedicine ?? cachedMedicine;
-    const stockBatches = Array.isArray(medicine?.stockBatches) ? medicine.stockBatches : [];
+    const stockBatches = Array.isArray(medicine?.stockBatches) ? medicine.stockBatches.filter(b => (b.quantity ?? 0) > 0) : [];
     const firstBatch = stockBatches[0] || null;
     const medicineCode = medicine?.sku || `SKU-${medicine?.id || medicineId}`;
     const currentStock = medicine?.activeStock ?? medicine?.stock ?? stockBatches.reduce((sum, batch) => sum + (batch.quantity ?? 0), 0);
     const expiredStock = medicine?.expiredStock ?? 0;
+
+    const allPendingRequests = usePendingRequests();
+    const pendingRequest = useMemo(
+        () => findPendingRequestForMedicine(allPendingRequests, medicine?.id, medicine?.name),
+        [allPendingRequests, medicine]
+    );
 
     const sortedStockBatches = useMemo(() => {
         return [...stockBatches].sort((a, b) => (a.id || 0) - (b.id || 0));
@@ -149,6 +157,20 @@ export default function MedicineDetails() {
         const seq = idx !== -1 ? idx + 1 : 1;
         return `${medicineCode}-B${seq}`;
     }, [deleteBatchTarget, sortedStockBatches, medicineCode]);
+
+    const editingBatchCode = useMemo(() => {
+        if (!editingBatch) return "";
+        if (editingBatch.batchNumber) return editingBatch.batchNumber;
+        if (editingBatch.batchNo) return editingBatch.batchNo;
+        if (editingBatch.batchCode) return editingBatch.batchCode;
+        const idx = sortedStockBatches.findIndex(b => b.id === editingBatch.id);
+        const seq = idx !== -1 ? idx + 1 : 1;
+        return `${medicineCode}-B${seq}`;
+    }, [editingBatch, sortedStockBatches, medicineCode]);
+
+    const batchesMissingExpiry = useMemo(() => {
+        return sortedStockBatches.filter(b => (b.quantity ?? 0) > 0 && (!b.expiryDate || b.expiryDate === "N/A" || b.expiryDate === ""));
+    }, [sortedStockBatches]);
 
     useEffect(() => {
         if (!editingBatch) {
@@ -245,12 +267,45 @@ export default function MedicineDetails() {
                     </Link>
                     <Link
                         to={`/medicines/${medicine.id}/add-stock`}
-                        className="flex items-center gap-2 bg-[#F27405] px-4 py-2 rounded-lg font-bold text-white text-xs shadow-md shadow-orange-500/10 hover:bg-[#d66604] transition-all"
+                        className={`flex items-center gap-2 px-4 py-2 rounded-lg font-bold text-xs shadow-md transition-all ${pendingRequest
+                            ? "bg-amber-600 hover:bg-amber-700 text-white shadow-amber-600/20"
+                            : "bg-[#F27405] hover:bg-[#d66604] text-white shadow-orange-500/10"
+                            }`}
                     >
-                        <ShoppingCart size={14} /> Order Supply
+                        <ShoppingCart size={14} /> {pendingRequest ? "Order Supply (Pending)" : "Order Supply"}
                     </Link>
                 </div>
             </div>
+
+            {/* PENDING STOCK REQUEST ALERT BANNER */}
+            {pendingRequest && (
+                <div className="mb-8 rounded-2xl border border-amber-200 bg-amber-50/90 p-5 shadow-sm animate-in fade-in flex items-start justify-between gap-4">
+                    <div className="flex items-start gap-3.5">
+                        <div className="p-2.5 bg-amber-100 text-amber-700 rounded-xl shrink-0 mt-0.5 shadow-sm">
+                            <Clock size={20} />
+                        </div>
+                        <div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <h3 className="text-sm font-extrabold text-amber-900">
+                                    Stock replenishment request is pending Admin approval
+                                </h3>
+                                <span className="bg-amber-200/80 text-amber-900 text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider">
+                                    {pendingRequest.id}
+                                </span>
+                            </div>
+                            <p className="text-xs font-medium text-amber-800 mt-1 leading-relaxed">
+                                A request for <span className="font-extrabold">{pendingRequest.requestedQty || (pendingRequest.items && pendingRequest.items[0]?.qty) || "stock"} units</span> was submitted on <span className="font-extrabold">{pendingRequest.requestedOn}</span>. Request status is currently pending in Hospital Administration.
+                            </p>
+                        </div>
+                    </div>
+                    <div className="shrink-0">
+                        <span className="inline-flex items-center gap-2 bg-amber-100/80 text-amber-800 text-xs font-bold px-3.5 py-1.5 rounded-xl border border-amber-200">
+                            <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
+                            Request Pending
+                        </span>
+                    </div>
+                </div>
+            )}
 
             {/* CLINICAL QUICK STATS SUMMARY PANEL BLOCKS */}
             <div className="grid grid-cols-4 gap-6 mb-8">
@@ -371,6 +426,29 @@ export default function MedicineDetails() {
                     </div>
 
                     {/* Stock Batches breakdown ledger data table sheet section */}
+                    {batchesMissingExpiry.length > 0 && (
+                        <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50/90 p-4 shadow-sm animate-in fade-in flex items-center justify-between gap-4">
+                            <div className="flex items-start gap-3">
+                                <div className="p-2 bg-amber-100 text-amber-700 rounded-xl shrink-0 mt-0.5">
+                                    <AlertCircle size={18} />
+                                </div>
+                                <div>
+                                    <h4 className="text-xs font-extrabold text-amber-900">Action Required: Missing Expiry Dates</h4>
+                                    <p className="text-[11px] font-medium text-amber-800 mt-0.5">
+                                        {batchesMissingExpiry.length} stock batch(es) for this medicine do not have an expiry date recorded. Please set an expiry date for inventory safety.
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setEditingBatch(batchesMissingExpiry[0])}
+                                className="shrink-0 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm transition-all"
+                            >
+                                Add Expiry Date
+                            </button>
+                        </div>
+                    )}
+
                     <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
                         <div className="px-8 py-5 border-b border-slate-50 flex justify-between items-center bg-slate-50/20">
                             <h3 className="font-black text-slate-400 text-[10px] uppercase tracking-wider">Inventory Log</h3>
@@ -382,7 +460,7 @@ export default function MedicineDetails() {
                         <table className="w-full text-[11px] text-left">
                             <thead className="bg-slate-50/50 text-slate-400 font-bold uppercase tracking-wider border-b border-slate-100 text-[10px]">
                                 <tr>
-                                    <th className="px-8 py-3.5">Stock No</th>
+                                    <th className="px-8 py-3.5">Batch No</th>
                                     <th className="px-4 py-3.5">Manufactured</th>
                                     <th className="px-4 py-3.5">Disposal Due Expiry</th>
                                     <th className="px-8 py-3.5 text-right">Batch Balance</th>
@@ -392,7 +470,7 @@ export default function MedicineDetails() {
                             <tbody className="divide-y divide-slate-50 font-bold text-slate-700">
                                 {sortedStockBatches.length > 0 ? (
                                     sortedStockBatches.map((batch, bi) => {
-                                        const batchCode = `${medicineCode}-B${bi + 1}`;
+                                        const batchCode = batch.batchNumber || batch.batchNo || batch.batchCode || `${medicineCode}-B${bi + 1}`;
                                         return (
                                             <BatchRow
                                                 key={batch.id || bi}
@@ -401,6 +479,7 @@ export default function MedicineDetails() {
                                                 quantity={batch.quantity ?? 0}
                                                 manufacturingDate={formatDate(batch.manufacturingDate)}
                                                 expiryDate={formatDate(batch.expiryDate)}
+                                                rawExpiryDate={batch.expiryDate}
                                                 expired={Boolean(batch.expired) || (batch.expiryDate && new Date(batch.expiryDate) < new Date())}
                                                 batch={batch}
                                                 onEdit={() => setEditingBatch(batch)}
@@ -508,10 +587,20 @@ export default function MedicineDetails() {
                             </div>
                         )}
 
+                        {!batchForm.expiryDate && (
+                            <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900 flex items-start gap-2.5 shadow-sm">
+                                <AlertCircle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+                                <div>
+                                    <span className="font-extrabold text-amber-950 block">Expiry Date Missing</span>
+                                    <span>Please set an expiry date for this batch to ensure safety monitoring and compliance.</span>
+                                </div>
+                            </div>
+                        )}
+
                         <form onSubmit={handleEditBatch} className="grid grid-cols-2 gap-4">
                             <div>
-                                <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Stock No</label>
-                                <input className="w-full rounded-lg border border-slate-200 bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-700" value={editingBatch.id} readOnly />
+                                <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Batch No</label>
+                                <input className="w-full rounded-lg border border-slate-200 bg-slate-100 px-4 py-2.5 text-sm font-bold text-[#061E8A] font-mono" value={editingBatchCode} readOnly />
                             </div>
 
                             <div>
@@ -535,10 +624,17 @@ export default function MedicineDetails() {
                                 />
                             </div>
                             <div>
-                                <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Expiry Date</label>
+                                <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block flex items-center justify-between">
+                                    <span>Expiry Date</span>
+                                    {!batchForm.expiryDate && <span className="text-amber-600 font-extrabold text-[10px] uppercase">Required</span>}
+                                </label>
                                 <input
                                     type="date"
-                                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all"
+                                    className={`w-full rounded-lg border px-4 py-2.5 text-sm outline-none transition-all ${
+                                        !batchForm.expiryDate
+                                            ? "border-amber-400 bg-amber-50/50 text-amber-950 font-semibold focus:border-amber-600 focus:bg-white"
+                                            : "border-slate-200 bg-slate-50 focus:border-[#061E8A] focus:bg-white"
+                                    }`}
                                     value={batchForm.expiryDate}
                                     onChange={(e) => setBatchForm((prev) => ({ ...prev, expiryDate: e.target.value }))}
                                 />
@@ -652,19 +748,34 @@ function StatCard({ label, value, unit, subtext, isAlert, variant, icon }) {
     );
 }
 
-function BatchRow({ stockNo, batchCode, quantity, manufacturingDate, expiryDate, expired, onEdit, onDelete }) {
+function BatchRow({ stockNo, batchCode, quantity, manufacturingDate, expiryDate, rawExpiryDate, expired, onEdit, onDelete }) {
     const textClass = expired ? "text-red-600 font-extrabold" : "text-slate-500 font-medium";
     const qtyClass = expired ? "text-red-600 font-black" : "text-slate-900 font-black";
+    const isMissingExpiry = !rawExpiryDate || expiryDate === "N/A" || expiryDate === "";
 
     return (
-        <tr className={`hover:bg-slate-50/50 transition-colors ${expired ? 'bg-red-50/30' : ''}`}>
+        <tr className={`hover:bg-slate-50/50 transition-colors ${expired ? 'bg-red-50/30' : isMissingExpiry ? 'bg-amber-50/20' : ''}`}>
             <td className="px-8 py-4">
-                <div className="text-slate-800 font-extrabold">{stockNo}</div>
-                <div className="text-[9px] text-[#061E8A] font-mono tracking-tight mt-0.5">{batchCode}</div>
+                <div className="text-[#061E8A] font-black font-mono text-xs">{batchCode}</div>
+                <div className="text-[10px] text-slate-400 font-bold mt-0.5">Stock #{stockNo}</div>
             </td>
             <td className="px-4 py-4 text-slate-500 font-medium">{manufacturingDate}</td>
             <td className={`px-4 py-4 ${textClass}`}>
-                {expiryDate} {expired && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[9px] font-black uppercase tracking-wider">Expired</span>}
+                {isMissingExpiry ? (
+                    <button
+                        type="button"
+                        onClick={onEdit}
+                        className="inline-flex items-center gap-1.5 bg-amber-100/80 text-amber-900 border border-amber-300 px-2.5 py-1 rounded-lg text-[10px] font-black hover:bg-amber-200 transition-all shadow-sm group cursor-pointer"
+                        title="Click to set expiry date for this batch"
+                    >
+                        <AlertCircle size={13} className="text-amber-600 group-hover:scale-110 transition-transform" />
+                        <span>Add Expiry Date</span>
+                    </button>
+                ) : (
+                    <>
+                        {expiryDate} {expired && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[9px] font-black uppercase tracking-wider">Expired</span>}
+                    </>
+                )}
             </td>
             <td className={`px-8 py-4 text-right ${qtyClass}`}>{Number(quantity ?? 0).toLocaleString()} Units</td>
             <td className="px-6 py-4 text-center">
@@ -672,8 +783,8 @@ function BatchRow({ stockNo, batchCode, quantity, manufacturingDate, expiryDate,
                     <button
                         type="button"
                         onClick={onEdit}
-                        className="p-1.5 text-slate-400 hover:text-orange-500 hover:bg-orange-50 rounded-lg transition-colors"
-                        title="Edit stock row"
+                        className={`p-1.5 rounded-lg transition-colors ${isMissingExpiry ? 'text-amber-600 bg-amber-100/60 hover:bg-amber-200' : 'text-slate-400 hover:text-orange-500 hover:bg-orange-50'}`}
+                        title={isMissingExpiry ? "Add Expiry Date to Batch" : "Edit batch row"}
                     >
                         <PencilLine size={15} />
                     </button>
@@ -681,7 +792,7 @@ function BatchRow({ stockNo, batchCode, quantity, manufacturingDate, expiryDate,
                         type="button"
                         onClick={onDelete}
                         className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                        title="Delete stock row"
+                        title="Delete batch row"
                     >
                         <Trash2 size={15} />
                     </button>

@@ -155,6 +155,21 @@ export function buildPharmacistNotifications(medicines = [], options = {}) {
       });
     }
 
+    // It checks if any active stock batches are missing an expiry date.
+    const stockBatches = Array.isArray(medicine?.stockBatches) ? medicine.stockBatches : [];
+    const missingExpiryBatches = stockBatches.filter(b => (b.quantity ?? 0) > 0 && (!b.expiryDate || b.expiryDate === "N/A" || b.expiryDate === ""));
+    if (prefs.notifStockAlerts && missingExpiryBatches.length > 0) {
+      entries.push({
+        id: `missing-expiry-${medicineId}-${missingExpiryBatches.length}`,
+        type: "missing-expiry",
+        severity: "warning",
+        title: "Missing Expiry Date Alert",
+        message: `${medicineName} has ${missingExpiryBatches.length} stock batch(es) missing an expiry date. Please update batch expiry.`,
+        medicineId,
+        route: medicineId ? `/medicines/${medicineId}` : "/inventory",
+      });
+    }
+
     return entries;
   });
 
@@ -169,6 +184,21 @@ export function buildPharmacistNotifications(medicines = [], options = {}) {
       message: `${pendingCount} prescription(s) are waiting in the queue.`,
       route: "/prescriptions",
     });
+  }
+
+  // Include approved stock notifications from local storage
+  if (typeof window !== "undefined") {
+    try {
+      const savedApproved = window.localStorage.getItem("hms_approved_notifications");
+      if (savedApproved) {
+        const parsedApproved = JSON.parse(savedApproved);
+        if (Array.isArray(parsedApproved)) {
+          notifications.push(...parsedApproved);
+        }
+      }
+    } catch (e) {
+      console.error("Error reading hms_approved_notifications:", e);
+    }
   }
 
   //Then enhances notifications with timestamps before returning.

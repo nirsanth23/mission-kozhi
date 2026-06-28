@@ -56,6 +56,7 @@ export default function PatientCheckIn() {
   const [searchVal, setSearchVal]       = useState("");
   const [verifying, setVerifying]       = useState(false);
   const [found, setFound]               = useState(null);   // verified appointment
+  const [multiMatch, setMultiMatch]     = useState(null);
   const [notFound, setNotFound]         = useState(false);
   const [todayRows, setTodayRows]       = useState([]);
   const [loadingToday, setLoadingToday] = useState(true);
@@ -154,82 +155,90 @@ export default function PatientCheckIn() {
   }, [found?.dbId]);
 
   // ── Verify Patient ──────────────────────────────────────────────────
+  const processMatch = async (match, idToNo) => {
+    let patientAge = match.patient?.age || "—";
+    let patientGender = match.patient?.gender || "—";
+    let patientMobile = match.patient?.mobileNumber || "—";
+    
+    const patId = match.patientId || match.patient?.patientId;
+    if (patId && patientAge === "—") {
+      try {
+        const pRes = await fetch(`/api/patients/${patId}`, { headers: getAuthHeaders() });
+        if (pRes.ok) {
+          const pData = await pRes.json();
+          patientAge = pData.age || "—";
+          patientGender = pData.gender || "—";
+          patientMobile = pData.mobileNumber || "—";
+        }
+      } catch(e) {}
+    }
+
+    setFound({
+      dbId:          match.appointmentId || match.id,
+      appointmentId: match.appointmentId || match.id,
+      patientName:   match.patientName || match.patient?.name || "Unknown",
+      patientId:     patId || "—",
+      age:           patientAge,
+      gender:        patientGender,
+      mobile:        patientMobile,
+      doctor:        match.doctorName || match.doctor?.name || "—",
+      department:    match.department || match.doctor?.specialization || "—",
+      date:          match.appointmentDate || "—",
+      time:          match.appointmentTime || "—",
+      purpose:       match.purpose || "Consultation",
+      status:        match.status || "Scheduled",
+      arrived:       match.arrived,
+      paymentStatus: "Pending",
+      appointmentNo: idToNo[match.appointmentId || match.id] || match.appointmentNo,
+    });
+
+    if (match.status === "Checked In") {
+      const numericPart = String(match.appointmentId || match.id).replace(/\D/g, "");
+      setTokenNo(numericPart.padStart(3, "0"));
+    } else {
+      setTokenNo(null);
+    }
+  };
+
   const handleVerify = async () => {
     if (!searchVal.trim()) return;
     setVerifying(true);
     setFound(null);
+    setMultiMatch(null);
     setNotFound(false);
     try {
       const res = await fetch("/api/appointments/all", { headers: getAuthHeaders() });
       if (!res.ok) throw new Error();
       const all = await res.json();
       const idToNo = calculateAppointmentNumbers(all);
-      let match = null;
+      let matches = [];
       const q = searchVal.trim().toLowerCase();
 
+      // Filter out Completed and Cancelled appointments from being searchable for check-in
+      const checkinable = all.filter(a => a.status !== "Completed" && a.status !== "Cancelled");
+
       if (activeTab === 0) {
-        // Search by Patient ID
-        match = all.find(a => (a.patientId || a.patient?.patientId)?.toLowerCase() === q);
+        matches = checkinable.filter(a => (a.patientId || a.patient?.patientId)?.toLowerCase() === q);
       } else if (activeTab === 1) {
-        // Search by Appointment ID
-        match = all.find(a => String(a.appointmentId || a.id).toLowerCase() === q);
+        matches = checkinable.filter(a => String(a.appointmentId || a.id).toLowerCase() === q);
       } else {
-        // Scan QR / Barcode — try both
-        match = all.find(a =>
+        matches = checkinable.filter(a =>
           (a.patientId || a.patient?.patientId)?.toLowerCase() === q ||
           String(a.appointmentId || a.id).toLowerCase() === q
         );
       }
 
-      if (match) {
-        let patientAge = match.patient?.age || "—";
-        let patientGender = match.patient?.gender || "—";
-        let patientMobile = match.patient?.mobileNumber || "—";
-        
-        const patId = match.patientId || match.patient?.patientId;
-        if (patId && patientAge === "—") {
-          try {
-            const pRes = await fetch(`/api/patients/${patId}`, { headers: getAuthHeaders() });
-            if (pRes.ok) {
-              const pData = await pRes.json();
-              patientAge = pData.age || "—";
-              patientGender = pData.gender || "—";
-              patientMobile = pData.mobileNumber || "—";
-            }
-          } catch(e) {}
-        }
-
-        setFound({
-          dbId:          match.appointmentId || match.id,
-          appointmentId: match.appointmentId || match.id,
-          patientName:   match.patientName || match.patient?.name || "Unknown",
-          patientId:     patId || "—",
-          age:           patientAge,
-          gender:        patientGender,
-          mobile:        patientMobile,
-          doctor:        match.doctorName || match.doctor?.name || "—",
-          department:    match.department || match.doctor?.specialization || "—",
-          date:          match.appointmentDate || "—",
-          time:          match.appointmentTime || "—",
-          purpose:       match.purpose || "Consultation",
-          status:        match.status || "Scheduled",
-          arrived:       match.arrived,
-          paymentStatus: "Pending",
-          appointmentNo: idToNo[match.appointmentId || match.id] || match.appointmentNo,
-        });
-
-        if (match.status === "Checked In") {
-          const numericPart = String(match.appointmentId || match.id).replace(/\D/g, '');
-          setTokenNo(numericPart.padStart(3, "0"));
-        } else {
-          setTokenNo(null);
-        }
+      if (matches.length > 1) {
+        setMultiMatch({ matches, idToNo });
+      } else if (matches.length === 1) {
+        await processMatch(matches[0], idToNo);
       } else {
         setNotFound(true);
       }
     } catch { setNotFound(true); }
     finally { setVerifying(false); }
   };
+
 
   // ── Mark Check-In ───────────────────────────────────────────────────
   const handleCheckIn = async () => {
@@ -360,7 +369,18 @@ export default function PatientCheckIn() {
         <div className="ci-header-left">
           {/* Breadcrumbs */}
           <div className="flex items-center gap-2 text-[12px] text-gray-500 mb-2 font-['Inter',sans-serif] font-medium">
-            <span className="cursor-pointer hover:text-[#061E8A]" onClick={() => navigate("/receptionist")}>Dashboard</span>
+            <span 
+              className="cursor-pointer hover:text-[#061E8A]" 
+              onClick={() => {
+                if (location.state?.source === 'Appointment Management') {
+                  navigate("/receptionist/appointments");
+                } else {
+                  navigate("/receptionist");
+                }
+              }}
+            >
+              {location.state?.source || 'Dashboard'}
+            </span>
             <span className="text-gray-300 mx-1">›</span>
             <span className="text-gray-400">Patient Check-In</span>
           </div>
@@ -391,7 +411,7 @@ export default function PatientCheckIn() {
                 <button
                   key={i}
                   className={`ci-tab ${activeTab === i ? "ci-tab-active" : ""}`}
-                  onClick={() => { setActiveTab(i); setFound(null); setNotFound(false); setSearchVal(""); }}
+                  onClick={() => { setActiveTab(i); setFound(null); setNotFound(false); setMultiMatch(null); setSearchVal(""); }}
                 >
                   {i === 0 && <User size={14} />}
                   {i === 1 && <Calendar size={14} />}
@@ -429,6 +449,41 @@ export default function PatientCheckIn() {
                 No appointment found for this search. Please check the ID and try again.
               </div>
             )}
+
+            {/* Multiple Matches */}
+            {multiMatch && multiMatch.matches && multiMatch.matches.length > 1 && (
+              <div className="mt-4 border border-[#E2E8F0] rounded-xl overflow-hidden bg-white shadow-sm">
+                <div className="bg-[#F8FAFC] px-4 py-3 border-b border-[#E2E8F0] font-semibold text-[#0F172A] flex items-center gap-2">
+                  <Users size={16} className="text-[#061E8A]" />
+                  Multiple Appointments Found ({multiMatch.matches.length})
+                </div>
+                <div className="divide-y divide-[#E2E8F0] max-h-[300px] overflow-y-auto">
+                  {multiMatch.matches.map((m, idx) => (
+                    <div key={idx} className="p-4 flex items-center justify-between hover:bg-[#F8FAFC] transition">
+                      <div>
+                        <div className="font-bold text-[#0F172A] text-[14px]">Dr. {m.doctorName || m.doctor?.name}</div>
+                        <div className="text-[12px] text-[#64748B] mt-0.5">
+                          {m.appointmentDate} at {m.appointmentTime} &bull; {m.department || m.doctor?.specialization}
+                        </div>
+                        <div className="text-[11px] font-semibold text-[#061E8A] mt-1 bg-[#F0F4FF] px-2 py-0.5 rounded-full inline-block border border-blue-100">
+                          {m.status || "Scheduled"}
+                        </div>
+                      </div>
+                      <button 
+                        onClick={() => {
+                          processMatch(m, multiMatch.idToNo);
+                          setMultiMatch(null);
+                        }}
+                        className="px-4 py-2 bg-[#061E8A] hover:bg-[#04155f] text-white text-[13px] font-semibold rounded-lg transition shadow-sm cursor-pointer"
+                      >
+                        Select
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
           </div>
 
           {/* Current Appointment Verification */}

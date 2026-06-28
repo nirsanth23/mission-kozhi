@@ -9,10 +9,11 @@ import { getAuthHeaders } from "../services/receptionistService";
 import Swal from "sweetalert2";
 
 const STATUS_STYLES = {
-  "Scheduled": { bg: "bg-[#FFF7ED]", text: "text-[#C2410C]", border: "border-[#FED7AA]", dot: "bg-[#FB923C]", label: "PENDING", pillBg: "bg-[#F97316]/10", pillText: "text-[#C2410C]" },
+  "Scheduled": { bg: "bg-[#FFF7ED]", text: "text-[#C2410C]", border: "border-[#FED7AA]", dot: "bg-[#FB923C]", label: "SCHEDULED", pillBg: "bg-[#F97316]/10", pillText: "text-[#C2410C]" },
   "Confirmed": { bg: "bg-[#ECFDF5]", text: "text-[#065F46]", border: "border-[#6EE7B7]", dot: "bg-[#10B981]", label: "CONFIRMED", pillBg: "bg-[#22C55E]/10", pillText: "text-[#166534]" },
   "Checked In": { bg: "bg-[#EFF6FF]", text: "text-[#1D4ED8]", border: "border-[#BFDBFE]", dot: "bg-[#3B82F6]", label: "CHECKED-IN", pillBg: "bg-[#3B82F6]/10", pillText: "text-[#1E40AF]" },
   "Cancelled": { bg: "bg-[#FEF2F2]", text: "text-[#B91C1C]", border: "border-[#FECACA]", dot: "bg-[#EF4444]", label: "CANCELLED", pillBg: "bg-[#EF4444]/10", pillText: "text-[#991B1B]" },
+  "Completed": { bg: "bg-[#F5F3FF]", text: "text-[#6D28D9]", border: "border-[#DDD6FE]", dot: "bg-[#8B5CF6]", label: "COMPLETED", pillBg: "bg-[#8B5CF6]/10", pillText: "text-[#5B21B6]" },
 };
 
 const DOCTOR_STATUS = {
@@ -42,6 +43,146 @@ function getTodayString() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+const WeeklyCalendarView = ({ weekDateStr, appointments, appointmentsWithNo, onDateSelect, calculateExactTime }) => {
+  const baseDate = new Date(weekDateStr.replace(/-/g, "/"));
+  const dayOfWeek = baseDate.getDay();
+  const diff = baseDate.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1); // Monday start
+  const monday = new Date(baseDate.setDate(diff));
+
+  const weekDays = Array.from({ length: 7 }).map((_, i) => {
+    const d = new Date(monday);
+    d.setDate(d.getDate() + i);
+    return d;
+  });
+
+  return (
+    <div className="bg-white border border-[#C5C5D4] rounded-[12px] shadow-sm overflow-hidden">
+      <div className="flex items-center justify-between px-6 py-4 border-b border-[#F1F5F9]">
+        <h2 className="text-[20px] font-semibold text-[#061E8A] leading-[28px] font-['Inter',sans-serif]">
+          Weekly View - {weekDays[0].toLocaleDateString("en-US", { month: "short", day: "numeric" })} to {weekDays[6].toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+        </h2>
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded bg-[#FFF7ED] border border-[#FED7AA]"></div><span className="text-[12px] font-semibold text-[#64748B]">Scheduled</span></div>
+          <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded bg-[#ECFDF5] border border-[#6EE7B7]"></div><span className="text-[12px] font-semibold text-[#64748B]">Confirmed</span></div>
+          <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded bg-[#EFF6FF] border border-[#BFDBFE]"></div><span className="text-[12px] font-semibold text-[#64748B]">Checked-In</span></div>
+          <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded bg-[#F5F3FF] border border-[#DDD6FE]"></div><span className="text-[12px] font-semibold text-[#64748B]">Completed</span></div>
+        </div>
+      </div>
+      <div className="grid grid-cols-7 divide-x divide-[#F1F5F9] min-h-[400px]">
+        {weekDays.map((date, idx) => {
+          const dateString = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+          const dayAppts = appointments.filter(a => a.appointmentDate === dateString).sort((a,b) => (a.appointmentTime || "").localeCompare(b.appointmentTime || ""));
+          const isToday = dateString === getTodayString();
+          
+          return (
+            <div key={idx} className="flex flex-col">
+              <div className={`p-3 text-center border-b border-[#F1F5F9] cursor-pointer transition ${isToday ? 'bg-[#061E8A]/5' : 'hover:bg-gray-50'}`} onClick={() => onDateSelect(dateString)}>
+                <p className="text-[11px] font-bold tracking-widest text-[#64748B] uppercase">{date.toLocaleDateString("en-US", { weekday: "short" })}</p>
+                <p className={`text-[22px] font-bold mt-1 ${isToday ? 'text-[#061E8A]' : 'text-gray-900'}`}>{date.getDate()}</p>
+                <p className="text-[10px] font-semibold text-gray-400 mt-0.5">{dayAppts.length} Appts</p>
+              </div>
+              <div className="p-2 flex-1 space-y-2 bg-[#FAFBFC] overflow-y-auto">
+                {dayAppts.map(appt => {
+                  const s = STATUS_STYLES[appt.status] || STATUS_STYLES["Scheduled"];
+                  const appNo = appointmentsWithNo ? (appointmentsWithNo[appt.appointmentId || appt.id] || "") : "";
+                  return (
+                    <div key={appt.id || appt.appointmentId} className={`p-2 rounded-lg border shadow-sm ${s.bg} ${s.border}`}>
+                      <div className="flex justify-between items-start mb-1">
+                        <span className={`text-[9px] font-bold uppercase ${s.text}`}>#{appNo} - {calculateExactTime(appt, appNo)}</span>
+                      </div>
+                      <p className="text-[11px] font-bold text-[#0F172A] leading-tight truncate">{appt.patientName || appt.patient?.name}</p>
+                      <p className="text-[9px] font-semibold text-[#64748B] truncate mt-0.5">{appt.doctorName ? (appt.doctorName.startsWith("Dr.") ? appt.doctorName : `Dr. ${appt.doctorName}`) : "—"}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+const MonthlyCalendarView = ({ monthDateStr, appointments, onDateSelect }) => {
+  const baseDate = new Date(monthDateStr.replace(/-/g, "/"));
+  const year = baseDate.getFullYear();
+  const month = baseDate.getMonth();
+  
+  const firstDay = new Date(year, month, 1);
+  const lastDay = new Date(year, month + 1, 0);
+  const startingDay = firstDay.getDay() || 7; // Monday = 1, Sunday = 7
+  
+  const daysInMonth = lastDay.getDate();
+  const calendarDays = [];
+  
+  // Previous month padding
+  for (let i = 1; i < startingDay; i++) {
+    calendarDays.push(null);
+  }
+  
+  // Current month days
+  for (let i = 1; i <= daysInMonth; i++) {
+    const dStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(i).padStart(2, "0")}`;
+    calendarDays.push(dStr);
+  }
+  
+  return (
+    <div className="bg-white border border-[#C5C5D4] rounded-[12px] shadow-sm overflow-hidden">
+      <div className="px-6 py-4 border-b border-[#F1F5F9]">
+        <h2 className="text-[20px] font-semibold text-[#061E8A] leading-[28px] font-['Inter',sans-serif]">
+          Monthly View - {firstDay.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+        </h2>
+      </div>
+      <div className="grid grid-cols-7 border-b border-[#F1F5F9]">
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(day => (
+          <div key={day} className="py-2 text-center text-[11px] font-bold tracking-widest text-[#64748B] uppercase">
+            {day}
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-7 divide-x divide-y divide-[#F1F5F9] border-t border-l border-[#F1F5F9]">
+        {calendarDays.map((dateStr, idx) => {
+          if (!dateStr) return <div key={`empty-${idx}`} className="h-24 bg-[#F8FAFC]" />;
+          
+          const dayAppts = appointments.filter(a => a.appointmentDate === dateStr);
+          const isToday = dateStr === getTodayString();
+          const dayNum = parseInt(dateStr.split("-")[2], 10);
+          
+          const checkedIn = dayAppts.filter(a => a.status === "Checked In" || a.status === "Completed").length;
+          
+          return (
+            <div 
+              key={dateStr} 
+              onClick={() => onDateSelect(dateStr)}
+              className={`h-24 p-2 cursor-pointer transition flex flex-col ${isToday ? 'bg-[#061E8A]/5' : 'hover:bg-gray-50'}`}
+            >
+              <div className="flex justify-between items-start mb-2">
+                <span className={`text-[14px] font-bold ${isToday ? 'text-[#061E8A]' : 'text-gray-900'}`}>{dayNum}</span>
+                {dayAppts.length > 0 && (
+                  <span className="text-[10px] font-bold bg-[#061E8A] text-white px-1.5 py-0.5 rounded-full">{dayAppts.length}</span>
+                )}
+              </div>
+              {dayAppts.length > 0 && (
+                <div className="mt-auto space-y-1">
+                  <div className="flex items-center gap-1">
+                    <div className="w-1.5 h-1.5 rounded-full bg-[#10B981]"></div>
+                    <span className="text-[10px] font-semibold text-[#64748B]">{checkedIn} Arrived</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <div className="w-1.5 h-1.5 rounded-full bg-[#FB923C]"></div>
+                    <span className="text-[10px] font-semibold text-[#64748B]">{dayAppts.length - checkedIn} Pending</span>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
 export default function AppointmentManagement() {
   const navigate = useNavigate();
 
@@ -51,12 +192,13 @@ export default function AppointmentManagement() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 8;
+  const itemsPerPage = 10;
 
   const [dashboard, setDashboard] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [departments, setDepartments] = useState(["All Departments"]);
   const [actionMenuOpen, setActionMenuOpen] = useState(null);
+  const [doctorSchedules, setDoctorSchedules] = useState([]);
 
   const fetchDashboard = async () => {
     setIsLoading(true);
@@ -89,6 +231,16 @@ export default function AppointmentManagement() {
     } catch { }
   };
 
+  const fetchDoctorSchedules = async () => {
+    try {
+      const res = await fetch(`/api/doctor-schedules?date=${selectedDate}`, { headers: getAuthHeaders() });
+      if (res.ok) {
+        const data = await res.json();
+        setDoctorSchedules(data.doctors || []);
+      }
+    } catch { }
+  };
+
   const handleStatusUpdate = async (id, status) => {
     try {
       const res = await fetch(`/api/appointments/${id}/status`, {
@@ -117,7 +269,10 @@ export default function AppointmentManagement() {
   };
 
   useEffect(() => { fetchDepts(); }, []);
-  useEffect(() => { fetchDashboard(); }, [selectedDate, selectedDept]);
+  useEffect(() => { 
+    fetchDashboard(); 
+    fetchDoctorSchedules();
+  }, [selectedDate, selectedDept]);
 
   // Close action menu on outside click
   useEffect(() => {
@@ -135,6 +290,13 @@ export default function AppointmentManagement() {
   const appointmentsWithNo = useMemo(() => {
     // Sort all appointments by id/createdAt to preserve booking order
     const sorted = [...allAppointments].sort((a, b) => {
+      const timeA = a.scheduledAt || a.createdAt;
+      const timeB = b.scheduledAt || b.createdAt;
+      
+      if (timeA && timeB) {
+        return new Date(timeA).getTime() - new Date(timeB).getTime();
+      }
+      
       const getNum = (appt) => {
         const idStr = appt?.appointmentId || appt?.id || "";
         if (typeof idStr === "number") return idStr;
@@ -147,27 +309,74 @@ export default function AppointmentManagement() {
     // Keep track of counts per doctorName + appointmentDate + appointmentTime
     const counts = {};
     
-    // Map each appointment to its sequence number
-    const idToNo = {};
+    // First pass: find max queueNumber for each slot
     sorted.forEach(appt => {
       const docName = appt.doctorName || appt.doctor?.name || "";
       const cleanDoc = docName.replace(/^Dr\.\s+/i, '').trim();
       const date = appt.appointmentDate || "";
       let time = appt.appointmentTime || "";
-      if (time.includes(".")) {
-        time = time.replace(".", ":");
-      }
-      
+      if (time.includes(".")) time = time.replace(".", ":");
       const key = `${cleanDoc}_${date}_${time}`;
-      if (!counts[key]) {
-        counts[key] = 0;
+      
+      if (!counts[key]) counts[key] = { max: 0 };
+      if (appt.queueNumber && appt.queueNumber > counts[key].max) {
+         counts[key].max = appt.queueNumber;
       }
-      counts[key] += 1;
-      idToNo[appt.appointmentId || appt.id] = counts[key];
+    });
+
+    const idToNo = {};
+    sorted.forEach(appt => {
+      if (appt.queueNumber) {
+        idToNo[appt.appointmentId || appt.id] = appt.queueNumber;
+      } else {
+        const docName = appt.doctorName || appt.doctor?.name || "";
+        const cleanDoc = docName.replace(/^Dr\.\s+/i, '').trim();
+        const date = appt.appointmentDate || "";
+        let time = appt.appointmentTime || "";
+        if (time.includes(".")) time = time.replace(".", ":");
+        const key = `${cleanDoc}_${date}_${time}`;
+        
+        counts[key].max += 1;
+        idToNo[appt.appointmentId || appt.id] = counts[key].max;
+      }
     });
     
     return idToNo;
   }, [allAppointments]);
+
+  // Helper to calculate exact time for an appointment based on its slot number
+  const calculateExactTime = (appt, appNo) => {
+    const defaultTime = appt.appointmentTime || "";
+    if (!doctorSchedules || doctorSchedules.length === 0) return defaultTime.replace(".", ":");
+    
+    const cleanDoc = (appt.doctorName || appt.doctor?.name || "").replace(/^Dr\.\s+/i, '').trim();
+    const docSchedule = doctorSchedules.find(d => (d.name || "").replace(/^Dr\.\s+/i, '').trim() === cleanDoc);
+    
+    if (docSchedule && docSchedule.dutySlots && docSchedule.dutySlots.length > 0) {
+       // Try to match the appointment time (start time) with a duty slot
+       const tStr = defaultTime.replace(".", ":");
+       const [hStr, mStr] = tStr.split(":");
+       if (!hStr || !mStr) return tStr;
+       let h = parseInt(hStr, 10);
+       const ampm = h >= 12 ? "PM" : "AM";
+       const dispH = h % 12 || 12;
+       const formattedDefault = `${String(dispH).padStart(2, '0')}:${mStr} ${ampm}`;
+       
+       const matchedSlot = docSchedule.dutySlots.find(s => s.timeRange.startsWith(formattedDefault));
+       if (matchedSlot && matchedSlot.maxSlots > 0) {
+          return formattedDefault;
+       }
+    }
+    
+    // Fallback format
+    const tStr = defaultTime.replace(".", ":");
+    const [hStr, mStr] = tStr.split(":");
+    if (!hStr || !mStr) return tStr;
+    let h = parseInt(hStr, 10);
+    const ampm = h >= 12 ? "PM" : "AM";
+    const dispH = h % 12 || 12;
+    return `${String(dispH).padStart(2, '0')}:${mStr} ${ampm}`;
+  };
 
   const filteredAppointments = useMemo(() => {
     return allAppointments.filter(a => {
@@ -181,8 +390,12 @@ export default function AppointmentManagement() {
         dName.toLowerCase().includes(searchQuery.toLowerCase());
       const matchStatus = statusFilter === "All" || a.status === statusFilter;
       return matchSearch && matchStatus;
+    }).sort((a, b) => {
+       const noA = appointmentsWithNo[a.appointmentId || a.id] || 999;
+       const noB = appointmentsWithNo[b.appointmentId || b.id] || 999;
+       return noA - noB;
     });
-  }, [allAppointments, searchQuery, statusFilter]);
+  }, [allAppointments, searchQuery, statusFilter, appointmentsWithNo]);
 
   const totalPages = Math.ceil(filteredAppointments.length / itemsPerPage);
   const pagedAppointments = filteredAppointments.slice(
@@ -193,19 +406,20 @@ export default function AppointmentManagement() {
   // Timeline: group today's appointments by doctor room
   const timelineRooms = useMemo(() => {
     const rooms = {};
-    todayAppointments.forEach(a => {
-      let room = a.doctor?.wardNumber;
-      if (!room && onDutyDoctors.length > 0) {
+    todayAppointments.filter(a => a.status !== "Cancelled").forEach(a => {
+      let room = null;
+      if (onDutyDoctors.length > 0) {
         const docName = a.doctorName || a.doctor?.name || "";
         const cleanA = docName.replace(/^Dr\.\s+/i, '').toLowerCase();
         const foundDoc = onDutyDoctors.find(d => {
           const cleanB = d.name.replace(/^Dr\.\s+/i, '').toLowerCase();
           return cleanA === cleanB;
         });
-        if (foundDoc) {
+        if (foundDoc && foundDoc.roomNumber && foundDoc.roomNumber !== "—") {
           room = foundDoc.roomNumber;
         }
       }
+      if (!room) room = a.doctor?.wardNumber;
       if (!room) room = "Other";
       
       if (!rooms[room]) rooms[room] = [];
@@ -214,7 +428,7 @@ export default function AppointmentManagement() {
     return rooms;
   }, [todayAppointments, onDutyDoctors]);
 
-  const timelineHours = ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00"];
+  const timelineHours = ["06:00", "07:00", "08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00"];
   const roomKeys = Object.keys(timelineRooms).slice(0, 6);
 
   const formatDisplayDate = (dateStr) => {
@@ -289,8 +503,17 @@ export default function AppointmentManagement() {
         </div>
         <div className="flex items-center gap-3">
           <button
+            onClick={() => navigate("/receptionist/patient-checkin", { state: { source: "Appointment Management" } })}
+            className="flex items-center justify-center gap-2 w-[140px] h-[42px] px-4 rounded-[8px] bg-[#061E8A] text-white hover:bg-[#04155f] transition shadow-[0_1px_2px_rgba(0,0,0,0.05)] font-['Inter',sans-serif]"
+          >
+            <CheckCircle size={16} className="text-white shrink-0" />
+            <span className="text-[14px] font-bold leading-none text-center shrink-0">
+              Check-In
+            </span>
+          </button>
+          <button
             onClick={() => navigate("/receptionist/appointments/new")}
-            className="flex items-center justify-center gap-2 w-[190px] h-[42px] px-4 rounded-[8px] bg-[#001261] text-white hover:opacity-90 transition shadow-[0_1px_2px_rgba(0,0,0,0.05)] font-['Inter',sans-serif]"
+            className="flex items-center justify-center gap-2 w-[190px] h-[42px] px-4 rounded-[8px] bg-[#061E8A] text-white hover:bg-[#04155f] transition shadow-[0_1px_2px_rgba(0,0,0,0.05)] font-['Inter',sans-serif]"
           >
             <Plus size={16} className="text-white shrink-0" />
             <span className="text-[14px] font-bold leading-none text-center shrink-0">
@@ -352,82 +575,115 @@ export default function AppointmentManagement() {
         {/* Main Content: Timeline + Table */}
         <div className="col-span-12 space-y-6">
 
-          {/* Daily Timeline */}
-          <div className="bg-white border border-[#C5C5D4] rounded-[12px] shadow-sm overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[#F1F5F9]">
-              <h2 className="text-[20px] font-semibold text-[#001261] leading-[28px] font-['Inter',sans-serif]">
-                Daily Timeline - {new Date(selectedDate.replace(/-/g, "/")).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-              </h2>
-              <div className="flex items-center gap-2">
-                <button onClick={() => {
-                  const d = new Date(selectedDate);
-                  d.setDate(d.getDate() - 1);
-                  setSelectedDate(d.toISOString().split("T")[0]);
-                }} className="p-1.5 hover:bg-gray-100 rounded-lg transition text-gray-400">
-                  <ChevronLeft size={16} />
-                </button>
-                <button onClick={() => {
-                  const d = new Date(selectedDate);
-                  d.setDate(d.getDate() + 1);
-                  setSelectedDate(d.toISOString().split("T")[0]);
-                }} className="p-1.5 hover:bg-gray-100 rounded-lg transition text-gray-400">
-                  <ChevronRight size={16} />
-                </button>
+          {/* Views switch */}
+          {viewMode === "Daily" && (
+            <div className="bg-white border border-[#C5C5D4] rounded-[12px] shadow-sm overflow-hidden">
+              <div className="flex items-center justify-between px-6 py-4 border-b border-[#F1F5F9]">
+                <h2 className="text-[20px] font-semibold text-[#061E8A] leading-[28px] font-['Inter',sans-serif]">
+                  Daily Timeline - {new Date(selectedDate.replace(/-/g, "/")).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                </h2>
+                <div className="flex items-center gap-2">
+                  <button onClick={() => {
+                    const d = new Date(selectedDate);
+                    d.setDate(d.getDate() - 1);
+                    setSelectedDate(d.toISOString().split("T")[0]);
+                  }} className="p-1.5 hover:bg-gray-100 rounded-lg transition text-gray-400">
+                    <ChevronLeft size={16} />
+                  </button>
+                  <button onClick={() => {
+                    const d = new Date(selectedDate);
+                    d.setDate(d.getDate() + 1);
+                    setSelectedDate(d.toISOString().split("T")[0]);
+                  }} className="p-1.5 hover:bg-gray-100 rounded-lg transition text-gray-400">
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
               </div>
-            </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[700px]">
-                <thead>
-                  <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
-                    <th className="w-20 px-4 py-3 text-[12px] font-semibold text-[#64748B]">Time</th>
-                    {(roomKeys.length > 0 ? roomKeys : ["Room 101", "Room 102", "Room 103"]).map(room => (
-                      <th key={room} className="px-4 py-3 text-[12px] font-semibold text-[#64748B]">{room}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {timelineHours.map(hour => (
-                    <tr key={hour} className="border-b border-[#F1F5F9] hover:bg-[#FAFBFC] transition">
-                      <td className="px-4 py-3 text-[12px] font-medium text-[#94A3B8]">{hour}</td>
-                      {(roomKeys.length > 0 ? roomKeys : ["Room 101", "Room 102", "Room 103"]).map(room => {
-                        const appt = timelineRooms[room]?.find(a => {
-                          const t = (a.appointmentTime || "").replace(".", ":");
-                          const [h] = t.split(":").map(Number);
-                          const [slotH] = hour.split(":").map(Number);
-                          return h === slotH;
-                        });
-                        if (!appt) return <td key={room} className="px-4 py-3" />;
-                        const s = STATUS_STYLES[appt.status] || STATUS_STYLES["Scheduled"];
-                        return (
-                          <td key={room} className="px-4 py-3">
-                            <div className={`rounded-lg px-2 py-1.5 border ${s.bg} ${s.border} cursor-pointer`}>
-                              <p className={`text-[10px] font-bold uppercase tracking-wide mb-0.5 ${s.text}`}>{s.label}</p>
-                              <p className="text-[11px] font-bold text-[#0F172A] leading-tight truncate max-w-[90px]">
-                                {appt.patientName || appt.patient?.name || "Patient"}
-                              </p>
-                            </div>
-                          </td>
-                        );
-                      })}
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse min-w-[700px]">
+                  <thead>
+                    <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
+                      <th className="w-20 px-4 py-3 text-[12px] font-semibold text-[#64748B]">Time</th>
+                      {(roomKeys.length > 0 ? roomKeys : ["Room 101", "Room 102", "Room 103"]).map(room => (
+                        <th key={room} className="px-4 py-3 text-[12px] font-semibold text-[#64748B]">{room}</th>
+                      ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {timelineHours.map(hour => (
+                      <tr key={hour} className="border-b border-[#F1F5F9] hover:bg-[#FAFBFC] transition">
+                        <td className="px-4 py-3 text-[12px] font-medium text-[#94A3B8]">{hour}</td>
+                        {(roomKeys.length > 0 ? roomKeys : ["Room 101", "Room 102", "Room 103"]).map(room => {
+                          const hourAppts = timelineRooms[room]?.filter(a => {
+                            const appNo = appointmentsWithNo[a.appointmentId || a.id] || 1;
+                            const exactTime = calculateExactTime(a, appNo);
+                            const [h] = exactTime.split(":").map(Number);
+                            const [slotH] = hour.split(":").map(Number);
+                            return h === slotH;
+                          }) || [];
+                          const sortedHourAppts = [...hourAppts].sort((a, b) => {
+                            const noA = appointmentsWithNo[a.appointmentId || a.id] || 999;
+                            const noB = appointmentsWithNo[b.appointmentId || b.id] || 999;
+                            return noA - noB;
+                          });
 
-            {isLoading && (
-              <div className="px-6 py-4 text-center text-sm text-gray-400">Loading timeline...</div>
-            )}
-            {!isLoading && todayAppointments.length === 0 && (
-              <div className="px-6 py-6 text-center text-sm text-gray-400 italic">No appointments scheduled for this date.</div>
-            )}
-          </div>
+                          return (
+                            <td key={room} className="px-4 py-3 align-top">
+                              <div className="flex flex-col gap-2">
+                                {sortedHourAppts.map(appt => {
+                                  const s = STATUS_STYLES[appt.status] || STATUS_STYLES["Scheduled"];
+                                  const appNo = appointmentsWithNo[appt.appointmentId || appt.id] || "—";
+                                  return (
+                                    <div key={appt.appointmentId || appt.id} className={`rounded-lg px-2 py-1.5 border ${s.bg} ${s.border} cursor-pointer`}>
+                                      <p className={`text-[10px] font-bold uppercase tracking-wide mb-0.5 ${s.text}`}>#{appNo} - {calculateExactTime(appt, appNo)} - {s.label}</p>
+                                      <p className="text-[11px] font-bold text-[#0F172A] leading-tight truncate max-w-[90px]">
+                                        {appt.patientName || appt.patient?.name || "Patient"}
+                                      </p>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {isLoading && (
+                <div className="px-6 py-4 text-center text-sm text-gray-400">Loading timeline...</div>
+              )}
+              {!isLoading && todayAppointments.length === 0 && (
+                <div className="px-6 py-6 text-center text-sm text-gray-400 italic">No appointments scheduled for this date.</div>
+              )}
+            </div>
+          )}
+
+          {viewMode === "Weekly" && (
+            <WeeklyCalendarView 
+              weekDateStr={selectedDate} 
+              appointments={allAppointments.filter(a => a.status !== "Cancelled")} 
+              appointmentsWithNo={appointmentsWithNo} 
+              onDateSelect={(date) => { setSelectedDate(date); setViewMode("Daily"); }} 
+              calculateExactTime={calculateExactTime}
+            />
+          )}
+
+          {viewMode === "Monthly" && (
+            <MonthlyCalendarView 
+              monthDateStr={selectedDate} 
+              appointments={allAppointments.filter(a => a.status !== "Cancelled")} 
+              onDateSelect={(date) => { setSelectedDate(date); setViewMode("Daily"); }} 
+            />
+          )}
 
           {/* All Appointments Table */}
           <div className="bg-white border border-[#C5C5D4] rounded-[12px] shadow-sm overflow-hidden">
             <div className="px-6 pt-6 pb-4 border-b border-[#F1F5F9]">
-              <h2 className="text-[20px] font-semibold text-[#001261] leading-[28px] font-['Inter',sans-serif]">All Appointments</h2>
+              <h2 className="text-[20px] font-semibold text-[#061E8A] leading-[28px] font-['Inter',sans-serif]">All Appointments</h2>
             </div>
 
              <table className="w-full text-left border-collapse">
@@ -491,19 +747,20 @@ export default function AppointmentManagement() {
                           {appt.status === "Checked In" ? "Checked In" : (appt.status || "Unknown")}
                         </span>
                       </td>
-                      {/* Actions */}
                       <td className="px-6 py-4 text-right relative">
-                        <button
-                          onClick={e => { e.stopPropagation(); setActionMenuOpen(actionMenuOpen === index ? null : index); }}
-                          className="p-1.5 hover:bg-gray-100 rounded-lg transition text-gray-400"
-                        >
-                          <MoreVertical size={16} />
-                        </button>
-                        {actionMenuOpen === index && (
+                        {appt.status !== "Completed" && appt.status !== "Cancelled" && (
+                          <button
+                            onClick={e => { e.stopPropagation(); setActionMenuOpen(actionMenuOpen === index ? null : index); }}
+                            className="p-1.5 hover:bg-gray-100 rounded-lg transition text-gray-400"
+                          >
+                            <MoreVertical size={16} />
+                          </button>
+                        )}
+                        {actionMenuOpen === index && appt.status !== "Completed" && appt.status !== "Cancelled" && (
                           <div className="absolute right-6 top-10 z-50 bg-white border border-gray-100 rounded-xl shadow-xl p-1 min-w-[160px]" onClick={e => e.stopPropagation()}>
                             {appt.status !== "Checked In" && (
                               <button
-                                onClick={() => navigate("/receptionist/patient-checkin", { state: { autoPatientId: appt.patientId || appt.patient?.patientId } })}
+                                onClick={() => navigate("/receptionist/patient-checkin", { state: { autoPatientId: appt.patientId || appt.patient?.patientId, source: "Appointment Management" } })}
                                 className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition"
                               >
                                 Check-In
@@ -513,7 +770,7 @@ export default function AppointmentManagement() {
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  handleStatusUpdate(appt.appointmentId || appt.id, 'Confirmed');
+                                  handleStatusUpdate(appt.appointmentId || appt.id, "Confirmed");
                                   setActionMenuOpen(null);
                                 }}
                                 className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition"
@@ -525,7 +782,7 @@ export default function AppointmentManagement() {
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  handleStatusUpdate(appt.appointmentId || appt.id, 'Scheduled');
+                                  handleStatusUpdate(appt.appointmentId || appt.id, "Scheduled");
                                   setActionMenuOpen(null);
                                 }}
                                 className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition"
@@ -533,12 +790,26 @@ export default function AppointmentManagement() {
                                 Mark as Scheduled
                               </button>
                             )}
-                            <button
-                              onClick={() => navigate(`/receptionist/appointments/reschedule-cancel/${appt.appointmentId || appt.id}`)}
-                              className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition"
-                            >
-                              Reschedule / Cancel
-                            </button>
+                            {appt.status === "Checked In" && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleStatusUpdate(appt.appointmentId || appt.id, "Completed");
+                                  setActionMenuOpen(null);
+                                }}
+                                className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition"
+                              >
+                                Mark as Completed
+                              </button>
+                            )}
+                            {appt.status !== "Checked In" && (
+                              <button
+                                onClick={() => navigate(`/receptionist/appointments/reschedule-cancel/${appt.appointmentId || appt.id}`)}
+                                className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition"
+                              >
+                                Reschedule / Cancel
+                              </button>
+                            )}
                           </div>
                         )}
                       </td>

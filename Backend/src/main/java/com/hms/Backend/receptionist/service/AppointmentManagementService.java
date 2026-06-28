@@ -1,6 +1,8 @@
 package com.hms.Backend.receptionist.service;
 
+import com.hms.Backend.admin.model.AdminDoctorFeeConfig;
 import com.hms.Backend.admin.model.Doctor;
+import com.hms.Backend.admin.repository.AdminDoctorFeeConfigRepository;
 import com.hms.Backend.admin.repository.DoctorRepository;
 import com.hms.Backend.receptionist.dto.AppointmentManagementDashboardDto;
 import com.hms.Backend.receptionist.model.PatientAppointment;
@@ -20,6 +22,9 @@ public class AppointmentManagementService {
 
     @Autowired
     private DoctorRepository doctorRepository;
+
+    @Autowired
+    private AdminDoctorFeeConfigRepository adminDoctorFeeConfigRepository;
 
     public AppointmentManagementDashboardDto getDashboard(String date, String dept) {
         String targetDate = (date != null && !date.isEmpty()) ? date : LocalDate.now().toString();
@@ -49,7 +54,19 @@ public class AppointmentManagementService {
                     dto.setId(doc.getId());
                     dto.setName(doc.getName());
                     dto.setSpecialization(doc.getSpecialization());
-                    dto.setRoomNumber(doc.getWardNumber() != null ? doc.getWardNumber() : "—");
+                    
+                    String roomNumber = "—";
+                    String cleanName = cleanDoctorName(doc.getName());
+                    Optional<AdminDoctorFeeConfig> configOpt = adminDoctorFeeConfigRepository.findFirstByDoctorNameIgnoreCase(cleanName);
+                    if (configOpt.isEmpty()) {
+                        configOpt = adminDoctorFeeConfigRepository.findFirstByDoctorNameIgnoreCase(doc.getName());
+                    }
+                    if (configOpt.isPresent() && configOpt.get().getRoomNumber() != null && !configOpt.get().getRoomNumber().isEmpty()) {
+                        roomNumber = configOpt.get().getRoomNumber();
+                    } else if (doc.getWardNumber() != null) {
+                        roomNumber = doc.getWardNumber();
+                    }
+                    dto.setRoomNumber(roomNumber);
                     dto.setProfilePic(doc.getProfilePic());
 
                     long todaysAppts = dayAppointments.stream()
@@ -143,6 +160,15 @@ public class AppointmentManagementService {
         dashboard.setSchedulingAlerts(alerts);
 
         return dashboard;
+    }
+
+    private String cleanDoctorName(String doctorName) {
+        if (doctorName == null) return "";
+        String clean = doctorName.trim();
+        if (clean.toLowerCase().startsWith("dr.")) {
+            clean = clean.substring(3).trim();
+        }
+        return clean;
     }
 
     public List<PatientAppointment> getFilteredAppointments(String date, String status) {

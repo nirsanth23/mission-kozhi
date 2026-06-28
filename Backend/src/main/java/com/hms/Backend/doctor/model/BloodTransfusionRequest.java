@@ -14,7 +14,7 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "blood_transfusion_requests")
+@Table(name = "admin_blood_requests")
 @Getter
 @Setter
 public class BloodTransfusionRequest {
@@ -22,6 +22,9 @@ public class BloodTransfusionRequest {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(name = "request_id", nullable = false, unique = true, length = 50)
+    private String requestId;
 
     @Column(name = "patient_id", nullable = true, length = 50)
     private String patientId;
@@ -32,7 +35,7 @@ public class BloodTransfusionRequest {
     @Column(name = "blood_group", nullable = false, length = 10)
     private String bloodGroup;
 
-    @Column(name = "units", nullable = false)
+    @Column(name = "quantity", nullable = false)
     private Integer units;
 
     @Column(name = "urgency", nullable = false, length = 50)
@@ -48,6 +51,9 @@ public class BloodTransfusionRequest {
     public void onCreate() {
         if (createdAt == null) {
             createdAt = LocalDateTime.now();
+        }
+        if (requestId == null) {
+            requestId = "BR-DOC-" + System.currentTimeMillis();
         }
         if (status == null) {
             status = "Pending";

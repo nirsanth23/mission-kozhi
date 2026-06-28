@@ -46,10 +46,17 @@ public class PatientAppointment {
     @Column(name = "patient_name")
     private String patientName;
 
+    @Column(name = "scheduled_at")
+    private LocalDateTime scheduledAt;
+
+    @Column(name = "queue_number")
+    private Integer queueNumber;
+
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
         updatedAt = LocalDateTime.now();
+        scheduledAt = LocalDateTime.now();
     }
 
     @PreUpdate
