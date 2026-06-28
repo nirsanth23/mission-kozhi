@@ -66,6 +66,24 @@ public class AmbulanceBookingController {
         return ResponseEntity.status(HttpStatus.CREATED).body(bookingRepository.save(booking));
     }
 
+    @PutMapping("/{id}")
+    public ResponseEntity<AmbulanceBooking> updateBooking(@PathVariable Long id, @RequestBody AmbulanceBooking bookingDetails) {
+        return bookingRepository.findById(id)
+                .map(existingBooking -> {
+                    if (bookingDetails.getPatientName() != null) existingBooking.setPatientName(bookingDetails.getPatientName());
+                    if (bookingDetails.getPatientId() != null) existingBooking.setPatientId(bookingDetails.getPatientId());
+                    if (bookingDetails.getContactNumber() != null) existingBooking.setContactNumber(bookingDetails.getContactNumber());
+                    if (bookingDetails.getPickupLocation() != null) existingBooking.setPickupLocation(bookingDetails.getPickupLocation());
+                    if (bookingDetails.getDestination() != null) existingBooking.setDestination(bookingDetails.getDestination());
+                    if (bookingDetails.getEmergencyLevel() != null) existingBooking.setEmergencyLevel(bookingDetails.getEmergencyLevel());
+                    if (bookingDetails.getVehicleId() != null) existingBooking.setVehicleId(bookingDetails.getVehicleId());
+                    if (bookingDetails.getDriverId() != null) existingBooking.setDriverId(bookingDetails.getDriverId());
+                    
+                    return ResponseEntity.ok(bookingRepository.save(existingBooking));
+                })
+                .orElse(ResponseEntity.notFound().build());
+    }
+
     @PutMapping("/{id}/assign")
     public ResponseEntity<?> assignBooking(@PathVariable Long id, @RequestBody Map<String, Long> payload) {
         Long vehicleId = payload.get("vehicleId");
@@ -155,9 +173,9 @@ public class AmbulanceBookingController {
         return bookingRepository.findById(id)
                 .map(booking -> {
                     String current = booking.getStatus();
-                    if (!"Requested".equalsIgnoreCase(current) && !"Cancelled".equalsIgnoreCase(current)) {
+                    if (!"Requested".equalsIgnoreCase(current) && !"Cancelled".equalsIgnoreCase(current) && !"Assigned".equalsIgnoreCase(current)) {
                         Map<String, String> error = new HashMap<>();
-                        error.put("error", "Only bookings that are Requested or Cancelled can be deleted");
+                        error.put("error", "Only bookings that are Requested, Assigned, or Cancelled can be deleted");
                         return ResponseEntity.badRequest().body(error);
                     }
                     bookingRepository.delete(booking);
