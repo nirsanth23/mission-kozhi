@@ -50,8 +50,6 @@ public class AssetController {
 
     @DeleteMapping("/{id}")
     @Auditable(action = "DELETE", module = "Assets")
-    public void deleteAsset(@PathVariable Long id) {
-        assetService.deleteAsset(id);
     public void deleteAsset(@PathVariable Long id, @RequestParam(value = "reason", required = false) String reason) {
         assetService.deleteAsset(id, reason);
     }
