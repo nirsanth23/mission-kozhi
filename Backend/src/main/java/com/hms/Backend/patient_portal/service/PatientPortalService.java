@@ -40,6 +40,7 @@ public class PatientPortalService {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final JavaMailSender mailSender;
+    private final com.hms.Backend.admin.service.AuditLogService auditLogService;
 
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
@@ -255,13 +256,44 @@ public class PatientPortalService {
     // SHARED LOGIN: All 3 methods converge here
     // ─────────────────────────────────────────────────────────────────────────
 
+    private String getIpAddress() {
+        try {
+            org.springframework.web.context.request.RequestAttributes attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+            if (attrs instanceof org.springframework.web.context.request.ServletRequestAttributes servletRequestAttributes) {
+                jakarta.servlet.http.HttpServletRequest httpServletRequest = servletRequestAttributes.getRequest();
+                String ip = httpServletRequest.getHeader("X-Forwarded-For");
+                if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+                    ip = httpServletRequest.getRemoteAddr();
+                }
+                return ip;
+            }
+        } catch (Exception e) {
+            log.warn("Failed to get HttpServletRequest for login audit log IP: {}", e.getMessage());
+        }
+        return "UNKNOWN";
+    }
+
     @Transactional(noRollbackFor = ResponseStatusException.class)
     public PatientPortalLoginResponseDto login(PatientPortalLoginRequestDto dto) {
         PatientPortalAccount account = portalAccountRepository.findByEmail(dto.getEmail())
-            .orElseThrow(() -> new ResponseStatusException(UNAUTHORIZED, "Invalid email or password"));
+            .orElse(null);
+
+        if (account == null) {
+            try {
+                auditLogService.logAction(dto.getEmail(), "PATIENT", "LOGIN", "Patient Portal", "Failed patient login attempt: Invalid email or password", getIpAddress(), "FAILURE");
+            } catch (Exception e) {
+                log.error("Failed to log audit", e);
+            }
+            throw new ResponseStatusException(UNAUTHORIZED, "Invalid email or password");
+        }
 
         // Check if locked
         if (account.getAccountLockedUntil() != null && LocalDateTime.now().isBefore(account.getAccountLockedUntil())) {
+            try {
+                auditLogService.logAction(dto.getEmail(), "PATIENT", "LOGIN", "Patient Portal", "Failed patient login attempt: Account locked", getIpAddress(), "FAILURE");
+            } catch (Exception e) {
+                log.error("Failed to log audit", e);
+            }
             throw new ResponseStatusException(UNAUTHORIZED, "Account is temporarily locked. Please try again later or reset your password.");
         }
 
@@ -279,12 +311,27 @@ public class PatientPortalService {
             if (account.getFailedLoginAttempts() >= 3) {
                 account.setAccountLockedUntil(LocalDateTime.now().plusMinutes(10));
                 portalAccountRepository.save(account);
+                try {
+                    auditLogService.logAction(dto.getEmail(), "PATIENT", "LOGIN", "Patient Portal", "Failed patient login attempt: Account locked due to failed attempts", getIpAddress(), "FAILURE");
+                } catch (Exception e) {
+                    log.error("Failed to log audit", e);
+                }
                 throw new ResponseStatusException(UNAUTHORIZED, "Account locked for 10 minutes due to too many failed attempts.");
             } else if (account.getFailedLoginAttempts() == 2) {
                 portalAccountRepository.save(account);
+                try {
+                    auditLogService.logAction(dto.getEmail(), "PATIENT", "LOGIN", "Patient Portal", "Failed patient login attempt: Invalid password", getIpAddress(), "FAILURE");
+                } catch (Exception e) {
+                    log.error("Failed to log audit", e);
+                }
                 throw new ResponseStatusException(UNAUTHORIZED, "Invalid email or password. Warning: 1 attempt left before account lock.");
             }
             portalAccountRepository.save(account);
+            try {
+                auditLogService.logAction(dto.getEmail(), "PATIENT", "LOGIN", "Patient Portal", "Failed patient login attempt: Invalid password", getIpAddress(), "FAILURE");
+            } catch (Exception e) {
+                log.error("Failed to log audit", e);
+            }
             throw new ResponseStatusException(UNAUTHORIZED, "Invalid email or password");
         }
 
@@ -304,6 +351,13 @@ public class PatientPortalService {
         // Save active token
         account.setActiveJwtToken(token);
         portalAccountRepository.save(account);
+
+        // Audit Log Success
+        try {
+            auditLogService.logAction(dto.getEmail(), "PATIENT", "LOGIN", "Patient Portal", "Patient logged in successfully", getIpAddress(), "SUCCESS");
+        } catch (Exception e) {
+            log.error("Failed to log audit success", e);
+        }
 
         return new PatientPortalLoginResponseDto(token, "PATIENT", fullName, account.getEmail(), account.getPatientId(), profilePic);
     }

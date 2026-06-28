@@ -75,7 +75,7 @@ public class BloodTransfusionRequestSeeder implements CommandLineRunner {
             pr.setNic(nic);
             pr.setAge(35);
             pr.setGender("Male");
-            pr.setEmail(name.toLowerCase().replace(" ", "") + "@example.com");
+            pr.setEmail(patientId.toLowerCase() + "@example.com");
             pr.setMobileNumber("0771234567");
             patientRegistrationRepository.save(pr);
             log.info("Seeded registration for patient: {} ({})", name, patientId);

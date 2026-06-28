@@ -15,9 +15,9 @@ import java.util.List;
 public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
 
     @Query("SELECT a FROM AuditLog a WHERE " +
-           "(:username IS NULL OR :username = '' OR LOWER(a.username) LIKE LOWER(CONCAT('%', :username, '%'))) AND " +
-           "(:action IS NULL OR :action = '' OR a.action = :action) AND " +
-           "(:module IS NULL OR :module = '' OR a.module = :module) AND " +
+           "(cast(:username as text) IS NULL OR cast(:username as text) = '' OR LOWER(a.username) LIKE LOWER(CONCAT('%', LOWER(cast(:username as text)), '%'))) AND " +
+           "(cast(:action as text) IS NULL OR cast(:action as text) = '' OR a.action = cast(:action as text)) AND " +
+           "(cast(:module as text) IS NULL OR cast(:module as text) = '' OR a.module = cast(:module as text)) AND " +
            "(cast(:fromDate as timestamp) IS NULL OR a.timestamp >= :fromDate) AND " +
            "(cast(:toDate as timestamp) IS NULL OR a.timestamp <= :toDate)")
     Page<AuditLog> findFilteredLogs(
@@ -30,9 +30,9 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
     );
 
     @Query("SELECT a FROM AuditLog a WHERE " +
-           "(:username IS NULL OR :username = '' OR LOWER(a.username) LIKE LOWER(CONCAT('%', :username, '%'))) AND " +
-           "(:action IS NULL OR :action = '' OR a.action = :action) AND " +
-           "(:module IS NULL OR :module = '' OR a.module = :module) AND " +
+           "(cast(:username as text) IS NULL OR cast(:username as text) = '' OR LOWER(a.username) LIKE LOWER(CONCAT('%', LOWER(cast(:username as text)), '%'))) AND " +
+           "(cast(:action as text) IS NULL OR cast(:action as text) = '' OR a.action = cast(:action as text)) AND " +
+           "(cast(:module as text) IS NULL OR cast(:module as text) = '' OR a.module = cast(:module as text)) AND " +
            "(cast(:fromDate as timestamp) IS NULL OR a.timestamp >= :fromDate) AND " +
            "(cast(:toDate as timestamp) IS NULL OR a.timestamp <= :toDate) " +
            "ORDER BY a.timestamp DESC")
