@@ -41,6 +41,13 @@ const Patients = () => {
     });
   }, [patients, searchTerm]);
 
+  const getInitials = (name) => {
+    if (!name) return '??';
+    const parts = name.trim().split(/\s+/);
+    if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  };
+
   return (
     <div className="flex flex-col gap-6 h-full">
       
@@ -62,74 +69,72 @@ const Patients = () => {
         </div>
       </div>
 
-      {/* PATIENT TABLE - MATCHING SCREENSHOT EXACTLY */}
-      <div className="bg-white rounded-[2rem] p-4 shadow-[4px_0_20px_rgba(0,0,0,0.05)] flex flex-col flex-1 min-h-0">
-        <div className="overflow-y-auto flex-1 pr-2">
-          <table className="w-full text-left border-collapse">
-            
-            <thead className="sticky top-0 bg-white z-10">
-              <tr className="bg-[#F4F5F7] text-gray-800 text-[13px] font-bold tracking-wide">
-                <th className="py-4 px-6 rounded-l-xl">Patient ID</th>
-                <th className="py-4 px-6">Patient Name</th>
-                <th className="py-4 px-6">Registered Date</th>
-                <th className="py-4 px-6">Mobile Number</th>
-                <th className="py-4 px-6">Age</th>
-                <th className="py-4 px-6">Admitted on</th>
-                <th className="py-4 px-6 text-center rounded-r-xl">Activity</th>
-              </tr>
-            </thead>
-            
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan="7" className="text-center py-20 text-gray-400 italic">Loading patients...</td>
-                </tr>
-              ) : error ? (
-                <tr>
-                  <td colSpan="7" className="text-center py-20 text-[#D84B4B] italic">{error}</td>
-                </tr>
-              ) : filteredPatients.length > 0 ? (
-                filteredPatients.map((patient) => (
-                  <tr 
-                    key={patient.id} 
-                    className="text-[13px] text-gray-600 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors"
-                  >
-                    <td className="py-4 px-6 font-medium text-gray-800">{patient.patientCode}</td>
-                    <td className="py-4 px-6">{patient.name}</td>
-                    <td className="py-4 px-6">{patient.registeredDate}</td>
-                    <td className="py-4 px-6">{patient.mobileNumber}</td>
-                    <td className="py-4 px-6">{patient.age}</td>
-                    <td className="py-4 px-6">{patient.admittedOnLabel}</td>
-                    <td className="py-4 px-6 flex justify-center items-center">
-                      <button 
-                        onClick={() => navigate(`/doctor/patients/${patient.id}`, {
-                          state: {
-                            fromLabel: 'Patients',
-                            fromPath: '/doctor/patients'
-                          }
-                        })}
-                        className="text-[#53B4E4] hover:text-[#53B4E4] transition-colors p-1"
-                      >
-                        <Eye size={20} strokeWidth={2.5} />
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="7" className="text-center py-20 text-gray-400 italic">
-                    {searchTerm.trim()
-                      ? `No patients found matching "${searchTerm}"`
-                      : 'No patients yet.'}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-            
-          </table>
+      {/* PATIENT LIST - NEW SRS DESIGN */}
+      <div className="bg-white rounded-[2rem] p-6 shadow-[4px_0_20px_rgba(0,0,0,0.05)] flex flex-col flex-1 min-h-0 border border-gray-100">
+        <div className="overflow-y-auto flex-1 pr-2 flex flex-col gap-3">
+          
+          {loading ? (
+            <div className="text-center py-20 text-gray-400 italic">Loading patients...</div>
+          ) : error ? (
+            <div className="text-center py-20 text-[#D84B4B] italic">{error}</div>
+          ) : filteredPatients.length > 0 ? (
+            filteredPatients.map((patient) => (
+              <div 
+                key={patient.id} 
+                className="flex items-center justify-between py-4 px-6 border rounded-2xl bg-white border-gray-100 hover:shadow-sm hover:border-gray-200 transition-all"
+              >
+                <div className="flex items-center gap-6 flex-1 min-w-0">
+                  {/* Avatar */}
+                  <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-100 flex items-center justify-center border border-gray-200 shrink-0">
+                    <div className="w-full h-full bg-[#EAF6FF] text-[#4DA3D4] font-bold flex items-center justify-center text-[15px]">
+                      {getInitials(patient.name)}
+                    </div>
+                  </div>
+
+                  {/* Patient Info */}
+                  <div className="flex-1 min-w-0">
+                    <h4 className="font-bold text-gray-900 text-[15px] truncate">{patient.name}</h4>
+                    <p className="text-[11px] text-gray-400 font-bold uppercase tracking-wider mt-1 truncate">
+                      ID: <span className="text-gray-600">{patient.patientCode}</span> &nbsp;•&nbsp; Age: <span className="text-gray-600">{patient.age}</span>
+                    </p>
+                  </div>
+                  
+                  {/* Stats (Hidden on small) */}
+                  <div className="hidden md:flex flex-col items-end mr-6">
+                    <span className="text-[13px] font-extrabold text-gray-700">{patient.mobileNumber || 'N/A'}</span>
+                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mt-0.5">Mobile</span>
+                  </div>
+                  
+                  <div className="hidden lg:flex flex-col items-end mr-6">
+                    <span className="text-[13px] font-extrabold text-gray-700">{patient.registeredDate}</span>
+                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mt-0.5">Registered</span>
+                  </div>
+                </div>
+
+                <button 
+                  onClick={() => navigate(`/doctor/patients/${patient.id}`, {
+                    state: {
+                      fromLabel: 'Patients',
+                      fromPath: '/doctor/patients'
+                    }
+                  })}
+                  className="bg-[#061E8A] hover:bg-[#0A2BA8] text-white px-5 py-2.5 rounded-xl font-bold text-[12px] transition-all shadow-sm outline-none flex items-center gap-2 shrink-0 cursor-pointer"
+                >
+                  <Eye size={16} strokeWidth={2.5} />
+                  View Files
+                </button>
+              </div>
+            ))
+          ) : (
+            <div className="text-center py-20 text-gray-400 italic">
+              {searchTerm.trim()
+                ? `No patients found matching "${searchTerm}"`
+                : 'No patients yet.'}
+            </div>
+          )}
+
         </div>
       </div>
-
     </div>
   );
 };
