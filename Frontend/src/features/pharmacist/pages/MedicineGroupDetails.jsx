@@ -9,13 +9,15 @@ import {
     FolderHeart,
     Download,
     Plus,
-    Inbox
+    Inbox,
+    Clock
 } from "lucide-react";
 import AddExistingMedicineModal from "../components/AddExistingMedicineModal.jsx";
 import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
 import { useMedicineGroups } from "../context/MedicineGroupContext.jsx";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import PharmacistButton from "../components/PharmacistButton.jsx";
+import { usePendingRequests, findPendingRequestForMedicine } from "../utils/pendingRequestsHelper.js";
 
 export default function MedicineGroupDetails() {
     const [openAddExisting, setOpenAddExisting] = useState(false);
@@ -140,40 +142,13 @@ export default function MedicineGroupDetails() {
                                         </div>
                                     </td>
                                 </tr>
-                            ) : (
+                             ) : (
                                 rows.map((r, idx) => (
-                                    <tr key={`${r.id}-${idx}`} className="hover:bg-slate-50/50 transition-colors">
-                                        <td className="px-6 py-4 text-slate-900 font-extrabold text-sm">{r.name}</td>
-                                        <td className="px-4 py-4 text-slate-400 font-mono">{r.sku || `SKU-${r.id}`}</td>
-                                        <td className="px-4 py-4">
-                                            <div className="flex items-center gap-2">
-                                                <span className="text-slate-800 font-extrabold">{r.stock ?? 0} Qty</span>
-                                                {r.expiredStock > 0 && (
-                                                    <span className="bg-red-50 text-red-600 border border-red-100 text-[9px] font-black px-1.5 py-0.5 rounded uppercase tracking-wide">
-                                                        {r.expiredStock} Quarantined
-                                                    </span>
-                                                )}
-                                            </div>
-                                        </td>
-                                        <td className="px-6 py-4">
-                                            <div className="flex items-center justify-center gap-3">
-                                                <Link to={`/medicines/${r.id}`} className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="View Detail">
-                                                    <Eye size={15} />
-                                                </Link>
-                                                <Link to={`/medicines/${r.id}/add-stock`} className="p-1.5 text-slate-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors" title="Add Stock Batch">
-                                                    <PackagePlus size={15} />
-                                                </Link>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setDeleteTarget({ type: "medicine", id: r.id, name: r.name })}
-                                                    className="p-1.5 text-slate-400 hover:text-orange-500 hover:bg-orange-50 rounded-lg transition-colors"
-                                                    title="Sever relationship"
-                                                >
-                                                    <MinusCircle size={15} />
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
+                                    <GroupMedicineRow 
+                                        key={`${r.id}-${idx}`} 
+                                        medicine={r} 
+                                        onDelete={() => setDeleteTarget({ type: "medicine", id: r.id, name: r.name })}
+                                    />
                                 ))
                             )}
                         </tbody>
@@ -242,5 +217,65 @@ export default function MedicineGroupDetails() {
                 medicines={medicines}
             />
         </div>
+    );
+}
+
+function GroupMedicineRow({ medicine: r, onDelete }) {
+    const allPendingRequests = usePendingRequests();
+    const pendingReq = useMemo(
+        () => findPendingRequestForMedicine(allPendingRequests, r.id, r.name),
+        [allPendingRequests, r.id, r.name]
+    );
+
+    return (
+        <tr className="hover:bg-slate-50/50 transition-colors">
+            <td className="px-6 py-4 text-slate-900 font-extrabold text-sm">
+                <div className="flex items-center gap-2">
+                    <span>{r.name}</span>
+                    {pendingReq && (
+                        <span className="bg-amber-100 text-amber-800 border border-amber-200 text-[9px] font-black px-1.5 py-0.5 rounded flex items-center gap-0.5" title="Stock request pending admin approval">
+                            <Clock size={10} className="text-amber-600 animate-spin" /> Pending
+                        </span>
+                    )}
+                </div>
+            </td>
+            <td className="px-4 py-4 text-slate-400 font-mono">{r.sku || `SKU-${r.id}`}</td>
+            <td className="px-4 py-4">
+                <div className="flex items-center gap-2">
+                    <span className="text-slate-800 font-extrabold">{r.stock ?? 0} Qty</span>
+                    {r.expiredStock > 0 && (
+                        <span className="bg-red-50 text-red-600 border border-red-100 text-[9px] font-black px-1.5 py-0.5 rounded uppercase tracking-wide">
+                            {r.expiredStock} Quarantined
+                        </span>
+                    )}
+                </div>
+            </td>
+            <td className="px-6 py-4">
+                <div className="flex items-center justify-center gap-3">
+                    <Link to={`/medicines/${r.id}`} className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="View Detail">
+                        <Eye size={15} />
+                    </Link>
+                    <Link 
+                        to={`/medicines/${r.id}/add-stock`} 
+                        className={`p-1.5 rounded-lg transition-colors ${
+                            pendingReq 
+                                ? "text-amber-600 bg-amber-50 hover:bg-amber-100" 
+                                : "text-slate-400 hover:text-green-600 hover:bg-green-50"
+                        }`} 
+                        title={pendingReq ? `Stock Request Pending Admin Approval (${pendingReq.id})` : "Request Stock Supply from Admin"}
+                    >
+                        <PackagePlus size={15} />
+                    </Link>
+                    <button
+                        type="button"
+                        onClick={onDelete}
+                        className="p-1.5 text-slate-400 hover:text-orange-500 hover:bg-orange-50 rounded-lg transition-colors"
+                        title="Sever relationship"
+                    >
+                        <MinusCircle size={15} />
+                    </button>
+                </div>
+            </td>
+        </tr>
     );
 }
