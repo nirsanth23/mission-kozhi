@@ -39,13 +39,13 @@ import { getAllBloodUnits, deleteBloodUnit, getAllDonors, registerDonor, updateD
 // ─── Static Data ─────────────────────────────────────────────────────────────
 
 const BLOOD_GROUPS = [
-  { type: "A+", units: 24, trend: "up", status: "optimal", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#0B2265]", typeBg: "bg-blue-50", unitColor: "text-[#0B2265]" },
+  { type: "A+", units: 24, trend: "up", status: "optimal", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#061E8A]", typeBg: "bg-blue-50", unitColor: "text-[#061E8A]" },
   { type: "A-", units: 12, trend: "flat", status: "steady", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-slate-600", typeBg: "bg-slate-100", unitColor: "text-slate-600" },
-  { type: "B+", units: 18, trend: "flat", status: "steady", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#0B2265]", typeBg: "bg-blue-50", unitColor: "text-[#0B2265]" },
+  { type: "B+", units: 18, trend: "flat", status: "steady", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#061E8A]", typeBg: "bg-blue-50", unitColor: "text-[#061E8A]" },
   { type: "B-", units: 6, trend: "up", status: "optimal", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-slate-600", typeBg: "bg-slate-100", unitColor: "text-slate-600" },
-  { type: "O+", units: 28, trend: "up", status: "optimal", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#0B2265]", typeBg: "bg-blue-50", unitColor: "text-[#0B2265]" },
+  { type: "O+", units: 28, trend: "up", status: "optimal", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#061E8A]", typeBg: "bg-blue-50", unitColor: "text-[#061E8A]" },
   { type: "O-", units: 3, trend: "down", status: "critical", bgColor: "bg-red-50", borderColor: "border-red-200", typeColor: "text-red-600", typeBg: "bg-red-100", unitColor: "text-red-600" },
-  { type: "AB+", units: 9, trend: "down", status: "reorder", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#0B2265]", typeBg: "bg-slate-100", unitColor: "text-[#0B2265]" },
+  { type: "AB+", units: 9, trend: "down", status: "reorder", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#061E8A]", typeBg: "bg-slate-100", unitColor: "text-[#061E8A]" },
   { type: "AB-", units: 4, trend: "flat", status: "steady", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-slate-600", typeBg: "bg-slate-100", unitColor: "text-slate-600" },
 ];
 
@@ -61,8 +61,8 @@ const WEEKLY_DATA = [
 
 const EXPIRY_ALERTS = [
   { id: "B2901-X", type: "O-", action: "RE-TEST", actionColor: "text-red-600 bg-red-50 border-red-200", typeColor: "text-red-500", typeBg: "bg-red-100", expiresIn: "Expires in 14 hours", urgency: "high" },
-  { id: "B2905-A", type: "A+", action: "FLAG", actionColor: "text-[#0B2265] bg-blue-50 border-blue-200", typeColor: "text-[#0B2265]", typeBg: "bg-blue-100", expiresIn: "Expires in 2 days", urgency: "medium" },
-  { id: "B2909-C", type: "B+", action: "FLAG", actionColor: "text-[#0B2265] bg-blue-50 border-blue-200", typeColor: "text-[#0B2265]", typeBg: "bg-blue-100", expiresIn: "Expires in 4 days", urgency: "low" },
+  { id: "B2905-A", type: "A+", action: "FLAG", actionColor: "text-[#061E8A] bg-blue-50 border-blue-200", typeColor: "text-[#061E8A]", typeBg: "bg-blue-100", expiresIn: "Expires in 2 days", urgency: "medium" },
+  { id: "B2909-C", type: "B+", action: "FLAG", actionColor: "text-[#061E8A] bg-blue-50 border-blue-200", typeColor: "text-[#061E8A]", typeBg: "bg-blue-100", expiresIn: "Expires in 4 days", urgency: "low" },
 ];
 
 
@@ -98,7 +98,7 @@ const MONTHLY_DATA = [
 ];
 
 const BLOOD_GROUP_STATS = [
-  { type: "O+", percent: 38, color: "bg-[#0B2265]" },
+  { type: "O+", percent: 38, color: "bg-[#061E8A]" },
   { type: "A+", percent: 27, color: "bg-blue-400" },
   { type: "B+", percent: 20, color: "bg-sky-400" },
   { type: "AB+", percent: 8, color: "bg-indigo-300" },
@@ -165,7 +165,7 @@ function WeeklyChart({ data }) {
         {data.map((d, i) => (
           <div key={i} className="flex-1 flex flex-col items-center gap-0.5 group cursor-pointer">
             <div className="flex items-end gap-[3px] w-full justify-center h-16 relative">
-              <div className="w-[42%] rounded-t-sm bg-[#0B2265] hover:opacity-80 transition-all duration-300" style={{ height: `${(d.donated / BAR_MAX) * 100}%` }} title={`Donated: ${d.donated}`} />
+              <div className="w-[42%] rounded-t-sm bg-[#061E8A] hover:opacity-80 transition-all duration-300" style={{ height: `${(d.donated / BAR_MAX) * 100}%` }} title={`Donated: ${d.donated}`} />
               <div className="w-[42%] rounded-t-sm bg-[#93B4E0] hover:opacity-80 transition-all duration-300" style={{ height: `${(d.issued / BAR_MAX) * 100}%` }} title={`Issued: ${d.issued}`} />
             </div>
             <span className="text-[9px] font-bold text-slate-400 uppercase">{d.day}</span>
@@ -173,7 +173,7 @@ function WeeklyChart({ data }) {
         ))}
       </div>
       <div className="flex items-center gap-4 mt-3">
-        <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-sm bg-[#0B2265]" /><span className="text-[10px] font-semibold text-slate-500">Donated</span></div>
+        <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-sm bg-[#061E8A]" /><span className="text-[10px] font-semibold text-slate-500">Donated</span></div>
         <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-sm bg-[#93B4E0]" /><span className="text-[10px] font-semibold text-slate-500">Issued</span></div>
       </div>
     </div>
@@ -209,13 +209,13 @@ function DashboardTab({ samples = [], loading }) {
   const dynamicBloodGroups = useMemo(() => {
     const getUnits = (group) => samples.filter(s => s.bloodGroup === group && s.status !== "Discarded").length;
     return [
-      { type: "A+", units: getUnits("A+"), trend: "up", status: "optimal", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#0B2265]", typeBg: "bg-blue-50", unitColor: "text-[#0B2265]" },
+      { type: "A+", units: getUnits("A+"), trend: "up", status: "optimal", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#061E8A]", typeBg: "bg-blue-50", unitColor: "text-[#061E8A]" },
       { type: "A-", units: getUnits("A-"), trend: "flat", status: "steady", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-slate-600", typeBg: "bg-slate-100", unitColor: "text-slate-600" },
-      { type: "B+", units: getUnits("B+"), trend: "flat", status: "steady", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#0B2265]", typeBg: "bg-blue-50", unitColor: "text-[#0B2265]" },
+      { type: "B+", units: getUnits("B+"), trend: "flat", status: "steady", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#061E8A]", typeBg: "bg-blue-50", unitColor: "text-[#061E8A]" },
       { type: "B-", units: getUnits("B-"), trend: "up", status: "optimal", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-slate-600", typeBg: "bg-slate-100", unitColor: "text-slate-600" },
-      { type: "O+", units: getUnits("O+"), trend: "up", status: "optimal", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#0B2265]", typeBg: "bg-blue-50", unitColor: "text-[#0B2265]" },
+      { type: "O+", units: getUnits("O+"), trend: "up", status: "optimal", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#061E8A]", typeBg: "bg-blue-50", unitColor: "text-[#061E8A]" },
       { type: "O-", units: getUnits("O-"), trend: "flat", status: "steady", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-slate-600", typeBg: "bg-slate-100", unitColor: "text-slate-600" },
-      { type: "AB+", units: getUnits("AB+"), trend: "down", status: "reorder", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#0B2265]", typeBg: "bg-slate-100", unitColor: "text-[#0B2265]" },
+      { type: "AB+", units: getUnits("AB+"), trend: "down", status: "reorder", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#061E8A]", typeBg: "bg-slate-100", unitColor: "text-[#061E8A]" },
       { type: "AB-", units: getUnits("AB-"), trend: "flat", status: "steady", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-slate-600", typeBg: "bg-slate-100", unitColor: "text-slate-600" },
     ];
   }, [samples]);
@@ -230,8 +230,8 @@ function DashboardTab({ samples = [], loading }) {
         const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
         let urgency = "low";
-        let actionColor = "text-[#0B2265] bg-blue-50 border-blue-200";
-        let typeColor = "text-[#0B2265]";
+        let actionColor = "text-[#061E8A] bg-blue-50 border-blue-200";
+        let typeColor = "text-[#061E8A]";
         let typeBg = "bg-blue-100";
         let action = "FLAG";
 
@@ -439,7 +439,7 @@ function DashboardTab({ samples = [], loading }) {
               ))
             )}
           </div>
-          <button className="mt-4 w-full py-3 bg-[#0B2265] hover:bg-[#081a4d] text-white text-[11px] font-extrabold rounded-xl transition-all shadow-md shadow-[#0B2265]/15 hover:scale-[1.01] active:scale-[0.99] cursor-pointer">
+          <button className="mt-4 w-full py-3 bg-[#061E8A] hover:bg-[#04155f] text-white text-[11px] font-extrabold rounded-xl transition-all shadow-md shadow-[#061E8A]/15 hover:scale-[1.01] active:scale-[0.99] cursor-pointer">
             View All Expiry Lists
           </button>
         </SectionCard>
@@ -458,7 +458,7 @@ function DashboardTab({ samples = [], loading }) {
               {showFilterMenu && (
                 <div className="absolute right-0 top-9 z-20 bg-white border border-slate-200 rounded-xl shadow-lg py-1 w-36">
                   {FILTER_TYPES.map((t) => (
-                    <button key={t} onClick={() => { setFilterType(t); setShowFilterMenu(false); }} className={`w-full text-left px-4 py-2 text-[11px] font-semibold transition-all hover:bg-slate-50 cursor-pointer ${filterType === t ? "text-[#0B2265] font-extrabold" : "text-slate-600"}`}>{t}</button>
+                    <button key={t} onClick={() => { setFilterType(t); setShowFilterMenu(false); }} className={`w-full text-left px-4 py-2 text-[11px] font-semibold transition-all hover:bg-slate-50 cursor-pointer ${filterType === t ? "text-[#061E8A] font-extrabold" : "text-slate-600"}`}>{t}</button>
                   ))}
                 </div>
               )}
@@ -469,7 +469,7 @@ function DashboardTab({ samples = [], loading }) {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-[#0B2265] text-white text-[10px] font-extrabold uppercase tracking-wider">
+              <tr className="bg-[#061E8A] text-white text-[10px] font-extrabold uppercase tracking-wider">
                 <th className="py-3.5 px-6">Transaction ID</th>
                 <th className="py-3.5 px-6">Patient / Recipient</th>
                 <th className="py-3.5 px-6">Blood Group</th>
@@ -483,7 +483,7 @@ function DashboardTab({ samples = [], loading }) {
                 <tr>
                   <td colSpan="6" className="py-14 text-center text-slate-400 font-semibold">
                     <div className="flex items-center justify-center gap-2">
-                      <div className="w-4 h-4 rounded-full border-2 border-[#0B2265] border-t-transparent animate-spin" />
+                      <div className="w-4 h-4 rounded-full border-2 border-[#061E8A] border-t-transparent animate-spin" />
                       <span>Loading distribution history...</span>
                     </div>
                   </td>
@@ -567,7 +567,7 @@ function BloodSamplesTab({ samples = [], loading, fetchSamples }) {
       icon: "warning",
       showCancelButton: true,
       confirmButtonColor: "#EF4444",
-      cancelButtonColor: "#0B2265",
+      cancelButtonColor: "#061E8A",
       confirmButtonText: "Yes, Delete",
       cancelButtonText: "Cancel"
     }).then(async (result) => {
@@ -604,7 +604,7 @@ function BloodSamplesTab({ samples = [], loading, fetchSamples }) {
               <select
                 value={bloodGroupFilter}
                 onChange={(e) => setBloodGroupFilter(e.target.value)}
-                className="border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] bg-white cursor-pointer h-[32px] md:h-auto"
+                className="border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 outline-none focus:border-[#061E8A] bg-white cursor-pointer h-[32px] md:h-auto"
               >
                 <option value="All">All Groups</option>
                 {["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"].map((g) => (
@@ -620,7 +620,7 @@ function BloodSamplesTab({ samples = [], loading, fetchSamples }) {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search sample, donor, type..."
-                className="pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] w-full sm:w-44 transition-all"
+                className="pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 outline-none focus:border-[#061E8A] w-full sm:w-44 transition-all"
               />
             </div>
           </div>
@@ -629,7 +629,7 @@ function BloodSamplesTab({ samples = [], loading, fetchSamples }) {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-[#0B2265] text-white text-[10px] font-extrabold uppercase tracking-wider">
+              <tr className="bg-[#061E8A] text-white text-[10px] font-extrabold uppercase tracking-wider">
                 <th className="py-3.5 px-6">Sample ID</th>
                 <th className="py-3.5 px-6">Donor Name</th>
                 <th className="py-3.5 px-6">Blood Group</th>
@@ -646,7 +646,7 @@ function BloodSamplesTab({ samples = [], loading, fetchSamples }) {
                 <tr>
                   <td colSpan="9" className="py-14 text-center text-slate-400 font-semibold">
                     <div className="flex items-center justify-center gap-2">
-                      <div className="w-4 h-4 rounded-full border-2 border-[#0B2265] border-t-transparent animate-spin" />
+                      <div className="w-4 h-4 rounded-full border-2 border-[#061E8A] border-t-transparent animate-spin" />
                       <span>Loading blood samples from database...</span>
                     </div>
                   </td>
@@ -830,7 +830,7 @@ function DonorManagementTab() {
       icon: "warning",
       showCancelButton: true,
       confirmButtonColor: "#EF4444",
-      cancelButtonColor: "#0B2265",
+      cancelButtonColor: "#061E8A",
       confirmButtonText: "Yes, Delete",
       cancelButtonText: "Cancel"
     }).then(async (result) => {
@@ -903,12 +903,12 @@ function DonorManagementTab() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search donor..."
-                className="pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] w-44 transition-all"
+                className="pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 outline-none focus:border-[#061E8A] w-44 transition-all"
               />
             </div>
             <button
               onClick={() => setShowModal(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-[#0B2265] hover:bg-[#081a4d] text-white rounded-lg text-[11px] font-extrabold transition-all cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-[#061E8A] hover:bg-[#04155f] text-white rounded-lg text-[11px] font-extrabold transition-all cursor-pointer"
             >
               <Plus size={12} /> Register Donor
             </button>
@@ -917,7 +917,7 @@ function DonorManagementTab() {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-[#0B2265] text-white text-[10px] font-extrabold uppercase tracking-wider">
+              <tr className="bg-[#061E8A] text-white text-[10px] font-extrabold uppercase tracking-wider">
                 {["Donor ID", "Name", "Blood Group", "Age", "Contact", "Last Donated", "Total Donations", "Action"].map((h) => (
                   <th key={h} className="py-3.5 px-5 text-center first:text-left">{h}</th>
                 ))}
@@ -928,7 +928,7 @@ function DonorManagementTab() {
                 <tr>
                   <td colSpan="8" className="py-10 text-center text-slate-400 font-semibold">
                     <div className="flex items-center justify-center gap-2">
-                      <div className="w-4 h-4 rounded-full border-2 border-[#0B2265] border-t-transparent animate-spin" />
+                      <div className="w-4 h-4 rounded-full border-2 border-[#061E8A] border-t-transparent animate-spin" />
                       <span>Loading donors list...</span>
                     </div>
                   </td>
@@ -943,8 +943,8 @@ function DonorManagementTab() {
                     <td className="py-3.5 px-5 font-bold text-slate-800">{d.donorId}</td>
                     <td className="py-3.5 px-5">
                       <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-full bg-[#0B2265]/10 flex items-center justify-center">
-                          <UserRound size={13} className="text-[#0B2265]" />
+                        <div className="w-7 h-7 rounded-full bg-[#061E8A]/10 flex items-center justify-center">
+                          <UserRound size={13} className="text-[#061E8A]" />
                         </div>
                         <span className="font-bold text-slate-900">{d.name}</span>
                       </div>
@@ -966,7 +966,7 @@ function DonorManagementTab() {
                     <td className="py-3.5 px-5">
                       <div className="flex items-center gap-1.5 justify-center">
                         <div className="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                          <div className="h-full bg-[#0B2265] rounded-full" style={{ width: `${Math.min((d.totalDonations || 0) * 10, 100)}%` }} />
+                          <div className="h-full bg-[#061E8A] rounded-full" style={{ width: `${Math.min((d.totalDonations || 0) * 10, 100)}%` }} />
                         </div>
                         <span className="font-bold text-slate-700">{d.totalDonations}</span>
                       </div>
@@ -999,7 +999,7 @@ function DonorManagementTab() {
           <p className="text-[11px] text-slate-400 font-bold">Showing {filtered.length} of {donors.length} donors</p>
           <div className="flex items-center gap-1.5">
             <button className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:bg-slate-50 cursor-pointer"><ChevronLeft size={13} /></button>
-            <button className="w-7 h-7 flex items-center justify-center rounded-lg bg-[#0B2265] text-white text-xs font-bold">1</button>
+            <button className="w-7 h-7 flex items-center justify-center rounded-lg bg-[#061E8A] text-white text-xs font-bold">1</button>
             <button className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 cursor-pointer"><ChevronRight size={13} /></button>
           </div>
         </div>
@@ -1011,7 +1011,7 @@ function DonorManagementTab() {
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg border border-slate-100">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <Users size={16} className="text-[#0B2265]" />
+                <Users size={16} className="text-[#061E8A]" />
                 <h3 className="text-[14px] font-extrabold text-slate-800">{editingDonorId ? "Edit Donor Details" : "Register New Donor"}</h3>
               </div>
               <button onClick={handleCloseModal} className="text-slate-400 hover:text-slate-600 cursor-pointer"><XCircle size={18} /></button>
@@ -1026,7 +1026,7 @@ function DonorManagementTab() {
                       value={form.name}
                       onChange={handleInputChange("name")}
                       placeholder="e.g. Amara Perera"
-                      className={`w-full border ${errors.name ? 'border-red-500 bg-red-50' : 'border-slate-200'} rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] transition-all h-[38px]`}
+                      className={`w-full border ${errors.name ? 'border-red-500 bg-red-50' : 'border-slate-200'} rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#061E8A] transition-all h-[38px]`}
                     />
                     {errors.name && <p className="text-red-500 text-[9px] mt-0.5 font-bold">{errors.name}</p>}
                   </div>
@@ -1037,7 +1037,7 @@ function DonorManagementTab() {
                       value={form.nationalId}
                       onChange={handleInputChange("nationalId")}
                       placeholder="e.g. 199012345678"
-                      className={`w-full border ${errors.nationalId ? 'border-red-500 bg-red-50' : 'border-slate-200'} rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] transition-all h-[38px]`}
+                      className={`w-full border ${errors.nationalId ? 'border-red-500 bg-red-50' : 'border-slate-200'} rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#061E8A] transition-all h-[38px]`}
                     />
                     {errors.nationalId && <p className="text-red-500 text-[9px] mt-0.5 font-bold">{errors.nationalId}</p>}
                   </div>
@@ -1048,7 +1048,7 @@ function DonorManagementTab() {
                       type="date"
                       value={form.dateOfBirth}
                       onChange={handleInputChange("dateOfBirth")}
-                      className={`w-full border ${errors.dateOfBirth ? 'border-red-500 bg-red-50' : 'border-slate-200'} rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] transition-all h-[38px]`}
+                      className={`w-full border ${errors.dateOfBirth ? 'border-red-500 bg-red-50' : 'border-slate-200'} rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#061E8A] transition-all h-[38px]`}
                     />
                     {errors.dateOfBirth && <p className="text-red-500 text-[9px] mt-0.5 font-bold">{errors.dateOfBirth}</p>}
                   </div>
@@ -1059,7 +1059,7 @@ function DonorManagementTab() {
                       value={form.phone}
                       onChange={handleInputChange("phone")}
                       placeholder="07X-XXX-XXXX"
-                      className={`w-full border ${errors.phone ? 'border-red-500 bg-red-50' : 'border-slate-200'} rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] transition-all h-[38px]`}
+                      className={`w-full border ${errors.phone ? 'border-red-500 bg-red-50' : 'border-slate-200'} rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#061E8A] transition-all h-[38px]`}
                     />
                     {errors.phone && <p className="text-red-500 text-[9px] mt-0.5 font-bold">{errors.phone}</p>}
                   </div>
@@ -1071,7 +1071,7 @@ function DonorManagementTab() {
                     <select
                       value={form.bloodGroup}
                       onChange={handleInputChange("bloodGroup")}
-                      className="w-full border border-slate-200 rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] transition-all cursor-pointer h-[38px] bg-white"
+                      className="w-full border border-slate-200 rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#061E8A] transition-all cursor-pointer h-[38px] bg-white"
                     >
                       {["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"].map((g) => <option key={g} value={g}>{g}</option>)}
                     </select>
@@ -1083,14 +1083,14 @@ function DonorManagementTab() {
                       type="date"
                       value={form.lastDonated}
                       onChange={handleInputChange("lastDonated")}
-                      className="w-full border border-slate-200 rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] transition-all h-[38px]"
+                      className="w-full border border-slate-200 rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#061E8A] transition-all h-[38px]"
                     />
                   </div>
                 </div>
               </div>
               <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-slate-100">
                 <button type="button" onClick={handleCloseModal} className="px-4 py-2 text-[11px] font-bold text-slate-600 border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer transition-all">Cancel</button>
-                <button type="submit" disabled={isSaving} className="px-5 py-2 bg-[#0B2265] text-white text-[11px] font-extrabold rounded-xl hover:bg-[#081a4d] cursor-pointer transition-all disabled:opacity-60">
+                <button type="submit" disabled={isSaving} className="px-5 py-2 bg-[#061E8A] text-white text-[11px] font-extrabold rounded-xl hover:bg-[#04155f] cursor-pointer transition-all disabled:opacity-60">
                   {isSaving ? "Saving..." : (editingDonorId ? "Save Changes" : "Register Donor")}
                 </button>
               </div>
@@ -1139,7 +1139,7 @@ function BloodComponentsTab({ samples = [], loading }) {
                 <c.icon size={18} className={c.color} />
               </div>
               <div className="text-[11px] font-bold text-slate-500 mb-1">{c.name}</div>
-              <div className={`text-3xl font-black ${low ? "text-red-600" : "text-[#0B2265]"}`}>
+              <div className={`text-3xl font-black ${low ? "text-red-600" : "text-[#061E8A]"}`}>
                 {loading ? "..." : String(c.units).padStart(2, "0")}
               </div>
               <div className="text-[10px] font-bold text-slate-400 mb-3">Units in stock</div>
@@ -1160,7 +1160,7 @@ function BloodComponentsTab({ samples = [], loading }) {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-[#0B2265] text-white text-[10px] font-extrabold uppercase tracking-wider">
+              <tr className="bg-[#061E8A] text-white text-[10px] font-extrabold uppercase tracking-wider">
                 <th className="py-3.5 px-5">Component</th>
                 {["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"].map((g) => <th key={g} className="py-3.5 px-4 text-center">{g}</th>)}
               </tr>
@@ -1176,7 +1176,7 @@ function BloodComponentsTab({ samples = [], loading }) {
                     <td className="py-3 px-5 font-bold text-slate-800">{row.name}</td>
                     {row.vals.map((v, i) => (
                       <td key={i} className="py-3 px-4 text-center">
-                        <span className={`font-extrabold text-xs ${v === 0 ? "text-slate-300" : v <= 2 ? "text-red-600" : "text-[#0B2265]"}`}>{v}</span>
+                        <span className={`font-extrabold text-xs ${v === 0 ? "text-slate-300" : v <= 2 ? "text-red-600" : "text-[#061E8A]"}`}>{v}</span>
                       </td>
                     ))}
                   </tr>
@@ -1214,7 +1214,7 @@ function TransfusionHistoryTab() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by patient name, PID or blood group..."
-              className="w-full pl-8 pr-3 py-2 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-700 outline-none focus:border-[#0B2265] transition-all"
+              className="w-full pl-8 pr-3 py-2 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-700 outline-none focus:border-[#061E8A] transition-all"
             />
           </div>
           <button className="flex items-center gap-1.5 px-4 py-2 border border-slate-200 rounded-xl text-[11px] font-bold text-slate-600 hover:bg-slate-50 cursor-pointer transition-all">
@@ -1233,8 +1233,8 @@ function TransfusionHistoryTab() {
               onClick={() => setExpanded(expanded === patient.pid ? null : patient.pid)}
             >
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#0B2265]/10 flex items-center justify-center">
-                  <UserRound size={18} className="text-[#0B2265]" />
+                <div className="w-10 h-10 rounded-xl bg-[#061E8A]/10 flex items-center justify-center">
+                  <UserRound size={18} className="text-[#061E8A]" />
                 </div>
                 <div>
                   <p className="text-[13px] font-extrabold text-slate-900">{patient.patient}</p>
@@ -1316,10 +1316,10 @@ function ReportsTab({ samples = [], loading }) {
   const activeDonors = donors.length;
 
   const kpis = [
-    { label: "Total Registered", value: String(totalDonated), sub: "All time records", color: "text-[#0B2265]", bg: "bg-blue-50", icon: Droplet },
+    { label: "Total Registered", value: String(totalDonated), sub: "All time records", color: "text-[#061E8A]", bg: "bg-blue-50", icon: Droplet },
     { label: "Available Stock", value: String(available), sub: totalDonated > 0 ? `${((available / totalDonated) * 100).toFixed(1)}% of total` : "0% of total", color: "text-emerald-700", bg: "bg-emerald-50", icon: ArrowRightLeft },
     { label: "Units Expired", value: String(expiredCount), sub: totalDonated > 0 ? `${((expiredCount / totalDonated) * 100).toFixed(1)}% expiration rate` : "0% expiration rate", color: "text-red-700", bg: "bg-red-50", icon: XCircle },
-    { label: "Registered Donors", value: String(activeDonors), sub: "Eligible registry", color: "text-[#0B2265]", bg: "bg-slate-50", icon: Users },
+    { label: "Registered Donors", value: String(activeDonors), sub: "Eligible registry", color: "text-[#061E8A]", bg: "bg-slate-50", icon: Users },
   ];
 
   const monthlyChartData = useMemo(() => {
@@ -1382,7 +1382,7 @@ function ReportsTab({ samples = [], loading }) {
       const count = samples.filter((s) => s.bloodGroup === g && s.status !== "Discarded").length;
       const percent = totalAvail > 0 ? Math.round((count / totalAvail) * 100) : 0;
 
-      let color = "bg-[#0B2265]";
+      let color = "bg-[#061E8A]";
       if (g === "A+") color = "bg-blue-400";
       else if (g === "B+") color = "bg-sky-400";
       else if (g === "AB+") color = "bg-indigo-300";
@@ -1432,7 +1432,7 @@ function ReportsTab({ samples = [], loading }) {
             {monthlyChartData.map((m) => (
               <div key={m.month} className="flex-1 flex flex-col items-center gap-0.5">
                 <div className="flex items-end gap-[4px] w-full justify-center h-28">
-                  <div className="w-[30%] rounded-t bg-[#0B2265] hover:opacity-80 transition-all cursor-pointer" style={{ height: `${(m.donated / monthlyMaxVal) * 100}%` }} title={`Donated: ${m.donated}`} />
+                  <div className="w-[30%] rounded-t bg-[#061E8A] hover:opacity-80 transition-all cursor-pointer" style={{ height: `${(m.donated / monthlyMaxVal) * 100}%` }} title={`Donated: ${m.donated}`} />
                   <div className="w-[30%] rounded-t bg-[#93B4E0] hover:opacity-80 transition-all cursor-pointer" style={{ height: `${(m.issued / monthlyMaxVal) * 100}%` }} title={`Issued: ${m.issued}`} />
                   <div className="w-[30%] rounded-t bg-red-200 hover:opacity-80 transition-all cursor-pointer" style={{ height: `${(m.wasted / monthlyMaxVal) * 100}%` }} title={`Wasted: ${m.wasted}`} />
                 </div>
@@ -1442,7 +1442,7 @@ function ReportsTab({ samples = [], loading }) {
           </div>
           <div className="flex items-center gap-5 mt-4 pt-3 border-t border-slate-100">
             {[
-              { label: "Donated", color: "bg-[#0B2265]" },
+              { label: "Donated", color: "bg-[#061E8A]" },
               { label: "Issued", color: "bg-[#93B4E0]" },
               { label: "Wasted", color: "bg-red-200" },
             ].map((l) => (
@@ -1491,7 +1491,7 @@ function ReportsTab({ samples = [], loading }) {
             "Blood Group Demand Report",
             "Component Utilization Report",
           ].map((r) => (
-            <button key={r} className="flex items-center gap-2 p-3 border border-slate-200 rounded-xl text-[11px] font-bold text-slate-700 hover:border-[#0B2265] hover:text-[#0B2265] hover:bg-blue-50/30 transition-all cursor-pointer text-left">
+            <button key={r} className="flex items-center gap-2 p-3 border border-slate-200 rounded-xl text-[11px] font-bold text-slate-700 hover:border-[#061E8A] hover:text-[#061E8A] hover:bg-blue-50/30 transition-all cursor-pointer text-left">
               <Download size={12} className="flex-shrink-0" />{r}
             </button>
           ))}
@@ -1541,12 +1541,12 @@ export default function BloodBank() {
       {/* Page Title */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-[26px] font-extrabold text-[#0B2265] leading-tight">Blood Bank</h1>
+          <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight">Blood Bank</h1>
           <p className="text-[11px] font-semibold text-slate-400 mt-0.5">Inventory • Donors • Components • Transfusions</p>
         </div>
         <button
           onClick={() => navigate("/admin/blood-bank/add")}
-          className="flex items-center gap-1.5 px-4 py-2 bg-[#0B2265] hover:bg-[#081a4d] text-white rounded-lg text-[12px] font-extrabold transition-all cursor-pointer shadow-md shadow-[#0B2265]/15 hover:scale-[1.02] active:scale-[0.98]"
+          className="flex items-center gap-1.5 px-4 py-2 bg-[#061E8A] hover:bg-[#04155f] text-white rounded-lg text-[12px] font-extrabold transition-all cursor-pointer shadow-md shadow-[#061E8A]/15 hover:scale-[1.02] active:scale-[0.98]"
         >
           <Plus size={14} /> Add Blood Unit
         </button>
@@ -1561,7 +1561,7 @@ export default function BloodBank() {
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-[11px] font-extrabold transition-all cursor-pointer whitespace-nowrap ${active
-                ? "bg-white text-[#0B2265] shadow-sm shadow-slate-200"
+                ? "bg-white text-[#061E8A] shadow-sm shadow-slate-200"
                 : "text-slate-500 hover:text-slate-700"
                 }`}
             >

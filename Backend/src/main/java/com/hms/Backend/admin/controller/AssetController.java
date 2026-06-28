@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.hms.Backend.admin.annotation.Auditable;
@@ -51,5 +52,7 @@ public class AssetController {
     @Auditable(action = "DELETE", module = "Assets")
     public void deleteAsset(@PathVariable Long id) {
         assetService.deleteAsset(id);
+    public void deleteAsset(@PathVariable Long id, @RequestParam(value = "reason", required = false) String reason) {
+        assetService.deleteAsset(id, reason);
     }
 }

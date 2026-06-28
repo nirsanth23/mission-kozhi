@@ -5,7 +5,7 @@ if (Test-Path .env) {
         if ($line -and -not $line.StartsWith("#") -and $line -like "*=*") {
             $parts = $line.Split("=", 2)
             $key = $parts[0].Trim()
-            $val = $parts[1].Trim()
+            $val = $parts[1].Trim().Trim('"', "'")
             [System.Environment]::SetEnvironmentVariable($key, $val, "Process")
         }
     }

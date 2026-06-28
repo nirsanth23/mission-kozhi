@@ -9,7 +9,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 
 @Repository
-public interface AppointmentManagementRepository extends JpaRepository<PatientAppointment, Long> {
+public interface AppointmentManagementRepository extends JpaRepository<PatientAppointment, String> {
 
     List<PatientAppointment> findByAppointmentDateOrderByAppointmentTimeAsc(String date);
 

@@ -1,0 +1,34 @@
+package com.hms.Backend.config;
+
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+import org.springframework.core.annotation.Order;
+import org.springframework.core.Ordered;
+import lombok.extern.slf4j.Slf4j;
+
+@Component
+@Order(Ordered.HIGHEST_PRECEDENCE)
+@Slf4j
+public class DatabaseSchemaRepairRunner implements CommandLineRunner {
+
+    private final JdbcTemplate jdbcTemplate;
+
+    public DatabaseSchemaRepairRunner(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    @Override
+    public void run(String... args) {
+        try {
+            log.info("Altering hospital_profiles.logo_url column to TEXT type to support large base64 logos...");
+            jdbcTemplate.execute("ALTER TABLE hospital_profiles ALTER COLUMN logo_url TYPE TEXT");
+            log.info("Successfully altered column hospital_profiles.logo_url type to TEXT.");
+            
+            // Delete old seeded departments so they can be re-seeded with doctor and nurse count breakdowns
+            jdbcTemplate.execute("DELETE FROM departments WHERE total_doctors IS NULL");
+        } catch (Exception e) {
+            log.warn("Database repair alert: " + e.getMessage());
+        }
+    }
+}
