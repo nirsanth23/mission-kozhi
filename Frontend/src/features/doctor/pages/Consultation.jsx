@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { updateDoctorAppointment } from '../api/appointmentsApi';
-import { createConsultationVisit, saveVisitConsultation } from '../api/patientVisitsApi';
+import { createConsultationVisit, saveVisitConsultation, addVisitNote } from '../api/patientVisitsApi';
 import Swal from 'sweetalert2';
 
 const getAuthHeader = () => {
@@ -30,6 +30,7 @@ export default function Consultation() {
   const [loading, setLoading] = useState(true);
   const [doctor, setDoctor] = useState(null);
   const [elapsed, setElapsed] = useState(0);
+  const [visitId, setVisitId] = useState(null);
   const [sessionStartTime] = useState(Date.now());
 
   // Consultation state
@@ -79,6 +80,38 @@ export default function Consultation() {
     getDoctorProfile().then(setDoctor).catch(() => {});
   }, []);
 
+  // Create consultation visit in backend
+  useEffect(() => {
+    if (!patient || !doctor || visitId) return;
+
+    const initVisit = async () => {
+      try {
+        const payload = {
+          patientCode: patient.patientCode || patient.id,
+          doctorCode: doctor.doctorCode,
+          visitType: 'Consultation'
+        };
+        const newVisit = await createConsultationVisit(payload);
+        if (newVisit?.visitId) {
+          setVisitId(newVisit.visitId);
+        }
+
+        // Set ongoing consultation in local storage
+        localStorage.setItem('ongoingConsultation', JSON.stringify({
+          patientId: patient.patientCode || patient.id,
+          patientName: patient.name || patient.patientName || 'Unknown Patient',
+          path: location.pathname
+        }));
+        window.dispatchEvent(new Event('consultationStatusChanged'));
+
+      } catch (err) {
+        console.error('Failed to initialize consultation visit:', err);
+      }
+    };
+
+    initVisit();
+  }, [patient, doctor, visitId]);
+
   const getInitials = (name) => {
     if (!name) return '??';
     const parts = name.trim().split(/\s+/);
@@ -106,6 +139,15 @@ export default function Consultation() {
         await updateDoctorAppointment(appointmentId, { status: 'completed' });
       }
 
+      if (visitId) {
+        await saveVisitConsultation(visitId, { diagnosis, status: 'Completed' });
+        
+        const combinedNotes = [chiefComplaint, symptoms, diagnosis, treatmentPlan, notes].filter(Boolean).join(' | ');
+        if (combinedNotes) {
+          await addVisitNote(visitId, { noteText: combinedNotes, attachments: [] });
+        }
+      }
+
       // Clear ongoing consultation from storage
       localStorage.removeItem('ongoingConsultation');
       window.dispatchEvent(new Event('consultationStatusChanged'));
@@ -130,12 +172,22 @@ export default function Consultation() {
   const handleSaveNotes = async () => {
     setSaving(true);
     try {
+      const combinedNotes = [chiefComplaint, symptoms, diagnosis, treatmentPlan, notes].filter(Boolean).join(' | ');
+      
       if (appointmentId) {
         await updateDoctorAppointment(appointmentId, {
-          notes: [chiefComplaint, symptoms, diagnosis, treatmentPlan, notes].filter(Boolean).join(' | '),
+          notes: combinedNotes,
           diagnosis: diagnosis,
         });
       }
+
+      if (visitId) {
+        await saveVisitConsultation(visitId, { diagnosis, status: 'In Progress' });
+        if (combinedNotes) {
+          await addVisitNote(visitId, { noteText: combinedNotes, attachments: [] });
+        }
+      }
+      
       Swal.fire({ title: 'Saved', text: 'Consultation notes saved.', icon: 'success', timer: 1200, showConfirmButton: false });
     } catch (err) {
       Swal.fire('Error', 'Failed to save notes.', 'error');

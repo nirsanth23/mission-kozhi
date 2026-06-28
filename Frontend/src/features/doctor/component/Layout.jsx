@@ -255,6 +255,22 @@ const Layout = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const [ongoingConsultation, setOngoingConsultation] = useState(null);
+
+  useEffect(() => {
+    const checkConsultation = () => {
+      try {
+        const stored = localStorage.getItem('ongoingConsultation');
+        setOngoingConsultation(stored ? JSON.parse(stored) : null);
+      } catch (e) {
+        setOngoingConsultation(null);
+      }
+    };
+    checkConsultation();
+    window.addEventListener('consultationStatusChanged', checkConsultation);
+    return () => window.removeEventListener('consultationStatusChanged', checkConsultation);
+  }, []);
+
   const handleLogout = () => {
     navigate('/login');
   };
@@ -306,20 +322,33 @@ const Layout = () => {
           </div>
         </div>
 
-        {/* EMERGENCY ALERT BUTTON */}
-        <button 
-          onClick={() => Swal.fire({
-            title: 'Trigger Emergency Alert?',
-            text: 'This will notify the rapid response team immediately.',
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#BA1A1A',
-            confirmButtonText: 'Yes, trigger alert'
-          })}
-          className="bg-[#BA1A1A] hover:bg-[#A01212] text-white px-5 py-2.5 rounded-xl font-bold text-[13.5px] transition-all shadow-md cursor-pointer ml-4 outline-none"
-        >
-          Emergency Alert
-        </button>
+        {/* ONGOING CONSULTATION & EMERGENCY ALERT */}
+        <div className="flex items-center gap-3">
+          {ongoingConsultation && (
+            <button 
+              onClick={() => navigate(ongoingConsultation.path || `/doctor/patients/${ongoingConsultation.patientId}/consultation`)}
+              className="bg-[#FFF4E5] hover:bg-[#FFE0B2] text-[#E65100] px-4 py-2.5 rounded-xl font-bold text-[13px] transition-all shadow-sm outline-none flex items-center gap-2 border border-[#FFB74D] cursor-pointer"
+              title="Click to return to active consultation"
+            >
+              <div className="w-2 h-2 rounded-full bg-[#E65100] animate-pulse"></div>
+              Pending Consultation: {ongoingConsultation.patientName}
+            </button>
+          )}
+
+          <button 
+            onClick={() => Swal.fire({
+              title: 'Trigger Emergency Alert?',
+              text: 'This will notify the rapid response team immediately.',
+              icon: 'warning',
+              showCancelButton: true,
+              confirmButtonColor: '#BA1A1A',
+              confirmButtonText: 'Yes, trigger alert'
+            })}
+            className="bg-[#BA1A1A] hover:bg-[#A01212] text-white px-5 py-2.5 rounded-xl font-bold text-[13.5px] transition-all shadow-md cursor-pointer outline-none"
+          >
+            Emergency Alert
+          </button>
+        </div>
       </header>
 
       <div className="flex flex-1 overflow-hidden">

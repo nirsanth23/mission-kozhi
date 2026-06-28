@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
-import { Eye, Plus, Microscope, Clipboard, AlertTriangle } from 'lucide-react';
+import { Eye, Plus, Microscope, Clipboard, AlertTriangle, Stethoscope } from 'lucide-react';
 import { getDoctorPatient, getDoctorPatients } from '../api/patientsApi';
 import { getPatientVisits } from '../api/patientVisitsApi';
 import { getObservationsByPatient } from '../api/observationsApi';
@@ -338,10 +338,19 @@ const PatientDetails = () => {
               {/* Action buttons */}
               <div className="flex flex-wrap gap-2.5">
                 <button
-                  onClick={() => navigate(`/doctor/patients/${patient.id}/add-notes`, { 
+                  onClick={() => navigate(`/doctor/patients/${patient.id}/consultation`, { 
                     state: { fromLabel: 'Patient Details', fromPath: location.pathname, patientDetailsBreadcrumb: breadcrumbState } 
                   })}
                   className="bg-[#061E8A] hover:bg-[#0A2BA8] text-white px-5 py-2 rounded-xl font-bold text-[12.5px] transition-colors shadow-sm outline-none flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Stethoscope size={14} />
+                  Consult
+                </button>
+                <button
+                  onClick={() => navigate(`/doctor/patients/${patient.id}/add-notes`, { 
+                    state: { fromLabel: 'Patient Details', fromPath: location.pathname, patientDetailsBreadcrumb: breadcrumbState } 
+                  })}
+                  className="bg-white border border-gray-200 hover:bg-gray-50 text-[#061E8A] px-5 py-2 rounded-xl font-bold text-[12.5px] transition-colors shadow-sm outline-none flex items-center gap-1.5 cursor-pointer"
                 >
                   <Plus size={14} />
                   Add Note
