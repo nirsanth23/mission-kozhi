@@ -15,7 +15,7 @@ const AssignmentModal = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-gray-900/40 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-[40px] w-full max-w-lg p-10 shadow-2xl overflow-y-auto max-h-[90vh] custom-scrollbar">
+      <div className="bg-white rounded-2xl w-full max-w-lg p-10 shadow-2xl overflow-y-auto max-h-[90vh] custom-scrollbar">
         <div className="flex items-center gap-3 mb-2">
           <Clock className="text-blue-500" />
           <span className="text-xs font-bold text-blue-500 uppercase">Real-time Deployment</span>

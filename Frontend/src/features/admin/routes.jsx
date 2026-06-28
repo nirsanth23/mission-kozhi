@@ -31,6 +31,8 @@ import Assets from "./pages/Assets";
 import SupplierManagement from "./pages/SupplierManagement";
 import PendingRequests from "./pages/PendingRequests";
 import ReportsAnalytics from "./pages/ReportsAnalytics";
+import BillingAnalytics from "./pages/BillingAnalytics";
+import InsuranceClaims from "./pages/InsuranceClaims";
 import { MedicineProvider } from "../pharmacist/context/MedicineContext.jsx";
 
 
@@ -135,10 +137,10 @@ export default function AdminRoutes() {
       <Route path="inventory-control/pending-requests" element={<PendingRequests />} />
       <Route path="inventory-control/reports-analytics" element={<ReportsAnalytics />} />
       <Route path="inventory-control/suppliers" element={<SupplierManagement />} />
-      <Route path="billing" element={<PlaceholderPage title="Billing & Financial Analytics" />} />
+      <Route path="billing" element={<BillingAnalytics />} />
       <Route path="ambulance" element={<PlaceholderPage title="Ambulance Management" />} />
       <Route path="operation-theatre" element={<PlaceholderPage title="Operation Theatre" />} />
-      <Route path="insurance" element={<PlaceholderPage title="Insurance & Claims" />} />
+      <Route path="insurance" element={<InsuranceClaims />} />
       <Route path="blood-bank" element={<BloodBank />} />
       <Route path="blood-bank/add" element={<AddBloodUnit />} />
       <Route path="blood-bank/edit/:id" element={<AddBloodUnit />} />

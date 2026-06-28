@@ -3,7 +3,7 @@ import { Bed as BedIcon } from "lucide-react";
 
 const RoomCard = ({ room, getNurseName, getDoctorName, handleOpenAssignModal }) => {
   return (
-    <div className="group relative bg-white border border-gray-100 rounded-[32px] p-6 hover:shadow-xl hover:shadow-blue-50 transition-all duration-300">
+    <div className="group relative bg-white border border-gray-100 rounded-2xl p-6 shadow-sm hover:shadow-xl hover:shadow-blue-50 transition-all duration-300">
       <div className="flex items-start justify-between mb-6">
         <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
           room.roomCategory === 'Dressing' ? 'bg-orange-50 text-orange-500' :

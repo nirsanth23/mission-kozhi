@@ -27,8 +27,8 @@ const WardSidebar = ({ wards, beds, selectedWard, setSelectedWard, setShowAddWar
             <div 
               key={ward.id}
               onClick={() => setSelectedWard(ward)}
-              className={`p-5 rounded-3xl border-2 cursor-pointer transition-all relative group ${
-                selectedWard?.id === ward.id ? 'border-blue-500 bg-blue-50/50 shadow-md' : 'border-gray-100 bg-white hover:border-blue-200'
+              className={`p-5 rounded-xl border-2 cursor-pointer transition-all relative group shadow-sm ${
+                selectedWard?.id === ward.id ? 'border-[#0A1B44] bg-blue-50/50' : 'border-gray-100 bg-white hover:border-[#0A1B44]/30'
               }`}
             >
               <div className="flex justify-between items-start">
