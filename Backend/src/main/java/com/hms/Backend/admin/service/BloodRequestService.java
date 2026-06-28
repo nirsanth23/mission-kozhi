@@ -47,10 +47,13 @@ public class BloodRequestService {
     }
 
     @Transactional
-    public BloodRequest updateRequestStatus(Long id, String status) {
+    public BloodRequest updateRequestStatus(Long id, String status, String rejectionReason) {
         BloodRequest request = repository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Blood request not found"));
         request.setStatus(status);
+        if (rejectionReason != null) {
+            request.setRejectionReason(rejectionReason);
+        }
         return repository.save(request);
     }
 

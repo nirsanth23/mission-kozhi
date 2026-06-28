@@ -232,8 +232,8 @@ export const createBloodRequest = async (data) => {
   return response.data;
 };
 
-export const updateBloodRequestStatus = async (id, status) => {
-  const response = await axios.put(`${API_BASE}/blood-requests/${id}/status`, { status });
+export const updateBloodRequestStatus = async (id, status, rejectionReason = null) => {
+  const response = await axios.put(`${API_BASE}/blood-requests/${id}/status`, { status, rejectionReason });
   return response.data;
 };
 
