@@ -32,6 +32,8 @@ public class MedicineStock {
 
     private String expiryDate;
 
+    private Boolean deleted = false;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "medicine_id")
     @com.fasterxml.jackson.annotation.JsonIgnore

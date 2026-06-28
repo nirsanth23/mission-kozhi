@@ -293,48 +293,98 @@ const AdminWard = () => {
 
   const filteredBeds = selectedWard ? beds.filter(b => b.wardUnit === selectedWard.name) : [];
 
+  // Derived metrics for summary cards
+  const totalWards = wards.length;
+  const totalRooms = beds.length;
+  const occupiedRooms = beds.filter(b => b.status === 'Occupied').length;
+  const availableRooms = beds.filter(b => b.status === 'Available').length;
+
   if (loading) return <div className="p-8 text-center font-medium text-gray-500">Loading Ward Infrastructure...</div>;
 
   return (
-    <div className="flex gap-8 h-[calc(100vh-120px)]">
-      <WardSidebar 
-        wards={wards} 
-        beds={beds} 
-        selectedWard={selectedWard} 
-        setSelectedWard={setSelectedWard} 
-        setShowAddWardModal={setShowAddWardModal} 
-        handleDeleteWard={handleDeleteWard} 
-      />
+    <div className="max-w-[1600px] mx-auto min-h-screen pb-12 font-sans bg-gray-50/30 p-2 flex flex-col gap-6">
+      
+      {/* HEADER */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+        <div>
+          <h1 className="text-3xl font-bold text-[#0A1B44] tracking-tight">Ward Management</h1>
+          <p className="text-sm text-gray-500 mt-1">Manage wards, rooms, occupancy, and clinical staff assignments</p>
+        </div>
+        <div className="flex gap-4">
+          <button 
+            onClick={handleOpenAddRoomModal}
+            className="px-6 py-3 bg-[#0A1B44] text-white rounded-lg font-bold text-sm hover:bg-[#061E8A] transition shadow-md flex items-center gap-2"
+          >
+            <Plus size={16} /> Add Room
+          </button>
+        </div>
+      </div>
 
-      <div className="flex-1 bg-white rounded-[40px] border border-gray-100 shadow-sm overflow-hidden flex flex-col">
-        <div className="p-8 border-b border-gray-50 flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-black text-gray-900 uppercase tracking-tight">
-              {selectedWard?.name || "Select a Ward"}
-            </h1>
-            <p className="text-sm text-gray-500 font-medium">Room Management & Clinical Staff Assignment</p>
-          </div>
-          <div className="flex gap-4">
-            <button 
-              onClick={handleOpenAddRoomModal}
-              className="px-6 py-3 bg-gray-900 text-white rounded-2xl font-bold text-sm hover:bg-gray-800 transition shadow-lg shadow-gray-200"
-            >
-              Add Room
-            </button>
+      {/* KPI SUMMARY CARDS */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 border-l-4 border-l-blue-500 hover:shadow-md transition-shadow group">
+          <div className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Total Wards</div>
+          <div className="text-3xl font-black text-gray-900 flex justify-between items-center">
+            {totalWards}
           </div>
         </div>
+        <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 border-l-4 border-l-indigo-500 hover:shadow-md transition-shadow group">
+          <div className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Total Rooms</div>
+          <div className="text-3xl font-black text-gray-900 flex justify-between items-center">
+            {totalRooms}
+          </div>
+        </div>
+        <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 border-l-4 border-l-orange-500 hover:shadow-md transition-shadow group">
+          <div className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Occupied Rooms</div>
+          <div className="text-3xl font-black text-gray-900 flex justify-between items-center">
+            {occupiedRooms}
+          </div>
+        </div>
+        <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 border-l-4 border-l-green-500 hover:shadow-md transition-shadow group">
+          <div className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Available Rooms</div>
+          <div className="text-3xl font-black text-gray-900 flex justify-between items-center">
+            {availableRooms}
+          </div>
+        </div>
+      </div>
 
-        <div className="flex-1 overflow-y-auto p-8 custom-scrollbar">
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-            {filteredBeds.map(room => (
-              <RoomCard 
-                key={room.id} 
-                room={room} 
-                getNurseName={getNurseName} 
-                getDoctorName={getDoctorName} 
-                handleOpenAssignModal={handleOpenAssignModal} 
-              />
-            ))}
+      <div className="flex gap-6 h-[600px] flex-1">
+        <WardSidebar 
+          wards={wards} 
+          beds={beds} 
+          selectedWard={selectedWard} 
+          setSelectedWard={setSelectedWard} 
+          setShowAddWardModal={setShowAddWardModal} 
+          handleDeleteWard={handleDeleteWard} 
+        />
+
+        <div className="flex-1 bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col">
+          <div className="p-6 border-b border-gray-50 flex items-center justify-between bg-gray-50/50">
+            <div>
+              <h2 className="text-xl font-bold text-[#0A1B44]">
+                {selectedWard?.name || "Select a Ward"}
+              </h2>
+              <p className="text-xs text-gray-500 font-medium mt-1">Room Management & Clinical Staff Assignment</p>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-6 custom-scrollbar bg-gray-50/30">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+              {filteredBeds.map(room => (
+                <RoomCard 
+                  key={room.id} 
+                  room={room} 
+                  getNurseName={getNurseName} 
+                  getDoctorName={getDoctorName} 
+                  handleOpenAssignModal={handleOpenAssignModal} 
+                />
+              ))}
+            </div>
+            {filteredBeds.length === 0 && (
+              <div className="w-full text-center p-12 text-gray-400 font-medium">
+                No rooms configured for this ward yet.
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -342,7 +392,7 @@ const AdminWard = () => {
       {/* MODALS */}
       {showAddWardModal && (
         <div className="fixed inset-0 z-50 bg-gray-900/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-[40px] w-full max-w-lg p-10 shadow-2xl animate-in zoom-in-95 duration-200">
+          <div className="bg-white rounded-2xl w-full max-w-lg p-10 shadow-2xl animate-in zoom-in-95 duration-200">
             <h2 className="text-2xl font-black text-gray-900 mb-8">Create New Ward</h2>
             <form onSubmit={handleCreateWard} className="space-y-6">
               <div>
@@ -405,7 +455,7 @@ const AdminWard = () => {
 
       {showAddBedModal && (
         <div className="fixed inset-0 z-50 bg-gray-900/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-[40px] w-full max-w-lg p-10 shadow-2xl animate-in zoom-in-95 duration-200">
+          <div className="bg-white rounded-2xl w-full max-w-lg p-10 shadow-2xl animate-in zoom-in-95 duration-200">
             <h2 className="text-2xl font-black text-gray-900 mb-8">Configure New Room</h2>
             <form onSubmit={handleCreateBed} className="space-y-6">
               <div className="grid grid-cols-2 gap-6">

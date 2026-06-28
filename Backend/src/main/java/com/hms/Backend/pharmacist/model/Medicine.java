@@ -53,6 +53,7 @@ public class Medicine {
     private Boolean refrigerated = false;
     private Boolean controlled = false;
     private Boolean flammable = false;
+    private Boolean deleted = false;
 
     @Column(columnDefinition = "TEXT")
     private String howToUse;

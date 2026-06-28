@@ -50,9 +50,14 @@ public class PatientAppointmentController {
     }
 
     @PatchMapping("/{id}/checkin")
-    public ResponseEntity<PatientAppointment> checkInPatient(@PathVariable String id) {
-        PatientAppointment updated = appointmentService.checkInPatient(id);
+    public ResponseEntity<PatientAppointment> checkInPatient(@PathVariable String id, @RequestParam(required = false, defaultValue = "Cash") String method) {
+        PatientAppointment updated = appointmentService.checkInPatient(id, method);
         return new ResponseEntity<>(updated, HttpStatus.OK);
+    }
+
+    @GetMapping("/{id}/fees")
+    public ResponseEntity<java.util.Map<String, Double>> getFees(@PathVariable String id) {
+        return ResponseEntity.ok(appointmentService.getFeesForAppointment(id));
     }
 
     @GetMapping("/today")

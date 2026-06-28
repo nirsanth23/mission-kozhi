@@ -55,7 +55,7 @@ export default function CalendarCard() {
             <Arrow size={16} className="text-slate-300" />
           </div>
 
-          <div className="flex items-center gap-3 text-[#0F2E6B]">
+          <div className="flex items-center gap-3 text-[#061E8A]">
             <PharmacistButton
               variant="icon"
               size="iconSm"
@@ -99,7 +99,7 @@ export default function CalendarCard() {
                       className={[
                         "flex h-9 w-9 items-center justify-center rounded-full font-semibold",
                         empty ? "opacity-0" : "text-slate-700 hover:bg-slate-100",
-                        active ? "bg-[#e6eeff] text-[#0F2E6B] hover:bg-[#e6eeff]" : "",
+                        active ? "bg-[#e6eeff] text-[#061E8A] hover:bg-[#e6eeff]" : "",
                       ].join(" ")}
                     >
                       {d}

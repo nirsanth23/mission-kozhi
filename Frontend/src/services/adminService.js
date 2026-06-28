@@ -20,6 +20,31 @@ axios.interceptors.request.use(
 
 // Report endpoints
 export const getAllReports = () => axios.get(`${API_BASE}/reports`);
+export const getBillingDashboardStats = () => axios.get(`${API_BASE}/billing/dashboard`);
+export const getBillingInvoices = (params) => axios.get(`${API_BASE}/billing/invoices`, { params });
+export const createBillingInvoice = (data) => axios.post(`${API_BASE}/billing/invoices`, data);
+export const getBillingTransactions = (page = 0, size = 10) => axios.get(`${API_BASE}/billing/transactions`, { params: { page, size } });
+export const getInvoiceById = (id) => axios.get(`${API_BASE}/billing/invoices/${id}`);
+export const updateBillingDetails = (id, data) => axios.put(`${API_BASE}/billing/invoices/${id}`, data);
+export const lockInvoice = (id) => axios.put(`${API_BASE}/billing/invoices/${id}/lock`);
+export const processPayment = (id, data) => axios.post(`${API_BASE}/billing/invoices/${id}/payment`, data);
+export const processRefund = (id, data, reason) => axios.post(`${API_BASE}/billing/invoices/${id}/refund`, data, { params: { reason } });
+export const getBillingReceipt = (transactionId) => axios.get(`${API_BASE}/billing/transactions/${transactionId}/receipt`);
+
+// Insurance & Claims Endpoints
+export const getInsuranceClaimsDashboard = () => axios.get(`${API_BASE}/insurance-claims/dashboard`);
+export const getInsuranceClaims = (params) => axios.get(`${API_BASE}/insurance-claims/claims`, { params });
+export const getInsuranceClaimById = (id) => axios.get(`${API_BASE}/insurance-claims/claims/${id}`);
+export const createInsuranceClaim = (payload) => axios.post(`${API_BASE}/insurance-claims/claims`, payload);
+export const updateInsuranceClaim = (id, payload) => axios.put(`${API_BASE}/insurance-claims/claims/${id}`, payload);
+export const submitInsuranceClaim = (id) => axios.put(`${API_BASE}/insurance-claims/claims/${id}/submit`);
+export const reviewInsuranceClaim = (id, payload) => axios.put(`${API_BASE}/insurance-claims/claims/${id}/review`, payload);
+export const approveInsuranceClaim = (id, payload) => axios.put(`${API_BASE}/insurance-claims/claims/${id}/approve`, payload);
+export const rejectInsuranceClaim = (id, payload) => axios.put(`${API_BASE}/insurance-claims/claims/${id}/reject`, payload);
+export const settleInsuranceClaim = (id) => axios.put(`${API_BASE}/insurance-claims/claims/${id}/settle`);
+export const cancelInsuranceClaim = (id) => axios.put(`${API_BASE}/insurance-claims/claims/${id}/cancel`);
+export const validateInsuranceEligibility = (payload) => axios.post(`${API_BASE}/insurance-claims/eligibility/validate`, payload);
+
 export const getReportById = (id) => axios.get(`${API_BASE}/reports/${id}`);
 
 // Ward management endpoints
@@ -228,8 +253,15 @@ export const updateAsset = async (id, data) => {
   return response.data;
 };
 
-export const deleteAsset = async (id) => {
-  const response = await axios.delete(`${API_BASE}/assets/${id}`);
+export const deleteAsset = async (id, reason) => {
+  const response = await axios.delete(`${API_BASE}/assets/${id}`, {
+    params: reason ? { reason } : {}
+  });
+  return response.data;
+};
+
+export const getAllDisposals = async () => {
+  const response = await axios.get(`${API_BASE}/disposals`);
   return response.data;
 };
 
@@ -246,3 +278,28 @@ export const getAllUsers = async () => {
 
 
 
+
+export const getLabs = async () => {
+  const response = await axios.get('/api/admin/duty-schedule/labs');
+  return response;
+};
+
+export const validateDutyOverlap = async (staffId, date, time, _t) => {
+  const response = await axios.get('/api/admin/duty-schedule/validate-overlap', {
+    params: { staffId, date, time, _t }
+  });
+  return response;
+};
+
+export const sendUnitWeekNotification = async (staffType, unitName, weekStart, mainCategory = "", opdType = "") => {
+  const response = await axios.post('/api/admin/duty-schedule/notify-unit-week', null, {
+    params: {
+      staffType,
+      unitName,
+      weekStart,
+      mainCategory,
+      opdType
+    }
+  });
+  return response;
+};

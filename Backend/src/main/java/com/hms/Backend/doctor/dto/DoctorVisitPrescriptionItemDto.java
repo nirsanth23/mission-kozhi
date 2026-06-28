@@ -13,6 +13,7 @@ public class DoctorVisitPrescriptionItemDto {
     private String morningDose;
     private String afternoonDose;
     private String nightDose;
+    private String specialInstructions;
 
 
 

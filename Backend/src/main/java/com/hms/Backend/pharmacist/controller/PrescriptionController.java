@@ -43,4 +43,9 @@ public class PrescriptionController {
         // Keep status transitions centralized in the service so validation rules stay consistent.
         return prescriptionService.updatePrescriptionStatus(id, payload);
     }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/{id}")
+    public void deletePrescription(@PathVariable Long id, @org.springframework.web.bind.annotation.RequestParam(value = "reason", required = false) String reason) {
+        prescriptionService.deletePrescription(id, reason);
+    }
 }

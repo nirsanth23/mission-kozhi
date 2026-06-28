@@ -28,3 +28,4 @@ Backend/logs/
 Backend/uploads/
 Backend/src/main/resources/application.properties
 Frontend/node_modules/
+backend.log

@@ -145,17 +145,17 @@ export default function Settings() {
     }
   };
 
-  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all font-semibold text-slate-800";
+  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-800";
   const disabledInputCls = "w-full rounded-lg border border-slate-200 bg-slate-100 px-4 py-2.5 text-sm outline-none font-bold text-slate-400 cursor-not-allowed select-none";
   const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
-  const buttonCls = "flex items-center gap-2 bg-[#0F2E6B] hover:bg-[#0A1F4D] text-white px-5 py-2.5 rounded-lg text-xs font-bold shadow-md shadow-blue-900/10 hover:shadow-lg transition-all disabled:opacity-50 cursor-pointer";
+  const buttonCls = "flex items-center gap-2 bg-[#061E8A] hover:bg-[#04155f] text-white px-5 py-2.5 rounded-lg text-xs font-bold shadow-md shadow-blue-900/10 hover:shadow-lg transition-all disabled:opacity-50 cursor-pointer";
 
   return (
     <div className="bg-[#F2F4F7] min-h-screen p-8 text-left">
       {/* HEADER SECTION */}
       <div className="flex justify-between items-start mb-8">
         <div>
-          <h1 className="text-3xl font-extrabold text-[#0F2E6B] tracking-tight">Settings</h1>
+          <h1 className="text-3xl font-extrabold text-[#061E8A] tracking-tight">Settings</h1>
           <p className="text-slate-500 mt-1 font-medium text-sm">
             Manage your personal profile, credentials, and notification preferences.
           </p>
@@ -163,7 +163,7 @@ export default function Settings() {
       </div>
 
       {saveMessage && (
-        <div className="mb-6 rounded-xl px-5 py-3.5 text-xs font-bold bg-blue-50 text-[#0F2E6B] border border-blue-100 shadow-sm flex items-center gap-2">
+        <div className="mb-6 rounded-xl px-5 py-3.5 text-xs font-bold bg-blue-50 text-[#061E8A] border border-blue-100 shadow-sm flex items-center gap-2">
           <span>{saveMessage}</span>
         </div>
       )}
@@ -180,7 +180,7 @@ export default function Settings() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex items-center gap-4 px-6 py-3.5 rounded-2xl font-bold text-xs tracking-wide uppercase transition-all ${
                   isActive
-                    ? "bg-[#0F2E6B] text-white shadow-md shadow-blue-900/10"
+                    ? "bg-[#061E8A] text-white shadow-md shadow-blue-900/10"
                     : "bg-white text-slate-500 hover:bg-slate-50 border border-slate-100 hover:text-slate-700"
                 }`}
               >
@@ -305,7 +305,7 @@ export default function Settings() {
             <div className="flex-1 p-8">
               {/* Security form */}
               <div className="grid gap-6 max-w-xl">
-                <h3 className="text-sm font-extrabold text-[#0F2E6B] mb-2">Change Password</h3>
+                <h3 className="text-sm font-extrabold text-[#061E8A] mb-2">Change Password</h3>
 
                 <div className="relative">
                   <label className={labelCls}>Current Password</label>
@@ -375,7 +375,7 @@ export default function Settings() {
             <div className="flex-1 p-8">
               {/* Notification settings */}
               <div className="flex flex-col gap-5">
-                <h3 className="text-sm font-extrabold text-[#0F2E6B] mb-2">Push Notifications</h3>
+                <h3 className="text-sm font-extrabold text-[#061E8A] mb-2">Push Notifications</h3>
 
                 <ToggleRow
                   icon={<Monitor size={16} />}
@@ -425,7 +425,7 @@ function ToggleRow({ icon, title, description, checked, onChange }) {
   return (
     <div className="flex items-center justify-between p-5 bg-slate-50 rounded-xl border border-slate-100">
       <div className="flex gap-4 items-center">
-        <div className="p-2.5 bg-blue-50 text-[#0F2E6B] rounded-lg">
+        <div className="p-2.5 bg-blue-50 text-[#061E8A] rounded-lg">
           {icon}
         </div>
         <div>
@@ -437,7 +437,7 @@ function ToggleRow({ icon, title, description, checked, onChange }) {
         type="checkbox"
         checked={checked}
         onChange={onChange}
-        className="w-10 h-5 appearance-none bg-slate-300 rounded-full relative cursor-pointer checked:bg-[#0F2E6B] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5"
+        className="w-10 h-5 appearance-none bg-slate-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5"
       />
     </div>
   );

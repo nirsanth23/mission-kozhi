@@ -3,10 +3,11 @@ import { Bell, LogOut, CheckCircle, Info, Search, ChevronDown, User, Settings } 
 import { useNavigate } from "react-router-dom";
 import { logout } from "../../auth/services/authService";
 import * as notificationService from "../services/adminNotificationService";
-import logo from "../../../assets/healing_nest_logo.png";
+import { useHospitalLogo } from "../../../hooks/useHospitalLogo";
 
 const AdminNavbar = () => {
   const navigate = useNavigate();
+  const { logo: hospitalLogo, name: hospitalName } = useHospitalLogo();
   const [notifications, setNotifications] = useState([]);
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
   const [showUserDropdown, setShowUserDropdown] = useState(false);
@@ -71,19 +72,18 @@ const AdminNavbar = () => {
   const unreadCount = notifications.filter(n => !n.read).length;
 
   return (
-    <nav className="bg-white border-b border-gray-100 px-0 h-[70px] sticky top-0 z-50 flex items-center justify-between">
+    <nav className="bg-white border-b border-gray-100 px-6 h-[75px] sticky top-0 z-50 flex items-center justify-between">
       
       {/* Left: Brand Logo */}
-      <div className="w-64 flex-shrink-0 flex items-center pl-[30px] gap-3 cursor-pointer" onClick={() => navigate("/admin")}>
+      <div className="flex items-center pl-1 gap-3 cursor-pointer" onClick={() => navigate("/admin")}>
         <img 
-          src={logo} 
-          alt="HealingNestCare Logo" 
+          src={hospitalLogo} 
+          alt={`${hospitalName} Logo`} 
           className="object-contain" 
-          style={{ width: "95px", height: "50px" }} 
+          style={{ width: "110px", height: "62px" }} 
         />
-        <div className="hidden lg:flex flex-col border-l border-gray-150 pl-3">
-          <span className="text-[14px] font-bold text-[#0F2E6B] leading-tight">HealingNestCare</span>
-          <span className="text-[9px] font-semibold text-gray-400 tracking-wider uppercase">Hospital Management</span>
+        <div className="hidden lg:flex items-center border-l border-gray-150 pl-3 h-8">
+          <span className="text-[15px] font-bold text-[#0F2E6B] truncate max-w-[180px]" title={hospitalName}>{hospitalName}</span>
         </div>
       </div>
 
@@ -91,13 +91,13 @@ const AdminNavbar = () => {
       <div className="flex-1 max-w-md mx-0 relative hidden md:block">
         <div className="relative group">
           <Search
-            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#0F2E6B] transition-colors"
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#061E8A] transition-colors"
             size={16}
           />
           <input
             type="text"
             placeholder="Search records..."
-            className="w-full bg-[#F3F6FA] border border-transparent rounded-xl py-2 pl-10 pr-4 text-xs focus:bg-white focus:border-gray-200 focus:ring-2 focus:ring-[#0F2E6B]/5 transition-all outline-none text-gray-700"
+            className="w-full bg-[#F3F6FA] border border-transparent rounded-xl py-2 pl-10 pr-4 text-xs focus:bg-white focus:border-gray-200 focus:ring-2 focus:ring-[#061E8A]/5 transition-all outline-none text-gray-700"
           />
         </div>
       </div>
@@ -110,7 +110,7 @@ const AdminNavbar = () => {
           <button 
             onClick={() => setShowNotifDropdown(!showNotifDropdown)}
             className={`p-2.5 rounded-xl transition-all relative cursor-pointer ${
-              showNotifDropdown ? "bg-slate-50 text-[#0F2E6B]" : "hover:bg-slate-50 text-gray-500 hover:text-gray-800"
+              showNotifDropdown ? "bg-slate-50 text-[#061E8A]" : "hover:bg-slate-50 text-gray-500 hover:text-gray-800"
             }`}
           >
             <Bell className="w-5 h-5" />
@@ -125,7 +125,7 @@ const AdminNavbar = () => {
           {showNotifDropdown && (
             <div className="absolute right-0 mt-2.5 w-80 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200">
               <div className="p-4 bg-slate-50 border-b border-gray-100 flex justify-between items-center text-left">
-                <h3 className="font-bold text-xs text-[#0F2E6B] uppercase tracking-wider">Notifications</h3>
+                <h3 className="font-bold text-xs text-[#061E8A] uppercase tracking-wider">Notifications</h3>
                 {unreadCount > 0 && (
                   <span className="text-[9px] font-black bg-red-500 text-white px-2 py-0.5 rounded-full">
                     {unreadCount} New
@@ -139,11 +139,11 @@ const AdminNavbar = () => {
                   notifications.map((n) => (
                     <div 
                       key={n.id} 
-                      className={`p-4 transition-colors flex gap-3 cursor-pointer ${!n.read ? "bg-[#0F2E6B]/5 hover:bg-[#0F2E6B]/10" : "hover:bg-slate-50"}`}
+                      className={`p-4 transition-colors flex gap-3 cursor-pointer ${!n.read ? "bg-[#061E8A]/5 hover:bg-[#061E8A]/10" : "hover:bg-slate-50"}`}
                       onClick={() => !n.read && handleMarkRead(n.id)}
                     >
                       <div className="mt-1">
-                        {n.type === "FIRST_LOGIN" ? <CheckCircle className="text-green-500" size={15} /> : <Info className="text-[#0F2E6B]" size={15} />}
+                        {n.type === "FIRST_LOGIN" ? <CheckCircle className="text-green-500" size={15} /> : <Info className="text-[#061E8A]" size={15} />}
                       </div>
                       <div className="flex-1">
                         <p className={`text-xs leading-tight ${!n.read ? "font-bold text-gray-900" : "text-gray-600"}`}>{n.title}</p>
@@ -170,7 +170,7 @@ const AdminNavbar = () => {
             className="flex items-center gap-3 p-1.5 hover:bg-slate-50 rounded-xl transition-all cursor-pointer text-left"
           >
             {/* Avatar image/initials */}
-            <div className="w-9 h-9 rounded-full bg-[#0B2265] text-white flex items-center justify-center font-bold text-xs shadow-sm shadow-[#0B2265]/10">
+            <div className="w-9 h-9 rounded-full bg-[#061E8A] text-white flex items-center justify-center font-bold text-xs shadow-sm shadow-[#061E8A]/10">
               {userFullName.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase()}
             </div>
             

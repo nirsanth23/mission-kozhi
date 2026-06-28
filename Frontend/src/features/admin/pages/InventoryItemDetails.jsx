@@ -87,7 +87,7 @@ export default function InventoryItemDetails({ viewingItem, setViewingItem, hand
         icon: "success",
         title: "Stock Incremented",
         text: `Successfully added ${quantityVal} units to "${viewingItem.name}".`,
-        confirmButtonColor: "#0B2265",
+        confirmButtonColor: "#061E8A",
         timer: 1500,
         showConfirmButton: false
       });
@@ -148,7 +148,7 @@ export default function InventoryItemDetails({ viewingItem, setViewingItem, hand
         icon: "success",
         title: "Batch Updated",
         text: `Batch ${editingBatch.batchId} has been updated successfully.`,
-        confirmButtonColor: "#0B2265",
+        confirmButtonColor: "#061E8A",
         timer: 1500,
         showConfirmButton: false
       });
@@ -176,13 +176,13 @@ export default function InventoryItemDetails({ viewingItem, setViewingItem, hand
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
           <div className="text-xs font-bold text-gray-400 flex items-center gap-1.5">
             <span
-              className="cursor-pointer hover:text-[#0B2265] transition-colors"
+              className="cursor-pointer hover:text-[#061E8A] transition-colors"
               onClick={() => setViewingItem(null)}
             >
               Inventory Control
             </span>
             <span>/</span>
-            <span className="text-[#0B2265]">{viewingItem.name}</span>
+            <span className="text-[#061E8A]">{viewingItem.name}</span>
           </div>
 
           <button
@@ -208,9 +208,9 @@ export default function InventoryItemDetails({ viewingItem, setViewingItem, hand
               </span>
               <span className="text-xs font-extrabold text-slate-400">• {viewingItem.category || "General"}</span>
             </div>
-            <h1 className="text-2xl md:text-3xl font-black text-[#0B2265] tracking-tight leading-tight mt-2">{viewingItem.name}</h1>
+            <h1 className="text-2xl md:text-3xl font-black text-[#061E8A] tracking-tight leading-tight mt-2">{viewingItem.name}</h1>
             <div className="text-[10px] font-black text-slate-400 mt-2.5 tracking-wider flex items-center gap-3">
-              <span>ID: <span className="font-mono text-slate-600 select-all">{viewingItem.sku || "N/A"}</span></span>
+              <span>ID: <span className="font-['Poppins'] text-slate-600 select-all">{viewingItem.sku || "N/A"}</span></span>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -248,14 +248,14 @@ export default function InventoryItemDetails({ viewingItem, setViewingItem, hand
           <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-5">
             <div className="flex items-center gap-3 border-b border-slate-50 pb-3">
               <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl"><DollarSign size={18} /></div>
-              <h2 className="text-sm font-extrabold text-[#0B2265]">Inventory Numbers & Cost</h2>
+              <h2 className="text-sm font-extrabold text-[#061E8A]">Inventory Numbers & Cost</h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
               <div>
                 <span className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Stock Level</span>
                 <div className="text-xs font-bold text-slate-800 bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-100 flex items-center justify-between">
-                  <span className="text-sm font-black text-[#0B2265]">{viewingItem.stock}</span>
+                  <span className="text-sm font-black text-[#061E8A] font-['Poppins']">{viewingItem.stock}</span>
                   <span className="text-[10px] text-slate-400 font-bold">{viewingItem.unit || "Units"}</span>
                 </div>
               </div>
@@ -269,17 +269,17 @@ export default function InventoryItemDetails({ viewingItem, setViewingItem, hand
 
               <div>
                 <span className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Unit Cost</span>
-                <div className="text-xs font-bold text-[#0B2265] bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-100 font-mono">
-                  ${Number(viewingItem.cost || 0).toFixed(2)}
+                <div className="text-xs font-bold text-[#061E8A] bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-100 font-['Poppins']">
+                  LKR {Number(viewingItem.cost || 0).toFixed(2)}
                 </div>
               </div>
             </div>
 
             {/* Total Asset Valuation Banner */}
-            <div className="bg-[#0B2265]/5 p-4 rounded-xl border border-[#0B2265]/10 flex items-center justify-between mt-2">
-              <span className="text-xs font-extrabold text-[#0B2265]/80">Total Inventory Asset Value:</span>
-              <span className="text-base font-black text-[#0B2265] font-mono">
-                ${totalVal.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            <div className="bg-[#061E8A]/5 p-4 rounded-xl border border-[#061E8A]/10 flex items-center justify-between mt-2">
+              <span className="text-xs font-extrabold text-[#061E8A]/80">Total Inventory Asset Value:</span>
+              <span className="text-base font-black text-[#061E8A] font-['Poppins']">
+                LKR  {totalVal.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
             </div>
           </div>
@@ -288,13 +288,13 @@ export default function InventoryItemDetails({ viewingItem, setViewingItem, hand
           <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-5">
             <div className="flex items-center gap-3 border-b border-slate-50 pb-3">
               <div className="p-2 bg-indigo-50 text-indigo-600 rounded-xl"><Tag size={18} /></div>
-              <h2 className="text-sm font-extrabold text-[#0B2265]">Batch & Code Tracking</h2>
+              <h2 className="text-sm font-extrabold text-[#061E8A]">Batch & Code Tracking</h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
               <div>
                 <span className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">SKU Catalog Code</span>
-                <div className="text-xs font-mono font-bold text-slate-800 bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-100">
+                <div className="text-xs font-['Poppins'] font-bold text-slate-800 bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-100">
                   {viewingItem.sku || "N/A"}
                 </div>
               </div>
@@ -310,7 +310,7 @@ export default function InventoryItemDetails({ viewingItem, setViewingItem, hand
               <div>
                 <span className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Expiration Date</span>
                 <div className="text-xs font-bold text-slate-800 bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-100 flex items-center justify-between">
-                  <span>{viewingItem.expirationDate || "Never Expires"}</span>
+                  <span className="font-['Poppins']">{viewingItem.expirationDate || "Never Expires"}</span>
                   {viewingItem.expirationDate && (
                     <span className={`text-[9px] font-black px-2 py-0.5 rounded ${new Date(viewingItem.expirationDate) < new Date()
                       ? "bg-red-50 text-red-600"
@@ -328,7 +328,7 @@ export default function InventoryItemDetails({ viewingItem, setViewingItem, hand
           <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
             <div className="px-6 py-4 flex items-center justify-between border-b border-slate-100">
               <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">INVENTORY LOG</h3>
-              <div className="flex items-center gap-4 text-[10px] font-black text-[#0B2265]">
+              <div className="flex items-center gap-4 text-[10px] font-black text-[#061E8A]">
                 <span className="flex items-center gap-1 cursor-pointer hover:underline">
                   <Filter size={11} />
                   Filter
@@ -352,14 +352,14 @@ export default function InventoryItemDetails({ viewingItem, setViewingItem, hand
                 <tbody className="divide-y divide-slate-50">
                   {batches.map((batch, idx) => (
                     <tr key={idx} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="py-3 px-6 font-semibold">{batch.date}</td>
-                      <td className="py-3 px-6 font-semibold text-slate-400">{batch.batchId}</td>
-                      <td className="py-3 px-6 font-bold">{batch.quantity}</td>
+                      <td className="py-3 px-6 font-semibold font-['Poppins']">{batch.date}</td>
+                      <td className="py-3 px-6 font-semibold text-slate-400 font-['Poppins']">{batch.batchId}</td>
+                      <td className="py-3 px-6 font-bold font-['Poppins']">{batch.quantity}</td>
                       <td className="py-3 px-6">
                         <div className="flex items-center justify-center gap-2">
                           <button
                             onClick={() => handleOpenEditBatch(batch)}
-                            className="p-1.5 text-[#0B2265]/60 hover:text-[#0B2265] hover:bg-blue-50 rounded-lg transition-all cursor-pointer"
+                            className="p-1.5 text-[#061E8A]/60 hover:text-[#061E8A] hover:bg-blue-50 rounded-lg transition-all cursor-pointer"
                             title="Edit batch"
                           >
                             <Pencil size={13} />
@@ -395,15 +395,15 @@ export default function InventoryItemDetails({ viewingItem, setViewingItem, hand
           {/* Supplier Information Card */}
           <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-4">
             <div className="flex items-center gap-2 mb-2 pb-2.5 border-b border-slate-50">
-              <Truck size={16} className="text-[#0B2265]" />
-              <h3 className="font-extrabold text-sm text-[#0B2265]">Supplier Information</h3>
+              <Truck size={16} className="text-[#061E8A]" />
+              <h3 className="font-extrabold text-sm text-[#061E8A]">Supplier Information</h3>
             </div>
 
             <div className="space-y-4">
               <div>
                 <span className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">Preferred Vendor</span>
                 <div className="text-xs font-extrabold text-slate-800 bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-100 flex items-center gap-2">
-                  <TrendingUp size={14} className="text-[#0B2265]" />
+                  <TrendingUp size={14} className="text-[#061E8A]" />
                   {viewingItem.supplier || "No Preferred Vendor"}
                 </div>
               </div>
@@ -414,9 +414,9 @@ export default function InventoryItemDetails({ viewingItem, setViewingItem, hand
                   onClick={() => {
                     Swal.fire({
                       title: "Contact Representative",
-                      html: `Contact info for ${viewingItem.supplier}:<br/><br/><strong>Email:</strong> representative@pharmacudo.lk<br/><strong>Phone:</strong> +94 (11) 245-6789`,
+                      html: `Contact info for ${viewingItem.supplier}:<br/><br/><strong>Email:</strong> representative@pharmacudo.lk<br/><strong>Phone:</strong> <span style="font-family: Poppins, sans-serif;">+94 (11) 245-6789</span>`,
                       icon: "info",
-                      confirmButtonColor: "#0B2265",
+                      confirmButtonColor: "#061E8A",
                       borderRadius: "12px",
                       customClass: {
                         popup: 'shadow-2xl border border-gray-100 font-sans',
@@ -425,7 +425,7 @@ export default function InventoryItemDetails({ viewingItem, setViewingItem, hand
                       }
                     });
                   }}
-                  className="w-full py-2.5 bg-[#0B2265] hover:bg-[#081a4d] text-white text-xs font-black rounded-xl shadow-md shadow-[#0B2265]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer text-center flex items-center justify-center gap-2"
+                  className="w-full py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white text-xs font-black rounded-xl shadow-md shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer text-center flex items-center justify-center gap-2"
                 >
                   <Truck size={12} /> CONTACT REPRESENTATIVE
                 </button>
@@ -461,7 +461,7 @@ export default function InventoryItemDetails({ viewingItem, setViewingItem, hand
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-slate-50 rounded-2xl shadow-2xl border border-slate-100 w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col font-sans">
             {/* Modal Header */}
-            <div className="bg-[#0B2265] text-white px-6 py-4 flex items-center justify-between font-sans shadow-sm">
+            <div className="bg-[#061E8A] text-white px-6 py-4 flex items-center justify-between font-sans shadow-sm">
               <div className="flex items-center gap-2">
                 <Pencil size={16} />
                 <h3 className="font-extrabold text-sm tracking-wide uppercase">Edit Batch / Update Record</h3>
@@ -478,8 +478,8 @@ export default function InventoryItemDetails({ viewingItem, setViewingItem, hand
             {/* Form */}
             <form onSubmit={handleEditBatchSubmit} className="p-6 space-y-5 bg-white">
               <div>
-                <h2 className="text-lg font-extrabold text-[#0B2265] tracking-tight">Edit Stock Batch</h2>
-                <p className="text-slate-500 text-xs font-medium mt-0.5">Update quantity or expiry date for batch <span className="font-bold text-[#0B2265]">{editingBatch.batchId}</span>.</p>
+                <h2 className="text-lg font-extrabold text-[#061E8A] tracking-tight">Edit Stock Batch</h2>
+                <p className="text-slate-500 text-xs font-medium mt-0.5">Update quantity or expiry date for batch <span className="font-bold text-[#061E8A] font-['Poppins']">{editingBatch.batchId}</span>.</p>
               </div>
 
               <div className="grid grid-cols-1 gap-4">
@@ -493,7 +493,7 @@ export default function InventoryItemDetails({ viewingItem, setViewingItem, hand
                     value={editBatchForm.quantity}
                     onChange={(e) => setEditBatchForm(p => ({ ...p, quantity: e.target.value }))}
                     placeholder="0"
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-800"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-800 font-['Poppins']"
                   />
                 </div>
 
@@ -503,7 +503,7 @@ export default function InventoryItemDetails({ viewingItem, setViewingItem, hand
                     type="date"
                     value={editBatchForm.expiryDate}
                     onChange={(e) => setEditBatchForm(p => ({ ...p, expiryDate: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-800"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-800 font-['Poppins']"
                   />
                 </div>
               </div>
@@ -527,7 +527,7 @@ export default function InventoryItemDetails({ viewingItem, setViewingItem, hand
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-[#0B2265] hover:bg-[#081a4d] text-white rounded-xl font-bold transition-all shadow-md shadow-[#0B2265]/10 text-xs cursor-pointer flex items-center gap-1.5"
+                  className="px-4 py-2 bg-[#061E8A] hover:bg-[#04155f] text-white rounded-xl font-bold transition-all shadow-md shadow-[#061E8A]/10 text-xs cursor-pointer flex items-center gap-1.5"
                 >
                   <Pencil size={14} /> Save Batch
                 </button>
@@ -541,7 +541,7 @@ export default function InventoryItemDetails({ viewingItem, setViewingItem, hand
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-slate-50 rounded-2xl shadow-2xl border border-slate-100 w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col font-sans">
             {/* Modal Header */}
-            <div className="bg-[#0B2265] text-white px-6 py-4 flex items-center justify-between font-sans shadow-sm">
+            <div className="bg-[#061E8A] text-white px-6 py-4 flex items-center justify-between font-sans shadow-sm">
               <div className="flex items-center gap-2">
                 <PackagePlus size={16} />
                 <h3 className="font-extrabold text-sm tracking-wide uppercase">Order Supply / Add Stock</h3>
@@ -558,7 +558,7 @@ export default function InventoryItemDetails({ viewingItem, setViewingItem, hand
             {/* Form */}
             <form onSubmit={handleOrderSubmit} className="p-6 space-y-5 bg-white">
               <div>
-                <h2 className="text-lg font-extrabold text-[#0B2265] tracking-tight">Add New Stock Batch</h2>
+                <h2 className="text-lg font-extrabold text-[#061E8A] tracking-tight">Add New Stock Batch</h2>
                 <p className="text-slate-500 text-xs font-medium mt-0.5">Increment inventory logs with clean lot tracking metrics.</p>
               </div>
 
@@ -573,7 +573,7 @@ export default function InventoryItemDetails({ viewingItem, setViewingItem, hand
                     value={orderForm.quantity}
                     onChange={(e) => setOrderForm(p => ({ ...p, quantity: e.target.value }))}
                     placeholder="0"
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-800"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-800 font-['Poppins']"
                   />
                 </div>
 
@@ -584,7 +584,7 @@ export default function InventoryItemDetails({ viewingItem, setViewingItem, hand
                     required
                     value={orderForm.expiryDate}
                     onChange={(e) => setOrderForm(p => ({ ...p, expiryDate: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-800"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-800 font-['Poppins']"
                   />
                 </div>
               </div>
@@ -608,7 +608,7 @@ export default function InventoryItemDetails({ viewingItem, setViewingItem, hand
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-[#0B2265] hover:bg-[#081a4d] text-white rounded-xl font-bold transition-all shadow-md shadow-[#0B2265]/10 text-xs cursor-pointer flex items-center gap-1.5"
+                  className="px-4 py-2 bg-[#061E8A] hover:bg-[#04155f] text-white rounded-xl font-bold transition-all shadow-md shadow-[#061E8A]/10 text-xs cursor-pointer flex items-center gap-1.5"
                 >
                   <Plus size={14} /> Append Stock Batch
                 </button>

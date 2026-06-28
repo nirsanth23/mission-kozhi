@@ -25,6 +25,8 @@ import Physiotherapy from './pages/Physiotherapy';
 import BloodBank from './pages/BloodBank';
 import Dietary from './pages/Dietary';
 import PatientDietaryDetail from './pages/PatientDietaryDetail';
+import DoctorProfile from './pages/DoctorProfile';
+import Prescriptions from './pages/Prescriptions';
 
 const PlaceholderPage = ({ title }) => (
   <div className="p-8 bg-white rounded-3xl border border-gray-200 shadow-sm">
@@ -59,8 +61,8 @@ function DoctorRoutes() {
         <Route path="blood-bank" element={<BloodBank />} />
         <Route path="dietary" element={<Dietary />} />
         <Route path="dietary/:patientId" element={<PatientDietaryDetail />} />
-        <Route path="prescriptions" element={<PlaceholderPage title="Prescriptions" />} />
-        <Route path="profile" element={<Navigate to="/doctor/settings" replace />} />
+        <Route path="prescriptions" element={<Prescriptions />} />
+        <Route path="profile" element={<DoctorProfile />} />
 
         <Route path="patients/:id" element={<PatientDetails />} />
         <Route path="patients/:id/consultation" element={<Consultation />} />

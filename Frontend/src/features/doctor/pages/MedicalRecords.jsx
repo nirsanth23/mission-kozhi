@@ -8,86 +8,45 @@ import {
   ChevronDown, 
   SlidersHorizontal, 
   Plus, 
-  MoreVertical,
-  ChevronLeft,
-  ChevronRight,
-  ArrowRight,
-  ShieldAlert,
-  Globe,
-  ShieldCheck,
-  Bell
+  ChevronLeft, 
+  ChevronRight, 
+  ArrowRight, 
+  ShieldAlert, 
+  Globe, 
+  ShieldCheck, 
+  Bell 
 } from 'lucide-react';
 import Swal from 'sweetalert2';
-
-// ─── Patient Medical Records Dataset ───
-const MOCK_RECORDS = [
-  {
-    id: 1,
-    patientId: 'MED-90432-EV',
-    name: 'Eleanor Vance',
-    avatar: 'https://randomuser.me/api/portraits/women/68.jpg',
-    dept: 'Neurology',
-    date: 'Oct 24, 2023',
-    time: '09:42 AM',
-    securityStatus: 'Confidential',
-    securityClass: 'bg-red-50 text-red-600 border-red-100',
-    dischargeStatus: 'Active',
-    dischargeClass: 'bg-blue-50 text-blue-600 border-blue-100'
-  },
-  {
-    id: 2,
-    patientId: 'MED-77210-MS',
-    name: 'Marcus Sterling',
-    avatar: 'https://randomuser.me/api/portraits/men/45.jpg',
-    dept: 'Cardiology',
-    date: 'Oct 23, 2023',
-    time: '02:15 PM',
-    securityStatus: 'Restricted',
-    securityClass: 'bg-amber-50 text-amber-600 border-amber-100',
-    dischargeStatus: 'Discharged',
-    dischargeClass: 'bg-gray-100 text-gray-500 border-gray-250/60'
-  },
-  {
-    id: 3,
-    patientId: 'MED-55319-JR',
-    name: 'Juliana Reyes',
-    avatar: 'https://randomuser.me/api/portraits/women/12.jpg',
-    dept: 'Emergency Room',
-    date: 'Oct 23, 2023',
-    time: '11:05 AM',
-    securityStatus: 'Standard',
-    securityClass: 'bg-blue-50 text-blue-600 border-blue-100',
-    dischargeStatus: 'Active',
-    dischargeClass: 'bg-blue-50 text-blue-600 border-blue-100'
-  },
-  {
-    id: 4,
-    patientId: 'MED-11409-AK',
-    name: 'Arthur Kensington',
-    initials: 'AK',
-    avatarBg: 'bg-gray-100 text-[#061E8A]',
-    dept: 'Pathology',
-    date: 'Oct 22, 2023',
-    time: '05:30 PM',
-    securityStatus: 'Confidential',
-    securityClass: 'bg-red-50 text-red-600 border-red-100',
-    dischargeStatus: 'Pending',
-    dischargeClass: 'bg-[#FFFBEB] text-[#D97706] border-amber-100'
-  }
-];
+import { getDoctorPatients } from '../api/patientsApi';
 
 const MedicalRecords = () => {
   const navigate = useNavigate();
+  const [records, setRecords] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDept, setSelectedDept] = useState('All Departments');
   const [selectedPrivacy, setSelectedPrivacy] = useState('Privacy Level');
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 4;
-  const mockTotalRecords = 12842;
-  const totalPages = 1285;
 
   // Countdown timer state
   const [timeLeft, setTimeLeft] = useState({ hours: 4, minutes: 22, seconds: 59 });
+
+  useEffect(() => {
+    const fetchRecords = async () => {
+      try {
+        setLoading(true);
+        const data = await getDoctorPatients();
+        setRecords(data);
+      } catch (err) {
+        console.error('Failed to load patient records:', err);
+        setRecords([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchRecords();
+  }, []);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -99,7 +58,6 @@ const MedicalRecords = () => {
         } else if (prev.hours > 0) {
           return { hours: prev.hours - 1, minutes: 59, seconds: 59 };
         } else {
-          // Restart timer fallback
           return { hours: 4, minutes: 22, seconds: 59 };
         }
       });
@@ -110,70 +68,29 @@ const MedicalRecords = () => {
 
   const handleCreateRecord = () => {
     Swal.fire({
-      title: 'Create New Medical Record',
-      html: `
-        <div class="text-left space-y-3 mt-2">
-          <div>
-            <label class="block text-xs font-bold text-gray-500 uppercase">Patient Name</label>
-            <input id="rec-name" type="text" class="w-full mt-1 px-3 py-2 border rounded-lg text-sm" placeholder="e.g. John Doe" />
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-bold text-gray-500 uppercase">Department</label>
-              <select id="rec-dept" class="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-white">
-                <option>Neurology</option>
-                <option>Cardiology</option>
-                <option>Emergency Room</option>
-                <option>Pathology</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-gray-500 uppercase">Privacy Level</label>
-              <select id="rec-privacy" class="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-white">
-                <option>Standard</option>
-                <option>Restricted</option>
-                <option>Confidential</option>
-              </select>
-            </div>
-          </div>
-        </div>
-      `,
-      showCancelButton: true,
+      title: 'Admissions Notice',
+      text: 'Patient registration and record initialization must be performed through the Receptionist Portal. Please contact admissions to register a new patient.',
+      icon: 'warning',
       confirmButtonColor: '#061E8A',
-      confirmButtonText: 'Create Record',
-      cancelButtonText: 'Cancel',
-      preConfirm: () => {
-        const name = document.getElementById('rec-name').value;
-        const dept = document.getElementById('rec-dept').value;
-        const privacy = document.getElementById('rec-privacy').value;
-        if (!name) {
-          Swal.showValidationMessage('Patient name is required');
-        }
-        return { name, dept, privacy };
-      }
-    }).then((res) => {
-      if (res.isConfirmed) {
-        Swal.fire({
-          title: 'Success',
-          text: `Medical record for ${res.value.name} created successfully.`,
-          icon: 'success',
-          confirmButtonColor: '#061E8A'
-        });
-      }
+      confirmButtonText: 'Understood'
     });
   };
 
   const handleViewDetails = (patient) => {
+    const dept = patient.isInpatient ? (patient.department || 'General') : 'Outpatient';
+    const securityStatus = patient.isInpatient ? 'Confidential' : 'Standard';
+    const dischargeStatus = patient.isInpatient ? 'Active' : 'Discharged';
+
     Swal.fire({
       title: `Medical Record Summary`,
       html: `
         <div class="text-left text-sm space-y-2.5 border-t border-b border-gray-100 py-3 my-2">
           <p><strong>Patient Name:</strong> ${patient.name}</p>
-          <p><strong>Record ID:</strong> ${patient.patientId}</p>
-          <p><strong>Department:</strong> ${patient.dept}</p>
-          <p><strong>Last Updated:</strong> ${patient.date} at ${patient.time}</p>
-          <p><strong>Security Level:</strong> <span class="uppercase font-bold">${patient.securityStatus}</span></p>
-          <p><strong>Discharge Status:</strong> <span class="uppercase font-bold">${patient.dischargeStatus}</span></p>
+          <p><strong>Record ID:</strong> ${patient.patientCode}</p>
+          <p><strong>Department:</strong> ${dept}</p>
+          <p><strong>Registered Date:</strong> ${patient.registeredDate}</p>
+          <p><strong>Security Level:</strong> <span class="uppercase font-bold">${securityStatus}</span></p>
+          <p><strong>Discharge Status:</strong> <span class="uppercase font-bold">${dischargeStatus}</span></p>
         </div>
       `,
       showCancelButton: true,
@@ -182,21 +99,44 @@ const MedicalRecords = () => {
       cancelButtonText: 'Close'
     }).then((result) => {
       if (result.isConfirmed) {
-        Swal.fire('Access Granted', 'Opening full record view...', 'success');
+        navigate(`/doctor/patients/${patient.id}`, {
+          state: {
+            fromLabel: 'Medical Records',
+            fromPath: '/doctor/records'
+          }
+        });
       }
     });
   };
 
   // Filter dynamic results
   const filteredRecords = useMemo(() => {
-    return MOCK_RECORDS.filter(rec => {
+    return records.filter(rec => {
       const matchSearch = rec.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          rec.patientId.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchDept = selectedDept === 'All Departments' || rec.dept === selectedDept;
-      const matchPrivacy = selectedPrivacy === 'Privacy Level' || rec.securityStatus === selectedPrivacy;
+                          rec.patientCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          rec.mobileNumber.toLowerCase().includes(searchQuery.toLowerCase());
+      
+      const dept = rec.isInpatient ? (rec.department || 'General') : 'Outpatient';
+      const matchDept = selectedDept === 'All Departments' || 
+                        (selectedDept === 'Neurology' && dept.toLowerCase().includes('neurology')) ||
+                        (selectedDept === 'Cardiology' && dept.toLowerCase().includes('cardiology')) ||
+                        (selectedDept === 'Emergency Room' && (dept.toLowerCase().includes('emergency') || dept.toLowerCase().includes('er'))) ||
+                        (selectedDept === 'Pathology' && dept.toLowerCase().includes('pathology')) ||
+                        (selectedDept === 'Outpatient' && dept === 'Outpatient');
+
+      const securityStatus = rec.isInpatient ? 'Confidential' : 'Standard';
+      const matchPrivacy = selectedPrivacy === 'Privacy Level' || securityStatus === selectedPrivacy;
+      
       return matchSearch && matchDept && matchPrivacy;
     });
-  }, [searchQuery, selectedDept, selectedPrivacy]);
+  }, [records, searchQuery, selectedDept, selectedPrivacy]);
+
+  const totalPages = Math.ceil(filteredRecords.length / itemsPerPage) || 1;
+
+  const paginatedRecords = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return filteredRecords.slice(start, start + itemsPerPage);
+  }, [filteredRecords, currentPage, itemsPerPage]);
 
   const handlePrevPage = () => {
     if (currentPage > 1) setCurrentPage(currentPage - 1);
@@ -206,7 +146,6 @@ const MedicalRecords = () => {
     if (currentPage < totalPages) setCurrentPage(currentPage + 1);
   };
 
-  // Status icons
   const renderSecurityStatusBadge = (status) => {
     const s = status.toLowerCase();
     if (s === 'confidential') {
@@ -232,6 +171,17 @@ const MedicalRecords = () => {
       );
     }
   };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-24">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#061E8A]"></div>
+      </div>
+    );
+  }
+
+  const confidentialCount = records.filter(r => r.isInpatient).length;
+  const updatesLast24h = records.filter(r => r.isInpatient).length;
 
   return (
     <div className="flex flex-col gap-6 pb-10">
@@ -263,7 +213,7 @@ const MedicalRecords = () => {
         <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow duration-300 flex items-center justify-between">
           <div className="flex flex-col">
             <span className="text-[11.5px] font-bold uppercase tracking-wider text-gray-400">Total Patient Records</span>
-            <span className="text-[28px] font-extrabold text-gray-900 mt-1 leading-none">12,842</span>
+            <span className="text-[28px] font-extrabold text-gray-900 mt-1 leading-none">{records.length}</span>
           </div>
           <div className="w-10 h-10 bg-[#EAF6FF] text-[#061E8A] rounded-lg flex items-center justify-center shrink-0 border border-blue-100">
             <FileText size={18} />
@@ -274,7 +224,7 @@ const MedicalRecords = () => {
         <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow duration-300 flex items-center justify-between">
           <div className="flex flex-col">
             <span className="text-[11.5px] font-bold uppercase tracking-wider text-gray-400">Confidential/Restricted</span>
-            <span className="text-[28px] font-extrabold text-gray-900 mt-1 leading-none">438</span>
+            <span className="text-[28px] font-extrabold text-gray-900 mt-1 leading-none">{confidentialCount}</span>
           </div>
           <div className="w-10 h-10 bg-red-50 text-red-500 rounded-lg flex items-center justify-center shrink-0 border border-red-100">
             <Lock size={18} />
@@ -285,7 +235,7 @@ const MedicalRecords = () => {
         <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow duration-300 flex items-center justify-between">
           <div className="flex flex-col">
             <span className="text-[11.5px] font-bold uppercase tracking-wider text-gray-400">Updates (Last 24h)</span>
-            <span className="text-[28px] font-extrabold text-gray-900 mt-1 leading-none">156</span>
+            <span className="text-[28px] font-extrabold text-gray-900 mt-1 leading-none">{updatesLast24h}</span>
           </div>
           <div className="w-10 h-10 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center shrink-0 border border-blue-150">
             <Clock size={18} />
@@ -315,13 +265,14 @@ const MedicalRecords = () => {
             <select
               value={selectedDept}
               onChange={(e) => setSelectedDept(e.target.value)}
-              className="appearance-none bg-white border border-gray-200 rounded-lg pl-3.5 pr-8 py-2 text-[12.5px] font-bold text-gray-700 outline-none cursor-pointer hover:bg-gray-50"
+              className="appearance-none bg-white border border-gray-200 rounded-lg pl-3.5 pr-8 py-2 text-[12.5px] font-bold text-gray-700 outline-none cursor-pointer hover:bg-gray-50 bg-none"
             >
               <option>All Departments</option>
               <option>Neurology</option>
               <option>Cardiology</option>
               <option>Emergency Room</option>
               <option>Pathology</option>
+              <option>Outpatient</option>
             </select>
             <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={14} />
           </div>
@@ -330,11 +281,10 @@ const MedicalRecords = () => {
             <select
               value={selectedPrivacy}
               onChange={(e) => setSelectedPrivacy(e.target.value)}
-              className="appearance-none bg-white border border-gray-200 rounded-lg pl-3.5 pr-8 py-2 text-[12.5px] font-bold text-gray-700 outline-none cursor-pointer hover:bg-gray-50"
+              className="appearance-none bg-white border border-gray-200 rounded-lg pl-3.5 pr-8 py-2 text-[12.5px] font-bold text-gray-700 outline-none cursor-pointer hover:bg-gray-50 bg-none"
             >
               <option>Privacy Level</option>
               <option>Standard</option>
-              <option>Restricted</option>
               <option>Confidential</option>
             </select>
             <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={14} />
@@ -342,7 +292,7 @@ const MedicalRecords = () => {
 
           <button 
             onClick={() => Swal.fire('More Filters', 'Advanced search parameters panel opening...', 'info')}
-            className="h-[36px] w-[36px] flex items-center justify-center border border-gray-200 rounded-lg text-gray-400 bg-white hover:bg-gray-50 transition-colors shadow-xs cursor-pointer outline-none shrink-0"
+            className="h-[36px] w-[36px] flex items-center justify-center border border-gray-200 rounded-lg text-gray-400 bg-white hover:bg-gray-55 transition-colors shadow-xs cursor-pointer outline-none shrink-0"
           >
             <SlidersHorizontal size={15} />
           </button>
@@ -358,82 +308,82 @@ const MedicalRecords = () => {
               <tr className="bg-[#061E8A] text-white text-[11px] font-bold uppercase tracking-wider">
                 <th className="py-4 px-6 font-semibold">Patient Identity</th>
                 <th className="py-4 px-6 font-semibold">Department</th>
-                <th className="py-4 px-6 font-semibold">Last Updated</th>
+                <th className="py-4 px-6 font-semibold">Registered Date</th>
                 <th className="py-4 px-6 font-semibold">Security Status</th>
                 <th className="py-4 px-6 font-semibold">Discharge</th>
                 <th className="py-4 px-6 font-semibold">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {filteredRecords.length > 0 ? (
-                filteredRecords.map((rec) => (
-                  <tr 
-                    key={rec.id}
-                    onClick={() => handleViewDetails(rec)}
-                    className="text-[13px] text-gray-600 hover:bg-gray-50/50 transition-colors cursor-pointer"
-                  >
-                    
-                    {/* Patient identity */}
-                    <td className="py-4 px-6">
-                      <div className="flex items-center gap-3">
-                        {rec.avatar ? (
-                          <img 
-                            src={rec.avatar} 
-                            alt={rec.name} 
-                            className="w-9 h-9 rounded-full object-cover shrink-0 border border-gray-100" 
-                          />
-                        ) : (
-                          <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-[12.5px] shrink-0 ${rec.avatarBg || 'bg-gray-100 text-gray-650'}`}>
-                            {rec.initials}
+              {paginatedRecords.length > 0 ? (
+                paginatedRecords.map((rec) => {
+                  const dept = rec.isInpatient ? (rec.department || 'General') : 'Outpatient';
+                  const securityStatus = rec.isInpatient ? 'Confidential' : 'Standard';
+                  const dischargeStatus = rec.isInpatient ? 'Active' : 'Discharged';
+                  const dischargeClass = rec.isInpatient ? 'bg-blue-50 text-blue-600 border-blue-100' : 'bg-gray-100 text-gray-500 border-gray-250/60';
+                  
+                  const initials = rec.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
+
+                  return (
+                    <tr 
+                      key={rec.id}
+                      onClick={() => handleViewDetails(rec)}
+                      className="text-[13px] text-gray-600 hover:bg-gray-50/50 transition-colors cursor-pointer"
+                    >
+                      
+                      {/* Patient identity */}
+                      <td className="py-4 px-6">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-full bg-[#EAF6FF] text-[#061E8A] flex items-center justify-center font-extrabold text-[12.5px] shrink-0 border border-blue-50">
+                            {initials || 'P'}
                           </div>
-                        )}
-                        <div>
-                          <div className="font-extrabold text-gray-905 text-[13.5px] leading-tight">{rec.name}</div>
-                          <div className="text-[11px] text-gray-400 font-medium mt-0.5">ID: {rec.patientId}</div>
+                          <div>
+                            <div className="font-extrabold text-gray-905 text-[13.5px] leading-tight">{rec.name}</div>
+                            <div className="text-[11px] text-gray-400 font-medium mt-0.5">ID: {rec.patientCode}</div>
+                          </div>
                         </div>
-                      </div>
-                    </td>
+                      </td>
 
-                    {/* Department */}
-                    <td className="py-4 px-6">
-                      <span className="font-bold text-[#061E8A] text-[13px]">
-                        {rec.dept}
-                      </span>
-                    </td>
+                      {/* Department */}
+                      <td className="py-4 px-6">
+                        <span className="font-bold text-[#061E8A] text-[13px]">
+                          {dept}
+                        </span>
+                      </td>
 
-                    {/* Last updated */}
-                    <td className="py-4 px-6">
-                      <div className="font-bold text-gray-900 text-[13px] leading-tight">{rec.date}</div>
-                      <div className="text-[11px] text-gray-400 font-medium mt-0.5">{rec.time}</div>
-                    </td>
+                      {/* Registered date */}
+                      <td className="py-4 px-6">
+                        <div className="font-bold text-gray-900 text-[13px] leading-tight">{rec.registeredDate}</div>
+                      </td>
 
-                    {/* Security Status */}
-                    <td className="py-4 px-6">
-                      {renderSecurityStatusBadge(rec.securityStatus)}
-                    </td>
+                      {/* Security Status */}
+                      <td className="py-4 px-6">
+                        {renderSecurityStatusBadge(securityStatus)}
+                      </td>
 
-                    {/* Discharge Status */}
-                    <td className="py-4 px-6">
-                      <span className={`text-[10px] font-black px-2.5 py-1 rounded border uppercase tracking-wider inline-flex items-center justify-center ${rec.dischargeClass}`}>
-                        {rec.dischargeStatus}
-                      </span>
-                    </td>
+                      {/* Discharge Status */}
+                      <td className="py-4 px-6">
+                        <span className={`text-[10px] font-black px-2.5 py-1 rounded border uppercase tracking-wider inline-flex items-center justify-center ${dischargeClass}`}>
+                          {dischargeStatus}
+                        </span>
+                      </td>
 
-                    {/* Actions */}
-                    <td className="py-4 px-6">
-                      <button 
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleViewDetails(rec);
-                        }}
-                        className="text-[#061E8A] hover:underline font-bold text-xs cursor-pointer outline-none bg-transparent border-0"
-                      >
-                        View Details
-                      </button>
-                    </td>
+                      {/* Actions */}
+                      <td className="py-4 px-6">
+                        <button 
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleViewDetails(rec);
+                          }}
+                          className="text-[#061E8A] hover:underline font-bold text-xs cursor-pointer outline-none bg-transparent border-0"
+                        >
+                          View Details
+                        </button>
+                      </td>
 
-                  </tr>
-                ))
+                    </tr>
+                  );
+                })
               ) : (
                 <tr>
                   <td colSpan="6" className="text-center py-12 text-gray-400 italic font-medium">
@@ -448,7 +398,7 @@ const MedicalRecords = () => {
         {/* Pagination Footer */}
         <div className="p-4 px-6 border-t border-gray-150 bg-[#FCFCFD] flex items-center justify-between">
           <div className="text-[12.5px] text-gray-400 font-bold">
-            Showing 1 - {filteredRecords.length} of {mockTotalRecords.toLocaleString()} patient records
+            Showing {filteredRecords.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} - {Math.min(currentPage * itemsPerPage, filteredRecords.length)} of {filteredRecords.length.toLocaleString()} patient records
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -460,27 +410,18 @@ const MedicalRecords = () => {
               <ChevronLeft size={16} />
             </button>
 
-            {[1, 2, 3, '...', totalPages].map((page, idx) => {
-              if (page === '...') {
-                return (
-                  <span key={`dots-${idx}`} className="w-7 h-7 flex items-center justify-center text-gray-400 text-[12px] font-bold">
-                    ...
-                  </span>
-                );
-              }
-              return (
-                <button
-                  key={page}
-                  onClick={() => setCurrentPage(page)}
-                  className={`w-7 h-7 rounded-lg text-[12px] font-bold transition-colors outline-none cursor-pointer
-                    ${currentPage === page 
-                      ? 'bg-white border-2 border-[#061E8A] text-[#061E8A] shadow-sm' 
-                      : 'border border-gray-200 text-gray-600 hover:bg-gray-55 bg-white'}`}
-                >
-                  {page}
-                </button>
-              );
-            })}
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+              <button
+                key={page}
+                onClick={() => setCurrentPage(page)}
+                className={`w-7 h-7 rounded-lg text-[12px] font-bold transition-colors outline-none cursor-pointer
+                  ${currentPage === page 
+                    ? 'bg-white border-2 border-[#061E8A] text-[#061E8A] shadow-sm' 
+                    : 'border border-gray-200 text-gray-600 hover:bg-gray-55 bg-white'}`}
+              >
+                {page}
+              </button>
+            ))}
 
             <button 
               onClick={handleNextPage}
@@ -494,12 +435,11 @@ const MedicalRecords = () => {
 
       </div>
 
-      {/* ================= BOTTOM SECTION: PRIORITY & AUDIT (lg:col-span-12 GRID) ================= */}
+      {/* ================= BOTTOM SECTION: PRIORITY & AUDIT ================= */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         
-        {/* High-Priority Cases (col-span-8) */}
+        {/* High-Priority Cases */}
         <div className="lg:col-span-8 bg-white rounded-2xl p-6 border border-gray-200 shadow-sm flex flex-col justify-between min-h-[220px] relative overflow-hidden">
-          {/* Bell Icon Watermark */}
           <Bell className="absolute -bottom-6 -right-6 w-36 h-36 text-gray-100 pointer-events-none opacity-[0.4]" />
           
           <div className="flex flex-col gap-2 relative z-10 max-w-lg">
@@ -508,19 +448,19 @@ const MedicalRecords = () => {
               High-Priority Cases
             </h3>
             <p className="text-gray-500 text-[13.5px] font-semibold leading-relaxed mt-2.5">
-              There are 12 records flagged for immediate review by the lead specialist. These include trauma intakes and post-op complications.
+              Flagged cases indicate patient records currently admitted as inpatient. These require active monitoring, diagnostic tracking, and visit logs review.
             </p>
           </div>
 
           <button 
-            onClick={() => Swal.fire('Priority Queue', 'Opening flagged medical records sweep panel...', 'info')}
+            onClick={() => Swal.fire('Priority Queue', `Active inpatient monitoring: ${confidentialCount} case(s).`, 'info')}
             className="mt-6 border-2 border-[#061E8A] text-[#061E8A] hover:bg-blue-50/50 px-5 py-2 rounded-lg text-[13px] font-bold transition-all shadow-xs outline-none cursor-pointer w-fit relative z-10"
           >
-            View Priority Queue
+            View Flagged Cases
           </button>
         </div>
 
-        {/* System Audit (col-span-4) */}
+        {/* System Audit */}
         <div className="lg:col-span-4 bg-[#061E8A] text-white rounded-2xl p-6 shadow-sm flex flex-col justify-between min-h-[220px] relative overflow-hidden">
           <div className="flex flex-col gap-1 z-10">
             <h3 className="text-[17px] font-extrabold text-white tracking-tight leading-none">
@@ -556,7 +496,7 @@ const MedicalRecords = () => {
           </div>
 
           <button 
-            onClick={() => Swal.fire('Security Logs', 'Redirecting to HIPAA transaction audit vault logs...', 'info')}
+            onClick={() => Swal.fire('Security Logs', 'Accessing secure audit vault log entries...', 'info')}
             className="text-white hover:underline font-bold text-[12.5px] text-left cursor-pointer outline-none flex items-center gap-1.5 mt-2 z-10 w-fit"
           >
             Access Security Logs

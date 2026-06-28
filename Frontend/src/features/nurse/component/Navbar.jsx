@@ -3,11 +3,12 @@ import { Bell, Search, MessageSquare, LogOut } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import { logout } from "../../auth/services/authService";
-import logo from "../../../assets/healing_nest_logo.png";
+import { useHospitalLogo } from "../../../hooks/useHospitalLogo";
 import axios from "axios";
 
 const Navbar = () => {
   const navigate = useNavigate();
+  const { logo: hospitalLogo, name: hospitalName } = useHospitalLogo();
   const { profile, loading } = useNurseProfile();
   const [notifications, setNotifications] = useState([]);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -34,8 +35,18 @@ const Navbar = () => {
   useEffect(() => {
     fetchNotifications();
     const interval = setInterval(fetchNotifications, 30000);
-    return () => clearInterval(interval);
+    
+    // Listen for custom event to trigger immediate refresh
+    const handleSync = () => fetchNotifications();
+    window.addEventListener("nurse_notifications_updated", handleSync);
+    
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("nurse_notifications_updated", handleSync);
+    };
   }, [profile.nurseId]);
+
+  const unreadNotifications = notifications.filter(n => !n.isRead);
 
   const handleLogout = () => {
     logout();
@@ -48,11 +59,14 @@ const Navbar = () => {
         {/* Brand Logo */}
         <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/nurse')}>
           <img 
-            src={logo} 
-            alt="HealingNestCare Logo" 
+            src={hospitalLogo} 
+            alt={`${hospitalName} Logo`} 
             className="object-contain" 
             style={{ width: "110px", height: "62px" }} 
           />
+          <div className="hidden lg:flex items-center border-l border-gray-150 pl-3 h-8">
+            <span className="text-[15px] font-bold text-[#0F2E6B] truncate max-w-[180px]" title={hospitalName}>{hospitalName}</span>
+          </div>
         </div>
 
         {/* Center Search Bar */}
@@ -80,9 +94,9 @@ const Navbar = () => {
                 className="relative p-2.5 hover:bg-gray-100 rounded-full transition-colors group"
               >
                 <Bell size={20} className={showNotifications ? "text-blue-900" : "text-gray-600 group-hover:text-blue-900"} />
-                {notifications.length > 0 && (
+                {unreadNotifications.length > 0 && (
                   <span className="absolute top-1.5 right-1.5 bg-red-500 text-white text-[9px] font-black rounded-full w-4 h-4 flex items-center justify-center border-2 border-white animate-pulse">
-                    {notifications.length}
+                    {unreadNotifications.length}
                   </span>
                 )}
               </button>
@@ -94,23 +108,24 @@ const Navbar = () => {
                   <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200">
                     <div className="p-4 border-b border-gray-50 flex items-center justify-between">
                       <span className="text-xs font-black text-blue-950 uppercase tracking-wider">Alerts & Messages</span>
-                      {notifications.length > 0 && (
+                      {unreadNotifications.length > 0 && (
                         <span className="text-[9px] font-black text-red-500 bg-red-50 px-2 py-0.5 rounded uppercase">
-                          {notifications.length} Unread
+                          {unreadNotifications.length} Unread
                         </span>
                       )}
                     </div>
                     <div className="max-h-64 overflow-y-auto divide-y divide-gray-50">
-                      {notifications.length > 0 ? (
-                        notifications.map((notif) => (
+                      {unreadNotifications.length > 0 ? (
+                        unreadNotifications.map((notif) => (
                           <div 
                             key={notif.id}
                             className="p-4 hover:bg-blue-50/20 transition-colors flex gap-3 items-start"
                           >
                             <div className="w-1.5 h-1.5 bg-red-500 rounded-full mt-1.5 flex-shrink-0"></div>
                             <div className="flex-1 min-w-0">
-                              <p className="text-xs font-bold text-gray-800 leading-snug">{notif.message}</p>
-                              <span className="text-[8px] font-bold text-gray-400 uppercase tracking-widest mt-1 block">
+                              <p className="text-xs font-bold text-gray-900 leading-snug mb-1">{notif.title || "System Alert"}</p>
+                              <p className="text-[11px] font-medium text-gray-600 whitespace-pre-line leading-relaxed">{notif.detail || notif.message}</p>
+                              <span className="text-[8px] font-bold text-gray-400 uppercase tracking-widest mt-1.5 block">
                                 {new Date(notif.createdAt).toLocaleTimeString()}
                               </span>
                             </div>

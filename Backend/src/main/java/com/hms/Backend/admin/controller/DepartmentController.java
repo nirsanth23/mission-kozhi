@@ -33,6 +33,11 @@ public class DepartmentController {
         return departmentService.getDepartments();
     }
 
+    @GetMapping("/dashboard")
+    public com.hms.Backend.admin.dto.DepartmentDashboardStats getDashboardStats() {
+        return departmentService.getDepartmentDashboardStats();
+    }
+
     @PostMapping
     public Department createDepartment(@RequestBody Department department) {
         return departmentService.createDepartment(department);

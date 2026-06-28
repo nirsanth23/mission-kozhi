@@ -46,7 +46,7 @@ export default function ConsultationBilling({ transactions, onUpdate, isLoading 
     });
     if (result.isConfirmed) {
       try {
-        const res = await fetch(`/api/receptionist/billing/${id}`, {
+        const res = await fetch(`/api/receptionist/consultation-billing/${id}`, {
           method: "DELETE",
           headers: getAuthHeaders()
         });
@@ -86,7 +86,7 @@ export default function ConsultationBilling({ transactions, onUpdate, isLoading 
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      const res = await fetch(`/api/receptionist/billing/${editForm.id}`, {
+      const res = await fetch(`/api/receptionist/consultation-billing/${editForm.id}`, {
         method: "PUT",
         headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -116,7 +116,7 @@ export default function ConsultationBilling({ transactions, onUpdate, isLoading 
   const filteredTransactions = transactions.filter(tx => {
     const matchesSearch = (tx.patientName?.toLowerCase() || "").includes(searchQuery.toLowerCase()) ||
                           (tx.patientRef?.toLowerCase() || "").includes(searchQuery.toLowerCase()) ||
-                          (tx.transactionId?.toLowerCase() || "").includes(searchQuery.toLowerCase());
+                          (tx.invoiceId?.toLowerCase() || "").includes(searchQuery.toLowerCase());
     
     const matchesStatus = statusFilter === "All" || tx.status.toLowerCase() === statusFilter.toLowerCase();
     
@@ -201,10 +201,10 @@ export default function ConsultationBilling({ transactions, onUpdate, isLoading 
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-[#001261] text-white">
+              <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Invoice ID</th>
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Patient Name</th>
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Doctor Name</th>
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Date</th>
-              <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Transaction ID</th>
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Method</th>
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Amount</th>
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Status</th>
@@ -230,6 +230,7 @@ export default function ConsultationBilling({ transactions, onUpdate, isLoading 
             ) : (
               filteredTransactions.map(tx => (
                 <tr key={tx.id} className="hover:bg-slate-50 transition-colors text-[14px]">
+                  <td className="px-6 py-4 text-[#454652] font-semibold">{tx.invoiceId || "-"}</td>
                   <td className="px-6 py-4">
                     <span className="font-semibold text-[#0B1C30] leading-tight">{tx.patientName}</span>
                   </td>
@@ -237,7 +238,6 @@ export default function ConsultationBilling({ transactions, onUpdate, isLoading 
                   <td className="px-6 py-4 text-[#454652]">
                     {tx.createdAt ? new Date(tx.createdAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "N/A"}
                   </td>
-                  <td className="px-6 py-4 text-[#454652]">{tx.transactionId}</td>
                   <td className="px-6 py-4 text-[#454652]">{tx.method}</td>
                   <td className="px-6 py-4 font-semibold text-[#0B1C30] w-[160px]">
                     Rs. {tx.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}

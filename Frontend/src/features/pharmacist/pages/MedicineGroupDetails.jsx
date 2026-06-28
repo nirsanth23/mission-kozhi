@@ -77,14 +77,14 @@ export default function MedicineGroupDetails() {
                 <span>/</span>
                 <Link to="/medicine-groups" className="hover:text-slate-600">Medicine Groups</Link>
                 <span>/</span>
-                <span className="text-[#0F2E6B]">{decodedGroup}</span>
+                <span className="text-[#061E8A]">{decodedGroup}</span>
             </div>
 
             {/* HEADER METRICS PROFILE BLOCK */}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-8">
                 <div>
                     <div className="flex items-center gap-3">
-                        <h1 className="text-3xl font-extrabold text-[#0F2E6B] tracking-tight">{decodedGroup}</h1>
+                        <h1 className="text-3xl font-extrabold text-[#061E8A] tracking-tight">{decodedGroup}</h1>
                         <span className="bg-blue-50 text-blue-700 text-[11px] font-black px-2.5 py-0.5 rounded border border-blue-100">
                             {totalLabel} Associated SKUs
                         </span>
@@ -103,7 +103,7 @@ export default function MedicineGroupDetails() {
                     </button>
                     <Link
                         to="/medicines/new"
-                        className="flex items-center gap-2 bg-[#0F2E6B] px-4 py-2 rounded-lg font-bold text-white text-xs hover:bg-[#153b82] shadow-md shadow-blue-900/10 transition-all"
+                        className="flex items-center gap-2 bg-[#061E8A] px-4 py-2 rounded-lg font-bold text-white text-xs hover:bg-[#04155f] shadow-md shadow-blue-900/10 transition-all"
                     >
                         <Plus size={16} /> Add New Medicine
                     </Link>
@@ -116,7 +116,7 @@ export default function MedicineGroupDetails() {
                 {/* LEFT COLUMN: Associated medicines data log sheet table (8 Columns) */}
                 <div className="col-span-12 lg:col-span-8 bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
                     <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/40">
-                        <h3 className="text-xs font-extrabold text-[#0F2E6B] uppercase tracking-wider flex items-center gap-1.5">
+                        <h3 className="text-xs font-extrabold text-[#061E8A] uppercase tracking-wider flex items-center gap-1.5">
                             <FolderHeart size={14} /> Assigned Formulations Matrix
                         </h3>
                     </div>
@@ -183,7 +183,7 @@ export default function MedicineGroupDetails() {
                 {/* RIGHT COLUMN: Functional Description and parameters metadata (4 Columns) */}
                 <div className="col-span-12 lg:col-span-4 space-y-6">
                     <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
-                        <div className="flex items-center gap-1.5 text-xs font-black text-[#0F2E6B] uppercase tracking-wider mb-4">
+                        <div className="flex items-center gap-1.5 text-xs font-black text-[#061E8A] uppercase tracking-wider mb-4">
                             <Info size={14} /> Functional Description
                         </div>
                         <p className="text-xs font-medium text-slate-600 leading-relaxed bg-slate-50 p-4 rounded-xl border border-slate-100 min-h-[120px]">

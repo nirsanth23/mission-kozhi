@@ -14,6 +14,8 @@ public interface AdminServiceOtherPricingRepository extends JpaRepository<AdminS
     List<AdminServiceOtherPricing> findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(String sectionKey);
 
     Optional<AdminServiceOtherPricing> findByItemNameAndSection(String itemName, AdminServiceLabNursePricingSection section);
+    
+    List<AdminServiceOtherPricing> findByItemNameIgnoreCase(String itemName);
 
     void deleteBySectionSectionKeyIgnoreCase(String sectionKey);
 

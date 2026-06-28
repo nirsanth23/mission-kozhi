@@ -4,6 +4,7 @@ import { ChevronLeft, Accessibility, FolderHeart } from 'lucide-react';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { formatDoctorDisplayName } from '../utils/doctorName';
 import healingNestLogo from '../../../assets/healing_nest_logo.png';
+import { useHospitalLogo } from '../../../hooks/useHospitalLogo';
 import Swal from 'sweetalert2';
 
 // The overarching layout template that provides the navigation sidebar and top menu.
@@ -212,6 +213,7 @@ const ProfileIcon = ({ className }) => (
 );
 
 const Layout = () => {
+  const { logo: hospitalLogo, name: hospitalName } = useHospitalLogo();
   const location = useLocation();
   const navigate = useNavigate();
   const [doctor, setDoctor] = useState(null);
@@ -279,8 +281,11 @@ const Layout = () => {
       {/* TOPBAR */}
       <header className="h-[75px] bg-white border-b border-gray-200/80 flex items-center justify-between px-6 shrink-0 z-30">
         <div className="flex items-center gap-3 flex-1">
-          <div className="flex items-center pl-1">
-            <img src={healingNestLogo} alt="HealingNestCare" className="h-[62px] object-contain cursor-pointer" onClick={() => navigate('/doctor')} />
+          <div className="flex items-center pl-1 gap-3 cursor-pointer" onClick={() => navigate('/doctor')}>
+            <img src={hospitalLogo} alt={hospitalName} className="h-[62px] w-[110px] object-contain" />
+            <div className="hidden lg:flex items-center border-l border-gray-150 pl-3 h-8">
+              <span className="text-[15px] font-bold text-[#0F2E6B] truncate max-w-[180px]" title={hospitalName}>{hospitalName}</span>
+            </div>
           </div>
           
           <div className="flex-1 max-w-[700px] relative ml-[120px]">
