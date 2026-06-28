@@ -13,7 +13,9 @@ import {
   getBillingDashboardStats, 
   getBillingInvoices, 
   getBillingTransactions, 
-  lockInvoice
+  lockInvoice,
+  processPayment,
+  processRefund
 } from "../../../services/adminService";
 
 export default function BillingAnalytics() {
@@ -128,7 +130,10 @@ export default function BillingAnalytics() {
 
   const filteredTxns = transactions.filter(t => {
     const term = txnSearch.toLowerCase();
-    return t.transactionId.toLowerCase().includes(term) || t.payer.toLowerCase().includes(term) || t.type.toLowerCase().includes(term);
+    const tId = String(t.transactionId || "").toLowerCase();
+    const pName = String(t.paymentName || t.payer || "").toLowerCase();
+    const tType = String(t.type || "").toLowerCase();
+    return tId.includes(term) || pName.includes(term) || tType.includes(term);
   });
 
   return (

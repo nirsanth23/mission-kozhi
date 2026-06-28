@@ -147,6 +147,7 @@ export default function AdminRoutes() {
       <Route path="ambulance" element={<PlaceholderPage title="Ambulance Management" />} />
       <Route path="operation-theatre" element={<OperationTheatre />} />
       <Route path="insurance" element={<InsuranceClaims />} />
+      <Route path="insurance-claims" element={<InsuranceClaims />} />
       <Route path="blood-bank" element={<BloodBank />} />
       <Route path="blood-bank/add" element={<AddBloodUnit />} />
       <Route path="blood-bank/edit/:id" element={<AddBloodUnit />} />

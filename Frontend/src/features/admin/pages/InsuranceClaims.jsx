@@ -11,58 +11,14 @@ import toast from "react-hot-toast";
 import {
   getInsuranceClaimsDashboard,
   getInsuranceClaims,
+  submitInsuranceClaim,
+  reviewInsuranceClaim,
   approveInsuranceClaim,
   rejectInsuranceClaim,
   settleInsuranceClaim,
   cancelInsuranceClaim
 } from "../../../services/adminService";
 
-// --- Realistic Sample Data ---
-const initialClaims = [
-  { 
-    id: 901, claimNumber: "CLM-2026-A104", invoiceId: 104, patientName: "Sarah Connor", patientId: "PT-001", 
-    providerName: "BlueCross Shield", policyNumber: "BCS-9938210", 
-    totalAmount: 1200, insurancePayable: 960, patientPayable: 240, 
-    insuranceEligibleStatus: "Eligible", claimStatus: "Pending", 
-    submittedDate: "2026-06-25T14:30:00Z", service: "Cardiology Consult" 
-  },
-  { 
-    id: 902, claimNumber: "CLM-2026-B202", invoiceId: 102, patientName: "John Smith", patientId: "PT-042", 
-    providerName: "Medicare", policyNumber: "MED-554210", 
-    totalAmount: 2500, insurancePayable: 2000, patientPayable: 500, 
-    insuranceEligibleStatus: "Needs Review", claimStatus: "Pending", 
-    submittedDate: "2026-06-26T09:15:00Z", service: "MRI Scan" 
-  },
-  { 
-    id: 903, claimNumber: "CLM-2026-C305", invoiceId: 105, patientName: "Emily Davis", patientId: "PT-105", 
-    providerName: "Aetna Health", policyNumber: "AET-332991", 
-    totalAmount: 15400, insurancePayable: 12320, patientPayable: 3080, 
-    insuranceEligibleStatus: "Eligible", claimStatus: "Approved", 
-    submittedDate: "2026-06-20T11:00:00Z", service: "Orthopedic Surgery" 
-  },
-  { 
-    id: 904, claimNumber: "CLM-2026-D412", invoiceId: 112, patientName: "Michael Brown", patientId: "PT-088", 
-    providerName: "Cigna", policyNumber: "CIG-112003", 
-    totalAmount: 450, insurancePayable: 360, patientPayable: 90, 
-    insuranceEligibleStatus: "Not Eligible", claimStatus: "Rejected", 
-    submittedDate: "2026-06-22T16:45:00Z", service: "Dermatology Consult",
-    rejectionReason: "Policy expired prior to service date"
-  },
-  { 
-    id: 905, claimNumber: "CLM-2026-E519", invoiceId: 119, patientName: "Robert Wilson", patientId: "PT-092", 
-    providerName: "BlueCross Shield", policyNumber: "BCS-8847291", 
-    totalAmount: 3200, insurancePayable: 2560, patientPayable: 640, 
-    insuranceEligibleStatus: "Eligible", claimStatus: "Pending", 
-    submittedDate: "2026-06-27T08:20:00Z", service: "Emergency Room Visit" 
-  },
-];
-
-const initialActivityFeed = [
-  { id: 1, type: "Pending", text: "CLM-2026-E519 submitted for ER Visit.", time: "2 hours ago" },
-  { id: 2, type: "Review", text: "Eligibility needs review for CLM-2026-B202 (Medicare).", time: "1 day ago" },
-  { id: 3, type: "Approved", text: "CLM-2026-C305 approved by Aetna Health.", time: "4 days ago" },
-  { id: 4, type: "Rejected", text: "CLM-2026-D412 rejected due to expired policy.", time: "5 days ago" },
-];
 
 const COLORS = ['#153483', '#10B981', '#EF4444', '#F59E0B'];
 
