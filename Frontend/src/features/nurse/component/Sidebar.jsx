@@ -47,6 +47,15 @@ const Sidebar = ({ variant = "full" }) => {
     { icon: BedDouble, label: "Bed Management", path: "/nurse/beds" },
     { icon: Clock, label: "Shift Assignments", path: "/nurse/physicians" },
     { icon: Layers, label: "Ward Management", path: "/nurse/inventory" },
+    { isHeader: true, label: "Clinical Tools" },
+    { icon: Users, label: "Patients", path: "/nurse/patients" },
+    { icon: HeartPulse, label: "Vitals", path: "/nurse/vitals" },
+    { icon: History, label: "Schedule", path: "/nurse/schedule" },
+    { icon: FileText, label: "Daily Notes", path: "/nurse/daily-notes" },
+    { icon: Bell, label: "Notifications", path: "/nurse/notifications" },
+    { icon: ArrowRightLeft, label: "Patient Transfer", path: "/nurse/patient-transfer" },
+    { icon: Stethoscope, label: "Inpatient Services", path: "/nurse/inpatient-services" },
+    { icon: AlertTriangle, label: "Emergency Beds", path: "/nurse/emergency-beds" }
   ];
 
   // Alternate sidebar menu items — for Bed Transfer modal background
@@ -72,7 +81,14 @@ const Sidebar = ({ variant = "full" }) => {
         {/* Only render menu items for "full" and "alternate" variants */}
         {variant !== "minimal" && (
           <ul className="space-y-1">
-            {menuItems.map((item) => {
+            {menuItems.map((item, index) => {
+              if (item.isHeader) {
+                return (
+                  <li key={`header-${index}`} className="px-6 py-2 mt-4 text-[10px] font-bold text-white/50 uppercase tracking-widest">
+                    {item.label}
+                  </li>
+                );
+              }
               const Icon = item.icon;
               // Check if path is active: active if path matches exactly or if it is a subpath (e.g. /nurse/vitals/add/1 matches /nurse/vitals)
               const isPathActive = location.pathname === item.path || (item.path !== "/nurse" && location.pathname.startsWith(item.path));

@@ -24,28 +24,32 @@ export default function NurseSchedule() {
     setLoading(true);
     try {
       const { API_BASE_URL, headers, nurseId } = getApiConfig();
-      const response = await axios.get(`${API_BASE_URL}/api/nurse/schedule/${nurseId}`, { headers });
-      const data = response.data;
+      if (!nurseId) return;
 
-      // Today
-      const todayInpatient = data.todayInpatient || [];
-      const todayOutpatient = data.todayOutpatient || [];
+      const [todayRes, pastRes, futureRes] = await Promise.all([
+        axios.get(`${API_BASE_URL}/api/nurse/schedule/today?nurseId=${nurseId}`, { headers }).catch(() => ({ data: {} })),
+        axios.get(`${API_BASE_URL}/api/nurse/schedule/past?nurseId=${nurseId}`, { headers }).catch(() => ({ data: {} })),
+        axios.get(`${API_BASE_URL}/api/nurse/schedule/future?nurseId=${nurseId}`, { headers }).catch(() => ({ data: {} }))
+      ]);
+
+      const todayData = todayRes.data || {};
+      const pastData = pastRes.data || {};
+      const futureData = futureRes.data || {};
+
       setSchedule({
-        hasAssignment: todayInpatient.length > 0 || todayOutpatient.length > 0,
-        inpatient: todayInpatient,
-        outpatient: todayOutpatient
+        hasAssignment: todayData.hasAssignment || (todayData.inpatient?.length > 0 || todayData.outpatient?.length > 0),
+        inpatient: todayData.inpatient || [],
+        outpatient: todayData.outpatient || []
       });
 
-      // Past
       setPastSchedule({
-        inpatient: data.pastInpatient || [],
-        outpatient: data.pastOutpatient || []
+        inpatient: pastData.inpatient || [],
+        outpatient: pastData.outpatient || []
       });
 
-      // Future
       setFutureSchedule({
-        inpatient: data.futureInpatient || [],
-        outpatient: data.futureOutpatient || []
+        inpatient: futureData.inpatient || [],
+        outpatient: futureData.outpatient || []
       });
     } catch (error) {
       console.error("Error fetching schedule:", error);
