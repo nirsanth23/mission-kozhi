@@ -13,21 +13,21 @@ import {
 import Swal from 'sweetalert2';
 import bloodLabImg from '../../../assets/blood_lab.png';
 
-import { getPendingTransfusionRequests, createTransfusionRequest } from '../api/bloodBankApi';
+import { getPendingTransfusionRequests, createTransfusionRequest, getBloodInventory } from '../api/bloodBankApi';
 import { getDoctorPatient, getAllRegisteredPatients } from '../api/patientsApi';
 
 
 const BloodBank = () => {
   // Live Blood Stock Inventory State
   const [inventory, setInventory] = useState({
-    'A+': 12,
-    'O+': 28,
-    'B-': 2,   // Low stock
-    'AB+': 15,
-    'A-': 8,
-    'O-': 5,   // Low stock
-    'B+': 19,
-    'AB-': 4   // Low stock
+    'A+': 0,
+    'O+': 0,
+    'B-': 0,
+    'AB+': 0,
+    'A-': 0,
+    'O-': 0,
+    'B+': 0,
+    'AB-': 0
   });
 
   // Pending Transfusion Requests List State
@@ -68,8 +68,18 @@ const BloodBank = () => {
       }
     };
 
+    const fetchInventory = async () => {
+      try {
+        const inv = await getBloodInventory();
+        setInventory(inv);
+      } catch (err) {
+        console.error('Failed to fetch blood inventory:', err);
+      }
+    };
+
     fetchRequests();
     fetchAllPatients();
+    fetchInventory();
 
   }, []);
 

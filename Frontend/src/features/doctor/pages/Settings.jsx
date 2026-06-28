@@ -98,7 +98,7 @@ const Settings = () => {
 
   return (
     <div className="flex flex-col gap-6 h-full">
-      <h1 className="text-[24px] font-bold text-gray-900 tracking-tight shrink-0">Settings</h1>
+      <h1 className="text-[26px] font-extrabold text-[#061E8A] tracking-tight leading-tight shrink-0">Settings</h1>
 
       <div className="flex flex-1 gap-8 min-h-0">
         {/* SIDE TABS */}
