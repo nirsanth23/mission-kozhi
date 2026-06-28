@@ -242,9 +242,16 @@ const Appointments = () => {
 
   const sortedAppointments = useMemo(
     () => [...selectedDateAppointments].sort((left, right) => {
-      const leftTime = new Date(left?.appointmentDateTime || 0).getTime();
-      const rightTime = new Date(right?.appointmentDateTime || 0).getTime();
-      return leftTime - rightTime;
+      // Sort by time string within the selected date
+      const leftTime = left?.appointmentDateTime
+        ? new Date(left.appointmentDateTime).getTime()
+        : 0;
+      const rightTime = right?.appointmentDateTime
+        ? new Date(right.appointmentDateTime).getTime()
+        : 0;
+      // If times are available, sort by them; otherwise sort by raw appointmentTime string
+      if (leftTime !== 0 || rightTime !== 0) return leftTime - rightTime;
+      return (left?.appointmentTime || '').localeCompare(right?.appointmentTime || '');
     }),
     [selectedDateAppointments]
   );
@@ -410,20 +417,47 @@ const Appointments = () => {
             ) : appointmentsError ? (
               <div className="text-center py-12 text-[#D84B4B] italic">{appointmentsError}</div>
             ) : sortedAppointments.length === 0 ? (
-              <div className="text-center py-12 text-gray-400 italic">No appointments scheduled for this date.</div>
+              <div className="text-center py-12 text-gray-400 italic flex flex-col items-center gap-2">
+                <span className="text-[14px] font-semibold text-gray-500">
+                  No appointments scheduled for {selectedDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}.
+                </span>
+                <span className="text-[12px] text-gray-400">Select another date from the calendar to view appointments.</span>
+              </div>
             ) : (
               sortedAppointments.map((app) => {
                 const patientRouteId = resolvePatientRouteId(app);
                 const isEmergency = app.isEmergency || normalizeStatus(app.notes || app.type || '').includes('emergency') || normalizeStatus(app.name || '').includes('emergency');
 
+                // Resolve display time: prefer formatted time, fallback to raw appointmentTime
+                const displayTime = (app.time && app.time !== '--:--')
+                  ? app.time
+                  : (app.appointmentTime || '--:--');
+
+                const isPast = !isSelectedDateToday && selectedDate < today;
+                const isFuture = !isSelectedDateToday && selectedDate > today;
+
+                const priorityStyles = {
+                  Critical: 'bg-[#FEF2F2] text-[#DC2626]',
+                  Urgent: 'bg-[#FFF4E5] text-[#D97706]',
+                  Routine: 'bg-[#ECFDF5] text-[#059669]',
+                  Normal: 'bg-[#ECFDF5] text-[#059669]',
+                };
+                const priorityStyle = priorityStyles[app.priority] || priorityStyles.Normal;
+
                 return (
-                  <div key={app.id} className="flex items-center justify-between py-4 px-6 border border-gray-100 rounded-2xl bg-white hover:shadow-sm transition-all">
-                    <div className="flex items-center gap-6 flex-1">
+                  <div key={app.id} className={`flex items-center justify-between py-4 px-6 border rounded-2xl bg-white hover:shadow-sm transition-all ${
+                    isPast ? 'border-gray-100 opacity-80' : 'border-gray-100'
+                  }`}>
+                    <div className="flex items-center gap-6 flex-1 min-w-0">
+                      {/* Time */}
                       <div className="w-20 text-center shrink-0">
-                        <div className="text-sm font-extrabold text-[#061E8A]">{app.time}</div>
+                        <div className="text-sm font-extrabold text-[#061E8A]">{displayTime}</div>
+                        {isPast && <div className="text-[9px] font-bold text-gray-400 uppercase tracking-wider mt-0.5">Past</div>}
+                        {isFuture && <div className="text-[9px] font-bold text-[#4DA3D4] uppercase tracking-wider mt-0.5">Upcoming</div>}
                       </div>
 
-                      <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-100 flex items-center justify-center border border-gray-200 shrink-0">
+                      {/* Avatar */}
+                      <div className="w-11 h-11 rounded-full overflow-hidden bg-gray-100 flex items-center justify-center border border-gray-200 shrink-0">
                         {isEmergency ? (
                           <div className="w-full h-full bg-[#FEF2F2] flex items-center justify-center text-lg font-bold">
                             🚨
@@ -435,16 +469,26 @@ const Appointments = () => {
                         )}
                       </div>
 
-                      <div>
-                        <h4 className="font-bold text-gray-800 text-[14px]">{app.name || app.patientName}</h4>
-                        <p className="text-[11px] text-gray-400 font-bold uppercase tracking-wider mt-0.5">
-                          {app.type || 'Consultation'} • {app.notes || 'General Checkup'}
+                      {/* Patient info */}
+                      <div className="flex-1 min-w-0">
+                        <h4 className="font-bold text-gray-800 text-[14px] truncate">{app.name || app.patientName}</h4>
+                        <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider mt-0.5 truncate">
+                          {app.department || app.consultationType || 'Consultation'}
+                          {app.patientCode && <span className="text-gray-300"> • ID: {app.patientCode}</span>}
                         </p>
                       </div>
+
+                      {/* Priority */}
+                      {app.priority && app.priority !== 'Routine' && app.priority !== 'Normal' && (
+                        <span className={`text-[10px] px-2.5 py-1 rounded-full font-bold uppercase tracking-wider shrink-0 ${priorityStyle}`}>
+                          {app.priority}
+                        </span>
+                      )}
                     </div>
 
-                    <div className="flex items-center gap-4">
-                      <div className={`text-[10px] px-3 py-1 rounded-full font-bold uppercase tracking-wider ${getBadgeStyle(app.status || app.type)}`}>
+                    <div className="flex items-center gap-4 ml-4">
+                      {/* Status badge */}
+                      <div className={`text-[10px] px-3 py-1 rounded-full font-bold uppercase tracking-wider shrink-0 ${getBadgeStyle(app.status || app.type)}`}>
                         {getStatusLabel(app.status || app.type)}
                       </div>
 
@@ -463,9 +507,13 @@ const Appointments = () => {
                               Start
                             </button>
                           )
-                        ) : (
+                        ) : isPast ? (
                           <span className="px-3 py-1.5 rounded-lg bg-gray-50 text-gray-400 font-bold text-[11px] uppercase tracking-wide">
-                            View only
+                            Past
+                          </span>
+                        ) : (
+                          <span className="px-3 py-1.5 rounded-lg bg-[#EAF6FF] text-[#4DA3D4] font-bold text-[11px] uppercase tracking-wide">
+                            Upcoming
                           </span>
                         )}
 

@@ -504,6 +504,7 @@ export default function DoctorsSchedule() {
       <style>{`
         .scrollbar-thin::-webkit-scrollbar {
           width: 4px;
+          height: 4px;
         }
         .scrollbar-thin::-webkit-scrollbar-track {
           background: transparent;

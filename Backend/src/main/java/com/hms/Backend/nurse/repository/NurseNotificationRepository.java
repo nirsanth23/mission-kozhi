@@ -8,4 +8,5 @@ import java.util.List;
 @Repository
 public interface NurseNotificationRepository extends JpaRepository<NurseNotification, Long> {
     List<NurseNotification> findByNurseIdOrderByCreatedAtDesc(String nurseId);
+    List<NurseNotification> findByUnitNameAndWeekStartDate(String unitName, java.time.LocalDate weekStartDate);
 }

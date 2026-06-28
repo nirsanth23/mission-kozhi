@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Bell, Search, MessageSquare, LogOut, Settings, User } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import logo from "../../../assets/healing_nest_logo.png";
+import { useHospitalLogo } from "../../../hooks/useHospitalLogo";
 import usePharmacistProfile from "../hooks/usePharmacistProfile";
 import { logout } from "../../auth/services/authService";
 import { useMedicines } from "../context/MedicineContext.jsx";
@@ -15,6 +15,7 @@ import {
 
 export default function Topbar() {
   const navigate = useNavigate();
+  const { logo: hospitalLogo, name: hospitalName } = useHospitalLogo();
   const { profile } = usePharmacistProfile();
   
   const [showNotifications, setShowNotifications] = useState(false);
@@ -196,11 +197,14 @@ export default function Topbar() {
         {/* Brand Logo left */}
         <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/pharmacist')}>
           <img 
-            src={logo} 
-            alt="HealingNestCare Logo" 
+            src={hospitalLogo} 
+            alt={`${hospitalName} Logo`} 
             className="object-contain" 
             style={{ width: "110px", height: "62px" }} 
           />
+          <div className="hidden lg:flex items-center border-l border-gray-150 pl-3 h-8">
+            <span className="text-[15px] font-bold text-[#0F2E6B] truncate max-w-[180px]" title={hospitalName}>{hospitalName}</span>
+          </div>
         </div>
 
         {/* Search Bar */}

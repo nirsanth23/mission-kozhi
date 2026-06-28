@@ -28,7 +28,8 @@ import {
   Coins,
   CalendarRange,
   Layers,
-  Lock
+  Lock,
+  BedDouble
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 
@@ -175,6 +176,21 @@ export default function AdminSidebar() {
               </ul>
             )}
           </div>
+
+          {/* Ward Management */}
+          <NavLink
+            to="/admin/ward"
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                isActive
+                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  : "hover:bg-white/5 hover:text-white"
+              }`
+            }
+          >
+            <BedDouble size={16} />
+            <span>Ward Management</span>
+          </NavLink>
 
           {/* Billing & Financial Analytics */}
           <NavLink

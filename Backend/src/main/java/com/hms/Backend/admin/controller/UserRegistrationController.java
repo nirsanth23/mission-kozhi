@@ -1,5 +1,6 @@
 package com.hms.Backend.admin.controller;
 
+import com.hms.Backend.admin.annotation.Auditable;
 import com.hms.Backend.admin.dto.UserRegistrationRequest;
 import com.hms.Backend.admin.service.UserRegistrationService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +19,7 @@ public class UserRegistrationController {
 
   // Register a new user
   @PostMapping("/register")
+  @Auditable(action = "CREATE", module = "User Management")
   public ResponseEntity<?> registerUser(@RequestBody UserRegistrationRequest request) {
     try {
       Map<String, Object> result = registrationService.registerUser(request);
@@ -52,6 +54,7 @@ public class UserRegistrationController {
 
   // Update user profile fields
   @PutMapping("/{id}")
+  @Auditable(action = "UPDATE", module = "User Management")
   public ResponseEntity<?> updateUserProfile(@PathVariable Long id,
       @RequestBody com.hms.Backend.admin.dto.UserProfileUpdateRequest request) {
     try {

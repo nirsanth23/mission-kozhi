@@ -1,7 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
-import { House, ChevronRight, Pencil, Save } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import {
+  Building2, Save, CheckCircle2, AlertCircle, Loader2,
+  ChevronLeft, Camera, MapPin, FileText, Hash, Phone,
+  Globe, Mail, Pencil, X
+} from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+
+/* -- Inject Poppins -- */
+if (!document.getElementById('poppins-font')) {
+  const link = document.createElement('link');
+  link.id = 'poppins-font';
+  link.rel = 'stylesheet';
+  link.href = 'https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap';
+  document.head.appendChild(link);
+}
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
@@ -11,24 +24,27 @@ const emptyForm = {
   taxInfo: '',
   address: '',
   description: '',
+  phone: '',
+  email: '',
+  website: '',
   logoUrl: '',
 };
 
 function HospitalProfile() {
+  const navigate = useNavigate();
+  const fileInputRef = useRef(null);
+
   const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState('');
+  const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
-  const [saveAttempted, setSaveAttempted] = useState(false);
   const [showLogoPreview, setShowLogoPreview] = useState(false);
-  const fileInputRef = useRef(null);
 
   useEffect(() => {
     const fetchProfile = async () => {
       setLoading(true);
       setError('');
-
       try {
         const response = await axios.get(`${API_BASE_URL}/api/admin/settings/hospital-profile`);
         setForm({
@@ -37,52 +53,39 @@ function HospitalProfile() {
           taxInfo: response.data.taxInfo || '',
           address: response.data.address || '',
           description: response.data.description || '',
+          phone: response.data.phone || '',
+          email: response.data.email || '',
+          website: response.data.website || '',
           logoUrl: response.data.logoUrl || '',
         });
       } catch {
-        // Keep UI clean and editable even if backend is not connected yet.
+        // Keep UI editable even if backend not connected
         setForm(emptyForm);
       } finally {
         setLoading(false);
       }
     };
-
     fetchProfile();
   }, []);
 
-  const updateField = (event) => {
-    const { name, value } = event.target;
-    setForm((current) => ({ ...current, [name]: value }));
+  const updateField = (e) => {
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleLogoUpload = (event) => {
-    const file = event.target.files?.[0];
-    if (!file) {
-      return;
-    }
-
+  const handleLogoUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
-      setForm((current) => ({ ...current, logoUrl: String(reader.result || '') }));
-    };
+    reader.onload = () => setForm((prev) => ({ ...prev, logoUrl: String(reader.result || '') }));
     reader.readAsDataURL(file);
   };
 
-  const handleLogoCircleClick = () => {
-    if (form.logoUrl) {
-      setShowLogoPreview(true);
-      return;
-    }
-    fileInputRef.current?.click();
-  };
-
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    setSaveAttempted(true);
+  const handleSubmit = async (e) => {
+    e.preventDefault();
     setSaving(true);
-    setMessage('');
     setError('');
-
+    setSuccess(false);
     try {
       const response = await axios.put(`${API_BASE_URL}/api/admin/settings/hospital-profile`, form);
       setForm({
@@ -91,9 +94,18 @@ function HospitalProfile() {
         taxInfo: response.data.taxInfo || '',
         address: response.data.address || '',
         description: response.data.description || '',
+        phone: response.data.phone || '',
+        email: response.data.email || '',
+        website: response.data.website || '',
         logoUrl: response.data.logoUrl || '',
       });
-      setMessage('Hospital profile saved successfully.');
+      window.__hospital_logo_cache = {
+        logo: response.data.logoUrl || '',
+        name: response.data.hospitalName || 'HealingNestCare'
+      };
+      window.dispatchEvent(new Event('hospitalLogoChanged'));
+      setSuccess(true);
+      setTimeout(() => setSuccess(false), 3500);
     } catch {
       setError('Could not save hospital profile. Please try again.');
     } finally {
@@ -101,72 +113,94 @@ function HospitalProfile() {
     }
   };
 
+  if (loading) {
+    return (
+      <div className="flex h-64 items-center justify-center">
+        <Loader2 className="animate-spin text-primary" size={32} />
+      </div>
+    );
+  }
+
+  const logoInitials = form.hospitalName
+    ? form.hospitalName.split(' ').map((w) => w[0]).join('').substring(0, 2).toUpperCase()
+    : 'HP';
+
   return (
-    <section className="flex h-full w-full flex-col">
-      <header className="mb-4 flex items-center gap-2.5 text-[17px] font-semibold text-[#9097a1]">
-        <Link to="/admin/settings" className="transition hover:text-[#57b6e6]">Settings</Link>
-        <ChevronRight size={16} />
-        <h1 className="font-bold text-[#111318]">Hospital Profile</h1>
+    <div style={{ fontFamily: "'Poppins', sans-serif" }} className="w-full animate-in fade-in slide-in-from-bottom-2 duration-500">
+
+      {/* Header */}
+      <header className="mb-6 flex items-center justify-between">
+        <div>
+          <button
+            onClick={() => navigate('/admin/settings')}
+            className="flex items-center gap-1 text-slate-400 hover:text-slate-600 transition mb-1 text-xs font-medium"
+          >
+            <ChevronLeft size={14} /> Back to Settings
+          </button>
+          <h1 className="text-[26px] font-extrabold text-slate-900 leading-tight">Hospital Profile</h1>
+          <p className="text-sm text-slate-400 mt-1">Manage your hospital's identity, contact details, and branding.</p>
+        </div>
+
+        <button
+          onClick={handleSubmit}
+          disabled={saving}
+          className="flex items-center gap-2 bg-primary text-white px-6 py-2.5 rounded-full text-[14px] font-semibold shadow-sm hover:shadow-md transition active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed"
+        >
+          {saving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
+          {saving ? 'Saving...' : 'Save Profile'}
+        </button>
       </header>
 
-      {loading ? (
-        <div className="rounded-2xl bg-white p-8 text-[14px] text-[#636c78] shadow-[0_8px_24px_rgba(24,39,75,0.08)]">
-          Loading hospital profile...
+      {/* Alerts */}
+      {error && (
+        <div className="mb-6 p-4 bg-[#FDECEC] border border-[#FADBD8] rounded-2xl flex items-center gap-3 text-[#E74C3C] text-sm">
+          <AlertCircle size={18} />
+          {error}
         </div>
-      ) : (
-        <form onSubmit={handleSubmit} className="flex h-full flex-col gap-4">
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_390px] lg:items-stretch">
-            <div className="space-y-3">
-              <label className="block">
-                <span className="mb-2 block text-[16px] font-medium text-[#343b46]">Hospital Name <span className="text-red-500">*</span></span>
-                <input
-                  name="hospitalName"
-                  value={form.hospitalName}
-                  onChange={updateField}
-                  required
-                  className="h-11 w-full rounded-md border border-[#b9c4cf] bg-[#e7edf4] px-4 text-[14px] outline-none focus:border-[#57b6e6]"
-                />
-              </label>
+      )}
+      {success && (
+        <div className="mb-6 p-4 bg-[#E8F8F5] border border-[#D1F2EB] rounded-2xl flex items-center gap-3 text-[#16A085] text-sm">
+          <CheckCircle2 size={18} />
+          Hospital profile saved successfully!
+        </div>
+      )}
 
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <label className="block">
-                  <span className="mb-2 block text-[16px] font-medium text-[#343b46]">License <span className="text-red-500">*</span></span>
-                  <input
-                    name="licenseNumber"
-                    value={form.licenseNumber}
-                    onChange={updateField}
-                    required
-                    className="h-11 w-full rounded-md border border-[#b9c4cf] bg-[#e7edf4] px-4 text-[14px] outline-none focus:border-[#57b6e6]"
-                  />
-                </label>
+      <form onSubmit={handleSubmit} className="grid gap-6">
 
-                <label className="block">
-                  <span className="mb-2 block text-[16px] font-medium text-[#343b46]">Tax Info <span className="text-red-500">*</span></span>
-                  <input
-                    name="taxInfo"
-                    value={form.taxInfo}
-                    onChange={updateField}
-                    required
-                    className="h-11 w-full rounded-md border border-[#b9c4cf] bg-[#e7edf4] px-4 text-[14px] outline-none focus:border-[#57b6e6]"
-                  />
-                </label>
-              </div>
+        {/* Logo & Identity Card */}
+        <div className="rounded-3xl bg-white shadow-card overflow-hidden">
+          <div className="px-8 py-5 border-b border-slate-50 bg-slate-50/30 flex items-center gap-3">
+            <div className="p-2 bg-blue-50 rounded-xl">
+              <Building2 className="text-primary" size={20} />
             </div>
+            <div>
+              <h2 className="text-[16px] font-bold text-slate-800">Hospital Identity</h2>
+              <p className="text-xs text-slate-400 mt-0.5">Logo, name, and legal identifiers</p>
+            </div>
+          </div>
 
-            <div className="flex min-h-[194px] items-center justify-start gap-3.5 border-l border-[#c7d0da] pl-6">
-              <button
-                type="button"
-                onClick={handleLogoCircleClick}
-                className="flex h-32 w-32 shrink-0 aspect-square items-center justify-center overflow-hidden rounded-full border border-[#bcc8d2] bg-[#e7edf4] transition hover:opacity-90"
-                aria-label="Preview or upload hospital logo"
-              >
-                {form.logoUrl ? (
-                  <img src={form.logoUrl} alt="Hospital logo" className="h-full w-full object-cover" />
-                ) : (
-                  <House size={62} className="text-[#1a1f28]" strokeWidth={2.1} />
-                )}
-              </button>
-              <div className="pt-0.5">
+          <div className="p-8">
+            {/* Logo upload row */}
+            <div className="flex items-center gap-8 mb-8 pb-8 border-b border-slate-50">
+              <div className="relative shrink-0">
+                <div
+                  className="w-24 h-24 rounded-2xl overflow-hidden bg-gradient-to-br from-slate-100 to-slate-200 flex items-center justify-center border-2 border-slate-100 shadow-sm cursor-pointer"
+                  onClick={() => form.logoUrl ? setShowLogoPreview(true) : fileInputRef.current?.click()}
+                >
+                  {form.logoUrl ? (
+                    <img src={form.logoUrl} alt="Hospital logo" className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="text-2xl font-extrabold text-slate-400">{logoInitials}</span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="absolute -bottom-2 -right-2 w-8 h-8 bg-primary text-white rounded-full flex items-center justify-center shadow-md hover:scale-110 transition"
+                  title="Upload logo"
+                >
+                  <Camera size={14} />
+                </button>
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -174,67 +208,203 @@ function HospitalProfile() {
                   onChange={handleLogoUpload}
                   className="hidden"
                 />
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex min-w-[170px] items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#57b6e6] px-4 py-2 text-[16px] font-semibold text-white transition hover:bg-[#3ea6da]"
-                >
-                  <Pencil size={16} />
-                  Change Profile
-                </button>
+              </div>
+
+              <div>
+                <p className="text-sm font-bold text-slate-700">Hospital Logo</p>
+                <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                  Upload a PNG or JPG. Recommended size: 256×256px.<br />
+                  This logo appears across system reports and documents.
+                </p>
+                <div className="flex items-center gap-3 mt-3">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flex items-center gap-1.5 px-4 py-1.5 bg-primary/10 text-primary text-xs font-semibold rounded-full hover:bg-primary/20 transition"
+                  >
+                    <Pencil size={12} /> Upload New
+                  </button>
+                  {form.logoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setForm((prev) => ({ ...prev, logoUrl: '' }))}
+                      className="flex items-center gap-1.5 px-4 py-1.5 bg-red-50 text-red-500 text-xs font-semibold rounded-full hover:bg-red-100 transition"
+                    >
+                      <X size={12} /> Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Hospital Name */}
+            <div className="mb-5">
+              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                Hospital Name <span className="text-red-400">*</span>
+              </label>
+              <input
+                name="hospitalName"
+                value={form.hospitalName}
+                onChange={updateField}
+                required
+                placeholder="e.g. City General Hospital"
+                className="w-full border border-slate-200 rounded-xl px-4 py-3 text-[14px] text-slate-700 font-medium outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition bg-slate-50/50"
+              />
+            </div>
+
+            {/* License & Tax */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                  <span className="inline-flex items-center gap-1"><Hash size={11} />License Number <span className="text-red-400">*</span></span>
+                </label>
+                <input
+                  name="licenseNumber"
+                  value={form.licenseNumber}
+                  onChange={updateField}
+                  required
+                  placeholder="e.g. MED-2024-00123"
+                  className="w-full border border-slate-200 rounded-xl px-4 py-3 text-[14px] text-slate-700 font-medium outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition bg-slate-50/50"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                  <span className="inline-flex items-center gap-1"><Hash size={11} />Tax / VAT Info</span>
+                </label>
+                <input
+                  name="taxInfo"
+                  value={form.taxInfo}
+                  onChange={updateField}
+                  placeholder="e.g. VAT-123456789"
+                  className="w-full border border-slate-200 rounded-xl px-4 py-3 text-[14px] text-slate-700 font-medium outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition bg-slate-50/50"
+                />
               </div>
             </div>
           </div>
+        </div>
 
-          <label className="block">
-            <span className="mb-2 block text-[16px] font-medium text-[#343b46]">Address <span className="text-red-500">*</span></span>
-            <textarea
-              name="address"
-              value={form.address}
-              onChange={updateField}
-              required
-              className="h-[100px] w-full resize-none rounded-md border border-[#b9c4cf] bg-[#e7edf4] p-4 text-[14px] outline-none focus:border-[#57b6e6]"
-            />
-          </label>
-
-          <label className="block">
-            <span className="mb-2 block text-[16px] font-medium text-[#343b46]">Description <span className="text-red-500">*</span></span>
-            <textarea
-              name="description"
-              value={form.description}
-              onChange={updateField}
-              required
-              className="h-[100px] w-full resize-none rounded-md border border-[#b9c4cf] bg-[#e7edf4] p-4 text-[14px] outline-none focus:border-[#57b6e6]"
-            />
-          </label>
-
-          {error && saveAttempted && <p className="text-[14px] font-medium text-red-600">{error}</p>}
-          {message && <p className="text-[14px] font-medium text-green-700">{message}</p>}
-
-          <div className="mt-auto flex justify-end pt-1">
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#57b6e6] px-9 py-3 text-[16px] font-semibold text-white transition hover:bg-[#3ea6da] disabled:cursor-not-allowed disabled:opacity-70"
-            >
-              <Save size={20} />
-              {saving ? 'Saving...' : 'Save Details'}
-            </button>
+        {/* Contact Information Card */}
+        <div className="rounded-3xl bg-white shadow-card overflow-hidden">
+          <div className="px-8 py-5 border-b border-slate-50 bg-slate-50/30 flex items-center gap-3">
+            <div className="p-2 bg-emerald-50 rounded-xl">
+              <Phone className="text-emerald-600" size={20} />
+            </div>
+            <div>
+              <h2 className="text-[16px] font-bold text-slate-800">Contact Information</h2>
+              <p className="text-xs text-slate-400 mt-0.5">Phone, email, and online presence</p>
+            </div>
           </div>
-        </form>
-      )}
 
+          <div className="p-8 grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div>
+              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                <span className="inline-flex items-center gap-1"><Phone size={11} />Phone Number</span>
+              </label>
+              <input
+                name="phone"
+                value={form.phone}
+                onChange={updateField}
+                placeholder="+1 (800) 000-0000"
+                className="w-full border border-slate-200 rounded-xl px-4 py-3 text-[14px] text-slate-700 font-medium outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition bg-slate-50/50"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                <span className="inline-flex items-center gap-1"><Mail size={11} />Email Address</span>
+              </label>
+              <input
+                name="email"
+                type="email"
+                value={form.email}
+                onChange={updateField}
+                placeholder="contact@hospital.com"
+                className="w-full border border-slate-200 rounded-xl px-4 py-3 text-[14px] text-slate-700 font-medium outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition bg-slate-50/50"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                <span className="inline-flex items-center gap-1"><Globe size={11} />Website</span>
+              </label>
+              <input
+                name="website"
+                value={form.website}
+                onChange={updateField}
+                placeholder="https://hospital.com"
+                className="w-full border border-slate-200 rounded-xl px-4 py-3 text-[14px] text-slate-700 font-medium outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition bg-slate-50/50"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Address & Description Card */}
+        <div className="rounded-3xl bg-white shadow-card overflow-hidden">
+          <div className="px-8 py-5 border-b border-slate-50 bg-slate-50/30 flex items-center gap-3">
+            <div className="p-2 bg-violet-50 rounded-xl">
+              <MapPin className="text-violet-600" size={20} />
+            </div>
+            <div>
+              <h2 className="text-[16px] font-bold text-slate-800">Location & About</h2>
+              <p className="text-xs text-slate-400 mt-0.5">Physical address and hospital description</p>
+            </div>
+          </div>
+
+          <div className="p-8 grid gap-5">
+            <div>
+              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                <span className="inline-flex items-center gap-1"><MapPin size={11} />Address <span className="text-red-400">*</span></span>
+              </label>
+              <textarea
+                name="address"
+                value={form.address}
+                onChange={updateField}
+                required
+                rows={3}
+                placeholder="Full hospital address including city, state, and postal code..."
+                className="w-full border border-slate-200 rounded-xl px-4 py-3 text-[14px] text-slate-700 font-medium outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition bg-slate-50/50 resize-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                <span className="inline-flex items-center gap-1"><FileText size={11} />Description</span>
+              </label>
+              <textarea
+                name="description"
+                value={form.description}
+                onChange={updateField}
+                rows={4}
+                placeholder="Brief overview of the hospital's services, specialties, and mission..."
+                className="w-full border border-slate-200 rounded-xl px-4 py-3 text-[14px] text-slate-700 font-medium outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition bg-slate-50/50 resize-none"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Footer save row */}
+        <div className="flex justify-end pb-4">
+          <button
+            type="submit"
+            disabled={saving}
+            className="flex items-center gap-2 bg-primary text-white px-8 py-3 rounded-full text-[14px] font-semibold shadow-sm hover:shadow-md transition active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed"
+          >
+            {saving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
+            {saving ? 'Saving...' : 'Save Profile'}
+          </button>
+        </div>
+      </form>
+
+      {/* Logo full-screen preview */}
       {showLogoPreview && form.logoUrl && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
           onClick={() => setShowLogoPreview(false)}
         >
-          <div className="max-h-[90vh] max-w-[90vw] overflow-hidden rounded-2xl bg-white p-2">
+          <div className="max-h-[90vh] max-w-[90vw] overflow-hidden rounded-3xl bg-white p-3 shadow-2xl">
             <img src={form.logoUrl} alt="Hospital logo preview" className="max-h-[85vh] max-w-[85vw] object-contain" />
           </div>
         </div>
       )}
-    </section>
+    </div>
   );
 }
 

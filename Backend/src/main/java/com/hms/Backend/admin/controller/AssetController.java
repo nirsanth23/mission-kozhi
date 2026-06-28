@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.hms.Backend.admin.annotation.Auditable;
 import com.hms.Backend.admin.model.Asset;
 import com.hms.Backend.admin.service.AssetService;
 
@@ -36,16 +37,21 @@ public class AssetController {
     }
 
     @PostMapping
+    @Auditable(action = "CREATE", module = "Assets")
     public Asset createAsset(@RequestBody Asset asset) {
         return assetService.createAsset(asset);
     }
 
     @PutMapping("/{id}")
+    @Auditable(action = "UPDATE", module = "Assets")
     public Asset updateAsset(@PathVariable Long id, @RequestBody Asset asset) {
         return assetService.updateAsset(id, asset);
     }
 
     @DeleteMapping("/{id}")
+    @Auditable(action = "DELETE", module = "Assets")
+    public void deleteAsset(@PathVariable Long id) {
+        assetService.deleteAsset(id);
     public void deleteAsset(@PathVariable Long id, @RequestParam(value = "reason", required = false) String reason) {
         assetService.deleteAsset(id, reason);
     }

@@ -27,6 +27,21 @@ public class AuthController {
         }
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hms.Backend.admin.service.HospitalProfileService hospitalProfileService;
+
+    @GetMapping("/hospital-logo")
+    public ResponseEntity<?> getHospitalLogo() {
+        if (hospitalProfileService != null) {
+            com.hms.Backend.admin.model.HospitalProfile profile = hospitalProfileService.getProfile();
+            return ResponseEntity.ok(Map.of(
+                "logoUrl", profile.getLogoUrl() != null ? profile.getLogoUrl() : "",
+                "hospitalName", profile.getHospitalName() != null ? profile.getHospitalName() : "HealingNestCare"
+            ));
+        }
+        return ResponseEntity.ok(Map.of("logoUrl", "", "hospitalName", "HealingNestCare"));
+    }
+
     @GetMapping("/health")
     public ResponseEntity<?> health() {
         return ResponseEntity.ok(Map.of("status", "ok"));

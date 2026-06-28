@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Plus, 
-  Send, 
-  FileText, 
-  Thermometer, 
-  Heart, 
-  ArrowRight, 
-  Activity, 
+import {
+  Plus,
+  Send,
+  FileText,
+  Thermometer,
+  Heart,
+  ArrowRight,
+  Activity,
   Droplet,
   Download
 } from 'lucide-react';
@@ -92,14 +92,14 @@ const BloodBank = () => {
     }
 
     // Filter suggestions based on typed value
-    const matches = allRegisteredPatients.filter(p => 
+    const matches = allRegisteredPatients.filter(p =>
       p.patientCode && p.patientCode.toLowerCase().includes(cleanId.toLowerCase())
     );
     setIdSuggestions(matches);
     setShowIdDropdown(true);
 
     // If there is an exact match typed, auto-fill the name
-    const exactMatch = allRegisteredPatients.find(p => 
+    const exactMatch = allRegisteredPatients.find(p =>
       p.patientCode && p.patientCode.toLowerCase() === cleanId.toLowerCase()
     );
     if (exactMatch) {
@@ -114,7 +114,7 @@ const BloodBank = () => {
     if (!cleanId) {
       setIdSuggestions(allRegisteredPatients);
     } else {
-      const matches = allRegisteredPatients.filter(p => 
+      const matches = allRegisteredPatients.filter(p =>
         p.patientCode && p.patientCode.toLowerCase().includes(cleanId.toLowerCase())
       );
       setIdSuggestions(matches);
@@ -140,14 +140,14 @@ const BloodBank = () => {
     }
 
     // Filter suggestions based on typed value
-    const matches = allRegisteredPatients.filter(p => 
+    const matches = allRegisteredPatients.filter(p =>
       p.name && p.name.toLowerCase().includes(cleanName.toLowerCase())
     );
     setNameSuggestions(matches);
     setShowNameDropdown(true);
 
     // If there is an exact match typed, auto-fill the ID
-    const exactMatch = allRegisteredPatients.find(p => 
+    const exactMatch = allRegisteredPatients.find(p =>
       p.name && p.name.toLowerCase() === cleanName.toLowerCase()
     );
     if (exactMatch) {
@@ -162,7 +162,7 @@ const BloodBank = () => {
     if (!cleanName) {
       setNameSuggestions(allRegisteredPatients);
     } else {
-      const matches = allRegisteredPatients.filter(p => 
+      const matches = allRegisteredPatients.filter(p =>
         p.name && p.name.toLowerCase().includes(cleanName.toLowerCase())
       );
       setNameSuggestions(matches);
@@ -220,9 +220,9 @@ const BloodBank = () => {
         units: qty,
         urgency: formUrgency
       };
-      
+
       const newRequest = await createTransfusionRequest(payload);
-      
+
       setRequests(prev => [newRequest, ...prev]);
 
 
@@ -255,7 +255,7 @@ const BloodBank = () => {
 
   return (
     <div className="flex flex-col gap-6 w-full pb-10">
-      
+
       {/* HEADER SECTION */}
       <div>
         <h1 className="text-[26px] font-extrabold text-[#061E8A] tracking-tight leading-tight">Blood Bank</h1>
@@ -263,10 +263,10 @@ const BloodBank = () => {
 
       {/* TOP ROW: INVENTORY & REQUEST PANEL */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
+
         {/* LEFT COLUMN: LIVE BLOOD INVENTORY (2/3 width) */}
         <div className="lg:col-span-2 bg-white rounded-2xl p-6 border border-gray-200 shadow-sm flex flex-col justify-between min-h-[380px]">
-          
+
           {/* Section Header */}
           <div className="flex justify-between items-center mb-6">
             <div className="flex items-center gap-2.5">
@@ -287,13 +287,12 @@ const BloodBank = () => {
             {Object.entries(inventory).map(([group, units]) => {
               const isLow = units < 6;
               return (
-                <div 
-                  key={group} 
-                  className={`rounded-xl p-4 border flex flex-col justify-between transition-all duration-300 ${
-                    isLow 
-                      ? 'bg-[#FFF5F5] border-[#FCA5A5] border-dashed shadow-xs' 
+                <div
+                  key={group}
+                  className={`rounded-xl p-4 border flex flex-col justify-between transition-all duration-300 ${isLow
+                      ? 'bg-[#FFF5F5] border-[#FCA5A5] border-dashed shadow-xs'
                       : 'bg-[#F8FAFC] border-gray-150 hover:shadow-xs'
-                  }`}
+                    }`}
                 >
                   <div className="flex justify-between items-center">
                     <span className="text-xl font-black text-[#BA1A1A]">{group}</span>
@@ -301,14 +300,13 @@ const BloodBank = () => {
                       {String(units).padStart(2, '0')} Units
                     </span>
                   </div>
-                  
+
                   {/* Progress bar */}
                   <div className="w-full bg-gray-200/80 h-1.5 rounded-full overflow-hidden mt-4">
-                    <div 
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        isLow ? 'bg-[#BA1A1A]' : 'bg-[#061E8A]'
-                      }`} 
-                      style={{ width: `${Math.min(100, (units / 30) * 100)}%` }} 
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${isLow ? 'bg-[#BA1A1A]' : 'bg-[#061E8A]'
+                        }`}
+                      style={{ width: `${Math.min(100, (units / 30) * 100)}%` }}
                     />
                   </div>
                 </div>
@@ -330,7 +328,7 @@ const BloodBank = () => {
                 Critical request system for emergency situations.
               </p>
             </div>
-            
+
             {/* Plus Icon Container */}
             <div className="w-11 h-11 bg-white/10 border border-white/20 rounded-xl flex items-center justify-center shrink-0">
               <Plus size={20} className="text-white" />
@@ -344,20 +342,20 @@ const BloodBank = () => {
                 <label className="text-[9px] uppercase font-bold tracking-widest text-white/50 block mb-1.5">
                   Patient ID
                 </label>
-                <input 
-                  type="text" 
-                  placeholder="e.g. HMS1" 
+                <input
+                  type="text"
+                  placeholder="e.g. HMS1"
                   value={formPatientId}
                   onChange={(e) => handleIdInputChange(e.target.value)}
                   onFocus={handleIdInputFocus}
                   onBlur={() => setTimeout(() => setShowIdDropdown(false), 200)}
                   className="w-full h-[40px] rounded-xl bg-white/10 border border-white/15 px-3.5 text-[13px] text-white placeholder-white/35 outline-none focus:ring-1 focus:ring-white/40 focus:border-white/40 transition-all font-medium"
                 />
-                
+
                 {showIdDropdown && idSuggestions.length > 0 && (
                   <div className="absolute z-20 left-0 right-0 mt-1 max-h-40 overflow-y-auto bg-[#04166E] border border-white/20 rounded-xl shadow-lg divide-y divide-white/5 scrollbar-thin">
                     {idSuggestions.map(p => (
-                      <div 
+                      <div
                         key={p.patientCode}
                         onMouseDown={() => handleSelectIdPatient(p)}
                         className="px-3.5 py-2 text-[12.5px] text-white/90 hover:bg-white/10 cursor-pointer transition-colors flex justify-between items-center"
@@ -374,7 +372,7 @@ const BloodBank = () => {
                 <label className="text-[9px] uppercase font-bold tracking-widest text-white/50 block mb-1.5">
                   Urgency
                 </label>
-                <select 
+                <select
                   value={formUrgency}
                   onChange={(e) => setFormUrgency(e.target.value)}
                   className="w-full h-[40px] rounded-xl bg-white/10 border border-white/15 px-3 text-[13px] text-white outline-none focus:ring-1 focus:ring-white/40 cursor-pointer font-semibold"
@@ -393,20 +391,20 @@ const BloodBank = () => {
               <label className="text-[9px] uppercase font-bold tracking-widest text-white/50 block mb-1.5">
                 Patient Name
               </label>
-              <input 
-                type="text" 
-                placeholder="Type name to search..." 
+              <input
+                type="text"
+                placeholder="Type name to search..."
                 value={formPatientName}
                 onChange={(e) => handleNameInputChange(e.target.value)}
                 onFocus={handleNameInputFocus}
                 onBlur={() => setTimeout(() => setShowNameDropdown(false), 200)}
                 className="w-full h-[40px] rounded-xl bg-white/10 border border-white/15 px-3.5 text-[13px] text-white placeholder-white/35 outline-none focus:ring-1 focus:ring-white/40 focus:border-white/40 transition-all font-medium"
               />
-              
+
               {showNameDropdown && nameSuggestions.length > 0 && (
                 <div className="absolute z-20 left-0 right-0 mt-1 max-h-40 overflow-y-auto bg-[#04166E] border border-white/20 rounded-xl shadow-lg divide-y divide-white/5 scrollbar-thin">
                   {nameSuggestions.map(p => (
-                    <div 
+                    <div
                       key={p.patientCode}
                       onMouseDown={() => handleSelectNamePatient(p)}
                       className="px-3.5 py-2 text-[12.5px] text-white/90 hover:bg-white/10 cursor-pointer transition-colors flex justify-between items-center"
@@ -424,7 +422,7 @@ const BloodBank = () => {
                 <label className="text-[9px] uppercase font-bold tracking-widest text-white/50 block mb-1.5">
                   Blood Group
                 </label>
-                <select 
+                <select
                   value={formBloodGroup}
                   onChange={(e) => setFormBloodGroup(e.target.value)}
                   className="w-full h-[40px] rounded-xl bg-white/10 border border-white/15 px-3 text-[13px] text-white outline-none focus:ring-1 focus:ring-white/40 cursor-pointer font-semibold"
@@ -442,8 +440,8 @@ const BloodBank = () => {
                 <label className="text-[9px] uppercase font-bold tracking-widest text-white/50 block mb-1.5">
                   Quantity (Units)
                 </label>
-                <input 
-                  type="number" 
+                <input
+                  type="number"
                   min="1"
                   max="10"
                   value={formQuantity}
@@ -453,8 +451,8 @@ const BloodBank = () => {
               </div>
             </div>
 
-            <button 
-              type="submit" 
+            <button
+              type="submit"
               className="w-full h-[42px] bg-white hover:bg-white/95 text-[#061E8A] hover:text-[#0A2BA8] rounded-xl font-bold text-[13px] transition-all cursor-pointer shadow-md flex items-center justify-center gap-2 mt-4 outline-none border border-transparent"
             >
               <Send size={13.5} className="fill-current" />
@@ -467,7 +465,7 @@ const BloodBank = () => {
 
       {/* MIDDLE ROW: PENDING TRANSFUSION REQUESTS TABLE */}
       <div className="bg-white rounded-[1.25rem] border border-gray-200 shadow-sm overflow-hidden flex flex-col p-6">
-        
+
         {/* Table Title and Header Actions */}
         <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 mb-5">
           <div className="flex items-center gap-2.5">
@@ -478,7 +476,7 @@ const BloodBank = () => {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <button 
+            <button
               onClick={() => Swal.fire({
                 title: 'Export Requests Log',
                 text: 'Preparing requests report in Excel format...',
@@ -490,7 +488,7 @@ const BloodBank = () => {
               <Download size={13} />
               Export Log
             </button>
-            <button 
+            <button
               onClick={() => Swal.fire({
                 title: 'All Transfusions List',
                 text: 'Loading historic and current transfusion queue...',
@@ -518,7 +516,7 @@ const BloodBank = () => {
                 <th className="py-4 px-6 font-semibold w-[12%]">Status</th>
               </tr>
             </thead>
-            
+
             <tbody className="divide-y divide-gray-100">
               {loading ? (
                 <tr>
@@ -540,8 +538,8 @@ const BloodBank = () => {
                 </tr>
               ) : (
                 requests.map((req) => (
-                  <tr 
-                    key={req.id} 
+                  <tr
+                    key={req.id}
                     className="text-[13px] text-gray-600 hover:bg-gray-50/40 transition-colors"
                   >
                     {/* Request ID */}
@@ -591,9 +589,9 @@ const BloodBank = () => {
 
       {/* BOTTOM ROW: INFORMATION & STATUS CARDS (3 columns) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        
+
         {/* CARD 1: LAB PROTOCOL (Image Background Overlay) */}
-        <div 
+        <div
           className="rounded-2xl h-[165px] relative overflow-hidden border border-gray-250/30 shadow-sm flex flex-col justify-end p-5 cursor-pointer hover:shadow-md transition-shadow group"
           onClick={() => Swal.fire({
             title: 'Lab Protocol v4.2',
@@ -603,9 +601,9 @@ const BloodBank = () => {
           })}
         >
           {/* Background image & gradient overlay */}
-          <div 
-            className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105" 
-            style={{ backgroundImage: `url(${bloodLabImg})` }} 
+          <div
+            className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105"
+            style={{ backgroundImage: `url(${bloodLabImg})` }}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-gray-950 via-gray-900/40 to-transparent" />
 
@@ -631,7 +629,7 @@ const BloodBank = () => {
                 3.4°C <span className="text-green-600 text-sm font-extrabold ml-1">Optimal</span>
               </span>
             </div>
-            
+
             {/* Thermometer Icon Container */}
             <div className="w-10 h-10 bg-white text-[#061E8A] rounded-lg flex items-center justify-center shrink-0 border border-blue-150 shadow-xs">
               <Thermometer size={18} />
@@ -659,7 +657,7 @@ const BloodBank = () => {
                 Next session: Tomorrow, 09:00 AM
               </p>
             </div>
-            
+
             {/* Heart Icon Container */}
             <div className="w-10 h-10 bg-[#FFF5F5] text-[#BA1A1A] rounded-lg flex items-center justify-center shrink-0 border border-red-50">
               <Heart size={18} className="fill-current" />
@@ -667,7 +665,7 @@ const BloodBank = () => {
           </div>
 
           {/* Action Link */}
-          <button 
+          <button
             onClick={() => Swal.fire({
               title: 'Donor Schedule',
               text: 'Opening Donor Drive Scheduling Portal...',

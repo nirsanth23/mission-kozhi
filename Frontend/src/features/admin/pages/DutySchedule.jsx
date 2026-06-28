@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { validateDutyOverlap } from "../../../services/adminService";
+
 import {
   Check,
   ChevronLeft,
@@ -9,7 +11,13 @@ import {
   Plus,
   X,
   ChevronDown,
+  Bell,
+  Send,
+  AlertTriangle,
 } from "lucide-react";
+import toast, { Toaster } from "react-hot-toast";
+
+import { sendUnitWeekNotification } from "../../../services/adminService";
 
 const SELECTED_STAFF_STORAGE_KEY = "admin-duty-schedule-selected-staff";
 const MAIN_CATEGORY_STORAGE_KEY = "admin-duty-schedule-main-category";
@@ -18,6 +26,16 @@ const API_HOST = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 const DUTY_SCHEDULE_API_BASE_URL = `${API_HOST}/api/admin/duty-schedule`;
 const STAFF_DIRECTORY_API_URL = `${API_HOST}/api/admin/staff-directory`;
 const DOCTOR_SELECTION_STORAGE_KEY = "admin-duty-schedule-selected-doctor";
+
+const getAuthHeader = () => {
+  try {
+    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+    return session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+  } catch (e) {
+    return {};
+  }
+};
+
 
 const getInitialSelectedStaff = () => {
   if (typeof window === "undefined") return "";
@@ -184,25 +202,34 @@ export default function DutySchedule() {
   const [multipleStaffInput, setMultipleStaffInput] = useState("");
   const [overrides, setOverrides] = useState({});
   
-  const filteredStaffForAssign = useMemo(() => {
-    if (!assignMultipleModal) return [];
+  const getFilteredStaffForSection = (sectionIndex) => {
     const staffList = staffByType[selectedStaff] || [];
-    const currentSectionTitle = sections[assignMultipleModal.sectionIndex]?.title || "";
+    const currentSectionTitle = sections[sectionIndex]?.title || "";
     
     return staffList.filter(staff => {
       if (typeof staff !== "object" || staff === null) return true;
-      if (selectedStaff === "Lab Technicians") return staff.assignment === currentSectionTitle;
-      if (selectedStaff === "Nurses") {
-        // Show all nurses regardless of their current assignment as requested
-        return true;
+      if (selectedStaff === "Lab Technicians") {
+        return staff.assignment === currentSectionTitle;
+      }
+      if (selectedStaff === "Nurses" && mainCategory === "Inpatient (IPD)") {
+        const wardFound = currentSectionTitle?.match(/Ward|ICU|Emergency|Unit|Observation/i) ? currentSectionTitle : "";
+        // Extract base ward name from section title (e.g. "General Ward (Ward 1)" -> "General Ward")
+        // But actually the section title in IPD is exactly "General Ward" or "Intensive Care Unit (ICU)"
+        const baseTitle = currentSectionTitle.split(' (')[0];
+        return staff.assignment === currentSectionTitle || staff.assignment === baseTitle || (staff.assignment === "ICU" && currentSectionTitle.includes("ICU"));
       }
       return true;
     });
-  }, [assignMultipleModal, staffByType, selectedStaff, sections]);
+  };
+
+  const filteredStaffForAssign = useMemo(() => {
+    if (!assignMultipleModal) return [];
+    return getFilteredStaffForSection(assignMultipleModal.sectionIndex);
+  }, [assignMultipleModal, staffByType, selectedStaff, sections, mainCategory]);
 
   const weekStartKey = useMemo(() => getWeekStartKey(weekOffset), [weekOffset]);
   const availableStaffTypes = useMemo(() => 
-    Object.keys(staffByType).filter(type => type === "Nurses" || type === "Lab Technicians" || type === "Doctors"), 
+    Object.keys(staffByType).filter(type => type === "Nurses" || type === "Lab Technicians"), 
     [staffByType]
   );
   const skipNextAutoSaveRef = useRef(true);
@@ -225,7 +252,9 @@ export default function DutySchedule() {
       if (match) spec = match[1];
       
       if (!groups[spec]) groups[spec] = [];
-      const docName = section.title.split(' (')[0];
+      const rawName = section.title.split(' (')[0];
+      const normalizedName = rawName.toUpperCase().replace(/^DR\.\s*/, "").trim();
+      const docName = `DR. ${normalizedName}`;
       if (!groups[spec].includes(docName)) {
         groups[spec].push(docName);
       }
@@ -239,14 +268,19 @@ export default function DutySchedule() {
 
   const filteredSections = useMemo(() => {
     if (!isNurseDoctorOPD || !selectedDoctor.name) return sections;
-    return sections.filter(s => s.title.startsWith(selectedDoctor.name));
+    return sections.filter(s => {
+       const rawName = s.title.split(' (')[0];
+       const normalizedName = rawName.toUpperCase().replace(/^DR\.\s*/, "").trim();
+       const docName = `DR. ${normalizedName}`;
+       return docName === selectedDoctor.name;
+    });
   }, [isNurseDoctorOPD, selectedDoctor, sections]);
 
   const renderScheduleContent = (section, sectionIndex) => (
     <div className="animate-in fade-in slide-in-from-top-1 duration-300">
       {/* Table Header */}
-      <div className={`grid ${(isNurseDoctorOPD || isNurseIPD || isDoctor) ? 'grid-cols-7' : (isDirectShiftView ? 'grid-cols-[240px_repeat(7,minmax(0,1fr))]' : 'grid-cols-[240px_repeat(7,minmax(0,1fr))]')} border-b border-slate-200 bg-slate-50/50`}>
-        {!(isNurseDoctorOPD || isNurseIPD || isDoctor) && (
+      <div className={`grid ${(isNurseDoctorOPD || isDoctor) ? 'grid-cols-7' : (isDirectShiftView ? 'grid-cols-[240px_repeat(7,minmax(0,1fr))]' : 'grid-cols-[240px_repeat(7,minmax(0,1fr))]')} border-b border-slate-200 bg-slate-50/50`}>
+        {!(isNurseDoctorOPD || isDoctor) && (
           <div className="px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center">
             Time Slot
           </div>
@@ -262,17 +296,7 @@ export default function DutySchedule() {
                   onClick={() => {
                     setAssignMultipleModal({ sectionIndex, dayIndex });
                     // Pre-calculate filtered staff to set initial selection
-                    const staffList = staffByType[selectedStaff] || [];
-                    const currentSectionTitle = sections[sectionIndex]?.title || "";
-                    const filtered = staffList.filter(staff => {
-                      if (typeof staff !== "object" || staff === null) return true;
-                      if (selectedStaff === "Lab Technicians") return staff.assignment === currentSectionTitle;
-                      if (selectedStaff === "Nurses") {
-                        const wardFound = currentSectionTitle?.match(/Ward\s*\d+/i);
-                        if (wardFound) return staff.assignment === wardFound[0];
-                      }
-                      return true;
-                    });
+                    const filtered = getFilteredStaffForSection(sectionIndex);
                     if (filtered.length > 0) {
                       const firstId = typeof filtered[0] === "object" ? filtered[0].id : filtered[0];
                       setMultipleStaffInput(firstId);
@@ -362,9 +386,9 @@ export default function DutySchedule() {
           .map((shift) => (
             <div
               key={`${section.title}-${shift.originalIndex}`}
-              className={`grid ${(isNurseDoctorOPD || isNurseIPD || isDoctor) ? 'grid-cols-7' : 'grid-cols-[240px_repeat(7,minmax(0,1fr))]'} border-b border-slate-200 last:border-b-0`}
+              className={`grid ${(isNurseDoctorOPD || isDoctor) ? 'grid-cols-7' : 'grid-cols-[240px_repeat(7,minmax(0,1fr))]'} border-b border-slate-200 last:border-b-0`}
             >
-              {!(isNurseDoctorOPD || isNurseIPD || isDoctor) && (
+              {!(isNurseDoctorOPD || isDoctor) && (
                 <div className="px-4 py-4 flex items-start justify-between gap-2 bg-slate-50/30">
                   <div>
                     <p className="text-[15px] font-semibold text-slate-700">{shift.label}</p>
@@ -467,7 +491,7 @@ export default function DutySchedule() {
           ))
       )}
 
-      {!isNurseDoctorOPD && !isNurseIPD && !isDoctor && (
+      {!isNurseDoctorOPD && !isDoctor && editingSectionIndex === sectionIndex && (
         <button
           type="button"
           onClick={() => {
@@ -523,7 +547,7 @@ export default function DutySchedule() {
     const loadStaffDirectory = async () => {
       setIsDirectoryLoading(true);
       try {
-        const res = await fetch(STAFF_DIRECTORY_API_URL);
+        const res = await fetch(STAFF_DIRECTORY_API_URL, { headers: getAuthHeader() });
         if (!isActive || !res.ok) {
           return;
         }
@@ -538,7 +562,7 @@ export default function DutySchedule() {
         }
 
         setStaffByType(nextStaffByType);
-        const nextStaffTypes = Object.keys(nextStaffByType).filter(type => type === "Nurses" || type === "Lab Technicians" || type === "Doctors");
+        const nextStaffTypes = Object.keys(nextStaffByType).filter(type => type === "Nurses" || type === "Lab Technicians");
         if (nextStaffTypes.length === 0) {
           setSelectedStaff("");
           return;
@@ -564,7 +588,11 @@ export default function DutySchedule() {
   
   const getCategoryParams = () => {
     if (selectedStaff !== "Nurses") return "";
-    return `&mainCategory=${encodeURIComponent(mainCategory)}&opdType=${encodeURIComponent(opdType)}`;
+    let params = `&mainCategory=${encodeURIComponent(mainCategory)}`;
+    if (mainCategory === "Outpatient (OPD)") {
+      params += `&opdType=${encodeURIComponent(opdType)}`;
+    }
+    return params;
   };
 
   const upsertSchedule = async (staffType, weekStart, nextSections) => {
@@ -572,10 +600,29 @@ export default function DutySchedule() {
     const encodedWeek = encodeURIComponent(weekStart);
     const res = await fetch(`${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}?weekStart=${encodedWeek}${getCategoryParams()}`, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
+      headers: { ...getAuthHeader(), "Content-Type": "application/json" },
       body: JSON.stringify(nextSections),
     });
     return res.ok;
+  };
+
+  const handleNotifyUnitWeek = async (unitName) => {
+    try {
+      const cleanUnitName = dynamicSectionEntityLabel === "Section" 
+        ? unitName.replace(/\s*\(Section\s*\d+\)$/i, "") 
+        : unitName;
+      await sendUnitWeekNotification(
+        selectedStaff,
+        cleanUnitName, 
+        weekStartKey, 
+        mainCategory,
+        mainCategory === "Outpatient (OPD)" ? opdType : ""
+      );
+      toast.success(`Weekly schedule notifications sent successfully to all staff assigned in ${cleanUnitName}!`);
+    } catch (err) {
+      console.error("Error sending notifications", err);
+      toast.error("Failed to send notifications. Make sure you saved the schedule first.");
+    }
   };
 
   useEffect(() => {
@@ -617,7 +664,7 @@ export default function DutySchedule() {
         
         const method = isAutoSyncMode ? "POST" : "GET";
 
-        const res = await fetch(url, { method });
+        const res = await fetch(url, { method, headers: getAuthHeader() });
         if (!isActive) return;
 
         if (res.ok) {
@@ -632,7 +679,7 @@ export default function DutySchedule() {
         if (res.status === 404) {
           const seededRes = await fetch(
             `${DUTY_SCHEDULE_API_BASE_URL}/seed-defaults/${encoded}?weekStart=${encodedWeek}${getCategoryParams()}`,
-            { method: "POST" }
+            { method: "POST", headers: getAuthHeader() }
           );
 
           if (!isActive) return;
@@ -683,7 +730,7 @@ export default function DutySchedule() {
       const encodedSpecialization = encodeURIComponent(selectedDoctor.specialization);
       
       try {
-        const res = await fetch(`${API_HOST}/api/admin/doctor-duty-fee/overrides?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}&startDate=${sDate}&endDate=${eDate}`);
+        const res = await fetch(`${API_HOST}/api/admin/doctor-duty-fee/overrides?doctorName=${encodedDoctor}&specialization=${encodedSpecialization}&startDate=${sDate}&endDate=${eDate}`, { headers: getAuthHeader() });
         if (!isActive || !res.ok) return;
         
         const data = await res.json();
@@ -763,13 +810,18 @@ export default function DutySchedule() {
   const handleDeleteSection = (sectionIndex) => {
     const sectionTitle = sections[sectionIndex].title;
     setConfirmModal({
+      type: 'danger',
+      title: "Are you sure?",
       message: `Delete "${sectionTitle}"? This will remove all its shifts and staff assignments from ALL weeks.`,
+      confirmText: "Yes, Delete",
+      cancelText: "Keep It",
       onConfirm: async () => {
         try {
           const encodedStaff = encodeURIComponent(selectedStaff);
           const encodedTitle = encodeURIComponent(sectionTitle);
           const res = await fetch(`${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}/sections?sectionTitle=${encodedTitle}${getCategoryParams()}`, {
-            method: "DELETE"
+            method: "DELETE",
+            headers: getAuthHeader()
           });
           
           if (res.ok) {
@@ -794,13 +846,12 @@ export default function DutySchedule() {
     setSelectedShift(targetShift);
   };
 
-  const handleSaveStaff = () => {
+  const handleSaveStaff = async () => {
     if (!newStaffId.trim() || !selectedShift) return;
     
     const { sectionIndex, dayIndex, shiftIndex: modalShiftIndex } = addStaffModal;
     let shiftIndex = modalShiftIndex;
     
-    // Fallback to label search if index not provided (for dropdown selection)
     if (shiftIndex === undefined || shiftIndex === -1) {
       shiftIndex = sections[sectionIndex].shifts.findIndex(
         (shift) => shift.label === selectedShift
@@ -809,23 +860,50 @@ export default function DutySchedule() {
     
     if (shiftIndex !== -1) {
       const staffIdUpper = newStaffId.trim().toUpperCase();
+      const shiftTime = sections[sectionIndex].shifts[shiftIndex].time;
       
-      setSections((prev) => {
-        const updated = JSON.parse(JSON.stringify(prev));
-        const currentStaff = updated[sectionIndex].shifts[shiftIndex].staffByDay[dayIndex];
-        
-        if (Array.isArray(currentStaff)) {
-          updated[sectionIndex].shifts[shiftIndex].staffByDay[dayIndex] = [
-            ...currentStaff,
-            staffIdUpper,
-          ];
-        } else {
-          updated[sectionIndex].shifts[shiftIndex].staffByDay[dayIndex] = [staffIdUpper];
+      const currentDays = getWeekDays(weekOffset);
+      const targetDate = toDateKey(currentDays[dayIndex].fullDate);
+      
+      try {
+        const overlapRes = await validateDutyOverlap(staffIdUpper, targetDate, shiftTime, Date.now());
+        if (overlapRes.data && overlapRes.data.conflict) {
+          setConfirmModal({
+            type: 'warning',
+            title: "Duty Conflict Detected",
+            message: `${overlapRes.data.message}. Do you still want to assign this shift?`,
+            confirmText: "Yes, Assign anyway",
+            cancelText: "Cancel",
+            onConfirm: () => {
+              applyStaffSave(sectionIndex, shiftIndex, dayIndex, staffIdUpper);
+              setConfirmModal(null);
+            }
+          });
+          return;
         }
-        return updated;
-      });
+      } catch (err) {
+        console.error("Error validating overlap", err);
+      }
+      
+      applyStaffSave(sectionIndex, shiftIndex, dayIndex, staffIdUpper);
     }
-    
+  };
+
+  const applyStaffSave = (sectionIndex, shiftIndex, dayIndex, staffIdUpper) => {
+    setSections((prev) => {
+      const updated = JSON.parse(JSON.stringify(prev));
+      const currentStaff = updated[sectionIndex].shifts[shiftIndex].staffByDay[dayIndex];
+      
+      if (Array.isArray(currentStaff)) {
+        updated[sectionIndex].shifts[shiftIndex].staffByDay[dayIndex] = [
+          ...currentStaff,
+          staffIdUpper,
+        ];
+      } else {
+        updated[sectionIndex].shifts[shiftIndex].staffByDay[dayIndex] = [staffIdUpper];
+      }
+      return updated;
+    });
     setAddStaffModal(null);
     setNewStaffId("");
     setSelectedShift("");
@@ -845,7 +923,7 @@ export default function DutySchedule() {
         const encodedSection = encodeURIComponent(sections[sectionIndex].title);
         const res = await fetch(`${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}/shifts?sectionTitle=${encodedSection}${getCategoryParams()}`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { ...getAuthHeader(), "Content-Type": "application/json" },
           body: JSON.stringify({
             label: newShiftLabel.trim(),
             roomName: roomToAdd,
@@ -856,7 +934,7 @@ export default function DutySchedule() {
           // Refresh sections to get the new structure across all weeks
           skipNextAutoSaveRef.current = true;
           const encodedWeek = encodeURIComponent(weekStartKey);
-          const syncRes = await fetch(`${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}?weekStart=${encodedWeek}${getCategoryParams()}`);
+          const syncRes = await fetch(`${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}?weekStart=${encodedWeek}${getCategoryParams()}`, { headers: getAuthHeader() });
           if (syncRes.ok) {
             const data = await syncRes.json();
             if (Array.isArray(data.sections)) setSections(data.sections);
@@ -899,7 +977,7 @@ export default function DutySchedule() {
 
     const wardNumber = newWardNumber.trim() || String(detectedNextWardNumber);
     const wardName = newWardName.trim() || sectionDefaultNameByStaff[selectedStaff] || "Draft Ward";
-    const fullTitle = (selectedStaff === "Lab Technicians" || selectedStaff === "Doctors" || dynamicSectionEntityLabel === "Section" || mainCategory === "Inpatient (IPD)")
+    const fullTitle = (selectedStaff === "Lab Technicians" || selectedStaff === "Doctors" || selectedStaff === "Nurses" || dynamicSectionEntityLabel === "Section" || mainCategory === "Inpatient (IPD)")
       ? wardName 
       : `${wardName} (${dynamicSectionEntityLabel} ${wardNumber})`;
 
@@ -908,7 +986,7 @@ export default function DutySchedule() {
         const encodedStaff = encodeURIComponent(selectedStaff);
         const res = await fetch(`${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}/sections?${getCategoryParams().substring(1)}`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { ...getAuthHeader(), "Content-Type": "application/json" },
           body: JSON.stringify({ title: fullTitle, badge: "Draft Mode", dotColor: "bg-amber-400" })
         });
         if (res.ok) {
@@ -958,7 +1036,7 @@ export default function DutySchedule() {
           `${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}/shifts?sectionTitle=${encodedSection}&oldLabel=${encodeURIComponent(oldShift.label)}&oldTime=${encodeURIComponent(oldShift.time)}${getCategoryParams()}`, 
           {
             method: "PUT",
-            headers: { "Content-Type": "application/json" },
+            headers: { ...getAuthHeader(), "Content-Type": "application/json" },
             body: JSON.stringify({
               label: editShiftLabel.trim(),
               roomName: editShiftRoom.trim(),
@@ -998,7 +1076,11 @@ export default function DutySchedule() {
   const handleDeleteShift = (sectionIndex, shiftIndex) => {
     const shift = sections[sectionIndex].shifts[shiftIndex];
     setConfirmModal({
+      type: 'danger',
+      title: "Are you sure?",
       message: `Delete "${shift.label}" shift row from ${getSectionShortLabel(sections[sectionIndex].title)}?`,
+      confirmText: "Yes, Delete",
+      cancelText: "Keep It",
       onConfirm: async () => {
         if (selectedStaff === "Lab Technicians" || selectedStaff === "Nurses" || selectedStaff === "Doctors") {
           try {
@@ -1006,7 +1088,7 @@ export default function DutySchedule() {
             const encodedSection = encodeURIComponent(sections[sectionIndex].title);
             const res = await fetch(
               `${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}/shifts?sectionTitle=${encodedSection}&label=${encodeURIComponent(shift.label)}&time=${encodeURIComponent(shift.time)}${getCategoryParams()}`,
-              { method: "DELETE" }
+              { method: "DELETE", headers: getAuthHeader() }
             );
             if (res.ok) {
               setSections((prev) => {
@@ -1043,25 +1125,60 @@ export default function DutySchedule() {
     });
   };
   
-    const handleAssignMultiple = (staffId) => {
+    const handleAssignMultiple = async (staffId) => {
       if (!assignMultipleModal || !staffId) return;
       const { sectionIndex, dayIndex } = assignMultipleModal;
       const tidiedStaffId = staffId.trim().toUpperCase();
       
+      const currentDays = getWeekDays(weekOffset);
+      const targetDate = toDateKey(currentDays[dayIndex].fullDate);
+      
+      // We will just validate the first applicable shift time for simplicity in multiple assign
+      let sampleTime = "";
+      const section = sections[sectionIndex];
+      if (section && section.shifts) {
+        const targetShift = section.shifts.find(s => selectedShiftForAssign === "ALL" || s.label === selectedShiftForAssign);
+        if (targetShift) sampleTime = targetShift.time;
+      }
+
+      if (sampleTime) {
+        try {
+          const overlapRes = await validateDutyOverlap(tidiedStaffId, targetDate, sampleTime);
+          if (overlapRes.data && overlapRes.data.conflict) {
+            setConfirmModal({
+              type: 'warning',
+              title: "Duty Conflict Detected",
+              message: `${overlapRes.data.message}. Do you still want to assign this shift?`,
+              confirmText: "Yes, Assign anyway",
+              cancelText: "Cancel",
+              onConfirm: () => {
+                applyAssignMultiple(sectionIndex, dayIndex, tidiedStaffId);
+                setConfirmModal(null);
+              }
+            });
+            return;
+          }
+        } catch (err) {
+          console.error("Error validating overlap", err);
+        }
+      }
+      
+      applyAssignMultiple(sectionIndex, dayIndex, tidiedStaffId);
+    };
+
+    const applyAssignMultiple = (sectionIndex, dayIndex, tidiedStaffId) => {
       setSections(prev => {
         const updated = JSON.parse(JSON.stringify(prev));
         const section = updated[sectionIndex];
         if (!section || !section.shifts) return updated;
 
         section.shifts.forEach(shift => {
-          // Robust check for active day
           const isActive = (isNurseDoctorOPD || !shift.activeDays) 
             ? true 
             : shift.activeDays.split(',').includes(String(dayIndex));
             
           if (!isActive) return;
 
-          // If ALL or this specific shift matches
           if (selectedShiftForAssign === "ALL" || shift.label === selectedShiftForAssign) {
             if (!Array.isArray(shift.staffByDay)) {
               shift.staffByDay = Array.from({ length: 7 }, () => []);
@@ -1079,16 +1196,59 @@ export default function DutySchedule() {
       setAssignMultipleModal(null);
     };
 
+    const triggerImmediateSave = () => {
+      if (sections.length > 0 && !isScheduleLoading) {
+        upsertSchedule(selectedStaff, weekStartKey, sections);
+      }
+    };
+
+    const handleStaffChange = (staff) => {
+      if (staff !== selectedStaff) {
+        triggerImmediateSave();
+        setSelectedStaff(staff);
+        setSections([]);
+      }
+      setEditingSectionIndex(null);
+      setOpenDropdown(false);
+    };
+
+    const handleCategoryChange = (cat) => {
+      if (cat !== mainCategory) {
+        triggerImmediateSave();
+        setMainCategory(cat);
+        setSections([]);
+      }
+      setOpenMainCategoryDropdown(false);
+    };
+
+    const handleOpdChange = (type) => {
+      if ("Outpatient (OPD)" !== mainCategory || type !== opdType) {
+        triggerImmediateSave();
+        setMainCategory("Outpatient (OPD)");
+        setOpdType(type);
+        setSections([]);
+      }
+      setOpenMainCategoryDropdown(false);
+      setShowOpdSubMenu(false);
+    };
+
     return (
     <div className="w-[calc(100%+3rem)] min-h-full bg-[#F9F9F9] -mx-6 -my-6 px-6 py-6">
+      <Toaster position="top-right" />
       
       {/* Header */}
-      <div className="mb-4 px-6 pt-1 flex items-center justify-between">
-        <div className="flex items-center gap-2.5 text-[17px] font-semibold text-[#9097a1]">
-          <Link to="/admin/settings" className="transition hover:text-[#57b6e6]">Settings</Link>
-          <ChevronRight size={16} />
-          <h1 className="font-bold text-[#111318]">Duty Schedule</h1>
+      <div className="mb-6 px-6 pt-2">
+        <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#64748B] mb-2">
+          <Link to="/admin/settings" className="hover:text-[#001261] transition-colors">SETTINGS</Link>
+          <ChevronRight size={14} className="text-[#CBD5E1]" />
+          <span className="text-[#001261]">DUTY SCHEDULE</span>
         </div>
+        <h1 className="text-[26px] font-bold text-[#001261] tracking-tight mb-1.5">
+          Duty Schedule
+        </h1>
+        <p className="text-[14px] text-[#64748B] font-medium">
+          Manage and assign weekly duty schedules for support staff.
+        </p>
       </div>
 
 
@@ -1168,10 +1328,7 @@ export default function DutySchedule() {
                   {openMainCategoryDropdown && (
                     <div className="absolute z-30 w-full mt-1 bg-[#E6EDF5] border border-gray-300 rounded-md shadow-lg overflow-hidden">
                       <div
-                        onClick={() => {
-                          setMainCategory("Inpatient (IPD)");
-                          setOpenMainCategoryDropdown(false);
-                        }}
+                        onClick={() => handleCategoryChange("Inpatient (IPD)")}
                         className={`flex items-center gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer ${mainCategory === "Inpatient (IPD)" ? 'bg-blue-50 text-blue-600 font-semibold' : ''}`}
                       >
                         {mainCategory === "Inpatient (IPD)" ? <Check size={14} /> : <span className="w-[14px]" />}
@@ -1197,13 +1354,8 @@ export default function DutySchedule() {
                           {["Doctor Consultation", "Nurse Service"].map((type) => (
                             <div
                               key={type}
-                              onClick={() => {
-                                setMainCategory("Outpatient (OPD)");
-                                setOpdType(type);
-                                setOpenMainCategoryDropdown(false);
-                                setShowOpdSubMenu(false);
-                              }}
-                              className={`flex items-center gap-2 pl-8 pr-3 py-2 hover:bg-gray-200 cursor-pointer text-sm ${opdType === type && mainCategory === "Outpatient (OPD)" ? 'font-semibold text-blue-600' : ''}`}
+                              onClick={() => handleOpdChange(type)}
+                              className={`flex items-center gap-2 px-3 py-2 pl-9 hover:bg-gray-200 cursor-pointer text-sm ${opdType === type && mainCategory === "Outpatient (OPD)" ? 'font-semibold text-blue-600' : ''}`}
                             >
                               {opdType === type && mainCategory === "Outpatient (OPD)" ? <Check size={12} /> : <span className="w-[12px]" />}
                               {type}
@@ -1237,11 +1389,7 @@ export default function DutySchedule() {
                     {availableStaffTypes.map((staff) => (
                       <div
                         key={staff}
-                        onClick={() => {
-                          setSelectedStaff(staff);
-                          setEditingSectionIndex(null);
-                          setOpenDropdown(false);
-                        }}
+                        onClick={() => handleStaffChange(staff)}
                         className={`flex items-center gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer whitespace-nowrap ${selectedStaff === staff ? 'bg-blue-50 text-blue-600 font-semibold' : ''}`}
                       >
                         {selectedStaff === staff ? (
@@ -1332,21 +1480,33 @@ export default function DutySchedule() {
               </div>
 
               {/* Edit Button moved here for OPD Doctor view */}
-              <div className="mt-7">
+              <div className="mt-7 flex items-center gap-2">
                 {filteredSections.length > 0 && (
-                  <button 
-                    type="button" 
-                    onClick={() => handleToggleEdit(sections.findIndex(s => s.title === filteredSections[0].title))}
-                    className="p-2 hover:bg-slate-200/50 rounded-lg transition-colors cursor-pointer"
-                    style={{ color: editingSectionIndex === sections.findIndex(s => s.title === filteredSections[0].title) ? '#22c55e' : '#E4A812' }}
-                    aria-label={editingSectionIndex === sections.findIndex(s => s.title === filteredSections[0].title) ? "Save Schedule" : "Edit Schedule"}
-                  >
-                    {editingSectionIndex === sections.findIndex(s => s.title === filteredSections[0].title) ? (
-                      <Check size={20} strokeWidth={2.5} />
-                    ) : (
-                      <Pencil size={18} />
+                  <>
+                    {(selectedStaff === "Lab Technicians" || selectedStaff === "Nurses") && (
+                      <button
+                        type="button"
+                        onClick={() => handleNotifyUnitWeek(filteredSections[0].title)}
+                        className="p-2 text-blue-500 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                        title={`Notify assigned ${selectedStaff.toLowerCase()} for the week`}
+                      >
+                        <Send size={18} strokeWidth={2} />
+                      </button>
                     )}
-                  </button>
+                    <button 
+                      type="button" 
+                      onClick={() => handleToggleEdit(sections.findIndex(s => s.title === filteredSections[0].title))}
+                      className="p-2 hover:bg-slate-200/50 rounded-lg transition-colors cursor-pointer"
+                      style={{ color: editingSectionIndex === sections.findIndex(s => s.title === filteredSections[0].title) ? '#22c55e' : '#E4A812' }}
+                      aria-label={editingSectionIndex === sections.findIndex(s => s.title === filteredSections[0].title) ? "Save Schedule" : "Edit Schedule"}
+                    >
+                      {editingSectionIndex === sections.findIndex(s => s.title === filteredSections[0].title) ? (
+                        <Check size={20} strokeWidth={2.5} />
+                      ) : (
+                        <Pencil size={18} />
+                      )}
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -1396,13 +1556,24 @@ export default function DutySchedule() {
                         <h3 className="text-[17px] font-semibold text-slate-800">
                           {dynamicSectionEntityLabel === "Section" 
                             ? section.title.replace(/\s*\(Section\s*\d+\)$/i, "") 
-                            : section.title}
+                            : section.title.replace(/\s*\}\}$/, "")}
                         </h3>
                         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
                           {`${getScheduledStaffCount(section)} Staff Assigned`}
                         </span>
                       </div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex gap-2">
+                        {(selectedStaff === "Lab Technicians" || selectedStaff === "Nurses") && (
+                          <button
+                            type="button"
+                            onClick={() => handleNotifyUnitWeek(section.title)}
+                            className="p-1.5 hover:bg-blue-100 rounded-lg transition-colors cursor-pointer text-blue-500"
+                            aria-label={`Send Notifications for ${section.title}`}
+                            title="Send weekly schedule notification"
+                          >
+                            <Send size={18} />
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleToggleEdit(sectionIndex)}
@@ -1474,7 +1645,7 @@ export default function DutySchedule() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] transition-all p-4">
           
           {/* Add Staff Modal */}
-          {addStaffModal && (
+          {addStaffModal && !confirmModal && (
             <div className="w-full max-w-sm rounded-[24px] bg-white p-6 shadow-2xl animate-in zoom-in-95 duration-200">
               <h3 className="mb-4 text-lg font-bold text-slate-800">Assign Staff Member</h3>
               <div className="space-y-4">
@@ -1486,7 +1657,7 @@ export default function DutySchedule() {
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-[#53B4E4] transition-all"
                   >
                     <option value="">Select Member...</option>
-                    {(staffByType[selectedStaff] || []).map((staff) => {
+                    {(addStaffModal ? getFilteredStaffForSection(addStaffModal.sectionIndex) : (staffByType[selectedStaff] || [])).map((staff) => {
                       const sId = typeof staff === "object" ? staff.id : staff;
                       return (
                         <option key={sId} value={sId}>
@@ -1603,10 +1774,10 @@ export default function DutySchedule() {
           {/* Confirm Modal */}
           {confirmModal && (
             <div className="w-full max-w-sm rounded-[24px] bg-white p-6 shadow-2xl animate-in zoom-in-95 duration-200">
-              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-600">
-                <Trash2 size={24} />
+              <div className={`mb-4 flex h-12 w-12 items-center justify-center rounded-full ${confirmModal.type === 'warning' ? 'bg-amber-50 text-amber-500' : 'bg-red-50 text-red-600'}`}>
+                {confirmModal.type === 'warning' ? <AlertTriangle size={24} /> : <Trash2 size={24} />}
               </div>
-              <h3 className="mb-2 text-lg font-bold text-slate-800">Are you sure?</h3>
+              <h3 className="mb-2 text-lg font-bold text-slate-800">{confirmModal.title || "Are you sure?"}</h3>
               <p className="text-sm font-medium text-slate-500 leading-relaxed">
                 {confirmModal.message}
               </p>
@@ -1616,14 +1787,14 @@ export default function DutySchedule() {
                   onClick={() => setConfirmModal(null)}
                   className="flex-1 rounded-xl bg-slate-100 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200 cursor-pointer"
                 >
-                  Keep It
+                  {confirmModal.cancelText || "Cancel"}
                 </button>
                 <button
                   type="button"
                   onClick={confirmModal.onConfirm}
-                  className="flex-1 rounded-xl bg-red-500 py-2.5 text-sm font-semibold text-white shadow-md hover:bg-red-600 cursor-pointer"
+                  className={`flex-1 rounded-xl py-2.5 text-sm font-semibold text-white shadow-md cursor-pointer transition-colors ${confirmModal.type === 'warning' ? 'bg-amber-500 hover:bg-amber-600' : 'bg-red-500 hover:bg-red-600'}`}
                 >
-                  Yes, Delete
+                  {confirmModal.confirmText || "Confirm"}
                 </button>
               </div>
             </div>
@@ -1710,7 +1881,7 @@ export default function DutySchedule() {
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-blue-500 transition-all font-medium"
                   />
                 </div>
-                {mainCategory !== "Inpatient (IPD)" && !isLabTech && !isDoctor && (
+                {mainCategory !== "Inpatient (IPD)" && !isLabTech && !isDoctor && selectedStaff !== "Nurses" && (
                    <div>
                     <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 ml-1">{`${dynamicSectionEntityLabel} Number`}</label>
                     <input
@@ -1743,8 +1914,8 @@ export default function DutySchedule() {
             </div>
           )}
 
-           {/* Assign Multiple Staff Modal */}
-           {assignMultipleModal && (
+           {/* Assign Multiple Support Staff Modal */}
+           {assignMultipleModal && !confirmModal && (
             <div className="w-full max-w-sm rounded-[24px] bg-white p-6 shadow-2xl animate-in zoom-in-95 duration-200">
               <h3 className="mb-4 text-lg font-bold text-slate-800">Assign Support Staff</h3>
               <div className="space-y-4">
@@ -1763,7 +1934,7 @@ export default function DutySchedule() {
                   </select>
                 </div>
                 
-                {selectedStaff !== "Doctors" && !isNurseIPD && (
+                {selectedStaff !== "Doctors" && (
                   <div>
                     <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Assign To</label>
                     <select

@@ -3,10 +3,11 @@ import { Bell, LogOut, CheckCircle, Info, Search, ChevronDown, User, Settings } 
 import { useNavigate } from "react-router-dom";
 import { logout } from "../../auth/services/authService";
 import * as notificationService from "../services/adminNotificationService";
-import logo from "../../../assets/healing_nest_logo.png";
+import { useHospitalLogo } from "../../../hooks/useHospitalLogo";
 
 const AdminNavbar = () => {
   const navigate = useNavigate();
+  const { logo: hospitalLogo, name: hospitalName } = useHospitalLogo();
   const [notifications, setNotifications] = useState([]);
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
   const [showUserDropdown, setShowUserDropdown] = useState(false);
@@ -71,19 +72,18 @@ const AdminNavbar = () => {
   const unreadCount = notifications.filter(n => !n.read).length;
 
   return (
-    <nav className="bg-white border-b border-gray-100 px-0 h-[70px] sticky top-0 z-50 flex items-center justify-between">
+    <nav className="bg-white border-b border-gray-100 px-6 h-[75px] sticky top-0 z-50 flex items-center justify-between">
       
       {/* Left: Brand Logo */}
-      <div className="w-64 flex-shrink-0 flex items-center pl-[30px] gap-3 cursor-pointer" onClick={() => navigate("/admin")}>
+      <div className="flex items-center pl-1 gap-3 cursor-pointer" onClick={() => navigate("/admin")}>
         <img 
-          src={logo} 
-          alt="HealingNestCare Logo" 
+          src={hospitalLogo} 
+          alt={`${hospitalName} Logo`} 
           className="object-contain" 
-          style={{ width: "95px", height: "50px" }} 
+          style={{ width: "110px", height: "62px" }} 
         />
-        <div className="hidden lg:flex flex-col border-l border-gray-150 pl-3">
-          <span className="text-[14px] font-bold text-[#061E8A] leading-tight">HealingNestCare</span>
-          <span className="text-[9px] font-semibold text-gray-400 tracking-wider uppercase">Hospital Management</span>
+        <div className="hidden lg:flex items-center border-l border-gray-150 pl-3 h-8">
+          <span className="text-[15px] font-bold text-[#0F2E6B] truncate max-w-[180px]" title={hospitalName}>{hospitalName}</span>
         </div>
       </div>
 

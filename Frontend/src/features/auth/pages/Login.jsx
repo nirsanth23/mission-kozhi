@@ -21,11 +21,13 @@ import {
 import bgImage from "../../../assets/login-bg.png";
 import docImage from "../../../assets/doc.jpg";
 import logoImage from "../../../assets/healing_nest_logo.png";
+import { useHospitalLogo } from "../../../hooks/useHospitalLogo";
 import { login, ROLE_HOME } from "../services/authService";
 
 
 export default function Login() {
   const navigate = useNavigate();
+  const { logo: hospitalLogo, name: hospitalName } = useHospitalLogo();
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -207,11 +209,14 @@ export default function Login() {
         {/* Header - Brand Logo */}
         <div className="relative z-10 flex items-center gap-3">
           <img 
-            src={logoImage} 
-            alt="HealingNestCare Logo" 
+            src={hospitalLogo} 
+            alt={`${hospitalName} Logo`} 
             className="h-10 object-contain transition-transform duration-300 hover:scale-105"
-            style={{ filter: "brightness(0) invert(1)" }} 
+            style={typeof hospitalLogo === 'string' && hospitalLogo.includes('healing_nest_logo') ? { filter: "brightness(0) invert(1)" } : {}} 
           />
+          <span className="text-xl font-bold tracking-tight text-white border-l border-white/20 pl-3 hidden sm:inline-block">
+            {hospitalName}
+          </span>
         </div>
 
         {/* Slide Content Area */}
