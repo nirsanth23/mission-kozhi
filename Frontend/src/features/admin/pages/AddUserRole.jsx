@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { UserPlus, Upload, X, CheckCircle2, Loader2, ChevronRight } from "lucide-react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import Swal from 'sweetalert2';
 import * as adminService from "../../../services/adminService";
 
@@ -12,6 +12,14 @@ const AddUserRole = () => {
   const [profilePreview, setProfilePreview] = useState(null);
   const [licensePreview, setLicensePreview] = useState(null);
   const [uploading, setUploading] = useState({ profile: false, license: false, nic: false });
+
+  const getMaxDobDate = () => {
+    const today = new Date();
+    const year = today.getFullYear() - 18;
+    const month = String(today.getMonth() + 1).padStart(2, "0");
+    const day = String(today.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  };
 
   // Premium Hospital-Themed Alert Mixin
   const HospitalAlert = Swal.mixin({
@@ -161,6 +169,17 @@ const AddUserRole = () => {
       newErrors.phone = "Phone number must be exactly 9 digits";
     }
 
+    if (!formData.dob) {
+      newErrors.dob = "Date of birth is required";
+    } else {
+      const dobDate = new Date(formData.dob);
+      const maxDate = new Date();
+      maxDate.setFullYear(maxDate.getFullYear() - 18);
+      if (dobDate > maxDate) {
+        newErrors.dob = "Staff member must be at least 18 years old";
+      }
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -252,11 +271,7 @@ const AddUserRole = () => {
         confirmButtonText: 'Done'
       });
 
-      if (role === "Doctor") navigate("/admin/management/doctors");
-      else if (role === "Nurse") navigate("/admin/management/nurses");
-      else if (role === "Pharmacist") navigate("/admin/management/pharmacists");
-      else if (role === "Lab Technician") navigate("/admin/management/lab-technicians");
-      else if (role === "Receptionist") navigate("/admin/management/receptionists");
+      navigate(`/admin/management/users?role=${role}`);
     } catch (err) {
       console.error("Failed to register user", err);
       if (err.response?.data?.error) {
@@ -283,7 +298,9 @@ const AddUserRole = () => {
       <div className="flex items-center justify-between mb-4">
         <div>
           <div className="flex items-center gap-2 text-[13px] font-semibold text-gray-400">
-            <span>User & Role Management</span>
+            <Link to="/admin/management/users" className="hover:text-[#0A1B44] transition-colors cursor-pointer">
+              User & Role Management
+            </Link>
             <ChevronRight size={12} className="text-gray-300" />
             <span className="text-gray-600">Add User Role</span>
           </div>
@@ -462,9 +479,11 @@ const AddUserRole = () => {
                   name="dob"
                   value={formData.dob}
                   onChange={handleInputChange}
+                  max={getMaxDobDate()}
                   required
                   className="w-full px-4 py-2.5 border border-gray-300 rounded-[10px] text-[14px] focus:outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A]"
                 />
+                {errors.dob && <p className="text-red-500 text-[12px] mt-1">{errors.dob}</p>}
               </div>
 
               <div>

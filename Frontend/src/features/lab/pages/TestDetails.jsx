@@ -111,7 +111,7 @@ function TestDetails() {
 
   if (loading) return (
     <div className="flex h-screen items-center justify-center bg-[#F8F9FB] font-['Poppins',sans-serif]">
-      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#2aa7ff]"></div>
+      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#061E8A]"></div>
     </div>
   );
 
@@ -133,16 +133,26 @@ function TestDetails() {
         <div className="flex-1 overflow-auto">
           <div className="p-6 max-w-5xl mx-auto">
 
+            {/* Breadcrumb */}
+            <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-3">
+              <button onClick={() => navigate('/lab/dashboard')} className="hover:text-[#061E8A] transition-colors">Dashboard</button>
+              <span>›</span>
+              <button onClick={() => navigate(-1)} className="hover:text-[#061E8A] transition-colors">Test Requests</button>
+              <span>›</span>
+              <span className="text-gray-600 font-semibold">#{test.requestId}</span>
+            </div>
+
             {/* Page navigation header */}
             <div className="flex items-center justify-between mb-6">
               <button
                 onClick={() => navigate(-1)}
-                className="flex items-center gap-2 text-gray-500 hover:text-[#2aa7ff] text-sm font-medium transition"
+                className="flex items-center gap-2 text-gray-500 hover:text-[#061E8A] text-sm font-medium transition"
               >
-                <ArrowLeft size={16} /> Dashboard
+                <ArrowLeft size={16} /> Back
               </button>
               <div className="flex items-center gap-3">
                 <span className="text-xs bg-gray-100 text-gray-400 px-2 py-0.5 rounded font-bold uppercase tracking-wider">Order #{test.requestId}</span>
+                <span className="text-xs bg-gray-100 text-gray-500 px-2 py-0.5 rounded font-bold uppercase tracking-wider border border-gray-200">Priority: Normal</span>
                 <span className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-tight ${getStatusStyle(test.status)}`}>
                   {test.status.replace(/_/g, ' ')}
                 </span>
@@ -160,7 +170,7 @@ function TestDetails() {
                   <div className="relative pl-2">
                     <div className="absolute left-[13px] top-2 bottom-2 w-[1.5px] bg-gray-100"></div>
                     <div
-                      className="absolute left-[13px] top-2 w-[1.5px] bg-[#2aa7ff] transition-all duration-700"
+                      className="absolute left-[13px] top-2 w-[1.5px] bg-[#061E8A] transition-all duration-700"
                       style={{ height: `${(currentIdx / (steps.length - 1)) * 100}%` }}
                     ></div>
 
@@ -169,7 +179,7 @@ function TestDetails() {
                         const done = idx <= currentIdx;
                         return (
                           <div key={idx} className="flex gap-4 items-start group">
-                            <div className={`w-3 h-3 rounded-full mt-1 z-10 border-2 transition-all ${done ? 'bg-[#2aa7ff] border-[#2aa7ff] scale-125' : 'bg-white border-gray-200'
+                            <div className={`w-3 h-3 rounded-full mt-1 z-10 border-2 transition-all ${done ? 'bg-[#061E8A] border-[#061E8A] scale-125' : 'bg-white border-gray-200'
                               }`}></div>
                             <div>
                               <p className={`text-[11px] font-bold ${done ? 'text-gray-900' : 'text-gray-300'}`}>{step.label}</p>
@@ -196,7 +206,7 @@ function TestDetails() {
                     <div className="flex-1 overflow-hidden">
                       <p className="text-[11px] font-bold text-gray-400 uppercase leading-none mb-1">Patient Details</p>
                       <h4 className="text-base font-bold text-gray-900 truncate">{test.patientName}</h4>
-                      <p className="text-[11px] text-[#2aa7ff] font-bold">{test.patientId}</p>
+                      <p className="text-[11px] text-[#061E8A] font-bold">{test.patientId}</p>
                       <div className="flex gap-3 mt-2 text-xs text-gray-500 font-medium border-t border-gray-50 pt-2">
                         <span className="flex items-center gap-1"><UserCheck size={10} /> {test.patientGender ?? 'N/A'}</span>
                         <span className="flex items-center gap-1"><Phone size={10} /> {test.patientPhone ?? 'N/A'}</span>
@@ -214,11 +224,11 @@ function TestDetails() {
                           className="w-full h-full object-cover"
                           onError={(e) => {
                             e.target.style.display = 'none';
-                            e.target.parentElement.innerHTML = '<div class="text-[#2aa7ff] flex items-center justify-center w-full h-full"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-stethoscope"><path d="M4.8 2.3A.3.3 0 1 0 5 2a.3.3 0 1 0-.2.3Z"/><path d="M10 22v-2"/><path d="M16 18a4 4 0 0 0-8 0v2a4 4 0 0 0 8 0Z"/><path d="M12 2v2"/><path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/><path d="M4 11v3a8 8 0 0 0 16 0v-3"/><path d="M20 7h-4"/><path d="M8 7H4"/></svg></div>';
+                            e.target.parentElement.innerHTML = '<div class="text-[#061E8A] flex items-center justify-center w-full h-full"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-stethoscope"><path d="M4.8 2.3A.3.3 0 1 0 5 2a.3.3 0 1 0-.2.3Z"/><path d="M10 22v-2"/><path d="M16 18a4 4 0 0 0-8 0v2a4 4 0 0 0 8 0Z"/><path d="M12 2v2"/><path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/><path d="M4 11v3a8 8 0 0 0 16 0v-3"/><path d="M20 7h-4"/><path d="M8 7H4"/></svg></div>';
                           }}
                         />
                       ) : (
-                        <Stethoscope size={24} className="text-[#2aa7ff]" />
+                        <Stethoscope size={24} className="text-[#061E8A]" />
                       )}
                     </div>
                     <div className="flex-1 overflow-hidden">
@@ -245,17 +255,17 @@ function TestDetails() {
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="text-xs text-gray-400 font-bold uppercase">Barcode</p>
-                      <div className="flex items-center justify-end gap-2">
-                        <p className="text-sm font-bold text-[#2aa7ff] font-mono tracking-wider">{test.barcode || 'PENDING'}</p>
-                        {test.barcode && (
+                       <p className="text-xs text-gray-400 font-bold uppercase">Barcode</p>
+                       <div className="flex items-center justify-end gap-2">
+                         <p className="text-sm font-bold text-[#061E8A] font-mono tracking-wider">{test.barcode || 'PENDING'}</p>
+                         {test.barcode && (
                           <button
                             onClick={() => {
                               document.body.classList.add('lab-print-active');
                               window.print();
                               document.body.classList.remove('lab-print-active');
                             }}
-                            className="p-1.5 bg-blue-50 text-[#2aa7ff] rounded-lg hover:bg-[#2aa7ff] hover:text-white transition-all shadow-sm active:scale-95"
+                            className="p-1.5 bg-blue-50 text-[#061E8A] rounded-lg hover:bg-[#061E8A] hover:text-white transition-all shadow-sm active:scale-95"
                             title="Re-print Barcode Label"
                           >
                             <Printer size={14} />
@@ -267,7 +277,7 @@ function TestDetails() {
 
                   {/* Clinical instructions or notes */}
                   <div className="bg-[#FAFBFD] p-5 rounded-2xl mb-6 flex gap-4">
-                    <div className="text-[#2aa7ff] mt-1"><Tag size={16} /></div>
+                    <div className="text-[#061E8A] mt-1"><Tag size={16} /></div>
                     <div>
                       <p className="text-[11px] font-bold text-gray-400 uppercase mb-1">Clinical Instruction</p>
                       <p className="text-sm text-gray-700 font-medium italic">
@@ -301,7 +311,7 @@ function TestDetails() {
                     {test.status === 'IN_PROGRESS' && (
                       <button
                         onClick={() => handleAction(collectSample)}
-                        className="w-full bg-[#2aa7ff] text-white py-3.5 rounded-xl font-bold text-sm tracking-wide shadow-lg shadow-blue-100 transition hover:bg-blue-600"
+                        className="w-full bg-[#061E8A] text-white py-3.5 rounded-xl font-bold text-sm tracking-wide shadow-lg shadow-blue-900/20 transition hover:bg-[#041357] active:scale-[0.98]"
                       >
                         Complete Sample Collection
                       </button>
@@ -309,7 +319,7 @@ function TestDetails() {
                     {test.status === 'SAMPLE_COLLECTED' && (
                       <button
                         onClick={() => handleAction(sendToMachine)}
-                        className="w-full bg-[#212121] text-white py-3.5 rounded-xl font-bold text-sm tracking-wide shadow-lg shadow-gray-200 transition hover:bg-black"
+                        className="w-full bg-[#212121] text-white py-3.5 rounded-xl font-bold text-sm tracking-wide shadow-lg shadow-gray-200 transition hover:bg-black active:scale-[0.98]"
                       >
                         Initiate Machine Analysis
                       </button>
@@ -317,7 +327,7 @@ function TestDetails() {
                     {test.status === 'PROCESSING' && (
                       <button
                         onClick={() => navigate(`/lab/upload/${test.itemId}`)}
-                        className="w-full bg-green-500 text-white py-3.5 rounded-xl font-bold text-sm tracking-wide shadow-lg shadow-green-100 transition hover:bg-green-600"
+                        className="w-full bg-[#061E8A] text-white py-3.5 rounded-xl font-bold text-sm tracking-wide shadow-lg shadow-blue-900/20 transition hover:bg-[#041357] active:scale-[0.98]"
                       >
                         Enter Final Results
                       </button>
@@ -329,9 +339,9 @@ function TestDetails() {
                         </div>
 
                         {report && (
-                          <div className="bg-white p-5 rounded-2xl border-2 border-dashed border-blue-100 flex flex-col items-center gap-4">
+                          <div className="bg-white p-5 rounded-2xl border-2 border-dashed border-[#061E8A]/20 flex flex-col items-center gap-4">
                             <div className="flex items-center gap-3 w-full">
-                              <div className="p-3 bg-blue-50 text-[#2aa7ff] rounded-xl">
+                              <div className="p-3 bg-blue-50 text-[#061E8A] rounded-xl">
                                 <FileText size={24} />
                               </div>
                               <div className="flex-1">
@@ -343,7 +353,7 @@ function TestDetails() {
                             <div className="flex gap-3 w-full">
                               <button
                                 onClick={() => window.open(`/api/lab/reports/file/${report.pdfUrl.replace('/lab-reports/', '')}`, '_blank')}
-                                className="flex-1 flex items-center justify-center gap-2 bg-[#2aa7ff] text-white py-3 rounded-xl font-bold text-xs transition hover:bg-blue-600"
+                                className="flex-1 flex items-center justify-center gap-2 bg-[#061E8A] text-white py-3 rounded-xl font-bold text-xs transition hover:bg-[#041357] shadow-md shadow-blue-900/20"
                               >
                                 <ExternalLink size={14} /> View PDF Report
                               </button>
@@ -378,7 +388,7 @@ function TestDetails() {
 
             <div className="bg-white px-6 py-4 rounded-xl border-2 border-dashed border-gray-200 w-full mb-4">
               <p className="text-xs font-bold text-gray-400 uppercase text-center mb-2">Unique Barcode ID</p>
-              <p className="text-2xl font-black text-[#2aa7ff] font-mono tracking-[0.2em] text-center">{test.barcode}</p>
+              <p className="text-2xl font-black text-[#061E8A] font-mono tracking-[0.2em] text-center">{test.barcode}</p>
             </div>
 
             <p className="text-[11px] font-bold text-gray-600 uppercase italic">Test: {test.testName}</p>

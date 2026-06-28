@@ -105,6 +105,12 @@ function SampleCollection() {
         <Sidebar />
         <div className="flex-1 overflow-auto">
           <div className="px-8 py-6">
+            {/* Breadcrumb */}
+            <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-3">
+              <span className="hover:text-[#061E8A] cursor-pointer transition-colors">Dashboard</span>
+              <span>›</span>
+              <span className="text-gray-600 font-semibold">Sample Collection</span>
+            </div>
             <h1 className="text-[22px] font-bold text-black mb-6">Specimen Collection</h1>
 
             <div className="flex flex-nowrap items-center gap-3 mb-6 bg-white p-3 rounded-2xl border border-gray-100 shadow-sm overflow-x-auto whitespace-nowrap scrollbar-hide">

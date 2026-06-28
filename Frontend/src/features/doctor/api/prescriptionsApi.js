@@ -69,3 +69,11 @@ export const createDoctorPrescription = async (payload) => {
   }));
   return response.data;
 };
+
+export const getDoctorPrescriptions = async () => {
+  const response = await requestDoctorApi((base, headers) => axios.get(buildUrl(base, PRESCRIPTIONS_PATH), {
+    headers: { ...headers },
+    timeout: 5000
+  }));
+  return Array.isArray(response.data) ? response.data : [];
+};

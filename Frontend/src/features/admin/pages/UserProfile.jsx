@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { useParams, useSearchParams, useNavigate } from "react-router-dom";
+import { useParams, useSearchParams, useNavigate, Link } from "react-router-dom";
 import {
   ArrowLeft,
   Mail,
@@ -32,6 +32,7 @@ import {
   ExternalLink,
   X,
   Camera,
+  ChevronRight,
 } from "lucide-react";
 import { getUserById, updateUserProfile, uploadFile } from "../../../services/adminService";
 
@@ -79,25 +80,31 @@ function InfoCard({ icon, label, value, mono = false, editableKey = null, isEdit
   };
 
   return (
-    <div className={`flex items-start gap-3 p-4 bg-white rounded-xl border border-gray-100 shadow-sm transition-all ${isEditable ? "ring-2 ring-[#4FC3F7]/10 border-[#4FC3F7]/30" : ""}`}>
-      <div className={`flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center border border-gray-100 ${isEditable ? "bg-[#4FC3F7]/5 text-[#4FC3F7]" : "bg-gray-50 text-gray-400"}`}>
+    <div className={`flex items-start gap-3 p-3.5 rounded-xl border transition-all ${isEditable
+      ? "bg-white ring-2 ring-[#0A1B44]/10 border-[#0A1B44] shadow-sm"
+      : "bg-[#F8FAFC] border-slate-200/60 hover:bg-slate-100/40 hover:border-slate-300 hover:shadow-sm"
+      }`}>
+      <div className={`flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center border transition-colors ${isEditable
+        ? "bg-[#0A1B44]/5 text-[#0A1B44] border-[#0A1B44]/20 shadow-sm"
+        : "bg-[#D8E6F8] text-[#0A1B44] border-[#D8E6F8]/40 shadow-sm"
+        }`}>
         {icon}
       </div>
       <div className="min-w-0 w-full pr-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-0.5">{label}</p>
+        <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-0.5">{label}</p>
         {isEditable ? (
           <input
-            className="w-full text-[14px] font-semibold text-gray-800 bg-gray-50 border border-gray-200 rounded px-2 py-1 focus:outline-none focus:border-[#4FC3F7] transition-colors"
+            className="w-full text-[13.5px] font-semibold text-gray-800 bg-white border border-gray-250 rounded px-2.5 py-1 focus:outline-none focus:border-[#0A1B44] transition-colors"
             value={editForm[editableKey] || ""}
             onChange={handleChange}
           />
         ) : (
           <div className="flex items-center justify-between group">
-            <p className={`text-[14px] font-semibold text-gray-800 break-all leading-snug ${mono ? "font-mono" : ""} ${isEditing && readOnly ? "text-gray-400" : ""}`}>
-              {value || <span className="text-gray-300 font-normal italic">—</span>}
-            </p>
+            <div className={`text-[13.5px] font-semibold text-slate-800 break-all leading-snug ${mono ? "font-mono" : ""} ${isEditing && readOnly ? "text-slate-400" : ""}`}>
+              {value || <span className="text-slate-350 font-normal italic">—</span>}
+            </div>
             {isEditing && readOnly && (
-              <span className="text-[10px] font-bold text-gray-300 uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity">Fixed</span>
+              <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wider opacity-0 group-hover:opacity-100 transition-opacity">Fixed</span>
             )}
           </div>
         )}
@@ -111,11 +118,10 @@ function Tab({ id, label, icon, active, onClick }) {
   return (
     <button
       onClick={() => onClick(id)}
-      className={`flex items-center gap-2 px-5 py-2.5 text-[13px] font-semibold rounded-xl transition-all ${
-        active
-          ? "bg-white text-gray-900 shadow-sm border border-gray-200"
-          : "text-gray-500 hover:text-gray-700 hover:bg-white/60"
-      }`}
+      className={`flex items-center gap-2 px-5 py-2.5 text-[13px] font-bold rounded-xl transition-all border ${active
+        ? "bg-[#D8E6F8] text-[#0A1B44] border-[#D8E6F8]/50 shadow-sm font-black"
+        : "text-slate-500 border-transparent hover:text-[#0A1B44] hover:bg-white/80"
+        }`}
     >
       {icon}
       {label}
@@ -126,16 +132,16 @@ function Tab({ id, label, icon, active, onClick }) {
 // ── Action button ─────────────────────────────────────────────────────────────
 function ActionBtn({ icon, label, variant = "default", onClick, loading }) {
   const styles = {
-    default: "border border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50",
-    danger: "border border-red-100 bg-white text-red-500 hover:bg-red-50",
-    success: "border border-emerald-100 bg-white text-emerald-600 hover:bg-emerald-50",
-    warning: "border border-amber-100 bg-white text-amber-600 hover:bg-amber-50",
+    default: "border border-slate-200 bg-[#F8FAFC] text-slate-700 hover:border-slate-350 hover:bg-slate-100 hover:text-[#0A1B44]",
+    danger: "border border-red-150 bg-red-50/50 text-red-600 hover:bg-red-50 hover:border-red-300",
+    success: "border border-emerald-150 bg-emerald-50/50 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-300",
+    warning: "border border-amber-150 bg-amber-50/50 text-amber-700 hover:bg-amber-50 hover:border-amber-300",
   };
   return (
     <button
       onClick={onClick}
       disabled={loading}
-      className={`w-full flex items-center gap-2.5 px-4 py-3 rounded-xl text-[13px] font-semibold transition-all disabled:opacity-60 disabled:cursor-not-allowed ${styles[variant]}`}
+      className={`w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-[12.5px] font-bold transition-all disabled:opacity-60 disabled:cursor-not-allowed shadow-sm ${styles[variant]}`}
     >
       {loading ? <Loader2 size={15} className="animate-spin" /> : icon}
       {label}
@@ -149,7 +155,7 @@ function AvatarInitials({ name }) {
     ? name.split(" ").slice(0, 2).map((n) => n[0]).join("").toUpperCase()
     : "?";
   return (
-    <div className="w-20 h-20 rounded-2xl bg-[#4FC3F7] flex items-center justify-center text-white text-2xl font-bold shadow-md ring-4 ring-white flex-shrink-0">
+    <div className="w-20 h-20 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center text-white text-2xl font-bold shadow-lg border border-white/20 ring-4 ring-white/10 flex-shrink-0">
       {initials}
     </div>
   );
@@ -158,15 +164,17 @@ function AvatarInitials({ name }) {
 // ── Summary row ───────────────────────────────────────────────────────────────
 function SummaryRow({ label, value, isActive, type }) {
   return (
-    <div className="flex items-center justify-between gap-2 py-2 border-b border-gray-50 last:border-0">
-      <span className="text-[12px] text-gray-500 font-medium">{label}</span>
+    <div className="flex items-center justify-between gap-2 py-2.5 border-b border-slate-100 last:border-0">
+      <span className="text-[12.5px] text-slate-500 font-semibold">{label}</span>
       {type === "bool" ? (
-        <span className={`text-[12px] font-semibold flex items-center gap-1 ${isActive ? "text-emerald-600" : "text-gray-400"}`}>
-          {isActive ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
+        <span className={`text-[11.5px] font-bold flex items-center gap-1 px-2.5 py-0.5 rounded-full border ${isActive
+          ? "bg-emerald-50 text-emerald-700 border-emerald-100"
+          : "bg-slate-50 text-slate-400 border-slate-100"
+          }`}>
           {value}
         </span>
       ) : (
-        <span className="text-[12px] font-semibold text-gray-700">{value}</span>
+        <span className="text-[12px] font-bold text-slate-800 bg-[#D8E6F8]/50 px-2.5 py-0.5 rounded border border-[#D8E6F8]/40">{value}</span>
       )}
     </div>
   );
@@ -324,7 +332,7 @@ const UserProfile = () => {
     return (
       <div className="flex items-center justify-center h-full">
         <div className="flex flex-col items-center gap-3 text-gray-400">
-          <Loader2 size={28} className="animate-spin text-[#4FC3F7]" />
+          <Loader2 size={28} className="animate-spin text-[#0A1B44]" />
           <p className="text-sm">Loading profile…</p>
         </div>
       </div>
@@ -336,24 +344,26 @@ const UserProfile = () => {
 
   return (
     <div className="min-h-full pb-10 max-w-5xl mx-auto">
-      {/* Back nav */}
-      <button
-        onClick={() => navigate(-1)}
-        className="flex items-center gap-2 text-[13px] font-semibold text-gray-500 hover:text-gray-800 transition-colors mb-5 group"
-      >
-        <ArrowLeft size={15} className="group-hover:-translate-x-0.5 transition-transform" />
-        Back to list
-      </button>
+      {/* Breadcrumb Navigation */}
+      <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-400 mb-5 select-none">
+        <Link to="/admin/management/users" className="hover:text-[#0A1B44] transition-colors cursor-pointer">
+          User & Role Management
+        </Link>
+        <ChevronRight size={12} className="text-slate-350" />
+        <span className="text-slate-650">Staff Profile</span>
+        <ChevronRight size={12} className="text-slate-350" />
+        <span className="text-[#0A1B44] font-bold">{user?.name}</span>
+      </div>
 
-      {/* ── Hero card ─────────────────────────────────────────────────────── */}
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm mb-6 overflow-hidden">
-        {/* Thin accent strip at top */}
-        <div className="h-2 bg-[#4FC3F7]" />
+      {/* ── Hero card with Corporate Blue Gradient Banner ─────────────────── */}
+      <div className="bg-gradient-to-r from-[#0A1B44] to-[#162f6b] rounded-2xl shadow-md mb-6 overflow-hidden relative border border-[#0A1B44]/20">
+        {/* Subtle background graphics decoration */}
+        <div className="absolute right-0 top-0 w-64 h-full bg-white/5 opacity-10 pointer-events-none transform skew-x-12 translate-x-16" />
 
         {/* Profile header row */}
-        <div className="px-8 py-6 flex flex-col sm:flex-row sm:items-center gap-5">
+        <div className="px-8 py-8 flex flex-col sm:flex-row sm:items-center gap-6 relative z-10">
           {/* Avatar */}
-          <div className="relative group/avatar">
+          <div className="relative group/avatar flex-shrink-0">
             {/* Hidden File Input */}
             <input
               type="file"
@@ -364,15 +374,15 @@ const UserProfile = () => {
             />
 
             {(previewUrl || user?.profilePic) ? (
-              <div className="w-20 h-20 rounded-2xl overflow-hidden shadow-md ring-4 ring-white flex-shrink-0 relative">
+              <div className="w-20 h-20 rounded-2xl overflow-hidden shadow-lg ring-4 ring-white/20 flex-shrink-0 relative">
                 <img src={previewUrl || user.profilePic} alt={user.name} className="w-full h-full object-cover" />
                 {isEditing && (
-                  <div 
+                  <div
                     onClick={() => fileInputRef.current.click()}
-                    className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center opacity-0 group-hover/avatar:opacity-100 transition-opacity cursor-pointer backdrop-blur-[2px]"
+                    className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center opacity-0 group-hover/avatar:opacity-100 transition-opacity cursor-pointer backdrop-blur-[1px]"
                   >
-                    <Camera size={20} className="text-white mb-1" />
-                    <span className="text-[9px] font-bold text-white uppercase tracking-tighter">Change</span>
+                    <Camera size={18} className="text-white mb-1" />
+                    <span className="text-[8px] font-extrabold text-white uppercase tracking-wider">Change</span>
                   </div>
                 )}
               </div>
@@ -380,11 +390,11 @@ const UserProfile = () => {
               <div className="relative">
                 <AvatarInitials name={user?.name} />
                 {isEditing && (
-                  <button 
+                  <button
                     onClick={() => fileInputRef.current.click()}
-                    className="absolute -bottom-1 -right-1 w-7 h-7 bg-white rounded-lg shadow-lg border border-gray-100 flex items-center justify-center text-gray-500 hover:text-[#4FC3F7] transition-colors"
+                    className="absolute -bottom-1 -right-1 w-7 h-7 bg-white rounded-lg shadow-md border border-slate-100 flex items-center justify-center text-[#0A1B44] hover:text-[#152a5a] transition-colors"
                   >
-                    <Camera size={14} />
+                    <Camera size={13} />
                   </button>
                 )}
               </div>
@@ -392,36 +402,35 @@ const UserProfile = () => {
           </div>
 
           {/* Name + badges */}
-          <div className="flex-1 min-w-0">
-            <h1 className="text-[22px] font-bold text-gray-900 truncate">{user?.name}</h1>
-            <p className="text-[13px] text-gray-400 mt-0.5">{user?.email}</p>
+          <div className="flex-1 min-w-0 text-white">
+            <h1 className="text-2xl font-black tracking-tight truncate">{user?.name}</h1>
+            <p className="text-[13px] text-[#D8E6F8]/80 font-medium mt-0.5">{user?.email}</p>
             <div className="flex flex-wrap items-center gap-2 mt-3">
               {/* Role badge */}
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-semibold bg-[#e0f4fc] text-[#0369a1] border border-[#bae6fd]">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold bg-white/15 text-white border border-white/10 backdrop-blur-sm">
                 {cfg.icon}
                 {role}
               </span>
               {/* Status badge */}
-              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-semibold border ${
-                isActive
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                  : "bg-red-50 text-red-600 border-red-200"
-              }`}>
-                {isActive ? <CheckCircle2 size={11} /> : <XCircle size={11} />}
+              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold border backdrop-blur-sm ${isActive
+                ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/20"
+                : "bg-red-500/10 text-red-300 border-red-500/20"
+                }`}>
+                <span className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-emerald-400 animate-pulse" : "bg-red-400"}`} />
                 {user?.status || "Active"}
               </span>
             </div>
           </div>
 
           {/* Right: Staff ID + Joined */}
-          <div className="flex gap-4 text-center flex-shrink-0">
-            <div className="px-5 py-3 rounded-xl bg-gray-50 border border-gray-100">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Staff ID</p>
-              <p className="text-[15px] font-bold text-gray-800 mt-1">{staffId ? `#${staffId}` : "—"}</p>
+          <div className="flex gap-4 text-center flex-shrink-0 sm:ml-auto">
+            <div className="px-5 py-3 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-md text-white min-w-[95px]">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#D8E6F8]/70">Staff ID</p>
+              <p className="text-[16px] font-black mt-1 font-mono">{staffId ? `#${staffId}` : "—"}</p>
             </div>
-            <div className="px-5 py-3 rounded-xl bg-gray-50 border border-gray-100">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Joined</p>
-              <p className="text-[15px] font-bold text-gray-800 mt-1">{user?.joinedYear || "—"}</p>
+            <div className="px-5 py-3 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-md text-white min-w-[95px]">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#D8E6F8]/70">Joined</p>
+              <p className="text-[16px] font-black mt-1">{user?.createdAt ? formatDate(user.createdAt) : "—"}</p>
             </div>
           </div>
         </div>
@@ -433,140 +442,189 @@ const UserProfile = () => {
         {/* Left: Tabs + detail */}
         <div className="flex-1 min-w-0">
           {/* Tab bar */}
-          <div className="flex items-center gap-1 bg-gray-100/80 rounded-xl p-1 mb-5 w-fit">
-            <Tab id="personal"      label="Personal Info" icon={<User size={13} />}      active={activeTab === "personal"}      onClick={setActiveTab} />
-            <Tab id="professional"  label="Professional"  icon={<BadgeCheck size={13} />} active={activeTab === "professional"}  onClick={setActiveTab} />
-            <Tab id="account"       label="Account"       icon={<Shield size={13} />}     active={activeTab === "account"}       onClick={setActiveTab} />
+          <div className="flex items-center gap-1 bg-slate-100 rounded-xl p-1 mb-5 w-fit border border-slate-200/50">
+            <Tab id="personal" label="Personal Info" icon={<User size={13} />} active={activeTab === "personal"} onClick={setActiveTab} />
+            <Tab id="professional" label="Professional" icon={<BadgeCheck size={13} />} active={activeTab === "professional"} onClick={setActiveTab} />
+            <Tab id="account" label="Account" icon={<Shield size={13} />} active={activeTab === "account"} onClick={setActiveTab} />
           </div>
 
-          {/* Personal Info */}
-          {activeTab === "personal" && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <InfoCard icon={<Mail size={14} />}       label="Email Address" value={user?.email} editableKey="email" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
-              <InfoCard icon={<Phone size={14} />}      label="Phone Number"  value={user?.phoneCode ? `${user.phoneCode} ${user.phone}` : user?.phone} editableKey="phone" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
-              <InfoCard icon={<Calendar size={14} />}   label="Date of Birth" value={user?.dob ? formatDate(user.dob) : "—"} editableKey="dob" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
-              <InfoCard icon={<CreditCard size={14} />} label="NIC Number"    value={user?.nic} mono editableKey="nic" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
-              <div className="sm:col-span-2">
-                <InfoCard icon={<Activity size={14} />} label="Account Status" value={user?.status || "Active"} />
+          {/* Tab Content Area */}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            {/* Header bar */}
+            <div className="bg-slate-50/80 px-6 py-4 border-b border-slate-200/60 flex items-center justify-between select-none">
+              <div className="flex items-center gap-2">
+                <div className="w-2.5 h-2.5 rounded-full bg-[#0A1B44]" />
+                <h3 className="text-[13px] font-black text-slate-800 uppercase tracking-wider">
+                  {activeTab === "personal" && "Personal Information"}
+                  {activeTab === "professional" && "Professional Details"}
+                  {activeTab === "account" && "Account Security"}
+                </h3>
               </div>
+              <span className="text-[10px] font-black text-[#0A1B44] bg-[#D8E6F8] px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                {role} Directory
+              </span>
             </div>
-          )}
 
-          {/* Professional */}
-          {activeTab === "professional" && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <InfoCard icon={cfg.icon}                 label={cfg.idLabel}       value={staffId} mono />
-              {role === "Doctor" && (
-                <>
-                  <InfoCard icon={<Stethoscope size={14} />} label="Specialization"   value={user?.specialization} editableKey="specialization" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
-                  <InfoCard icon={<BadgeCheck size={14} />}  label="License Number"   value={user?.licenseNumber} mono editableKey="licenseNumber" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
-                </>
+            <div className="p-6">
+              {/* Personal Info */}
+              {activeTab === "personal" && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <InfoCard icon={<Mail size={14} />} label="Email Address" value={user?.email} editableKey="email" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
+                    <InfoCard icon={<Phone size={14} />} label="Phone Number" value={user?.phoneCode ? `${user.phoneCode} ${user.phone}` : user?.phone} editableKey="phone" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
+                    <InfoCard icon={<Calendar size={14} />} label="Date of Birth" value={user?.dob ? formatDate(user.dob) : "—"} editableKey="dob" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
+                    <InfoCard icon={<CreditCard size={14} />} label="NIC Number" value={user?.nic} mono editableKey="nic" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
+                    <div className="sm:col-span-2">
+                      <InfoCard icon={<Activity size={14} />} label="Account Status" value={
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${isActive
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-250"
+                          : "bg-rose-50 text-rose-700 border-rose-250"
+                          }`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-emerald-500 animate-pulse" : "bg-rose-500"}`} />
+                          {user?.status || "Active"}
+                        </span>
+                      } />
+                    </div>
+                  </div>
+                </div>
               )}
-              {role === "Pharmacist" && (
-                <InfoCard icon={<BadgeCheck size={14} />} label="Pharmacy License" value={user?.licenseNumber} mono editableKey="licenseNumber" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
-              )}
-              {role === "Lab Technician" && (
-                <InfoCard icon={<Building2 size={14} />} label="Assigned Lab" value={user?.assignedLab || user?.lab} editableKey="assignedLab" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
-              )}
-              {(role === "Nurse" || role === "Receptionist") && (
-                <InfoCard icon={<Building2 size={14} />} label="Department" value={user?.department || "General"} editableKey="department" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
-              )}
-              
-              {/* Document/License Display */}
-              <div className="sm:col-span-2 p-4 bg-white rounded-xl border border-gray-100 shadow-sm">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-3 flex items-center gap-2">
-                  <BadgeCheck size={12} />
-                  Uploaded Documents
-                </p>
-                <div className="flex gap-4">
-                  {user?.nicImage ? (
-                    <div 
-                      className="w-full h-40 rounded-lg bg-gray-50 border border-dashed border-gray-200 overflow-hidden flex items-center justify-center relative group cursor-pointer"
-                      onClick={() => setDocModal({ 
-                        isOpen: true, 
-                        url: user.nicImage, 
-                        title: role === "Nurse" || role === "Receptionist" ? "NIC Document" : "License or NIC Image" 
-                      })}
-                    >
-                      <img 
-                        src={user.nicImage} 
-                        alt="Verification Document" 
-                        className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-105"
-                      />
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all duration-300 backdrop-blur-[2px]">
-                        <div className="flex flex-col items-center gap-2">
-                          <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center backdrop-blur-md border border-white/30">
-                            <Maximize2 size={20} className="text-white" />
+
+              {/* Professional */}
+              {activeTab === "professional" && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <InfoCard icon={cfg.icon} label={cfg.idLabel} value={staffId} mono />
+                    {role === "Doctor" && (
+                      <>
+                        <InfoCard icon={<Stethoscope size={14} />} label="Specialization" value={user?.specialization} editableKey="specialization" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
+                        <InfoCard icon={<BadgeCheck size={14} />} label="License Number" value={user?.licenseNumber} mono editableKey="licenseNumber" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
+                      </>
+                    )}
+                    {role === "Pharmacist" && (
+                      <InfoCard icon={<BadgeCheck size={14} />} label="Pharmacy License" value={user?.licenseNumber} mono editableKey="licenseNumber" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
+                    )}
+                    {role === "Lab Technician" && (
+                      <InfoCard icon={<Building2 size={14} />} label="Assigned Lab" value={user?.assignedLab || user?.lab} editableKey="assignedLab" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
+                    )}
+                    {(role === "Nurse" || role === "Receptionist") && (
+                      <InfoCard icon={<Building2 size={14} />} label="Department" value={user?.department || "General"} editableKey="department" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
+                    )}
+
+                    {/* Document/License Display */}
+                    <div className="sm:col-span-2 mt-2">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5 flex items-center gap-1.5">
+                        <BadgeCheck size={13} className="text-[#0A1B44]" />
+                        Uploaded Verification Documents
+                      </p>
+                      {user?.nicImage ? (
+                        <div
+                          className="w-full h-40 rounded-xl bg-slate-50 border border-dashed border-slate-350 overflow-hidden flex items-center justify-center relative group cursor-pointer shadow-sm hover:border-[#0A1B44]/30 transition-colors"
+                          onClick={() => setDocModal({
+                            isOpen: true,
+                            url: user.nicImage,
+                            title: role === "Nurse" || role === "Receptionist" ? "NIC Document" : "License or NIC Image"
+                          })}
+                        >
+                          <img
+                            src={user.nicImage}
+                            alt="Verification Document"
+                            className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-105"
+                          />
+                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all duration-300 backdrop-blur-[2px]">
+                            <div className="flex flex-col items-center gap-2">
+                              <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center backdrop-blur-md border border-white/30">
+                                <Maximize2 size={20} className="text-white" />
+                              </div>
+                              <span className="text-white text-[12px] font-bold tracking-wide uppercase">Click to View</span>
+                            </div>
                           </div>
-                          <span className="text-white text-[12px] font-bold tracking-wide uppercase">Click to View</span>
                         </div>
-                      </div>
+                      ) : (
+                        <div className="w-full h-36 rounded-xl bg-slate-50 border border-dashed border-slate-200 flex flex-col items-center justify-center text-slate-400 gap-2 p-4">
+                          <div className="w-9 h-9 rounded-full bg-white flex items-center justify-center border border-slate-100 shadow-sm text-slate-400">
+                            <XCircle size={18} />
+                          </div>
+                          <p className="text-[12px] font-bold text-slate-500">No verification documents uploaded</p>
+                          <p className="text-[10px] uppercase tracking-wider text-slate-405 text-center leading-normal">Register with a license/NIC image to see them here</p>
+                        </div>
+                      )}
                     </div>
-                  ) : (
-                    <div className="w-full h-32 rounded-lg bg-gray-50 border border-dashed border-gray-200 flex flex-col items-center justify-center text-gray-400 gap-2">
-                      <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center">
-                        <XCircle size={20} />
-                      </div>
-                      <p className="text-[12px] font-medium">No verification documents uploaded</p>
-                      <p className="text-[10px] uppercase tracking-tighter opacity-70">Register with a license/NIC image to see them here</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <InfoCard icon={<Hash size={14} />}   label="Role in System"    value={role} />
-              <InfoCard icon={<Clock size={14} />}  label="Date Registered"   value={user?.createdAt ? formatDate(user.createdAt) : "—"} />
-            </div>
-          )}
-
-          {/* Account */}
-          {activeTab === "account" && (
-            <div className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <InfoCard icon={<Hash size={14} />}   label="System ID"      value={user?.id || id} mono />
-                <InfoCard icon={<Clock size={14} />}  label="Last Login"     value={user?.lastLogin ? formatDateTime(user.lastLogin) : "N/A"} />
-                <InfoCard icon={<Mail size={14} />}   label="Email Verified" value={user?.emailVerified ? "Verified ✓" : "Not Verified"} />
-                <InfoCard icon={<Shield size={14} />} label="MFA Status"     value={mfaEnabled ? "Enabled" : "Disabled"} />
-              </div>
-
-              {/* MFA toggle */}
-              <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-center text-gray-400">
-                    <ShieldCheck size={14} />
                   </div>
-                  <div>
-                    <p className="text-[13px] font-semibold text-gray-800">Multi-Factor Authentication</p>
-                    <p className="text-[12px] text-gray-400 mt-0.5">
-                      {mfaEnabled ? "MFA is active — extra security layer enabled" : "Enable MFA for additional account security"}
-                    </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-4 border-t border-slate-100">
+                    <InfoCard icon={<Hash size={14} />} label="Role in System" value={role} />
+                    <InfoCard icon={<Clock size={14} />} label="Date Registered" value={user?.createdAt ? formatDate(user.createdAt) : "—"} />
                   </div>
                 </div>
-                <button onClick={handleToggleMfa} disabled={togglingMfa} className="flex-shrink-0">
-                  {togglingMfa
-                    ? <Loader2 size={22} className="animate-spin text-gray-400" />
-                    : mfaEnabled
-                      ? <ToggleRight size={32} className="text-[#4FC3F7]" />
-                      : <ToggleLeft size={32} className="text-gray-300" />
-                  }
-                </button>
-              </div>
+              )}
+
+              {/* Account */}
+              {activeTab === "account" && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <InfoCard icon={<Hash size={14} />} label="System ID" value={user?.id || id} mono />
+                    <InfoCard icon={<Clock size={14} />} label="Last Login" value={user?.lastLogin ? formatDateTime(user.lastLogin) : "N/A"} />
+                    <InfoCard icon={<Mail size={14} />} label="Email Verified" value={
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${user?.emailVerified
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : "bg-amber-50 text-amber-700 border-amber-250"
+                        }`}>
+                        {user?.emailVerified ? "Verified ✓" : "Pending Verification"}
+                      </span>
+                    } />
+                    <InfoCard icon={<Shield size={14} />} label="MFA Status" value={
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${mfaEnabled
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : "bg-slate-50 text-slate-500 border-slate-200"
+                        }`}>
+                        {mfaEnabled ? "Enabled" : "Disabled"}
+                      </span>
+                    } />
+                  </div>
+
+                  {/* MFA toggle */}
+                  <div className="bg-slate-50 border border-slate-200/70 rounded-xl p-4 flex items-center justify-between gap-4 mt-2 shadow-sm">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-lg bg-[#D8E6F8] border border-[#D8E6F8] flex items-center justify-center text-[#0A1B44] shadow-sm">
+                        <ShieldCheck size={16} />
+                      </div>
+                      <div>
+                        <p className="text-[13px] font-bold text-slate-800">Multi-Factor Authentication</p>
+                        <p className="text-[11.5px] text-slate-500 mt-0.5 leading-snug">
+                          {mfaEnabled ? "MFA is active — extra security layer enabled" : "Enable MFA for additional account security"}
+                        </p>
+                      </div>
+                    </div>
+                    <button onClick={handleToggleMfa} disabled={togglingMfa} className="flex-shrink-0">
+                      {togglingMfa
+                        ? <Loader2 size={22} className="animate-spin text-slate-400" />
+                        : mfaEnabled
+                          ? <ToggleRight size={32} className="text-[#0A1B44] cursor-pointer" />
+                          : <ToggleLeft size={32} className="text-slate-300 cursor-pointer" />
+                      }
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </div>
 
         {/* Right: Actions sidebar */}
         <div className="xl:w-64 flex-shrink-0 space-y-4">
-          {/* Quick actions */}
-          <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
-            <h3 className="text-[12px] font-bold text-gray-400 uppercase tracking-wider mb-3">Quick Actions</h3>
-            
+          {/* Quick actions sidebar panel */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm border-t-4 border-t-[#0A1B44]">
+            <h3 className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-1.5">
+              <UserCog size={13} className="text-[#0A1B44]" />
+              Quick Actions
+            </h3>
+
             {isEditing ? (
               <div className="flex flex-col gap-2">
                 <button
                   onClick={handleSaveEdit}
                   disabled={savingEdit}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-[#4FC3F7] hover:bg-sky-400 text-white rounded-xl text-[13px] font-semibold transition-colors disabled:opacity-60"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-[#0A1B44] hover:bg-[#152a5a] text-white rounded-xl text-[13px] font-bold transition-all shadow-md shadow-[#0A1B44]/15 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
                 >
                   {savingEdit ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
                   Save Changes
@@ -574,7 +632,7 @@ const UserProfile = () => {
                 <button
                   onClick={handleCancelEdit}
                   disabled={savingEdit}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-[13px] font-semibold transition-colors disabled:opacity-60"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-xl text-[13px] font-semibold transition-all active:scale-[0.98] disabled:opacity-60 cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -582,18 +640,18 @@ const UserProfile = () => {
             ) : (
               <div className="flex flex-col gap-2">
                 <ActionBtn
-                  icon={<Edit size={14} />}
+                  icon={<Edit size={14} className="text-[#0A1B44]" />}
                   label="Edit Profile"
                   onClick={startEditing}
                 />
                 <ActionBtn
-                  icon={<KeyRound size={14} />}
+                  icon={<KeyRound size={14} className="text-amber-500" />}
                   label="Reset Password"
                   variant="warning"
                   onClick={() => alert("Password reset email sent!")}
                 />
                 <ActionBtn
-                  icon={isActive ? <ShieldOff size={14} /> : <ShieldCheck size={14} />}
+                  icon={isActive ? <ShieldOff size={14} className="text-red-500" /> : <ShieldCheck size={14} className="text-emerald-500" />}
                   label={isActive ? "Deactivate Account" : "Activate Account"}
                   variant={isActive ? "danger" : "success"}
                   loading={statusLoading}
@@ -603,14 +661,14 @@ const UserProfile = () => {
             )}
           </div>
 
-          {/* Profile summary */}
-          <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
-            <h3 className="text-[12px] font-bold text-gray-400 uppercase tracking-wider mb-3">Summary</h3>
+          {/* Profile summary card */}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 border-t-4 border-t-slate-350">
+            <h3 className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-3">Summary</h3>
             <div className="space-y-1">
-              <SummaryRow label="Status"         value={user?.status || "Active"}          type="bool" isActive={isActive} />
-              <SummaryRow label="Email Verified"  value={user?.emailVerified ? "Yes" : "No"} type="bool" isActive={user?.emailVerified} />
-              <SummaryRow label="MFA Enabled"     value={mfaEnabled ? "Yes" : "No"}          type="bool" isActive={mfaEnabled} />
-              <SummaryRow label="Role"            value={role}                               type="text" />
+              <SummaryRow label="Status" value={user?.status || "Active"} type="bool" isActive={isActive} />
+              <SummaryRow label="Email Verified" value={user?.emailVerified ? "Yes" : "No"} type="bool" isActive={user?.emailVerified} />
+              <SummaryRow label="MFA Enabled" value={mfaEnabled ? "Yes" : "No"} type="bool" isActive={mfaEnabled} />
+              <SummaryRow label="Role" value={role} type="text" />
             </div>
           </div>
         </div>
@@ -649,18 +707,18 @@ const UserProfile = () => {
       )}
       {/* Document Viewer Modal */}
       {docModal.isOpen && (
-        <div 
+        <div
           className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-md p-4 animate-in fade-in duration-300"
           onClick={() => setDocModal({ ...docModal, isOpen: false })}
         >
-          <div 
+          <div
             className="bg-white rounded-3xl shadow-2xl w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-300"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
             <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-white/50 backdrop-blur-md sticky top-0 z-10">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-[#4FC3F7]/10 flex items-center justify-center text-[#4FC3F7]">
+                <div className="w-8 h-8 rounded-lg bg-[#0A1B44]/10 flex items-center justify-center text-[#0A1B44]">
                   <BadgeCheck size={18} />
                 </div>
                 <div>
@@ -668,26 +726,26 @@ const UserProfile = () => {
                   <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wider">Verification Document</p>
                 </div>
               </div>
-              
+
               <div className="flex items-center gap-2">
-                <a 
-                  href={docModal.url} 
-                  download 
+                <a
+                  href={docModal.url}
+                  download
                   className="p-2.5 bg-gray-50 text-gray-600 rounded-xl hover:bg-gray-100 transition-colors flex items-center gap-2 border border-gray-200"
                   title="Download Document"
                 >
                   <Download size={16} />
                 </a>
-                <a 
-                  href={docModal.url} 
-                  target="_blank" 
+                <a
+                  href={docModal.url}
+                  target="_blank"
                   rel="noreferrer"
                   className="p-2.5 bg-gray-50 text-gray-600 rounded-xl hover:bg-gray-100 transition-colors flex items-center gap-2 border border-gray-200"
                   title="Open in new tab"
                 >
                   <ExternalLink size={16} />
                 </a>
-                <button 
+                <button
                   onClick={() => setDocModal({ ...docModal, isOpen: false })}
                   className="p-2.5 bg-red-50 text-red-500 rounded-xl hover:bg-red-100 transition-colors flex items-center gap-2 border border-red-100 ml-2"
                 >
@@ -699,22 +757,22 @@ const UserProfile = () => {
             {/* Modal Body */}
             <div className="flex-1 bg-gray-50/50 p-6 overflow-auto flex items-center justify-center">
               {docModal.url.toLowerCase().endsWith('.pdf') ? (
-                <iframe 
-                  src={docModal.url} 
+                <iframe
+                  src={docModal.url}
                   className="w-full h-full rounded-xl shadow-inner border border-gray-200 bg-white"
                   title="Document Preview"
                 />
               ) : (
                 <div className="relative group w-full h-full flex items-center justify-center">
-                  <img 
-                    src={docModal.url} 
-                    alt="Document Full View" 
+                  <img
+                    src={docModal.url}
+                    alt="Document Full View"
                     className="max-h-full max-w-full object-contain rounded-xl shadow-xl transition-all duration-500"
                   />
                 </div>
               )}
             </div>
-            
+
             {/* Modal Footer */}
             <div className="px-6 py-4 border-t border-gray-100 bg-white flex items-center justify-between text-gray-400 text-[11px] font-medium uppercase">
               <span>Patient Management System Secure Viewer</span>

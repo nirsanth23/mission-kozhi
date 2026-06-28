@@ -47,13 +47,12 @@ export default function AdminSidebar() {
   );
 
   const userRoleItems = [
-    { icon: UserCog, label: "Doctors", path: "/admin/management/doctors" },
-    { icon: Users, label: "Nurses", path: "/admin/management/nurses" },
-    { icon: Users, label: "Receptionists", path: "/admin/management/receptionists" },
-    { icon: Users, label: "Lab Technicians", path: "/admin/management/lab-technicians" },
-    { icon: Users, label: "Pharmacists", path: "/admin/management/pharmacists" },
-    { icon: Users, label: "Patients", path: "/admin/management/patients" },
-    { icon: UserPlus, label: "Add User Role", path: "/admin/add-user" }
+    { icon: UserCog, label: "Doctors", path: "/admin/management/users?role=Doctor" },
+    { icon: Users, label: "Nurses", path: "/admin/management/users?role=Nurse" },
+    { icon: Users, label: "Receptionists", path: "/admin/management/users?role=Receptionist" },
+    { icon: Users, label: "Lab Technicians", path: "/admin/management/users?role=Lab%20Technician" },
+    { icon: Users, label: "Pharmacists", path: "/admin/management/users?role=Pharmacist" },
+    { icon: Users, label: "Patients", path: "/admin/management/patients" }
   ];
 
   const settingsSubItems = [
@@ -105,20 +104,43 @@ export default function AdminSidebar() {
 
           {/* User & Role Management Dropdown */}
           <div>
-            <button
-              onClick={() => setUserMenuOpen(!userMenuOpen)}
-              className={`flex items-center justify-between w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                isUserSectionActive
-                  ? "text-white"
-                  : "hover:bg-white/5 hover:text-white"
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <UserCog size={16} className={isUserSectionActive ? "text-[#4FC3F7]" : ""} />
-                <span>User & Role Management</span>
-              </div>
-              {userMenuOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-            </button>
+            <div className="flex items-center justify-between w-full rounded-xl transition-all">
+              <NavLink
+                to="/admin/management/users"
+                end
+                className={({ isActive }) =>
+                  `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all flex-1 ${
+                    isActive
+                      ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                      : isUserSectionActive
+                        ? "text-white hover:bg-white/5"
+                        : "hover:bg-white/5 hover:text-white"
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <UserCog size={16} className={isActive ? "text-[#0A1B44]" : isUserSectionActive ? "text-[#4FC3F7]" : ""} />
+                    <span>User & Role Management</span>
+                  </>
+                )}
+              </NavLink>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setUserMenuOpen(!userMenuOpen);
+                }}
+                className={`p-2.5 rounded-xl transition-all cursor-pointer flex items-center justify-center mr-1 ${
+                  location.pathname === "/admin/management/users"
+                    ? "text-[#0A1B44] hover:bg-[#0A1B44]/10"
+                    : "text-slate-400 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                {userMenuOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+              </button>
+            </div>
 
             {userMenuOpen && (
               <ul className="mt-1 ml-4 pl-3 border-l border-blue-900/50 space-y-1">
@@ -128,13 +150,21 @@ export default function AdminSidebar() {
                     <li key={item.label}>
                       <NavLink
                         to={item.path}
-                        className={({ isActive }) =>
-                          `flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-semibold transition-all ${
-                            isActive
+                        className={({ isActive }) => {
+                          let isQueryMatch = false;
+                          if (item.path.includes("?role=")) {
+                            const roleName = item.path.split("?role=")[1];
+                            const currentRole = new URLSearchParams(location.search).get("role");
+                            isQueryMatch = location.pathname === "/admin/management/users" && currentRole === decodeURIComponent(roleName);
+                          } else {
+                            isQueryMatch = isActive;
+                          }
+                          return `flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-semibold transition-all ${
+                            isQueryMatch
                               ? "bg-white/10 text-white font-bold"
                               : "text-slate-400 hover:bg-white/5 hover:text-white"
-                          }`
-                        }
+                          }`;
+                        }}
                       >
                         <Icon size={12} />
                         <span>{item.label}</span>

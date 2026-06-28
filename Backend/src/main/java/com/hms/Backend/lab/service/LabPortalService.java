@@ -315,10 +315,12 @@ public class LabPortalService {
         List<DoctorLabRequestItem> activeItems = itemRepository.findActiveTestsForTechnician(username);
 
         return activeItems.stream().map(item -> {
-            return ActiveTestDto.builder()
+            ActiveTestDto.ActiveTestDtoBuilder builder = ActiveTestDto.builder()
                     .itemId(item.getId())
                     .testName(item.getTestName())
                     .patientName(item.getRequest().getPatientName())
+                    .patientId(item.getRequest().getPatientCode())
+                    .doctorName(item.getRequest().getDoctorName())
                     .status(item.getStatus())
                     .sampleCollected(STATUS_SAMPLE_COLLECTED.equals(item.getStatus()) ||
                             STATUS_PROCESSING.equals(item.getStatus()) ||
@@ -327,9 +329,33 @@ public class LabPortalService {
                             STATUS_COMPLETED.equals(item.getStatus()))
                     .resultsEntered(STATUS_COMPLETED.equals(item.getStatus()))
                     .barcodeNumber(item.getBarcode())
-                    .build();
+                    .barcode(item.getBarcode())
+                    .priority(item.getEmergency() != null && item.getEmergency() ? "EMERGENCY" : "NORMAL")
+                    .visitType("OPD");
+
+            // Enrich patient demographics
+            patientRepository.findByPatientId(item.getRequest().getPatientCode()).ifPresent(p -> {
+                builder.patientPhone(p.getMobileNumber());
+                builder.patientAge(p.getAge());
+                builder.patientGender(p.getGender());
+            });
+
+            // Enrich sample type + collectedAt
+            testRepository.findByTestCodeIgnoreCase(item.getTestCode()).ifPresent(t -> {
+                builder.sampleType(t.getSampleType() != null ? t.getSampleType().name() : null);
+            });
+
+            sampleRepository.findByRequestItem(item).ifPresent(s -> {
+                builder.collectedAt(s.getCollectedAt());
+                if (s.getSampleType() != null) {
+                    builder.sampleType(s.getSampleType().name());
+                }
+            });
+
+            return builder.build();
         }).collect(Collectors.toList());
     }
+
 
     @Transactional
     public LabResultSubmissionResponseDto submitResult(Long itemId, LabResultSubmissionDto submission,
@@ -355,6 +381,9 @@ public class LabPortalService {
             result.setValueNumber(submission.getValueNumber());
             result.setUnit(submission.getUnit());
             result.setValueText(submission.getValueText());
+            if (submission.getOverallComments() != null) {
+                result.setOverallComments(submission.getOverallComments());
+            }
 
             // Save specialized json data
             try {
@@ -535,7 +564,8 @@ public class LabPortalService {
                 .technicianName(technician)
                 .requestItemId(item.getId())
                 .generatedAt(LocalDateTime.now())
-                .fileUrl(result.getFileUrl());
+                .fileUrl(result.getFileUrl())
+                .overallComments(result.getOverallComments());
 
         if (submission != null) {
             builder.valueText(submission.getValueText())
@@ -622,6 +652,7 @@ public class LabPortalService {
                     .unit(String.valueOf(m.getOrDefault("unit", "")))
                     .refRange(m.get("refLow") + " - " + m.get("refHigh"))
                     .flag(String.valueOf(m.getOrDefault("flag", "NORMAL")))
+                    .comment(m.get("comment") != null ? String.valueOf(m.get("comment")) : null)
                     .build()).toList();
         } catch (Exception e) {
             return List.of();
@@ -899,4 +930,74 @@ public class LabPortalService {
         dto.setStatus(labTech.getStatus());
         return dto;
     }
+
+    /**
+     * Returns previous test results for a given patient + test code.
+     * Powers the "Previous Test History" panel in the Result Entry UI.
+     * Results are ordered most-recent first, capped at 10 records.
+     */
+    public List<LabTestHistoryDto> getTestHistory(String patientCode, String testCode) {
+        List<LabResult> results = resultRepository.findHistoryByPatientCodeAndTestCode(patientCode, testCode);
+        return results.stream().limit(10).map(r -> {
+            DoctorLabRequestItem item = r.getRequestItem();
+            LabTestHistoryDto.LabTestHistoryDtoBuilder builder = LabTestHistoryDto.builder()
+                    .itemId(item.getId())
+                    .requestId(item.getRequest().getId())
+                    .orderId("ORD-" + item.getId())
+                    .testName(item.getTestName())
+                    .testCode(item.getTestCode())
+                    .resultStatus("COMPLETED")
+                    .submittedAt(r.getSubmittedAt())
+                    .orderedAt(item.getRequest().getSentToLabAt())
+                    .technicianName(r.getSubmittedBy());
+
+            // Attach PDF url if exists
+            pdfRepository.findByRequestItemId(item.getId()).ifPresent(p -> builder.pdfUrl(p.getPdfUrl()));
+
+            // Populate result values based on type
+            try {
+                if (r.getValueNumber() != null) {
+                    // NUMERIC
+                    builder.valueNumber(r.getValueNumber())
+                           .unit(r.getUnit());
+                } else if (r.getResultData() != null) {
+                    Map<String, Object> data = objectMapper.readValue(r.getResultData(), new TypeReference<>() {});
+                    // MULTIPLE_NUMERIC
+                    if (data.containsKey("panelResults")) {
+                        String panelJson = String.valueOf(data.get("panelResults"));
+                        List<LabPdfReportData.ResultRowData> rows = parsePanelResults(panelJson);
+                        builder.parameters(rows.stream().map(row ->
+                            LabTestHistoryDto.HistoryParameterRow.builder()
+                                .parameter(row.getParameterName())
+                                .value(row.getValue())
+                                .unit(row.getUnit())
+                                .flag(row.getFlag())
+                                .build()
+                        ).collect(Collectors.toList()));
+                    }
+                    // POSITIVE_NEGATIVE and others
+                    if (data.containsKey("resultValue")) {
+                        builder.resultValue(String.valueOf(data.get("resultValue")));
+                    } else if (data.containsKey("organism")) {
+                        String org = String.valueOf(data.get("organism"));
+                        if (data.containsKey("colonyCount")) {
+                            org += " (" + data.get("colonyCount") + ")";
+                        }
+                        builder.resultValue(org);
+                    } else if (data.containsKey("diagnosisSummary")) {
+                        builder.resultValue(String.valueOf(data.get("diagnosisSummary")));
+                    } else if (data.containsKey("interpretation")) {
+                        builder.resultValue(String.valueOf(data.get("interpretation")));
+                    }
+                } else if (r.getValueText() != null) {
+                    builder.resultValue(r.getValueText());
+                }
+            } catch (Exception e) {
+                log.debug("Could not parse result data for history item {}: {}", item.getId(), e.getMessage());
+            }
+
+            return builder.build();
+        }).collect(Collectors.toList());
+    }
 }
+

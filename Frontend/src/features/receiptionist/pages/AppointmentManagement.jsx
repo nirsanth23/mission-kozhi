@@ -89,6 +89,33 @@ export default function AppointmentManagement() {
     } catch { }
   };
 
+  const handleStatusUpdate = async (id, status) => {
+    try {
+      const res = await fetch(`/api/appointments/${id}/status`, {
+        method: "PATCH",
+        headers: {
+          ...getAuthHeaders(),
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ status })
+      });
+      if (res.ok) {
+        fetchDashboard();
+        Swal.fire({
+          title: "Status Updated",
+          text: `Appointment marked as ${status}`,
+          icon: "success",
+          timer: 1500,
+          showConfirmButton: false
+        });
+      } else {
+        Swal.fire("Error", "Failed to update status", "error");
+      }
+    } catch (e) {
+      Swal.fire("Error", "Network error", "error");
+    }
+  };
+
   useEffect(() => { fetchDepts(); }, []);
   useEffect(() => { fetchDashboard(); }, [selectedDate, selectedDept]);
 
@@ -253,21 +280,12 @@ export default function AppointmentManagement() {
         </div>
         <div className="flex items-center gap-3">
           <button
-            onClick={() => Swal.fire("Schedule Session", "Session scheduling coming soon.", "info")}
-            className="flex items-center justify-center gap-3 w-[220px] h-[50px] px-4 rounded-[8px] border border-[#001261] bg-white text-[#001261] hover:bg-gray-50 transition shadow-sm font-['Inter',sans-serif]"
-          >
-            <Calendar size={20} className="text-[#001261] shrink-0" />
-            <span className="text-[16px] font-bold leading-[1.2] text-center shrink-0">
-              Schedule<br />Session
-            </span>
-          </button>
-          <button
             onClick={() => navigate("/receptionist/appointments/new")}
-            className="flex items-center justify-center gap-3 w-[280px] h-[50px] px-4 rounded-[8px] bg-[#001261] text-white hover:opacity-90 transition shadow-[0_1px_2px_rgba(0,0,0,0.05)] font-['Inter',sans-serif]"
+            className="flex items-center justify-center gap-2 w-[190px] h-[42px] px-4 rounded-[8px] bg-[#001261] text-white hover:opacity-90 transition shadow-[0_1px_2px_rgba(0,0,0,0.05)] font-['Inter',sans-serif]"
           >
-            <Plus size={18} className="text-white shrink-0" />
-            <span className="text-[16px] font-bold leading-[1.2] text-center shrink-0">
-              Create New<br />Appointment
+            <Plus size={16} className="text-white shrink-0" />
+            <span className="text-[14px] font-bold leading-none text-center shrink-0">
+              New Appointment
             </span>
           </button>
         </div>
@@ -322,8 +340,8 @@ export default function AppointmentManagement() {
       </div>
 
       <div className="grid grid-cols-12 gap-6">
-        {/* Left: Timeline + Table */}
-        <div className="col-span-12 lg:col-span-8 space-y-6">
+        {/* Main Content: Timeline + Table */}
+        <div className="col-span-12 space-y-6">
 
           {/* Daily Timeline */}
           <div className="bg-white border border-[#C5C5D4] rounded-[12px] shadow-sm overflow-hidden">
@@ -409,7 +427,8 @@ export default function AppointmentManagement() {
                   <th className="px-6 py-3">Appointment No</th>
                   <th className="px-6 py-3">Patient Name</th>
                   <th className="px-6 py-3">Dr. In Charge</th>
-                  <th className="px-6 py-3">Date & Time</th>
+                  <th className="px-6 py-3">Date</th>
+                  <th className="px-6 py-3">Time</th>
                   <th className="px-6 py-3 text-center">Status</th>
                   <th className="px-6 py-3 text-right">Action</th>
                 </tr>
@@ -417,16 +436,16 @@ export default function AppointmentManagement() {
               <tbody className="divide-y divide-[#F1F5F9]">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-16 text-center">
+                    <td colSpan={7} className="px-6 py-16 text-center">
                       <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-[#061E8A] border-t-transparent" />
                       <p className="mt-2 text-xs text-gray-400 font-medium">Loading appointments...</p>
                     </td>
                   </tr>
-                ) : pagedAppointments.length > 0 ? pagedAppointments.map(appt => {
+                ) : pagedAppointments.length > 0 ? pagedAppointments.map((appt, index) => {
                   const s = STATUS_STYLES[appt.status] || STATUS_STYLES["Scheduled"];
                   const appNo = appointmentsWithNo[appt.appointmentId || appt.id] || "—";
                   return (
-                    <tr key={appt.id} className="hover:bg-[#F8F9FD] transition">
+                    <tr key={index} className="hover:bg-[#F8F9FD] transition">
                       {/* Appointment No */}
                       <td className="px-6 py-4">
                         <p className="text-[12px] font-bold text-[#061E8A]">#{appNo}</p>
@@ -435,7 +454,7 @@ export default function AppointmentManagement() {
                       <td className="px-6 py-4">
                         <div>
                           <p className="text-[13px] font-bold text-[#0F172A] leading-tight">{appt.patientName || appt.patient?.name || "—"}</p>
-                          <p className="text-[10px] text-[#94A3B8]">ID: {appt.patientId || appt.patient?.patientId || "—"}</p>
+                          <p className="text-[12px] font-medium text-[#64748B] mt-0.5">ID: {appt.patientId || appt.patient?.patientId || "—"}</p>
                         </div>
                       </td>
                       {/* Doctor */}
@@ -444,46 +463,69 @@ export default function AppointmentManagement() {
                           {appt.doctorName ? (appt.doctorName.startsWith("Dr.") ? appt.doctorName : `Dr. ${appt.doctorName}`) : (appt.doctor?.name ? (appt.doctor.name.startsWith("Dr.") ? appt.doctor.name : `Dr. ${appt.doctor.name}`) : "—")}
                         </p>
                         {(appt.department || appt.doctor?.specialization) && (
-                          <p className="text-[10px] text-[#94A3B8] font-normal mt-0.5">
+                          <p className="text-[11px] font-medium text-[#64748B] mt-0.5">
                             {appt.department || appt.doctor?.specialization}
                           </p>
                         )}
                       </td>
-                      {/* Date & Time */}
+                      {/* Date */}
                       <td className="px-6 py-4">
-                        <p className="text-[12px] font-medium text-[#334155]">{appt.appointmentDate || "—"}</p>
-                        <p className="text-[10px] text-[#94A3B8]">{formatTime(appt.appointmentTime)}</p>
+                        <p className="text-[12px] font-semibold text-[#334155]">{appt.appointmentDate || "—"}</p>
+                      </td>
+                      {/* Time */}
+                      <td className="px-6 py-4">
+                        <p className="text-[12px] font-semibold text-[#061E8A]">{formatTime(appt.appointmentTime)}</p>
                       </td>
                       {/* Status */}
                       <td className="px-6 py-4 text-center">
                         <span className={`inline-flex items-center px-3 py-[4px] rounded-full text-[12px] font-bold ${s.pillBg} ${s.pillText}`}>
-                          {appt.status === "Checked In" ? "Checked-in" : (appt.status || "Unknown")}
+                          {appt.status === "Checked In" ? "Checked In" : (appt.status || "Unknown")}
                         </span>
                       </td>
                       {/* Actions */}
                       <td className="px-6 py-4 text-right relative">
                         <button
-                          onClick={e => { e.stopPropagation(); setActionMenuOpen(actionMenuOpen === appt.id ? null : appt.id); }}
+                          onClick={e => { e.stopPropagation(); setActionMenuOpen(actionMenuOpen === index ? null : index); }}
                           className="p-1.5 hover:bg-gray-100 rounded-lg transition text-gray-400"
                         >
                           <MoreVertical size={16} />
                         </button>
-                        {actionMenuOpen === appt.id && (
+                        {actionMenuOpen === index && (
                           <div className="absolute right-6 top-10 z-50 bg-white border border-gray-100 rounded-xl shadow-xl p-1 min-w-[160px]" onClick={e => e.stopPropagation()}>
+                            {appt.status !== "Checked In" && (
+                              <button
+                                onClick={() => navigate("/receptionist/patient-checkin", { state: { autoPatientId: appt.patientId || appt.patient?.patientId } })}
+                                className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition"
+                              >
+                                Check-In
+                              </button>
+                            )}
+                            {appt.status !== "Checked In" && appt.status !== "Confirmed" && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleStatusUpdate(appt.appointmentId || appt.id, 'Confirmed');
+                                  setActionMenuOpen(null);
+                                }}
+                                className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition"
+                              >
+                                Mark as Confirmed
+                              </button>
+                            )}
+                            {appt.status === "Confirmed" && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleStatusUpdate(appt.appointmentId || appt.id, 'Scheduled');
+                                  setActionMenuOpen(null);
+                                }}
+                                className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition"
+                              >
+                                Mark as Scheduled
+                              </button>
+                            )}
                             <button
-                              onClick={() => handleStatusChange(appt.id, "Confirmed")}
-                              className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition"
-                            >
-                              Mark as Confirmed
-                            </button>
-                            <button
-                              onClick={() => navigate("/receptionist/patient-checkin")}
-                              className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition"
-                            >
-                              Mark as Checked In
-                            </button>
-                            <button
-                              onClick={() => navigate(`/receptionist/appointments/reschedule-cancel/${appt.id}`)}
+                              onClick={() => navigate(`/receptionist/appointments/reschedule-cancel/${appt.appointmentId || appt.id}`)}
                               className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition"
                             >
                               Reschedule / Cancel
@@ -495,7 +537,7 @@ export default function AppointmentManagement() {
                   );
                 }) : (
                   <tr>
-                    <td colSpan={6} className="px-6 py-14 text-center text-gray-400 text-sm italic">
+                    <td colSpan={7} className="px-6 py-14 text-center text-gray-400 text-sm italic">
                       No appointments match the current filters.
                     </td>
                   </tr>
@@ -543,124 +585,6 @@ export default function AppointmentManagement() {
               </div>
             )}
           </div>
-        </div>
-
-        {/* Right Sidebar */}
-        <div className="col-span-12 lg:col-span-4 space-y-5">
-
-          {/* On-Duty Doctors */}
-          <div className="bg-white border border-[#C5C5D4] rounded-[12px] shadow-[0_1px_2px_rgba(0,0,0,0.05)] overflow-hidden w-full font-['Inter',sans-serif]">
-            <div className="flex items-center justify-between px-6 pt-6 pb-4">
-              <h2 className="text-[20px] font-semibold text-[#001261] leading-[28px] font-['Inter',sans-serif]">On-Duty Doctors</h2>
-              <div className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse" />
-                <span className="text-[11px] font-bold text-[#10B981] uppercase tracking-wide">Live</span>
-              </div>
-            </div>
-            <div className="divide-y divide-[#F8FAFC] max-h-[320px] overflow-y-auto">
-              {onDutyDoctors.length > 0 ? onDutyDoctors.slice(0, 6).map(doc => {
-                const ds = DOCTOR_STATUS[doc.status] || DOCTOR_STATUS["Offline"];
-                return (
-                  <div key={doc.id} className="flex items-center gap-3 px-6 py-4 hover:bg-[#F8FAFC] transition">
-                    <div className="w-10 h-10 rounded-full bg-[#E0E7FF] flex items-center justify-center font-bold text-[#061E8A] text-[13px] flex-shrink-0 overflow-hidden">
-                      {doc.profilePic
-                        ? <img src={doc.profilePic} alt={doc.name} className="w-full h-full object-cover" />
-                        : getInitials(doc.name)}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[13px] font-bold text-[#0F172A] truncate">
-                        {doc.name?.startsWith("Dr.") ? doc.name : `Dr. ${doc.name}`}
-                      </p>
-                      <p className="text-[11px] text-[#94A3B8]">
-                        {doc.specialization} • {doc.roomNumber}
-                      </p>
-                    </div>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${ds.bg} ${ds.text}`}>
-                      {doc.status}
-                    </span>
-                  </div>
-                );
-              }) : (
-                <div className="px-6 py-8 text-center text-sm text-gray-400 italic">No doctors on duty today.</div>
-              )}
-            </div>
-            <div className="px-6 pb-6 pt-2">
-              <button
-                onClick={() => navigate("/receptionist/doctors-schedule")}
-                className="w-full flex items-start gap-3.5 p-4 rounded-[8px] bg-[#EFF6FF] hover:bg-[#DBEAFE] text-left transition"
-              >
-                <div className="flex-shrink-0 mt-0.5">
-                  <Calendar size={20} className="text-[#3B82F6]" />
-                </div>
-                <div>
-                  <p className="text-[14px] font-semibold text-[#0F172A] leading-tight">View Full Staff Schedule</p>
-                  <p className="text-[13px] text-[#475569] mt-1 leading-normal">Check availability and shift times for all doctors.</p>
-                </div>
-              </button>
-            </div>
-          </div>
-
-          {/* Queue Status */}
-          <div className="bg-[#0D258C] rounded-[12px] p-[24px] shadow-[0_4px_6px_-4px_rgba(0,0,0,0.1),0_10px_15px_-3px_rgba(0,0,0,0.1)] relative overflow-hidden text-white w-full font-['Inter',sans-serif]">
-            <p className="text-[10px] font-bold text-white/60 uppercase tracking-[1px] mb-3">Queue Status</p>
-            <div className="flex items-end gap-2 mb-1 z-10 relative">
-              <span className="text-[48px] font-bold leading-none">{queueStatus.waitingCount ?? 0}</span>
-              <span className="text-[20px] font-semibold text-white/80 mb-1.5">Waiting</span>
-            </div>
-            <div className="flex items-center gap-1.5 mb-4 z-10 relative">
-              <TrendingUp size={14} className="text-[#10B981]" />
-              <span className="text-[11px] text-[#10B981] font-semibold">
-                +{queueStatus.checkedInCount ?? 0} from last hour
-              </span>
-            </div>
-            {/* Progress bar */}
-            <div className="w-full bg-white/10 h-2 rounded-full overflow-hidden mb-2 z-10 relative">
-              <div
-                className="bg-[#3B82F6] h-full rounded-full transition-all duration-700"
-                style={{ width: `${Math.min(100, queueStatus.efficiencyPct || 0)}%` }}
-              />
-            </div>
-            <p className="text-[11px] text-white/50 italic z-10 relative">
-              Current efficiency: {queueStatus.efficiencyPct ?? 0}% based on session turnover.
-            </p>
-          </div>
-
-          {/* Scheduling Alerts */}
-          <div className="bg-white border border-[#C5C5D4] rounded-[12px] shadow-[0_1px_2px_rgba(0,0,0,0.05)] overflow-hidden font-['Inter',sans-serif]">
-            <div className="px-6 pt-6 pb-4">
-              <h2 className="text-[20px] font-semibold text-[#001261] leading-[28px]">Scheduling Alerts</h2>
-            </div>
-            <div className="px-6 pb-6 space-y-3 max-h-[300px] overflow-y-auto">
-              {schedulingAlerts.length > 0 ? schedulingAlerts.map((alert, idx) => {
-                const isConflict = alert.type === "conflict";
-                const isCancelled = alert.type === "cancelled";
-                return (
-                  <div
-                    key={idx}
-                    className={`flex items-start gap-3.5 p-4 rounded-[8px] ${isConflict ? "bg-[#FFF5F5]" : isCancelled ? "bg-[#EFF6FF]" : "bg-[#F0FDF4]"
-                      }`}
-                  >
-                    <div className="flex-shrink-0 mt-0.5">
-                      {isConflict ? (
-                        <AlertTriangle size={20} className="text-[#EF4444]" />
-                      ) : isCancelled ? (
-                        <Info size={20} className="text-[#3B82F6]" />
-                      ) : (
-                        <CheckCircle size={20} className="text-[#22C55E]" />
-                      )}
-                    </div>
-                    <div>
-                      <p className="text-[14px] font-semibold text-[#0F172A] leading-tight">{alert.title}</p>
-                      <p className="text-[13px] text-[#475569] mt-1 leading-normal">{alert.message}</p>
-                    </div>
-                  </div>
-                );
-              }) : (
-                <div className="py-8 text-center text-sm text-gray-400 italic">No alerts for today.</div>
-              )}
-            </div>
-          </div>
-
         </div>
       </div>
     </div>

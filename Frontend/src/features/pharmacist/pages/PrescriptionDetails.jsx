@@ -741,6 +741,7 @@ const fileName = `prescription-receipt-RX-${data.dbId || data.pid || "unknown"}.
                       <th className="px-4 py-4 text-[11px]">Form</th>
                       <th className="px-4 py-4 text-[11px]">Qty</th>
                       <th className="px-4 py-4 text-[11px]">Schedule Code</th>
+                      <th className="px-4 py-4 text-[11px]">Special Instructions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-600 font-semibold">
@@ -753,6 +754,7 @@ const fileName = `prescription-receipt-RX-${data.dbId || data.pid || "unknown"}.
                           <span className="bg-slate-100 px-2.5 py-1 rounded text-xs">{item.qty}</span>
                         </td>
                         <td className="px-4 py-4 text-slate-500 font-mono text-xs">{item.duration || "-"}</td>
+                        <td className="px-4 py-4 text-slate-500 font-medium text-xs">{item.specialInstructions || "-"}</td>
                       </tr>
                     ))}
                   </tbody>

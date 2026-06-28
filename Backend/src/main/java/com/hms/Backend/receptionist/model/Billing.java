@@ -8,7 +8,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "receptionist_billings")
+@Table(name = "receptionist_billing_summary")
 @Getter
 @Setter
 public class Billing {
@@ -17,23 +17,17 @@ public class Billing {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "patient_name", nullable = false)
-    private String patientName;
+    @Column(name = "total_collected", nullable = false)
+    private Double totalCollected;
 
-    @Column(name = "patient_ref", nullable = false)
-    private String patientRef;
+    @Column(name = "pending_invoice_amount", nullable = false)
+    private Double pendingInvoiceAmount;
 
-    @Column(name = "transaction_id", nullable = false, unique = true)
-    private String transactionId;
+    @Column(name = "insurance_approval", nullable = false)
+    private Double insuranceApproval;
 
-    @Column(nullable = false)
-    private String method;
-
-    @Column(nullable = false)
-    private String status; // Completed, Pending, Declined
-
-    @Column(nullable = false)
-    private Double amount;
+    @Column(name = "todays_transactions", nullable = false)
+    private Integer todaysTransactions;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
@@ -45,12 +39,10 @@ public class Billing {
 
     public Billing() {}
 
-    public Billing(String patientName, String patientRef, String transactionId, String method, String status, Double amount) {
-        this.patientName = patientName;
-        this.patientRef = patientRef;
-        this.transactionId = transactionId;
-        this.method = method;
-        this.status = status;
-        this.amount = amount;
+    public Billing(Double totalCollected, Double pendingInvoiceAmount, Double insuranceApproval, Integer todaysTransactions) {
+        this.totalCollected = totalCollected;
+        this.pendingInvoiceAmount = pendingInvoiceAmount;
+        this.insuranceApproval = insuranceApproval;
+        this.todaysTransactions = todaysTransactions;
     }
 }

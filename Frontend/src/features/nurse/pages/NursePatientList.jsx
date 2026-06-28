@@ -1,0 +1,110 @@
+import React, { useEffect, useState, useMemo } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import axios from "axios";
+import NurseLayout from "../component/layout/NurseLayout";
+
+export default function NursePatientList() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [patients, setPatients] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  // Extract query parameters
+  const query = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const assignedTo = query.get("assignedTo") || undefined;
+  const filter = query.get("filter") || undefined;
+
+  const getApiConfig = () => {
+    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").trim();
+    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || "{}");
+    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+    return { API_BASE_URL, headers };
+  };
+
+  const fetchPatients = async () => {
+    try {
+      const { API_BASE_URL, headers } = getApiConfig();
+      // Build query string manually — new URL() crashes when API_BASE_URL is empty
+      const params = new URLSearchParams();
+      if (assignedTo) params.append("assignedTo", assignedTo);
+      if (filter) params.append("filter", filter);
+      const qs = params.toString();
+      const url = `${API_BASE_URL}/api/nurse/patients${qs ? '?' + qs : ''}`;
+      const response = await axios.get(url, { headers });
+      setPatients(response.data);
+    } catch (e) {
+      console.error("Failed to fetch patients", e);
+      setError("Unable to load patient data.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchPatients();
+    const interval = setInterval(fetchPatients, 20000);
+    return () => clearInterval(interval);
+  }, [assignedTo, filter]);
+
+  const handleRowClick = (patientId) => {
+    navigate(`/nurse/patient/${patientId}`);
+  };
+
+  return (
+    <NurseLayout>
+      <div className="px-4 py-6">
+        <h1 className="text-2xl font-black text-[#061E8A] mb-4">Patient List</h1>
+        {loading && <p className="text-gray-500">Loading patients…</p>}
+        {error && <p className="text-red-600">{error}</p>}
+        {!loading && !error && (
+          <div className="overflow-x-auto rounded-xl shadow-sm border border-gray-100 bg-white">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-[#F4F7FC]">
+                <tr>
+                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">ID</th>
+                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Name</th>
+                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Age</th>
+                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Gender</th>
+                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Diagnosis</th>
+                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Room/Bed</th>
+                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Status</th>
+                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Last Vitals</th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-100">
+                {patients.map((p) => (
+                  <tr
+                    key={p.id || p.patientId}
+                    className="cursor-pointer hover:bg-[#F0F4FF] transition-colors"
+                    onClick={() => handleRowClick(p.patientId)}
+                  >
+                    <td className="px-4 py-2 text-sm text-gray-800">{p.id || "-"}</td>
+                    <td className="px-4 py-2 text-sm text-gray-800">{p.patientName || "-"}</td>
+                    <td className="px-4 py-2 text-sm text-gray-800">{p.age || "-"}</td>
+                    <td className="px-4 py-2 text-sm text-gray-800">{p.gender || "-"}</td>
+                    <td className="px-4 py-2 text-sm text-gray-800">{p.diagnosis || "-"}</td>
+                    <td className="px-4 py-2 text-sm text-gray-800">{p.room ? `${p.room}/${p.bed}` : "-"}</td>
+                    <td className={`px-4 py-2 text-sm font-medium ${
+                      p.status?.toLowerCase() === "critical" ? "text-[#C92A2A]" :
+                      p.status?.toLowerCase() === "urgent" ? "text-[#C92A2A]" :
+                      "text-gray-700"
+                    }`}> {p.status || "-"} </td>
+                    <td className="px-4 py-2 text-sm text-gray-600">{p.lastVitalsTime ? new Date(p.lastVitalsTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : "-"}</td>
+                  </tr>
+                ))}
+                {patients.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-8 text-center text-gray-500">
+                      No patients match the current filter.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </NurseLayout>
+  );
+}

@@ -46,4 +46,7 @@ public class Receptionist {
 
   @Column(nullable = false)
   private String status = "Available";
+
+  @Column(name = "created_at", nullable = true, updatable = false)
+  private java.time.LocalDateTime createdAt = java.time.LocalDateTime.now();
 }

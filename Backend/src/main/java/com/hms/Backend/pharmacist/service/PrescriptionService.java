@@ -108,6 +108,7 @@ public class PrescriptionService {
             itemDto.setAfternoonDose(item.getAfternoonDose());
             itemDto.setNightDose(item.getNightDose());
             itemDto.setDuration(item.getDuration());
+            itemDto.setSpecialInstructions(item.getSpecialInstructions());
 
             BigDecimal unitPrice = BigDecimal.ZERO;
             String strength = "";
