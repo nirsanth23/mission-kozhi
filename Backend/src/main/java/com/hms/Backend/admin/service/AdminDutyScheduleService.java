@@ -1,6 +1,9 @@
 package com.hms.Backend.admin.service;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -27,6 +30,8 @@ import com.hms.Backend.admin.model.AdminDutyScheduleWeek;
 import com.hms.Backend.admin.model.AdminDutyShiftAssignment;
 import com.hms.Backend.admin.repository.AdminDutyScheduleWeekRepository;
 import com.hms.Backend.admin.repository.AdminDoctorFeeConfigRepository;
+import com.hms.Backend.lab.model.LabTechnicianNotification;
+import com.hms.Backend.lab.repository.LabTechnicianNotificationRepository;
 
 @Service
 public class AdminDutyScheduleService {
@@ -34,14 +39,20 @@ public class AdminDutyScheduleService {
     private final AdminDutyScheduleWeekRepository weekRepository;
     private final AdminDoctorFeeConfigRepository doctorFeeRepository;
     private final ObjectMapper objectMapper;
+    private final LabTechnicianNotificationRepository labTechnicianNotificationRepository;
+    private final com.hms.Backend.nurse.repository.NurseNotificationRepository nurseNotificationRepository;
 
     public AdminDutyScheduleService(
             AdminDutyScheduleWeekRepository weekRepository,
             AdminDoctorFeeConfigRepository doctorFeeRepository,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            LabTechnicianNotificationRepository labTechnicianNotificationRepository,
+            com.hms.Backend.nurse.repository.NurseNotificationRepository nurseNotificationRepository) {
         this.weekRepository = weekRepository;
         this.doctorFeeRepository = doctorFeeRepository;
         this.objectMapper = objectMapper;
+        this.labTechnicianNotificationRepository = labTechnicianNotificationRepository;
+        this.nurseNotificationRepository = nurseNotificationRepository;
     }
 
     /**
@@ -65,7 +76,7 @@ public class AdminDutyScheduleService {
                 AdminDutyScheduleWeek newWeek = new AdminDutyScheduleWeek();
                 newWeek.setStaffType(staffType);
                 newWeek.setWeekStartDate(startDate);
-                newWeek.setWeekEndDate(startDate.plusDays(6));
+                newWeek.setWeekEndDate(startDate.plusDays(7));
                 newWeek.setMainCategory(mainCategory);
                 newWeek.setOpdType(opdType);
                 return newWeek;
@@ -117,6 +128,268 @@ public class AdminDutyScheduleService {
                 }
             }
             weekRepository.save(week);
+        }
+    }
+
+    @Transactional
+    public void notifyUnitWeek(String staffType, String weekStart, String unitName, String mainCategory, String opdType) {
+        if ("Nurses".equalsIgnoreCase(staffType)) {
+            notifyNurseUnitWeek(weekStart, unitName, mainCategory, opdType);
+            return;
+        }
+
+        LocalDate startDate = parseWeekStart(weekStart);
+        // The weekStart key is a Sunday, but the UI week represents Monday to Sunday
+        LocalDate displayStart = startDate.plusDays(1);
+        String weekRangeStr = displayStart.format(DateTimeFormatter.ofPattern("MMM dd")) + " - " + 
+                              displayStart.plusDays(6).format(DateTimeFormatter.ofPattern("MMM dd, yyyy"));
+        
+        List<AdminDutyScheduleWeek> weeks = weekRepository.findByStaffTypeIgnoreCaseAndWeekStartDate("Lab Technicians", startDate);
+        if (weeks.isEmpty()) return;
+
+        // Since Lab Techs only have one category, we can safely just use the first match
+        AdminDutyScheduleWeek week = weeks.get(0);
+        Optional<AdminDutyScheduleUnit> unitOpt = week.getUnits().stream().filter(u -> u.getUnitName().equalsIgnoreCase(unitName)).findFirst();
+        if (unitOpt.isEmpty()) return;
+
+        AdminDutyScheduleUnit unit = unitOpt.get();
+        
+        // Group by labTechId -> List of shift descriptions
+        Map<String, List<String>> techSchedule = new HashMap<>();
+        
+        for (AdminDutyScheduleShift shift : unit.getShifts()) {
+            String timeStr = shift.getStartTime() + (shift.getEndTime() != null && !shift.getEndTime().isEmpty() ? " - " + shift.getEndTime() : "");
+            for (AdminDutyShiftAssignment assignment : shift.getAssignments()) {
+                String staffId = assignment.getStaffId();
+                String dayStr = assignment.getDutyDate().getDayOfWeek().toString().charAt(0) + 
+                                assignment.getDutyDate().getDayOfWeek().toString().substring(1).toLowerCase() + 
+                                " (" + assignment.getDutyDate().format(DateTimeFormatter.ofPattern("MMM dd")) + ")";
+                
+                // Prepend sortable date and time (e.g. 2026-06-22_09:00|)
+                String sortPrefix = assignment.getDutyDate().toString() + "_" + shift.getStartTime() + "|";
+                String shiftDesc = sortPrefix + dayStr + " : " + timeStr;
+                
+                techSchedule.computeIfAbsent(staffId, k -> new ArrayList<>()).add(shiftDesc);
+            }
+        }
+        
+        // Fetch all previous notifications for this unit and week
+        List<LabTechnicianNotification> prevNotifs = 
+            labTechnicianNotificationRepository.findByUnitNameAndWeekStartDate(unitName, startDate);
+            
+        Map<String, LabTechnicianNotification> prevNotifsMap = new HashMap<>();
+        for (LabTechnicianNotification n : prevNotifs) {
+            // keep the latest one for each tech
+            if (!prevNotifsMap.containsKey(n.getLabTechId()) || n.getCreatedAt().isAfter(prevNotifsMap.get(n.getLabTechId()).getCreatedAt())) {
+                prevNotifsMap.put(n.getLabTechId(), n);
+            }
+        }
+        
+        // 1. Process all current assignments
+        for (Map.Entry<String, List<String>> entry : techSchedule.entrySet()) {
+            String staffId = entry.getKey();
+            List<String> rawShifts = entry.getValue();
+            rawShifts.sort(String::compareTo); // Sort by prefix "YYYY-MM-DD_HH:MM|"
+            
+            List<String> formattedShifts = new ArrayList<>();
+            for (String s : rawShifts) {
+                formattedShifts.add(s.substring(s.indexOf('|') + 1));
+            }
+            String newScheduleStr = String.join("\n", formattedShifts);
+            
+            LabTechnicianNotification lastNotif = prevNotifsMap.get(staffId);
+            
+            if (lastNotif != null && newScheduleStr.equals(lastNotif.getScheduleHash())) {
+                // No change
+                prevNotifsMap.remove(staffId);
+                continue;
+            }
+            
+            // Create new notification
+            LabTechnicianNotification n = new LabTechnicianNotification();
+            n.setLabTechId(staffId);
+            n.setUnitName(unitName);
+            n.setWeekStartDate(startDate);
+            n.setScheduleHash(newScheduleStr);
+            
+            if (lastNotif == null) {
+                n.setTitle("New Weekly Duty Schedule");
+                n.setType("NEW_SCHEDULE");
+                n.setMessage("You have been assigned to " + unitName + " for the week of " + weekRangeStr + ".\n" + newScheduleStr);
+            } else {
+                n.setTitle("Updated Weekly Duty Schedule");
+                n.setType("UPDATED_SCHEDULE");
+                n.setMessage("Your schedule for " + unitName + " for the week of " + weekRangeStr + " has been updated.\n" + newScheduleStr);
+            }
+            labTechnicianNotificationRepository.save(n);
+            prevNotifsMap.remove(staffId); // Remove from map so we know who is left
+        }
+        
+        // 2. Anyone left in prevNotifsMap was removed from all shifts
+        for (Map.Entry<String, LabTechnicianNotification> entry : prevNotifsMap.entrySet()) {
+            String staffId = entry.getKey();
+            LabTechnicianNotification lastNotif = entry.getValue();
+            
+            if ("No shifts assigned".equals(lastNotif.getScheduleHash())) {
+                continue; // Already notified of removal
+            }
+            
+            LabTechnicianNotification n = new LabTechnicianNotification();
+            n.setLabTechId(staffId);
+            n.setUnitName(unitName);
+            n.setWeekStartDate(startDate);
+            n.setScheduleHash("No shifts assigned");
+            n.setTitle("Updated Weekly Duty Schedule");
+            n.setType("UPDATED_SCHEDULE");
+            n.setMessage("You no longer have any shifts assigned for " + unitName + " for the week of " + weekRangeStr + ".");
+            labTechnicianNotificationRepository.save(n);
+        }
+    }
+
+    private void notifyNurseUnitWeek(String weekStart, String unitName, String mainCategory, String opdType) {
+        LocalDate startDate = parseWeekStart(weekStart);
+        LocalDate displayStart = startDate.plusDays(1);
+        String weekRangeStr = displayStart.format(DateTimeFormatter.ofPattern("MMMM dd")) + " - " + 
+                              displayStart.plusDays(6).format(DateTimeFormatter.ofPattern("MMMM dd, yyyy"));
+        
+        String safeMainCat = (mainCategory != null) ? mainCategory : "";
+        String safeOpdType = (opdType != null) ? opdType : "";
+        
+        System.out.println("notifyNurseUnitWeek called with unitName=" + unitName + ", mainCategory=" + safeMainCat + ", opdType=" + safeOpdType);
+        
+        List<AdminDutyScheduleWeek> allWeeks = weekRepository.findByStaffTypeIgnoreCaseAndWeekStartDate("Nurses", startDate);
+        AdminDutyScheduleWeek matchedWeek = null;
+        for (AdminDutyScheduleWeek w : allWeeks) {
+            String wMainCat = w.getMainCategory() != null ? w.getMainCategory() : "";
+            String wOpdType = w.getOpdType() != null ? w.getOpdType() : "";
+            if (wMainCat.equalsIgnoreCase(safeMainCat) && wOpdType.equalsIgnoreCase(safeOpdType)) {
+                matchedWeek = w;
+                break;
+            }
+        }
+        
+        if (matchedWeek == null) {
+            System.out.println("No schedule week found for Nurses, startDate=" + startDate + ", mainCategory=" + safeMainCat + ", opdType=" + safeOpdType);
+            return;
+        }
+
+        AdminDutyScheduleWeek week = matchedWeek;
+        Optional<AdminDutyScheduleUnit> unitOpt = week.getUnits().stream().filter(u -> u.getUnitName().equalsIgnoreCase(unitName)).findFirst();
+        if (unitOpt.isEmpty()) {
+            System.out.println("Unit not found in schedule: " + unitName);
+            return;
+        }
+
+        System.out.println("Found unit! Assignments size: " + unitOpt.get().getShifts().size());
+        AdminDutyScheduleUnit unit = unitOpt.get();
+        Map<String, List<String>> techSchedule = new HashMap<>();
+        
+        for (AdminDutyScheduleShift shift : unit.getShifts()) {
+            String timeStr = shift.getStartTime() + (shift.getEndTime() != null && !shift.getEndTime().isEmpty() ? " - " + shift.getEndTime() : "");
+            for (AdminDutyShiftAssignment assignment : shift.getAssignments()) {
+                String staffId = assignment.getStaffId();
+                String dayStr = assignment.getDutyDate().getDayOfWeek().toString().charAt(0) + 
+                                assignment.getDutyDate().getDayOfWeek().toString().substring(1).toLowerCase() + 
+                                " (" + assignment.getDutyDate().format(DateTimeFormatter.ofPattern("MMM dd")) + ")";
+                
+                String sortPrefix = assignment.getDutyDate().toString() + "_" + shift.getStartTime() + "|";
+                String shiftDesc = sortPrefix + dayStr + " : " + timeStr;
+                
+                techSchedule.computeIfAbsent(staffId, k -> new ArrayList<>()).add(shiftDesc);
+            }
+        }
+        
+        List<com.hms.Backend.nurse.model.NurseNotification> prevNotifs = 
+            nurseNotificationRepository.findByUnitNameAndWeekStartDate(unitName, startDate);
+            
+        Map<String, com.hms.Backend.nurse.model.NurseNotification> prevNotifsMap = new HashMap<>();
+        for (com.hms.Backend.nurse.model.NurseNotification n : prevNotifs) {
+            if (!prevNotifsMap.containsKey(n.getNurseId()) || n.getCreatedAt().isAfter(prevNotifsMap.get(n.getNurseId()).getCreatedAt())) {
+                prevNotifsMap.put(n.getNurseId(), n);
+            }
+        }
+        
+        String baseMessage = "";
+        if ("Inpatient (IPD)".equals(safeMainCat)) {
+            baseMessage = "You have been assigned to Ward: " + unitName + " for the week of " + weekRangeStr + ".\n\n";
+        } else if ("Doctor Consultation".equals(safeOpdType)) {
+            String extractDocName = unitName;
+            if (extractDocName.contains(" (")) {
+                extractDocName = extractDocName.substring(0, extractDocName.indexOf(" (")).trim();
+            }
+            
+            StringBuilder docMsg = new StringBuilder();
+            docMsg.append("You have been assigned to Doctor Consultation\n");
+            docMsg.append("Doctor name - Dr. ").append(extractDocName).append("\n");
+            
+            Optional<AdminDoctorFeeConfig> docOpt = doctorFeeRepository.findFirstByDoctorNameIgnoreCase(extractDocName);
+            if (docOpt.isPresent()) {
+                AdminDoctorFeeConfig doc = docOpt.get();
+                if (doc.getSpecialization() != null && !doc.getSpecialization().isEmpty()) {
+                    docMsg.append("Department - ").append(doc.getSpecialization()).append("\n");
+                }
+                if (doc.getRoomNumber() != null && !doc.getRoomNumber().isEmpty()) {
+                    docMsg.append("Assigned Room - ").append(doc.getRoomNumber()).append("\n");
+                }
+            }
+            docMsg.append("For the week of ").append(weekRangeStr).append(".\n\n");
+            baseMessage = docMsg.toString();
+        } else {
+            baseMessage = "You have been assigned to Section: " + unitName + " for the week of " + weekRangeStr + ".\n\n";
+        }
+        
+        for (Map.Entry<String, List<String>> entry : techSchedule.entrySet()) {
+            String staffId = entry.getKey();
+            List<String> rawShifts = entry.getValue();
+            rawShifts.sort(String::compareTo);
+            
+            List<String> formattedShifts = new ArrayList<>();
+            for (String s : rawShifts) {
+                formattedShifts.add(s.substring(s.indexOf('|') + 1));
+            }
+            String newScheduleStr = String.join("\n", formattedShifts);
+            
+            com.hms.Backend.nurse.model.NurseNotification lastNotif = prevNotifsMap.get(staffId);
+            
+            if (lastNotif != null && newScheduleStr.equals(lastNotif.getScheduleHash())) {
+                prevNotifsMap.remove(staffId);
+                continue;
+            }
+            
+            com.hms.Backend.nurse.model.NurseNotification n = new com.hms.Backend.nurse.model.NurseNotification();
+            n.setNurseId(staffId);
+            n.setUnitName(unitName);
+            n.setWeekStartDate(startDate);
+            n.setScheduleHash(newScheduleStr);
+            
+            if (lastNotif == null) {
+                n.setTitle("New Weekly Duty Schedule");
+                n.setType("NEW_SCHEDULE");
+                n.setDetail(baseMessage + "\n" + newScheduleStr);
+            } else {
+                n.setTitle("Updated Weekly Duty Schedule");
+                n.setType("UPDATED_SCHEDULE");
+                n.setDetail(baseMessage.replace("You have been assigned to", "Your schedule for").trim() + " has been updated.\n\n" + newScheduleStr);
+            }
+            nurseNotificationRepository.save(n);
+            prevNotifsMap.remove(staffId);
+        }
+        
+        for (Map.Entry<String, com.hms.Backend.nurse.model.NurseNotification> entry : prevNotifsMap.entrySet()) {
+            String staffId = entry.getKey();
+            com.hms.Backend.nurse.model.NurseNotification lastNotif = entry.getValue();
+            
+            if ("No shifts assigned".equals(lastNotif.getScheduleHash())) continue;
+            
+            com.hms.Backend.nurse.model.NurseNotification n = new com.hms.Backend.nurse.model.NurseNotification();
+            n.setNurseId(staffId);
+            n.setUnitName(unitName);
+            n.setWeekStartDate(startDate);
+            n.setScheduleHash("No shifts assigned");
+            n.setTitle("Updated Weekly Duty Schedule");
+            n.setType("UPDATED_SCHEDULE");
+            n.setDetail("You no longer have any shifts assigned for " + unitName + " for the week of " + weekRangeStr + ".");
+            nurseNotificationRepository.save(n);
         }
     }
 
@@ -429,7 +702,8 @@ public class AdminDutyScheduleService {
                         for (int k = 0; k < staffByDayNode.size(); k++) {
                             JsonNode dayStaffNode = staffByDayNode.get(k);
                             if (dayStaffNode.isArray()) {
-                                LocalDate dutyDate = week.getWeekStartDate().plusDays(k);
+                                // k=0 is Monday, but weekStartDate is Sunday, so we add k + 1
+                                LocalDate dutyDate = week.getWeekStartDate().plusDays(k + 1);
                                 for (JsonNode staffNode : dayStaffNode) {
                                     AdminDutyShiftAssignment assignment = new AdminDutyShiftAssignment();
                                     assignment.setShift(shift);
@@ -473,7 +747,8 @@ public class AdminDutyScheduleService {
                 
                 List<List<String>> staffByDay = emptyStaffByDay();
                 for (AdminDutyShiftAssignment assignment : shift.getAssignments()) {
-                    long dayIndex = ChronoUnit.DAYS.between(week.getWeekStartDate(), assignment.getDutyDate());
+                    // weekStartDate is Sunday, dutyDate for index 0 (Monday) is Sunday + 1. So subtract 1.
+                    long dayIndex = ChronoUnit.DAYS.between(week.getWeekStartDate(), assignment.getDutyDate()) - 1;
                     if (dayIndex >= 0 && dayIndex < 7) {
                         staffByDay.get((int) dayIndex).add(assignment.getStaffId());
                     }
@@ -539,11 +814,9 @@ public class AdminDutyScheduleService {
             );
         }
         if ("Lab Technicians".equalsIgnoreCase(staffType)) {
-            return Arrays.asList(
-                section("Hematology Lab", List.of(shift("General Shift", "09:00 AM - 05:00 PM"))),
-                section("Biochemistry Lab", List.of(shift("General Shift", "09:00 AM - 05:00 PM"))),
-                section("Microbiology Lab", List.of(shift("General Shift", "09:00 AM - 05:00 PM")))
-            );
+            return getAvailableLabs().stream()
+                .map(lab -> section(lab, new ArrayList<>()))
+                .collect(java.util.stream.Collectors.toList());
         }
         if ("Doctors".equalsIgnoreCase(staffType)) {
             return Arrays.asList(
@@ -562,4 +835,101 @@ public class AdminDutyScheduleService {
     private Map<String, Object> shift(String label, String time) {
         return Map.of("label", label, "time", time, "staffByDay", emptyStaffByDay(), "activeDays", "");
     }
+
+    public List<String> getAvailableLabs() {
+        return Arrays.asList(
+            "Hematology Lab",
+            "Biochemistry Lab",
+            "Microbiology Lab",
+            "Pathology Lab",
+            "Immunology Lab"
+        );
+    }
+
+    @Transactional
+    public Map<String, Object> validateOverlap(String staffId, String date, String time) {
+        System.out.println("VALIDATE OVERLAP RECEIVED: staffId=" + staffId + ", date=" + date + ", time=" + time);
+        Map<String, Object> response = new HashMap<>();
+        response.put("conflict", false);
+        
+        try {
+            LocalDate dutyDate = LocalDate.parse(date);
+            String[] times = time.split(" - ");
+            if (times.length < 2) return response;
+            
+            DateTimeFormatter formatter = new java.time.format.DateTimeFormatterBuilder()
+                    .parseCaseInsensitive()
+                    .appendPattern("h:mm a")
+                    .toFormatter(java.util.Locale.ENGLISH);
+            LocalTime newStart = LocalTime.parse(times[0].trim(), formatter);
+            LocalTime newEnd = LocalTime.parse(times[1].trim(), formatter);
+
+            // Fetch all existing assignments for this staff on this date
+            List<AdminDutyScheduleWeek> weeks = weekRepository.findAll();
+            for (AdminDutyScheduleWeek week : weeks) {
+                if (!dutyDate.isBefore(week.getWeekStartDate()) && !dutyDate.isAfter(week.getWeekEndDate())) {
+                    for (AdminDutyScheduleUnit unit : week.getUnits()) {
+                        for (AdminDutyScheduleShift shift : unit.getShifts()) {
+                            boolean hasAssignment = shift.getAssignments().stream()
+                                    .anyMatch(a -> a.getStaffId().equals(staffId) && a.getDutyDate().equals(dutyDate));
+                            
+                            if (hasAssignment) {
+                                String existingTime = shift.getStartTime() + " - " + shift.getEndTime();
+                                
+                                if (shift.getStartTime() != null && !shift.getStartTime().isEmpty() && 
+                                    shift.getEndTime() != null && !shift.getEndTime().isEmpty()) {
+                                    
+                                    try {
+                                        String[] existingTimes = existingTime.split(" - ");
+                                        if (existingTimes.length < 2) continue;
+
+                                        String existingStartTime = existingTimes[0].trim();
+                                        String existingEndTime = existingTimes[1].trim();
+
+                                        LocalTime existingStart = LocalTime.parse(existingStartTime, formatter);
+                                        LocalTime existingEnd = LocalTime.parse(existingEndTime, formatter);
+                                        
+                                        if (isTimeOverlap(newStart, newEnd, existingStart, existingEnd)) {
+                                            response.put("conflict", true);
+                                            response.put("message", "Staff is already assigned to " + unit.getUnitName() + 
+                                                                    " (" + shift.getShiftLabel() + ") from " + 
+                                                                    existingStartTime + " to " + existingEndTime);
+                                            return response;
+                                        }
+                                    } catch (DateTimeParseException e) {
+                                        // Ignore parse errors for badly formatted existing times
+                                        System.err.println("Failed to parse time for shift ID " + shift.getId() + ": " + e.getMessage());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            
+        } catch (Exception e) {
+            System.err.println("Error validating overlap: " + e.getMessage());
+        }
+        
+        return response;
+    }
+
+    private boolean isTimeOverlap(LocalTime s1, LocalTime e1, LocalTime s2, LocalTime e2) {
+        if (s1.equals(s2)) return true;
+        
+        boolean cross1 = !e1.isAfter(s1);
+        boolean cross2 = !e2.isAfter(s2);
+        
+        if (!cross1 && !cross2) {
+            return s1.isBefore(e2) && e1.isAfter(s2);
+        }
+        if (cross1 && cross2) return true;
+        
+        if (cross1) {
+            return e2.isAfter(s1) || s2.isBefore(e1);
+        } else {
+            return e1.isAfter(s2) || s1.isBefore(e2);
+        }
+    }
 }
+

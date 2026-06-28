@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from "react";
 import Swal from "sweetalert2";
+import axios from "axios";
 import {
   ClipboardList,
   Wallet,
@@ -124,6 +125,8 @@ export default function PendingRequests() {
   const updateRequestsState = (nextRequests) => {
     setRequests(nextRequests);
     localStorage.setItem("hms_pending_requests", JSON.stringify(nextRequests));
+    window.dispatchEvent(new Event("storage"));
+    window.dispatchEvent(new Event("hms_request_updated"));
     if (nextRequests.length > 0) {
       if (!nextRequests.some((r) => r.id === selectedRequestId)) {
         setSelectedRequestId(nextRequests[0].id);
@@ -160,13 +163,13 @@ export default function PendingRequests() {
     if (!request) return;
 
     Swal.fire({
-      title: "Approve Request?",
-      text: `Are you sure you want to approve and send purchase request #${request.id}?`,
+      title: "Approve Request & Send Stocks?",
+      text: `Are you sure you want to approve request #${request.id} and dispatch stocks?`,
       icon: "question",
       showCancelButton: true,
       confirmButtonColor: "#061E8A",
       cancelButtonColor: "#78909C",
-      confirmButtonText: "Yes, Approve & Send",
+      confirmButtonText: "Yes, Approve & Send Stocks",
       cancelButtonText: "Cancel",
       borderRadius: "12px",
       customClass: {
@@ -174,15 +177,49 @@ export default function PendingRequests() {
         title: "text-lg font-bold text-slate-800",
         htmlContainer: "text-sm text-gray-500 font-medium"
       }
-    }).then((result) => {
+    }).then(async (result) => {
       if (result.isConfirmed) {
+        if (request.medicineId) {
+          try {
+            const qty = request.requestedQty || (request.items && request.items[0]?.qty) || 100;
+            await axios.post(`/api/medicines/${request.medicineId}/stock`, {
+              quantity: qty
+            });
+          } catch (err) {
+            console.warn("API call error approving medicine stock:", err);
+          }
+        }
+
         const next = requests.filter((r) => r.id !== request.id);
         updateRequestsState(next);
 
+        try {
+          const savedApproved = localStorage.getItem("hms_approved_notifications");
+          const approvedList = savedApproved ? JSON.parse(savedApproved) : [];
+          const qty = request.requestedQty || (request.items && request.items[0]?.qty) || 100;
+          const medName = request.medicineName || (request.items && request.items[0]?.name) || request.department || "Stock";
+          const newNotif = {
+            id: `approved-${request.id || Date.now()}`,
+            type: "approved-stock",
+            severity: "success",
+            title: "Stock Request Approved by Admin",
+            message: `Admin approved request #${request.id} for ${medName} (${qty} units). Stocks dispatched to inventory.`,
+            medicineId: request.medicineId,
+            route: request.medicineId ? `/medicines/${request.medicineId}` : "/inventory",
+            firstSeenAt: Date.now()
+          };
+          localStorage.setItem("hms_approved_notifications", JSON.stringify([newNotif, ...approvedList]));
+          window.dispatchEvent(new Event("storage"));
+          window.dispatchEvent(new Event("hms_notification_added"));
+          window.dispatchEvent(new Event("pharmacist-notifications-sync"));
+        } catch (e) {
+          console.error("Failed to save approved notification:", e);
+        }
+
         Swal.fire({
           icon: "success",
-          title: "Request Approved",
-          text: `Request #${request.id} for the ${request.department} department has been approved and sent to ${request.vendor}.`,
+          title: "Request Approved & Stocks Sent",
+          text: `Request #${request.id} for ${request.medicineName || request.department} has been approved and stock supply has been dispatched to inventory.`,
           confirmButtonColor: "#061E8A"
         });
       }

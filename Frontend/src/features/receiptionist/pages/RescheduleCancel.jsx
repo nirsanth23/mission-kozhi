@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { 
   Search, Calendar, User, Clock, Building2, CheckCircle2, AlertCircle, ArrowLeft, 
@@ -50,6 +50,15 @@ export default function RescheduleCancel() {
   const [cancelComments, setCancelComments] = useState("");
   const [notifyPatient, setNotifyPatient] = useState(true);
 
+  // New states for dynamic slot fetching
+  const [departments, setDepartments] = useState([]);
+  const [doctors, setDoctors] = useState([]);
+  const [selectedDept, setSelectedDept] = useState("");
+  const [selectedDoctor, setSelectedDoctor] = useState(null);
+  const [doctorConfig, setDoctorConfig] = useState(null);
+  const [availableShifts, setAvailableShifts] = useState([]);
+  const [isShiftsLoading, setIsShiftsLoading] = useState(false);
+
   // Load appointment details
   const fetchAppointment = async (apptId) => {
     if (!apptId || apptId === "-100") {
@@ -65,8 +74,31 @@ export default function RescheduleCancel() {
       });
       if (res.ok) {
         const data = await res.json();
+        
+        // Fetch missing patient info if possible
+        const patId = data.patientId || data.patient?.patientId || data.patient?.id;
+        if (patId && (!data.patientAge && !data.patient?.age)) {
+          try {
+            const pRes = await fetch(`/api/patients/${patId}`, { headers: getAuthHeaders() });
+            if (pRes.ok) {
+              const pData = await pRes.json();
+              data.patientAge = pData.age;
+              data.patientGender = pData.gender;
+              data.patientMobile = pData.mobileNumber || pData.contactNumber;
+            }
+          } catch(e) {}
+        }
+
         setAppointment(data);
         setRescheduleDate(data.appointmentDate || "");
+
+        if (data.department) {
+          setSelectedDept(data.department);
+        } else if (data.doctor?.specialization) {
+          setSelectedDept(data.doctor.specialization);
+        }
+
+        // doctor object might not be in appointment data, so we map it later in a useEffect
         
         // Parse database format (e.g. "10:30" or "10:30 AM") to slots format
         if (data.appointmentTime) {
@@ -98,8 +130,191 @@ export default function RescheduleCancel() {
     fetchAppointment(id);
   }, [id]);
 
-  const handleSearchSubmit = (e) => {
+  // Data Fetching
+  useEffect(() => {
+    const fetchInitialData = async () => {
+      try {
+        const dRes = await fetch("/api/doctors", { headers: getAuthHeaders() });
+        if (dRes.ok) {
+          const data = await dRes.json();
+          setDoctors(data);
+          const depts = Array.from(new Set(data.map(d => d.specialization).filter(Boolean)));
+          setDepartments(depts);
+        }
+      } catch (err) { console.error("Initial fetch error:", err); }
+    };
+    fetchInitialData();
+  }, []);
+
+  const filteredDoctors = useMemo(() => {
+    return doctors.filter(d => d.specialization === selectedDept);
+  }, [selectedDept, doctors]);
+
+  // Sync selectedDoctor when doctors array or appointment is available
+  useEffect(() => {
+    if (appointment && doctors.length > 0 && !selectedDoctor) {
+      const docName = (appointment.doctorName || appointment.doctor?.name || "").replace(/^Dr\.\s*/i, "").trim().toLowerCase();
+      const found = doctors.find(d => d.name.replace(/^Dr\.\s*/i, "").trim().toLowerCase() === docName);
+      if (found) {
+        setSelectedDoctor(found);
+      }
+    }
+  }, [appointment, doctors, selectedDoctor]);
+
+  // Fallback to first doctor if selectedDoctor doesn't match selectedDept
+  useEffect(() => {
+    if (filteredDoctors.length > 0) {
+      if (!selectedDoctor || selectedDoctor.specialization !== selectedDept) {
+        setSelectedDoctor(filteredDoctors[0]);
+      }
+    }
+  }, [filteredDoctors, selectedDept, selectedDoctor]);
+
+  // Fetch Doctor Config (Fees/Schedule) when doctor changes
+  useEffect(() => {
+    const fetchDoctorConfig = async () => {
+      if (!selectedDoctor) {
+        setDoctorConfig(null);
+        return;
+      }
+      try {
+        const cleanDoctorName = selectedDoctor.name.replace(/^Dr\.\s*/i, "");
+        const res = await fetch(`/api/admin/doctor-duty-fee/config?doctorName=${encodeURIComponent(cleanDoctorName)}&specialization=${encodeURIComponent(selectedDept)}`, {
+          headers: getAuthHeaders()
+        });
+        if (res.ok) {
+          const data = await res.json();
+          console.log("CONFIG LOADED:", data);
+          setDoctorConfig(data);
+        }
+      } catch (err) { console.error("Config fetch error:", err); }
+    };
+    fetchDoctorConfig();
+  }, [selectedDoctor, selectedDept]);
+
+  const formatTimeToBackend = (time) => {
+    if (!time) return "";
+    const [t, modifier] = time.split(" ");
+    let [h, m] = t.split(":");
+    if (modifier === "PM" && h !== "12") h = String(Number(h) + 12);
+    if (modifier === "AM" && h === "12") h = "00";
+    return `${h}.${m}`;
+  };
+
+  // Fetch available shifts and their remaining slots when date or doctor config changes
+  useEffect(() => {
+    const loadDoctorShifts = async () => {
+      console.log("LOADING SHIFTS for", rescheduleDate, doctorConfig);
+      if (!selectedDoctor || !rescheduleDate || !doctorConfig) {
+        setAvailableShifts([]);
+        return;
+      }
+      setIsShiftsLoading(true);
+      try {
+        const [y, m, d] = rescheduleDate.split("-").map(Number);
+        const dateObj = new Date(y, m - 1, d); // Parse in local time
+        if (isNaN(dateObj.getTime())) {
+          setAvailableShifts([]);
+          setIsShiftsLoading(false);
+          return;
+        }
+
+        const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+        const dayName = days[dateObj.getDay()];
+        const daySchedule = doctorConfig?.schedule?.find(s => s.day === dayName);
+        
+        if (!daySchedule || daySchedule.offDuty || !daySchedule.active) {
+          setAvailableShifts([]);
+          setIsShiftsLoading(false);
+          return;
+        }
+        
+        const slots = daySchedule.slots || [];
+        const cleanDoctorName = selectedDoctor.name.replace(/^Dr\.\s*/i, "");
+        
+        // Fetch overrides for this date
+        const overridesRes = await fetch(`/api/admin/doctor-duty-fee/overrides?doctorName=${encodeURIComponent(cleanDoctorName)}&specialization=${encodeURIComponent(selectedDept)}&startDate=${rescheduleDate}&endDate=${rescheduleDate}`, {
+          headers: getAuthHeaders()
+        });
+        const overridesData = overridesRes.ok ? await overridesRes.json() : [];
+        const inactiveKeys = new Set(
+          overridesData.filter(o => o.isOff).map(o => `${o.startTime}_${o.endTime}`)
+        );
+        
+        // Filter out overridden shifts
+        const activeShifts = slots.filter(s => s.active && !inactiveKeys.has(`${s.from}_${s.to}`));
+        
+        // For each active shift, fetch the remaining slots
+        const shiftsWithSlots = await Promise.all(
+          activeShifts.map(async (shift) => {
+            const timeStr = formatTimeToBackend(shift.from);
+            try {
+              const res = await fetch(`/api/appointments/remaining-slots?doctorName=${encodeURIComponent(cleanDoctorName)}&date=${rescheduleDate}&time=${timeStr}`, {
+                headers: getAuthHeaders()
+              });
+              const remaining = res.ok ? await res.json() : shift.maxSlots;
+              return {
+                ...shift,
+                timeRange: `${shift.from} - ${shift.to}`,
+                remainingSlots: remaining
+              };
+            } catch (e) {
+              return {
+                ...shift,
+                timeRange: `${shift.from} - ${shift.to}`,
+                remainingSlots: shift.maxSlots
+              };
+            }
+          })
+        );
+        
+        setAvailableShifts(shiftsWithSlots);
+      } catch (err) {
+        console.error("Error loading doctor shifts", err);
+        setAvailableShifts([]);
+      } finally {
+        setIsShiftsLoading(false);
+      }
+    };
+    
+    loadDoctorShifts();
+  }, [selectedDoctor, selectedDept, rescheduleDate, doctorConfig]);
+
+  const handleSearchSubmit = async (e) => {
     e.preventDefault();
+    
+    if (searchNameMobile.trim()) {
+      setLoading(true);
+      try {
+        const res = await fetch("/api/appointments/all", { headers: getAuthHeaders() });
+        if (res.ok) {
+          const allApps = await res.json();
+          const query = searchNameMobile.toLowerCase().trim();
+          // Find the first active appointment matching the query
+          const found = allApps.find(a => {
+            const pName = (a.patientName || a.patient?.name || "").toLowerCase();
+            const pMobile = (a.patientMobile || a.patient?.mobileNumber || a.patient?.contactNumber || "").toLowerCase();
+            const isActive = a.status === "Scheduled" || a.status === "Confirmed";
+            return (pName.includes(query) || pMobile.includes(query)) && isActive;
+          });
+          
+          if (found) {
+            fetchAppointment(found.appointmentId || found.id);
+            return;
+          } else {
+            Swal.fire("Not Found", "No active appointment found for that name or mobile.", "warning");
+            setLoading(false);
+            return;
+          }
+        }
+      } catch (err) {
+        console.error(err);
+        Swal.fire("Error", "Could not search appointments.", "error");
+      }
+      setLoading(false);
+      return;
+    }
+
     if (!searchApptId.trim()) return;
     fetchAppointment(searchApptId.trim());
   };
@@ -109,10 +324,13 @@ export default function RescheduleCancel() {
     if (!appointment) return;
 
     const payload = {
-      appointmentId: appointment.id,
+      appointmentId: appointment.appointmentId || appointment.id,
       action: "RESCHEDULE",
       newDate: rescheduleDate,
-      newTime: selectedSlot,
+      newTime: formatTimeToBackend(selectedSlot),
+      newDoctorId: selectedDoctor?.id,
+      newDoctorName: selectedDoctor?.name,
+      newDepartment: selectedDept,
       rescheduleNotes: rescheduleNotes,
       notifyPatient: notifyPatient
     };
@@ -157,7 +375,7 @@ export default function RescheduleCancel() {
     }
 
     const payload = {
-      appointmentId: appointment.id,
+      appointmentId: appointment.appointmentId || appointment.id,
       action: "CANCEL",
       cancellationReason: cancelReason,
       cancellationComments: cancelComments,
@@ -254,8 +472,8 @@ export default function RescheduleCancel() {
 
     const formattedDate = rescheduleDate ? formatDateFriendly(rescheduleDate) : "—";
     const formattedTime = selectedSlot ? formatTimeFriendly(selectedSlot) : "—";
-    const patientName = appointment.patient?.name || "Patient";
-    const docName = appointment.doctor?.name || "Doctor";
+    const patientName = appointment.patientName || appointment.patient?.name || "Patient";
+    const docName = appointment.doctorName || appointment.doctor?.name || "Doctor";
     const patientEmail = appointment.patient?.email || `${patientName.toLowerCase().replace(/\s+/g, ".")}@example.com`;
     
     if (appointment.id === -100) {
@@ -465,6 +683,11 @@ export default function RescheduleCancel() {
       {/* Header Section */}
       <div className="flex justify-between items-center mb-8">
         <div>
+          <div className="flex items-center gap-2 text-[12px] text-gray-500 mb-2 font-['Inter',sans-serif] font-medium">
+            <span className="cursor-pointer hover:text-[#061E8A]" onClick={() => navigate("/receptionist/appointments")}>Appointment Management</span>
+            <span className="text-gray-300 mx-1">›</span>
+            <span className="text-gray-400">Reschedule / Cancel</span>
+          </div>
           <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Inter',sans-serif]">
             Appointment Reschedule / Cancel
           </h1>
@@ -476,13 +699,12 @@ export default function RescheduleCancel() {
 
       {/* Search Appointment Card */}
       <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-6 shadow-sm mb-6">
-        {/* Card Title Row */}
-        <div className="flex items-center gap-2.5 mb-4">
-          <div className="w-[32px] h-[32px] bg-[#EFF6FF] rounded-lg flex items-center justify-center flex-shrink-0">
-            <Search size={16} className="text-[#061E8A]" strokeWidth={2.5} />
-          </div>
-          <span className="text-[16px] font-semibold text-[#334155] leading-6">Search Appointment</span>
-        </div>
+            <div className="flex items-center gap-2.5 mb-6">
+              <div className="w-[32px] h-[32px] bg-[#EFF6FF] rounded-lg flex items-center justify-center flex-shrink-0">
+                <Search size={16} className="text-[#061E8A]" strokeWidth={2.5} />
+              </div>
+              <span className="text-[16px] font-semibold text-[#334155] leading-6">Search Appointment</span>
+            </div>
 
         <form onSubmit={handleSearchSubmit} className="flex flex-wrap items-end gap-4">
           {/* Search By */}
@@ -491,7 +713,16 @@ export default function RescheduleCancel() {
             <div className="relative">
               <select
                 value={searchBy}
-                onChange={(e) => setSearchBy(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSearchBy(val);
+                  if (val === "Patient ID" && appointment) {
+                    const pId = appointment.patientId || appointment.patient?.patientId || appointment.patient?.id;
+                    if (pId) setSearchApptId(pId);
+                  } else if (val === "Appointment ID" && appointment) {
+                    setSearchApptId(appointment.appointmentId || appointment.id || "");
+                  }
+                }}
                 className="w-full appearance-none border border-[#E2E8F0] rounded-lg bg-[#F8FAFC] pl-3 pr-8 h-[38px] text-[13px] font-medium text-[#0F172A] outline-none cursor-pointer"
               >
                 <option value="Appointment ID">Appointment ID</option>
@@ -505,13 +736,13 @@ export default function RescheduleCancel() {
 
           {/* Enter Appointment ID */}
           <div className="flex-1 min-w-[200px] md:max-w-[260px] flex flex-col gap-1.5">
-            <label className="text-[12px] font-medium text-[#64748B] uppercase leading-4">ENTER APPOINTMENT ID</label>
+            <label className="text-[12px] font-medium text-[#64748B] uppercase leading-4">ENTER {searchBy.toUpperCase()}</label>
             <div className="relative flex items-center">
               <input
                 type="text"
                 value={searchApptId}
                 onChange={(e) => setSearchApptId(e.target.value)}
-                placeholder=""
+                placeholder={`e.g. ${searchBy === "Patient ID" ? "HMS123" : "API1"}`}
                 className="w-full border border-[#E2E8F0] rounded-lg bg-[#F8FAFC] pl-3 pr-8 h-[38px] text-[13px] font-medium text-[#0F172A] outline-none"
               />
               {searchApptId && (
@@ -526,32 +757,28 @@ export default function RescheduleCancel() {
             </div>
           </div>
 
-          {/* Stacked Vertical Separator */}
-          <div className="flex flex-col items-center justify-center text-[11px] text-[#94A3BB] leading-tight text-center px-1 h-[38px] self-end pb-0.5">
-            <span>or</span>
-            <span>Search</span>
-            <span>by</span>
+          <div className="hidden md:flex items-center gap-4 py-2 self-center px-2">
+            <span className="text-[11px] font-medium text-[#94A3B8] uppercase">OR</span>
           </div>
 
           {/* Patient Name / Mobile */}
-          <div className="flex-1 min-w-[200px] flex flex-col gap-1.5">
+          <div className="flex-1 min-w-[200px] md:max-w-[260px] flex flex-col gap-1.5">
             <label className="text-[12px] font-medium text-[#64748B] uppercase leading-4">PATIENT NAME / MOBILE</label>
             <input
               type="text"
               value={searchNameMobile}
               onChange={(e) => setSearchNameMobile(e.target.value)}
-              placeholder=""
+              placeholder="e.g. John Doe or 0771234567"
               className="w-full border border-[#E2E8F0] rounded-lg bg-[#F8FAFC] px-3 h-[38px] text-[13px] font-medium text-[#0F172A] outline-none"
             />
           </div>
 
-          {/* Search Button */}
           <button
             type="submit"
-            className="h-[50px] py-[10px] pl-[10px] pr-[12px] flex items-center justify-center gap-2 rounded-lg bg-[#061E8A] text-white hover:bg-[#05186f] transition-colors shadow-sm self-end"
+            className="w-[160px] h-[50px] flex-shrink-0 flex items-center justify-center gap-2 rounded-lg bg-[#061E8A] text-white hover:bg-[#05186f] transition-colors shadow-sm"
           >
-            <Search size={16} className="text-white" strokeWidth={2.5} />
-            <div className="flex flex-col text-center text-[11px] font-bold leading-none">
+            <Search size={16} className="text-white flex-shrink-0" strokeWidth={2.5} />
+            <div className="flex flex-col text-center text-[12px] font-semibold leading-[15px]">
               <span>Search</span>
               <span>Appointment</span>
             </div>
@@ -559,16 +786,13 @@ export default function RescheduleCancel() {
         </form>
       </div>
 
-      {loading ? (
-        <div className="bg-white border border-[#C5C5D4] rounded-[12px] p-20 flex flex-col items-center justify-center shadow-sm">
-          <div className="animate-spin rounded-full h-10 w-10 border-4 border-[#061E8A] border-t-transparent mb-3" />
-          <p className="text-[14px] text-gray-400 font-medium">Loading appointment details...</p>
-        </div>
-      ) : appointment ? (
-        <div className="grid grid-cols-12 gap-6 items-start">
-          {/* Left / Middle: Main panels */}
-          <div className="col-span-12 lg:col-span-8 space-y-6">
-            
+          {loading ? (
+            <div className="bg-white border border-[#C5C5D4] rounded-[12px] p-20 flex flex-col items-center justify-center shadow-sm">
+              <div className="animate-spin rounded-full h-10 w-10 border-4 border-[#061E8A] border-t-transparent mb-3" />
+              <p className="text-[14px] text-gray-400 font-medium">Loading appointment details...</p>
+            </div>
+          ) : appointment ? (
+            <div className="space-y-8">
             {/* Current Appointment Details Card */}
             <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-6 shadow-[0_1px_2px_0_rgba(0,0,0,0.05)]">
               {/* Card Title Row */}
@@ -579,9 +803,9 @@ export default function RescheduleCancel() {
                 <span className="text-[16px] font-semibold text-[#334155] leading-6">Current Appointment Details</span>
               </div>
 
-              <div className="flex flex-wrap gap-6 items-center">
+              <div className="grid grid-cols-1 md:grid-cols-[auto_1fr] gap-6 items-center">
                 {/* Patient Profile info */}
-                <div className="flex items-center gap-4 pr-6 border-r border-[#E2E8F0]">
+                <div className="flex items-center gap-4 md:pr-6 md:border-r border-[#E2E8F0]">
                   <div className="w-[50px] h-[50px] rounded-full overflow-hidden bg-slate-100 flex-shrink-0">
                     <img 
                       src={patientAvatar} 
@@ -589,26 +813,28 @@ export default function RescheduleCancel() {
                       className="w-full h-full object-cover" 
                     />
                   </div>
-                  <div>
+                  <div className="min-w-[150px]">
                     <div className="flex items-center gap-1.5">
                       <span className="text-[16px] font-bold text-[#061E8A] leading-tight">
-                        {appointment.patient?.name}
+                        {appointment.patientName || appointment.patient?.name || "Unknown Patient"}
                       </span>
                       <div className="w-4 h-4 bg-[#3B82F6] rounded-full flex items-center justify-center flex-shrink-0">
                         <User size={10} className="text-white fill-white" />
                       </div>
                     </div>
-                    <p className="text-[11px] text-[#64748B] font-normal mt-1 leading-[16.5px]">
-                      {appointment.patient?.patientId || `MRN: ${appointment.patient?.id}`} | {appointment.patient?.gender}, {appointment.patient?.age} Y
+                    <p className="text-[11px] text-[#64748B] font-medium mt-1 leading-[16.5px]">
+                      {appointment.patientId || appointment.patient?.patientId || `MRN: ${appointment.patient?.id || "—"}`}
+                      {(appointment.patientGender || appointment.patient?.gender) ? ` | ${appointment.patientGender || appointment.patient?.gender}` : ""}
+                      {(appointment.patientAge || appointment.patient?.age) ? `, ${appointment.patientAge || appointment.patient?.age} Y` : ""}
                     </p>
-                    <p className="text-[11px] text-[#64748B] font-normal flex items-center gap-1 mt-0.5">
-                      <Phone size={10} className="text-[#64748B]" /> {appointment.patient?.mobileNumber || "—"}
+                    <p className="text-[11px] text-[#64748B] font-medium flex items-center gap-1 mt-0.5">
+                      <Phone size={10} className="text-[#64748B]" /> {appointment.patientMobile || appointment.patient?.mobileNumber || "Not Provided"}
                     </p>
                   </div>
                 </div>
 
                 {/* Metadata detail grid */}
-                <div className="flex-1 grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-4">
+                <div className="flex-1 grid grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-6">
                   <div className="flex flex-col gap-0.5">
                     <span className="text-[10px] font-normal text-[#94A3B8] uppercase leading-[15px] tracking-normal">APPOINTMENT ID</span>
                     <span className="text-[14px] font-semibold text-[#334155] whitespace-pre-line leading-[20px] tracking-normal">
@@ -618,59 +844,42 @@ export default function RescheduleCancel() {
                   <div className="flex flex-col gap-0.5">
                     <span className="text-[10px] font-normal text-[#94A3B8] uppercase leading-[15px] tracking-normal">DOCTOR</span>
                     <span className="text-[14px] font-semibold text-[#334155] whitespace-pre-line leading-[20px] tracking-normal">
-                      {formatDoctorName(appointment.doctor?.name)}
+                      {formatDoctorName(appointment.doctorName || appointment.doctor?.name)}
                     </span>
                   </div>
                   <div className="flex flex-col gap-0.5">
                     <span className="text-[10px] font-normal text-[#94A3B8] uppercase leading-[15px] tracking-normal">DEPARTMENT</span>
-                    <span className="text-[14px] font-semibold text-[#334155] leading-[20px] tracking-normal">{appointment.doctor?.specialization}</span>
+                    <span className="text-[14px] font-semibold text-[#334155] leading-[20px] tracking-normal">{appointment.department || appointment.doctor?.specialization || "—"}</span>
                   </div>
-                </div>
-              </div>
-
-              {/* Sub Row details */}
-              <div className="mt-6 pt-4 border-t border-[#F1F5F9] flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-8">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-[32px] h-[32px] rounded-lg bg-[#EFF6FF] flex items-center justify-center flex-shrink-0">
-                      <img src={calendarCustomIcon} alt="Calendar" className="w-[16px] h-[16px] object-contain" />
-                    </div>
-                    <div className="flex flex-col gap-0.5">
-                      <p className="text-[10px] font-normal text-[#94A3B8] uppercase leading-[15px] tracking-normal">OLD DATE & TIME</p>
-                      <p className="text-[14px] font-semibold text-[#334155] leading-[20px] tracking-normal">
-                        {formatDateFriendly(appointment.appointmentDate)} &nbsp;&nbsp;&nbsp;&nbsp; {formatTimeFriendly(appointment.appointmentTime)}
-                      </p>
-                    </div>
+                  
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[10px] font-normal text-[#94A3B8] uppercase leading-[15px] tracking-normal">OLD DATE & TIME</span>
+                    <span className="text-[14px] font-semibold text-[#334155] leading-[20px] tracking-normal">
+                      {formatDateFriendly(appointment.appointmentDate)} &nbsp;&nbsp;&nbsp;&nbsp; {formatTimeFriendly(appointment.appointmentTime)}
+                    </span>
                   </div>
-
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-[32px] h-[32px] rounded-lg bg-[#EFF6FF] flex items-center justify-center text-[#061E8A] flex-shrink-0">
-                      <Stethoscope size={16} strokeWidth={2.5} />
-                    </div>
-                    <div className="flex flex-col gap-0.5">
-                      <p className="text-[10px] font-normal text-[#94A3B8] uppercase leading-[15px] tracking-normal">VISIT TYPE</p>
-                      <p className="text-[14px] font-semibold text-[#334155] leading-[20px] tracking-normal">
-                        {appointment.bookingType || "Follow-up"}
-                      </p>
-                    </div>
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[10px] font-normal text-[#94A3B8] uppercase leading-[15px] tracking-normal">VISIT TYPE</span>
+                    <span className="text-[14px] font-semibold text-[#334155] leading-[20px] tracking-normal">
+                      {appointment.bookingType || "Follow-up"}
+                    </span>
                   </div>
-                </div>
-
-                <div className="flex flex-col items-end gap-0.5">
-                  <span className="text-[10px] font-normal text-[#94A3B8] uppercase leading-[15px] tracking-normal">STATUS</span>
-                  {appointment.status === "CONFIRMED" || appointment.status === "Confirmed" ? (
-                    <span className="px-[12px] pt-[2.5px] pb-[2.5px] h-[20px] rounded-full text-[10px] font-bold leading-[15px] bg-[#DCFCE7] text-[#15803D] uppercase tracking-normal inline-flex items-center justify-center">
-                      CONFIRMED
-                    </span>
-                  ) : appointment.status === "Cancelled" || appointment.status === "CANCELLED" ? (
-                    <span className="px-[12px] pt-[2.5px] pb-[2.5px] h-[20px] rounded-full text-[10px] font-bold leading-[15px] bg-[#FEE2E2] text-[#991B1B] uppercase tracking-normal inline-flex items-center justify-center">
-                      CANCELLED
-                    </span>
-                  ) : (
-                    <span className="px-[12px] pt-[2.5px] pb-[2.5px] h-[20px] rounded-full text-[10px] font-bold leading-[15px] bg-[#FEF3C7] text-[#92400E] uppercase tracking-normal inline-flex items-center justify-center">
-                      {String(appointment.status).toUpperCase()}
-                    </span>
-                  )}
+                  <div className="flex flex-col items-start gap-1">
+                    <span className="text-[10px] font-normal text-[#94A3B8] uppercase leading-[15px] tracking-normal">STATUS</span>
+                    {appointment.status === "CONFIRMED" || appointment.status === "Confirmed" ? (
+                      <span className="px-[12px] pt-[2.5px] pb-[2.5px] h-[20px] rounded-full text-[10px] font-bold leading-[15px] bg-[#DCFCE7] text-[#15803D] uppercase tracking-normal inline-flex items-center justify-center">
+                        CONFIRMED
+                      </span>
+                    ) : appointment.status === "Cancelled" || appointment.status === "CANCELLED" ? (
+                      <span className="px-[12px] pt-[2.5px] pb-[2.5px] h-[20px] rounded-full text-[10px] font-bold leading-[15px] bg-[#FEE2E2] text-[#991B1B] uppercase tracking-normal inline-flex items-center justify-center">
+                        CANCELLED
+                      </span>
+                    ) : (
+                      <span className="px-[12px] pt-[2.5px] pb-[2.5px] h-[20px] rounded-full text-[10px] font-bold leading-[15px] bg-[#FEF3C7] text-[#92400E] uppercase tracking-normal inline-flex items-center justify-center">
+                        {String(appointment.status).toUpperCase()}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -688,9 +897,46 @@ export default function RescheduleCancel() {
                     <span className="text-[16px] font-semibold text-[#334155] leading-6">Reschedule Appointment</span>
                   </div>
 
-                  {/* New Date & Doctor Availability Row */}
-                  <div className="grid grid-cols-[200px_1fr] gap-4 mb-6">
-                    {/* New Date */}
+                  {/* Department & Doctor Row */}
+                  <div className="grid grid-cols-2 gap-4 mb-4">
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-[12px] font-medium text-[#475569] leading-[16px] tracking-normal">Department</label>
+                      <div className="relative">
+                        <select
+                          value={selectedDept}
+                          onChange={(e) => setSelectedDept(e.target.value)}
+                          className="w-full appearance-none border border-[#E2E8F0] rounded-[8px] bg-white pl-3 pr-8 h-[38px] text-[14px] font-normal text-[#1E293B] outline-none cursor-pointer"
+                        >
+                          {departments.map(d => <option key={d} value={d}>{d}</option>)}
+                        </select>
+                        <div className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
+                          <ChevronDown size={14} />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-[12px] font-medium text-[#475569] leading-[16px] tracking-normal">Doctor</label>
+                      <div className="relative">
+                        <select
+                          value={selectedDoctor?.id || ""}
+                          onChange={(e) => setSelectedDoctor(doctors.find(d => d.id === Number(e.target.value)))}
+                          className="w-full appearance-none border border-[#E2E8F0] rounded-[8px] bg-white pl-3 pr-8 h-[38px] text-[14px] font-normal text-[#1E293B] outline-none cursor-pointer"
+                        >
+                          {filteredDoctors.map(d => (
+                            <option key={d.id} value={d.id}>
+                              {d.name.startsWith("Dr.") ? d.name : `Dr. ${d.name}`}
+                            </option>
+                          ))}
+                        </select>
+                        <div className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
+                          <ChevronDown size={14} />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* New Date Row */}
+                  <div className="grid grid-cols-2 gap-4 mb-6">
                     <div className="flex flex-col gap-1.5">
                       <label className="text-[12px] font-medium text-[#475569] leading-[16px] tracking-normal">New Date</label>
                       <div className="relative flex items-center">
@@ -729,39 +975,60 @@ export default function RescheduleCancel() {
                         </div>
                       </div>
                     </div>
-
-                    {/* Doctor Availability */}
-                    <div className="flex flex-col gap-1.5">
-                      <label className="text-[12px] font-medium text-[#475569] leading-[16px] tracking-normal whitespace-nowrap">Doctor Availability</label>
-                      <div className="flex items-center gap-2 h-[38px] whitespace-nowrap">
-                        <span className="w-2 h-2 rounded-full bg-[#22C55E] flex-shrink-0" />
-                        <span className="text-[12px] font-medium text-[#475569] leading-[16px]">Available</span>
-                      </div>
-                    </div>
                   </div>
 
                   {/* Select New Time Slot */}
                   <div className="flex flex-col gap-1.5 mb-6">
                     <label className="text-[12px] font-medium text-[#475569] leading-[16px] tracking-normal mb-1.5">Select New Time Slot</label>
-                    <div className="grid grid-cols-4 gap-2">
-                      {TIME_SLOTS.map((slot) => {
-                        const isSelected = selectedSlot === slot;
-                        return (
-                          <button
-                            key={slot}
-                            type="button"
-                            onClick={() => setSelectedSlot(slot)}
-                            className={`h-[46px] rounded-lg text-[12px] border transition flex items-center justify-center leading-tight px-1 ${
-                              isSelected
-                                ? "bg-[#EFF6FF] border-2 border-[#061E8A] text-[#061E8A] font-bold"
-                                : "bg-white border-[#E2E8F0] text-[#64748B] font-medium hover:bg-slate-50"
-                            }`}
-                          >
-                            {slot}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    {isShiftsLoading ? (
+                      <div className="flex flex-col items-center justify-center py-6">
+                        <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#061E8A] border-t-transparent" />
+                        <span className="text-xs text-gray-400 mt-2 font-medium">Fetching shifts...</span>
+                      </div>
+                    ) : availableShifts.length === 0 ? (
+                      <div className="bg-amber-50 border border-amber-100 rounded-[8px] p-4 text-center">
+                        <AlertCircle className="mx-auto text-amber-500 mb-2" size={20} />
+                        <p className="text-sm font-bold text-amber-800">No shifts scheduled</p>
+                        <p className="text-xs text-amber-600 mt-1">This doctor is not on duty on the selected date.</p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-2">
+                        {availableShifts.map((shift) => {
+                          const isSelected = selectedSlot === shift.from;
+                          const isOutOfSlots = shift.remainingSlots <= 0;
+                          return (
+                            <button
+                              key={shift.timeRange}
+                              type="button"
+                              disabled={isOutOfSlots}
+                              onClick={() => setSelectedSlot(shift.from)}
+                              className={`rounded-lg border text-left transition relative flex flex-col p-2 gap-1.5 ${
+                                isOutOfSlots
+                                  ? "bg-gray-50 border-gray-200 text-gray-400 cursor-not-allowed opacity-60"
+                                  : isSelected
+                                  ? "bg-[#EFF6FF] border-2 border-[#061E8A] text-[#061E8A]"
+                                  : "bg-white border-[#E2E8F0] text-[#64748B] hover:bg-slate-50 cursor-pointer"
+                              }`}
+                            >
+                              <div className="flex items-center gap-2">
+                                <Clock size={14} className={isOutOfSlots ? "text-gray-400" : isSelected ? "text-[#061E8A]" : "text-gray-500"} />
+                                <span className={`text-[12px] ${isSelected && !isOutOfSlots ? "font-bold" : "font-medium"}`}>{shift.timeRange}</span>
+                              </div>
+                              <div className="flex items-center justify-between text-[10px] w-full px-0.5">
+                                <span className={isOutOfSlots ? "text-red-500 font-bold" : "text-emerald-600 font-bold"}>
+                                  {isOutOfSlots ? "Full" : `${shift.remainingSlots} left`}
+                                </span>
+                                {isSelected && !isOutOfSlots && (
+                                  <div className="w-3.5 h-3.5 rounded-full bg-[#061E8A] flex items-center justify-center text-white shrink-0">
+                                    <Check size={8} strokeWidth={3} />
+                                  </div>
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex flex-col gap-1.5">
@@ -789,15 +1056,7 @@ export default function RescheduleCancel() {
                     <img src={calendarCheckCustomIcon} alt="Calendar Check" className="w-[16px] h-[16px] object-contain brightness-0 invert" />
                     <span>Reschedule Appointment</span>
                   </button>
-                  <div className="flex items-center justify-center gap-[6px] mt-2">
-                    <svg width="11" height="11" viewBox="0 0 11 11" fill="none" className="flex-shrink-0">
-                      <circle cx="5.5" cy="5.5" r="4.5" stroke="#CBD5E1" strokeWidth="1" />
-                      <path d="M3.5 5.5L4.83 6.83L7.5 4" stroke="#CBD5E1" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                    <span className="text-[11px] text-[#64748B] font-normal leading-[16.5px] tracking-normal">
-                      Patient will be notified after rescheduling.
-                    </span>
-                  </div>
+                  
                 </div>
               </div>
 
@@ -858,19 +1117,7 @@ export default function RescheduleCancel() {
                     </div>
                   </div>
 
-                  {/* Notify Patient toggle */}
-                  <div className="flex items-center justify-between px-1 mb-6">
-                    <div>
-                      <p className="text-[12px] font-semibold text-[#1E293B] leading-5">Notify Patient</p>
-                      <p className="text-[11px] text-[#64748B] font-normal leading-4">Send SMS/Email notification to inform about cancellation.</p>
-                    </div>
-                    <div 
-                      onClick={() => setNotifyPatient(!notifyPatient)}
-                      className={`w-[44px] h-[24px] flex items-center rounded-full p-0.5 cursor-pointer transition flex-shrink-0 ${notifyPatient ? "bg-[#061E8A]" : "bg-gray-300"}`}
-                    >
-                      <div className={`bg-white w-5 h-5 rounded-full shadow-md transform transition duration-300 ${notifyPatient ? "translate-x-5" : ""}`} />
-                    </div>
-                  </div>
+                  
                 </div>
 
                 <div className="flex flex-col gap-2">
@@ -883,168 +1130,12 @@ export default function RescheduleCancel() {
                     <Trash2 size={16} />
                     <span>Cancel Appointment</span>
                   </button>
-                  <div className="flex items-center justify-center gap-[6px] mt-2">
-                    <svg width="11" height="11" viewBox="0 0 11 11" fill="none" className="flex-shrink-0">
-                      <circle cx="5.5" cy="5.5" r="4.5" stroke="#CBD5E1" strokeWidth="1" />
-                      <path d="M3.5 5.5L4.83 6.83L7.5 4" stroke="#CBD5E1" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                    <span className="text-[11px] text-[#64748B] font-normal leading-[16.5px] tracking-normal">
-                      Patient will be notified after cancellation.
-                    </span>
-                  </div>
+                  
                 </div>
               </div>
             </div>
 
-            {/* Footer Send Notification Row */}
-            {appointment && (
-              <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-4 flex flex-wrap items-center justify-between gap-4 shadow-sm">
-                <div className="flex items-center gap-3">
-                  <div className="w-[40px] h-[40px] rounded-full bg-[#EFF6FF] flex items-center justify-center text-[#061E8A] flex-shrink-0">
-                    <Send size={18} />
-                  </div>
-                  <div>
-                    <p className="text-[14px] font-semibold text-[#061E8A] leading-tight">Send Notification</p>
-                    <p className="text-[11px] text-[#64748B] font-normal leading-[16.5px] mt-0.5">
-                      Send SMS/Email notification about the <br /> updated appointment.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={handlePreviewMessage}
-                    className="h-[50px] px-5 border border-[#061E8A] text-[#061E8A] hover:bg-slate-50 bg-white rounded-lg font-semibold transition text-[14px] flex items-center justify-center gap-2"
-                  >
-                    <Eye size={16} strokeWidth={2.5} />
-                    <div className="flex flex-col text-center text-[12px] font-semibold leading-[14px]">
-                      <span>Preview</span>
-                      <span>Message</span>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => Swal.fire("Sent!", "Notification broadcasted successfully.", "success")}
-                    className="h-[50px] px-6 bg-[#061E8A] text-white hover:bg-[#05186f] rounded-lg font-semibold transition text-[14px] flex items-center justify-center gap-2 shadow-sm"
-                  >
-                    <Send size={16} className="text-white" strokeWidth={2.5} />
-                    <div className="flex flex-col text-center text-[12px] font-semibold leading-[14px]">
-                      <span>Send</span>
-                      <span>Notification</span>
-                    </div>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Right Sidebar panels */}
-          <div className="col-span-12 lg:col-span-4 space-y-6">
-            
-            {/* Timeline checklist card */}
-            <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-6 shadow-sm">
-              <h3 className="text-[16px] font-bold text-[#334155] mb-6">
-                Appointment Activity
-              </h3>
-
-              <div className="relative">
-                {/* Vertical line running behind circles */}
-                <div className="absolute left-[10.5px] top-4 bottom-4 w-[1px] bg-[#F1F5F9] z-0" />
-
-                <div className="space-y-[48px] relative z-10">
-                  {/* Booked */}
-                  <div className="relative flex gap-4">
-                    <div className="w-[22px] h-[22px] rounded-full bg-[#22C55E] border-[4px] border-white shadow-[0_1px_2px_rgba(0,0,0,0.05)] flex items-center justify-center flex-shrink-0">
-                      <Check size={10} className="text-white" strokeWidth={4} />
-                    </div>
-                    <div className="flex-1 pt-0.5">
-                      <span className="text-[14px] font-bold text-[#334155]">Appointment Booked</span>
-                      <p className="text-[11px] text-[#94A3B8] font-medium mt-0.5">06 May 2024, 02:15 PM</p>
-                      <p className="text-[12px] text-[#64748B] font-medium mt-1 leading-normal">
-                        Booked by Anjali Perera (Receptionist)
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Confirmed */}
-                  <div className="relative flex gap-4">
-                    <div className="w-[22px] h-[22px] rounded-full bg-[#22C55E] border-[4px] border-white shadow-[0_1px_2px_rgba(0,0,0,0.05)] flex items-center justify-center flex-shrink-0">
-                      <Check size={10} className="text-white" strokeWidth={4} />
-                    </div>
-                    <div className="flex-1 pt-0.5">
-                      <span className="text-[14px] font-bold text-[#334155]">Appointment Confirmed</span>
-                      <p className="text-[11px] text-[#94A3B8] font-medium mt-0.5">06 May 2024, 02:16 PM</p>
-                      <p className="text-[12px] text-[#64748B] font-medium mt-1 leading-normal">
-                        SMS sent to patient
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Reminder Sent */}
-                  <div className="relative flex gap-4">
-                    <div className="w-[22px] h-[22px] rounded-full bg-[#3B82F6] border-[4px] border-white shadow-[0_1px_2px_rgba(0,0,0,0.05)] flex items-center justify-center flex-shrink-0">
-                      <Bell size={10} className="text-white" strokeWidth={3} />
-                    </div>
-                    <div className="flex-1 pt-0.5">
-                      <span className="text-[14px] font-bold text-[#334155]">Reminder Sent</span>
-                      <p className="text-[11px] text-[#94A3B8] font-medium mt-0.5">08 May 2024, 09:00 AM</p>
-                      <p className="text-[12px] text-[#64748B] font-medium mt-1 leading-normal">
-                        Reminder sent via SMS
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Checked-In */}
-                  <div className="relative flex gap-4 opacity-75">
-                    <div className="w-[22px] h-[22px] rounded-full border-2 border-[#CBD5E1] bg-white flex-shrink-0" />
-                    <div className="flex-1 pt-0.5">
-                      <span className="text-[14px] font-semibold text-[#334155]">Checked-In</span>
-                      <p className="text-[12px] text-[#94A3B8] font-medium mt-0.5">Pending</p>
-                    </div>
-                  </div>
-
-                  {/* Appointment Completed */}
-                  <div className="relative flex gap-4 opacity-75">
-                    <div className="w-[22px] h-[22px] rounded-full border-2 border-[#CBD5E1] bg-white flex-shrink-0" />
-                    <div className="flex-1 pt-0.5">
-                      <span className="text-[14px] font-semibold text-[#334155]">Appointment Completed</span>
-                      <p className="text-[12px] text-[#94A3B8] font-medium mt-0.5">Pending</p>
-                    </div>
-                  </div>
-
-                  {/* Follow-up */}
-                  <div className="relative flex gap-4 opacity-75">
-                    <div className="w-[22px] h-[22px] rounded-full border-2 border-[#CBD5E1] bg-white flex-shrink-0" />
-                    <div className="flex-1 pt-0.5">
-                      <span className="text-[14px] font-semibold text-[#334155]">Follow-up / Next Appointment</span>
-                      <p className="text-[12px] text-[#94A3B8] font-medium mt-0.5">Pending</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
             </div>
-
-            {/* Need Help? Card */}
-            <div className="bg-[#EFF6FF] border border-[#DBEAFE] rounded-[12px] p-6 shadow-sm flex flex-col gap-3">
-              <div className="flex items-center gap-2 text-[#061E8A]">
-                <Info size={18} className="fill-[#061E8A] text-[#EFF6FF]" />
-                <span className="text-[16px] font-bold text-[#334155]">Need Help?</span>
-              </div>
-              <p className="text-[12px] text-[#64748B] font-normal leading-[19.5px]">
-                If you need any assistance, please contact the help desk.
-              </p>
-              <button
-                type="button"
-                className="w-full h-[50px] flex items-center justify-center gap-2 rounded-lg bg-white border border-[#E2E8F0] text-[#061E8A] hover:bg-slate-50 font-semibold transition text-[14px]"
-              >
-                <Headphones size={16} strokeWidth={2.5} />
-                <span>Contact Support</span>
-              </button>
-            </div>
-
-          </div>
-        </div>
       ) : (
         <div className="bg-white border border-[#C5C5D4] rounded-[12px] p-20 flex flex-col items-center justify-center shadow-sm">
           <AlertCircle size={32} className="text-[#BA1A1A] mb-3" />

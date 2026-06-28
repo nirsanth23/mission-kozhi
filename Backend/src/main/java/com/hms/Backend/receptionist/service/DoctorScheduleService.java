@@ -158,7 +158,7 @@ public class DoctorScheduleService {
                                 // Count booked appointments for this slot
                                 String normalizedSlotStart = normalizeTime(slot.getStartTime());
                                 long bookedInSlot = appointments.stream()
-                                        .filter(app -> normalizeTime(app.getAppointmentTime()).equals(normalizedSlotStart))
+                                        .filter(app -> normalizeTime(app.getAppointmentTime()).equals(normalizedSlotStart) && !"Cancelled".equalsIgnoreCase(app.getStatus()))
                                         .count();
 
                                 int remaining = Math.max(0, slot.getMaxSlots() - (int) bookedInSlot);
@@ -193,12 +193,27 @@ public class DoctorScheduleService {
                         if (dutyDay.getSlots().isEmpty()) {
                             status = "Unavailable";
                             unavailableCount++;
+                        } else if (dutySlotsList.isEmpty()) {
+                            status = "On Leave";
+                            onLeaveCount++;
                         } else if (availableSlots > 0) {
                             status = "Available";
                             availableCount++;
                         } else {
-                            status = "Fully Booked";
-                            fullyBookedCount++;
+                            boolean allUnavailable = true;
+                            for(Map<String, Object> sd : dutySlotsList) {
+                                if(!"Unavailable".equals(sd.get("status"))) {
+                                    allUnavailable = false;
+                                    break;
+                                }
+                            }
+                            if (allUnavailable) {
+                                status = "On Leave";
+                                onLeaveCount++;
+                            } else {
+                                status = "Fully Booked";
+                                fullyBookedCount++;
+                            }
                         }
                     }
                 } else {

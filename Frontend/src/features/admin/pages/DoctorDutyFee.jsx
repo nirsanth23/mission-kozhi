@@ -660,11 +660,11 @@ export default function DutySchedule() {
       {/* Header */}
       <div className="mb-6 px-6 pt-2">
         <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#64748B] mb-2">
-          <Link to="/admin/settings" className="hover:text-[#001261] transition-colors">SETTINGS</Link>
+          <Link to="/admin/settings" className="hover:text-[#061E8A] transition-colors">SETTINGS</Link>
           <ChevronRight size={14} className="text-[#CBD5E1]" />
-          <span className="text-[#001261]">DOCTOR DUTY & FEE SETTINGS</span>
+          <span className="text-[#061E8A]">DOCTOR DUTY & FEE SETTINGS</span>
         </div>
-        <h1 className="text-[26px] font-bold text-[#001261] tracking-tight mb-1.5">
+        <h1 className="text-[26px] font-bold text-[#061E8A] tracking-tight mb-1.5">
           Doctor Duty & Fee Settings
         </h1>
         <p className="text-[14px] text-[#64748B] font-medium">
@@ -686,7 +686,7 @@ export default function DutySchedule() {
                 <button
                   type="button"
                   onClick={() => setIsDoctorDropdownOpen((prev) => !prev)}
-                  className="w-full h-[42px] rounded-md border border-[#001261]/10 bg-[#001261]/[0.04] px-3 pr-10 text-sm text-slate-800 outline-none flex items-center text-left cursor-pointer transition-colors hover:bg-[#001261]/[0.06]"
+                  className="w-full h-[42px] rounded-md border border-[#061E8A]/10 bg-[#061E8A]/[0.04] px-3 pr-10 text-sm text-slate-800 outline-none flex items-center text-left cursor-pointer transition-colors hover:bg-[#061E8A]/[0.06]"
                 >
                   <span className="truncate">
                     {formatDoctorLabel(
@@ -725,7 +725,7 @@ export default function DutySchedule() {
                               className={`block w-full text-left text-[15px] uppercase cursor-pointer transition-all px-2 py-1.5 -ml-2 rounded-md ${
                                 selectedDoctor.name === doctor.name &&
                                 selectedDoctor.specialization === group.title
-                                  ? "font-bold text-[#001261] bg-[#eef3f8]"
+                                  ? "font-bold text-[#061E8A] bg-[#eef3f8]"
                                   : "text-[#2f343b] hover:text-[#061E8A] hover:bg-slate-50"
                               }`}
                             >
@@ -742,7 +742,7 @@ export default function DutySchedule() {
 
             {/* Room Assignment Display */}
             {selectedDoctor.name && (
-              <div className="px-4 bg-[#001261]/[0.04] rounded-lg border border-[#001261]/10 flex items-center justify-between min-w-[220px] gap-6 h-[74px]">
+              <div className="px-4 bg-[#061E8A]/[0.04] rounded-lg border border-[#061E8A]/10 flex items-center justify-between min-w-[220px] gap-6 h-[74px]">
                 <div>
                   <p className="text-[12px] font-semibold text-[#6b7280] uppercase tracking-[0.08em] mb-1">Assigned Room</p>
                   <p className="text-[14px] font-bold text-[#0F172A]">{currentRoom ? currentRoom : "-"}</p>
@@ -756,7 +756,7 @@ export default function DutySchedule() {
               </div>
             )}
 
-            <div className="rounded-xl border border-[#001261]/10 bg-[#001261]/[0.04] px-4 min-w-[300px] h-[74px] flex flex-col justify-center">
+            <div className="rounded-xl border border-[#061E8A]/10 bg-[#061E8A]/[0.04] px-4 min-w-[300px] h-[74px] flex flex-col justify-center">
               <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#6b7280] mb-2">
                 Weekly Snapshot
               </p>
@@ -834,8 +834,7 @@ export default function DutySchedule() {
           <button
             type="button"
             onClick={handleSaveFees}
-            className="w-full h-10 rounded-xl text-[15px] font-semibold text-white mb-3 cursor-pointer transition-opacity hover:opacity-90"
-            style={{ backgroundColor: "#001261" }}
+            className="w-full h-10 rounded-xl text-[15px] font-semibold text-white mb-3 cursor-pointer bg-[#061E8A] hover:bg-[#04155f] transition-all shadow-lg shadow-blue-900/10"
           >
             Save Changes
           </button>
@@ -1087,8 +1086,7 @@ export default function DutySchedule() {
                 type="button"
                 onClick={handleSaveAddedSlot}
                 disabled={!newSlotFrom || !newSlotTo || newSlotFrom >= newSlotTo}
-                className="px-4 py-2 text-white rounded-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-                style={{ backgroundColor: "#061E8A" }}
+                className="px-4 py-2 text-white rounded-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed bg-[#061E8A] hover:bg-[#04155f] transition-all"
               >
                 {addSlotModal.slotIndex !== undefined ? "Save Slot" : "Add Slot"}
               </button>
@@ -1128,14 +1126,14 @@ export default function DutySchedule() {
                 <button
                   onClick={handleAddRoom}
                   disabled={!newRoomNumber.trim()}
-                  className="h-[40px] px-5 bg-[#001261] text-white rounded-lg text-[13px] font-bold hover:bg-[#001261]/90 transition shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                  className="h-[40px] px-5 bg-[#061E8A] text-white rounded-lg text-[13px] font-bold hover:bg-[#04155f] transition shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                 >
                   <Plus size={16} /> Add Room
                 </button>
               </div>
 
               {isRoomsLoading ? (
-                <div className="flex justify-center py-10"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#001261]"></div></div>
+                <div className="flex justify-center py-10"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#061E8A]"></div></div>
               ) : rooms.length === 0 ? (
                 <div className="text-center py-10 text-[#64748B] text-sm">No consultation rooms found. Create one above.</div>
               ) : (

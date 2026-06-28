@@ -54,6 +54,8 @@ public class UploadController {
         case "profile" -> "profiles";
         case "license" -> "licenses";
         case "nic" -> "nic";
+        case "ambulance" -> "ambulances";
+        case "driverLicense" -> "driver_licenses";
         default -> "misc";
       };
 

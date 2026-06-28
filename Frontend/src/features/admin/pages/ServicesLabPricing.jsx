@@ -130,7 +130,7 @@ function PricingCard({ title, items, activeTab, onArrowClick, onEditHeading, onD
             previewItems.map((it, i) => (
               <div key={i} className="flex items-center justify-between group/item py-1">
                 <div className="flex items-center gap-2 overflow-hidden">
-                  <div className="w-1.5 h-1.5 rounded-full bg-[#061E8A]/40 group-hover/item:bg-[#001261] transition-colors" />
+                  <div className="w-1.5 h-1.5 rounded-full bg-[#061E8A]/40 group-hover/item:bg-[#061E8A] transition-colors" />
                   <span className="text-[14px] text-[#2B3442] truncate font-medium">{it.name}</span>
                 </div>
                 <span className="text-[14px] font-bold text-[#111318] tabular-nums">{it.charge}</span>
@@ -151,7 +151,7 @@ function PricingCard({ title, items, activeTab, onArrowClick, onEditHeading, onD
       <button
         type="button"
         onClick={onArrowClick}
-        className="w-full py-4 bg-[#061E8A]/5 group-hover:bg-[#001261] transition-all duration-300 flex items-center justify-center gap-2 text-[#061E8A] group-hover:text-white font-bold text-sm"
+        className="w-full py-4 bg-[#061E8A]/5 group-hover:bg-[#061E8A] transition-all duration-300 flex items-center justify-center gap-2 text-[#061E8A] group-hover:text-white font-bold text-sm"
       >
         Manage Pricing
         <ArrowRight size={18} className="transform group-hover:translate-x-1 transition-transform" />
@@ -327,8 +327,7 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
             type="button"
             onClick={handleApply}
             disabled={isSaving}
-            className="px-5 py-2 rounded-md text-white text-sm font-semibold cursor-pointer hover:opacity-90"
-            style={{ backgroundColor: "#001261" }}
+            className="px-5 py-2 rounded-md text-white text-sm font-semibold cursor-pointer bg-[#061E8A] hover:bg-[#04155f] transition-all"
           >
             {isSaving ? "Saving..." : "Save Changes"}
           </button>
@@ -400,8 +399,7 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
               <button
                 type="button"
                 onClick={handleSaveEdit}
-                className="px-4 py-2 text-white rounded-md cursor-pointer text-sm font-semibold"
-                style={{ backgroundColor: "#001261" }}
+                className="px-4 py-2 text-white rounded-md cursor-pointer text-sm font-semibold bg-[#061E8A] hover:bg-[#04155f] transition-all"
               >
                 Save
               </button>
@@ -475,8 +473,7 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
               <button
                 type="button"
                 onClick={handleAddItem}
-                className="px-4 py-2 text-white rounded-md cursor-pointer text-sm font-semibold"
-                style={{ backgroundColor: "#001261" }}
+                className="px-4 py-2 text-white rounded-md cursor-pointer text-sm font-semibold bg-[#061E8A] hover:bg-[#04155f] transition-all"
               >
                 Add charge
               </button>
@@ -764,14 +761,14 @@ export default function ServiceLabPricing() {
       {/* Header */}
       <div className="mb-6 px-6 pt-2">
         <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#64748B] mb-2">
-          <Link to="/admin/settings" className="hover:text-[#001261] transition-colors">SETTINGS</Link>
+          <Link to="/admin/settings" className="hover:text-[#061E8A] transition-colors">SETTINGS</Link>
           <ChevronRight size={14} className="text-[#CBD5E1]" />
-          <span className="text-[#001261]">SERVICE &amp; LAB PRICING</span>
+          <span className="text-[#061E8A]">SERVICE &amp; LAB PRICING</span>
         </div>
         
         <div className="flex items-end justify-between mb-8">
           <div>
-            <h1 className="text-[26px] font-bold text-[#001261] tracking-tight mb-1.5">
+            <h1 className="text-[26px] font-bold text-[#061E8A] tracking-tight mb-1.5">
               Service &amp; Lab Pricing
             </h1>
             <p className="text-[14px] text-[#64748B] font-medium">
@@ -785,8 +782,8 @@ export default function ServiceLabPricing() {
                 onClick={() => setActiveTab("nurse")}
                 className={`px-5 py-2 text-sm font-semibold rounded-lg transition-all ${
                   activeTab === "nurse"
-                    ? "bg-[#001261] text-white shadow-sm"
-                    : "text-gray-500 hover:text-[#001261] hover:bg-slate-50"
+                    ? "bg-[#061E8A] text-white shadow-sm"
+                    : "text-gray-500 hover:text-[#061E8A] hover:bg-slate-50"
                 }`}
               >
                 Nursing Services
@@ -795,8 +792,8 @@ export default function ServiceLabPricing() {
                 onClick={() => setActiveTab("lab")}
                 className={`px-5 py-2 text-sm font-semibold rounded-lg transition-all ${
                   activeTab === "lab"
-                    ? "bg-[#001261] text-white shadow-sm"
-                    : "text-gray-500 hover:text-[#001261] hover:bg-slate-50"
+                    ? "bg-[#061E8A] text-white shadow-sm"
+                    : "text-gray-500 hover:text-[#061E8A] hover:bg-slate-50"
                 }`}
               >
                 Lab Test Pricing
@@ -805,8 +802,8 @@ export default function ServiceLabPricing() {
                 onClick={() => setActiveTab("other")}
                 className={`px-5 py-2 text-sm font-semibold rounded-lg transition-all ${
                   activeTab === "other"
-                    ? "bg-[#001261] text-white shadow-sm"
-                    : "text-gray-500 hover:text-[#001261] hover:bg-slate-50"
+                    ? "bg-[#061E8A] text-white shadow-sm"
+                    : "text-gray-500 hover:text-[#061E8A] hover:bg-slate-50"
                 }`}
               >
                 Other Services
@@ -816,8 +813,7 @@ export default function ServiceLabPricing() {
             <button
               type="button"
               onClick={() => { setNewChargeType(""); setAddChargeModal(true); }}
-              className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white shadow-lg hover:shadow-xl transition-all active:scale-95 cursor-pointer h-[42px]"
-              style={{ backgroundColor: "#001261" }}
+              className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white shadow-lg hover:shadow-xl transition-all active:scale-95 cursor-pointer h-[42px] bg-[#061E8A] hover:bg-[#04155f] transition-all"
             >
               <Plus size={18} />
               {activeTab === "nurse" ? "Add Section" : activeTab === "lab" ? "Add Laboratory" : "Add Section"}
@@ -880,8 +876,7 @@ export default function ServiceLabPricing() {
               <button
                 type="button"
                 onClick={handleEditSectionTitle}
-                className="px-4 py-2 text-white rounded-md cursor-pointer text-sm font-semibold"
-                style={{ backgroundColor: "#001261" }}
+                className="px-4 py-2 text-white rounded-md cursor-pointer text-sm font-semibold bg-[#061E8A] hover:bg-[#04155f] transition-all"
               >
                 Save
               </button>
@@ -958,8 +953,7 @@ export default function ServiceLabPricing() {
               <button
                 type="button"
                 onClick={handleSaveCharge}
-                className="px-4 py-2 text-white rounded-md cursor-pointer"
-                style={{ backgroundColor: "#001261" }}
+                className="px-4 py-2 text-white rounded-md cursor-pointer bg-[#061E8A] hover:bg-[#04155f] transition-all"
               >
                 Save Changes
               </button>

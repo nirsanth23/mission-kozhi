@@ -20,4 +20,7 @@ public interface PatientAppointmentRepository extends JpaRepository<PatientAppoi
     long countByPatientId(String patientId);
     long countByDoctorNameAndAppointmentDateAndAppointmentTime(String doctorName, String appointmentDate, String appointmentTime);
     long countByDoctorNameAndAppointmentDate(String doctorName, String appointmentDate);
+
+    @org.springframework.data.jpa.repository.Query("SELECT COALESCE(MAX(a.queueNumber), 0) FROM PatientAppointment a WHERE a.doctorName = :doctorName AND a.appointmentDate = :appointmentDate AND a.appointmentTime = :appointmentTime AND a.status != 'Cancelled' AND a.status != 'Rescheduled'")
+    Integer findMaxQueueNumber(@org.springframework.data.repository.query.Param("doctorName") String doctorName, @org.springframework.data.repository.query.Param("appointmentDate") String appointmentDate, @org.springframework.data.repository.query.Param("appointmentTime") String appointmentTime);
 }
