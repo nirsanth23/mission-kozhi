@@ -222,6 +222,21 @@ export const deleteDonor = async (id) => {
   return response.data;
 };
 
+export const getAllBloodRequests = async () => {
+  const response = await axios.get(`${API_BASE}/blood-requests`);
+  return response.data;
+};
+
+export const createBloodRequest = async (data) => {
+  const response = await axios.post(`${API_BASE}/blood-requests`, data);
+  return response.data;
+};
+
+export const updateBloodRequestStatus = async (id, status) => {
+  const response = await axios.put(`${API_BASE}/blood-requests/${id}/status`, { status });
+  return response.data;
+};
+
 // Admin Assets management endpoints
 export const getAllAssets = async () => {
   const response = await axios.get(`${API_BASE}/assets`);
@@ -238,8 +253,15 @@ export const updateAsset = async (id, data) => {
   return response.data;
 };
 
-export const deleteAsset = async (id) => {
-  const response = await axios.delete(`${API_BASE}/assets/${id}`);
+export const deleteAsset = async (id, reason) => {
+  const response = await axios.delete(`${API_BASE}/assets/${id}`, {
+    params: reason ? { reason } : {}
+  });
+  return response.data;
+};
+
+export const getAllDisposals = async () => {
+  const response = await axios.get(`${API_BASE}/disposals`);
   return response.data;
 };
 
@@ -248,5 +270,36 @@ export const getDepartments = async () => {
   return response.data;
 };
 
+export const getAllUsers = async () => {
+  const response = await axios.get(`${API_BASE}/staff-directory/all-users`);
+  return response.data;
+};
 
 
+
+
+
+export const getLabs = async () => {
+  const response = await axios.get('/api/admin/duty-schedule/labs');
+  return response;
+};
+
+export const validateDutyOverlap = async (staffId, date, time, _t) => {
+  const response = await axios.get('/api/admin/duty-schedule/validate-overlap', {
+    params: { staffId, date, time, _t }
+  });
+  return response;
+};
+
+export const sendUnitWeekNotification = async (staffType, unitName, weekStart, mainCategory = "", opdType = "") => {
+  const response = await axios.post('/api/admin/duty-schedule/notify-unit-week', null, {
+    params: {
+      staffType,
+      unitName,
+      weekStart,
+      mainCategory,
+      opdType
+    }
+  });
+  return response;
+};

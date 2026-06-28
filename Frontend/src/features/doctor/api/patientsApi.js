@@ -115,3 +115,11 @@ export const getDoctorEmergencyPatients = async () => {
   const response = await requestDoctorApi(path);
   return Array.isArray(response.data) ? response.data.map(mapDoctorPatient) : [];
 };
+
+export const getAllRegisteredPatients = async () => {
+  const response = await requestDoctorApi('/api/patients/all');
+  return Array.isArray(response.data) ? response.data.map(p => ({
+    patientCode: p.patientId || p.patientCode,
+    name: p.name
+  })) : [];
+};

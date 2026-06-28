@@ -1,0 +1,69 @@
+package com.hms.Backend.admin.controller;
+
+import com.hms.Backend.admin.model.Surgery;
+import com.hms.Backend.admin.dto.OTDashboardStats;
+import com.hms.Backend.admin.service.SurgeryService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/admin/surgeries")
+public class SurgeryController {
+
+    private final SurgeryService surgeryService;
+
+    @Autowired
+    public SurgeryController(SurgeryService surgeryService) {
+        this.surgeryService = surgeryService;
+    }
+
+    @GetMapping
+    public ResponseEntity<List<Surgery>> getAllSurgeries(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        if (date != null) {
+            return ResponseEntity.ok(surgeryService.getSurgeriesByDate(date));
+        }
+        return ResponseEntity.ok(surgeryService.getAllSurgeries());
+    }
+
+    @GetMapping("/dashboard")
+    public ResponseEntity<OTDashboardStats> getDashboardStats(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        if (date == null) {
+            date = LocalDate.now();
+        }
+        return ResponseEntity.ok(surgeryService.getDashboardStats(date));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<Surgery> getSurgeryById(@PathVariable Long id) {
+        return surgeryService.getSurgeryById(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @PostMapping
+    public ResponseEntity<Surgery> createSurgery(@RequestBody Surgery surgery) {
+        return ResponseEntity.ok(surgeryService.createSurgery(surgery));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<Surgery> updateSurgery(@PathVariable Long id, @RequestBody Surgery surgery) {
+        try {
+            return ResponseEntity.ok(surgeryService.updateSurgery(id, surgery));
+        } catch (RuntimeException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteSurgery(@PathVariable Long id) {
+        surgeryService.deleteSurgery(id);
+        return ResponseEntity.noContent().build();
+    }
+}

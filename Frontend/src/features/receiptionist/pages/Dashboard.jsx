@@ -3,7 +3,7 @@ import { getAuthHeaders } from "../services/receptionistService";
 import { 
   Pencil, Trash2, ChevronLeft, ChevronRight, Check, X, 
   Calendar, UserPlus, LogIn, Search, Printer, HelpCircle,
-  MoreVertical, Filter, ListFilter, Download, AlertTriangle, ArrowRight
+  MoreVertical, Filter, ListFilter, Download, AlertTriangle, ArrowRight, MoreHorizontal
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
@@ -24,6 +24,41 @@ export default function Dashboard() {
   });
   
   const [emergencies, setEmergencies] = useState([]);
+  const [activeDropdown, setActiveDropdown] = useState(null);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = () => setActiveDropdown(null);
+    document.addEventListener("click", handleClickOutside);
+    return () => document.removeEventListener("click", handleClickOutside);
+  }, []);
+
+  const handleStatusUpdate = async (id, status) => {
+    try {
+      const res = await fetch(`/api/appointments/${id}/status`, {
+        method: "PATCH",
+        headers: {
+          ...getAuthHeaders(),
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ status })
+      });
+      if (res.ok) {
+        fetchDashboardData();
+        Swal.fire({
+          title: "Status Updated",
+          text: `Appointment marked as ${status}`,
+          icon: "success",
+          timer: 1500,
+          showConfirmButton: false
+        });
+      } else {
+        Swal.fire("Error", "Failed to update status", "error");
+      }
+    } catch (e) {
+      Swal.fire("Error", "Network error", "error");
+    }
+  };
 
   const fetchEmergencies = async () => {
     try {
@@ -129,11 +164,11 @@ export default function Dashboard() {
         
         tableFiltered = todayApps
           .map(a => ({
-            dbId: a.id,
+            dbId: a.appointmentId || a.id,
             no: a.appointmentNo,
-            id: a.patient?.patientId || "N/A",
-            name: a.patient?.name || "N/A",
-            doctor: a.doctor?.name || "N/A",
+            id: a.patientId || a.patient?.patientId || "N/A",
+            name: a.patientName || a.patient?.name || "N/A",
+            doctor: a.doctorName || a.doctor?.name || "N/A",
             date: a.appointmentDate,
             time: a.appointmentTime,
             bookingVia: a.bookingType,
@@ -142,7 +177,7 @@ export default function Dashboard() {
             patientNic: a.patient?.nic,
             doctorId: a.doctor?.id,
             purpose: a.purpose || "Consultation",
-            department: a.doctor?.specialization || "General"
+            department: a.department || a.doctor?.specialization || "General"
           }));
       }
 
@@ -322,7 +357,7 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-12 gap-8">
         {/* Main Content - Left Column */}
-        <div className="col-span-12 lg:col-span-8 flex flex-col gap-6">
+        <div className="col-span-12 lg:col-span-9 flex flex-col gap-6">
           {/* Emergency Cases Section */}
           <div className="bg-white rounded-2xl shadow-[0px_1px_3px_rgba(0,0,0,0.05)] border border-[#FECDD3] overflow-hidden flex flex-col">
             {/* Header */}
@@ -414,11 +449,11 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* Upcoming Appointments Section */}
+          {/* Today's Appointments Section */}
           <div className="bg-white rounded-[12px] shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[#C5C5D4] overflow-hidden">
             {/* Header with title and buttons */}
             <div className="px-6 py-4 flex justify-between items-center bg-white">
-              <h2 className="text-[20px] font-semibold text-[#0B1C30] leading-[28px] font-['Inter',sans-serif]">Upcoming Appointments</h2>
+              <h2 className="text-[18px] font-bold text-[#0B1C30] font-['Inter',sans-serif]">Today's Appointments</h2>
               <div className="flex items-center gap-3">
                 <button 
                   onClick={() => setShowFilter(!showFilter)}
@@ -525,24 +560,79 @@ export default function Dashboard() {
                         <td className="px-6 py-4 text-[12px] font-bold text-[#0B1C30] font-['Inter',sans-serif] whitespace-nowrap">{row.time}</td>
                         <td className="px-6 py-4">
                           <span className={`inline-flex items-center px-3 py-[3.5px] rounded-full text-[12px] font-bold font-['Inter',sans-serif]
-                            ${row.status === 'Checked In' || row.status === 'Confirmed'
-                              ? 'bg-[#DCFCE7] text-[#15803D]' 
-                              : row.status === 'Pending'
-                              ? 'bg-[#FEF3C7] text-[#B45309]'
+                            ${row.status === 'Checked In'
+                              ? 'bg-[#3B82F6]/10 text-[#1E40AF]' 
+                              : row.status === 'Confirmed'
+                              ? 'bg-[#22C55E]/10 text-[#166534]'
                               : row.status === 'Scheduled'
-                              ? 'bg-[#DBEAFE] text-[#061E8A]'
+                              ? 'bg-[#F97316]/10 text-[#C2410C]'
+                              : row.status === 'Cancelled'
+                              ? 'bg-[#EF4444]/10 text-[#991B1B]'
                               : 'bg-[#FFF0E6] text-[#FF7A00]'}`}
                           >
-                            {row.status === 'Checked In' ? 'Confirmed' : row.status}
+                            {row.status === 'Checked In' ? 'Checked In' : row.status}
                           </span>
                         </td>
-                        <td className="px-6 py-4">
+                        <td className="px-6 py-4 relative" onClick={(e) => e.stopPropagation()}>
                           <button 
-                            onClick={() => navigate("patient-checkin")}
-                            className="text-[#061E8A] text-[12px] font-bold font-['Inter',sans-serif] bg-transparent border-none cursor-pointer hover:underline uppercase whitespace-nowrap"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveDropdown(activeDropdown === row.dbId ? null : row.dbId);
+                            }}
+                            className="text-[#6B7280] hover:text-[#374151] bg-transparent border-none cursor-pointer flex items-center justify-center p-2 rounded-full hover:bg-gray-100"
                           >
-                            CHECK-IN
+                            <MoreVertical size={18} />
                           </button>
+                          {activeDropdown === row.dbId && (
+                            <div className="absolute right-6 top-10 w-44 bg-white border border-[#E5E7EB] rounded-[8px] shadow-lg z-10 py-1">
+                              {row.status !== 'Checked In' && (
+                                <button 
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    navigate("patient-checkin", { state: { autoPatientId: row.id } });
+                                    setActiveDropdown(null);
+                                  }}
+                                  className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Inter',sans-serif] bg-transparent border-none cursor-pointer"
+                                >
+                                  Check in
+                                </button>
+                              )}
+                              {row.status !== 'Checked In' && row.status !== 'Confirmed' && (
+                                <button 
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleStatusUpdate(row.dbId, 'Confirmed');
+                                    setActiveDropdown(null);
+                                  }}
+                                  className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Inter',sans-serif] bg-transparent border-none cursor-pointer"
+                                >
+                                  Mark as Confirmed
+                                </button>
+                              )}
+                              {row.status === 'Confirmed' && (
+                                <button 
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleStatusUpdate(row.dbId, 'Scheduled');
+                                    setActiveDropdown(null);
+                                  }}
+                                  className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Inter',sans-serif] bg-transparent border-none cursor-pointer"
+                                >
+                                  Mark as Scheduled
+                                </button>
+                              )}
+                              <button 
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  navigate(`appointments/reschedule-cancel/${row.dbId}`);
+                                  setActiveDropdown(null);
+                                }}
+                                className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Inter',sans-serif] bg-transparent border-none cursor-pointer"
+                              >
+                                Reschedule / Cancel
+                              </button>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     );
@@ -596,7 +686,7 @@ export default function Dashboard() {
         </div>
 
         {/* Sidebar - Right Column */}
-        <div className="col-span-12 lg:col-span-4 space-y-6">
+        <div className="col-span-12 lg:col-span-3 space-y-6">
           {/* Calendar Card */}
           <div className="bg-white rounded-[12px] shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[#C5C5D4] p-6 flex flex-col gap-6">
             {/* Header */}

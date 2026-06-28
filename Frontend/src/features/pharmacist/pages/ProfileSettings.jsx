@@ -2,16 +2,16 @@ import React from "react";
 import { ChevronRight, Pencil, User, Camera } from "lucide-react";
 
 export default function ProfileSettings() {
-  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0F2E6B] focus:bg-white transition-all font-semibold text-slate-800";
+  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-800";
   const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
-  const buttonCls = "flex items-center gap-2 bg-[#0F2E6B] hover:bg-[#0A1F4D] text-white px-5 py-2.5 rounded-lg text-xs font-bold shadow-md shadow-blue-900/10 hover:shadow-lg transition-all cursor-pointer";
+  const buttonCls = "flex items-center gap-2 bg-[#061E8A] hover:bg-[#04155f] text-white px-5 py-2.5 rounded-lg text-xs font-bold shadow-md shadow-blue-900/10 hover:shadow-lg transition-all cursor-pointer";
 
   return (
     <div className="bg-[#F2F4F7] min-h-screen p-8 text-left">
       {/* HEADER SECTION */}
       <div className="flex justify-between items-start mb-8">
         <div>
-          <h1 className="text-3xl font-extrabold text-[#0F2E6B] tracking-tight">Profile Settings</h1>
+          <h1 className="text-3xl font-extrabold text-[#061E8A] tracking-tight">Profile Settings</h1>
           <p className="text-slate-500 mt-1 font-medium text-sm">
             Manage your personal hospital account profile details.
           </p>

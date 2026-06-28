@@ -1,26 +1,54 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { getAuthHeaders } from "../services/receptionistService";
 import {
   Calendar, ChevronRight, ChevronLeft, User, Search,
   QrCode, Clock, Building2, Users, Printer, MessageSquare,
   CheckCircle2, RefreshCw, AlertCircle, BadgeCheck, FileText,
-  CreditCard, ChevronDown
+  CreditCard, ChevronDown, FileDown
 } from "lucide-react";
+import { jsPDF } from "jspdf";
+import "jspdf-autotable";
 import Swal from "sweetalert2";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
+import hospitalLogo from "../../../assets/healing_nest_logo.png";
 
-const TABS = ["Appointment ID", "Patient ID", "Scan QR / Barcode"];
+const TABS = ["Patient ID", "Appointment ID", "Scan QR / Barcode"];
 
 const STATUS_STYLE = {
-  "Checked In": { bg: "#DCFCE7", color: "#16A34A", label: "CHECKED IN" },
-  "Scheduled":  { bg: "#DCFCE7", color: "#16A34A", label: "APPOINTMENT CONFIRMED" },
+  "Checked In": { bg: "#EFF6FF", color: "#1E40AF", label: "CHECKED IN" },
+  "Confirmed":  { bg: "#ECFDF5", color: "#166534", label: "CONFIRMED" },
+  "Scheduled":  { bg: "#FFF7ED", color: "#C2410C", label: "SCHEDULED" },
   "Waiting":    { bg: "#FEF3C7", color: "#D97706", label: "WAITING" },
-  "Cancelled":  { bg: "#FEE2E2", color: "#DC2626", label: "CANCELLED" },
+  "Cancelled":  { bg: "#FEF2F2", color: "#991B1B", label: "CANCELLED" },
   "Completed":  { bg: "#F3F4F6", color: "#6B7280", label: "COMPLETED" },
-  "Arrived":    { bg: "#DBEAFE", color: "#1D4ED8", label: "ARRIVED" },
+  "Arrived":    { bg: "#EFF6FF", color: "#1D4ED8", label: "ARRIVED" },
 };
 
 const PAGE_SIZE = 5;
+
+const calculateAppointmentNumbers = (appointmentsList) => {
+  const sorted = [...appointmentsList].sort((a, b) => {
+    const idA = parseInt(String(a.appointmentId || a.id || "").replace(/\D/g,'')) || 0;
+    const idB = parseInt(String(b.appointmentId || b.id || "").replace(/\D/g,'')) || 0;
+    return idA - idB;
+  });
+  const counts = {};
+  const idToNo = {};
+  sorted.forEach(appt => {
+    const docName = appt.doctorName || appt.doctor?.name || "";
+    const cleanDoc = docName.replace(/^Dr\.\s+/i, '').trim();
+    const date = appt.appointmentDate || "";
+    let time = appt.appointmentTime || "";
+    if (time.includes(".")) time = time.replace(".", ":");
+    
+    const key = `${cleanDoc}_${date}_${time}`;
+    if (!counts[key]) counts[key] = 0;
+    counts[key] += 1;
+    
+    idToNo[appt.appointmentId || appt.id] = counts[key];
+  });
+  return idToNo;
+};
 
 export default function PatientCheckIn() {
   const navigate = useNavigate();
@@ -32,8 +60,38 @@ export default function PatientCheckIn() {
   const [todayRows, setTodayRows]       = useState([]);
   const [loadingToday, setLoadingToday] = useState(true);
   const [checkingIn, setCheckingIn]     = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState("Cash");
+  const [fees, setFees] = useState({ doctorFee: 0, hospitalFee: 0, total: 0 });
   const [tokenNo, setTokenNo]           = useState(null);
   const [page, setPage]                 = useState(1);
+  const location = useLocation();
+  const [rooms, setRooms]               = useState([]);
+  const verifyCardRef = useRef(null);
+  const tokenCardRef  = useRef(null);
+
+  const fetchRooms = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/consultation-rooms", { headers: getAuthHeaders() });
+      if (res.ok) setRooms(await res.json());
+    } catch(e) {}
+  }, []);
+
+  useEffect(() => {
+    if (location.state?.autoPatientId) {
+      setSearchVal(location.state.autoPatientId);
+      setActiveTab(0);
+    }
+  }, [location.state]);
+
+  useEffect(() => {
+    if (found && verifyCardRef.current && tokenCardRef.current) {
+      const h = verifyCardRef.current.offsetHeight;
+      tokenCardRef.current.style.minHeight = h + "px";
+    } else if (!found && tokenCardRef.current) {
+      tokenCardRef.current.style.minHeight = "auto";
+    }
+  }, [found]);
+
 
   // Date display
   const today = new Date();
@@ -48,36 +106,52 @@ export default function PatientCheckIn() {
       const res = await fetch("/api/appointments/today", { headers: getAuthHeaders() });
       if (res.ok) {
         const data = await res.json();
-        setTodayRows(data.map(a => ({
-          dbId:          a.id,
+        const idToNo = calculateAppointmentNumbers(data);
+        const mapped = data.map(a => ({
+          dbId:          a.appointmentId || a.id,
           time:          a.appointmentTime || "—",
-          patientName:   a.patient?.name || "—",
-          patientId:     a.patient?.patientId || "—",
-          appointmentId: buildAptId(a),
-          doctor:        a.doctor?.name || "—",
-          department:    a.doctor?.specialization || "—",
+          patientName:   a.patientName || a.patient?.name || "—",
+          patientId:     a.patientId || a.patient?.patientId || "—",
+          appointmentId: a.appointmentId || a.id,
+          doctor:        a.doctorName || a.doctor?.name || "—",
+          department:    a.department || a.doctor?.specialization || "—",
           status:        a.status || "Scheduled",
           arrived:       a.arrived,
           purpose:       a.purpose || "Consultation",
-          appointmentNo: a.appointmentNo,
+          appointmentNo: idToNo[a.appointmentId || a.id] || a.appointmentNo,
           gender:        a.patient?.gender || "",
           age:           a.patient?.age || "",
           mobile:        a.patient?.mobileNumber || "",
           paymentStatus: "—",
-        })));
+        }));
+        setTodayRows(mapped.filter(r => r.status === "Checked In" || r.status === "Completed" || r.arrived));
       }
     } catch (e) { console.error(e); }
     finally { setLoadingToday(false); }
   }, []);
 
-  useEffect(() => { fetchToday(); }, [fetchToday]);
+  useEffect(() => { fetchToday(); fetchRooms(); }, [fetchToday, fetchRooms]);
 
-  // Build a human-readable appointment ID from DB record
-  function buildAptId(a) {
-    if (!a.appointmentDate || !a.appointmentNo) return `APT-${a.id}`;
-    const d = a.appointmentDate.replace(/-/g, "");
-    return `APT-${d}-${String(a.appointmentNo).padStart(4, "0")}`;
-  }
+  // Fetch fees when a patient is selected
+  useEffect(() => {
+    if (found && found.dbId) {
+      const getFees = async () => {
+        try {
+          const res = await fetch(`/api/appointments/${found.dbId}/fees`, { headers: getAuthHeaders() });
+          if (res.ok) {
+            const data = await res.json();
+            setFees(data);
+          } else {
+            setFees({ doctorFee: 0, hospitalFee: 0, total: 0 });
+          }
+        } catch (e) {
+          console.error("Error fetching fees", e);
+          setFees({ doctorFee: 0, hospitalFee: 0, total: 0 });
+        }
+      };
+      getFees();
+    }
+  }, [found?.dbId]);
 
   // ── Verify Patient ──────────────────────────────────────────────────
   const handleVerify = async () => {
@@ -89,44 +163,67 @@ export default function PatientCheckIn() {
       const res = await fetch("/api/appointments/all", { headers: getAuthHeaders() });
       if (!res.ok) throw new Error();
       const all = await res.json();
+      const idToNo = calculateAppointmentNumbers(all);
       let match = null;
       const q = searchVal.trim().toLowerCase();
 
       if (activeTab === 0) {
-        // Search by Appointment ID (e.g. APT-20240510-0145)
-        match = all.find(a => buildAptId(a).toLowerCase() === q || String(a.id) === q);
-      } else if (activeTab === 1) {
         // Search by Patient ID
-        match = all.find(a => a.patient?.patientId?.toLowerCase() === q);
+        match = all.find(a => (a.patientId || a.patient?.patientId)?.toLowerCase() === q);
+      } else if (activeTab === 1) {
+        // Search by Appointment ID
+        match = all.find(a => String(a.appointmentId || a.id).toLowerCase() === q);
       } else {
         // Scan QR / Barcode — try both
         match = all.find(a =>
-          buildAptId(a).toLowerCase() === q ||
-          a.patient?.patientId?.toLowerCase() === q ||
-          String(a.id) === q
+          (a.patientId || a.patient?.patientId)?.toLowerCase() === q ||
+          String(a.appointmentId || a.id).toLowerCase() === q
         );
       }
 
       if (match) {
+        let patientAge = match.patient?.age || "—";
+        let patientGender = match.patient?.gender || "—";
+        let patientMobile = match.patient?.mobileNumber || "—";
+        
+        const patId = match.patientId || match.patient?.patientId;
+        if (patId && patientAge === "—") {
+          try {
+            const pRes = await fetch(`/api/patients/${patId}`, { headers: getAuthHeaders() });
+            if (pRes.ok) {
+              const pData = await pRes.json();
+              patientAge = pData.age || "—";
+              patientGender = pData.gender || "—";
+              patientMobile = pData.mobileNumber || "—";
+            }
+          } catch(e) {}
+        }
+
         setFound({
-          dbId:          match.id,
-          appointmentId: buildAptId(match),
-          patientName:   match.patient?.name || "Unknown",
-          patientId:     match.patient?.patientId || "—",
-          age:           match.patient?.age || "—",
-          gender:        match.patient?.gender || "—",
-          mobile:        match.patient?.mobileNumber || "—",
-          doctor:        match.doctor?.name || "—",
-          department:    match.doctor?.specialization || "—",
+          dbId:          match.appointmentId || match.id,
+          appointmentId: match.appointmentId || match.id,
+          patientName:   match.patientName || match.patient?.name || "Unknown",
+          patientId:     patId || "—",
+          age:           patientAge,
+          gender:        patientGender,
+          mobile:        patientMobile,
+          doctor:        match.doctorName || match.doctor?.name || "—",
+          department:    match.department || match.doctor?.specialization || "—",
           date:          match.appointmentDate || "—",
           time:          match.appointmentTime || "—",
           purpose:       match.purpose || "Consultation",
           status:        match.status || "Scheduled",
           arrived:       match.arrived,
-          paymentStatus: "—",
-          appointmentNo: match.appointmentNo,
+          paymentStatus: "Pending",
+          appointmentNo: idToNo[match.appointmentId || match.id] || match.appointmentNo,
         });
-        setTokenNo(null);
+
+        if (match.status === "Checked In") {
+          const numericPart = String(match.appointmentId || match.id).replace(/\D/g, '');
+          setTokenNo(numericPart.padStart(3, "0"));
+        } else {
+          setTokenNo(null);
+        }
       } else {
         setNotFound(true);
       }
@@ -139,14 +236,28 @@ export default function PatientCheckIn() {
     if (!found) return;
     setCheckingIn(true);
     try {
-      const res = await fetch(`/api/appointments/${found.dbId}/checkin`, {
+      const res = await fetch(`/api/appointments/${found.dbId}/checkin?method=${paymentMethod}`, {
         method: "PATCH",
         headers: getAuthHeaders(),
       });
       if (res.ok) {
-        const token = `C-${String(found.appointmentNo || found.dbId).padStart(3, "0")}`;
+        const numericPart = String(found.dbId).replace(/\D/g, '');
+        const token = numericPart.padStart(3, "0");
         setTokenNo(token);
         setFound(prev => ({ ...prev, status: "Checked In" }));
+        
+        // Immediately add to today's arrivals
+        setTodayRows(prev => {
+          const exists = prev.find(r => String(r.dbId) === String(found.dbId));
+          if (exists) {
+            return prev.map(r => String(r.dbId) === String(found.dbId) ? { ...r, status: "Checked In" } : r);
+          } else {
+            return [{ ...found, status: "Checked In" }, ...prev];
+          }
+        });
+
+
+
         fetchToday();
         Swal.fire({ title: "Check-In Successful!", text: `Token: ${token}`, icon: "success", timer: 2000, showConfirmButton: false });
       } else {
@@ -156,14 +267,88 @@ export default function PatientCheckIn() {
     finally { setCheckingIn(false); }
   };
 
+  // ── Print Token (2-Sided PDF) ───────────────────────────────────────
+  const handlePrintInvoice = () => {
+    if (!found) return;
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+    
+    // Header
+    if (hospitalLogo) {
+      try { doc.addImage(hospitalLogo, 'PNG', 14, 15, 30, 30); } catch(e){}
+    }
+    doc.setFontSize(22);
+    doc.setTextColor(30, 58, 138);
+    doc.text("Healing Nest Care", 50, 25);
+    doc.setFontSize(10);
+    doc.setTextColor(100, 116, 139);
+    doc.text("123 Health Avenue, Medical District", 50, 32);
+    doc.text("Phone: +1 234 567 8900 | Email: contact@healingnest.com", 50, 38);
+    
+    // Invoice Title
+    doc.setFontSize(16);
+    doc.setTextColor(15, 23, 42);
+    doc.text("PAYMENT INVOICE", pageWidth - 14, 25, { align: 'right' });
+    doc.setFontSize(10);
+    doc.text(`Date: ${found.date}`, pageWidth - 14, 32, { align: 'right' });
+    
+    // Large Appointment Number
+    doc.setFontSize(18);
+    doc.setTextColor(30, 58, 138); // Blue color for emphasis
+    doc.text(`Apt No: ${found.appointmentNo || found.dbId}`, pageWidth - 14, 42, { align: 'right' });
+    
+    doc.line(14, 50, pageWidth - 14, 50);
+    
+    // Patient Details
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text("Billed To:", 14, 60);
+    doc.setFontSize(10);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`Patient Name: ${found.patientName}`, 14, 66);
+    doc.text(`Patient ID: ${found.patientId}`, 14, 72);    
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text("Appointment Details:", pageWidth / 2, 60);
+    doc.setFontSize(10);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`Doctor: Dr. ${found.doctor}`, pageWidth / 2, 66);
+    doc.text(`Department: ${found.department}`, pageWidth / 2, 72);
+    doc.text(`Time: ${found.time}`, pageWidth / 2, 78);
+    
+    // Payment Details Table
+    doc.autoTable({
+      startY: 90,
+      head: [['Description', 'Amount (Rs.)']],
+      body: [
+        ['Doctor Consultation Fee', fees.doctorFee.toFixed(2)],
+        ['Hospital Service Fee', fees.hospitalFee.toFixed(2)],
+      ],
+      foot: [['Total Amount', fees.total.toFixed(2)]],
+      theme: 'grid',
+      headStyles: { fillColor: [30, 58, 138] },
+      footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42] }
+    });
+    
+    // Footer details
+    const finalY = doc.lastAutoTable.finalY + 20;
+    doc.setFontSize(10);
+    doc.text(`Payment Method: ${paymentMethod}`, 14, finalY);
+    doc.text(`Payment Status: ${found.paymentStatus === 'Paid' ? 'PAID' : 'PENDING'}`, 14, finalY + 6);
+    
+    doc.setFontSize(10);
+    doc.setTextColor(148, 163, 184);
+    doc.text("Thank you for choosing Healing Nest Care.", pageWidth / 2, 280, { align: 'center' });
+    
+    doc.save(`Invoice_${found.patientName}_${found.dbId}.pdf`);
+  };
+
+
   // ── Pagination ──────────────────────────────────────────────────────
   const totalPages = Math.max(1, Math.ceil(todayRows.length / PAGE_SIZE));
   const pageRows   = todayRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const getStatusStyle = (status, arrived) => {
-    if (status === "Scheduled" && arrived) {
-      return { bg: "#DCFCE7", color: "#15803D", label: "APPOINTMENT CONFIRMED" };
-    }
     return STATUS_STYLE[status] || { bg: "#F3F4F6", color: "#6B7280", label: status?.toUpperCase() || "—" };
   };
 
@@ -208,8 +393,8 @@ export default function PatientCheckIn() {
                   className={`ci-tab ${activeTab === i ? "ci-tab-active" : ""}`}
                   onClick={() => { setActiveTab(i); setFound(null); setNotFound(false); setSearchVal(""); }}
                 >
-                  {i === 0 && <Calendar size={14} />}
-                  {i === 1 && <User size={14} />}
+                  {i === 0 && <User size={14} />}
+                  {i === 1 && <Calendar size={14} />}
                   {i === 2 && <QrCode size={14} />}
                   {t}
                 </button>
@@ -222,8 +407,8 @@ export default function PatientCheckIn() {
                 <input
                   className="ci-search-input"
                   placeholder={
-                    activeTab === 0 ? "e.g. APT-20240510-0145" :
-                    activeTab === 1 ? "e.g. HMS121" :
+                    activeTab === 0 ? "e.g. HMS121" :
+                    activeTab === 1 ? "e.g. API303" :
                     "Scan or enter QR / Barcode value"
                   }
                   value={searchVal}
@@ -248,7 +433,7 @@ export default function PatientCheckIn() {
 
           {/* Current Appointment Verification */}
           {found && (
-            <div className="ci-card ci-verify-card">
+            <div className="ci-card ci-verify-card" ref={verifyCardRef}>
               <p className="ci-section-label">CURRENT APPOINTMENT VERIFICATION</p>
               <div className="ci-patient-row">
                 {/* Left Block: Avatar + Patient Info */}
@@ -291,8 +476,8 @@ export default function PatientCheckIn() {
                   <div className="ci-detail-item">
                     <BadgeCheck size={16} className="ci-detail-icon" />
                     <div className="ci-detail-text">
-                      <span className="ci-detail-label">APPOINTMENT ID</span>
-                      <span className="ci-detail-val">{found.appointmentId}</span>
+                      <span className="ci-detail-label">APPOINTMENT NO</span>
+                      <span className="ci-detail-val">{(found.appointmentNo || found.appointmentId)?.toString().replace('#', '')}</span>
                     </div>
                   </div>
                   <div className="ci-detail-item">
@@ -310,10 +495,10 @@ export default function PatientCheckIn() {
                     </div>
                   </div>
                   <div className="ci-detail-item">
-                    <Building2 size={16} className="ci-detail-icon" />
+                    <Users size={16} className="ci-detail-icon" />
                     <div className="ci-detail-text">
                       <span className="ci-detail-label">DEPARTMENT</span>
-                      <span className="ci-detail-val">{found.department}</span>
+                      <span className="ci-detail-val">{found.department || "N/A"}</span>
                     </div>
                   </div>
                   <div className="ci-detail-item">
@@ -324,10 +509,10 @@ export default function PatientCheckIn() {
                     </div>
                   </div>
                   <div className="ci-detail-item">
-                    <CreditCard size={16} className="ci-detail-icon" />
+                    <Building2 size={16} className="ci-detail-icon" />
                     <div className="ci-detail-text">
-                      <span className="ci-detail-label">PAYMENT STATUS</span>
-                      <span className="ci-payment-badge">{found.paymentStatus === "—" ? "PAID" : found.paymentStatus}</span>
+                      <span className="ci-detail-label">ASSIGNED ROOM</span>
+                      <span className="ci-detail-val">{rooms.find(r => r.assignedDoctor === found.doctor)?.roomNumber || "Room N/A"}</span>
                     </div>
                   </div>
                 </div>
@@ -339,12 +524,19 @@ export default function PatientCheckIn() {
                   <Calendar size={15} /> Change Appointment
                 </button>
                 <button
-                  className="ci-checkin-btn"
+                  className="ci-checkin-btn flex items-center justify-center gap-2"
                   onClick={handleCheckIn}
-                  disabled={checkingIn || found.status === "Checked In"}
+                  disabled={checkingIn || found.status === "Checked In" || found.paymentStatus !== "Paid"}
+                  style={{ opacity: (checkingIn || found.status === "Checked In" || found.paymentStatus !== "Paid") ? 0.6 : 1, cursor: (checkingIn || found.status === "Checked In" || found.paymentStatus !== "Paid") ? "not-allowed" : "pointer" }}
                 >
                   <CheckCircle2 size={15} />
-                  {found.status === "Checked In" ? "Already Checked In" : checkingIn ? "Processing..." : "Mark Check-In"}
+                  {found.status === "Checked In" 
+                    ? "Already Checked In" 
+                    : found.paymentStatus !== "Paid"
+                    ? "Payment Pending"
+                    : checkingIn 
+                    ? "Processing..." 
+                    : "Mark Check-In"}
                 </button>
               </div>
             </div>
@@ -363,20 +555,18 @@ export default function PatientCheckIn() {
               <table className="ci-table">
                 <thead>
                   <tr>
-                    {["TIME","PATIENT NAME","APPOINTMENT ID","DOCTOR","DEPARTMENT","STATUS"].map(h => (
+                    {["TIME","PATIENT NAME","APPOINTMENT ID","DOCTOR","DEPARTMENT"].map(h => (
                       <th key={h} className="ci-th">{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {loadingToday ? (
-                    <tr><td colSpan={6} className="ci-empty">Loading...</td></tr>
+                    <tr><td colSpan={5} className="ci-empty">Loading...</td></tr>
                   ) : pageRows.length === 0 ? (
-                    <tr><td colSpan={6} className="ci-empty">No arrivals today.</td></tr>
+                    <tr><td colSpan={5} className="ci-empty">No arrivals today.</td></tr>
                   ) : pageRows.map((r, i) => {
-                    const st = (r.status === "Scheduled" && r.arrived)
-                      ? { bg: "#DBEAFE", color: "#061E8A", label: "ARRIVED" }
-                      : getStatusStyle(r.status, r.arrived);
+                    const st = getStatusStyle(r.status, r.arrived);
                     return (
                       <tr key={i} className="ci-tr" onClick={() => setFound({
                         dbId: r.dbId, appointmentId: r.appointmentId,
@@ -386,18 +576,13 @@ export default function PatientCheckIn() {
                         date: r.time ? today.toISOString().slice(0,10) : "—",
                         time: r.time, purpose: r.purpose, status: r.status,
                         arrived: r.arrived,
-                        paymentStatus: "—", appointmentNo: r.appointmentNo,
+                        paymentStatus: "Pending", appointmentNo: r.appointmentNo,
                       })}>
                         <td className="ci-td">{r.time}</td>
                         <td className="ci-td ci-td-bold">{r.patientName}</td>
                         <td className="ci-td">{r.appointmentId}</td>
                         <td className="ci-td">Dr. {r.doctor}</td>
                         <td className="ci-td">{r.department}</td>
-                        <td className="ci-td">
-                          <span className="ci-status-pill" style={{ background: st.bg, color: st.color }}>
-                            {st.label}
-                          </span>
-                        </td>
                       </tr>
                     );
                   })}
@@ -433,56 +618,60 @@ export default function PatientCheckIn() {
         <div className="ci-right">
 
           {/* Queue Token */}
-          <div className="ci-card ci-token-card">
-            <h3 className="ci-right-title">Queue Token</h3>
-            <div className="ci-token-box">
-              <p className="ci-token-label">YOUR TOKEN NUMBER</p>
-              <p className="ci-token-number">{tokenNo || "—"}</p>
-              <p className="ci-token-sub">
-                {tokenNo ? "Please proceed to the assigned room" : "Complete check-in to generate token"}
-              </p>
+          <div className="ci-card ci-token-card" ref={tokenCardRef} style={{ display: "flex", flexDirection: "column" }}>
+            <h3 className="ci-right-title" style={{ marginBottom: '20px' }}>Payment Details</h3>
+            
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '40px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontSize: '14px' }}>
+                <span>Doctor Fee</span>
+                <span style={{ fontWeight: '500', color: '#0F172A' }}>Rs. {fees.doctorFee.toFixed(2)}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontSize: '14px' }}>
+                <span>Hospital Fee</span>
+                <span style={{ fontWeight: '500', color: '#0F172A' }}>Rs. {fees.hospitalFee.toFixed(2)}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#0F172A', fontSize: '16px', fontWeight: 'bold', borderTop: '1px dashed #CBD5E1', paddingTop: '12px', marginTop: '4px' }}>
+                <span>Total Amount</span>
+                <span style={{ color: '#1E3A8A' }}>Rs. {fees.total.toFixed(2)}</span>
+              </div>
             </div>
 
-            {found && (
-              <>
-                <div className="ci-meta-row">
-                  <Clock size={16} className="ci-meta-icon" />
-                  <div>
-                    <p className="ci-meta-label">ESTIMATED WAITING TIME</p>
-                    <p className="ci-meta-val">
-                      {todayRows.filter(r => r.status === "Waiting").length * 10 || 18} min
-                      <span className="ci-meta-live">● Updated just now</span>
-                    </p>
-                  </div>
-                </div>
-                <div className="ci-meta-row">
-                  <Building2 size={16} className="ci-meta-icon" />
-                  <div>
-                    <p className="ci-meta-label">ASSIGNED CONSULTATION ROOM</p>
-                    <p className="ci-meta-val">Room {200 + (found.appointmentNo || found.dbId)}</p>
-                    <p className="ci-meta-sub-dept">{found.department} OPD</p>
-                  </div>
-                </div>
-                <div className="ci-meta-row">
-                  <Users size={16} className="ci-meta-icon" />
-                  <div>
-                    <p className="ci-meta-label">PEOPLE AHEAD</p>
-                    <p className="ci-meta-val">
-                      {todayRows.filter(r => r.status === "Waiting" || r.status === "Scheduled").length || 5}
-                    </p>
-                    <p className="ci-meta-sub">Including you</p>
-                  </div>
-                </div>
-              </>
-            )}
+            <div style={{ marginBottom: '20px' }}>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#64748B', marginBottom: '8px', textTransform: 'uppercase' }}>Payment Method</label>
+              <select 
+                value={paymentMethod} 
+                onChange={e => setPaymentMethod(e.target.value)}
+                disabled={found?.status === "Checked In"}
+                style={{ width: '100%', padding: '10px 12px', paddingRight: '36px', borderRadius: '8px', border: '1px solid #E2E8F0', outline: 'none', color: '#0F172A', fontSize: '14px', backgroundColor: found?.status === "Checked In" ? '#F8FAFC' : 'white', cursor: found?.status === "Checked In" ? 'not-allowed' : 'pointer', WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none', backgroundImage: 'url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2364748B%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E")', backgroundRepeat: 'no-repeat', backgroundPosition: 'right 16px center', backgroundSize: '10px auto' }}
+              >
+                <option value="Cash">Cash</option>
+                <option value="Card">Card</option>
+                <option value="Insurance">Insurance</option>
+              </select>
+            </div>
 
-            <button className="ci-print-btn" disabled={!tokenNo}>
-              <Printer size={15} /> Print Token
-            </button>
-            <button className="ci-sms-btn" disabled={!tokenNo}>
-              <MessageSquare size={15} /> Send Token via SMS
+            <div style={{ marginBottom: '20px' }}>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#64748B', marginBottom: '8px', textTransform: 'uppercase' }}>Payment Status</label>
+              <select 
+                value={found?.paymentStatus || "Pending"} 
+                onChange={e => setFound({ ...found, paymentStatus: e.target.value })}
+                disabled={found?.status === "Checked In"}
+                style={{ width: '100%', padding: '10px 12px', paddingRight: '36px', borderRadius: '8px', border: '1px solid #E2E8F0', outline: 'none', color: '#0F172A', fontSize: '14px', backgroundColor: found?.status === "Checked In" ? '#F8FAFC' : 'white', cursor: found?.status === "Checked In" ? 'not-allowed' : 'pointer', WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none', backgroundImage: 'url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2364748B%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E")', backgroundRepeat: 'no-repeat', backgroundPosition: 'right 16px center', backgroundSize: '10px auto' }}
+              >
+                <option value="Pending">Pending</option>
+                <option value="Paid">Paid</option>
+              </select>
+            </div>
+
+            <p style={{ fontSize: '12px', color: '#64748B', lineHeight: '1.5', marginBottom: '24px', textAlign: 'center' }}>
+              Please ensure the payment is collected via the selected method before completing the check-in process. You can print the invoice below.
+            </p>
+
+            <button className="ci-print-btn" disabled={!found} onClick={handlePrintInvoice} style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+              <FileDown size={16} /> Print Invoice
             </button>
           </div>
+
 
           {/* Check-In Tips */}
           <div className="ci-card ci-tips-card">
@@ -493,7 +682,7 @@ export default function PatientCheckIn() {
             {[
               "Verify patient details before check-in.",
               "Ensure payment is completed, if required.",
-              "Issue queue token and inform patient.",
+              "Issue payment invoice and inform patient.",
             ].map((tip, i) => (
               <div key={i} className="ci-tip-row">
                 <CheckCircle2 size={16} className="ci-tip-check" />
@@ -509,7 +698,7 @@ export default function PatientCheckIn() {
         .ci-page {
           background: #F8FAFC;
           min-height: 100vh;
-          padding: 32px 64px;
+          padding: 32px;
           font-family: 'Inter', sans-serif;
         }
 
@@ -521,7 +710,7 @@ export default function PatientCheckIn() {
           margin-bottom: 20px;
         }
         .ci-header-left {
-          margin-left: -32px;
+          margin-left: 0;
         }
         .ci-breadcrumb { color: #061E8A; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
         .ci-title { font-size: 28px; font-weight: 800; color: #061E8A; margin: 0 0 6px; line-height: 1.2; }
@@ -540,16 +729,16 @@ export default function PatientCheckIn() {
         /* Body */
         .ci-body {
           display: grid;
-          grid-template-columns: minmax(0, 722.67px) 349.33px;
+          grid-template-columns: minmax(0, 1fr) 349.33px;
           gap: 24px;
           align-items: start;
-          max-width: 1096px;
+          max-width: 100%;
         }
         .ci-left {
           display: flex;
           flex-direction: column;
           gap: 24px;
-          margin-left: 24px;
+          margin-left: 0;
         }
         .ci-right { display: flex; flex-direction: column; gap: 24px; }
 
@@ -869,14 +1058,6 @@ export default function PatientCheckIn() {
         }
         .ci-print-btn:hover { opacity: 0.88; }
         .ci-print-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-        .ci-sms-btn {
-          display: flex; align-items: center; justify-content: center; gap: 8px;
-          width: 100%; padding: 12px; border: 1.5px solid #D1D5DB; border-radius: 10px;
-          background: #fff; color: #374151; font-size: 13.5px; font-weight: 700;
-          cursor: pointer; font-family: 'Inter', sans-serif; transition: background 0.2s;
-        }
-        .ci-sms-btn:hover { background: #F9FAFB; }
-        .ci-sms-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
         /* Tips */
         .ci-tips-card { padding: 16px 20px; }

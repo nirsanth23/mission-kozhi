@@ -19,9 +19,14 @@ public class DoctorAppointmentDto {
     private String doctorCode;
     private String doctorName;
     private LocalDateTime appointmentDateTime;
+    private String appointmentDate;
+    private String appointmentTime;
     private String status;
     private String notes;
     private String diagnosis;
+    private String department;
+    private String consultationType;
+    private String priority;
 
     public DoctorAppointmentDto() {
     }

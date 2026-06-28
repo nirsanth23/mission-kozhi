@@ -220,7 +220,7 @@ export default function Dashboard() {
       {/* HEADER SECTION */}
       <div className="flex justify-between items-start mb-8">
         <div>
-          <h1 className="text-3xl font-extrabold text-[#0F2E6B] tracking-tight">Pharmacy Intelligence</h1>
+          <h1 className="text-3xl font-extrabold text-[#061E8A] tracking-tight">Pharmacy Intelligence</h1>
           <p className="text-slate-500 mt-1 font-medium text-sm">
             Overview for {formatOverviewDate()} • <span className="text-slate-400 font-normal">Shift: {shiftLabel} (Inpatient)</span>
           </p>
@@ -231,7 +231,7 @@ export default function Dashboard() {
           </button>
           <button
             onClick={() => navigate("/medicines/new")}
-            className="flex items-center gap-2 bg-[#0F2E6B] px-4 py-2 rounded-lg font-bold text-white text-xs hover:bg-[#0A1F4D] shadow-md shadow-blue-900/10 transition-colors"
+            className="flex items-center gap-2 bg-[#061E8A] px-4 py-2 rounded-lg font-bold text-white text-xs hover:bg-[#04155f] shadow-md shadow-blue-900/10 transition-colors"
           >
             <Plus size={16} /> Add Medicine
           </button>
@@ -244,7 +244,7 @@ export default function Dashboard() {
           label="TOTAL STOCK ITEMS"
           value={medicinesAvailable}
           trend={`${medicines.length} medicines`}
-          fontColor="#0F2E6B"
+          fontColor="#061E8A"
           onClick={() => navigate("/inventory")}
         />
         <InventoryStatCard
@@ -280,7 +280,7 @@ export default function Dashboard() {
         <div className="col-span-8 bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden flex flex-col justify-between">
           <div>
             <div className="px-6 py-5 flex justify-between items-center border-b border-slate-100 bg-slate-50/20">
-              <h2 className="text-sm font-extrabold text-[#0F2E6B] flex items-center gap-2">
+              <h2 className="text-sm font-extrabold text-[#061E8A] flex items-center gap-2">
                 <FileText size={18} /> Active Prescription Queue
               </h2>
               <div className="flex gap-2">
@@ -325,7 +325,7 @@ export default function Dashboard() {
                           <div className="text-[10px] text-slate-400 font-medium mt-0.5">{row.duration}</div>
                         </td>
                         <td className="px-6 py-4 text-right">
-                          <Link to={row.route} className="inline-block p-1.5 text-slate-400 hover:text-[#0F2E6B] hover:bg-slate-50 rounded-lg transition-colors">
+                          <Link to={row.route} className="inline-block p-1.5 text-slate-400 hover:text-[#061E8A] hover:bg-slate-50 rounded-lg transition-colors">
                             <ChevronRight size={16} />
                           </Link>
                         </td>
@@ -358,7 +358,7 @@ export default function Dashboard() {
                 const height = `${Math.max((bucket.count / maxThroughput) * 100, bucket.count > 0 ? 25 : 10)}%`;
                 return (
                   <div key={`${bucket.label}-${i}`} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
-                    <div className="w-full rounded-t bg-[#0F2E6B] opacity-90 hover:opacity-100 transition-opacity" style={{ height }} />
+                    <div className="w-full rounded-t bg-[#061E8A] opacity-90 hover:opacity-100 transition-opacity" style={{ height }} />
                     <span className="text-[9px] font-bold text-slate-400">{bucket.label}</span>
                   </div>
                 );
@@ -366,7 +366,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <div className="bg-[#0F2E6B] p-6 rounded-2xl text-white shadow-lg shadow-blue-900/10">
+          <div className="bg-[#061E8A] p-6 rounded-2xl text-white shadow-lg shadow-blue-900/10">
             <h3 className="text-xs font-bold uppercase tracking-wider mb-4">Pharmacy Actions</h3>
             <div className="grid grid-cols-2 gap-2 text-[9px] font-black tracking-wider uppercase">
               <button onClick={() => navigate("/inventory")} className="bg-white/10 hover:bg-white/20 p-3.5 rounded-xl flex flex-col items-center gap-2 transition-all">SCAN MED</button>
@@ -381,7 +381,7 @@ export default function Dashboard() {
       {/* BOTTOM: Critical Inventory Items */}
       <div className="mt-8">
         <div className="flex justify-between items-center mb-4">
-          <h2 className="text-sm font-extrabold text-[#0F2E6B] uppercase tracking-wider">Critical Inventory Items</h2>
+          <h2 className="text-sm font-extrabold text-[#061E8A] uppercase tracking-wider">Critical Inventory Items</h2>
           <button
             onClick={() => navigate("/inventory")}
             className="text-blue-600 font-extrabold text-xs hover:underline"
@@ -431,7 +431,7 @@ function InventoryStatCard({ label, value, trend, isBlueBorder, isRedBorder, isO
       <div className="flex items-baseline justify-between gap-2 w-full mt-auto">
         <span
           className={`text-3xl font-black leading-none ${isFontClass ? fontColor : ''}`}
-          style={fontColor && !isFontClass ? { color: fontColor } : (!fontColor ? { color: '#0F2E6B' } : undefined)}
+          style={fontColor && !isFontClass ? { color: fontColor } : (!fontColor ? { color: '#061E8A' } : undefined)}
         >
           {value}
         </span>

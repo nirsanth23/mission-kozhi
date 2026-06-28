@@ -3,6 +3,8 @@ package com.hms.Backend.doctor.controller;
 import java.util.List;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -25,6 +27,18 @@ public class DoctorPrescriptionController {
 
     public DoctorPrescriptionController(DoctorPrescriptionService doctorPrescriptionService) {
         this.doctorPrescriptionService = doctorPrescriptionService;
+    }
+
+    @GetMapping
+    public List<DoctorPrescriptionDto> getDoctorPrescriptions() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String currentDoctorCode = "HMS-DOC-002"; // default/fallback
+        if (authentication != null && authentication.isAuthenticated()
+                && authentication.getName() != null
+                && !"anonymousUser".equalsIgnoreCase(authentication.getName())) {
+            currentDoctorCode = authentication.getName().trim();
+        }
+        return doctorPrescriptionService.getPrescriptionsByDoctor(currentDoctorCode);
     }
 
     @GetMapping("/medicines")

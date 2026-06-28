@@ -96,6 +96,7 @@ public class DoctorPrescriptionService {
             item.setAfternoonDose(defaultDose(itemRequest.getAfternoonDose()));
             item.setNightDose(defaultDose(itemRequest.getNightDose()));
             item.setDuration(trimToNull(itemRequest.getDuration()));
+            item.setSpecialInstructions(trimToNull(itemRequest.getSpecialInstructions()));
             items.add(item);
         }
         prescription.setItems(items);
@@ -247,10 +248,19 @@ public class DoctorPrescriptionService {
                 itemDto.setAfternoonDose(item.getAfternoonDose());
                 itemDto.setNightDose(item.getNightDose());
                 itemDto.setDuration(item.getDuration());
+                itemDto.setSpecialInstructions(item.getSpecialInstructions());
                 return itemDto;
             }).toList()
         );
         return dto;
+    }
+
+    @Transactional(readOnly = true)
+    public List<DoctorPrescriptionDto> getPrescriptionsByDoctor(String doctorCode) {
+        return doctorPrescriptionRepository.findByDoctorCodeOrderBySentToPharmacyAtDesc(doctorCode)
+            .stream()
+            .map(this::toPrescriptionDto)
+            .toList();
     }
 
 }

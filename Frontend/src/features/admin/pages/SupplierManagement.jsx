@@ -22,7 +22,10 @@ import {
   CheckCircle,
   HelpCircle,
   User,
-  FileText
+  FileText,
+  Tag,
+  X,
+  Eye
 } from "lucide-react";
 
 const DEFAULT_MOCK_SUPPLIERS = [
@@ -74,7 +77,11 @@ export default function SupplierManagement() {
     fetchSuppliers,
     createSupplier,
     updateSupplier,
-    deleteSupplier
+    deleteSupplier,
+    supplierRequests = [],
+    fetchSupplierRequests,
+    approveSupplierRequest,
+    rejectSupplierRequest
   } = useMedicines();
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -82,6 +89,8 @@ export default function SupplierManagement() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState(null);
   const [seeding, setSeeding] = useState(false);
+  const [viewingSupplier, setViewingSupplier] = useState(null);
+  const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
 
   // Form state
   const [form, setForm] = useState({
@@ -102,7 +111,8 @@ export default function SupplierManagement() {
   // Load suppliers on mount
   useEffect(() => {
     fetchSuppliers();
-  }, [fetchSuppliers]);
+    fetchSupplierRequests?.();
+  }, [fetchSuppliers, fetchSupplierRequests]);
 
   // Seeding check: if database has 0 suppliers, seed default mock data
   useEffect(() => {
@@ -135,6 +145,21 @@ export default function SupplierManagement() {
       }
     });
     return ["All Categories", ...Array.from(cats)];
+  }, [suppliers]);
+
+  const uniqueCategories = useMemo(() => {
+    const cats = new Set();
+    const listToProcess = suppliers.length > 0 ? suppliers : DEFAULT_MOCK_SUPPLIERS;
+    listToProcess.forEach((s) => {
+      if (s.category) {
+        s.category
+          .split(",")
+          .map((c) => c.trim())
+          .filter((c) => c.length > 0)
+          .forEach((c) => cats.add(c));
+      }
+    });
+    return Array.from(cats);
   }, [suppliers]);
 
   // Handle open modal for adding supplier
@@ -188,7 +213,7 @@ export default function SupplierManagement() {
           icon: "success",
           title: "Supplier Updated",
           text: `Successfully updated supplier details for "${form.name}".`,
-          confirmButtonColor: "#0B2265"
+          confirmButtonColor: "#061E8A"
         });
       } else {
         await createSupplier(form);
@@ -196,7 +221,7 @@ export default function SupplierManagement() {
           icon: "success",
           title: "Supplier Created",
           text: `Successfully added supplier "${form.name}" to directory.`,
-          confirmButtonColor: "#0B2265"
+          confirmButtonColor: "#061E8A"
         });
       }
       setIsModalOpen(false);
@@ -237,7 +262,7 @@ export default function SupplierManagement() {
               title: "Deleted!",
               text: "Supplier has been removed from records.",
               icon: "success",
-              confirmButtonColor: "#0B2265",
+              confirmButtonColor: "#061E8A",
               timer: 1500,
               showConfirmButton: false
             });
@@ -269,7 +294,7 @@ export default function SupplierManagement() {
   // Initials badge color palette generator
   const getInitialsBadgeColor = (name) => {
     const colors = [
-      "bg-blue-100 text-[#0B2265]",
+      "bg-blue-100 text-[#061E8A]",
       "bg-purple-100 text-purple-700",
       "bg-emerald-100 text-emerald-700",
       "bg-amber-100 text-amber-700",
@@ -322,14 +347,17 @@ export default function SupplierManagement() {
   // Metrics Calculations
   const metrics = useMemo(() => {
     const total = activeSuppliersList.length;
-    const active = activeSuppliersList.filter((s) => s.status === "ACTIVE").length;
-    const pending = activeSuppliersList.filter((s) => s.status === "PENDING" || s.status === "VERIFYING").length;
+    const active = activeSuppliersList.filter((s) => (s.status || "").toUpperCase() === "ACTIVE").length;
+    const pending = activeSuppliersList.filter((s) => {
+      const st = (s.status || "").toUpperCase();
+      return st === "PENDING" || st === "VERIFYING";
+    }).length + (supplierRequests?.length || 0);
     return {
       total,
       active,
       pending
     };
-  }, [activeSuppliersList]);
+  }, [activeSuppliersList, supplierRequests]);
 
   // Export CSV helper
   const handleExportCSV = () => {
@@ -359,6 +387,299 @@ export default function SupplierManagement() {
     window.URL.revokeObjectURL(url);
   };
 
+  if (isModalOpen) {
+    const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-700 h-[42px]";
+    const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
+
+    return (
+      <div className="space-y-6 animate-in fade-in duration-300">
+        {/* Breadcrumb & Header Title Section */}
+        <div>
+          <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-1 select-none">
+            <span>Inventory</span>
+            <span className="text-[9px] text-slate-300">&#9658;</span>
+            <span className="cursor-pointer hover:underline text-slate-400 font-medium" onClick={() => setIsModalOpen(false)}>Supplier Directory</span>
+            <span className="text-[9px] text-slate-300">&#9658;</span>
+            <span className="text-[#061E8A] font-black">{editingSupplier ? "Edit Supplier" : "Register Supplier"}</span>
+          </div>
+          <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight mt-1">
+            {editingSupplier ? "Edit Supplier Details" : "Register New Supplier"}
+          </h1>
+        </div>
+
+        <form onSubmit={handleSubmit} className="grid grid-cols-12 gap-8 mt-6">
+          {/* MAIN FORM AREA (Left 8 Columns) */}
+          <div className="col-span-12 lg:col-span-8 space-y-6">
+
+            {/* Section 1: Basic Supplier Info */}
+            <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><Truck size={20} /></div>
+                <h2 className="text-lg font-extrabold text-[#061E8A]">Supplier Registration</h2>
+              </div>
+
+              <div className="space-y-6">
+                {/* 1st: Company / Supplier Name */}
+                <div>
+                  <label className={labelCls}>Company / Supplier Name <span className="text-red-500">*</span></label>
+                  <div className="relative">
+                    <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      placeholder="e.g. Apex Pharmaceuticals Ltd"
+                      className={`${inputCls} pl-10`}
+                      value={form.name}
+                      onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+                      required
+                    />
+                  </div>
+                </div>
+
+                {/* 2nd: Full Office/Warehouse Address */}
+                <div>
+                  <label className={labelCls}>Full Office/Warehouse Address</label>
+                  <div className="relative">
+                    <MapPin size={16} className="absolute left-3 top-4 text-slate-400" />
+                    <textarea
+                      rows={3}
+                      placeholder="e.g. 104, Galle Road, Colombo 03, Sri Lanka"
+                      className={`${inputCls} pl-10 pt-3 resize-none h-auto`}
+                      value={form.address}
+                      onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
+                    />
+                  </div>
+                </div>
+
+                {/* 3rd: Categories Supplied */}
+                <div>
+                  <label className={labelCls}>Categories Supplied <span className="text-red-500">*</span></label>
+                  <div className="relative">
+                    <Tag size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      placeholder="e.g. Pharmaceuticals, Vaccines"
+                      className={`${inputCls} pl-10`}
+                      value={form.category}
+                      onChange={(e) => {
+                        setForm((p) => ({ ...p, category: e.target.value }));
+                        setShowCategoryDropdown(true);
+                      }}
+                      onFocus={() => setShowCategoryDropdown(true)}
+                      onBlur={() => {
+                        setTimeout(() => setShowCategoryDropdown(false), 200);
+                      }}
+                      required
+                    />
+                    {showCategoryDropdown && uniqueCategories.length > 0 && (
+                      <div className="absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg z-50 py-1.5 animate-in fade-in slide-in-from-top-1 duration-200">
+                        {uniqueCategories.map((cat, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => {
+                              const currentVal = form.category;
+                              const lastCommaIndex = currentVal.lastIndexOf(",");
+                              if (lastCommaIndex !== -1) {
+                                const prefix = currentVal.substring(0, lastCommaIndex + 1);
+                                setForm((p) => ({ ...p, category: prefix + " " + cat }));
+                              } else {
+                                setForm((p) => ({ ...p, category: cat }));
+                              }
+                            }}
+                            className="w-full text-left px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                          >
+                            {cat}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <span className="text-[10px] text-gray-400 mt-1 block select-none font-semibold">
+                    Separate multiple categories with commas
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Section 2: Contact Info */}
+            <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="p-2 bg-orange-50 text-orange-600 rounded-lg"><Mail size={20} /></div>
+                <h2 className="text-lg font-extrabold text-[#061E8A]">Contact Person Details</h2>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label className={labelCls}>Contact Person</label>
+                  <div className="relative">
+                    <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      placeholder="e.g. John Silva"
+                      className={`${inputCls} pl-10`}
+                      value={form.contactPerson}
+                      onChange={(e) => setForm((p) => ({ ...p, contactPerson: e.target.value }))}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className={labelCls}>Email Address <span className="text-red-500">*</span></label>
+                  <div className="relative">
+                    <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="email"
+                      placeholder="e.g. supply@apexpharma.lk"
+                      className={`${inputCls} pl-10`}
+                      value={form.email}
+                      onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
+                      required
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className={labelCls}>Phone Number</label>
+                  <div className="relative">
+                    <Phone size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="tel"
+                      placeholder="e.g. 0750937666"
+                      className={`${inputCls} pl-10`}
+                      value={form.phone}
+                      onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
+                    />
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          {/* SIDEBAR (Right 4 Columns) */}
+          <div className="col-span-12 lg:col-span-4 space-y-6">
+
+            {/* Status & Options */}
+            <div className="bg-slate-100/50 p-6 rounded-2xl border border-slate-200">
+              <h3 className="font-bold text-slate-800 mb-4 uppercase text-[10px] tracking-wider text-slate-400">Supplier Status</h3>
+              <div className="space-y-4">
+
+
+                <div>
+                  <label className={labelCls}>Internal Procurement Notes</label>
+                  <textarea
+                    rows={4}
+                    placeholder="Add any specific delivery policies, credit period or notes..."
+                    className={`${inputCls} resize-none h-auto`}
+                    value={form.notes}
+                    onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Safety Alert */}
+            <div className="bg-blue-50 p-4 rounded-xl border border-blue-100 flex gap-3">
+              <HelpCircle size={20} className="text-[#061E8A] shrink-0 mt-1" />
+              <p className="text-[11px] leading-relaxed text-blue-900 font-semibold">
+                <span className="font-bold">Procurement Protocol:</span> Registering a supplier registers them as an eligible vendor for purchase orders and new batch shipments across all inventory portals.
+              </p>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="space-y-3">
+              <button
+                type="submit"
+                className="w-full bg-[#061E8A] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#04155f] transition-all shadow-lg shadow-blue-900/10 cursor-pointer"
+              >
+                <CheckCircle size={18} /> {editingSupplier ? "Update Supplier" : "Save Supplier Details"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="w-full bg-white text-slate-500 py-3 rounded-xl font-bold flex items-center justify-center gap-2 border border-slate-200 hover:bg-slate-50 transition-all cursor-pointer"
+              >
+                <X size={18} /> Discard
+              </button>
+            </div>
+
+          </div>
+        </form>
+      </div>
+    );
+  }
+
+  const handleApproveRequest = async (req) => {
+    Swal.fire({
+      title: "Approve Supplier?",
+      text: `Are you sure you want to approve "${req.name}"? This will save the supplier to the active directory.`,
+      icon: "question",
+      showCancelButton: true,
+      confirmButtonColor: "#10B981",
+      cancelButtonColor: "#EF4444",
+      confirmButtonText: "Yes, Approve",
+      cancelButtonText: "Cancel",
+      background: "#ffffff",
+      customClass: {
+        popup: "rounded-2xl"
+      }
+    }).then(async (result) => {
+      if (result.isConfirmed) {
+        try {
+          await approveSupplierRequest(req.id);
+          Swal.fire({
+            title: "Approved!",
+            text: `Supplier "${req.name}" is now active in the directory.`,
+            icon: "success",
+            confirmButtonColor: "#061E8A",
+            background: "#ffffff",
+            customClass: {
+              popup: "rounded-2xl"
+            }
+          });
+          fetchSuppliers();
+          fetchSupplierRequests?.();
+        } catch (e) {
+          console.error("Failed to approve supplier:", e);
+          Swal.fire("Error", "Failed to approve supplier request.", "error");
+        }
+      }
+    });
+  };
+
+  const handleRejectRequest = async (req) => {
+    Swal.fire({
+      title: "Reject Request?",
+      text: `Are you sure you want to reject and delete the request for "${req.name}"?`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#EF4444",
+      cancelButtonColor: "#6B7280",
+      confirmButtonText: "Yes, Reject",
+      cancelButtonText: "Cancel",
+      background: "#ffffff",
+      customClass: {
+        popup: "rounded-2xl"
+      }
+    }).then(async (result) => {
+      if (result.isConfirmed) {
+        try {
+          await rejectSupplierRequest(req.id);
+          Swal.fire({
+            title: "Rejected",
+            text: `Supplier request for "${req.name}" was rejected and removed.`,
+            icon: "info",
+            confirmButtonColor: "#061E8A",
+            background: "#ffffff",
+            customClass: {
+              popup: "rounded-2xl"
+            }
+          });
+          fetchSupplierRequests?.();
+        } catch (e) {
+          console.error("Failed to reject supplier request:", e);
+          Swal.fire("Error", "Failed to reject supplier request.", "error");
+        }
+      }
+    });
+  };
+
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Breadcrumb & Header Title Section */}
@@ -367,23 +688,23 @@ export default function SupplierManagement() {
           <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-1 select-none">
             <span>Inventory</span>
             <span className="text-[9px] text-slate-300">&#9658;</span>
-            <span className="text-[#0B2265]">Supplier Directory</span>
+            <span className="text-[#061E8A]">Supplier Directory</span>
           </div>
-          <h1 className="text-[26px] font-extrabold text-[#0B2265] leading-tight">
+          <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight">
             Supplier Management
           </h1>
         </div>
         <div className="flex items-center gap-3">
           <button
             onClick={handleExportCSV}
-            className="flex items-center gap-2 px-4 py-2 border border-gray-200 hover:border-[#0B2265] rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-slate-50 transition-all cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2 border border-gray-200 hover:border-[#061E8A] rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-slate-50 transition-all cursor-pointer"
           >
-            <Download size={14} className="text-[#0B2265]" />
+            <Download size={14} className="text-[#061E8A]" />
             <span>Export Data</span>
           </button>
           <button
             onClick={handleOpenAddModal}
-            className="flex items-center gap-2 px-5 py-2.5 bg-[#0B2265] hover:bg-[#081a4d] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#0B2265]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+            className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
           >
             <Plus size={14} />
             <span>Add New Supplier</span>
@@ -405,6 +726,7 @@ export default function SupplierManagement() {
           value={metrics.active}
           trend={`${metrics.active} suppliers active`}
           isBlueBorder
+          trendColor="text-emerald-500"
         />
         <SupplierStatCard
           label="Pending Verifications"
@@ -425,7 +747,7 @@ export default function SupplierManagement() {
       <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden mt-6">
         {/* Toolbar Header */}
         <div className="flex flex-col md:flex-row items-center justify-between px-6 py-4 gap-4 border-b border-slate-100">
-          <h2 className="text-xs font-black text-[#0B2265] uppercase tracking-wider select-none">
+          <h2 className="text-xs font-black text-[#061E8A] uppercase tracking-wider select-none">
             Supplier Directory
           </h2>
 
@@ -438,7 +760,7 @@ export default function SupplierManagement() {
                 placeholder="Search supplier, contact, email..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-[#F3F6FA] border border-transparent rounded-xl py-1.5 pl-9 pr-4 text-xs focus:bg-white focus:border-gray-200 focus:ring-2 focus:ring-[#0B2265]/5 transition-all outline-none text-gray-700 font-medium"
+                className="w-full bg-[#F3F6FA] border border-transparent rounded-xl py-1.5 pl-9 pr-4 text-xs focus:bg-white focus:border-gray-200 focus:ring-2 focus:ring-[#061E8A]/5 transition-all outline-none text-gray-700 font-medium"
               />
             </div>
 
@@ -465,8 +787,8 @@ export default function SupplierManagement() {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-[#0B2265] text-white text-[11px] font-bold uppercase tracking-wider select-none">
-                <th className="py-3 px-6">Supplier Name</th>
+              <tr className="bg-[#061E8A] text-white text-[11px] font-bold uppercase tracking-wider select-none">
+                <th className="py-3 px-6">Supplier </th>
                 <th className="py-3 px-6">Contact Details</th>
                 <th className="py-3 px-6">Categories Supplied</th>
                 <th className="py-3 px-6">Status</th>
@@ -494,7 +816,7 @@ export default function SupplierManagement() {
                           {getInitials(supplier.name)}
                         </div>
                         <div>
-                          <p className="font-bold text-[#0B2265] leading-tight hover:underline cursor-pointer">
+                          <p className="font-bold text-[#061E8A] leading-tight hover:underline cursor-pointer">
                             {supplier.name}
                           </p>
                           <p className="text-[10px] text-gray-400 mt-1 font-semibold">
@@ -530,7 +852,7 @@ export default function SupplierManagement() {
                           .map((cat, i) => (
                             <span
                               key={i}
-                              className="text-[9px] font-extrabold px-2 py-0.5 rounded-md bg-slate-100 text-[#0B2265]"
+                              className="text-[9px] font-extrabold px-2 py-0.5 rounded-md bg-slate-100 text-[#061E8A]"
                             >
                               {cat}
                             </span>
@@ -541,13 +863,12 @@ export default function SupplierManagement() {
                     {/* Status badge pill */}
                     <td className="py-4 px-6">
                       <span
-                        className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide ${
-                          supplier.status === "ACTIVE"
-                            ? "bg-[#0D7A5F] text-white"
-                            : supplier.status === "PENDING"
+                        className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide ${(supplier.status || "").toUpperCase() === "ACTIVE"
+                          ? "bg-[#0D7A5F] text-white"
+                          : (supplier.status || "").toUpperCase() === "PENDING"
                             ? "bg-orange-50 text-orange-500 border border-orange-100"
                             : "bg-[#FFEBEE] text-[#D84B4B] border border-red-100"
-                        }`}
+                          }`}
                       >
                         {supplier.status}
                       </span>
@@ -556,6 +877,13 @@ export default function SupplierManagement() {
                     {/* Action buttons */}
                     <td className="py-4 px-6">
                       <div className="flex items-center justify-center gap-3">
+                        <button
+                          onClick={() => setViewingSupplier(supplier)}
+                          className="p-1.5 text-gray-400 hover:text-slate-800 hover:bg-slate-50 rounded-lg transition-all cursor-pointer"
+                          title="View Details"
+                        >
+                          <Eye size={13} />
+                        </button>
                         <button
                           onClick={() => handleOpenEditModal(supplier)}
                           className="p-1.5 text-gray-400 hover:text-slate-800 hover:bg-slate-50 rounded-lg transition-all cursor-pointer"
@@ -589,9 +917,8 @@ export default function SupplierManagement() {
             <button
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={currentPage === 1}
-              className={`p-1.5 rounded-lg border border-gray-200 transition-all ${
-                currentPage === 1 ? "text-gray-250 cursor-not-allowed" : "text-gray-500 hover:bg-slate-50 cursor-pointer"
-              }`}
+              className={`p-1.5 rounded-lg border border-gray-200 transition-all ${currentPage === 1 ? "text-gray-250 cursor-not-allowed" : "text-gray-500 hover:bg-slate-50 cursor-pointer"
+                }`}
             >
               <ChevronLeft size={13} />
             </button>
@@ -599,11 +926,10 @@ export default function SupplierManagement() {
               <button
                 key={idx}
                 onClick={() => setCurrentPage(idx + 1)}
-                className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  currentPage === idx + 1
-                    ? "bg-[#0B2265] text-white shadow-sm shadow-[#0B2265]/20"
-                    : "border border-gray-200 text-gray-600 hover:bg-slate-50"
-                }`}
+                className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-bold transition-all cursor-pointer ${currentPage === idx + 1
+                  ? "bg-[#061E8A] text-white shadow-sm shadow-[#061E8A]/20"
+                  : "border border-gray-200 text-gray-600 hover:bg-slate-50"
+                  }`}
               >
                 {idx + 1}
               </button>
@@ -611,9 +937,8 @@ export default function SupplierManagement() {
             <button
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={currentPage === totalPages}
-              className={`p-1.5 rounded-lg border border-gray-200 transition-all ${
-                currentPage === totalPages ? "text-gray-250 cursor-not-allowed" : "text-gray-500 hover:bg-slate-50 cursor-pointer"
-              }`}
+              className={`p-1.5 rounded-lg border border-gray-200 transition-all ${currentPage === totalPages ? "text-gray-250 cursor-not-allowed" : "text-gray-500 hover:bg-slate-50 cursor-pointer"
+                }`}
             >
               <ChevronRight size={13} />
             </button>
@@ -621,7 +946,7 @@ export default function SupplierManagement() {
         </div>
       </div>
 
-      {/* Bottom widgets grid (Supply Chain Alerts & Automated Procurement) */}
+      {/* Bottom widgets grid (Supply Chain Alerts & Pending Supplier Requests) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
         {/* Widget 1: Supply Chain Alerts */}
         <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm flex flex-col justify-between">
@@ -638,7 +963,7 @@ export default function SupplierManagement() {
               <div className="bg-[#FFF8F8] border-l-4 border-red-500 rounded-xl p-4 flex gap-3.5">
                 <div className="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0 mt-1"></div>
                 <div>
-                  <h4 className="font-bold text-xs text-[#0B2265] flex items-center gap-1.5">
+                  <h4 className="font-bold text-xs text-[#061E8A] flex items-center gap-1.5">
                     PharmaLink License Expiring
                   </h4>
                   <p className="text-[10px] text-gray-500 font-semibold mt-1 leading-relaxed">
@@ -651,7 +976,7 @@ export default function SupplierManagement() {
               <div className="bg-[#FFFDF3] border-l-4 border-amber-500 rounded-xl p-4 flex gap-3.5">
                 <div className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0 mt-1"></div>
                 <div>
-                  <h4 className="font-bold text-xs text-[#0B2265] flex items-center gap-1.5">
+                  <h4 className="font-bold text-xs text-[#061E8A] flex items-center gap-1.5">
                     Delayed Shipment
                   </h4>
                   <p className="text-[10px] text-gray-500 font-semibold mt-1 leading-relaxed">
@@ -663,226 +988,174 @@ export default function SupplierManagement() {
           </div>
         </div>
 
-        {/* Widget 2: Automated Procurement AI Banner */}
-        <div className="bg-[#0B2265] rounded-2xl p-6 text-white flex flex-col justify-between relative overflow-hidden shadow-lg shadow-[#0B2265]/10 min-h-[200px]">
-          {/* Decorative subtle background pattern */}
-          <div className="absolute right-[-20px] bottom-[-20px] opacity-10 pointer-events-none text-white scale-[1.5]">
-            <Cpu size={180} />
-          </div>
+        {/* Widget 2: Pending Supplier Requests */}
+        <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2 text-[#061E8A] select-none">
+                <Truck size={16} className="text-[#061E8A]" />
+                <h3 className="font-extrabold text-xs uppercase tracking-wider text-slate-800">
+                  Pending Supplier Requests
+                </h3>
+              </div>
+              {supplierRequests.length > 0 && (
+                <span className="bg-orange-100 text-orange-700 text-[10px] font-black px-2 py-0.5 rounded-full animate-pulse">
+                  {supplierRequests.length} PENDING
+                </span>
+              )}
+            </div>
 
-          <div className="space-y-3 relative z-10">
-            <span className="bg-[#4FC3F7]/25 text-[#4FC3F7] text-[9px] font-black tracking-widest px-2.5 py-0.5 rounded-md uppercase select-none inline-block">
-              AI Powered Feature
-            </span>
-            <h3 className="font-extrabold text-base tracking-wide mt-1">
-              Automated Procurement
-            </h3>
-            <p className="text-xs text-white/80 font-medium leading-relaxed max-w-[85%]">
-              HealthAdmin AI now monitors your stock levels and suggests optimal replenishment from your top-rated suppliers.
-            </p>
-          </div>
-
-          <div className="relative z-10 pt-4">
-            <button
-              onClick={() => {
-                Swal.fire({
-                  title: "AI Auto-Procurement",
-                  text: "AI replenishment rules are currently running in optimization mode based on current hospital demand forecasts.",
-                  icon: "info",
-                  confirmButtonColor: "#0B2265",
-                  confirmButtonText: "OK"
-                });
-              }}
-              className="px-5 py-2.5 bg-white text-[#0B2265] hover:bg-slate-100 transition-all font-bold text-xs rounded-xl shadow-md cursor-pointer inline-block"
-            >
-              Manage Rules
-            </button>
+            <div className="space-y-4 max-h-[300px] overflow-y-auto pr-1">
+              {supplierRequests.length === 0 ? (
+                <div className="py-12 text-center text-gray-400 font-medium flex flex-col items-center justify-center gap-2">
+                  <CheckCircle size={24} className="text-emerald-500" />
+                  <p className="text-xs">No pending supplier requests</p>
+                </div>
+              ) : (
+                supplierRequests.map((req) => (
+                  <div key={req.id} className="bg-slate-50 border border-slate-100 rounded-xl p-4 flex flex-col justify-between gap-3 hover:border-slate-200 transition-all">
+                    <div className="flex justify-between items-start gap-4">
+                      <div>
+                        <h4 className="font-bold text-xs text-[#061E8A]">
+                          {req.name}
+                        </h4>
+                        <p className="text-[10px] text-gray-400 font-semibold mt-0.5">
+                          Category: {req.category}
+                        </p>
+                        <div className="flex flex-col gap-0.5 mt-2 text-[10px] text-gray-500">
+                          <span className="font-medium">Contact: {req.contactPerson || "—"}</span>
+                          <span>Email: {req.email}</span>
+                          {req.phone && <span>Phone: {req.phone}</span>}
+                        </div>
+                      </div>
+                      <div className="flex flex-col gap-1.5 shrink-0">
+                        <button
+                          onClick={() => handleApproveRequest(req)}
+                          className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold shadow-sm transition-all cursor-pointer"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          onClick={() => handleRejectRequest(req)}
+                          className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-655 rounded-lg text-[10px] font-bold transition-all cursor-pointer"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Add / Edit Supplier Dialog Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-[#0B2265]/40 backdrop-blur-sm flex items-center justify-center z-50 p-4 transition-all duration-300 animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-lg w-full overflow-hidden animate-in fade-in zoom-in duration-200 font-sans">
+
+      {/* View Details Modal */}
+      {viewingSupplier && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#061E8A]/40 backdrop-blur-sm p-4 animate-in fade-in" onClick={() => setViewingSupplier(null)}>
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-lg w-full overflow-hidden animate-in fade-in zoom-in duration-200 font-sans" onClick={(e) => e.stopPropagation()}>
             {/* Modal Header */}
-            <div className="bg-[#0B2265] px-6 py-4 flex justify-between items-center text-white">
+            <div className="bg-[#061E8A] px-6 py-4 flex justify-between items-center text-white">
               <div className="flex items-center gap-2">
                 <Truck size={18} />
                 <h3 className="font-extrabold text-sm tracking-wide uppercase">
-                  {editingSupplier ? "Edit Supplier Details" : "Register New Supplier"}
+                  Supplier Details
                 </h3>
               </div>
               <button
                 type="button"
-                onClick={() => setIsModalOpen(false)}
+                onClick={() => setViewingSupplier(null)}
                 className="text-white/80 hover:text-white transition-colors text-lg font-bold cursor-pointer"
               >
                 &times;
               </button>
             </div>
 
-            {/* Modal Form */}
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              {/* Row 1: Supplier Name & Contact Person */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
-                    Supplier Name *
-                  </label>
-                  <div className="relative">
-                    <User className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={13} />
-                    <input
-                      type="text"
-                      placeholder="e.g. PharmaLink Int'l"
-                      value={form.name}
-                      onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 h-[40px]"
-                      required
-                    />
-                  </div>
+            {/* Modal Content */}
+            <div className="p-6 space-y-4 text-xs">
+              <div className="flex items-center gap-4 mb-2">
+                <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shadow-sm shrink-0 bg-blue-100 text-[#061E8A]`}>
+                  {viewingSupplier.name ? viewingSupplier.name.split(" ").map(n => n[0]).slice(0, 2).join("").toUpperCase() : "?"}
                 </div>
-
                 <div>
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
-                    Contact Person
-                  </label>
-                  <div className="relative">
-                    <User className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={13} />
-                    <input
-                      type="text"
-                      placeholder="e.g. John Doe"
-                      value={form.contactPerson}
-                      onChange={(e) => setForm((p) => ({ ...p, contactPerson: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 h-[40px]"
-                    />
-                  </div>
+                  <h4 className="text-sm font-extrabold text-[#061E8A] leading-tight">{viewingSupplier.name}</h4>
+                  <p className="text-[10px] text-gray-400 mt-1 font-semibold">
+                    {viewingSupplier.id ? `ID: SUP-${viewingSupplier.id.toString().padStart(4, "0")}` : "ID: MOCK"}
+                  </p>
                 </div>
               </div>
 
-              {/* Row 2: Email & Phone */}
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
-                    Email Address *
-                  </label>
-                  <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={13} />
-                    <input
-                      type="email"
-                      placeholder="e.g. info@supplier.com"
-                      value={form.email}
-                      onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 h-[40px]"
-                      required
-                    />
-                  </div>
+                <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 font-semibold">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Contact Person</span>
+                  <span className="text-slate-700">{viewingSupplier.contactPerson || "—"}</span>
                 </div>
-
-                <div>
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
-                    Phone Number
-                  </label>
-                  <div className="relative">
-                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={13} />
-                    <input
-                      type="text"
-                      placeholder="e.g. +1 (555) 012-3456"
-                      value={form.phone}
-                      onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 h-[40px]"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Row 3: Categories & Status */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
-                    Categories Supplied *
-                  </label>
-                  <div className="relative">
-                    <FileText className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={13} />
-                    <input
-                      type="text"
-                      placeholder="e.g. Pharmaceuticals, Vaccines"
-                      value={form.category}
-                      onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 h-[40px]"
-                      required
-                    />
-                  </div>
-                  <span className="text-[9px] text-gray-400 mt-1 block select-none">
-                    Separate multiple categories with commas
+                <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 font-semibold">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Status</span>
+                  <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide inline-block ${(viewingSupplier.status || "").toUpperCase() === "ACTIVE"
+                    ? "bg-[#0D7A5F] text-white"
+                    : (viewingSupplier.status || "").toUpperCase() === "PENDING"
+                      ? "bg-orange-50 text-orange-500 border border-orange-100"
+                      : "bg-[#FFEBEE] text-[#D84B4B] border border-red-100"
+                    }`}>
+                    {viewingSupplier.status || "ACTIVE"}
                   </span>
                 </div>
+              </div>
 
-                <div>
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
-                    Status
-                  </label>
-                  <select
-                    value={form.status}
-                    onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 h-[40px] cursor-pointer"
-                  >
-                    <option value="ACTIVE">ACTIVE</option>
-                    <option value="PENDING">PENDING</option>
-                    <option value="INACTIVE">INACTIVE</option>
-                  </select>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 font-semibold">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Email Address</span>
+                  <span className="text-slate-700">{viewingSupplier.email || "—"}</span>
+                </div>
+                <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 font-semibold">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Phone Number</span>
+                  <span className="text-slate-700">{viewingSupplier.phone || "—"}</span>
                 </div>
               </div>
 
-              {/* Row 4: Address */}
-              <div>
-                <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
-                  Office Address
-                </label>
-                <div className="relative">
-                  <MapPin className="absolute left-3 top-3 text-gray-400" size={13} />
-                  <textarea
-                    placeholder="e.g. 123 Pharma Way, Suite 100, New York, NY 10001"
-                    value={form.address}
-                    onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 min-h-[60px]"
-                  />
+              <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 font-semibold">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Categories Supplied</span>
+                <div className="flex flex-wrap gap-1.5 mt-1 font-semibold">
+                  {(viewingSupplier.category || "")
+                    .split(",")
+                    .map((cat) => cat.trim())
+                    .filter((cat) => cat.length > 0)
+                    .map((cat, i) => (
+                      <span key={i} className="text-[9px] font-extrabold px-2 py-0.5 rounded bg-white text-[#061E8A] border border-slate-200">
+                        {cat}
+                      </span>
+                    ))}
+                  {!viewingSupplier.category && <span className="text-slate-700">—</span>}
                 </div>
               </div>
 
-              {/* Row 5: Notes */}
-              <div>
-                <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
-                  Internal Notes
-                </label>
-                <textarea
-                  placeholder="Additional details, certificates, delivery schedule details..."
-                  value={form.notes}
-                  onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))}
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#0B2265] focus:bg-white transition-all font-semibold text-slate-700 min-h-[60px]"
-                />
+              <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 font-semibold">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Office Address</span>
+                <span className="text-slate-700 leading-relaxed">{viewingSupplier.address || "—"}</span>
               </div>
 
-              {/* Form Action Buttons */}
-              <div className="flex gap-3 pt-4 border-t border-slate-100 justify-end">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2.5 bg-slate-50 text-slate-500 text-xs font-bold rounded-xl border border-slate-200 hover:bg-slate-100 transition-all cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 bg-[#0B2265] hover:bg-[#081a4d] text-white text-xs font-bold rounded-xl shadow-lg shadow-[#0B2265]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
-                >
-                  {editingSupplier ? "Update Supplier" : "Register Supplier"}
-                </button>
+              <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 font-semibold">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">Internal Notes</span>
+                <p className="text-slate-700 leading-relaxed whitespace-pre-wrap">{viewingSupplier.notes || "No internal notes recorded."}</p>
               </div>
-            </form>
+            </div>
+
+            <div className="flex gap-3 p-6 border-t border-slate-100 justify-end">
+              <button
+                type="button"
+                onClick={() => setViewingSupplier(null)}
+                className="px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white text-xs font-bold rounded-xl shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+              >
+                Close Details
+              </button>
+            </div>
           </div>
         </div>
       )}
+
     </div>
   );
 }
@@ -896,26 +1169,28 @@ function SupplierStatCard({
   trendColor,
   isBlueBorder,
   isOrangeBorder,
+  isGreenBorder,
   onClick
 }) {
   const borderLeftClass = isBlueBorder
-    ? "border-l-[#0B2265]"
+    ? "border-l-[#061E8A]"
     : isOrangeBorder
-    ? "border-l-orange-500"
-    : "border-l-transparent";
+      ? "border-l-orange-500"
+      : isGreenBorder
+        ? "border-l-emerald-500"
+        : "border-l-transparent";
 
   return (
     <div
       onClick={onClick}
-      className={`bg-white p-6 rounded-2xl shadow-sm border border-slate-100 border-l-4 text-left transition-all hover:shadow-md flex flex-col justify-between min-h-[135px] ${borderLeftClass} ${
-        onClick ? "cursor-pointer" : ""
-      }`}
+      className={`bg-white p-6 rounded-2xl shadow-sm border border-slate-100 border-l-4 text-left transition-all hover:shadow-md flex flex-col justify-between min-h-[135px] ${borderLeftClass} ${onClick ? "cursor-pointer" : ""
+        }`}
     >
       <p className="text-[9px] font-black text-slate-400 uppercase tracking-wider mb-1 select-none">
         {label}
       </p>
       <div className="flex items-baseline justify-between gap-2 w-full mt-auto">
-        <span className="text-3xl font-black leading-none text-[#0B2265]">{value}</span>
+        <span className="text-3xl font-black leading-none text-[#061E8A]">{value}</span>
       </div>
       <p className={`text-[10px] mt-2 font-bold leading-none ${trendColor ? trendColor : "text-gray-400"}`}>
         {trend}

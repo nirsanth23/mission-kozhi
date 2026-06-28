@@ -250,7 +250,7 @@ export default function ReportsAnalytics() {
         icon: "success",
         title: "PDF Report Generated",
         text: "Successfully downloaded the comprehensive inventory ledger report.",
-        confirmButtonColor: "#0B2265"
+        confirmButtonColor: "#061E8A"
       });
     } catch (err) {
       console.error("Failed to generate PDF:", err);
@@ -270,9 +270,9 @@ export default function ReportsAnalytics() {
           <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-1 select-none">
             <span>Inventory</span>
             <span className="text-[9px] text-slate-300">&#9658;</span>
-            <span className="text-[#0B2265]">Stock Reports & Analytics</span>
+            <span className="text-[#061E8A]">Stock Reports & Analytics</span>
           </div>
-          <h1 className="text-[26px] font-extrabold text-[#0B2265] leading-tight">
+          <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight">
             Stock Reports & Analytics
           </h1>
           <p className="text-slate-500 font-medium text-xs mt-1">
@@ -300,7 +300,7 @@ export default function ReportsAnalytics() {
           {/* Export PDF Button */}
           <button
             onClick={handleDownloadPDF}
-            className="flex items-center gap-2 px-5 py-2.5 bg-[#0B2265] hover:bg-[#081a4d] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#0B2265]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+            className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
           >
             <Download size={14} />
             <span>Export PDF</span>
@@ -313,10 +313,10 @@ export default function ReportsAnalytics() {
         {/* Recharts Bar Chart Card (Takes 2 columns on large screens) */}
         <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm lg:col-span-2 flex flex-col justify-between min-h-[380px]">
           <div className="flex items-center justify-between mb-4 border-b border-slate-50 pb-3 select-none">
-            <h3 className="font-extrabold text-[#0B2265] text-xs uppercase tracking-wider">
+            <h3 className="font-extrabold text-[#061E8A] text-xs uppercase tracking-wider">
               Stock Levels by Category
             </h3>
-            <span className="text-[9px] font-black bg-blue-50 text-[#0B2265] px-2 py-0.5 rounded border border-blue-100">
+            <span className="text-[9px] font-black bg-blue-50 text-[#061E8A] px-2 py-0.5 rounded border border-blue-100">
               UNIT QUANTITY
             </span>
           </div>
@@ -353,7 +353,7 @@ export default function ReportsAnalytics() {
                     fontWeight: "600",
                     boxShadow: "0 10px 15px -3px rgb(0 0 0 / 0.1)"
                   }}
-                  labelStyle={{ color: "#0B2265", fontWeight: "800", marginBottom: "4px" }}
+                  labelStyle={{ color: "#061E8A", fontWeight: "800", marginBottom: "4px" }}
                 />
                 <Legend
                   verticalAlign="top"
@@ -368,7 +368,7 @@ export default function ReportsAnalytics() {
                   }}
                 />
                 {/* 3 Bars corresponding to Medics, Critical, Consumables */}
-                <Bar dataKey="Medics" fill="#0B2265" name="Medics" radius={[3, 3, 0, 0]} maxBarSize={16} />
+                <Bar dataKey="Medics" fill="#061E8A" name="Medics" radius={[3, 3, 0, 0]} maxBarSize={16} />
                 <Bar dataKey="Critical" fill="#D84B4B" name="Critical" radius={[3, 3, 0, 0]} maxBarSize={16} />
                 <Bar dataKey="Consumables" fill="#4FC3F7" name="Consumables" radius={[3, 3, 0, 0]} maxBarSize={16} />
               </BarChart>
@@ -393,7 +393,7 @@ export default function ReportsAnalytics() {
                 <span className="text-[8px] font-black text-[#D84B4B] uppercase bg-rose-50 border border-rose-100 px-1.5 py-0.5 rounded tracking-wide">
                   Low Stock — 2 Units left
                 </span>
-                <h4 className="font-bold text-xs text-[#0B2265] mt-1.5">
+                <h4 className="font-bold text-xs text-[#061E8A] mt-1.5">
                   Adrenaline Injection BP
                 </h4>
                 <p className="text-[10px] text-gray-400 font-semibold mt-1">
@@ -409,7 +409,7 @@ export default function ReportsAnalytics() {
                 <span className="text-[8px] font-black text-orange-500 uppercase bg-orange-50 border border-orange-100 px-1.5 py-0.5 rounded tracking-wide">
                   Expiry Impending — 11 Days
                 </span>
-                <h4 className="font-bold text-xs text-[#0B2265] mt-1.5">
+                <h4 className="font-bold text-xs text-[#061E8A] mt-1.5">
                   Lidocaine HCl 2%
                 </h4>
                 <p className="text-[10px] text-gray-400 font-semibold mt-1">
@@ -425,7 +425,7 @@ export default function ReportsAnalytics() {
                 <span className="text-[8px] font-black text-slate-500 uppercase bg-slate-50 border border-slate-200 px-1.5 py-0.5 rounded tracking-wide">
                   Re-Order Point reached
                 </span>
-                <h4 className="font-bold text-xs text-[#0B2265] mt-1.5">
+                <h4 className="font-bold text-xs text-[#061E8A] mt-1.5">
                   Disposable Syringes 5ml
                 </h4>
                 <p className="text-[10px] text-gray-400 font-semibold mt-1">
@@ -467,7 +467,7 @@ export default function ReportsAnalytics() {
       <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden mt-6">
         {/* Ledger Toolbar Toolbar */}
         <div className="flex flex-col md:flex-row items-center justify-between px-6 py-4 gap-4 border-b border-slate-100">
-          <h2 className="text-xs font-black text-[#0B2265] uppercase tracking-wider select-none">
+          <h2 className="text-xs font-black text-[#061E8A] uppercase tracking-wider select-none">
             Stock Movement Ledger
           </h2>
 
@@ -480,7 +480,7 @@ export default function ReportsAnalytics() {
                 placeholder="Search description, batch, category..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-[#F3F6FA] border border-transparent rounded-xl py-1.5 pl-9 pr-4 text-xs focus:bg-white focus:border-gray-200 focus:ring-2 focus:ring-[#0B2265]/5 transition-all outline-none text-gray-700 font-semibold"
+                className="w-full bg-[#F3F6FA] border border-transparent rounded-xl py-1.5 pl-9 pr-4 text-xs focus:bg-white focus:border-gray-200 focus:ring-2 focus:ring-[#061E8A]/5 transition-all outline-none text-gray-700 font-semibold"
               />
             </div>
 
@@ -492,7 +492,7 @@ export default function ReportsAnalytics() {
                   onClick={() => handleFilterTypeChange(type)}
                   className={`px-3 py-1 text-[10px] font-black rounded-lg transition-colors cursor-pointer ${
                     typeFilter === type
-                      ? "bg-[#0B2265] text-white"
+                      ? "bg-[#061E8A] text-white"
                       : "text-gray-400 hover:text-slate-700 bg-white"
                   }`}
                 >
@@ -506,7 +506,7 @@ export default function ReportsAnalytics() {
               onClick={() => {
                 window.print();
               }}
-              className="p-1.5 border border-gray-200 hover:border-[#0B2265] rounded-xl text-gray-450 hover:text-[#0B2265] bg-white hover:bg-slate-50 transition-all cursor-pointer"
+              className="p-1.5 border border-gray-200 hover:border-[#061E8A] rounded-xl text-gray-450 hover:text-[#061E8A] bg-white hover:bg-slate-50 transition-all cursor-pointer"
               title="Print Ledger"
             >
               <Printer size={15} />
@@ -518,7 +518,7 @@ export default function ReportsAnalytics() {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-[#0B2265] text-white text-[11px] font-bold uppercase tracking-wider select-none">
+              <tr className="bg-[#061E8A] text-white text-[11px] font-bold uppercase tracking-wider select-none">
                 <th className="py-3 px-6">Date/Time</th>
                 <th className="py-3 px-6">Item Description</th>
                 <th className="py-3 px-6">Batch No.</th>
@@ -541,7 +541,7 @@ export default function ReportsAnalytics() {
                   <tr key={idx} className="hover:bg-slate-50/50 transition-colors bg-white">
                     <td className="py-4 px-6 font-semibold text-gray-400">{entry.dateTime}</td>
                     <td className="py-4 px-6">
-                      <p className="font-bold text-[#0B2265] leading-tight hover:underline cursor-pointer">
+                      <p className="font-bold text-[#061E8A] leading-tight hover:underline cursor-pointer">
                         {entry.item}
                       </p>
                       <p className="text-[10px] text-gray-400 mt-1 font-semibold">{entry.category}</p>
@@ -554,7 +554,7 @@ export default function ReportsAnalytics() {
                             ? "bg-emerald-50 text-emerald-600 border border-emerald-100"
                             : entry.type === "OUT"
                             ? "bg-rose-50 text-rose-600 border border-rose-100"
-                            : "bg-blue-50 text-[#0B2265] border border-blue-100"
+                            : "bg-blue-50 text-[#061E8A] border border-blue-100"
                         }`}
                       >
                         {entry.type}
@@ -608,7 +608,7 @@ export default function ReportsAnalytics() {
                 onClick={() => setCurrentPage(idx + 1)}
                 className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   currentPage === idx + 1
-                    ? "bg-[#0B2265] text-white shadow-sm shadow-[#0B2265]/20"
+                    ? "bg-[#061E8A] text-white shadow-sm shadow-[#061E8A]/20"
                     : "border border-gray-200 text-gray-600 hover:bg-slate-50"
                 }`}
               >
@@ -634,7 +634,7 @@ export default function ReportsAnalytics() {
 // ─── Stat Card Subcomponent ──────────────────────────────────────────────────
 
 function ReportStatCard({ label, value, trend, trendColor, icon: Icon, isBlueBorder }) {
-  const borderLeftClass = isBlueBorder ? "border-l-[#0B2265]" : "border-l-transparent";
+  const borderLeftClass = isBlueBorder ? "border-l-[#061E8A]" : "border-l-transparent";
 
   return (
     <div
@@ -644,14 +644,14 @@ function ReportStatCard({ label, value, trend, trendColor, icon: Icon, isBlueBor
         <p className="text-[9px] font-black text-slate-400 uppercase tracking-wider mb-1 select-none">
           {label}
         </p>
-        <span className="text-2xl font-black text-[#0B2265] leading-none block select-none">
+        <span className="text-2xl font-black text-[#061E8A] leading-none block select-none">
           {value}
         </span>
         <p className={`text-[10px] pt-1 font-bold leading-none ${trendColor ? trendColor : "text-slate-400"}`}>
           {trend}
         </p>
       </div>
-      <div className="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-[#0B2265] shrink-0">
+      <div className="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-[#061E8A] shrink-0">
         <Icon size={18} />
       </div>
     </div>
