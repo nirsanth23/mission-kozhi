@@ -1,6 +1,6 @@
 import { useMemo, useState, useRef, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import axios from "axios";
+import nurseService, { getPatientVitals, addPatientVitals } from "../../../services/nurseService";
 import {
   Thermometer, Activity, Droplet, Stethoscope, ClipboardCheck,
   AlertTriangle, ShieldAlert, Pill, Save, XCircle, FileText,
@@ -44,12 +44,9 @@ export default function NurseAddVitals() {
   const [notes, setNotes] = useState("");
   const [vitalsHistory, setVitalsHistory] = useState([]);
 
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+  const getNurseId = () => {
     const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    const nurseId = session?.username || '';
-    return { API_BASE_URL, headers, nurseId };
+    return session?.username || '';
   };
 
   useEffect(() => {
@@ -61,8 +58,8 @@ export default function NurseAddVitals() {
 
   const fetchVitalsHistory = async () => {
     try {
-      const { API_BASE_URL, headers, nurseId } = getApiConfig();
-      const response = await axios.get(`${API_BASE_URL}/api/nurse/vitals/patient/${id}?nurseId=${nurseId}`, { headers });
+      const nurseId = getNurseId();
+      const response = await getPatientVitals(id, nurseId);
       setVitalsHistory(response.data || []);
     } catch (error) {
       console.error("Error fetching vitals history:", error);
@@ -71,8 +68,7 @@ export default function NurseAddVitals() {
 
   const fetchPatientInfo = async () => {
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      const response = await axios.get(`${API_BASE_URL}/api/nurse/inpatient/${id}`, { headers });
+      const response = await nurseService.get(`/inpatient/${id}`);
       const p = response.data;
       setPatientData({
         patientId: p.patientId,
@@ -96,7 +92,6 @@ export default function NurseAddVitals() {
       return;
     }
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
       const payload = {
         patientId: patientData.patientId,
         status: clinicalChecks.criticalProtocol ? "Critical" : "Stable",
@@ -108,7 +103,7 @@ export default function NurseAddVitals() {
         notes: `[ALLERGY VERIFIED: ${clinicalChecks.allergyVerified}] [MED RECONCILED: ${clinicalChecks.medicationReconciled}] \nNotes: ${notes} \nActive Meds: ${medications}`,
         attachmentUrl: attachment?.name || ""
       };
-      await axios.post(`${API_BASE_URL}/api/nurse/vitals`, payload, { headers });
+      await addPatientVitals(payload);
       fetchVitalsHistory();
       setValues({ temperature: "", pulse: "", pressure: "", glucose: "", spo2: "" });
       setNotes("");

@@ -165,4 +165,24 @@ export const nurseInpatientService = {
       throw error;
     }
   },
+
+  dischargeInpatient: async (id) => {
+    try {
+      const response = await axios.post(`${API_BASE_URL}/api/inpatient/${id}/discharge`, {}, { headers: getHeaders() });
+      return response.data;
+    } catch (error) {
+      console.error('Error discharging patient:', error);
+      throw error;
+    }
+  },
+
+  updateDischargeDate: async (id, dischargeDate) => {
+    try {
+      const response = await axios.patch(`${API_BASE_URL}/api/inpatient/${id}/discharge-date`, { dischargeDate }, { headers: getHeaders() });
+      return response.data;
+    } catch (error) {
+      console.error('Error updating discharge date:', error);
+      throw error;
+    }
+  }
 };

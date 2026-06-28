@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Activity, Eye, Plus, ChevronDown, RefreshCw } from "lucide-react";
-import axios from "axios";
+import { getNursePatients, updatePatientVitalsStatus } from "../../../services/nurseService";
 import toast from "react-hot-toast";
 import NurseLayout from "../component/layout/NurseLayout";
 
@@ -11,12 +11,9 @@ export default function NurseVitals() {
   const [openDropdownId, setOpenDropdownId] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+  const getNurseId = () => {
     const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    const nurseId = session?.username || '';
-    return { API_BASE_URL, headers, nurseId };
+    return session?.username || '';
   };
 
   useEffect(() => { fetchVitals(); }, []);
@@ -24,8 +21,8 @@ export default function NurseVitals() {
   const fetchVitals = async () => {
     setLoading(true);
     try {
-      const { API_BASE_URL, headers, nurseId } = getApiConfig();
-      const response = await axios.get(`${API_BASE_URL}/api/nurse/patients?nurseId=${nurseId}`, { headers });
+      const nurseId = getNurseId();
+      const response = await getNursePatients(nurseId);
       const mappedData = response.data.map(p => {
         let mappedStatus = "normal";
         if (p.status?.toLowerCase() === "critical") mappedStatus = "critical";
@@ -49,8 +46,7 @@ export default function NurseVitals() {
 
   async function changeStatus(id, newStatus) {
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      await axios.patch(`${API_BASE_URL}/api/nurse/vitals/patient/${id}/status`, { status: newStatus }, { headers });
+      await updatePatientVitalsStatus(id, { status: newStatus });
       setRows(prev => prev.map(r => (r.id === id ? { ...r, status: newStatus } : r)));
     } catch (error) {
       console.error("Error updating patient status:", error);

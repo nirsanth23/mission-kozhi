@@ -1,5 +1,9 @@
 import React, { useState, useEffect } from "react";
-import axios from "axios";
+import {
+  getNurseScheduleToday,
+  getNurseSchedulePast,
+  getNurseScheduleFuture
+} from "../../../services/nurseService";
 import { Calendar, Clock, MapPin, ChevronRight, History, FastForward, CheckCircle2, AlertCircle } from "lucide-react";
 import NurseLayout from "../component/layout/NurseLayout";
 
@@ -10,12 +14,9 @@ export default function NurseSchedule() {
   const [pastSchedule, setPastSchedule] = useState({ inpatient: [], outpatient: [] });
   const [futureSchedule, setFutureSchedule] = useState({ inpatient: [], outpatient: [] });
 
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+  const getNurseId = () => {
     const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    const nurseId = session?.username || '';
-    return { API_BASE_URL, headers, nurseId };
+    return session?.username || '';
   };
 
   useEffect(() => { fetchSchedule(); }, []);
@@ -23,13 +24,13 @@ export default function NurseSchedule() {
   const fetchSchedule = async () => {
     setLoading(true);
     try {
-      const { API_BASE_URL, headers, nurseId } = getApiConfig();
+      const nurseId = getNurseId();
       if (!nurseId) return;
 
       const [todayRes, pastRes, futureRes] = await Promise.all([
-        axios.get(`${API_BASE_URL}/api/nurse/schedule/today?nurseId=${nurseId}`, { headers }).catch(() => ({ data: {} })),
-        axios.get(`${API_BASE_URL}/api/nurse/schedule/past?nurseId=${nurseId}`, { headers }).catch(() => ({ data: {} })),
-        axios.get(`${API_BASE_URL}/api/nurse/schedule/future?nurseId=${nurseId}`, { headers }).catch(() => ({ data: {} }))
+        getNurseScheduleToday(nurseId).catch(() => ({ data: {} })),
+        getNurseSchedulePast(nurseId).catch(() => ({ data: {} })),
+        getNurseScheduleFuture(nurseId).catch(() => ({ data: {} }))
       ]);
 
       const todayData = todayRes.data || {};

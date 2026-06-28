@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import axios from "axios";
+import nurseService, { getNurseBeds } from "../../../services/nurseService";
 import NurseLayout from "../component/layout/NurseLayout";
 import Modal from "../component/common/Modal";
 import { AlertTriangle, RefreshCw } from "lucide-react";
@@ -11,20 +11,12 @@ export default function NurseEmergencyBeds() {
   const [activeFilter, setActiveFilter] = useState("all");
   const [loading, setLoading] = useState(true);
 
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
-    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    return { API_BASE_URL, headers };
-  };
-
   useEffect(() => { fetchBeds(); }, []);
 
   const fetchBeds = async () => {
     setLoading(true);
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      const response = await axios.get(`${API_BASE_URL}/api/nurse/beds`, { headers });
+      const response = await getNurseBeds();
       const mappedBeds = response.data.map(b => ({
         id: b.id,
         bedId: `ER-${b.bedNumber}`,
@@ -62,9 +54,8 @@ export default function NurseEmergencyBeds() {
 
   const updateBedStatus = async (id, newStatus) => {
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
       const dbStatus = newStatus === "available" ? "Available" : newStatus === "occupied" ? "Occupied" : newStatus === "cleaning" ? "Cleaning" : "Reserved";
-      await axios.put(`${API_BASE_URL}/api/nurse/beds/${id}/status`, { status: dbStatus }, { headers });
+      await nurseService.put(`/beds/${id}/status`, { status: dbStatus });
       setBeds(prev => prev.map(b => b.id === id ? { ...b, status: newStatus } : b));
       setSelectedBed(null);
     } catch (error) {

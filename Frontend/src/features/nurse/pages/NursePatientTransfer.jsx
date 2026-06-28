@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
+import nurseService, { getNurseBeds } from "../../../services/nurseService";
 import toast from "react-hot-toast";
 import { ArrowRightLeft, Check, RefreshCw } from "lucide-react";
 import NurseLayout from "../component/layout/NurseLayout";
@@ -17,21 +17,13 @@ export default function NursePatientTransfer() {
   const [allInpatients, setAllInpatients] = useState([]);
   const [allBeds, setAllBeds] = useState([]);
 
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
-    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    return { API_BASE_URL, headers };
-  };
-
   useEffect(() => { loadData(); }, []);
 
   const loadData = async () => {
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
       const [patientsRes, bedsRes] = await Promise.all([
-        axios.get(`${API_BASE_URL}/api/nurse/patients`, { headers }),
-        axios.get(`${API_BASE_URL}/api/nurse/beds`, { headers })
+        nurseService.get(`/patients`),
+        getNurseBeds()
       ]);
       setAllInpatients(patientsRes.data);
       setAllBeds(bedsRes.data);
@@ -78,8 +70,7 @@ export default function NursePatientTransfer() {
       toast.error("Target bed cannot be the same as the current bed."); return;
     }
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      await axios.post(`${API_BASE_URL}/api/nurse/transfers`, {
+      await nurseService.post(`/transfers`, {
         patientId: patientId.toUpperCase(),
         patientName: matched.name,
         fromWard: matched.currentWard,
@@ -89,7 +80,7 @@ export default function NursePatientTransfer() {
         reason: reason,
         doctorApproved: doctorApproved,
         transferredBy: "Nurse",
-      }, { headers });
+      });
       setSuccessMsg(`Patient ${matched.name} (${patientId.toUpperCase()}) transferred to ${transferWard}-${transferBed}`);
       toast.success(`${matched.name} successfully transferred to ${transferWard}-${transferBed}`);
       setTransferWard("");

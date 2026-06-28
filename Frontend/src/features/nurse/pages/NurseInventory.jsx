@@ -4,7 +4,7 @@ import {
   Users, AlertTriangle, LogOut, Printer, ArrowRightLeft,
   Heart, Eye, MoreVertical, ChevronLeft, ChevronRight
 } from "lucide-react";
-import axios from "axios";
+import { getNursePatients, getOnCallPhysicians } from "../../../services/nurseService";
 import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
@@ -21,23 +21,20 @@ export default function NurseInventory() {
 
   const filters = ["All Patients", "My Patients", "Critical Care", "Pending Discharges", "Post-op"];
 
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
-    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    return { API_BASE_URL, headers, session };
+  const getSession = () => {
+    return JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
   };
 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const { API_BASE_URL, headers, session } = getApiConfig();
+      const session = getSession();
       const username = session.username || "nurse";
       
       const [allRes, myRes, doctorsRes] = await Promise.all([
-        axios.get(`${API_BASE_URL}/api/nurse/patients`, { headers }),
-        axios.get(`${API_BASE_URL}/api/nurse/patients?nurseId=${username}`, { headers }),
-        axios.get(`${API_BASE_URL}/api/nurse/physicians/on-call`, { headers })
+        getNursePatients(),
+        getNursePatients(username),
+        getOnCallPhysicians()
       ]);
       
       setAllPatients(allRes.data);

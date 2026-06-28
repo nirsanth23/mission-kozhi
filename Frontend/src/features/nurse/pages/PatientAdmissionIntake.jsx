@@ -3,7 +3,13 @@ import { useNavigate } from "react-router-dom";
 import { 
   User, FileText, FileEdit, Upload, Plus, Info, Check, ChevronDown, Users
 } from "lucide-react";
-import axios from "axios";
+import {
+  getOutpatientsList,
+  getNurseBeds,
+  getOnCallPhysicians,
+  completeAdmission,
+  saveAdmissionDraft
+} from "../../../services/nurseService";
 import toast from "react-hot-toast";
 import NurseLayout from "../component/layout/NurseLayout";
 import NurseActionDialog from "../component/common/NurseActionDialog";
@@ -48,12 +54,6 @@ export default function PatientAdmissionIntake() {
     primaryRelatives: false
   });
 
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
-    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    return { API_BASE_URL, headers };
-  };
 
   const [dbDoctors, setDbDoctors] = useState([]);
   const [checklist, setChecklist] = useState([
@@ -72,14 +72,13 @@ export default function PatientAdmissionIntake() {
   useEffect(() => {
     const loadIntakeData = async () => {
       try {
-        const { API_BASE_URL, headers } = getApiConfig();
-        const opResponse = await axios.get(`${API_BASE_URL}/api/nurse/outpatients-list`, { headers });
+        const opResponse = await getOutpatientsList();
         setOutpatients(opResponse.data);
         
-        const bedsResponse = await axios.get(`${API_BASE_URL}/api/nurse/beds`, { headers });
+        const bedsResponse = await getNurseBeds();
         setBeds(bedsResponse.data.filter(b => b.status === "Available" || b.status === "Vacant"));
         
-        const doctorsRes = await axios.get(`${API_BASE_URL}/api/nurse/physicians/on-call`, { headers });
+        const doctorsRes = await getOnCallPhysicians();
         setDbDoctors(doctorsRes.data);
         
         // Populate default care team dynamically
@@ -110,7 +109,6 @@ export default function PatientAdmissionIntake() {
       return;
     }
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
       const payload = {
         patientId: selectedPatientId,
         fullName,
@@ -126,7 +124,7 @@ export default function PatientAdmissionIntake() {
         allergies,
         infectionRisk
       };
-      await axios.post(`${API_BASE_URL}/api/nurse/admissions/complete`, payload, { headers });
+      await completeAdmission(payload);
       toast.success("Admission completed successfully!");
       navigate("/nurse/beds");
     } catch (error) {
@@ -137,7 +135,6 @@ export default function PatientAdmissionIntake() {
 
   const handleSaveDraft = async () => {
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
       const payload = {
         patientId: selectedPatientId,
         fullName,
@@ -148,7 +145,7 @@ export default function PatientAdmissionIntake() {
         wardBed,
         admissionReason
       };
-      await axios.post(`${API_BASE_URL}/api/nurse/admissions/save-draft`, payload, { headers });
+      await saveAdmissionDraft(payload);
       toast.success("Draft saved successfully!");
     } catch (error) {
       console.error("Failed to save draft:", error);

@@ -6,7 +6,7 @@ import {
   Eye, MoreVertical, ClipboardCheck, FileEdit, XCircle, Info, X,
   HeartPulse, Stethoscope, FileText
 } from "lucide-react";
-import axios from "axios";
+import nurseService, { getNurseBeds } from "../../../services/nurseService";
 import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
@@ -32,20 +32,17 @@ export default function NurseBedWard() {
   const [transferTime, setTransferTime] = useState("02:30 PM");
   const [transferType, setTransferType] = useState("Internal Ward Transfer");
 
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
-    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    return { API_BASE_URL, headers };
+  const getSession = () => {
+    return JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
   };
 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
       const [bedsRes, inpatientsRes] = await Promise.all([
-        axios.get(`${API_BASE_URL}/api/nurse/beds`, { headers }),
-        axios.get(`${API_BASE_URL}/api/inpatient`, { headers })
+        getNurseBeds(),
+        nurseService.get(`${API_BASE_URL}/api/inpatient`, { baseURL: '' })
       ]);
       setBeds(bedsRes.data);
       setInpatients(inpatientsRes.data.filter(p => p.status !== "DISCHARGED"));
@@ -232,12 +229,12 @@ export default function NurseBedWard() {
           toast.error("Inpatient ID not found.");
           return;
         }
-        const { API_BASE_URL, headers } = getApiConfig();
+        const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
         try {
-          const res = await axios.get(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, { headers });
+          const res = await nurseService.get(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, { baseURL: '' });
           const currentInpatient = res.data;
           currentInpatient.diagnosis = newDiag;
-          await axios.put(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, currentInpatient, { headers });
+          await nurseService.put(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, currentInpatient, { baseURL: '' });
           toast.success("Patient diagnosis updated successfully!");
           fetchData();
         } catch (err) {
@@ -257,9 +254,9 @@ export default function NurseBedWard() {
           toast.error("Inpatient ID not found.");
           return;
         }
-        const { API_BASE_URL, headers } = getApiConfig();
+        const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
         try {
-          await axios.delete(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, { headers });
+          await nurseService.delete(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, { baseURL: '' });
           toast.success("Admission cancelled successfully!");
           fetchData();
         } catch (err) {
@@ -275,8 +272,7 @@ export default function NurseBedWard() {
       toast.error("Please select destination ward and bed details.");
       return;
     }
-    const { API_BASE_URL, headers } = getApiConfig();
-    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+    const session = getSession();
     const username = session.username || "nurse";
     const payload = {
       patientId: selectedTransferBed.patientId,
@@ -291,7 +287,7 @@ export default function NurseBedWard() {
     };
 
     try {
-      await axios.post(`${API_BASE_URL}/api/nurse/transfers`, payload, { headers });
+      await nurseService.post(`/transfers`, payload);
       toast.success("Patient transferred successfully!");
       setShowTransferModal(false);
       fetchData();

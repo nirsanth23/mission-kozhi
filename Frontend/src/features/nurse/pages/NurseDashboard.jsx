@@ -7,7 +7,16 @@ import {
   ChevronRight,
   ClipboardList
 } from "lucide-react";
-import axios from "axios";
+import {
+  getNurseTasks,
+  getNurseBeds,
+  getNursePatients,
+  getNurseDashboardStats,
+  markNotificationRead,
+  createNurseTask,
+  toggleNurseTask,
+  deleteNurseTask
+} from "../../../services/nurseService";
 import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
@@ -37,18 +46,15 @@ export default function NurseDashboard() {
   const [showTaskModal, setShowTaskModal] = useState(false);
   const [newTask, setNewTask] = useState({ time: "", title: "", subtitle: "" });
 
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+  const getNurseId = () => {
     const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    const nurseId = session?.username || '';
-    return { API_BASE_URL, headers, nurseId };
+    return session?.username || '';
   };
 
   const fetchTasks = async () => {
     try {
-      const { API_BASE_URL, headers, nurseId } = getApiConfig();
-      const res = await axios.get(`${API_BASE_URL}/api/nurse/tasks?nurseId=${nurseId}`, { headers });
+      const nurseId = getNurseId();
+      const res = await getNurseTasks(nurseId);
       setTasks(res.data || []);
     } catch (e) {
       console.error("Error fetching nurse tasks:", e);
@@ -58,15 +64,15 @@ export default function NurseDashboard() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const { API_BASE_URL, headers, nurseId } = getApiConfig();
-      const bedsResponse = await axios.get(`${API_BASE_URL}/api/nurse/beds`, { headers });
+      const nurseId = getNurseId();
+      const bedsResponse = await getNurseBeds();
       setBeds(bedsResponse.data);
-      const patientsResponse = await axios.get(`${API_BASE_URL}/api/nurse/patients?nurseId=${nurseId}`, { headers });
+      const patientsResponse = await getNursePatients(nurseId);
       setPatients(patientsResponse.data);
       
       await fetchTasks();
 
-      const statsResponse = await axios.get(`${API_BASE_URL}/api/nurse/dashboard/stats/${nurseId}`, { headers });
+      const statsResponse = await getNurseDashboardStats(nurseId);
       setStats(statsResponse.data);
       if (statsResponse.data?.recentAlerts) {
         setAlerts(statsResponse.data.recentAlerts.map(a => ({
@@ -109,8 +115,7 @@ export default function NurseDashboard() {
 
   const handleAcknowledgeAlert = async (id) => {
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      await axios.put(`${API_BASE_URL}/api/nurse/notifications/${id}/read`, {}, { headers });
+      await markNotificationRead(id);
       setAlerts(prev => prev.filter(a => a.id !== id));
     } catch (error) {
       console.error("Failed to acknowledge alert:", error);
@@ -122,14 +127,14 @@ export default function NurseDashboard() {
     e.preventDefault();
     if (!newTask.title || !newTask.time) return toast.error("Task title and time are required.");
     try {
-      const { API_BASE_URL, headers, nurseId } = getApiConfig();
-      await axios.post(`${API_BASE_URL}/api/nurse/tasks`, {
+      const nurseId = getNurseId();
+      await createNurseTask({
         nurseId,
         taskTime: newTask.time,
         title: newTask.title,
         subtitle: newTask.subtitle || "General Task",
         completed: false
-      }, { headers });
+      });
       setShowTaskModal(false);
       setNewTask({ time: "", title: "", subtitle: "" });
       fetchTasks();
@@ -141,8 +146,7 @@ export default function NurseDashboard() {
 
   const toggleTaskCompleted = async (id) => {
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      await axios.put(`${API_BASE_URL}/api/nurse/tasks/${id}/toggle`, {}, { headers });
+      await toggleNurseTask(id);
       fetchTasks();
     } catch (error) {
       console.error("Error toggling task completion:", error);
@@ -159,8 +163,7 @@ export default function NurseDashboard() {
     });
     if (!confirmed) return;
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      await axios.delete(`${API_BASE_URL}/api/nurse/tasks/${id}`, { headers });
+      await deleteNurseTask(id);
       setActiveTaskMenu(null);
       fetchTasks();
     } catch (error) {
