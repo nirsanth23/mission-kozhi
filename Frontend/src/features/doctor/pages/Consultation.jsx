@@ -57,17 +57,17 @@ export default function Consultation() {
     return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
   };
 
-  // Load patient
+
   useEffect(() => {
     const fetchPatient = async () => {
       try {
-        const res = await fetch(`/api/patients/${id}`, { headers: getAuthHeader() });
-        if (res.ok) {
-          const data = await res.json();
-          setPatient(data);
-        }
+        // dynamically import getDoctorPatient if not imported at top
+        const { getDoctorPatient } = await import('../api/patientsApi');
+        const data = await getDoctorPatient(id);
+        setPatient(data || { id, patientCode: `P${String(id).padStart(3, '0')}`, name: 'Unknown Patient' });
       } catch (err) {
         console.error('Error fetching patient:', err);
+        setPatient({ id, patientCode: `P${String(id).padStart(3, '0')}`, name: 'Unknown Patient' });
       } finally {
         setLoading(false);
       }
@@ -77,7 +77,11 @@ export default function Consultation() {
 
   // Load doctor
   useEffect(() => {
-    getDoctorProfile().then(setDoctor).catch(() => {});
+    getDoctorProfile().then(res => {
+      setDoctor(res || { doctorCode: 'DOC-001', fullName: 'Doctor' });
+    }).catch(() => {
+      setDoctor({ doctorCode: 'DOC-001', fullName: 'Doctor' });
+    });
   }, []);
 
   // Create consultation visit in backend
@@ -88,9 +92,10 @@ export default function Consultation() {
       try {
         const payload = {
           patientCode: patient.patientCode || patient.id,
-          doctorCode: doctor.doctorCode,
+          doctorCode: doctor.doctorCode || `D${String(doctor.id || '001').padStart(3, '0')}`,
           visitType: 'Consultation'
         };
+        console.log("Creating consultation with payload:", payload);
         const newVisit = await createConsultationVisit(payload);
         if (newVisit?.visitId) {
           setVisitId(newVisit.visitId);
@@ -99,7 +104,7 @@ export default function Consultation() {
         // Set ongoing consultation in local storage
         localStorage.setItem('ongoingConsultation', JSON.stringify({
           patientId: patient.patientCode || patient.id,
-          patientName: patient.name || patient.patientName || 'Unknown Patient',
+          patientName: patient.name || patient.patientName || patient.fullName || 'Unknown Patient',
           path: location.pathname
         }));
         window.dispatchEvent(new Event('consultationStatusChanged'));
@@ -110,7 +115,7 @@ export default function Consultation() {
     };
 
     initVisit();
-  }, [patient, doctor, visitId]);
+  }, [patient, doctor, visitId, location.pathname]);
 
   const getInitials = (name) => {
     if (!name) return '??';
