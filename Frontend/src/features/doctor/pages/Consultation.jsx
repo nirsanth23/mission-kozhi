@@ -155,14 +155,25 @@ export default function Consultation() {
   };
 
   const handleEndSession = async () => {
+    // Validation check: ensure notes are entered
+    if (!chiefComplaint.trim() && !symptoms.trim() && !diagnosis.trim()) {
+      Swal.fire({
+        title: 'Notes Required',
+        text: 'Consultation notes must be entered before completing the session.',
+        icon: 'warning',
+        confirmButtonColor: '#061E8A',
+      });
+      return;
+    }
+
     const result = await Swal.fire({
-      title: 'End Consultation?',
+      title: 'Complete Consultation?',
       text: 'This will mark the session as complete.',
       icon: 'question',
       showCancelButton: true,
       confirmButtonColor: '#061E8A',
       cancelButtonColor: '#6B7280',
-      confirmButtonText: 'Yes, End Session',
+      confirmButtonText: 'Yes, Complete',
     });
 
     if (!result.isConfirmed) return;
@@ -205,9 +216,20 @@ export default function Consultation() {
   };
 
   const handleSaveNotes = async () => {
+    // Validation check: ensure notes are entered
+    if (!chiefComplaint.trim() && !symptoms.trim() && !diagnosis.trim()) {
+      Swal.fire({
+        title: 'Notes Required',
+        text: 'Consultation notes must be entered before saving.',
+        icon: 'warning',
+        confirmButtonColor: '#061E8A',
+      });
+      return;
+    }
+
     setSaving(true);
     try {
-      const combinedNotes = [chiefComplaint, symptoms, diagnosis, treatmentPlan, notes, `Duration: ${formatElapsed(elapsed)}`].filter(Boolean).join(' | ');
+      const combinedNotes = [chiefComplaint, symptoms, diagnosis, `Duration: ${formatElapsed(elapsed)}`].filter(Boolean).join(' | ');
       
       if (appointmentId) {
         await updateDoctorAppointment(appointmentId, {
@@ -260,14 +282,6 @@ export default function Consultation() {
             <Clock size={16} className="text-[#FF9800]" />
             <span className="text-[13px] font-bold text-[#FF9800] tabular-nums">{formatElapsed(elapsed)}</span>
           </div>
-          <button
-            onClick={handleEndSession}
-            disabled={saving}
-            className="flex items-center gap-2 bg-[#DC2626] hover:bg-[#B91C1C] text-white px-5 py-2.5 rounded-xl font-bold text-[12px] transition-all shadow-sm outline-none disabled:opacity-50"
-          >
-            <CheckCircle size={14} />
-            End Session
-          </button>
         </div>
       </div>
 
@@ -325,6 +339,7 @@ export default function Consultation() {
                       fromLabel: 'Consultation',
                       fromPath: `/doctor/patients/${id}/consultation`,
                       appointmentId,
+                      visitId,
                       consultationActivity: { chiefComplaint, diagnosis }
                     }
                   })}
