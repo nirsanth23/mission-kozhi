@@ -252,7 +252,7 @@ const AddNotes = () => {
 
   return (
     <>
-      <div className="flex flex-col gap-6 h-full pb-8">
+      <div className="flex flex-col gap-4 h-full pb-6">
         
         {/* ================= HEADER / BREADCRUMB ================= */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shrink-0">
@@ -292,7 +292,7 @@ const AddNotes = () => {
         </div>
 
         {/* ================= TWO-COLUMN GRID ================= */}
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-5 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-4 items-start">
           
           {/* LEFT COLUMN: Clinical Notes and Referrals */}
           <div className="flex flex-col gap-5">
@@ -454,19 +454,6 @@ const AddNotes = () => {
                   Cancel
                 </button>
               </div>
-            </div>
-
-            {/* Note Guidelines Card */}
-            <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col gap-4">
-              <div className="flex items-center gap-2 text-[#061E8A]">
-                <CheckCircle size={16} />
-                <h4 className="font-extrabold text-[13.5px] text-gray-900">Clinical Guidelines</h4>
-              </div>
-              <ul className="text-gray-500 text-[12px] font-semibold space-y-2.5 list-disc pl-4 leading-relaxed">
-                <li>Ensure patient observations are documented accurately.</li>
-                <li>Verify attachments do not contain restricted format codes.</li>
-                <li>Referrals dispatch immediately to target specialist dashboard.</li>
-              </ul>
             </div>
 
           </div>
