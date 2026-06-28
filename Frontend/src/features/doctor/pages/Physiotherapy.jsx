@@ -29,10 +29,12 @@ import legRaisesImage from '../../../assets/leg_raises.png';
 import { getDoctorPatients } from '../api/patientsApi';
 import { getTherapyPlans, createTherapyPlan } from '../api/therapyPlanApi';
 import { getDoctorProfile } from '../api/doctorProfileApi';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useLocation, Link, useNavigate } from 'react-router-dom';
 
 const Physiotherapy = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const view = searchParams.get('view') || 'dashboard';
   const patientIdParam = searchParams.get('patientId');
 
@@ -656,10 +658,23 @@ const Physiotherapy = () => {
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div className="flex flex-col gap-1">
             <nav className="flex items-center gap-1.5 text-[12.5px] text-gray-400 font-semibold mb-2">
-              <span className="hover:text-[#061E8A] transition-colors cursor-pointer" onClick={() => setView('dashboard')}>Physiotherapy</span>
-              <span className="text-gray-300">›</span>
-              <span className="hover:text-[#061E8A] transition-colors cursor-pointer" onClick={() => setView('dashboard')}>Therapy Plans</span>
-              <span className="text-gray-300">›</span>
+              {location.state?.breadcrumbs ? (
+                location.state.breadcrumbs.map((crumb, idx) => (
+                  <React.Fragment key={idx}>
+                    <Link to={crumb.path} className="hover:text-[#061E8A] transition-colors">
+                      {crumb.label}
+                    </Link>
+                    <span className="text-gray-300">›</span>
+                  </React.Fragment>
+                ))
+              ) : (
+                <>
+                  <span className="hover:text-[#061E8A] transition-colors cursor-pointer" onClick={() => setView('dashboard')}>Physiotherapy</span>
+                  <span className="text-gray-300">›</span>
+                  <span className="hover:text-[#061E8A] transition-colors cursor-pointer" onClick={() => setView('dashboard')}>Therapy Plans</span>
+                  <span className="text-gray-300">›</span>
+                </>
+              )}
               <span className="text-[#061E8A]">New Plan</span>
             </nav>
             <h1 className="text-[26px] font-extrabold text-[#061E8A] tracking-tight leading-tight">
@@ -924,7 +939,13 @@ const Physiotherapy = () => {
         {/* ================= FOOTER ACTIONS ================= */}
         <div className="flex items-center justify-end gap-5 border-t border-gray-100 pt-6 mt-2">
           <button 
-            onClick={() => setView('dashboard')}
+            onClick={() => {
+              if (location.state?.breadcrumbs) {
+                navigate(-1);
+              } else {
+                setView('dashboard');
+              }
+            }}
             className="text-[13.5px] font-bold text-gray-500 hover:text-gray-700 outline-none cursor-pointer"
           >
             Cancel
