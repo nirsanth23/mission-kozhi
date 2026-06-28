@@ -655,14 +655,14 @@ const Physiotherapy = () => {
         {/* ================= BREADCRUMB & HEADER ================= */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div className="flex flex-col gap-1">
-            <div className="text-[13px] text-gray-400 font-medium flex items-center gap-1">
-              <span className="hover:underline cursor-pointer" onClick={() => setView('dashboard')}>Physiotherapy</span>
-              <span>/</span>
-              <span className="hover:underline cursor-pointer" onClick={() => setView('dashboard')}>Therapy Plans</span>
-              <span>/</span>
-              <span className="text-gray-950 font-bold">New Plan</span>
-            </div>
-            <h1 className="text-[26px] font-extrabold text-gray-950 tracking-tight leading-tight mt-1">
+            <nav className="flex items-center gap-1.5 text-[12.5px] text-gray-400 font-semibold mb-2">
+              <span className="hover:text-[#061E8A] transition-colors cursor-pointer" onClick={() => setView('dashboard')}>Physiotherapy</span>
+              <span className="text-gray-300">›</span>
+              <span className="hover:text-[#061E8A] transition-colors cursor-pointer" onClick={() => setView('dashboard')}>Therapy Plans</span>
+              <span className="text-gray-300">›</span>
+              <span className="text-[#061E8A]">New Plan</span>
+            </nav>
+            <h1 className="text-[26px] font-extrabold text-[#061E8A] tracking-tight leading-tight">
               Create Therapy Plan
             </h1>
             <p className="text-gray-400 text-[13.5px] font-semibold">
