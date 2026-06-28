@@ -252,7 +252,7 @@ const AddNotes = () => {
 
   return (
     <>
-      <div className="flex flex-col gap-4 h-full pb-6">
+      <div className="flex flex-col gap-3 h-full pb-4">
         
         {/* ================= HEADER / BREADCRUMB ================= */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shrink-0">
@@ -292,13 +292,13 @@ const AddNotes = () => {
         </div>
 
         {/* ================= TWO-COLUMN GRID ================= */}
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-4 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-3 items-start">
           
           {/* LEFT COLUMN: Clinical Notes and Referrals */}
-          <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-3">
             
             {/* ── REFER A SPECIALIST CARD ── */}
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 flex flex-col gap-5">
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 flex flex-col gap-4">
               <div className="flex items-center gap-2">
                 <div className="w-7 h-7 rounded-lg bg-[#061E8A]/10 flex items-center justify-center shrink-0">
                   <Users size={15} className="text-[#061E8A]" />
@@ -355,7 +355,7 @@ const AddNotes = () => {
             </div>
 
             {/* ── CLINICAL NOTES CARD ── */}
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 flex flex-col gap-5">
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 flex flex-col gap-4">
               <div className="flex items-center gap-2">
                 <div className="w-7 h-7 rounded-lg bg-[#061E8A]/10 flex items-center justify-center shrink-0">
                   <FileText size={15} className="text-[#061E8A]" />
@@ -363,13 +363,13 @@ const AddNotes = () => {
                 <h2 className="text-[15px] font-extrabold text-gray-900 tracking-tight">Note to the Specialist</h2>
               </div>
 
-              <div className="relative bg-[#F7F9FF] border border-gray-150 rounded-xl p-4 min-h-[160px] flex flex-col justify-between">
+              <div className="relative bg-[#F7F9FF] border border-gray-150 rounded-xl p-3 min-h-[120px] flex flex-col justify-between">
                 <textarea 
                   value={noteText}
                   onChange={(e) => setNoteText(e.target.value)}
                   placeholder="Enter medical notes, observations, diagnosis summary, or comments for the specialist..." 
                   className="w-full bg-transparent outline-none resize-none text-[13.5px] text-gray-800 placeholder-gray-400 font-medium leading-relaxed"
-                  rows="4"
+                  rows="3"
                 ></textarea>
                 
                 <input type="file" accept="image/*" multiple ref={imageInputRef} onChange={handleImageChange} className="hidden" />
@@ -409,10 +409,10 @@ const AddNotes = () => {
           </div>
 
           {/* RIGHT COLUMN: Note Summary and Guidelines */}
-          <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-3">
             
             {/* Note Summary Card */}
-            <div className="bg-[#061E8A] text-white rounded-2xl p-6 shadow-sm flex flex-col gap-6">
+            <div className="bg-[#061E8A] text-white rounded-2xl p-5 shadow-sm flex flex-col gap-4">
               <div>
                 <h3 className="font-extrabold text-[15px] tracking-tight">Notes & Referral Summary</h3>
                 <p className="text-white/60 text-[11px] font-semibold mt-1">Review your entries before saving</p>
