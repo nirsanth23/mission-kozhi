@@ -31,7 +31,18 @@ export default function Consultation() {
   const [doctor, setDoctor] = useState(null);
   const [elapsed, setElapsed] = useState(0);
   const [visitId, setVisitId] = useState(null);
-  const [sessionStartTime] = useState(Date.now());
+  const [sessionStartTime, setSessionStartTime] = useState(() => {
+    try {
+      const stored = localStorage.getItem('ongoingConsultation');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed.patientId === id || parsed.patientId === Number(id)) {
+          return parsed.startTime || Date.now();
+        }
+      }
+    } catch (e) {}
+    return Date.now();
+  });
 
   // Consultation state
   const [chiefComplaint, setChiefComplaint] = useState('');
@@ -105,7 +116,8 @@ export default function Consultation() {
         localStorage.setItem('ongoingConsultation', JSON.stringify({
           patientId: patient.patientCode || patient.id,
           patientName: patient.name || patient.patientName || patient.fullName || 'Unknown Patient',
-          path: location.pathname
+          path: location.pathname,
+          startTime: sessionStartTime
         }));
         window.dispatchEvent(new Event('consultationStatusChanged'));
 
@@ -122,6 +134,24 @@ export default function Consultation() {
     const parts = name.trim().split(/\s+/);
     if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  };
+
+  const handleCancelSession = async () => {
+    const result = await Swal.fire({
+      title: 'Cancel Consultation?',
+      text: 'This will end the session without saving notes or time duration.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#DC2626',
+      cancelButtonColor: '#6B7280',
+      confirmButtonText: 'Yes, Cancel',
+    });
+
+    if (!result.isConfirmed) return;
+
+    localStorage.removeItem('ongoingConsultation');
+    window.dispatchEvent(new Event('consultationStatusChanged'));
+    navigate(fromPath);
   };
 
   const handleEndSession = async () => {
@@ -147,7 +177,7 @@ export default function Consultation() {
       if (visitId) {
         await saveVisitConsultation(visitId, { diagnosis, status: 'Completed' });
         
-        const combinedNotes = [chiefComplaint, symptoms, diagnosis, treatmentPlan, notes].filter(Boolean).join(' | ');
+        const combinedNotes = [chiefComplaint, symptoms, diagnosis, treatmentPlan, notes, `Duration: ${formatElapsed(elapsed)}`].filter(Boolean).join(' | ');
         if (combinedNotes) {
           await addVisitNote(visitId, { noteText: combinedNotes, attachments: [] });
         }
@@ -177,7 +207,7 @@ export default function Consultation() {
   const handleSaveNotes = async () => {
     setSaving(true);
     try {
-      const combinedNotes = [chiefComplaint, symptoms, diagnosis, treatmentPlan, notes].filter(Boolean).join(' | ');
+      const combinedNotes = [chiefComplaint, symptoms, diagnosis, treatmentPlan, notes, `Duration: ${formatElapsed(elapsed)}`].filter(Boolean).join(' | ');
       
       if (appointmentId) {
         await updateDoctorAppointment(appointmentId, {
@@ -452,6 +482,13 @@ export default function Consultation() {
               Back to {fromLabel}
             </button>
             <div className="flex items-center gap-3">
+              <button
+                onClick={handleCancelSession}
+                disabled={saving}
+                className="bg-white hover:bg-gray-50 border border-red-200 text-red-600 px-5 py-2.5 rounded-xl font-bold text-[12px] transition-all outline-none disabled:opacity-50"
+              >
+                Cancel Session
+              </button>
               <button
                 onClick={handleSaveNotes}
                 disabled={saving}
