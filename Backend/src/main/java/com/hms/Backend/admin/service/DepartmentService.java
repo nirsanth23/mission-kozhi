@@ -22,15 +22,35 @@ public class DepartmentService {
 
     private final DepartmentRepository departmentRepository;
     private final BedRepository bedRepository;
+    private final com.hms.Backend.admin.repository.WardRepository wardRepository;
 
-    public DepartmentService(DepartmentRepository departmentRepository, BedRepository bedRepository) {
+    public DepartmentService(DepartmentRepository departmentRepository, BedRepository bedRepository, com.hms.Backend.admin.repository.WardRepository wardRepository) {
         this.departmentRepository = departmentRepository;
         this.bedRepository = bedRepository;
+        this.wardRepository = wardRepository;
     }
 
     @Transactional(readOnly = true)
     public List<Department> getDepartments() {
         return departmentRepository.findAll(Sort.by(Sort.Direction.ASC, "id"));
+    }
+
+    @Transactional(readOnly = true)
+    public String getNextDepartmentCode() {
+        return departmentRepository.findTopByOrderByIdDesc()
+            .map(dept -> {
+                String lastCode = dept.getCode();
+                if (lastCode != null && lastCode.startsWith("DEP-")) {
+                    try {
+                        int num = Integer.parseInt(lastCode.substring(4));
+                        return String.format("DEP-%03d", num + 1);
+                    } catch (NumberFormatException e) {
+                        return "DEP-001";
+                    }
+                }
+                return "DEP-001";
+            })
+            .orElse("DEP-001");
     }
 
     @Transactional
@@ -60,45 +80,16 @@ public class DepartmentService {
         department.setPhone(payload.getPhone());
         department.setEmail(payload.getEmail());
         department.setEmergencyContact(payload.getEmergencyContact());
-        department.setOpeningTime(payload.getOpeningTime());
-        department.setClosingTime(payload.getClosingTime());
-        department.setIs24x7(payload.getIs24x7() != null ? payload.getIs24x7() : false);
         department.setStatus(payload.getStatus() != null ? payload.getStatus() : "Active");
 
-        department.getWorkingDays().clear();
-        if (payload.getWorkingDays() != null) {
-            department.getWorkingDays().addAll(payload.getWorkingDays());
-        }
-
-        department.getServices().clear();
-        if (payload.getServices() != null) {
-            payload.getServices().forEach(s -> {
-                com.hms.Backend.admin.model.DepartmentServiceEntity svc = new com.hms.Backend.admin.model.DepartmentServiceEntity();
-                svc.setName(s.getName());
-                svc.setDescription(s.getDescription());
-                department.addService(svc);
-            });
-        }
-
-        department.getStaffAssignments().clear();
-        int docs = 0;
-        int nurses = 0;
-        if (payload.getStaffAssignments() != null) {
-            for (com.hms.Backend.admin.model.DepartmentStaffEntity s : payload.getStaffAssignments()) {
-                com.hms.Backend.admin.model.DepartmentStaffEntity st = new com.hms.Backend.admin.model.DepartmentStaffEntity();
-                st.setStaffId(s.getStaffId());
-                st.setRole(s.getRole());
-                st.setEmpId(s.getEmpId());
-                department.addStaffAssignment(st);
-
-                if ("Doctor".equalsIgnoreCase(s.getRole())) docs++;
-                if ("Nurse".equalsIgnoreCase(s.getRole())) nurses++;
+        department.getWards().clear();
+        if (payload.getWards() != null) {
+            for (com.hms.Backend.admin.model.Ward payloadWard : payload.getWards()) {
+                if (payloadWard.getId() != null) {
+                    wardRepository.findById(payloadWard.getId()).ifPresent(department::addWard);
+                }
             }
         }
-        
-        department.setTotalDoctors(docs);
-        department.setTotalNurses(nurses);
-        department.setTotalStaff(department.getStaffAssignments().size());
     }
 
     @Transactional
@@ -124,9 +115,7 @@ public class DepartmentService {
             .count();
         String hodRatio = hodsAssigned + "/" + (totalDepts > 0 ? totalDepts : 1);
 
-        long activeStaff = departments.stream()
-            .mapToLong(d -> d.getStaffAssignments() != null ? d.getStaffAssignments().size() : 0)
-            .sum();
+        long activeStaff = 0;
 
         List<Bed> allBeds = bedRepository.findAll();
         long occupied = allBeds.stream()
