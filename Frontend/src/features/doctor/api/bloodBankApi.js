@@ -69,11 +69,11 @@ const mapTransfusionRequest = (req) => {
       : 'bg-[#EFF6FF] text-[#3182CE] border-[#BEE3F8]';
 
   const status = req.status || 'Pending';
-  const statusDot = status === 'Approved' ? 'bg-green-500' : 'bg-amber-500';
-  const statusClass = status === 'Approved' ? 'text-green-600' : 'text-amber-600';
+  const statusDot = status === 'Approved' ? 'bg-emerald-500' : status === 'Rejected' ? 'bg-red-500' : 'bg-amber-500';
+  const statusClass = status === 'Approved' ? 'text-emerald-600 font-extrabold' : status === 'Rejected' ? 'text-red-600 font-extrabold' : 'text-amber-600 font-extrabold';
 
   return {
-    id: `#BR-${req.id}`,
+    id: req.requestId || `#TRX-${req.id}`,
     dbId: req.id,
     patientId: req.patientId || 'N/A',
     patientName: name,
@@ -98,10 +98,12 @@ export const getPendingTransfusionRequests = async () => {
 };
 
 export const createTransfusionRequest = async (payload) => {
-  const response = await requestDoctorApi((base, headers) => axios.post(buildUrl(base, API_PATH), payload, {
+  const headers = getAuthHeader();
+  const url = buildUrl(API_BASE_CANDIDATES[0] || '', API_PATH);
+  const response = await axios.post(url, payload, {
     headers: { ...headers },
-    timeout: 5000
-  }));
+    timeout: 8000
+  });
   return mapTransfusionRequest(response.data);
 };
 
@@ -119,11 +121,15 @@ export const getBloodInventory = async () => {
   if (Array.isArray(response.data)) {
     response.data.forEach(unit => {
       const group = unit.bloodGroup;
-      if (group) {
+      const status = unit.status;
+      const qty = Number(unit.quantity) || 1;
+
+      // Only sum units that are actively available in inventory
+      if (group && status !== 'Discarded' && status !== 'Issued' && status !== 'Transferred' && qty > 0) {
         if (inventory[group] !== undefined) {
-          inventory[group]++;
+          inventory[group] += qty;
         } else {
-          inventory[group] = 1;
+          inventory[group] = qty;
         }
       }
     });

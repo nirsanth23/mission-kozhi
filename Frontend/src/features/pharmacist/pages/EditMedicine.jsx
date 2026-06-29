@@ -112,6 +112,23 @@ export default function EditMedicine() {
   const handleSave = async (e) => {
     e.preventDefault();
     setError("");
+
+    const today = new Date().toISOString().split("T")[0];
+    if (form.manufacturingDate && form.manufacturingDate > today) {
+      setError("Manufacture date cannot be in the future.");
+      return;
+    }
+    if (form.expiryDate && form.expiryDate < today) {
+      setError("Expiry date cannot be in the past.");
+      return;
+    }
+    if (form.manufacturingDate && form.expiryDate) {
+      if (form.expiryDate <= form.manufacturingDate) {
+        setError("Expiry date must be after manufacture date.");
+        return;
+      }
+    }
+
     setIsSaving(true);
 
     try {
@@ -284,6 +301,7 @@ export default function EditMedicine() {
                 <label className={labelCls}>Manufacture Date</label>
                 <input
                   type="date"
+                  max={new Date().toISOString().split("T")[0]}
                   className={inputCls}
                   value={form.manufacturingDate || ""}
                   onChange={(e) => update("manufacturingDate", e.target.value)}
@@ -294,6 +312,7 @@ export default function EditMedicine() {
               <label className={labelCls}>Expiry Date</label>
               <input
                 type="date"
+                min={new Date().toISOString().split("T")[0]}
                 className={inputCls}
                 value={form.expiryDate || ""}
                 onChange={(e) => update("expiryDate", e.target.value)}

@@ -170,6 +170,11 @@ export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry })
     if (form.stock === "" || Number(form.stock) < 0) newErrors.stock = "Stock must be a positive number.";
     if (form.cost === "" || Number(form.cost) < 0) newErrors.cost = "Unit cost must be a positive number.";
 
+    const today = new Date().toISOString().split("T")[0];
+    if (form.expirationDate && form.expirationDate < today) {
+      newErrors.expirationDate = "Expiration date cannot be in the past.";
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -396,10 +401,12 @@ export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry })
                   <label className={labelCls}>Expiration Date</label>
                   <input
                     type="date"
+                    min={new Date().toISOString().split("T")[0]}
                     value={form.expirationDate}
                     onChange={update("expirationDate")}
-                    className={inputCls}
+                    className={errors?.expirationDate ? inputErrorCls : inputCls}
                   />
+                  {errors?.expirationDate && <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.expirationDate}</p>}
                 </div>
               )}
             </div>

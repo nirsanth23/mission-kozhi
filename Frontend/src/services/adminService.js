@@ -110,6 +110,11 @@ export const getAllMedicines = async () => {
   return response.data;
 };
 
+export const getAllMedicineGroups = async () => {
+  const response = await axios.get(`/api/medicine-groups`);
+  return response.data;
+};
+
 export const getAllLabTechnicians = async (search = "") => {
   const response = await axios.get(`${API_BASE}/lab-technicians?search=${search}`);
   return response.data;
@@ -173,6 +178,37 @@ export const updateInventoryItem = async (id, data) => {
 
 export const deleteInventoryItem = async (id) => {
   const response = await axios.delete(`${API_BASE}/inventory/${id}`);
+  return response.data;
+};
+
+// Admin Inventory Medicine endpoints
+export const getAdminInventoryMedicines = async () => {
+  const response = await axios.get(`${API_BASE}/inventory-medicines`);
+  return response.data;
+};
+
+export const createAdminInventoryMedicine = async (data) => {
+  const response = await axios.post(`${API_BASE}/inventory-medicines`, data);
+  return response.data;
+};
+
+export const updateAdminInventoryMedicine = async (id, data) => {
+  const response = await axios.put(`${API_BASE}/inventory-medicines/${id}`, data);
+  return response.data;
+};
+
+export const deleteAdminInventoryMedicine = async (id) => {
+  const response = await axios.delete(`${API_BASE}/inventory-medicines/${id}`);
+  return response.data;
+};
+
+export const transferAdminInventoryMedicineToPharmacy = async (id, quantity) => {
+  const response = await axios.post(`${API_BASE}/inventory-medicines/${id}/transfer`, { quantity });
+  return response.data;
+};
+
+export const addAdminInventoryMedicineStockBatch = async (id, batchData) => {
+  const response = await axios.post(`${API_BASE}/inventory-medicines/${id}/batches`, batchData);
   return response.data;
 };
 

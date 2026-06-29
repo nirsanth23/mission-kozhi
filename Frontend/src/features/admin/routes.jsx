@@ -42,6 +42,7 @@ import AmbulanceManagement from "./pages/AmbulanceManagement";
 import BillingAnalytics from "./pages/BillingAnalytics";
 import InsuranceClaims from "./pages/InsuranceClaims";
 import WasteManagement from "./pages/WasteManagement";
+import DisposalDispatchManagement from "./pages/DisposalDispatchManagement";
 import { MedicineProvider } from "../pharmacist/context/MedicineContext.jsx";
 
 
@@ -158,7 +159,7 @@ export default function AdminRoutes() {
       <Route path="blood-bank/add" element={<AddBloodUnit />} />
       <Route path="blood-bank/edit/:id" element={<AddBloodUnit />} />
       <Route path="assets" element={<Assets />} />
-      <Route path="disposal-dispatch" element={<PlaceholderPage title="Disposal & Dispatch Management" />} />
+      <Route path="disposal-dispatch" element={<DisposalDispatchManagement />} />
       <Route path="hr" element={<PlaceholderPage title="Human Resources Management" />} />
       <Route path="kitchen" element={<PlaceholderPage title="Kitchen & Dietary" />} />
       <Route path="laundry" element={<LinenLaundry />} />

@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import Swal from "sweetalert2";
-import { getAllInventoryItems, deleteInventoryItem, updateInventoryItem, getDepartments } from "../../../services/adminService";
+import { getAllInventoryItems, deleteInventoryItem, updateInventoryItem, getDepartments, getAdminInventoryMedicines, createAdminInventoryMedicine, updateAdminInventoryMedicine, deleteAdminInventoryMedicine, transferAdminInventoryMedicineToPharmacy } from "../../../services/adminService";
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
 import InventoryItemDetails from "./InventoryItemDetails";
 import EditInventoryModal from "./EditInventoryModal";
@@ -38,6 +38,7 @@ import {
 } from "lucide-react";
 
 const FALLBACK_DEPARTMENTS = [
+  "Pharmacist",
   "Pharmacy",
   "Cardiology",
   "Radiology",
@@ -52,6 +53,7 @@ export default function InventoryControl() {
   const [activeTab, setActiveTab] = useState("All Items");
   const [searchQuery, setSearchQuery] = useState("");
 
+  const tabs = ["All Items", "Consumables", "Equipment", "Lab Supplies", "Medicines", "Pharmacy"];
   const tabs = ["All Items", "Consumables", "Equipment", "Lab Supplies", "Laundry", "Medicines"];
 
   const navigate = useNavigate();
@@ -69,8 +71,7 @@ export default function InventoryControl() {
   const [movementForm, setMovementForm] = useState({
     itemId: "",
     toDepartment: "",
-    quantity: 1,
-    purpose: ""
+    quantity: 1
   });
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -93,7 +94,10 @@ export default function InventoryControl() {
     try {
       const data = await getDepartments();
       if (Array.isArray(data) && data.length > 0) {
-        setDepartments(data.map(d => d.name || d));
+        const fetchedDepts = data.map(d => d.name || d);
+        if (!fetchedDepts.includes("Pharmacist")) fetchedDepts.unshift("Pharmacist");
+        if (!fetchedDepts.includes("Pharmacy")) fetchedDepts.unshift("Pharmacy");
+        setDepartments(fetchedDepts);
       } else {
         setDepartments(FALLBACK_DEPARTMENTS);
       }
@@ -117,7 +121,7 @@ export default function InventoryControl() {
         id: String(item.id),
         source: "inventory",
         name: item.name,
-        category: (cat === "Pharmacy" ? "Medicines" : cat),
+        category: cat,
         stock: Number(item.stock) || 0,
         unit: item.unit || "Units",
         sku: item.sku || `SKU-${item.id}`,
@@ -134,7 +138,7 @@ export default function InventoryControl() {
           originalMedId: med.id,
           source: "medicine",
           name: med.name,
-          category: "Medicines",
+          category: "Pharmacy",
           stock: activeStock,
           unit: med.dosageForm || "Units",
           sku: med.sku || `MED-${med.id}`,
@@ -158,16 +162,15 @@ export default function InventoryControl() {
     setMovementForm({
       itemId: defaultItem,
       toDepartment: departments[0] || "Pharmacy",
-      quantity: 1,
-      purpose: ""
+      quantity: 1
     });
     setIsMovementModalOpen(true);
   };
 
   const handleTransferSubmit = async (e) => {
     e.preventDefault();
-    const { itemId, toDepartment, quantity, purpose } = movementForm;
-    if (!itemId || !toDepartment || !quantity || !purpose) {
+    const { itemId, toDepartment, quantity } = movementForm;
+    if (!itemId || !toDepartment || !quantity) {
       Swal.fire({
         icon: "warning",
         title: "Incomplete Fields",
@@ -209,7 +212,9 @@ export default function InventoryControl() {
       const updatedStock = selectedItem.stock - qtyNum;
       const newStatus = updatedStock === 0 ? "CRITICAL" : (updatedStock < 100 ? "LOW STOCK" : "Active");
 
-      if (selectedItem.source === "inventory") {
+      if (selectedItem.rawItem?.isAdminMed) {
+        await transferAdminInventoryMedicineToPharmacy(selectedItem.rawItem.rawId, qtyNum);
+      } else if (selectedItem.source === "inventory") {
         await updateInventoryItem(selectedItem.rawItem.id, {
           ...selectedItem.rawItem,
           stock: updatedStock,
@@ -222,10 +227,29 @@ export default function InventoryControl() {
         });
       }
 
+      try {
+        const savedMovements = localStorage.getItem("hms_stock_movements");
+        const movementsList = savedMovements ? JSON.parse(savedMovements) : [];
+        const movementEntry = {
+          dateTime: new Date().toISOString().replace("T", " ").slice(0, 16),
+          item: selectedItem.name,
+          category: selectedItem.category || "General",
+          batchNo: selectedItem.batchNo || "N/A",
+          type: "OUT",
+          qty: -Math.abs(qtyNum),
+          sourceTarget: `${toDepartment || "Pharmacy"}`,
+          user: "Admin (Stock Transfer)"
+        };
+        localStorage.setItem("hms_stock_movements", JSON.stringify([movementEntry, ...movementsList]));
+        window.dispatchEvent(new Event("storage"));
+      } catch (e) {
+        console.error("Failed to log movement:", e);
+      }
+
       Swal.fire({
         icon: "success",
         title: "Transfer Successful",
-        html: `Successfully transferred <strong>${qtyNum}</strong> units of <strong>${selectedItem.name}</strong> to the <strong>${toDepartment}</strong> department.<br/><em>Purpose: ${purpose}</em>`,
+        html: `Successfully transferred <strong>${qtyNum}</strong> units of <strong>${selectedItem.name}</strong> to the <strong>${toDepartment}</strong> department.`,
         confirmButtonColor: "#061E8A"
       });
 
@@ -245,34 +269,45 @@ export default function InventoryControl() {
   const loadInventory = async () => {
     try {
       setLoading(true);
-      const data = await getAllInventoryItems();
-      const mapped = data.map(item => {
+      const [data, adminMeds] = await Promise.all([
+        getAllInventoryItems().catch(() => []),
+        getAdminInventoryMedicines().catch(() => [])
+      ]);
+
+      const mappedItems = (data || []).map(item => {
         const stockVal = Number(item.stock);
         const isLow = stockVal < 100;
-
         const calculatedStatus = stockVal === 0 ? "CRITICAL" : (stockVal < 100 ? "LOW STOCK" : "Active");
-
-        let progressCls = "w-[100%]";
-        if (stockVal < 100) {
-          progressCls = `w-[${stockVal}%]`;
-        }
-
-        let colorCls = "bg-[#4FC3F7]";
-        if (calculatedStatus === "CRITICAL") {
-          colorCls = "bg-[#E57373]";
-        } else if (calculatedStatus === "LOW STOCK") {
-          colorCls = "bg-orange-500";
-        }
-
+        let colorCls = calculatedStatus === "CRITICAL" ? "bg-[#E57373]" : (calculatedStatus === "LOW STOCK" ? "bg-orange-500" : "bg-[#4FC3F7]");
         return {
           ...item,
           status: calculatedStatus,
           isLow,
-          progress: progressCls,
+          progress: stockVal < 100 ? `w-[${stockVal}%]` : "w-[100%]",
           color: colorCls
         };
       });
-      setInventoryItems(mapped);
+
+      const mappedMeds = (adminMeds || []).map(med => {
+        const stockVal = Number(med.stock || 0);
+        const isLow = stockVal < 100;
+        const calculatedStatus = stockVal === 0 ? "CRITICAL" : (stockVal < 100 ? "LOW STOCK" : "Active");
+        let colorCls = calculatedStatus === "CRITICAL" ? "bg-[#E57373]" : (calculatedStatus === "LOW STOCK" ? "bg-orange-500" : "bg-[#4FC3F7]");
+        return {
+          ...med,
+          id: `admin-med-${med.id}`,
+          rawId: med.id,
+          category: "Medicines",
+          cost: med.price ? Number(med.price) : 0,
+          status: calculatedStatus,
+          isLow,
+          progress: stockVal < 100 ? `w-[${stockVal}%]` : "w-[100%]",
+          color: colorCls,
+          isAdminMed: true
+        };
+      });
+
+      setInventoryItems([...mappedItems, ...mappedMeds]);
     } catch (err) {
       console.error("Failed to load inventory:", err);
       Swal.fire({
@@ -291,9 +326,9 @@ export default function InventoryControl() {
   }, [fetchMedicines]);
 
   const uniqueCategories = useMemo(() => {
-    const cats = new Set(["Consumables", "Equipment", "Lab Supplies"]);
+    const cats = new Set(["Consumables", "Equipment", "Lab Supplies", "Medicines"]);
     inventoryItems.forEach(item => {
-      if (item.category && item.category.trim().toLowerCase() !== "medicines" && item.category.trim().toLowerCase() !== "pharmacy") {
+      if (item.category && item.category.trim().toLowerCase() !== "pharmacy") {
         cats.add(item.category.trim());
       }
     });
@@ -301,7 +336,7 @@ export default function InventoryControl() {
   }, [inventoryItems]);
 
   const filteredMedicines = useMemo(() => {
-    if (activeTab !== "Medicines") return [];
+    if (activeTab !== "Pharmacy") return [];
     return (medicines || []).filter(med => {
       const name = med.name || "";
       const group = med.group || "";
@@ -321,6 +356,8 @@ export default function InventoryControl() {
   }, [inventoryItems]);
 
   const handleDeleteItem = (id, name) => {
+    const itemToDelete = inventoryItems.find(item => item.id === id);
+
     Swal.fire({
       title: "Are you sure?",
       text: `Do you want to delete "${name}" from the inventory ledger?`,
@@ -339,7 +376,11 @@ export default function InventoryControl() {
     }).then(async (result) => {
       if (result.isConfirmed) {
         try {
-          await deleteInventoryItem(id);
+          if (itemToDelete?.isAdminMed) {
+            await deleteAdminInventoryMedicine(itemToDelete.rawId || id);
+          } else {
+            await deleteInventoryItem(id);
+          }
           setInventoryItems(prev => prev.filter(item => item.id !== id));
           if (viewingItem && viewingItem.id === id) {
             setViewingItem(null);
@@ -366,7 +407,8 @@ export default function InventoryControl() {
 
   const filteredItems = useMemo(() => {
     return inventoryItems.filter(item => {
-      const matchesTab = activeTab === "All Items" || item.category === activeTab;
+      const matchesTab = activeTab === "All Items" ||
+        ((activeTab === "Medicines" || activeTab === "Medicine") ? Boolean(item.isAdminMed) : (item.category === activeTab && !item.isAdminMed));
       const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (item.batchId && item.batchId.toLowerCase().includes(searchQuery.toLowerCase())) ||
         (item.sku && item.sku.toLowerCase().includes(searchQuery.toLowerCase()));
@@ -375,7 +417,7 @@ export default function InventoryControl() {
   }, [activeTab, searchQuery, inventoryItems]);
 
   const activeDataset = useMemo(() => {
-    return activeTab === "Medicines" ? filteredMedicines : filteredItems;
+    return activeTab === "Pharmacy" ? filteredMedicines : filteredItems;
   }, [activeTab, filteredMedicines, filteredItems]);
 
   const totalPages = Math.max(1, Math.ceil(activeDataset.length / rowsPerPage));
@@ -547,11 +589,11 @@ export default function InventoryControl() {
                     Loading inventory ledger...
                   </td>
                 </tr>
-              ) : activeTab === "Medicines" ? (
+              ) : activeTab === "Pharmacy" ? (
                 paginatedDataset.length === 0 ? (
                   <tr>
                     <td colSpan="7" className="py-12 text-center text-gray-400 font-medium bg-white">
-                      No medicines found matching the search query.
+                      No pharmacy medicines found matching the search query.
                     </td>
                   </tr>
                 ) : (
@@ -750,7 +792,7 @@ export default function InventoryControl() {
 
             {/* Modal Content */}
             <form onSubmit={handleTransferSubmit} className="p-6 space-y-5">
-              
+
               {/* Category Selector Tabs */}
               <div>
                 <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
@@ -758,8 +800,8 @@ export default function InventoryControl() {
                 </label>
                 <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl overflow-x-auto custom-scrollbar">
                   {["All Items", "Medicines", "Consumables", "Equipment", "Lab Supplies"].map((tab) => {
-                    const count = tab === "All Items" 
-                      ? combinedMovementItems.length 
+                    const count = tab === "All Items"
+                      ? combinedMovementItems.length
                       : combinedMovementItems.filter(i => i.category === tab).length;
                     const isActive = movementTab === tab;
                     return (
@@ -768,8 +810,8 @@ export default function InventoryControl() {
                         type="button"
                         onClick={() => {
                           setMovementTab(tab);
-                          const itemsForTab = tab === "All Items" 
-                            ? combinedMovementItems 
+                          const itemsForTab = tab === "All Items"
+                            ? combinedMovementItems
                             : combinedMovementItems.filter(i => i.category === tab);
                           if (itemsForTab.length > 0) {
                             setMovementForm(p => ({
@@ -781,16 +823,14 @@ export default function InventoryControl() {
                             setMovementForm(p => ({ ...p, itemId: "" }));
                           }
                         }}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                          isActive 
-                            ? "bg-[#061E8A] text-white shadow-sm" 
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${isActive
+                            ? "bg-[#061E8A] text-white shadow-sm"
                             : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
-                        }`}
+                          }`}
                       >
                         <span>{tab}</span>
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
-                          isActive ? "bg-white/20 text-white" : "bg-slate-200 text-slate-600"
-                        }`}>
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${isActive ? "bg-white/20 text-white" : "bg-slate-200 text-slate-600"
+                          }`}>
                           {count}
                         </span>
                       </button>
@@ -893,19 +933,6 @@ export default function InventoryControl() {
                 </div>
               </div>
 
-              {/* Purpose */}
-              <div>
-                <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block">
-                  5. Transfer Purpose / Reason
-                </label>
-                <textarea
-                  value={movementForm.purpose}
-                  onChange={(e) => setMovementForm(p => ({ ...p, purpose: e.target.value }))}
-                  placeholder="Reason for transfer (e.g., OPD daily refill, emergency surgery allocation)..."
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-800 min-h-[70px] resize-none"
-                  required
-                />
-              </div>
 
               {/* Form Action Buttons */}
               <div className="flex gap-3 pt-3 border-t border-slate-100 justify-end font-sans">
