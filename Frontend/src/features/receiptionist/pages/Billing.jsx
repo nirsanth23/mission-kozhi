@@ -121,9 +121,6 @@ export default function Billing() {
               >
                 {tab}
               </button>
-              {index < arr.length - 1 && (
-                <span className="text-[#C5C5D4] font-medium mx-1 select-none">|</span>
-              )}
             </React.Fragment>
           ))}
         </div>

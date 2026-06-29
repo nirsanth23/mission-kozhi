@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Search, ListFilter, FileText, X, ShieldCheck, CheckCircle2, Clock, AlertCircle } from "lucide-react";
+import { Search, ListFilter, FileText, X, ShieldCheck, CheckCircle2, Clock, AlertCircle, Building, Activity } from "lucide-react";
 import Swal from "sweetalert2";
 import { getAuthHeaders } from "../services/receptionistService";
 
@@ -13,17 +13,66 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("Cash");
+  const [patientDetails, setPatientDetails] = useState(null);
+  const [isLoadingPatient, setIsLoadingPatient] = useState(false);
+  const [insuranceDecision, setInsuranceDecision] = useState("Self-Pay"); // "Self-Pay" or "Use Insurance"
 
-  const openViewModal = (tx) => {
+  const openViewModal = async (tx) => {
     setSelectedInvoice(tx);
     setPaymentMethod("Cash");
+    setInsuranceDecision("Self-Pay");
     setIsViewModalOpen(true);
+    setPatientDetails(null);
+
+
+
+    setIsLoadingPatient(true);
+    try {
+      const res = await fetch(`/api/patients/${tx.patientId}`, { headers: getAuthHeaders() });
+      if (res.ok) {
+        setPatientDetails(await res.json());
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsLoadingPatient(false);
+    }
   };
+
+
+
 
   const handlePayment = async () => {
     if (!selectedInvoice) return;
     
     setIsSubmitting(true);
+
+
+
+    if (insuranceDecision === "Use Insurance") {
+      try {
+        const res = await fetch(`/api/receptionist/inpatient-billing/${selectedInvoice.invoiceId}/use-insurance`, {
+          method: "POST",
+          headers: getAuthHeaders()
+        });
+
+        if (res.ok) {
+          Swal.fire({ title: "Success", text: "Insurance claim has been generated.", icon: "success", timer: 1500, showConfirmButton: false });
+          setIsViewModalOpen(false);
+          onUpdate();
+        } else {
+          const errorData = await res.json();
+          throw new Error(errorData.message || "Failed to use insurance");
+        }
+      } catch (err) {
+        console.error(err);
+        Swal.fire({ title: "Error", text: err.message, icon: "error", confirmButtonColor: "#061E8A" });
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
     try {
       const res = await fetch(`/api/receptionist/inpatient-billing/${selectedInvoice.invoiceId}/pay`, {
         method: "POST",
@@ -50,42 +99,9 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
     }
   };
 
-  const mockTransactions = [
-    {
-      id: 9991,
-      invoiceId: "INP12345",
-      patientId: "HMS12",
-      patientName: "John Doe",
-      admitDate: "2024-06-25 10:00",
-      dischargeDate: "2024-06-28 14:00",
-      totalAmount: 6900,
-      paymentMethod: "-",
-      status: "Insurance Pending",
-      insuranceApprovedAmount: 0,
-      remainingBalance: 6900,
-      roomChargesJson: JSON.stringify([{ wardName: "General Ward", chargePerDay: 1500, daysStayed: 3, total: 4500 }]),
-      doctorChargesJson: JSON.stringify([{ chargeName: "Daily Round", unitPrice: 500, quantity: 3, total: 1500 }]),
-      nursingChargesJson: JSON.stringify([{ serviceName: "Nursing Care", unitPrice: 300, quantity: 3, total: 900 }])
-    },
-    {
-      id: 9992,
-      invoiceId: "INP12346",
-      patientId: "HMS15",
-      patientName: "Jane Smith",
-      admitDate: "2024-06-26 09:30",
-      dischargeDate: "2024-06-29 11:00",
-      totalAmount: 14400,
-      paymentMethod: "-",
-      status: "Awaiting Patient Payment",
-      insuranceApprovedAmount: 10000,
-      remainingBalance: 4400,
-      roomChargesJson: JSON.stringify([{ wardName: "Private Room", chargePerDay: 3500, daysStayed: 3, total: 10500 }]),
-      doctorChargesJson: JSON.stringify([{ chargeName: "Daily Round", unitPrice: 800, quantity: 3, total: 2400 }]),
-      nursingChargesJson: JSON.stringify([{ serviceName: "Nursing Care", unitPrice: 500, quantity: 3, total: 1500 }])
-    }
-  ];
 
-  const displayTransactions = transactions && transactions.length > 0 ? transactions : mockTransactions;
+
+  const displayTransactions = transactions || [];
 
   const filteredTransactions = displayTransactions.filter(tx => {
     const matchesSearch = (tx.patientName?.toLowerCase() || "").includes(searchQuery.toLowerCase()) ||
@@ -266,13 +282,13 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                   <Building size={16} /> Room Charges
                 </h4>
                 <div className="border border-gray-200 rounded-xl overflow-hidden">
-                  <table className="w-full text-left text-[13px]">
+                  <table className="w-full text-left text-[13px] table-fixed">
                     <thead className="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold">
                       <tr>
-                        <th className="px-4 py-2">Ward Name</th>
-                        <th className="px-4 py-2 text-right">Charge/Day</th>
-                        <th className="px-4 py-2 text-center">Days Stayed</th>
-                        <th className="px-4 py-2 text-right">Total</th>
+                        <th className="px-4 py-2 w-[40%]">Ward Name</th>
+                        <th className="px-4 py-2 text-right w-[20%]">Charge/Day</th>
+                        <th className="px-4 py-2 text-center w-[20%]">Days Stayed</th>
+                        <th className="px-4 py-2 text-right w-[20%]">Total</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
@@ -295,19 +311,22 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                   <ShieldCheck size={16} /> Doctor Charges
                 </h4>
                 <div className="border border-gray-200 rounded-xl overflow-hidden">
-                  <table className="w-full text-left text-[13px]">
+                  <table className="w-full text-left text-[13px] table-fixed">
                     <thead className="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold">
                       <tr>
-                        <th className="px-4 py-2">Charge Name</th>
-                        <th className="px-4 py-2 text-right">Unit Price</th>
-                        <th className="px-4 py-2 text-center">Qty</th>
-                        <th className="px-4 py-2 text-right">Total</th>
+                        <th className="px-4 py-2 w-[40%]">Doctor & Charge</th>
+                        <th className="px-4 py-2 text-right w-[20%]">Unit Price</th>
+                        <th className="px-4 py-2 text-center w-[20%]">Qty</th>
+                        <th className="px-4 py-2 text-right w-[20%]">Total</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
                       {parseJsonSafe(selectedInvoice.doctorChargesJson).map((item, idx) => (
                         <tr key={idx}>
-                          <td className="px-4 py-2.5 font-medium">{item.chargeName}</td>
+                          <td className="px-4 py-2.5 font-medium">
+                            <div className="text-[#061E8A] font-bold">{item.chargeName}</div>
+                            {item.doctorName && <div className="text-gray-500 text-[11px] font-normal">{item.doctorName}</div>}
+                          </td>
                           <td className="px-4 py-2.5 text-right">Rs. {item.unitPrice?.toFixed(2)}</td>
                           <td className="px-4 py-2.5 text-center">{item.quantity}</td>
                           <td className="px-4 py-2.5 text-right font-bold text-gray-900">Rs. {item.total?.toFixed(2)}</td>
@@ -324,19 +343,24 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                   <Activity size={16} /> Nursing Charges
                 </h4>
                 <div className="border border-gray-200 rounded-xl overflow-hidden">
-                  <table className="w-full text-left text-[13px]">
+                  <table className="w-full text-left text-[13px] table-fixed">
                     <thead className="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold">
                       <tr>
-                        <th className="px-4 py-2">Service Name</th>
-                        <th className="px-4 py-2 text-right">Unit Price</th>
-                        <th className="px-4 py-2 text-center">Qty</th>
-                        <th className="px-4 py-2 text-right">Total</th>
+                        <th className="px-4 py-2 w-[40%]">Nurse & Service</th>
+                        <th className="px-4 py-2 text-right w-[20%]">Unit Price</th>
+                        <th className="px-4 py-2 text-center w-[20%]">Qty</th>
+                        <th className="px-4 py-2 text-right w-[20%]">Total</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
                       {parseJsonSafe(selectedInvoice.nursingChargesJson).map((item, idx) => (
                         <tr key={idx}>
-                          <td className="px-4 py-2.5 font-medium">{item.serviceName}</td>
+                          <td className="px-4 py-2.5 font-medium">
+                            <div className="text-[#061E8A] font-bold">{item.serviceName}</div>
+                            {item.nurseNames && item.nurseNames.length > 0 && (
+                              <div className="text-gray-500 text-[11px] font-normal">{item.nurseNames.join(", ")}</div>
+                            )}
+                          </td>
                           <td className="px-4 py-2.5 text-right">Rs. {item.unitPrice?.toFixed(2)}</td>
                           <td className="px-4 py-2.5 text-center">{item.quantity}</td>
                           <td className="px-4 py-2.5 text-right font-bold text-gray-900">Rs. {item.total?.toFixed(2)}</td>
@@ -363,33 +387,94 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                     </div>
                   </div>
                 ) : selectedInvoice.status === "Insurance Pending" ? (
-                  <div className="bg-purple-50 border border-purple-200 rounded-xl p-4 flex items-center gap-3">
-                    <Clock className="text-purple-600" size={24} />
-                    <div>
-                      <p className="text-purple-700 font-bold text-[14px]">Insurance Claim Pending</p>
-                      <p className="text-purple-600 text-[12px] mt-0.5">Waiting for insurance provider approval. Payment is disabled.</p>
+                  <div className="bg-purple-50 border border-purple-200 rounded-xl p-4 flex flex-col gap-3">
+                    <div className="flex items-center gap-3">
+                      <Clock className="text-purple-600" size={24} />
+                      <div>
+                        <p className="text-purple-700 font-bold text-[14px]">Insurance Claim Pending</p>
+                        <p className="text-purple-600 text-[12px] mt-0.5">Waiting for insurance provider approval.</p>
+                      </div>
                     </div>
+
+                  </div>
+                ) : isLoadingPatient ? (
+                  <div className="flex items-center gap-2 text-gray-500 text-[13px]">
+                    <div className="w-4 h-4 rounded-full border-2 border-[#061E8A] border-t-transparent animate-spin"></div>
+                    Checking patient details...
                   </div>
                 ) : (
-                  <div className="space-y-3 max-w-[300px]">
-                    <div>
-                      <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1 block">Payment Method</label>
-                      <select 
-                        value={paymentMethod}
-                        onChange={(e) => setPaymentMethod(e.target.value)}
-                        className="w-full h-10 px-3 border border-gray-300 rounded-lg text-[13px] focus:ring-2 focus:ring-[#061E8A] outline-none"
+                  <div className="space-y-4 max-w-[350px]">
+                    {patientDetails?.insuranceProvider ? (
+                      <div className="bg-white border border-gray-200 p-3 rounded-xl shadow-sm">
+                        <label className="text-[12px] font-bold text-gray-700 uppercase block mb-2">Payment Option</label>
+                        <div className="flex gap-2">
+                          <button 
+                            onClick={() => setInsuranceDecision("Self-Pay")}
+                            className={`flex-1 py-2 px-3 text-[13px] font-semibold rounded-lg border transition ${insuranceDecision === "Self-Pay" ? "bg-[#061E8A] text-white border-[#061E8A]" : "bg-white text-gray-600 border-gray-300 hover:bg-gray-50"}`}
+                          >
+                            Self-Pay
+                          </button>
+                          <button 
+                            onClick={() => setInsuranceDecision("Use Insurance")}
+                            className={`flex-1 py-2 px-3 text-[13px] font-semibold rounded-lg border transition flex items-center justify-center gap-1.5 ${insuranceDecision === "Use Insurance" ? "bg-purple-600 text-white border-purple-600" : "bg-white text-purple-600 border-purple-200 hover:bg-purple-50"}`}
+                          >
+                            <ShieldCheck size={14} /> Use Insurance
+                          </button>
+                        </div>
+                        {insuranceDecision === "Use Insurance" && (
+                          <p className="text-[11px] text-gray-500 mt-2 leading-tight">
+                            Status will change to "Insurance Pending" and a claim will be automatically created for {patientDetails.insuranceProvider}.
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="bg-amber-50 border border-amber-200 p-3 rounded-xl shadow-sm flex items-start gap-3">
+                        <AlertCircle className="text-amber-600 shrink-0 mt-0.5" size={16} />
+                        <div>
+                          <p className="text-[13px] font-bold text-amber-800">No Insurance Found</p>
+                          <p className="text-[11px] text-amber-700 mt-0.5 mb-2 leading-tight">
+                            Patient does not have insurance details saved.
+                          </p>
+                          <a 
+                            href={`/receptionist/insurance?patientId=${selectedInvoice.patientId}&invoiceId=${selectedInvoice.invoiceId}`}
+                            className="inline-flex px-3 py-1.5 bg-white text-amber-700 border border-amber-300 hover:bg-amber-100 font-bold text-[11px] rounded transition"
+                          >
+                            Add Insurance First
+                          </a>
+                        </div>
+                      </div>
+                    )}
+
+                    {insuranceDecision === "Self-Pay" ? (
+                      <div className="space-y-3">
+                        <div>
+                          <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1 block">Payment Method</label>
+                          <select 
+                            value={paymentMethod}
+                            onChange={(e) => setPaymentMethod(e.target.value)}
+                            className="w-full h-10 px-3 border border-gray-300 rounded-lg text-[13px] focus:ring-2 focus:ring-[#061E8A] outline-none"
+                          >
+                            <option value="Cash">Cash</option>
+                            <option value="Card">Card</option>
+                          </select>
+                        </div>
+                        <button 
+                          onClick={handlePayment}
+                          disabled={isSubmitting}
+                          className="w-full h-10 bg-[#061E8A] hover:bg-[#0A2BA8] disabled:bg-gray-400 text-white font-bold rounded-lg text-[13px] transition-colors shadow-sm"
+                        >
+                          {isSubmitting ? "Processing..." : `Save Payment (Rs. ${selectedInvoice.remainingBalance?.toFixed(2)})`}
+                        </button>
+                      </div>
+                    ) : (
+                      <button 
+                        onClick={handlePayment}
+                        disabled={isSubmitting}
+                        className="w-full h-10 bg-purple-600 hover:bg-purple-700 disabled:bg-gray-400 text-white font-bold rounded-lg text-[13px] transition-colors shadow-sm flex items-center justify-center gap-2"
                       >
-                        <option value="Cash">Cash</option>
-                        <option value="Card">Card</option>
-                      </select>
-                    </div>
-                    <button 
-                      onClick={handlePayment}
-                      disabled={isSubmitting}
-                      className="w-full h-10 bg-[#061E8A] hover:bg-[#0A2BA8] disabled:bg-gray-400 text-white font-bold rounded-lg text-[13px] transition-colors shadow-sm"
-                    >
-                      {isSubmitting ? "Processing..." : `Save Payment (Rs. ${selectedInvoice.remainingBalance?.toFixed(2)})`}
-                    </button>
+                        <ShieldCheck size={16} /> {isSubmitting ? "Processing..." : `Submit Claim (Rs. ${selectedInvoice.remainingBalance?.toFixed(2)})`}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -419,6 +504,3 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
     </div>
   );
 }
-
-// Ensure icons used are imported or mock them if they don't exist in lucide-react. I added Building and Activity.
-import { Building, Activity } from 'lucide-react';
