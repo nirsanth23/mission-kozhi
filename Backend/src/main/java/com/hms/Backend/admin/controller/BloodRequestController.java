@@ -41,7 +41,8 @@ public class BloodRequestController {
     @Auditable(action = "UPDATE", module = "Blood Bank")
     public BloodRequest updateRequestStatus(@PathVariable Long id, @RequestBody Map<String, String> payload) {
         String status = payload.get("status");
-        return service.updateRequestStatus(id, status);
+        String rejectionReason = payload.get("rejectionReason");
+        return service.updateRequestStatus(id, status, rejectionReason);
     }
 
     @DeleteMapping("/{id}")

@@ -1,7 +1,10 @@
 package com.hms.Backend.lab.model;
 
 import com.hms.Backend.doctor.model.DoctorLabRequestItem;
+import com.hms.Backend.lab.model.enums.LabResultStatus;
 import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -11,6 +14,8 @@ import java.time.LocalDateTime;
 @Table(name = "lab_results")
 @Data
 @NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class LabResult {
 
     @Id
@@ -47,4 +52,18 @@ public class LabResult {
 
     @Column(name = "overall_comments", length = 2000)
     private String overallComments;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "result_status", length = 30)
+    @Builder.Default
+    private LabResultStatus resultStatus = LabResultStatus.DRAFT;
+
+    @Column(name = "validated_by", length = 120)
+    private String validatedBy;
+
+    @Column(name = "validated_at")
+    private LocalDateTime validatedAt;
+
+    @Column(name = "validation_notes", length = 2000)
+    private String validationNotes;
 }

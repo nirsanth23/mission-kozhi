@@ -61,7 +61,6 @@ export default function PatientSidebar({ activeItem = "Dashboard", onItemSelect,
     {
       title: "Services",
       items: [
-        { name: "Physiotherapy", icon: Dumbbell },
         { name: "Ambulance", icon: Truck },
         { name: "Telemedicine", icon: Video },
         { name: "Emergency", icon: AlertCircle },

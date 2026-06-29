@@ -49,10 +49,11 @@ public class BloodUnitService {
         unit.setStatus(payload.getStatus());
         unit.setRemarks(payload.getRemarks());
 
-        // Increment donor donation count if valid donor selected
+        // Increment donor donation count by the number of units donated
         if (payload.getDonorId() != null && !payload.getDonorId().trim().isEmpty()) {
+            int donatedQty = payload.getQuantity() != null ? payload.getQuantity() : 1;
             bloodDonorRepository.findByDonorId(payload.getDonorId().trim()).ifPresent(donor -> {
-                donor.setTotalDonations(donor.getTotalDonations() + 1);
+                donor.setTotalDonations(donor.getTotalDonations() + donatedQty);
                 if (payload.getCollectionDate() != null) {
                     try {
                         java.time.format.DateTimeFormatter formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy");
@@ -76,6 +77,8 @@ public class BloodUnitService {
         String newDonorId = payload.getDonorId();
         java.time.LocalDate oldDate = unit.getCollectionDate();
         java.time.LocalDate newDate = payload.getCollectionDate();
+        Integer oldQty = unit.getQuantity() != null ? unit.getQuantity() : 1;
+        Integer newQty = payload.getQuantity() != null ? payload.getQuantity() : 1;
 
         unit.setUnitId(payload.getUnitId());
         unit.setBloodGroup(payload.getBloodGroup());
@@ -93,18 +96,16 @@ public class BloodUnitService {
 
         // If donor changed
         if (newDonorId != null && !newDonorId.trim().isEmpty() && !newDonorId.trim().equals(oldDonorId)) {
-            // Decrement old donor
+            // Decrement old donor by old unit quantity
             if (oldDonorId != null && !oldDonorId.trim().isEmpty()) {
                 bloodDonorRepository.findByDonorId(oldDonorId.trim()).ifPresent(oldDonor -> {
-                    if (oldDonor.getTotalDonations() > 0) {
-                        oldDonor.setTotalDonations(oldDonor.getTotalDonations() - 1);
-                        bloodDonorRepository.save(oldDonor);
-                    }
+                    oldDonor.setTotalDonations(Math.max(0, oldDonor.getTotalDonations() - oldQty));
+                    bloodDonorRepository.save(oldDonor);
                 });
             }
-            // Increment new donor & update lastDonated
+            // Increment new donor by new unit quantity & update lastDonated
             bloodDonorRepository.findByDonorId(newDonorId.trim()).ifPresent(newDonor -> {
-                newDonor.setTotalDonations(newDonor.getTotalDonations() + 1);
+                newDonor.setTotalDonations(newDonor.getTotalDonations() + newQty);
                 if (newDate != null) {
                     try {
                         java.time.format.DateTimeFormatter formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy");
@@ -116,16 +117,27 @@ public class BloodUnitService {
                 bloodDonorRepository.save(newDonor);
             });
         } 
-        // If donor is the same but collection date changed
-        else if (newDonorId != null && !newDonorId.trim().isEmpty() && newDate != null && !newDate.equals(oldDate)) {
+        // If donor is the same
+        else if (newDonorId != null && !newDonorId.trim().isEmpty()) {
             bloodDonorRepository.findByDonorId(newDonorId.trim()).ifPresent(donor -> {
-                try {
-                    java.time.format.DateTimeFormatter formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy");
-                    donor.setLastDonated(newDate.format(formatter));
-                } catch (Exception e) {
-                    donor.setLastDonated(newDate.toString());
+                boolean updated = false;
+                if (!oldQty.equals(newQty)) {
+                    int diff = newQty - oldQty;
+                    donor.setTotalDonations(Math.max(0, donor.getTotalDonations() + diff));
+                    updated = true;
                 }
-                bloodDonorRepository.save(donor);
+                if (newDate != null && !newDate.equals(oldDate)) {
+                    try {
+                        java.time.format.DateTimeFormatter formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy");
+                        donor.setLastDonated(newDate.format(formatter));
+                    } catch (Exception e) {
+                        donor.setLastDonated(newDate.toString());
+                    }
+                    updated = true;
+                }
+                if (updated) {
+                    bloodDonorRepository.save(donor);
+                }
             });
         }
 
@@ -136,12 +148,11 @@ public class BloodUnitService {
     public void deleteBloodUnit(Long id) {
         BloodUnit unit = findOrThrow(id);
         String donorId = unit.getDonorId();
+        int unitQty = unit.getQuantity() != null ? unit.getQuantity() : 1;
         if (donorId != null && !donorId.trim().isEmpty()) {
             bloodDonorRepository.findByDonorId(donorId.trim()).ifPresent(donor -> {
-                if (donor.getTotalDonations() > 0) {
-                    donor.setTotalDonations(donor.getTotalDonations() - 1);
-                    bloodDonorRepository.save(donor);
-                }
+                donor.setTotalDonations(Math.max(0, donor.getTotalDonations() - unitQty));
+                bloodDonorRepository.save(donor);
             });
         }
         bloodUnitRepository.delete(unit);

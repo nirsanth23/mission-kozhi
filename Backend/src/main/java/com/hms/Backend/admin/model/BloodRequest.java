@@ -47,6 +47,9 @@ public class BloodRequest {
     @Column(nullable = false, length = 50)
     private String status = "Pending"; // Pending, Processing, Approved, Issued, Rejected
 
+    @Column(name = "rejection_reason", length = 255)
+    private String rejectionReason;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 

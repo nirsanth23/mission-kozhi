@@ -21,7 +21,6 @@ import Telemedicine from './pages/Telemedicine';
 import MedicalReports from './pages/MedicalReports';
 import MedicalRecords from './pages/MedicalRecords';
 import ReportDetails from './pages/ReportDetails';
-import Physiotherapy from './pages/Physiotherapy';
 import BloodBank from './pages/BloodBank';
 import Dietary from './pages/Dietary';
 import PatientDietaryDetail from './pages/PatientDietaryDetail';
@@ -54,7 +53,6 @@ function DoctorRoutes() {
         {/* New Navigation Routes */}
         <Route path="reports" element={<MedicalReports />} />
         <Route path="reports/:reportId" element={<ReportDetails />} />
-        <Route path="physiotherapy" element={<Physiotherapy />} />
         <Route path="ot" element={<PlaceholderPage title="Operation Theatre" />} />
         <Route path="records" element={<MedicalRecords />} />
         <Route path="records/:reportId" element={<ReportDetails />} />

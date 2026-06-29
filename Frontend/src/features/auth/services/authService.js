@@ -88,7 +88,21 @@ export function getSession() {
 }
 
 // Clear user session data
-export function logout() {
+export async function logout() {
+  const session = getSession();
+  if (session?.token && session.role !== "PATIENT") {
+    try {
+      await fetch(`${API_URL}/logout`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.token}`,
+        },
+      });
+    } catch (err) {
+      console.error("Failed to call backend logout", err);
+    }
+  }
   localStorage.removeItem("hms_session");
   sessionStorage.removeItem("hms_session");
 }

@@ -1,10 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { User, Lock, Bell, Shield, Save, Camera, Eye, EyeOff, Monitor, Smartphone, History, CheckCircle2, AlertCircle, Loader2, Edit3, X } from 'lucide-react';
-import { getLabProfile, updateLabProfile } from '../services/labService';
+import { User, Lock, Bell, Shield, Save, Camera, Eye, EyeOff, Monitor, Smartphone, History, CheckCircle2, AlertCircle, Loader2, Edit3, X, RefreshCw } from 'lucide-react';
+import { getLabProfile, updateLabProfile, getMySignature, uploadSignature } from '../services/labService';
 import { changePassword, logout } from '../../auth/services/authService';
 import { useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
+import SignatureCanvas from 'react-signature-canvas';
+import Swal from 'sweetalert2';
 
 const LabSettings = () => {
   const navigate = useNavigate();
@@ -45,7 +47,76 @@ const LabSettings = () => {
   const [sessionTimeout, setSessionTimeout] = useState("30");
   const [twoFactor, setTwoFactor] = useState(true);
 
-  // Fetch profile on initial load
+  // Signature state
+  const [signatureUrl, setSignatureUrl] = useState('');
+  const [loadingSignature, setLoadingSignature] = useState(true);
+  const [savingSig, setSavingSig] = useState(false);
+  const sigCanvasRef = useRef(null);
+
+  const fetchSignature = async () => {
+    try {
+      setLoadingSignature(true);
+      const data = await getMySignature();
+      setSignatureUrl(data.signatureUrl || '');
+    } catch (e) {
+      console.error("Failed to load signature:", e);
+    } finally {
+      setLoadingSignature(false);
+    }
+  };
+
+  const [isDrawing, setIsDrawing] = useState(false);
+
+  const handleSaveSignature = async () => {
+    if (!sigCanvasRef.current || sigCanvasRef.current.isEmpty()) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Empty Signature',
+        text: 'Please draw your signature before saving.',
+        confirmButtonColor: '#061E8A'
+      });
+      return;
+    }
+
+    try {
+      setSavingSig(true);
+      const canvas = sigCanvasRef.current.getCanvas();
+      
+      const blob = await new Promise((resolve, reject) => {
+        canvas.toBlob((b) => {
+          if (b) resolve(b);
+          else reject(new Error("Could not capture drawing canvas."));
+        }, 'image/png');
+      });
+
+      const file = new File([blob], `signature_${Date.now()}.png`, { type: 'image/png' });
+      await uploadSignature(file);
+
+      Swal.fire({
+        icon: 'success',
+        title: 'Signature Saved',
+        text: 'Your digital signature has been updated successfully.',
+        timer: 2000,
+        showConfirmButton: false,
+        toast: true,
+        position: 'top-end'
+      });
+      setIsDrawing(false);
+      fetchSignature();
+    } catch (error) {
+      console.error("Signature save error:", error);
+      Swal.fire({
+        icon: 'error',
+        title: 'Upload Failed',
+        text: error.response?.data?.message || error.message || 'Could not upload signature.',
+        confirmButtonColor: '#061E8A'
+      });
+    } finally {
+      setSavingSig(false);
+    }
+  };
+
+  // Fetch profile and signature on initial load
   useEffect(() => {
     const loadProfile = async () => {
       try {
@@ -67,11 +138,13 @@ const LabSettings = () => {
     };
 
     loadProfile();
+    fetchSignature();
   }, []);
 
   const tabs = [
     { id: 'profile', name: 'Profile', icon: User },
     { id: 'security', name: 'Security', icon: Lock },
+    { id: 'signature', name: 'Signature', icon: Edit3 },
     { id: 'notifications', name: 'Notifications', icon: Bell },
     { id: 'privacy', name: 'Privacy', icon: Shield },
   ];
@@ -412,6 +485,135 @@ const LabSettings = () => {
                             {loadingPass ? 'Updating...' : 'Update Password'}
                           </button>
                         </form>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Signature settings panel */}
+                {activeTab === 'signature' && (
+                  <div className="flex-1 overflow-y-auto p-10 font-['Poppins',sans-serif]">
+                    <div className="max-w-2xl animate-in fade-in duration-300">
+                      <div className="flex items-center gap-3 mb-8">
+                        <div className="p-2.5 bg-blue-55 rounded-xl">
+                          <Edit3 className="text-[#061E8A]" size={20} />
+                        </div>
+                        <div>
+                          <h3 className="text-lg font-bold text-gray-900">Digital Signature Configuration</h3>
+                          <p className="text-xs text-gray-500 mt-0.5">Manage the signature used to authorize and validate clinical lab reports.</p>
+                        </div>
+                      </div>
+
+                      {loadingSignature ? (
+                        <div className="flex items-center gap-2 text-gray-500 font-medium py-8">
+                          <Loader2 className="animate-spin text-[#061E8A]" size={20} />
+                          Loading signature data...
+                        </div>
+                      ) : (
+                        <div className="space-y-6">
+                          {/* Active Signature Image Display */}
+                          {signatureUrl && !isDrawing ? (
+                            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-4">
+                              <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Active Digital Signature</h4>
+                              <div className="border border-dashed border-gray-200 rounded-xl bg-gray-50/50 p-4 flex items-center justify-center h-40 max-w-md">
+                                <img
+                                  src={`/api/lab/reports/file/${signatureUrl.replace(/^\/?uploads\//, '')}`}
+                                  alt="Active Signature"
+                                  className="max-h-full max-w-full object-contain mix-blend-multiply"
+                                  onError={(e) => {
+                                    e.target.style.display = 'none';
+                                    e.target.parentNode.innerHTML = `<span class="text-xs text-gray-400 font-semibold italic">Failed to render signature image file</span>`;
+                                  }}
+                                />
+                              </div>
+                              <div className="flex gap-3">
+                                <button
+                                  onClick={() => setIsDrawing(true)}
+                                  className="bg-[#061E8A] hover:bg-[#041357] text-white px-5 py-2.5 rounded-xl font-bold text-xs transition-all active:scale-[0.98]"
+                                >
+                                  Redraw Signature
+                                </button>
+                              </div>
+                            </div>
+                          ) : isDrawing ? (
+                            /* Drawing Canvas Card */
+                            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-4">
+                              <div className="flex items-center justify-between">
+                                <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider">Draw Your Signature</h4>
+                                <button
+                                  onClick={() => setIsDrawing(false)}
+                                  className="text-gray-400 hover:text-red-500 transition-colors"
+                                  title="Cancel"
+                                >
+                                  <X size={18} />
+                                </button>
+                              </div>
+
+                              <div className="border-2 border-dashed border-[#061E8A]/30 rounded-2xl bg-white p-3 max-w-lg shadow-inner">
+                                <SignatureCanvas
+                                  ref={sigCanvasRef}
+                                  penColor="#061E8A"
+                                  canvasProps={{
+                                    width: 480,
+                                    height: 160,
+                                    className: 'sigCanvas w-full h-40 bg-white rounded-xl outline-none cursor-crosshair'
+                                  }}
+                                />
+                              </div>
+
+                              <p className="text-[11px] text-gray-400 max-w-md leading-relaxed">
+                                Use your mouse, trackpad, or touchscreen to sign inside the dotted box above. Please sign clearly.
+                              </p>
+
+                              <div className="flex items-center gap-3 pt-2">
+                                <button
+                                  onClick={handleSaveSignature}
+                                  disabled={savingSig}
+                                  className="flex items-center gap-2 bg-[#061E8A] hover:bg-[#041357] text-white px-5 py-2.5 rounded-xl font-bold text-xs transition-all active:scale-[0.98] disabled:opacity-50"
+                                >
+                                  {savingSig ? <Loader2 className="animate-spin" size={14} /> : <Save size={14} />}
+                                  {savingSig ? 'Saving...' : 'Save Signature'}
+                                </button>
+
+                                <button
+                                  onClick={() => sigCanvasRef.current?.clear()}
+                                  disabled={savingSig}
+                                  className="flex items-center gap-2 border border-gray-200 text-gray-500 hover:bg-gray-50 px-5 py-2.5 rounded-xl font-bold text-xs transition-all"
+                                >
+                                  <RefreshCw size={14} />
+                                  Clear Canvas
+                                </button>
+
+                                {signatureUrl && (
+                                  <button
+                                    onClick={() => setIsDrawing(false)}
+                                    disabled={savingSig}
+                                    className="text-xs font-bold text-gray-500 hover:text-gray-700 ml-2"
+                                  >
+                                    Cancel
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          ) : (
+                            /* No Signature Configure view */
+                            <div className="bg-white rounded-2xl border border-gray-150 shadow-sm p-8 text-center max-w-md">
+                              <div className="w-12 h-12 bg-blue-50 text-[#061E8A] rounded-2xl flex items-center justify-center mx-auto mb-4">
+                                <Edit3 size={24} />
+                              </div>
+                              <h4 className="text-sm font-bold text-gray-800">No Signature Configured</h4>
+                              <p className="text-xs text-gray-400 mt-2 leading-relaxed">
+                                You do not have a digital signature saved. Configured signatures are appended as sign-off authorization to reports you release.
+                              </p>
+                              <button
+                                onClick={() => setIsDrawing(true)}
+                                className="mt-5 bg-[#061E8A] hover:bg-[#041357] text-white px-5 py-2.5 rounded-xl font-bold text-xs transition-all active:scale-[0.98]"
+                              >
+                                Draw My Signature
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       )}
                     </div>
                   </div>

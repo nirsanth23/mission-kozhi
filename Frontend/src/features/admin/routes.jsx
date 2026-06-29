@@ -3,6 +3,7 @@ import { Route, Navigate } from "react-router-dom";
 
 import AdminLayout from "./components/AdminLayout";
 import AdminDashboard from "./pages/AdminDashboard";
+import KitchenDietary from "./pages/KitchenDietary";
 import DoctorList from "./pages/DoctorList";
 import AdminWard from "./pages/AdminWard";
 import AdminReportsList from "./pages/AdminReportsList";

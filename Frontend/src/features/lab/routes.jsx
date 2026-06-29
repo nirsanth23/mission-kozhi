@@ -12,6 +12,7 @@ import LabSettings from "./pages/LabSettings";
 import LabAvailability from "./pages/LabAvailability";
 import LabInventory from "./pages/LabInventory";
 import LabReports from "./pages/LabReports";
+import ValidateRelease from "./pages/ValidateRelease";
 
 // Small local auth guard for the lab feature routes (frontend-only)
 function RequireAuth({ children }) {
@@ -132,6 +133,24 @@ export default function LabRoutes() {
 				element={
 					<RequireAuth>
 						<LabReports />
+					</RequireAuth>
+				}
+			/>
+
+			<Route
+				path="/lab/validate-release"
+				element={
+					<RequireAuth>
+						<ValidateRelease />
+					</RequireAuth>
+				}
+			/>
+
+			<Route
+				path="/lab/validate-release/:itemId"
+				element={
+					<RequireAuth>
+						<ValidateRelease />
 					</RequireAuth>
 				}
 			/>
