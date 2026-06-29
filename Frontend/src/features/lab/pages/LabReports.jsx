@@ -141,7 +141,7 @@ const LabReports = () => {
           {/* Summary statistics cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
             {/* Total reports summary */}
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 flex items-center gap-4">
+            <div className="bg-white rounded-2xl shadow-sm border border-blue-300 p-5 flex items-center gap-4">
               <div className="p-3 bg-blue-50 rounded-xl text-[#061E8A]">
                 <FileText size={24} />
               </div>
@@ -151,7 +151,7 @@ const LabReports = () => {
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 flex items-center gap-4">
+            <div className="bg-white rounded-2xl shadow-sm border border-green-300 p-5 flex items-center gap-4">
               <div className="p-3 bg-green-50 rounded-xl text-[#16a34a]">
                 <History size={24} />
               </div>
@@ -161,7 +161,7 @@ const LabReports = () => {
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 flex items-center gap-4">
+            <div className="bg-white rounded-2xl shadow-sm border border-orange-300 p-5 flex items-center gap-4">
               <div className="p-3 bg-orange-50 rounded-xl text-[#f59e0b]">
                 <Calendar size={24} />
               </div>

@@ -4,7 +4,7 @@ import { Search, Loader2, PlayCircle, MonitorStop, RefreshCcw } from 'lucide-rea
 import Swal from 'sweetalert2';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
-import { getMyActiveTests, sendToMachine } from '../services/labService';
+import { getLabRequests, sendToMachine } from '../services/labService';
 
 function TestProcessing() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -17,9 +17,8 @@ function TestProcessing() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const data = await getMyActiveTests();
-      // Filter active tests by collected or processing status
-      setActiveTests(data.filter(t => t.sampleCollected));
+      const data = await getLabRequests('SAMPLE_COLLECTED');
+      setActiveTests(data);
     } catch (error) {
       console.error("Error fetching processing tests:", error);
     } finally {
