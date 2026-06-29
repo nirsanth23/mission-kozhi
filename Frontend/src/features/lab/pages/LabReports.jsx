@@ -237,7 +237,7 @@ const LabReports = () => {
           {/* Display generated reports table */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <table className="w-full text-center border-collapse">
-              <thead className="bg-gray-100 text-gray-600 text-xs font-semibold uppercase tracking-wide">
+              <thead className="bg-[#061E8A] text-white text-xs font-semibold uppercase tracking-wide">
                 <tr>
                   <th className="px-6 py-4">Report No</th>
                   <th className="px-6 py-4">Patient Name</th>

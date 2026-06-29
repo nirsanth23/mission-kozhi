@@ -241,7 +241,7 @@ const LabSettings = () => {
                     <button
                       key={tab.id}
                       onClick={() => setActiveTab(tab.id)}
-                      className={`flex items-center gap-4 px-6 py-3.5 rounded-2xl font-bold text-[13px] transition-all ${activeTab === tab.id ? 'bg-[#2aa7ff] text-white shadow-md' : 'bg-white text-gray-500 hover:bg-gray-50 border border-gray-100'
+                      className={`flex items-center gap-4 px-6 py-3.5 rounded-2xl font-bold text-[13px] transition-all ${activeTab === tab.id ? 'bg-[#061E8A] text-white shadow-md' : 'bg-white text-gray-500 hover:bg-gray-50 border border-gray-100'
                         }`}
                     >
                       <Icon size={18} />
@@ -271,7 +271,7 @@ const LabSettings = () => {
                               className={`relative group ${isEditMode ? 'cursor-pointer' : 'cursor-default'}`}
                               onClick={handleProfileClick}
                             >
-                              <div className={`w-24 h-24 rounded-full overflow-hidden bg-gray-100 border-4 ${isEditMode ? 'border-[#2aa7ff]/20' : 'border-[#F4F5F7]'} transition-all ${isEditMode ? 'group-hover:opacity-80' : ''}`}>
+                              <div className={`w-24 h-24 rounded-full overflow-hidden bg-gray-100 border-4 ${isEditMode ? 'border-[#061E8A]/20' : 'border-[#F4F5F7]'} transition-all ${isEditMode ? 'group-hover:opacity-80' : ''}`}>
                                 <img src={profilePic || "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop"} alt="Lab Tech" className="w-full h-full object-cover" />
                               </div>
                               {isEditMode && (
@@ -326,7 +326,7 @@ const LabSettings = () => {
                                     type="text"
                                     value={phone}
                                     onChange={(e) => setPhone(e.target.value)}
-                                    className="bg-white border-2 border-[#2aa7ff]/20 focus:border-[#2aa7ff] rounded-xl px-4 py-3 text-[14px] font-medium outline-none transition-all shadow-sm"
+                                    className="bg-white border-2 border-[#061E8A]/20 focus:border-[#061E8A] rounded-xl px-4 py-3 text-[14px] font-medium outline-none transition-all shadow-sm"
                                     placeholder="Enter phone number"
                                     autoFocus
                                   />
@@ -364,7 +364,7 @@ const LabSettings = () => {
                               {!isEditMode ? (
                                 <button
                                   onClick={() => setIsEditMode(true)}
-                                  className="flex items-center gap-2 bg-[#2aa7ff] hover:bg-[#1a97ef] text-white px-6 py-3 rounded-xl font-bold text-[13px] transition-all shadow-md active:scale-[0.98]"
+                                  className="flex items-center gap-2 bg-[#061E8A] hover:bg-[#041357] text-white px-6 py-3 rounded-xl font-bold text-[13px] transition-all shadow-md active:scale-[0.98]"
                                 >
                                   <Edit3 size={18} />
                                   Edit Profile
@@ -374,7 +374,7 @@ const LabSettings = () => {
                                   <button
                                     onClick={handleSaveProfile}
                                     disabled={isSaving}
-                                    className="flex items-center gap-2 bg-[#2aa7ff] hover:bg-[#1a97ef] disabled:bg-gray-300 text-white px-6 py-3 rounded-xl font-bold text-[13px] transition-all shadow-md active:scale-[0.98]"
+                                    className="flex items-center gap-2 bg-[#061E8A] hover:bg-[#041357] disabled:bg-gray-300 text-white px-6 py-3 rounded-xl font-bold text-[13px] transition-all shadow-md active:scale-[0.98]"
                                   >
                                     {isSaving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
                                     {isSaving ? 'Saving...' : 'Save Changes'}
@@ -408,7 +408,7 @@ const LabSettings = () => {
                     <div className="max-w-md animate-in fade-in duration-300">
                       <div className="flex items-center gap-3 mb-8">
                         <div className="p-2.5 bg-blue-50 rounded-xl">
-                          <Lock className="text-[#2aa7ff]" size={20} />
+                          <Lock className="text-[#061E8A]" size={20} />
                         </div>
                         <h3 className="text-lg font-bold text-gray-900">Security Settings</h3>
                       </div>
@@ -479,7 +479,7 @@ const LabSettings = () => {
                           <button
                             type="submit"
                             disabled={loadingPass}
-                            className="bg-[#2aa7ff] hover:bg-[#1a97ef] text-white font-bold py-3.5 rounded-xl shadow-lg shadow-blue-100 transition-all flex items-center justify-center gap-2 disabled:opacity-70"
+                            className="bg-[#061E8A] hover:bg-[#041357] text-white font-bold py-3.5 rounded-xl shadow-lg shadow-blue-900/10 transition-all flex items-center justify-center gap-2 disabled:opacity-70"
                           >
                             {loadingPass ? <Loader2 className="animate-spin" size={18} /> : <Lock size={18} />}
                             {loadingPass ? 'Updating...' : 'Update Password'}
@@ -625,7 +625,7 @@ const LabSettings = () => {
                     <div className="flex flex-col gap-6 animate-in fade-in duration-300">
                       <div className="flex items-center gap-3">
                         <div className="p-2.5 bg-blue-50 rounded-xl">
-                          <Bell className="text-[#2aa7ff]" size={20} />
+                          <Bell className="text-[#061E8A]" size={20} />
                         </div>
                         <h3 className="text-lg font-bold text-gray-900">Notification Preferences</h3>
                       </div>
@@ -633,35 +633,35 @@ const LabSettings = () => {
                       <div className="grid gap-4 max-w-2xl">
                         <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
                           <div className="flex gap-4 items-center">
-                            <Monitor className="text-[#2aa7ff]" size={22} />
+                            <Monitor className="text-[#061E8A]" size={22} />
                             <div>
                               <p className="text-[14px] font-bold text-gray-800">New Lab Order Alerts</p>
                               <p className="text-[12px] text-gray-500">Get notified when a doctor requests a new test.</p>
                             </div>
                           </div>
-                          <input type="checkbox" checked={notifAppt} onChange={() => setNotifAppt(!notifAppt)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#2aa7ff] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
+                          <input type="checkbox" checked={notifAppt} onChange={() => setNotifAppt(!notifAppt)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
                         </div>
 
                         <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
                           <div className="flex gap-4 items-center">
-                            <Smartphone className="text-[#2aa7ff]" size={22} />
+                            <Smartphone className="text-[#061E8A]" size={22} />
                             <div>
                               <p className="text-[14px] font-bold text-gray-800">Critical Value Alerts</p>
                               <p className="text-[12px] text-gray-500">Immediate notifications for critical lab results.</p>
                             </div>
                           </div>
-                          <input type="checkbox" checked={notifReport} onChange={() => setNotifReport(!notifReport)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#2aa7ff] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
+                          <input type="checkbox" checked={notifReport} onChange={() => setNotifReport(!notifReport)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
                         </div>
 
                         <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
                           <div className="flex gap-4 items-center">
-                            <Bell className="text-[#2aa7ff]" size={22} />
+                            <Bell className="text-[#061E8A]" size={22} />
                             <div>
                               <p className="text-[14px] font-bold text-gray-800">Alert Sounds</p>
                               <p className="text-[12px] text-gray-500">Play a sound for incoming urgent notifications.</p>
                             </div>
                           </div>
-                          <input type="checkbox" checked={notifSound} onChange={() => setNotifSound(!notifSound)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#2aa7ff] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
+                          <input type="checkbox" checked={notifSound} onChange={() => setNotifSound(!notifSound)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
                         </div>
                       </div>
                     </div>
@@ -674,7 +674,7 @@ const LabSettings = () => {
                     <div className="flex flex-col gap-8 animate-in fade-in duration-300">
                       <div className="flex items-center gap-3">
                         <div className="p-2.5 bg-blue-50 rounded-xl">
-                          <Shield className="text-[#2aa7ff]" size={20} />
+                          <Shield className="text-[#061E8A]" size={20} />
                         </div>
                         <h3 className="text-lg font-bold text-gray-900">Privacy & Security</h3>
                       </div>
@@ -696,13 +696,13 @@ const LabSettings = () => {
 
                         <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
                           <div className="flex gap-4 items-center">
-                            <Shield className="text-[#2aa7ff]" size={22} />
+                            <Shield className="text-[#061E8A]" size={22} />
                             <div>
                               <p className="text-[14px] font-bold text-gray-800">Two-Step Verification</p>
                               <p className="text-[12px] text-gray-500">Add an extra layer of security to your account.</p>
                             </div>
                           </div>
-                          <input type="checkbox" checked={twoFactor} onChange={() => setTwoFactor(!twoFactor)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#2aa7ff] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
+                          <input type="checkbox" checked={twoFactor} onChange={() => setTwoFactor(!twoFactor)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
                         </div>
 
                         <div className="p-5 bg-blue-50/50 rounded-2xl flex gap-4 items-start border border-blue-100">
