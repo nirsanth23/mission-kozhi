@@ -21,7 +21,7 @@ import {
   Tag,
   Truck
 } from "lucide-react";
-import { updateInventoryItem, addAdminInventoryMedicineStockBatch } from "../../../services/adminService";
+import { updateInventoryItem, addAdminInventoryMedicineStockBatch, deleteAdminInventoryMedicineStockBatch } from "../../../services/adminService";
 
 const formatDate = (value) => {
   if (!value) return "N/A";
@@ -56,7 +56,8 @@ export default function InventoryItemDetails({
   const [showOrderModal, setShowOrderModal] = useState(false);
   const [orderForm, setOrderForm] = useState({
     quantity: "",
-    expiryDate: ""
+    expiryDate: "",
+    manufacturingDate: ""
   });
 
   const [batches, setBatches] = useState([]);
@@ -72,6 +73,7 @@ export default function InventoryItemDetails({
 
   useEffect(() => {
     if (viewingItem && loadedItemIdRef.current !== viewingItem.id) {
+      const itemCode = viewingItem.sku || `SKU-${viewingItem.id}`;
       loadedItemIdRef.current = viewingItem.id;
       if (viewingItem.isAdminMed && viewingItem.stockBatches && viewingItem.stockBatches.length > 0) {
         const mappedBatches = viewingItem.stockBatches
@@ -79,7 +81,7 @@ export default function InventoryItemDetails({
           .map((b, idx) => ({
             id: b.id || idx + 1,
             date: b.manufacturingDate || new Date().toISOString().split("T")[0],
-            batchId: b.batchId || `BAT-${b.id || idx + 1}`,
+            batchId: b.batchId || `${itemCode}-B${idx + 1}`,
             quantity: Number(b.quantity || 0),
             manufacturingDate: b.manufacturingDate || "",
             expiryDate: b.expiryDate || ""
@@ -89,7 +91,7 @@ export default function InventoryItemDetails({
         const initialBatch = {
           id: 1,
           date: viewingItem.updatedAt ? viewingItem.updatedAt.split("T")[0] : new Date().toISOString().split("T")[0],
-          batchId: viewingItem.batchId || `BAT-${viewingItem.id || 1}`,
+          batchId: viewingItem.batchId || `${itemCode}-B1`,
           quantity: Number(viewingItem.stock || 0),
           manufacturingDate: viewingItem.manufacturingDate || viewingItem.createdAt?.split("T")[0] || "",
           expiryDate: viewingItem.expirationDate || viewingItem.expiryDate || ""
@@ -138,16 +140,16 @@ export default function InventoryItemDetails({
       const updatedStock = currentStock + quantityVal;
       const calculatedStatus = updatedStock === 0 ? "CRITICAL" : (updatedStock < 100 ? "LOW STOCK" : "Active");
 
-      const currentBatchNum = parseInt((viewingItem.batchId || "1").replace(/\D/g, ""), 10) || 1;
-      const nextBatchNum = currentBatchNum + 1;
-      const nextBatchId = `BAT-${nextBatchNum}`;
+      const nextBatchId = `${itemCode}-B${batches.length + 1}`;
+
+      const mfgDateVal = orderForm.manufacturingDate || today;
 
       let updatedData;
       if (viewingItem.isAdminMed) {
         const updatedMed = await addAdminInventoryMedicineStockBatch(viewingItem.rawId, {
           batchId: nextBatchId,
           quantity: quantityVal,
-          manufacturingDate: today,
+          manufacturingDate: mfgDateVal,
           expiryDate: orderForm.expiryDate || viewingItem.expirationDate || today
         });
         updatedData = {
@@ -179,10 +181,10 @@ export default function InventoryItemDetails({
       setBatches(prev => [
         {
           id: prev.length + 1,
-          date: today,
+          date: mfgDateVal,
           batchId: nextBatchId,
           quantity: quantityVal,
-          manufacturingDate: today,
+          manufacturingDate: mfgDateVal,
           expiryDate: orderForm.expiryDate || viewingItem.expirationDate
         },
         ...prev
@@ -191,7 +193,7 @@ export default function InventoryItemDetails({
       setViewingItem(updatedData);
       if (onUpdate) onUpdate(updatedData);
       setShowOrderModal(false);
-      setOrderForm({ quantity: "", expiryDate: "" });
+      setOrderForm({ quantity: "", expiryDate: "", manufacturingDate: "" });
     } catch (err) {
       console.error("Failed to append stock batch:", err);
       Swal.fire({ icon: "error", title: "Order Failed", text: "Failed to update database record." });
@@ -263,6 +265,55 @@ export default function InventoryItemDetails({
       console.error("Failed to update batch:", err);
       Swal.fire({ icon: "error", title: "Update Failed", text: "Failed to update database record." });
     }
+  };
+
+  const handleDeleteBatch = (batchToDelete) => {
+    if (!batchToDelete) return;
+
+    Swal.fire({
+      title: "Delete Stock Batch?",
+      text: `Are you sure you want to delete batch "${batchToDelete.batchId}" (${batchToDelete.quantity} units)? The medicine will remain in the inventory catalog.`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#D84B4B",
+      cancelButtonColor: "#78909C",
+      confirmButtonText: "Yes, Delete Batch",
+      cancelButtonText: "Cancel",
+      borderRadius: "12px"
+    }).then(async (result) => {
+      if (result.isConfirmed) {
+        try {
+          if (viewingItem.isAdminMed && batchToDelete.id) {
+            await deleteAdminInventoryMedicineStockBatch(viewingItem.rawId, batchToDelete.id);
+          }
+          const nextBatches = batches.filter(b => b.id !== batchToDelete.id);
+          setBatches(nextBatches);
+
+          const totalStock = nextBatches.reduce((sum, b) => sum + Number(b.quantity || 0), 0);
+          const newStatus = totalStock === 0 ? "CRITICAL" : (totalStock < 100 ? "LOW STOCK" : "Active");
+          const updatedData = {
+            ...viewingItem,
+            stock: totalStock,
+            status: newStatus
+          };
+
+          setViewingItem(updatedData);
+          if (onUpdate) onUpdate(updatedData);
+
+          Swal.fire({
+            icon: "success",
+            title: "Batch Deleted",
+            text: `Batch ${batchToDelete.batchId} has been deleted. Stock balance updated to ${totalStock} units.`,
+            confirmButtonColor: "#061E8A",
+            timer: 1500,
+            showConfirmButton: false
+          });
+        } catch (err) {
+          console.error("Failed to delete batch:", err);
+          Swal.fire({ icon: "error", title: "Delete Failed", text: "Failed to delete batch from database." });
+        }
+      }
+    });
   };
 
   return (
@@ -467,9 +518,9 @@ export default function InventoryItemDetails({
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleDeleteItem(viewingItem.id, viewingItem.name)}
+                              onClick={() => handleDeleteBatch(batch)}
                               className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
-                              title="Delete item"
+                              title="Delete stock batch"
                             >
                               <Trash2 size={15} />
                             </button>
@@ -542,14 +593,14 @@ export default function InventoryItemDetails({
           {/* Usage notes summary metadata logs wrapper */}
           <div className="bg-white p-6 rounded-2xl shadow-xs border border-slate-100">
             <h3 className="font-black text-slate-400 text-[10px] uppercase mb-4 tracking-wider flex items-center gap-1.5">
-              <Info size={14} /> System Directives
+              <Info size={14} /> Usage Instructions
             </h3>
             <div className="rounded-xl bg-slate-50 border border-slate-100 p-4 text-xs font-medium text-slate-600 leading-relaxed">
               <div className="flex items-center gap-2 font-bold text-slate-700 mb-2 uppercase tracking-wide text-[9px] text-slate-400">
-                <User size={12} /> Administrative protocol
+                <User size={12} /> How to Use / Special Instructions
               </div>
               <p className="text-xs font-semibold leading-relaxed text-slate-600">
-                {viewingItem.howToUse || "Stock levels are subject to automated low-inventory alerts when balances drop below 100 units."}
+                {viewingItem.howToUse || "No special instructions provided for this medicine."}
               </p>
             </div>
           </div>
@@ -597,6 +648,17 @@ export default function InventoryItemDetails({
                   value={orderForm.quantity}
                   onChange={(e) => setOrderForm(p => ({ ...p, quantity: e.target.value }))}
                   required
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-1.5 block">Manufactured Date</label>
+                <input
+                  type="date"
+                  max={new Date().toISOString().split("T")[0]}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold outline-none focus:border-[#061E8A] focus:bg-white transition-all"
+                  value={orderForm.manufacturingDate}
+                  onChange={(e) => setOrderForm(p => ({ ...p, manufacturingDate: e.target.value }))}
                 />
               </div>
 

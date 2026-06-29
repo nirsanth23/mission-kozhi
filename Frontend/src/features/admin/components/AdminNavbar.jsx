@@ -42,8 +42,16 @@ const AdminNavbar = () => {
 
   useEffect(() => {
     fetchNotifications();
-    const interval = setInterval(fetchNotifications, 30000); // Poll every 30s
-    return () => clearInterval(interval);
+    const interval = setInterval(fetchNotifications, 10000); // Poll every 10s
+
+    window.addEventListener("storage", fetchNotifications);
+    window.addEventListener("admin_notifications_updated", fetchNotifications);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("storage", fetchNotifications);
+      window.removeEventListener("admin_notifications_updated", fetchNotifications);
+    };
   }, []);
 
   useEffect(() => {
@@ -143,8 +151,12 @@ const AdminNavbar = () => {
                       onClick={async () => {
                         if (!n.read) await handleMarkRead(n.id);
                         setShowNotifDropdown(false);
-                        const isMedAlert = (n.title || "").toLowerCase().includes("medicine") || (n.message || "").toLowerCase().includes("medicine");
-                        if (isMedAlert) {
+                        const titleLower = (n.title || "").toLowerCase();
+                        const msgLower = (n.message || "").toLowerCase();
+                        const isStockRequest = n.type === "STOCK_REQUEST" || titleLower.includes("request") || msgLower.includes("request");
+                        if (isStockRequest) {
+                          navigate("/admin/inventory-control/pending-requests");
+                        } else if (titleLower.includes("medicine") || msgLower.includes("medicine")) {
                           navigate("/admin/inventory-control/reports-analytics");
                         }
                       }}

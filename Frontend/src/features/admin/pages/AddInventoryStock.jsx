@@ -113,11 +113,12 @@ export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry })
     });
 
     const skuNumber = String(categoryCount + 1).padStart(3, "0");
+    const skuCode = `SKU-${catPrefix}-${skuNumber}`;
     const batchNumber = String(maxBatchNum + 1);
 
     return {
-      sku: `SKU-${catPrefix}-${skuNumber}`,
-      batchId: `BAT-${batchNumber}`
+      sku: skuCode,
+      batchId: `${skuCode}-B${batchNumber}`
     };
   };
 

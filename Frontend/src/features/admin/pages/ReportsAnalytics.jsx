@@ -156,7 +156,7 @@ export default function ReportsAnalytics() {
             dateTime: new Date().toISOString().replace("T", " ").slice(0, 16),
             item: m.name,
             category: m.group || "Medicines",
-            batchNo: m.batchId || m.sku || "N/A",
+            batchNo: m.batchId || (m.sku ? `${m.sku}-B1` : "N/A"),
             type: "OUT",
             qty: m.stock !== undefined ? m.stock : 0,
             sourceTarget: "Pharmacist Catalog (Out of Stock)",

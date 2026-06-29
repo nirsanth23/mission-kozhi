@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   LayoutDashboard,
   Users,
@@ -46,6 +46,32 @@ export default function AdminSidebar() {
   const [inventoryMenuOpen, setInventoryMenuOpen] = useState(
     location.pathname.startsWith("/admin/inventory-control")
   );
+
+  const [pendingCount, setPendingCount] = useState(0);
+
+  useEffect(() => {
+    const updateCount = () => {
+      try {
+        const saved = localStorage.getItem("hms_pending_requests");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          setPendingCount(Array.isArray(parsed) ? parsed.length : 0);
+        } else {
+          setPendingCount(6); // Default 6 mock pending requests if not modified yet
+        }
+      } catch (e) {
+        console.error("Failed to parse pending requests for sidebar:", e);
+      }
+    };
+
+    updateCount();
+    window.addEventListener("storage", updateCount);
+    window.addEventListener("hms_request_updated", updateCount);
+    return () => {
+      window.removeEventListener("storage", updateCount);
+      window.removeEventListener("hms_request_updated", updateCount);
+    };
+  }, []);
 
   const userRoleItems = [
     { icon: UserCog, label: "Doctors", path: "/admin/management/users?role=Doctor" },
@@ -221,28 +247,43 @@ export default function AdminSidebar() {
                 <Package size={16} className={isInventorySectionActive ? "text-[#4FC3F7]" : ""} />
                 <span>Inventory</span>
               </div>
-              {inventoryMenuOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+              <div className="flex items-center gap-2">
+                {!inventoryMenuOpen && pendingCount > 0 && (
+                  <span className="bg-red-500 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full shadow-xs">
+                    {pendingCount}
+                  </span>
+                )}
+                {inventoryMenuOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+              </div>
             </button>
 
             {inventoryMenuOpen && (
               <ul className="mt-1 ml-4 pl-3 border-l border-blue-900/50 space-y-1">
                 {inventorySubItems.map((item) => {
                   const Icon = item.icon;
+                  const isPendingRequests = item.label === "Pending Requests";
                   return (
                     <li key={item.label}>
                       <NavLink
                         to={item.path}
                         end={item.path === "/admin/inventory-control"}
                         className={({ isActive }) =>
-                          `flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-semibold transition-all ${
+                          `flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg text-[11px] font-semibold transition-all ${
                             isActive
                               ? "bg-white/10 text-white font-bold"
                               : "text-slate-400 hover:bg-white/5 hover:text-white"
                           }`
                         }
                       >
-                        <Icon size={12} />
-                        <span>{item.label}</span>
+                        <div className="flex items-center gap-2.5">
+                          <Icon size={12} />
+                          <span>{item.label}</span>
+                        </div>
+                        {isPendingRequests && pendingCount > 0 && (
+                          <span className="bg-red-500 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full shadow-xs">
+                            {pendingCount}
+                          </span>
+                        )}
                       </NavLink>
                     </li>
                   );
