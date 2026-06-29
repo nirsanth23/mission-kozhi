@@ -49,17 +49,13 @@ public class InpatientBillingService {
         billing.setDischargeDate(inpatient.getDischargeDate());
         
         Optional<PatientRegistration> patientOpt = patientRegistrationService.getPatientById(inpatient.getPatientId());
-        boolean hasInsurance = false;
         PatientRegistration patient = null;
 
         if (patientOpt.isPresent()) {
             patient = patientOpt.get();
-            if (patient.getInsuranceProvider() != null && !patient.getInsuranceProvider().isBlank()) {
-                hasInsurance = true;
-            }
         }
 
-        billing.setStatus(hasInsurance ? "Insurance Pending" : "Pending");
+        billing.setStatus("Pending");
 
         long daysStayed = calculateDays(inpatient.getAdmissionDate(), inpatient.getDischargeDate());
         if (daysStayed == 0) daysStayed = 1;
@@ -82,10 +78,6 @@ public class InpatientBillingService {
         
         InpatientBilling saved = repository.save(billing);
 
-        if (hasInsurance) {
-            insuranceClaimService.createClaim(saved, patient);
-        }
-
         return saved;
     }
 
@@ -102,17 +94,42 @@ public class InpatientBillingService {
         return repository.save(billing);
     }
 
-    public void syncInsuranceUpdate(String invoiceId, BigDecimal approvedAmount, BigDecimal remainingBalance, String claimStatus) {
+    public InpatientBilling useInsuranceForBilling(String invoiceId) {
+        InpatientBilling billing = getBillingByInvoiceId(invoiceId);
+        
+        if (!billing.getStatus().equals("Pending")) {
+            throw new RuntimeException("Invoice is not in a valid state to use insurance.");
+        }
+
+        Optional<PatientRegistration> patientOpt = patientRegistrationService.getPatientById(billing.getPatientId());
+        if (patientOpt.isEmpty()) {
+            throw new RuntimeException("Patient not found for this invoice.");
+        }
+
+        PatientRegistration patient = patientOpt.get();
+        if (patient.getInsuranceProvider() == null || patient.getInsuranceProvider().isBlank()) {
+            throw new RuntimeException("Patient does not have insurance details saved.");
+        }
+
+        billing.setStatus("Insurance Pending");
+        InpatientBilling saved = repository.save(billing);
+
+        insuranceClaimService.createClaim(saved, patient);
+
+        return saved;
+    }
+
+    public void syncInsuranceUpdate(String invoiceId, BigDecimal approvedAmount, BigDecimal remainingBalance, String status) {
         Optional<InpatientBilling> billingOpt = repository.findByInvoiceId(invoiceId);
         if (billingOpt.isPresent()) {
             InpatientBilling billing = billingOpt.get();
             billing.setInsuranceApprovedAmount(approvedAmount);
             billing.setRemainingBalance(remainingBalance);
             
-            if ("Rejected".equals(claimStatus)) {
+            if ("Rejected".equals(status)) {
                 billing.setRemainingBalance(billing.getTotalAmount());
                 billing.setStatus("Awaiting Patient Payment");
-            } else if ("Approved".equals(claimStatus) || "Partially Approved".equals(claimStatus)) {
+            } else if ("Approved".equals(status) || "Partially Approved".equals(status)) {
                 billing.setStatus("Awaiting Patient Payment");
                 if (remainingBalance.compareTo(BigDecimal.ZERO) == 0) {
                      billing.setStatus("Paid");

@@ -1,9 +1,15 @@
 import React, { useState, useEffect } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Search, Shield, Save, FileText, CheckCircle, XCircle, AlertCircle, RefreshCw, ListFilter, ChevronLeft, ChevronRight } from "lucide-react";
 import Swal from "sweetalert2";
 import { getAuthHeaders } from "../services/receptionistService";
 
 export default function Insurance() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const queryParams = new URLSearchParams(location.search);
+  const urlPatientId = queryParams.get("patientId");
+  const urlInvoiceId = queryParams.get("invoiceId");
   // --- Policy Update State ---
   const [searchNic, setSearchNic] = useState("");
   const [isSearching, setIsSearching] = useState(false);
@@ -60,18 +66,16 @@ export default function Insurance() {
     fetchClaims();
   }, []);
 
-  // Handle Patient Search
-  const handleSearch = async (e) => {
-    e.preventDefault();
-    if (!searchNic.trim()) return;
+  const performSearch = async (searchTerm) => {
+    if (!searchTerm.trim()) return;
 
     setIsSearching(true);
     setPatient(null);
     try {
-      const searchTerm = searchNic.trim().toUpperCase();
-      let res = await fetch(`/api/patients/nic/${searchTerm}`, { headers: getAuthHeaders() });
+      const term = searchTerm.trim().toUpperCase();
+      let res = await fetch(`/api/patients/nic/${term}`, { headers: getAuthHeaders() });
       if (!res.ok) {
-         res = await fetch(`/api/patients/${searchTerm}`, { headers: getAuthHeaders() });
+         res = await fetch(`/api/patients/${term}`, { headers: getAuthHeaders() });
       }
 
       if (res.ok) {
@@ -93,6 +97,19 @@ export default function Insurance() {
     }
   };
 
+  useEffect(() => {
+    if (urlPatientId) {
+      setSearchNic(urlPatientId);
+      performSearch(urlPatientId);
+    }
+  }, [urlPatientId]);
+
+  // Handle Patient Search
+  const handleSearch = (e) => {
+    e.preventDefault();
+    performSearch(searchNic);
+  };
+
   // Handle Policy Save
   const handleSavePolicy = async (e) => {
     e.preventDefault();
@@ -105,8 +122,27 @@ export default function Insurance() {
         headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
         body: JSON.stringify(policyForm)
       });
-      
       if (res.ok) {
+        if (urlInvoiceId) {
+
+
+          // Trigger use-insurance for the pending bill automatically
+          try {
+            const billRes = await fetch(`/api/receptionist/inpatient-billing/${urlInvoiceId}/use-insurance`, {
+              method: "POST",
+              headers: getAuthHeaders()
+            });
+            if (billRes.ok) {
+              Swal.fire({ title: "Success", text: "Insurance updated and claim submitted for invoice.", icon: "success", timer: 2000, showConfirmButton: false });
+              setTimeout(() => navigate('/receptionist/billing'), 2000);
+              return;
+            } else {
+              console.error("Failed to apply insurance to bill");
+            }
+          } catch(e) {
+            console.error("Error applying insurance to bill", e);
+          }
+        }
         Swal.fire({ title: "Success", text: "Insurance policy updated successfully.", icon: "success", timer: 1500, showConfirmButton: false });
       } else {
         const errText = await res.text();
