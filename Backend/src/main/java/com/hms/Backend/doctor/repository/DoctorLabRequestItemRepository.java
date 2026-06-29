@@ -18,6 +18,9 @@ public interface DoctorLabRequestItemRepository extends JpaRepository<DoctorLabR
     @Query("SELECT i FROM DoctorLabRequestItem i JOIN DoctorLabTest t ON i.testCode = t.testCode WHERE t.labCategory = :category")
     List<DoctorLabRequestItem> findByLabCategory(@Param("category") LabCategory category);
 
+    @Query("SELECT i FROM DoctorLabRequestItem i JOIN DoctorLabTest t ON i.testCode = t.testCode WHERE t.labCategory = :category AND i.status <> 'PENDING'")
+    List<DoctorLabRequestItem> findByLabCategoryExcludingPending(@Param("category") LabCategory category);
+
     @Query("SELECT i FROM DoctorLabRequestItem i JOIN DoctorLabTest t ON i.testCode = t.testCode WHERE t.labCategory = :category AND i.status = :status")
     List<DoctorLabRequestItem> findByLabCategoryAndStatus(@Param("category") LabCategory category, @Param("status") String status);
 

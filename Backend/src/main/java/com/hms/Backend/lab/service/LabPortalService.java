@@ -83,7 +83,7 @@ public class LabPortalService {
 
         List<DoctorLabRequestItem> items;
         if (statusStr == null || "All".equalsIgnoreCase(statusStr)) {
-            items = itemRepository.findByLabCategory(category);
+            items = itemRepository.findByLabCategoryExcludingPending(category);
         } else {
             items = itemRepository.findByLabCategoryAndStatus(category, statusStr.toUpperCase());
         }

@@ -32,7 +32,9 @@ export default function Billing() {
     aetnaStatusText: "No pending claims"
   });
 
-  const [activeTab, setActiveTab] = useState("Consultation");
+  const [activeTab, setActiveTab] = useState(() => {
+    return sessionStorage.getItem("billingActiveTab") || "Consultation";
+  });
   const [transactions, setTransactions] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -89,6 +91,7 @@ export default function Billing() {
   }, []);
 
   useEffect(() => {
+    sessionStorage.setItem("billingActiveTab", activeTab);
     fetchTransactions();
   }, [activeTab]);
 

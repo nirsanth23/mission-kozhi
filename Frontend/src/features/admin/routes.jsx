@@ -160,8 +160,8 @@ export default function AdminRoutes() {
       <Route path="blood-bank/edit/:id" element={<AddBloodUnit />} />
       <Route path="assets" element={<Assets />} />
       <Route path="disposal-dispatch" element={<DisposalDispatchManagement />} />
-      <Route path="hr" element={<PlaceholderPage title="Human Resources Management" />} />
-      <Route path="kitchen" element={<PlaceholderPage title="Kitchen & Dietary" />} />
+
+      <Route path="kitchen" element={<KitchenDietary />} />
       <Route path="laundry" element={<LinenLaundry />} />
       <Route path="laundry/add" element={<AddInventoryStock fixedCategory="Laundry" hideBatchAndExpiry={true} />} />
       <Route path="waste" element={<WasteManagement />} />

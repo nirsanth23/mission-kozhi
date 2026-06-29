@@ -6,7 +6,7 @@ import {
   Activity, Heart, Thermometer, ChevronRight, Phone, Accessibility
 } from 'lucide-react';
 import { getDoctorProfile } from '../api/doctorProfileApi';
-import { updateDoctorAppointment } from '../api/appointmentsApi';
+import { updateDoctorAppointment, getDoctorAppointments, getTodaysRemainingAppointments } from '../api/appointmentsApi';
 import { createConsultationVisit, saveVisitConsultation, addVisitNote } from '../api/patientVisitsApi';
 import Swal from 'sweetalert2';
 
@@ -163,6 +163,24 @@ export default function Consultation() {
 
     if (!result.isConfirmed) return;
 
+    let finalAppointmentId = appointmentId;
+    if (!finalAppointmentId) {
+      try {
+        const apps = await getDoctorAppointments(doctor?.doctorCode);
+        const todays = getTodaysRemainingAppointments(apps);
+        const myAppt = todays.find(a => (a.patientId === patient?.patientCode || a.patientId === patient?.id || a.patientCode === patient?.patientCode));
+        if (myAppt) finalAppointmentId = myAppt.id || myAppt.appointmentId;
+      } catch (e) {}
+    }
+
+    if (finalAppointmentId) {
+      try {
+        await updateDoctorAppointment(finalAppointmentId, { status: 'Cancelled' });
+      } catch (err) {
+        console.error('Failed to cancel appointment:', err);
+      }
+    }
+
     localStorage.removeItem('ongoingConsultation');
     window.dispatchEvent(new Event('consultationStatusChanged'));
     navigate(fromPath);
@@ -194,9 +212,19 @@ export default function Consultation() {
 
     setSaving(true);
     try {
+      let finalAppointmentId = appointmentId;
+      if (!finalAppointmentId) {
+        try {
+          const apps = await getDoctorAppointments(doctor?.doctorCode);
+          const todays = getTodaysRemainingAppointments(apps);
+          const myAppt = todays.find(a => (a.patientId === patient?.patientCode || a.patientId === patient?.id || a.patientCode === patient?.patientCode));
+          if (myAppt) finalAppointmentId = myAppt.id || myAppt.appointmentId;
+        } catch (e) {}
+      }
+
       // Update appointment status
-      if (appointmentId) {
-        await updateDoctorAppointment(appointmentId, { status: 'completed' });
+      if (finalAppointmentId) {
+        await updateDoctorAppointment(finalAppointmentId, { status: 'Completed' });
       }
 
       if (visitId) {
@@ -245,8 +273,18 @@ export default function Consultation() {
     try {
       const combinedNotes = [chiefComplaint, symptoms, diagnosis, `Duration: ${formatElapsed(elapsed)}`].filter(Boolean).join(' | ');
       
-      if (appointmentId) {
-        await updateDoctorAppointment(appointmentId, {
+      let finalAppointmentId = appointmentId;
+      if (!finalAppointmentId) {
+        try {
+          const apps = await getDoctorAppointments(doctor?.doctorCode);
+          const todays = getTodaysRemainingAppointments(apps);
+          const myAppt = todays.find(a => (a.patientId === patient?.patientCode || a.patientId === patient?.id || a.patientCode === patient?.patientCode));
+          if (myAppt) finalAppointmentId = myAppt.id || myAppt.appointmentId;
+        } catch (e) {}
+      }
+
+      if (finalAppointmentId) {
+        await updateDoctorAppointment(finalAppointmentId, {
           notes: combinedNotes,
           diagnosis: diagnosis,
         });
