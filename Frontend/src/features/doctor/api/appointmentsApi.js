@@ -111,6 +111,8 @@ const formatDisplayDate = (value) => {
 };
 
 const mapDoctorAppointment = (appointment) => {
+  if (!appointment) return null;
+  
   // Build appointmentDateTime from raw date+time if the combined field is null
   let dateTime = appointment?.appointmentDateTime || null;
   if (!dateTime && appointment?.appointmentDate && appointment?.appointmentTime) {
@@ -133,7 +135,8 @@ const mapDoctorAppointment = (appointment) => {
   }
 
   return {
-    id: appointment?.id,
+    id: appointment?.id || appointment?.appointmentId,
+    appointmentId: appointment?.id || appointment?.appointmentId,
     patientId: appointment?.patientId,
     patientCode: appointment?.patientCode || '',
     name: appointment?.patientName || '-',
@@ -208,6 +211,26 @@ export const getDoctorAppointments = async (doctorCode) => {
 };
 
 export const updateDoctorAppointment = async (appointmentId, payload) => {
+  console.log("Updating appointment:", appointmentId, payload);
+  try {
+    if (payload.status && appointmentId) {
+      const headers = getAuthHeader();
+      const res = await fetch(`/api/appointments/${appointmentId}/status`, {
+        method: "PATCH",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ status: payload.status })
+      });
+      if (!res.ok) {
+        console.error("Failed to patch status via fetch:", res.status);
+      } else {
+        console.log("Successfully patched status via fetch");
+      }
+    }
+  } catch (e) {
+    console.error('Failed to patch generic status:', e);
+  }
+
   const response = await mutateDoctorApi('put', `${APPOINTMENTS_PATH}/${appointmentId}`, payload);
   return mapDoctorAppointment(response.data || {});
 };
+

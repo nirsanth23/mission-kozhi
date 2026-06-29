@@ -605,8 +605,8 @@ export default function AppointmentManagement() {
                   <thead>
                     <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
                       <th className="w-20 px-4 py-3 text-[12px] font-semibold text-[#64748B]">Time</th>
-                      {(roomKeys.length > 0 ? roomKeys : ["Room 101", "Room 102", "Room 103"]).map(room => (
-                        <th key={room} className="px-4 py-3 text-[12px] font-semibold text-[#64748B]">{room}</th>
+                      {(roomKeys.length > 0 ? roomKeys : ["Room"]).map(room => (
+                        <th key={room} className={`px-4 py-3 text-[12px] font-semibold text-[#64748B] ${roomKeys.length === 0 ? 'text-center' : ''}`}>{room}</th>
                       ))}
                     </tr>
                   </thead>
@@ -614,7 +614,7 @@ export default function AppointmentManagement() {
                     {timelineHours.map(hour => (
                       <tr key={hour} className="border-b border-[#F1F5F9] hover:bg-[#FAFBFC] transition">
                         <td className="px-4 py-3 text-[12px] font-medium text-[#94A3B8]">{hour}</td>
-                        {(roomKeys.length > 0 ? roomKeys : ["Room 101", "Room 102", "Room 103"]).map(room => {
+                        {(roomKeys.length > 0 ? roomKeys : ["Room"]).map(room => {
                           const hourAppts = timelineRooms[room]?.filter(a => {
                             const appNo = appointmentsWithNo[a.appointmentId || a.id] || 1;
                             const exactTime = calculateExactTime(a, appNo);
