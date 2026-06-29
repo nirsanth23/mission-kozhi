@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import {
   BedDouble, CheckCircle2, LogOut, AlertTriangle,
   ZoomIn, ZoomOut, UserPlus, ArrowRightLeft, Wrench,
@@ -305,7 +305,26 @@ export default function NurseBedWard() {
     <NurseLayout>
       <div className="flex flex-col gap-6 px-2 py-4">
         {/* Title */}
-        <h1 className="text-2xl font-black text-[#061E8A]">Bed Management</h1>
+        <h1 className="text-2xl font-black text-[#061E8A] mb-2">Ward & Beds Hub</h1>
+
+        {/* ─── Top Navigation ─── */}
+        <div className="flex flex-wrap gap-3 mb-4 pb-3 border-b border-gray-100">
+          <Link to="/nurse/beds" className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-lg font-bold text-sm">
+            <BedDouble size={16} /> Bed Management
+          </Link>
+          <Link to="/nurse/emergency-beds" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
+            <AlertTriangle size={16} /> Emergency Beds
+          </Link>
+          <Link to="/nurse/patient-transfer" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
+            <ArrowRightLeft size={16} /> Patient Transfer
+          </Link>
+          <Link to="/nurse/inpatient-services" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
+            <Stethoscope size={16} /> Inpatient Services
+          </Link>
+          <Link to="/nurse/discharge-management" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
+            <LogOut size={16} /> Discharge Management
+          </Link>
+        </div>
 
         {/* ─── Top Row: 4 Stat Cards ─── */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-5">

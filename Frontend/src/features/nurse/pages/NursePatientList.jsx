@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, Link } from "react-router-dom";
+import { Users, HeartPulse, FileText } from "lucide-react";
 import nurseService from "../../../services/nurseService";
 import NurseLayout from "../component/layout/NurseLayout";
 
@@ -45,7 +46,20 @@ export default function NursePatientList() {
   return (
     <NurseLayout>
       <div className="px-4 py-6">
-        <h1 className="text-2xl font-black text-[#061E8A] mb-4">Patient List</h1>
+        <h1 className="text-2xl font-black text-[#061E8A] mb-2">Patient Care Hub</h1>
+        
+        {/* ─── Top Navigation ─── */}
+        <div className="flex gap-3 mb-6 pb-3 border-b border-gray-100">
+          <Link to="/nurse/patients" className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-lg font-bold text-sm">
+            <Users size={16} /> Patient List
+          </Link>
+          <Link to="/nurse/vitals" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
+            <HeartPulse size={16} /> Vitals
+          </Link>
+          <Link to="/nurse/daily-notes" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
+            <FileText size={16} /> Daily Notes
+          </Link>
+        </div>
         {loading && <p className="text-gray-500">Loading patients…</p>}
         {error && <p className="text-red-600">{error}</p>}
         {!loading && !error && (

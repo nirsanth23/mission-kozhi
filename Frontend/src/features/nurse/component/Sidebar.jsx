@@ -38,24 +38,15 @@ const Sidebar = ({ variant = "full" }) => {
   const { profile, loading } = useNurseProfile();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
-  // Flat menu items for the full sidebar navigation
   const fullMenuItems = [
+    { isHeader: true, label: "Main Operations" },
     { icon: LayoutGrid, label: "Dashboard", path: "/nurse" },
-    { icon: Calendar, label: "Ward Overview", path: "/nurse/ot-schedule" },
-    { icon: UserPlus, label: "Patient Admissions", path: "/nurse/admissions" },
-    { icon: ClipboardCheck, label: "Patient Discharge", path: "/nurse/discharge-management" },
-    { icon: BedDouble, label: "Bed Management", path: "/nurse/beds" },
-    { icon: Clock, label: "Shift Assignments", path: "/nurse/physicians" },
-    { icon: Layers, label: "Ward Management", path: "/nurse/inventory" },
-    { isHeader: true, label: "Clinical Tools" },
-    { icon: Users, label: "Patients", path: "/nurse/patients" },
-    { icon: HeartPulse, label: "Vitals", path: "/nurse/vitals" },
-    { icon: History, label: "Schedule", path: "/nurse/schedule" },
-    { icon: FileText, label: "Daily Notes", path: "/nurse/daily-notes" },
-    { icon: Bell, label: "Notifications", path: "/nurse/notifications" },
-    { icon: ArrowRightLeft, label: "Patient Transfer", path: "/nurse/patient-transfer" },
-    { icon: Stethoscope, label: "Inpatient Services", path: "/nurse/inpatient-services" },
-    { icon: AlertTriangle, label: "Emergency Beds", path: "/nurse/emergency-beds" }
+    { icon: UserPlus, label: "Admissions", path: "/nurse/admissions" },
+    { icon: BedDouble, label: "Ward & Beds", path: "/nurse/beds" },
+    { icon: Users, label: "Patient Care", path: "/nurse/patients" },
+    { icon: Calendar, label: "Schedule & Staff", path: "/nurse/schedule" },
+    { icon: Package, label: "Resources", path: "/nurse/inventory" },
+    { icon: Settings, label: "Settings", path: "/nurse/settings" }
   ];
 
   // Alternate sidebar menu items — for Bed Transfer modal background

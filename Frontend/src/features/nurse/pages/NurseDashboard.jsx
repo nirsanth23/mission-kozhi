@@ -5,7 +5,8 @@ import {
   CheckCheck,
   MoreVertical,
   ChevronRight,
-  ClipboardList
+  ClipboardList,
+  Users, UserPlus, BedDouble, HeartPulse, FileText, Bell, History
 } from "lucide-react";
 import {
   getNurseTasks,
@@ -234,6 +235,30 @@ export default function NurseDashboard() {
                 View Full Schedule
               </Link>
             </div>
+          </div>
+        </div>
+
+        {/* ─── Quick Actions ─── */}
+        <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+          <h2 className="text-xs font-black text-gray-900 uppercase tracking-widest mb-4">Quick Actions</h2>
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+            {[
+              { icon: UserPlus, label: "New Admission", path: "/nurse/admissions", color: "bg-blue-50 text-blue-600 hover:bg-blue-100" },
+              { icon: BedDouble, label: "View Beds", path: "/nurse/beds", color: "bg-indigo-50 text-indigo-600 hover:bg-indigo-100" },
+              { icon: Users, label: "Patient Care", path: "/nurse/patients", color: "bg-purple-50 text-purple-600 hover:bg-purple-100" },
+              { icon: HeartPulse, label: "Vitals", path: "/nurse/vitals", color: "bg-rose-50 text-rose-600 hover:bg-rose-100" },
+              { icon: FileText, label: "Daily Notes", path: "/nurse/daily-notes", color: "bg-amber-50 text-amber-600 hover:bg-amber-100" },
+              { icon: Bell, label: "Notifications", path: "/nurse/notifications", color: "bg-red-50 text-red-600 hover:bg-red-100" },
+              { icon: History, label: "Schedule", path: "/nurse/schedule", color: "bg-teal-50 text-teal-600 hover:bg-teal-100" }
+            ].map((action, idx) => {
+              const Icon = action.icon;
+              return (
+                <Link key={idx} to={action.path} className={`flex flex-col items-center justify-center p-3 rounded-xl transition-all duration-200 ${action.color}`}>
+                  <Icon size={20} className="mb-2" />
+                  <span className="text-[10px] font-bold text-gray-700 text-center uppercase tracking-wide">{action.label}</span>
+                </Link>
+              );
+            })}
           </div>
         </div>
 

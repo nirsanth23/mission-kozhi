@@ -4,7 +4,8 @@ import {
   getNurseSchedulePast,
   getNurseScheduleFuture
 } from "../../../services/nurseService";
-import { Calendar, Clock, MapPin, ChevronRight, History, FastForward, CheckCircle2, AlertCircle } from "lucide-react";
+import { Calendar, Clock, MapPin, ChevronRight, History, FastForward, CheckCircle2, AlertCircle, Users, Scissors } from "lucide-react";
+import { Link } from "react-router-dom";
 import NurseLayout from "../component/layout/NurseLayout";
 
 export default function NurseSchedule() {
@@ -110,8 +111,21 @@ export default function NurseSchedule() {
       <div className="flex flex-col gap-6 px-2 py-4 font-sans">
         {/* Header */}
         <div>
-          <h1 className="text-[28px] font-bold text-[#061E8A]">My Duty Schedule</h1>
+          <h1 className="text-[28px] font-bold text-[#061E8A]">Schedule & Staff Hub</h1>
           <p className="text-sm text-gray-500 mt-1">View your past, current, and upcoming ward assignments.</p>
+        </div>
+
+        {/* ─── Top Navigation ─── */}
+        <div className="flex flex-wrap gap-3 mb-2 pb-3 border-b border-gray-100">
+          <Link to="/nurse/schedule" className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-lg font-bold text-sm">
+            <History size={16} /> My Schedule
+          </Link>
+          <Link to="/nurse/physicians" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
+            <Users size={16} /> Physicians / Staff
+          </Link>
+          <Link to="/nurse/ot-schedule" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
+            <Scissors size={16} /> OT Schedule
+          </Link>
         </div>
 
         {/* Tabs */}
