@@ -204,7 +204,7 @@ public class MedicineService {
                 adminMed.setContractPrice(saved.getContractPrice());
                 adminMed.setStock(0); // Marked out of stock in admin inventory
                 adminMed.setUnit("Units");
-                adminMed.setBatchId("BAT-OUT-" + System.currentTimeMillis());
+                adminMed.setBatchId(saved.getSku() + "-B1");
                 adminMed.setStorageLocation("Pharmacy Warehouse");
                 if (payload.getExpiryDate() != null && !payload.getExpiryDate().isBlank()) {
                     try {

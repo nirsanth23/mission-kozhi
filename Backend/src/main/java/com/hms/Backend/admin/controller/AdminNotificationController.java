@@ -20,6 +20,15 @@ public class AdminNotificationController {
         return notificationRepository.findAllByOrderByCreatedAtDesc();
     }
 
+    @PostMapping
+    public ResponseEntity<AdminNotification> createNotification(@RequestBody AdminNotification notification) {
+        if (notification.getCreatedAt() == null) {
+            notification.setCreatedAt(java.time.LocalDateTime.now());
+        }
+        AdminNotification saved = notificationRepository.save(notification);
+        return ResponseEntity.ok(saved);
+    }
+
     @GetMapping("/unread")
     public List<AdminNotification> getUnreadNotifications() {
         return notificationRepository.findByIsReadOrderByCreatedAtDesc(false);

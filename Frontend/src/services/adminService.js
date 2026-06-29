@@ -212,6 +212,11 @@ export const addAdminInventoryMedicineStockBatch = async (id, batchData) => {
   return response.data;
 };
 
+export const deleteAdminInventoryMedicineStockBatch = async (id, batchId) => {
+  const response = await axios.delete(`${API_BASE}/inventory-medicines/${id}/batches/${batchId}`);
+  return response.data;
+};
+
 // Admin Blood Bank management endpoints
 export const getAllBloodUnits = async () => {
   const response = await axios.get(`${API_BASE}/blood-units`);

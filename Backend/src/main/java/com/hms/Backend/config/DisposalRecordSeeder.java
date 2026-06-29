@@ -33,7 +33,7 @@ public class DisposalRecordSeeder implements CommandLineRunner {
                          "Medicine ID: 102, Vendor Batch ID: SKU-102-B2, Quantity: 200, Expiry: 2026-12-31",
                          LocalDateTime.now().minusDays(5), "Chief Pharmacist");
 
-            createRecord("ASSET", 305L, "ASSET-2022-4412", "Defibrillator Unit B-4", "Decommissioned / Damaged",
+            createRecord("ASSET", 305L, "AST-EQU-2", "Defibrillator Unit B-4", "Decommissioned / Damaged",
                          "SerialNumber: DFB-8890, Category: Clinical Equipment, Value: 8500.00, Location: Emergency Room",
                          LocalDateTime.now().minusDays(10), "Admin User");
 

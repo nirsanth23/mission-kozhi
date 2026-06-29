@@ -51,6 +51,11 @@ public class AdminInventoryMedicineController {
         adminMedicineService.deleteMedicine(id);
     }
 
+    @DeleteMapping("/{medId}/batches/{batchId}")
+    public AdminInventoryMedicine deleteStockBatch(@PathVariable Long medId, @PathVariable Long batchId) {
+        return adminMedicineService.deleteStockBatch(medId, batchId);
+    }
+
     @PostMapping("/{id}/transfer")
     public AdminInventoryMedicine transferToPharmacy(@PathVariable Long id, @RequestBody Map<String, Object> payload) {
         Integer quantity = payload.get("quantity") != null ? Integer.parseInt(payload.get("quantity").toString()) : 0;

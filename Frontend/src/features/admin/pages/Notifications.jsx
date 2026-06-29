@@ -23,6 +23,14 @@ const NotificationsPage = () => {
 
   useEffect(() => {
     fetchNotifs();
+
+    window.addEventListener("storage", fetchNotifs);
+    window.addEventListener("admin_notifications_updated", fetchNotifs);
+
+    return () => {
+      window.removeEventListener("storage", fetchNotifs);
+      window.removeEventListener("admin_notifications_updated", fetchNotifs);
+    };
   }, []);
 
   const handleNotifClick = async (notif) => {
@@ -33,8 +41,12 @@ const NotificationsPage = () => {
         console.error(e);
       }
     }
-    const isMedAlert = (notif.title || "").toLowerCase().includes("medicine") || (notif.message || "").toLowerCase().includes("medicine");
-    if (isMedAlert) {
+    const titleLower = (notif.title || "").toLowerCase();
+    const msgLower = (notif.message || "").toLowerCase();
+    const isStockRequest = notif.type === "STOCK_REQUEST" || titleLower.includes("request") || msgLower.includes("request");
+    if (isStockRequest) {
+      navigate("/admin/inventory-control/pending-requests");
+    } else if (titleLower.includes("medicine") || msgLower.includes("medicine")) {
       navigate("/admin/inventory-control/reports-analytics");
     }
   };

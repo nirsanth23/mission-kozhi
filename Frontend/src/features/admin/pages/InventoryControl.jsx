@@ -53,8 +53,7 @@ export default function InventoryControl() {
   const [activeTab, setActiveTab] = useState("All Items");
   const [searchQuery, setSearchQuery] = useState("");
 
-  const tabs = ["All Items", "Consumables", "Equipment", "Lab Supplies", "Medicines", "Pharmacy"];
-  const tabs = ["All Items", "Consumables", "Equipment", "Lab Supplies", "Laundry", "Medicines"];
+  const tabs = ["All Items", "Consumables", "Equipment", "Lab Supplies", "Laundry", "Medicines", "Pharmacy"];
 
   const navigate = useNavigate();
 
@@ -125,6 +124,7 @@ export default function InventoryControl() {
         stock: Number(item.stock) || 0,
         unit: item.unit || "Units",
         sku: item.sku || `SKU-${item.id}`,
+        batchNo: item.batchId || (item.sku ? `${item.sku}-B1` : "N/A"),
         rawItem: item
       });
       addedNames.add(item.name.toLowerCase().trim());
@@ -142,6 +142,7 @@ export default function InventoryControl() {
           stock: activeStock,
           unit: med.dosageForm || "Units",
           sku: med.sku || `MED-${med.id}`,
+          batchNo: med.batchId || med.vendorBatchId || (med.sku ? `${med.sku}-B1` : "N/A"),
           rawItem: med
         });
       }
@@ -234,7 +235,7 @@ export default function InventoryControl() {
           dateTime: new Date().toISOString().replace("T", " ").slice(0, 16),
           item: selectedItem.name,
           category: selectedItem.category || "General",
-          batchNo: selectedItem.batchNo || "N/A",
+          batchNo: selectedItem.batchNo || selectedItem.rawItem?.batchId || (selectedItem.sku ? `${selectedItem.sku}-B1` : "N/A"),
           type: "OUT",
           qty: -Math.abs(qtyNum),
           sourceTarget: `${toDepartment || "Pharmacy"}`,

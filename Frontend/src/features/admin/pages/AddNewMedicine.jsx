@@ -23,7 +23,7 @@ const _generateCode = (prefix) => {
 
 export default function AddNewMedicine() {
   const navigate = useNavigate();
-  const { createMedicine, groups, medicines, fetchActiveSuppliers } = useMedicines();
+  const { createMedicine, groups, fetchGroups, medicines, fetchActiveSuppliers } = useMedicines();
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [activeSuppliers, setActiveSuppliers] = useState([]);
@@ -64,6 +64,10 @@ export default function AddNewMedicine() {
 
   useEffect(() => {
     let active = true;
+    // Always re-fetch groups fresh so dropdown is never empty due to stale context cache
+    if (fetchGroups) {
+      fetchGroups().catch((err) => console.error("Failed to load medicine groups:", err));
+    }
     if (fetchActiveSuppliers) {
       fetchActiveSuppliers()
         .then((data) => {
@@ -74,7 +78,7 @@ export default function AddNewMedicine() {
     return () => {
       active = false;
     };
-  }, [fetchActiveSuppliers]);
+  }, [fetchGroups, fetchActiveSuppliers]);
 
   const handleAddNewSupplier = () => {
     sessionStorage.setItem("adminAddNewMedicineFormDraft", JSON.stringify(form));
@@ -116,7 +120,8 @@ export default function AddNewMedicine() {
   const nextSku = useMemo(() => {
     let maxNum = 0;
     (adminMedsList || []).forEach(m => {
-      const match = (m.sku || "").match(/(?:SKU-MED|SKU|MED|ADM-MED)-(\d+)/i);
+      // Only count SKU-MED-X records — ignore ADM-MED-X or other formats from seeders
+      const match = (m.sku || "").match(/^SKU-MED-(\d+)$/i);
       if (match) {
         const num = parseInt(match[1], 10);
         if (num > maxNum) maxNum = num;
@@ -191,9 +196,10 @@ export default function AddNewMedicine() {
       }
     }
 
+    const activeSku = form.sku.trim() || nextSku;
     const adminMedicinePayload = {
       name: form.name.trim(),
-      sku: form.sku.trim() || nextSku,
+      sku: activeSku,
       group: form.group || "Medicines",
       manufacturer: form.supplier || "",
       dosageForm: form.dosageForm?.trim() || "Units",
@@ -202,7 +208,7 @@ export default function AddNewMedicine() {
       contractPrice: contractPriceResult.value,
       stock: stockResult.value,
       unit: form.dosageForm?.trim() || "Units",
-      batchId: `BATCH-${_generateCode("MED").slice(-6)}`,
+      batchId: `${activeSku}-B1`,
       storageLocation: "Pharmacy Dept",
       expirationDate: form.expiryDate || null,
       supplier: form.supplier || null,
@@ -216,6 +222,27 @@ export default function AddNewMedicine() {
     try {
       setIsSaving(true);
       await createAdminInventoryMedicine(adminMedicinePayload);
+
+      try {
+        const savedMovements = localStorage.getItem("hms_stock_movements");
+        const movementsList = savedMovements ? JSON.parse(savedMovements) : [];
+        const createdStock = Number(adminMedicinePayload.stock || 0);
+        const movementEntry = {
+          dateTime: new Date().toISOString().replace("T", " ").slice(0, 16),
+          item: adminMedicinePayload.name,
+          category: adminMedicinePayload.group || "Medicines",
+          batchNo: adminMedicinePayload.batchId || `${activeSku}-B1`,
+          type: "OUT",
+          qty: -Math.abs(createdStock),
+          sourceTarget: "Pharmacy Catalog",
+          expiry: adminMedicinePayload.expirationDate || "N/A",
+          user: "Admin (Registration)"
+        };
+        localStorage.setItem("hms_stock_movements", JSON.stringify([movementEntry, ...movementsList]));
+        window.dispatchEvent(new Event("storage"));
+      } catch (e) {
+        console.error("Failed to record stock movement ledger entry:", e);
+      }
 
       Swal.fire({
         icon: 'success',

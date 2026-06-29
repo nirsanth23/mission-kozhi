@@ -74,23 +74,32 @@ public class AdminInventoryMedicineService {
         if (med.getSku() == null || med.getSku().trim().isEmpty() || adminMedRepository.findBySku(med.getSku().trim()).isPresent()) {
             List<AdminInventoryMedicine> all = adminMedRepository.findAll();
             long maxNum = 0;
+            final String SKU_PREFIX = "SKU-MED-";
             for (AdminInventoryMedicine m : all) {
-                if (m.getSku() != null) {
-                    String s = m.getSku();
-                    int idx = s.lastIndexOf('-');
-                    if (idx != -1) {
-                        try {
-                            long n = Long.parseLong(s.substring(idx + 1));
-                            if (n > maxNum) maxNum = n;
-                        } catch (Exception ignored) {}
-                    }
+                // Skip soft-deleted records — they should not influence the next SKU number
+                if (m.getDeleted() != null && m.getDeleted()) continue;
+                if (m.getSku() != null && m.getSku().startsWith(SKU_PREFIX)) {
+                    String suffix = m.getSku().substring(SKU_PREFIX.length());
+                    try {
+                        long n = Long.parseLong(suffix);
+                        if (n > maxNum) maxNum = n;
+                    } catch (Exception ignored) {}
                 }
             }
             long nextNum = maxNum + 1;
-            String generatedSku = "SKU-MED-" + nextNum;
-            while (adminMedRepository.findBySku(generatedSku).isPresent()) {
-                nextNum++;
-                generatedSku = "SKU-MED-" + nextNum;
+            String generatedSku = SKU_PREFIX + nextNum;
+            // Only conflict-check against non-deleted active records
+            // Use a final copy inside the loop since generatedSku is mutated (lambda requires effectively final)
+            boolean skuTaken = true;
+            while (skuTaken) {
+                final String skuToCheck = generatedSku;
+                skuTaken = adminMedRepository.findAll().stream()
+                        .anyMatch(m -> (m.getDeleted() == null || !m.getDeleted())
+                                && skuToCheck.equals(m.getSku()));
+                if (skuTaken) {
+                    nextNum++;
+                    generatedSku = SKU_PREFIX + nextNum;
+                }
             }
             med.setSku(generatedSku);
         } else {
@@ -100,9 +109,13 @@ public class AdminInventoryMedicineService {
         AdminInventoryMedicine saved = adminMedRepository.save(med);
 
         // Create initial stock batch entry in admin_inventory_medicine_stock table
+        String initialBatchId = saved.getSku() + "-B1";
+        saved.setBatchId(initialBatchId);
+        saved = adminMedRepository.save(saved);
+
         AdminInventoryMedicineStock batch = new AdminInventoryMedicineStock();
         batch.setAdminMedicine(saved);
-        batch.setBatchId(saved.getBatchId() != null ? saved.getBatchId() : "BAT-" + System.currentTimeMillis());
+        batch.setBatchId(initialBatchId);
         batch.setQuantity(saved.getStock() != null ? saved.getStock() : 0);
         batch.setManufacturingDate(LocalDate.now().toString());
         batch.setExpiryDate(saved.getExpirationDate() != null ? saved.getExpirationDate().toString() : LocalDate.now().plusYears(1).toString());
@@ -116,9 +129,15 @@ public class AdminInventoryMedicineService {
         AdminInventoryMedicine med = adminMedRepository.findById(medId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Admin Medicine not found"));
 
+        int nextBatchNum = 1;
+        if (med.getStockBatches() != null) {
+            nextBatchNum = med.getStockBatches().size() + 1;
+        }
+        String autoBatchId = med.getSku() + "-B" + nextBatchNum;
+
         AdminInventoryMedicineStock batch = new AdminInventoryMedicineStock();
         batch.setAdminMedicine(med);
-        batch.setBatchId(batchInput.getBatchId() != null ? batchInput.getBatchId() : "BAT-" + System.currentTimeMillis());
+        batch.setBatchId(batchInput.getBatchId() != null && !batchInput.getBatchId().isBlank() ? batchInput.getBatchId() : autoBatchId);
         batch.setQuantity(batchInput.getQuantity() != null ? batchInput.getQuantity() : 0);
         batch.setManufacturingDate(batchInput.getManufacturingDate() != null ? batchInput.getManufacturingDate() : LocalDate.now().toString());
         batch.setExpiryDate(batchInput.getExpiryDate() != null ? batchInput.getExpiryDate() : LocalDate.now().plusYears(1).toString());
@@ -166,6 +185,17 @@ public class AdminInventoryMedicineService {
         adminMedRepository.save(existing);
     }
 
+    public AdminInventoryMedicine deleteStockBatch(Long medId, Long batchId) {
+        AdminInventoryMedicine med = adminMedRepository.findById(medId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Admin Medicine not found"));
+        AdminInventoryMedicineStock batch = adminStockRepository.findById(batchId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Stock Batch not found"));
+        batch.setDeleted(true);
+        adminStockRepository.save(batch);
+
+        return getMedicineById(medId).orElse(med);
+    }
+
     public AdminInventoryMedicine transferStockToPharmacy(Long adminMedId, Integer transferQty) {
         AdminInventoryMedicine adminMed = adminMedRepository.findById(adminMedId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Admin Medicine not found"));
@@ -179,43 +209,67 @@ public class AdminInventoryMedicineService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Insufficient admin stock");
         }
 
-        // 1. Deduct from Admin Medicine Stock Batches
+        // Helper structure to track multi-batch FIFO fulfillment chunks
+        class TransferChunk {
+            String batchId;
+            int qty;
+            String mfgDate;
+            String expDate;
+            TransferChunk(String b, int q, String m, String e) {
+                this.batchId = b; this.qty = q; this.mfgDate = m; this.expDate = e;
+            }
+        }
+        List<TransferChunk> chunks = new ArrayList<>();
+
         int remainingToDeduct = transferQty;
-        String transferredBatchId = adminMed.getBatchId();
-        if (adminMed.getStockBatches() != null) {
+        if (adminMed.getStockBatches() != null && !adminMed.getStockBatches().isEmpty()) {
             for (AdminInventoryMedicineStock batch : adminMed.getStockBatches()) {
                 if (batch.getDeleted() != null && batch.getDeleted()) continue;
                 int bQty = batch.getQuantity() != null ? batch.getQuantity() : 0;
                 if (bQty <= 0) continue;
 
-                transferredBatchId = batch.getBatchId();
-                if (bQty >= remainingToDeduct) {
-                    batch.setQuantity(bQty - remainingToDeduct);
-                    adminStockRepository.save(batch);
-                    remainingToDeduct = 0;
-                    break;
-                } else {
-                    remainingToDeduct -= bQty;
-                    batch.setQuantity(0);
-                    adminStockRepository.save(batch);
-                }
+                int allocated = Math.min(bQty, remainingToDeduct);
+                batch.setQuantity(bQty - allocated);
+                adminStockRepository.save(batch);
+
+                String bId = batch.getBatchId() != null ? batch.getBatchId() : (adminMed.getBatchId() != null ? adminMed.getBatchId() : adminMed.getSku() + "-B1");
+                String mfg = batch.getManufacturingDate() != null ? batch.getManufacturingDate() : LocalDate.now().toString();
+                String exp = batch.getExpiryDate() != null ? batch.getExpiryDate() : (adminMed.getExpirationDate() != null ? adminMed.getExpirationDate().toString() : LocalDate.now().plusYears(1).toString());
+
+                chunks.add(new TransferChunk(bId, allocated, mfg, exp));
+
+                remainingToDeduct -= allocated;
+                if (remainingToDeduct <= 0) break;
             }
+        }
+
+        if (remainingToDeduct > 0) {
+            String bId = adminMed.getBatchId() != null ? adminMed.getBatchId() : adminMed.getSku() + "-B1";
+            String mfg = LocalDate.now().toString();
+            String exp = adminMed.getExpirationDate() != null ? adminMed.getExpirationDate().toString() : LocalDate.now().plusYears(1).toString();
+            chunks.add(new TransferChunk(bId, remainingToDeduct, mfg, exp));
         }
 
         adminMed.setStock(currentTotal - transferQty);
         adminMedRepository.save(adminMed);
 
-        // 2. Sync with Pharmacy Medicine table
-        Optional<Medicine> pharmacyMedOpt = pharmacyMedicineRepository.findAll().stream()
-                .filter(m -> (m.getDeleted() == null || !m.getDeleted()) &&
-                             ((m.getSku() != null && m.getSku().equalsIgnoreCase(adminMed.getSku())) ||
-                              (m.getName() != null && m.getName().equalsIgnoreCase(adminMed.getName()))))
-                .findFirst();
+        // 2. Sync with Pharmacy Medicine table (check by SKU or Name regardless of soft-delete status to avoid unique constraint violations)
+        Optional<Medicine> pharmacyMedOpt = (adminMed.getSku() != null && !adminMed.getSku().isBlank())
+                ? pharmacyMedicineRepository.findBySku(adminMed.getSku().trim())
+                : Optional.empty();
+
+        if (pharmacyMedOpt.isEmpty() && adminMed.getName() != null) {
+            pharmacyMedOpt = pharmacyMedicineRepository.findAll().stream()
+                    .filter(m -> m.getName() != null && m.getName().equalsIgnoreCase(adminMed.getName()))
+                    .findFirst();
+        }
 
         Medicine pharmacyMed;
         if (pharmacyMedOpt.isPresent()) {
             pharmacyMed = pharmacyMedOpt.get();
             pharmacyMed.setSku(adminMed.getSku());
+            pharmacyMed.setName(adminMed.getName());
+            pharmacyMed.setDeleted(false);
         } else {
             pharmacyMed = new Medicine();
             pharmacyMed.setSku(adminMed.getSku());
@@ -238,16 +292,35 @@ public class AdminInventoryMedicineService {
 
         pharmacyMed = pharmacyMedicineRepository.save(pharmacyMed);
 
-        // 3. Create batch stock entry in Pharmacy MedicineStock table
-        MedicineStock stockBatch = new MedicineStock();
-        stockBatch.setMedicine(pharmacyMed);
-        stockBatch.setVendorBatchId(transferredBatchId != null ? transferredBatchId : "BAT-" + System.currentTimeMillis());
-        stockBatch.setQuantity(transferQty);
-        stockBatch.setManufacturingDate(LocalDate.now().toString());
-        stockBatch.setExpiryDate(adminMed.getExpirationDate() != null ? adminMed.getExpirationDate().toString() : LocalDate.now().plusYears(1).toString());
-        stockBatch.setDeleted(false);
+        // 3. Create or update batch stock entries in Pharmacy MedicineStock table for each batch chunk
+        if (pharmacyMed.getStockBatches() == null) {
+            pharmacyMed.setStockBatches(new ArrayList<>());
+        }
 
-        pharmacyStockRepository.save(stockBatch);
+        for (TransferChunk chunk : chunks) {
+            final String targetBatchId = chunk.batchId;
+            Optional<MedicineStock> existingPharmacyBatch = pharmacyMed.getStockBatches().stream()
+                    .filter(b -> b.getVendorBatchId() != null &&
+                                 b.getVendorBatchId().equalsIgnoreCase(targetBatchId))
+                    .findFirst();
+
+            if (existingPharmacyBatch.isPresent()) {
+                MedicineStock pBatch = existingPharmacyBatch.get();
+                pBatch.setDeleted(false);
+                pBatch.setQuantity((pBatch.getQuantity() != null ? pBatch.getQuantity() : 0) + chunk.qty);
+                pharmacyStockRepository.save(pBatch);
+            } else {
+                MedicineStock newStockBatch = new MedicineStock();
+                newStockBatch.setMedicine(pharmacyMed);
+                newStockBatch.setVendorBatchId(chunk.batchId);
+                newStockBatch.setQuantity(chunk.qty);
+                newStockBatch.setManufacturingDate(chunk.mfgDate);
+                newStockBatch.setExpiryDate(chunk.expDate);
+                newStockBatch.setDeleted(false);
+                pharmacyStockRepository.save(newStockBatch);
+                pharmacyMed.getStockBatches().add(newStockBatch);
+            }
+        }
 
         return adminMed;
     }

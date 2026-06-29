@@ -1,5 +1,4 @@
 import React, { useState, useMemo, useEffect } from "react";
-import { getAdminInventoryMedicines } from "../../../services/adminService";
 import {
   BarChart,
   Bar,
@@ -138,7 +137,7 @@ export default function ReportsAnalytics() {
   const [ledgerEntries, setLedgerEntries] = useState(INITIAL_LEDGER_ENTRIES);
 
   useEffect(() => {
-    const loadLedger = async () => {
+    const loadLedger = () => {
       let activeMovements = [];
       try {
         const savedMovements = localStorage.getItem("hms_stock_movements");
@@ -146,31 +145,9 @@ export default function ReportsAnalytics() {
           activeMovements = JSON.parse(savedMovements);
         }
       } catch (e) {
-        console.error(e);
+        console.error("Failed to parse stock movements:", e);
       }
-
-      try {
-        const data = await getAdminInventoryMedicines();
-        if (data && Array.isArray(data) && data.length > 0) {
-          const syncedEntries = data.map((m) => ({
-            dateTime: new Date().toISOString().replace("T", " ").slice(0, 16),
-            item: m.name,
-            category: m.group || "Medicines",
-            batchNo: m.batchId || m.sku || "N/A",
-            type: "OUT",
-            qty: m.stock !== undefined ? m.stock : 0,
-            sourceTarget: "Pharmacist Catalog (Out of Stock)",
-            expiry: m.expirationDate ? String(m.expirationDate).split("T")[0] : "N/A",
-            user: "Pharmacist"
-          }));
-          setLedgerEntries([...activeMovements, ...syncedEntries, ...INITIAL_LEDGER_ENTRIES]);
-        } else {
-          setLedgerEntries([...activeMovements, ...INITIAL_LEDGER_ENTRIES]);
-        }
-      } catch (err) {
-        console.error("Failed to load admin medicines for ledger:", err);
-        setLedgerEntries([...activeMovements, ...INITIAL_LEDGER_ENTRIES]);
-      }
+      setLedgerEntries([...activeMovements, ...INITIAL_LEDGER_ENTRIES]);
     };
 
     loadLedger();
