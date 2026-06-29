@@ -6,6 +6,7 @@ import { parseValidatedPrice, isValidPriceInput } from "../utils/medicinePriceVa
 import { parseValidatedStock, isValidStockInput } from "../utils/medicineStockValidation.js";
 import Swal from "sweetalert2";
 import { notifyRequestsUpdated } from "../utils/pendingRequestsHelper.js";
+import { getAdminInventoryMedicines } from "../../../services/adminService.js";
 
 const _generateCode = (prefix) => {
   const now = new Date();
@@ -104,23 +105,31 @@ export default function AddNewMedicine() {
     }));
   };
 
+  const [adminMedsList, setAdminMedsList] = useState([]);
+
+  useEffect(() => {
+    getAdminInventoryMedicines()
+      .then((data) => setAdminMedsList(data || []))
+      .catch((err) => console.error("Failed to load admin medicines:", err));
+  }, []);
+
   const nextSku = useMemo(() => {
-    if (!medicines || medicines.length === 0) return "SKU-1";
     let maxNum = 0;
-    medicines.forEach(m => {
-      const match = (m.sku || "").match(/(?:SKU|MED)-(\d+)/i);
+    const combined = [...(medicines || []), ...(adminMedsList || [])];
+    combined.forEach(m => {
+      const match = (m.sku || "").match(/(?:SKU-MED|SKU|MED|ADM-MED)-(\d+)/i);
       if (match) {
         const num = parseInt(match[1], 10);
         if (num > maxNum) maxNum = num;
       }
     });
-    return `SKU-${maxNum + 1}`;
-  }, [medicines]);
+    return `SKU-MED-${maxNum + 1}`;
+  }, [medicines, adminMedsList]);
 
   useEffect(() => {
     setForm((current) => ({
       ...current,
-      sku: current.sku || nextSku,
+      sku: nextSku,
     }));
   }, [nextSku]);
 
@@ -159,8 +168,20 @@ export default function AddNewMedicine() {
       return;
     }
 
+    const today = new Date().toISOString().split("T")[0];
+
+    if (form.manufactureDate && form.manufactureDate > today) {
+      setError("Manufacture date cannot be in the future.");
+      return;
+    }
+
     if (!form.expiryDate) {
       setError("Expiry date is required.");
+      return;
+    }
+
+    if (form.expiryDate < today) {
+      setError("Expiry date cannot be in the past.");
       return;
     }
 
@@ -173,14 +194,12 @@ export default function AddNewMedicine() {
       }
     }
 
-    const requestedStockQty = stockResult.value > 0 ? stockResult.value : 100;
-
     const payload = {
       name: form.name.trim(),
       sku: form.sku || nextSku,
       group: form.group,
       price: priceResult.value,
-      stock: 0,
+      stock: stockResult.value,
       expiryDate: form.expiryDate,
       manufacturingDate: form.manufactureDate,
       contractPrice: contractPriceResult.value,
@@ -199,108 +218,14 @@ export default function AddNewMedicine() {
       setIsSaving(true);
       const created = await createMedicine(payload);
 
-      const result = await Swal.fire({
-        title: "Medicine Registered!",
-        text: `"${created.name}" details have been saved with 0 initial stock. Would you like to submit a stock request to Admin for this medicine?`,
-        icon: "success",
-        showCancelButton: true,
-        confirmButtonColor: "#061E8A",
-        cancelButtonColor: "#64748B",
-        confirmButtonText: "Yes, Send Stock Request",
-        cancelButtonText: "Skip for Now",
-        borderRadius: "16px",
-        customClass: {
-          popup: "font-sans shadow-2xl border border-slate-100",
-          title: "text-lg font-bold text-slate-800",
-          htmlContainer: "text-sm text-slate-600"
-        }
+      await Swal.fire({
+        icon: 'success',
+        title: 'Medicine Added',
+        text: `"${created.name}" has been registered successfully.`,
+        timer: 1800,
+        showConfirmButton: false,
+        confirmButtonColor: '#061E8A'
       });
-
-      if (result.isConfirmed) {
-        const { value: reqDetails } = await Swal.fire({
-          title: "Submit Stock Request to Admin",
-          html: `
-            <div class="text-left space-y-3 font-sans pt-2">
-              <div>
-                <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Requested Quantity (Units)</label>
-                <input id="swal-input-qty" type="number" min="1" value="${requestedStockQty}" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold outline-none focus:border-[#061E8A]" />
-              </div>
-              <div>
-                <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Priority Level</label>
-                <select id="swal-input-priority" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold outline-none focus:border-[#061E8A]">
-                  <option value="ROUTINE">ROUTINE</option>
-                  <option value="URGENT">URGENT</option>
-                  <option value="EMERGENCY">EMERGENCY</option>
-                </select>
-              </div>
-              <div>
-                <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Notes / Instructions</label>
-                <textarea id="swal-input-notes" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold outline-none focus:border-[#061E8A] resize-none" placeholder="Initial stock request for newly registered medicine..."></textarea>
-              </div>
-            </div>
-          `,
-          focusConfirm: false,
-          showCancelButton: true,
-          confirmButtonColor: "#061E8A",
-          confirmButtonText: "Submit Request",
-          preConfirm: () => {
-            const qty = document.getElementById("swal-input-qty").value;
-            const priority = document.getElementById("swal-input-priority").value;
-            const notes = document.getElementById("swal-input-notes").value;
-            if (!qty || Number(qty) <= 0) {
-              Swal.showValidationMessage("Please enter a valid requested quantity greater than zero.");
-              return false;
-            }
-            return { qty: Number(qty), priority, notes };
-          }
-        });
-
-        if (reqDetails) {
-          const reqId = `PR-${Math.floor(1000 + Math.random() * 9000)}`;
-          const now = new Date();
-          const dateStr = now.toLocaleDateString("en-US", { month: "short", day: "numeric" }) +
-                          ", " + now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
-          const unitCost = payload.price || 15.00;
-          const totalVal = Number((reqDetails.qty * unitCost).toFixed(2));
-
-          const newRequest = {
-            id: reqId,
-            priority: reqDetails.priority || "ROUTINE",
-            department: "Pharmacy Unit",
-            requester: "Pharmacist Portal",
-            requestedOn: dateStr,
-            vendor: payload.group ? `${payload.group} Logistics` : "Central Pharma Logistics",
-            value: totalVal,
-            medicineId: created.id,
-            medicineName: created.name,
-            requestedQty: reqDetails.qty,
-            items: [
-              {
-                name: `${created.name} (${form.sku || `SKU-${created.id}`})`,
-                qty: reqDetails.qty,
-                unit: payload.dosageForm || "Units",
-                price: unitCost
-              }
-            ],
-            notes: reqDetails.notes || "Initial stock request upon new medicine registration."
-          };
-
-          const savedRequestsStr = localStorage.getItem("hms_pending_requests");
-          let requestsList = savedRequestsStr ? JSON.parse(savedRequestsStr) : [];
-          if (!Array.isArray(requestsList)) requestsList = [];
-          requestsList.unshift(newRequest);
-          localStorage.setItem("hms_pending_requests", JSON.stringify(requestsList));
-          notifyRequestsUpdated();
-
-          await Swal.fire({
-            icon: "success",
-            title: "Stock Request Sent!",
-            text: `Stock request ${reqId} for ${reqDetails.qty} units has been submitted to Admin for approval.`,
-            timer: 2000,
-            showConfirmButton: false
-          });
-        }
-      }
 
       navigate(`/medicines/${created.id}`);
     } catch (err) {
@@ -399,6 +324,7 @@ export default function AddNewMedicine() {
                 <label className={labelCls}>Manufacture Date</label>
                 <input
                   type="date"
+                  max={new Date().toISOString().split("T")[0]}
                   className={inputCls}
                   value={form.manufactureDate}
                   onChange={update("manufactureDate")}
@@ -407,7 +333,13 @@ export default function AddNewMedicine() {
             </div>
             <div className="mt-6">
               <label className={labelCls}>Expiry Date <span className="text-red-500">*</span></label>
-              <input type="date" className={inputCls} value={form.expiryDate} onChange={update("expiryDate")} />
+              <input 
+                type="date" 
+                min={new Date().toISOString().split("T")[0]} 
+                className={inputCls} 
+                value={form.expiryDate} 
+                onChange={update("expiryDate")} 
+              />
             </div>
           </div>
 

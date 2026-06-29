@@ -41,6 +41,7 @@ import AmbulanceManagement from "./pages/AmbulanceManagement";
 import BillingAnalytics from "./pages/BillingAnalytics";
 import InsuranceClaims from "./pages/InsuranceClaims";
 import WasteManagement from "./pages/WasteManagement";
+import DisposalDispatchManagement from "./pages/DisposalDispatchManagement";
 import { MedicineProvider } from "../pharmacist/context/MedicineContext.jsx";
 
 
@@ -148,12 +149,8 @@ export default function AdminRoutes() {
       <Route path="inventory-control/pending-requests" element={<PendingRequests />} />
       <Route path="inventory-control/reports-analytics" element={<ReportsAnalytics />} />
       <Route path="inventory-control/suppliers" element={<SupplierManagement />} />
-      <Route path="billing" element={<PlaceholderPage title="Billing & Financial Analytics" />} />
-      <Route path="ambulance" element={<AmbulanceManagement />} />
-      <Route path="operation-theatre" element={<PlaceholderPage title="Operation Theatre" />} />
-      <Route path="insurance" element={<PlaceholderPage title="Insurance & Claims" />} />
       <Route path="billing" element={<BillingAnalytics />} />
-      <Route path="ambulance" element={<PlaceholderPage title="Ambulance Management" />} />
+      <Route path="ambulance" element={<AmbulanceManagement />} />
       <Route path="operation-theatre" element={<OperationTheatre />} />
       <Route path="insurance" element={<InsuranceClaims />} />
       <Route path="insurance-claims" element={<InsuranceClaims />} />
@@ -161,15 +158,12 @@ export default function AdminRoutes() {
       <Route path="blood-bank/add" element={<AddBloodUnit />} />
       <Route path="blood-bank/edit/:id" element={<AddBloodUnit />} />
       <Route path="assets" element={<Assets />} />
-      <Route path="disposal-dispatch" element={<PlaceholderPage title="Disposal & Dispatch Management" />} />
+      <Route path="disposal-dispatch" element={<DisposalDispatchManagement />} />
       <Route path="hr" element={<PlaceholderPage title="Human Resources Management" />} />
       <Route path="kitchen" element={<PlaceholderPage title="Kitchen & Dietary" />} />
-      <Route path="laundry" element={<PlaceholderPage title="Linen & Laundry Service" />} />
-      <Route path="waste" element={<PlaceholderPage title="Waste Management" />} />
-      <Route path="audit-logs" element={<SystemAuditLogs />} />
       <Route path="laundry" element={<LinenLaundry />} />
       <Route path="waste" element={<WasteManagement />} />
-      <Route path="audit-logs" element={<PlaceholderPage title="System Audit Logs" />} />
+      <Route path="audit-logs" element={<SystemAuditLogs />} />
 
       {/* Settings */}
       <Route path="settings" element={<AdminSettings />} />

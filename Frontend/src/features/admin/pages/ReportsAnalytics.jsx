@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
+import { getAdminInventoryMedicines } from "../../../services/adminService";
 import {
   BarChart,
   Bar,
@@ -136,6 +137,49 @@ export default function ReportsAnalytics() {
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [ledgerEntries, setLedgerEntries] = useState(INITIAL_LEDGER_ENTRIES);
 
+  useEffect(() => {
+    const loadLedger = async () => {
+      let activeMovements = [];
+      try {
+        const savedMovements = localStorage.getItem("hms_stock_movements");
+        if (savedMovements) {
+          activeMovements = JSON.parse(savedMovements);
+        }
+      } catch (e) {
+        console.error(e);
+      }
+
+      try {
+        const data = await getAdminInventoryMedicines();
+        if (data && Array.isArray(data) && data.length > 0) {
+          const syncedEntries = data.map((m) => ({
+            dateTime: new Date().toISOString().replace("T", " ").slice(0, 16),
+            item: m.name,
+            category: m.group || "Medicines",
+            batchNo: m.batchId || m.sku || "N/A",
+            type: "OUT",
+            qty: m.stock !== undefined ? m.stock : 0,
+            sourceTarget: "Pharmacist Catalog (Out of Stock)",
+            expiry: m.expirationDate ? String(m.expirationDate).split("T")[0] : "N/A",
+            user: "Pharmacist"
+          }));
+          setLedgerEntries([...activeMovements, ...syncedEntries, ...INITIAL_LEDGER_ENTRIES]);
+        } else {
+          setLedgerEntries([...activeMovements, ...INITIAL_LEDGER_ENTRIES]);
+        }
+      } catch (err) {
+        console.error("Failed to load admin medicines for ledger:", err);
+        setLedgerEntries([...activeMovements, ...INITIAL_LEDGER_ENTRIES]);
+      }
+    };
+
+    loadLedger();
+
+    const handleStorageChange = () => loadLedger();
+    window.addEventListener("storage", handleStorageChange);
+    return () => window.removeEventListener("storage", handleStorageChange);
+  }, []);
+
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
@@ -187,13 +231,13 @@ export default function ReportsAnalytics() {
   const handleDownloadPDF = () => {
     try {
       const doc = new jsPDF({ unit: "pt", format: "a4" });
-      
+
       // Document Title & Metadata
       doc.setFontSize(16);
       doc.setTextColor(11, 34, 101); // Primary Theme Color
       doc.setFont("helvetica", "bold");
       doc.text("Stock Reports & Analytics", 40, 50);
-      
+
       doc.setFontSize(10);
       doc.setTextColor(100, 116, 139);
       doc.setFont("helvetica", "normal");
@@ -202,13 +246,13 @@ export default function ReportsAnalytics() {
       // Stat card information block
       doc.setFillColor(243, 246, 250);
       doc.rect(40, 90, 515, 60, "F");
-      
+
       doc.setTextColor(11, 34, 101);
       doc.setFont("helvetica", "bold");
       doc.text("Total Value:", 60, 115);
       doc.text("Active Batches:", 240, 115);
       doc.text("Movement Index:", 410, 115);
-      
+
       doc.setTextColor(71, 85, 105);
       doc.setFont("helvetica", "normal");
       doc.text("$128,450.00", 60, 135);
@@ -490,11 +534,10 @@ export default function ReportsAnalytics() {
                 <button
                   key={type}
                   onClick={() => handleFilterTypeChange(type)}
-                  className={`px-3 py-1 text-[10px] font-black rounded-lg transition-colors cursor-pointer ${
-                    typeFilter === type
-                      ? "bg-[#061E8A] text-white"
-                      : "text-gray-400 hover:text-slate-700 bg-white"
-                  }`}
+                  className={`px-3 py-1 text-[10px] font-black rounded-lg transition-colors cursor-pointer ${typeFilter === type
+                    ? "bg-[#061E8A] text-white"
+                    : "text-gray-400 hover:text-slate-700 bg-white"
+                    }`}
                 >
                   {type}
                 </button>
@@ -525,7 +568,6 @@ export default function ReportsAnalytics() {
                 <th className="py-3 px-6">Type</th>
                 <th className="py-3 px-6">Qty</th>
                 <th className="py-3 px-6">Source/Target</th>
-                <th className="py-3 px-6">Expiry</th>
                 <th className="py-3 px-6">User</th>
               </tr>
             </thead>
@@ -549,34 +591,23 @@ export default function ReportsAnalytics() {
                     <td className="py-4 px-6 font-semibold text-gray-500">{entry.batchNo}</td>
                     <td className="py-4 px-6">
                       <span
-                        className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide select-none ${
-                          entry.type === "IN"
-                            ? "bg-emerald-50 text-emerald-600 border border-emerald-100"
-                            : entry.type === "OUT"
+                        className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide select-none ${entry.type === "IN"
+                          ? "bg-emerald-50 text-emerald-600 border border-emerald-100"
+                          : entry.type === "OUT"
                             ? "bg-rose-50 text-rose-600 border border-rose-100"
                             : "bg-blue-50 text-[#061E8A] border border-blue-100"
-                        }`}
+                          }`}
                       >
                         {entry.type}
                       </span>
                     </td>
                     <td
-                      className={`py-4 px-6 font-bold ${
-                        entry.qty > 0 ? "text-emerald-600" : entry.qty < 0 ? "text-rose-600" : "text-slate-600"
-                      }`}
+                      className={`py-4 px-6 font-bold ${entry.qty > 0 ? "text-emerald-600" : entry.qty < 0 ? "text-rose-600" : "text-slate-600"
+                        }`}
                     >
                       {entry.qty > 0 ? `+${entry.qty}` : entry.qty}
                     </td>
                     <td className="py-4 px-6 font-semibold text-gray-650">{entry.sourceTarget}</td>
-                    <td className="py-4 px-6">
-                      <span
-                        className={`font-semibold ${
-                          isExpiryCritical(entry.expiry) ? "text-[#D84B4B] font-bold" : "text-gray-500"
-                        }`}
-                      >
-                        {entry.expiry}
-                      </span>
-                    </td>
                     <td className="py-4 px-6 font-bold text-gray-500">{entry.user}</td>
                   </tr>
                 ))
@@ -596,9 +627,8 @@ export default function ReportsAnalytics() {
             <button
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={currentPage === 1}
-              className={`p-1.5 rounded-lg border border-gray-200 transition-all ${
-                currentPage === 1 ? "text-gray-250 cursor-not-allowed" : "text-gray-500 hover:bg-slate-50 cursor-pointer"
-              }`}
+              className={`p-1.5 rounded-lg border border-gray-200 transition-all ${currentPage === 1 ? "text-gray-250 cursor-not-allowed" : "text-gray-500 hover:bg-slate-50 cursor-pointer"
+                }`}
             >
               <ChevronLeft size={13} />
             </button>
@@ -606,11 +636,10 @@ export default function ReportsAnalytics() {
               <button
                 key={idx}
                 onClick={() => setCurrentPage(idx + 1)}
-                className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  currentPage === idx + 1
-                    ? "bg-[#061E8A] text-white shadow-sm shadow-[#061E8A]/20"
-                    : "border border-gray-200 text-gray-600 hover:bg-slate-50"
-                }`}
+                className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-bold transition-all cursor-pointer ${currentPage === idx + 1
+                  ? "bg-[#061E8A] text-white shadow-sm shadow-[#061E8A]/20"
+                  : "border border-gray-200 text-gray-600 hover:bg-slate-50"
+                  }`}
               >
                 {idx + 1}
               </button>
@@ -618,9 +647,8 @@ export default function ReportsAnalytics() {
             <button
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={currentPage === totalPages}
-              className={`p-1.5 rounded-lg border border-gray-200 transition-all ${
-                currentPage === totalPages ? "text-gray-250 cursor-not-allowed" : "text-gray-500 hover:bg-slate-50 cursor-pointer"
-              }`}
+              className={`p-1.5 rounded-lg border border-gray-200 transition-all ${currentPage === totalPages ? "text-gray-250 cursor-not-allowed" : "text-gray-500 hover:bg-slate-50 cursor-pointer"
+                }`}
             >
               <ChevronRight size={13} />
             </button>

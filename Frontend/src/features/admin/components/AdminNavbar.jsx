@@ -140,7 +140,14 @@ const AdminNavbar = () => {
                     <div 
                       key={n.id} 
                       className={`p-4 transition-colors flex gap-3 cursor-pointer ${!n.read ? "bg-[#061E8A]/5 hover:bg-[#061E8A]/10" : "hover:bg-slate-50"}`}
-                      onClick={() => !n.read && handleMarkRead(n.id)}
+                      onClick={async () => {
+                        if (!n.read) await handleMarkRead(n.id);
+                        setShowNotifDropdown(false);
+                        const isMedAlert = (n.title || "").toLowerCase().includes("medicine") || (n.message || "").toLowerCase().includes("medicine");
+                        if (isMedAlert) {
+                          navigate("/admin/inventory-control/reports-analytics");
+                        }
+                      }}
                     >
                       <div className="mt-1">
                         {n.type === "FIRST_LOGIN" ? <CheckCircle className="text-green-500" size={15} /> : <Info className="text-[#061E8A]" size={15} />}

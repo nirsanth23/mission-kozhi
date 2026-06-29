@@ -10,4 +10,5 @@ import java.util.List;
 public interface BloodTransfusionRequestRepository extends JpaRepository<BloodTransfusionRequest, Long> {
 
     List<BloodTransfusionRequest> findByStatusOrderByCreatedAtDesc(String status);
+    List<BloodTransfusionRequest> findByPatientIdOrderByCreatedAtDesc(String patientId);
 }

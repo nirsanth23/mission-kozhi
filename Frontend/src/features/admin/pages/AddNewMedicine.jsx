@@ -5,7 +5,7 @@ import Swal from "sweetalert2";
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
 import { parseValidatedPrice, isValidPriceInput } from "../../pharmacist/utils/medicinePriceValidation";
 import { parseValidatedStock, isValidStockInput } from "../../pharmacist/utils/medicineStockValidation";
-import { createInventoryItem } from "../../../services/adminService";
+import { createAdminInventoryMedicine, getAdminInventoryMedicines } from "../../../services/adminService";
 
 const _generateCode = (prefix) => {
   const now = new Date();
@@ -105,23 +105,30 @@ export default function AddNewMedicine() {
     }));
   };
 
+  const [adminMedsList, setAdminMedsList] = useState([]);
+
+  useEffect(() => {
+    getAdminInventoryMedicines()
+      .then((data) => setAdminMedsList(data || []))
+      .catch((err) => console.error("Failed to load admin medicines:", err));
+  }, []);
+
   const nextSku = useMemo(() => {
-    if (!medicines || medicines.length === 0) return "SKU-1";
     let maxNum = 0;
-    medicines.forEach(m => {
-      const match = (m.sku || "").match(/(?:SKU|MED)-(\d+)/i);
+    (adminMedsList || []).forEach(m => {
+      const match = (m.sku || "").match(/(?:SKU-MED|SKU|MED|ADM-MED)-(\d+)/i);
       if (match) {
         const num = parseInt(match[1], 10);
         if (num > maxNum) maxNum = num;
       }
     });
-    return `SKU-${maxNum + 1}`;
-  }, [medicines]);
+    return `SKU-MED-${maxNum + 1}`;
+  }, [adminMedsList]);
 
   useEffect(() => {
     setForm((current) => ({
       ...current,
-      sku: current.sku || nextSku,
+      sku: nextSku,
     }));
   }, [nextSku]);
 
@@ -158,8 +165,20 @@ export default function AddNewMedicine() {
       return;
     }
 
+    const today = new Date().toISOString().split("T")[0];
+
+    if (form.manufactureDate && form.manufactureDate > today) {
+      setError("Manufacture date cannot be in the future.");
+      return;
+    }
+
     if (!form.expiryDate) {
       setError("Expiry date is required.");
+      return;
+    }
+
+    if (form.expiryDate < today) {
+      setError("Expiry date cannot be in the past.");
       return;
     }
 
@@ -172,56 +191,36 @@ export default function AddNewMedicine() {
       }
     }
 
-    const payload = {
+    const adminMedicinePayload = {
       name: form.name.trim(),
-      sku: form.sku || nextSku,
+      sku: form.sku.trim() || nextSku,
       group: form.group || "Medicines",
-      price: priceResult.value,
-      stock: stockResult.value,
-      expiryDate: form.expiryDate,
-      manufacturingDate: form.manufactureDate,
-      contractPrice: contractPriceResult.value,
-      lastUpdated: new Date().toISOString(),
-      howToUse: form.specialInstructions?.trim() || "",
-      sideEffects: "",
       manufacturer: form.supplier || "",
-      dosageForm: form.dosageForm?.trim() || "",
+      dosageForm: form.dosageForm?.trim() || "Units",
       strength: "",
+      price: priceResult.value,
+      contractPrice: contractPriceResult.value,
+      stock: stockResult.value,
+      unit: form.dosageForm?.trim() || "Units",
+      batchId: `BATCH-${_generateCode("MED").slice(-6)}`,
+      storageLocation: "Pharmacy Dept",
+      expirationDate: form.expiryDate || null,
+      supplier: form.supplier || null,
       refrigerated: form.storage?.refrigerated || false,
       controlled: form.storage?.controlled || false,
       flammable: form.storage?.flammable || false,
-    };
-
-    const stockVal = stockResult.value;
-    const calculatedStatus = stockVal === 0 ? "CRITICAL" : (stockVal < 100 ? "LOW STOCK" : "Active");
-
-    const inventoryPayload = {
-      name: form.name.trim(),
-      sku: form.sku.trim() || nextSku,
-      category: "Medicines",
-      batchId: `BATCH-${_generateCode("MED").slice(-6)}`,
-      stock: stockVal,
-      unit: form.dosageForm?.trim() || "Units",
-      cost: priceResult.value,
-      status: calculatedStatus,
-      storageLocation: "Pharmacy Dept",
-      expirationDate: form.expiryDate || null,
-      supplier: form.supplier || null
+      howToUse: form.specialInstructions?.trim() || "",
+      sideEffects: ""
     };
 
     try {
       setIsSaving(true);
-      await createMedicine(payload);
-      try {
-        await createInventoryItem(inventoryPayload);
-      } catch (invErr) {
-        console.warn("Could not sync to inventory ledger endpoint directly:", invErr);
-      }
+      await createAdminInventoryMedicine(adminMedicinePayload);
 
       Swal.fire({
         icon: 'success',
         title: 'Medicine Added',
-        text: `"${payload.name}" has been added and stored in the main inventory ledger successfully.`,
+        text: `"${adminMedicinePayload.name}" has been added and stored in the admin inventory medicines database successfully.`,
         timer: 1800,
         showConfirmButton: false,
         confirmButtonColor: '#061E8A'
@@ -340,6 +339,7 @@ export default function AddNewMedicine() {
                 <label className={labelCls}>Manufacture Date</label>
                 <input
                   type="date"
+                  max={new Date().toISOString().split("T")[0]}
                   className={inputCls}
                   value={form.manufactureDate}
                   onChange={update("manufactureDate")}
@@ -348,7 +348,13 @@ export default function AddNewMedicine() {
             </div>
             <div className="mt-6">
               <label className={labelCls}>Expiry Date <span className="text-red-500">*</span></label>
-              <input type="date" className={inputCls} value={form.expiryDate} onChange={update("expiryDate")} />
+              <input 
+                type="date" 
+                min={new Date().toISOString().split("T")[0]} 
+                className={inputCls} 
+                value={form.expiryDate} 
+                onChange={update("expiryDate")} 
+              />
             </div>
           </div>
 

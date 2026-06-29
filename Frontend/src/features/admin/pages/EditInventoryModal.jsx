@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import Swal from "sweetalert2";
 import { Edit2, Boxes, DollarSign, Tag, Truck, Info, X, Save, ArrowLeft } from "lucide-react";
-import { updateInventoryItem } from "../../../services/adminService";
+import { updateInventoryItem, updateAdminInventoryMedicine } from "../../../services/adminService";
 
 export default function EditInventoryModal({
   editingItem,
@@ -67,6 +67,12 @@ export default function EditInventoryModal({
       return;
     }
 
+    const today = new Date().toISOString().split("T")[0];
+    if (editForm.expirationDate && editForm.expirationDate < today) {
+      Swal.fire({ icon: "warning", title: "Invalid Expiration Date", text: "Expiration date cannot be in the past." });
+      return;
+    }
+
     try {
       const stockVal = Number(editForm.stock);
       const calculatedStatus = stockVal === 0 ? "CRITICAL" : (stockVal < 100 ? "LOW STOCK" : "Active");
@@ -84,7 +90,14 @@ export default function EditInventoryModal({
         supplier: editForm.supplier || null
       };
 
-      await updateInventoryItem(editingItem.id, updatedData);
+      if (editingItem.isAdminMed) {
+        await updateAdminInventoryMedicine(editingItem.rawId || editingItem.id, {
+          ...updatedData,
+          price: updatedData.cost
+        });
+      } else {
+        await updateInventoryItem(editingItem.id, updatedData);
+      }
 
       Swal.fire({
         icon: "success",
@@ -280,6 +293,7 @@ export default function EditInventoryModal({
                 <label className={labelCls}>Expiration Date</label>
                 <input
                   type="date"
+                  min={new Date().toISOString().split("T")[0]}
                   value={editForm.expirationDate}
                   onChange={(e) => setEditForm(p => ({ ...p, expirationDate: e.target.value }))}
                   className={inputCls}

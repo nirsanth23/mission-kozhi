@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from "react";
 import Swal from "sweetalert2";
 import axios from "axios";
+import { getAdminInventoryMedicines, transferAdminInventoryMedicineToPharmacy } from "../../../services/adminService";
 import {
   ClipboardList,
   Wallet,
@@ -158,13 +159,82 @@ export default function PendingRequests() {
     };
   }, [requests]);
 
+  // Helper for rejecting stock requests
+  const executeReject = (request, reason = "Out of stock in Admin Inventory") => {
+    const next = requests.filter((r) => r.id !== request.id);
+    updateRequestsState(next);
+
+    try {
+      const savedApproved = localStorage.getItem("hms_approved_notifications");
+      const approvedList = savedApproved ? JSON.parse(savedApproved) : [];
+      const qty = request.requestedQty || (request.items && request.items[0]?.qty) || 100;
+      const medName = request.medicineName || (request.items && request.items[0]?.name) || request.department || "Stock";
+      const newNotif = {
+        id: `rejected-${request.id || Date.now()}`,
+        type: "rejected-stock",
+        severity: "error",
+        title: "Stock Request Rejected (Out of Stock)",
+        message: `Admin rejected request #${request.id} for ${medName} (${qty} units). Reason: ${reason}`,
+        medicineId: request.medicineId,
+        route: request.medicineId ? `/medicines/${request.medicineId}` : "/inventory",
+        firstSeenAt: Date.now()
+      };
+      localStorage.setItem("hms_approved_notifications", JSON.stringify([newNotif, ...approvedList]));
+      window.dispatchEvent(new Event("storage"));
+      window.dispatchEvent(new Event("hms_notification_added"));
+      window.dispatchEvent(new Event("pharmacist-notifications-sync"));
+    } catch (e) {
+      console.error("Failed to save rejected notification:", e);
+    }
+  };
+
   // Handle Approve Action
-  const handleApprove = (request) => {
+  const handleApprove = async (request) => {
     if (!request) return;
+
+    const requestedQty = request.requestedQty || (request.items && request.items[0]?.qty) || 1;
+    const medName = request.medicineName || (request.items && request.items[0]?.name) || "";
+
+    let adminMed = null;
+    try {
+      const adminMeds = await getAdminInventoryMedicines();
+      if (Array.isArray(adminMeds)) {
+        adminMed = adminMeds.find(m => 
+          (request.medicineId && String(m.id) === String(request.medicineId)) ||
+          (m.name && medName && m.name.toLowerCase().includes(medName.toLowerCase())) ||
+          (medName && m.name && medName.toLowerCase().includes(m.name.toLowerCase()))
+        );
+      }
+    } catch (e) {
+      console.error("Failed to fetch admin inventory for stock check:", e);
+    }
+
+    const availableStock = adminMed ? (adminMed.stock || 0) : 0;
+
+    if (!adminMed || availableStock < requestedQty) {
+      Swal.fire({
+        icon: "error",
+        title: "Cannot Approve: Out of Stock",
+        html: `Insufficient stock in Admin Inventory.<br/><br/>Requested: <strong>${requestedQty}</strong> units<br/>Available in Admin: <strong>${availableStock}</strong> units.<br/><br/>This request will be rejected and marked as out of stock.`,
+        confirmButtonColor: "#D84B4B",
+        confirmButtonText: "Reject Request Now"
+      }).then((result) => {
+        if (result.isConfirmed) {
+          executeReject(request, `Out of stock in Admin Inventory (Available: ${availableStock}, Requested: ${requestedQty})`);
+          Swal.fire({
+            icon: "info",
+            title: "Request Rejected",
+            text: `Request #${request.id} has been automatically rejected due to insufficient stock in Admin Inventory.`,
+            confirmButtonColor: "#061E8A"
+          });
+        }
+      });
+      return;
+    }
 
     Swal.fire({
       title: "Approve Request & Send Stocks?",
-      text: `Are you sure you want to approve request #${request.id} and dispatch stocks?`,
+      html: `Are you sure you want to approve request #${request.id} and dispatch <strong>${requestedQty}</strong> units of <strong>${adminMed.name}</strong>?<br/><br/><span class="text-xs text-emerald-600 font-bold">Available in Admin Stock: ${availableStock} units</span>`,
       icon: "question",
       showCancelButton: true,
       confirmButtonColor: "#061E8A",
@@ -179,15 +249,10 @@ export default function PendingRequests() {
       }
     }).then(async (result) => {
       if (result.isConfirmed) {
-        if (request.medicineId) {
-          try {
-            const qty = request.requestedQty || (request.items && request.items[0]?.qty) || 100;
-            await axios.post(`/api/medicines/${request.medicineId}/stock`, {
-              quantity: qty
-            });
-          } catch (err) {
-            console.warn("API call error approving medicine stock:", err);
-          }
+        try {
+          await transferAdminInventoryMedicineToPharmacy(adminMed.id, requestedQty);
+        } catch (err) {
+          console.warn("Error transferring admin stock to pharmacy:", err);
         }
 
         const next = requests.filter((r) => r.id !== request.id);
@@ -196,19 +261,33 @@ export default function PendingRequests() {
         try {
           const savedApproved = localStorage.getItem("hms_approved_notifications");
           const approvedList = savedApproved ? JSON.parse(savedApproved) : [];
-          const qty = request.requestedQty || (request.items && request.items[0]?.qty) || 100;
-          const medName = request.medicineName || (request.items && request.items[0]?.name) || request.department || "Stock";
           const newNotif = {
             id: `approved-${request.id || Date.now()}`,
             type: "approved-stock",
             severity: "success",
             title: "Stock Request Approved by Admin",
-            message: `Admin approved request #${request.id} for ${medName} (${qty} units). Stocks dispatched to inventory.`,
-            medicineId: request.medicineId,
+            message: `Admin approved request #${request.id} for ${adminMed.name} (${requestedQty} units). Stocks dispatched to inventory.`,
+            medicineId: request.medicineId || adminMed.id,
             route: request.medicineId ? `/medicines/${request.medicineId}` : "/inventory",
             firstSeenAt: Date.now()
           };
           localStorage.setItem("hms_approved_notifications", JSON.stringify([newNotif, ...approvedList]));
+          
+          // Record stock movement entry in ledger for approved request
+          const savedMovements = localStorage.getItem("hms_stock_movements");
+          const movementsList = savedMovements ? JSON.parse(savedMovements) : [];
+          const movementEntry = {
+            dateTime: new Date().toISOString().replace("T", " ").slice(0, 16),
+            item: adminMed.name,
+            category: adminMed.group || "Medicines",
+            batchNo: adminMed.batchId || adminMed.sku || "N/A",
+            type: "OUT",
+            qty: -Math.abs(requestedQty),
+            sourceTarget: `Pharmacy (${request.department || "Requested Stock"})`,
+            user: "Admin (Approved Request)"
+          };
+          localStorage.setItem("hms_stock_movements", JSON.stringify([movementEntry, ...movementsList]));
+
           window.dispatchEvent(new Event("storage"));
           window.dispatchEvent(new Event("hms_notification_added"));
           window.dispatchEvent(new Event("pharmacist-notifications-sync"));
@@ -219,7 +298,7 @@ export default function PendingRequests() {
         Swal.fire({
           icon: "success",
           title: "Request Approved & Stocks Sent",
-          text: `Request #${request.id} for ${request.medicineName || request.department} has been approved and stock supply has been dispatched to inventory.`,
+          text: `Request #${request.id} for ${adminMed.name} has been approved and ${requestedQty} units have been transferred from Admin stock.`,
           confirmButtonColor: "#061E8A"
         });
       }
@@ -247,8 +326,7 @@ export default function PendingRequests() {
       }
     }).then((result) => {
       if (result.isConfirmed) {
-        const next = requests.filter((r) => r.id !== request.id);
-        updateRequestsState(next);
+        executeReject(request, "Rejected by Admin");
 
         Swal.fire({
           icon: "info",
@@ -457,7 +535,7 @@ export default function PendingRequests() {
               {/* Sidebar Body */}
               <div className="p-6 space-y-6">
                 {/* Meta details list */}
-                <div className="grid grid-cols-3 gap-2 border-b border-slate-100 pb-5 text-left select-none">
+                <div className="grid grid-cols-2 gap-2 border-b border-slate-100 pb-5 text-left select-none">
                   <div>
                     <span className="text-[9px] font-black text-slate-400 uppercase tracking-wider block">
                       Dept
@@ -472,14 +550,6 @@ export default function PendingRequests() {
                     </span>
                     <span className="text-[11px] font-extrabold text-slate-800 mt-1 block leading-tight">
                       {selectedRequest.requestedOn.split(",")[0]}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[9px] font-black text-slate-400 uppercase tracking-wider block">
-                      Vendor
-                    </span>
-                    <span className="text-[11px] font-extrabold text-slate-800 mt-1 block leading-tight truncate">
-                      {selectedRequest.vendor}
                     </span>
                   </div>
                 </div>

@@ -24,7 +24,7 @@ public class BloodTransfusionRequestService {
 
     @Transactional(readOnly = true)
     public List<BloodTransfusionRequest> getPendingRequests() {
-        return repository.findByStatusOrderByCreatedAtDesc("Pending");
+        return repository.findAll(org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "createdAt"));
     }
 
     @Transactional
@@ -39,24 +39,21 @@ public class BloodTransfusionRequestService {
             request.setUrgency(request.getUnits() >= 3 ? "Emergency" : "Urgent");
         }
 
-        request.setCreatedAt(LocalDateTime.now());
-        BloodTransfusionRequest saved = repository.save(request);
-
-        try {
-            com.hms.Backend.admin.model.BloodRequest adminReq = new com.hms.Backend.admin.model.BloodRequest();
-            adminReq.setRequestId("TRX-" + (10000 + (int)(Math.random() * 90000)));
-            adminReq.setPatientName(saved.getPatientName());
-            adminReq.setPatientId(saved.getPatientId());
-            adminReq.setBloodGroup(saved.getBloodGroup());
-            adminReq.setQuantity(saved.getUnits());
-            adminReq.setUrgency(saved.getUrgency());
-            adminReq.setStatus(saved.getStatus());
-            bloodRequestRepository.save(adminReq);
-        } catch (Exception e) {
-            org.slf4j.LoggerFactory.getLogger(BloodTransfusionRequestService.class).error("Failed to sync to admin blood requests", e);
+        // Deduplication check: verify if an identical request for the same patient, blood group, and units was created in the last 10 seconds
+        LocalDateTime tenSecondsAgo = LocalDateTime.now().minusSeconds(10);
+        List<BloodTransfusionRequest> recentDuplicates = repository.findByPatientIdOrderByCreatedAtDesc(request.getPatientId());
+        if (!recentDuplicates.isEmpty()) {
+            BloodTransfusionRequest recent = recentDuplicates.get(0);
+            if (recent.getCreatedAt() != null && recent.getCreatedAt().isAfter(tenSecondsAgo)
+                    && recent.getBloodGroup().equals(request.getBloodGroup())
+                    && recent.getUnits().equals(request.getUnits())) {
+                org.slf4j.LoggerFactory.getLogger(BloodTransfusionRequestService.class).info("Prevented duplicate blood transfusion request submission for patient {}", request.getPatientId());
+                return recent;
+            }
         }
 
-        return saved;
+        request.setCreatedAt(LocalDateTime.now());
+        return repository.save(request);
     }
 
     private void validateRequest(BloodTransfusionRequest request) {
