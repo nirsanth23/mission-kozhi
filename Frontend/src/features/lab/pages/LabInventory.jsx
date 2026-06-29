@@ -472,10 +472,10 @@ export default function LabInventory() {
               <div className="space-y-6 animate-in fade-in duration-300">
                 {/* Stock statistics summary cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                  <StatCard icon={Package} label="Total Items" value={stats.total} color="bg-blue-50 text-[#061E8A]" />
-                  <StatCard icon={AlertTriangle} label="Low Stock" value={stats.low} color="bg-orange-50 text-orange-500" />
-                  <StatCard icon={XCircle} label="Critical" value={stats.critical} color="bg-red-50 text-red-500" />
-                  <StatCard icon={Clock} label="Expiring Soon" value={stats.expiring} color="bg-purple-50 text-purple-500" />
+                  <StatCard icon={Package} label="Total Items" value={stats.total} borderClass="border-blue-300" iconBgClass="bg-blue-50" iconColorClass="text-[#061E8A]" />
+                  <StatCard icon={AlertTriangle} label="Low Stock" value={stats.low} borderClass="border-orange-300" iconBgClass="bg-orange-50" iconColorClass="text-orange-500" />
+                  <StatCard icon={XCircle} label="Critical" value={stats.critical} borderClass="border-red-300" iconBgClass="bg-red-50" iconColorClass="text-red-500" />
+                  <StatCard icon={Clock} label="Expiring Soon" value={stats.expiring} borderClass="border-purple-300" iconBgClass="bg-purple-50" iconColorClass="text-purple-500" />
                 </div>
 
                 <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
@@ -1191,9 +1191,9 @@ export default function LabInventory() {
   );
 }
 
-const StatCard = ({ icon: Icon, label, value, color }) => (
-  <div className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100 flex items-center gap-5">
-    <div className={`p-4 rounded-2xl ${color}`}>
+const StatCard = ({ icon: Icon, label, value, borderClass, iconBgClass, iconColorClass }) => (
+  <div className={`bg-white p-5 rounded-3xl shadow-sm border ${borderClass} flex items-center gap-5`}>
+    <div className={`p-4 rounded-2xl ${iconBgClass} ${iconColorClass}`}>
       <Icon size={24} />
     </div>
     <div>

@@ -115,7 +115,7 @@ function LabDashboard() {
           <div className="mb-8">
             <h1 className="text-3xl font-black text-[#061E8A] tracking-tight">Lab Dashboard</h1>
             <p className="text-gray-500 mt-1 font-medium">
-              Current session: <span className="text-[#061E8A] font-bold">08:00 AM - 04:00 PM</span> • {formattedDate}
+              {formattedDate}
             </p>
           </div>
 

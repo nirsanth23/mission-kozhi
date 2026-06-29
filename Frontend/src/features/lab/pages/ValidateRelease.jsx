@@ -14,7 +14,7 @@ import {
   validateAndRelease,
   returnForCorrection,
   getTestDetails,
-  getLabDraft,
+  getResultForValidation,
   downloadFile
 } from '../services/labService';
 
@@ -70,12 +70,12 @@ function ValidateRelease() {
         try {
           setDetailLoading(true);
           // Fetch test details + the saved draft/submitted results
-          const [details, draft] = await Promise.all([
+          const [details, result] = await Promise.all([
             getTestDetails(itemId),
-            getLabDraft(itemId)
+            getResultForValidation(itemId).catch(() => null)
           ]);
           setTargetItem(details);
-          setResultDraft(draft);
+          setResultDraft(result);
         } catch (error) {
           console.error('Error fetching details:', error);
           Swal.fire({

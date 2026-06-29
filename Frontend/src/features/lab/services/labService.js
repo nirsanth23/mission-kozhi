@@ -1,5 +1,24 @@
 import axios from "axios";
 
+// ─── Global response interceptor ────────────────────────────────────────────
+axios.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error.response?.status;
+    if (status === 401) {
+      // Session expired — clear storage and redirect to login
+      localStorage.removeItem('hms_session');
+      sessionStorage.removeItem('hms_session');
+      window.location.href = '/login';
+    } else if (status === 403) {
+      console.warn('Access denied (403):', error.config?.url);
+    } else if (status >= 500) {
+      console.error('Server error:', error.response?.data?.message || error.message);
+    }
+    return Promise.reject(error);
+  }
+);
+
 const API_BASE = "/api/lab";
 
 const getAuthHeaders = () => {
@@ -257,7 +276,7 @@ export const getTestHistory = async (patientCode, testCode) => {
 // Save current form entries as a draft (no PDF generated)
 export const saveLabDraft = async (id, resultData, file = null) => {
     const formData = new FormData();
-    formData.append('result', JSON.stringify(resultData));
+    formData.append('result', new Blob([JSON.stringify(resultData)], { type: 'application/json' }));
     if (file) formData.append('file', file);
     const response = await axios.post(`${API_BASE}/requests/${id}/save-draft`, formData, {
         headers: { ...getAuthHeaders(), 'Content-Type': 'multipart/form-data' }
@@ -274,6 +293,11 @@ export const getLabDraft = async (id) => {
         if (e.response?.status === 204) return null;
         throw e;
     }
+};
+
+export const getResultForValidation = async (itemId) => {
+  const response = await axios.get(`${API_BASE}/requests/${itemId}/result`, { headers: getAuthHeaders() });
+  return response.data;
 };
 
 // Get all tests pending peer validation (excludes own submissions)
@@ -314,4 +338,49 @@ export const uploadSignature = async (file) => {
 export const getMySignature = async () => {
     const response = await axios.get(`${API_BASE}/profile/signature`, { headers: getAuthHeaders() });
     return response.data;
+};
+
+// ─── Messaging ───────────────────────────────────────────────────────────────
+
+export const getInbox = async () => {
+  const res = await axios.get(`${API_BASE}/messages/inbox`, { headers: getAuthHeaders() });
+  return res.data;
+};
+
+export const getSentMessages = async () => {
+  const res = await axios.get(`${API_BASE}/messages/sent`, { headers: getAuthHeaders() });
+  return res.data;
+};
+
+export const getUnreadMessageCount = async () => {
+  try {
+    const response = await axios.get(`${API_BASE}/messages/unread-count`, { headers: getAuthHeaders() });
+    return response.data;
+  } catch (e) {
+    return { count: 0 };
+  }
+};
+
+export const getMessageById = async (id) => {
+  const res = await axios.get(`${API_BASE}/messages/${id}`, { headers: getAuthHeaders() });
+  return res.data;
+};
+
+export const getMessageThread = async (parentId) => {
+  const res = await axios.get(`${API_BASE}/messages/thread/${parentId}`, { headers: getAuthHeaders() });
+  return res.data;
+};
+
+export const sendMessage = async (payload) => {
+  const res = await axios.post(`${API_BASE}/messages/send`, payload, { headers: getAuthHeaders() });
+  return res.data;
+};
+
+export const deleteMessage = async (id) => {
+  await axios.delete(`${API_BASE}/messages/${id}`, { headers: getAuthHeaders() });
+};
+
+export const getColleagues = async () => {
+  const res = await axios.get(`${API_BASE}/messages/colleagues`, { headers: getAuthHeaders() });
+  return res.data;
 };
