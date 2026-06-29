@@ -420,17 +420,19 @@ export default function AddInventoryStock() {
                 />
               </div>
 
-              <div>
-                <label className={labelCls}>Expiration Date</label>
-                <input
-                  type="date"
-                  min={new Date().toISOString().split("T")[0]}
-                  value={form.expirationDate}
-                  onChange={update("expirationDate")}
-                  className={errors.expirationDate ? inputErrorCls : inputCls}
-                />
-                {errors.expirationDate && <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.expirationDate}</p>}
-              </div>
+              {!hideBatchAndExpiry && (
+                <div>
+                  <label className={labelCls}>Expiration Date</label>
+                  <input
+                    type="date"
+                    min={new Date().toISOString().split("T")[0]}
+                    value={form.expirationDate}
+                    onChange={update("expirationDate")}
+                    className={errors?.expirationDate ? inputErrorCls : inputCls}
+                  />
+                  {errors?.expirationDate && <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.expirationDate}</p>}
+                </div>
+              )}
             </div>
           </div>
         </div>
