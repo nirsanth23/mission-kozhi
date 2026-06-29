@@ -53,8 +53,7 @@ export default function InventoryControl() {
   const [activeTab, setActiveTab] = useState("All Items");
   const [searchQuery, setSearchQuery] = useState("");
 
-  const tabs = ["All Items", "Consumables", "Equipment", "Lab Supplies", "Medicines", "Pharmacy"];
-  const tabs = ["All Items", "Consumables", "Equipment", "Lab Supplies", "Laundry", "Medicines"];
+  const tabs = ["All Items", "Consumables", "Equipment", "Lab Supplies", "Laundry", "Medicines", "Pharmacy"];
 
   const navigate = useNavigate();
 
