@@ -5,7 +5,7 @@ import Swal from "sweetalert2";
 import { getAllInventoryItems, createInventoryItem } from "../../../services/adminService";
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
 
-export default function AddInventoryStock() {
+export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry }) {
   console.log("AddInventoryStock component mounting/rendering!");
   const navigate = useNavigate();
   const { fetchActiveSuppliers } = useMedicines();
@@ -14,11 +14,10 @@ export default function AddInventoryStock() {
   const [allItems, setAllItems] = useState([]);
   const [activeSuppliers, setActiveSuppliers] = useState([]);
   const [loadingCodes, setLoadingCodes] = useState(true);
-  const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
 
   const [form, setForm] = useState({
     name: "",
-    category: "Consumables",
+    category: fixedCategory || "Consumables",
     sku: "",
     batchId: "",
     stock: "",
@@ -58,22 +57,6 @@ export default function AddInventoryStock() {
       active = false;
     };
   }, [fetchActiveSuppliers]);
-
-  const uniqueCategories = useMemo(() => {
-    const cats = new Set(["Consumables", "Equipment", "Lab Supplies"]);
-    allItems.forEach(item => {
-      if (item.category && item.category.trim().toLowerCase() !== "medicines" && item.category.trim().toLowerCase() !== "pharmacy") {
-        cats.add(item.category.trim());
-      }
-    });
-    return Array.from(cats);
-  }, [allItems]);
-
-  const filteredCategories = useMemo(() => {
-    const query = (form.category || "").toLowerCase().trim();
-    if (!query) return uniqueCategories;
-    return uniqueCategories.filter(cat => cat.toLowerCase().includes(query));
-  }, [uniqueCategories, form.category]);
 
   const handleCategoryChange = (val) => {
     setErrors(prev => ({ ...prev, category: null }));
@@ -145,7 +128,8 @@ export default function AddInventoryStock() {
         setAllItems(items);
 
         // Auto-generate codes for initial category
-        const generated = generateAutoCodesForList(items, "Consumables");
+        const initialCat = fixedCategory || "Consumables";
+        const generated = generateAutoCodesForList(items, initialCat);
         setForm(prev => ({
           ...prev,
           sku: generated.sku,
@@ -228,7 +212,7 @@ export default function AddInventoryStock() {
         timer: 1500,
         showConfirmButton: false
       }).then(() => {
-        navigate("/admin/inventory-control");
+        navigate(fixedCategory ? "/admin/laundry" : "/admin/inventory-control");
       });
     } catch (err) {
       console.error(err);
@@ -253,13 +237,13 @@ export default function AddInventoryStock() {
       <div className="flex items-center justify-between">
         <div>
           <button
-            onClick={() => navigate("/admin/inventory-control")}
+            onClick={() => navigate(fixedCategory ? "/admin/laundry" : "/admin/inventory-control")}
             className="flex items-center gap-2 text-xs font-bold text-gray-500 hover:text-[#061E8A] transition-colors cursor-pointer"
           >
             <ArrowLeft size={14} />
-            <span>Back to Inventory Control</span>
+            <span>{fixedCategory ? "Back to Laundry Service" : "Back to Inventory Control"}</span>
           </button>
-          <h1 className="text-2xl font-extrabold text-[#061E8A] mt-2 tracking-tight">Add New Stock Item</h1>
+          <h1 className="text-2xl font-extrabold text-[#061E8A] mt-2 tracking-tight">Add New {fixedCategory ? "Laundry" : "Stock"} Item</h1>
           <p className="text-[13px] text-gray-500 mt-1">Register new inventory items into the hospital ledger database.</p>
         </div>
       </div>
@@ -289,43 +273,35 @@ export default function AddInventoryStock() {
                 {errors.name && <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.name}</p>}
               </div>
 
-              <div>
-                <label className={labelCls}>Category *</label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    placeholder="e.g. Pharmacy, Consumables"
+              {!fixedCategory && (
+                <div>
+                  <label className={labelCls}>Category *</label>
+                  <select
                     className={errors.category ? inputErrorCls : inputCls}
                     value={form.category}
-                    onChange={(e) => {
-                      handleCategoryChange(e.target.value);
-                      setShowCategoryDropdown(true);
-                    }}
-                    onFocus={() => setShowCategoryDropdown(true)}
-                    onBlur={() => {
-                      setTimeout(() => setShowCategoryDropdown(false), 200);
-                    }}
-                  />
-                  {showCategoryDropdown && filteredCategories.length > 0 && (
-                    <div className="absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg z-50 py-1.5 animate-in fade-in slide-in-from-top-1 duration-200">
-                      {filteredCategories.map((cat, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => {
-                            handleCategoryChange(cat);
-                            setShowCategoryDropdown(false);
-                          }}
-                          className="w-full text-left px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-                        >
-                          {cat}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                    onChange={(e) => handleCategoryChange(e.target.value)}
+                  >
+                    <option value="Consumables">Consumables</option>
+                    <option value="Equipment">Equipment</option>
+                    <option value="Lab Supplies">Lab Supplies</option>
+                    <option value="Laundry">Laundry</option>
+                  </select>
+                  {errors.category && <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.category}</p>}
                 </div>
-                {errors.category && <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.category}</p>}
-              </div>
+              )}
+
+              {!hideBatchAndExpiry && (
+                <div>
+                  <label className={labelCls}>Batch / Lot ID</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. BATCH-2024-X"
+                    value={form.batchId}
+                    onChange={update("batchId")}
+                    className={inputCls}
+                  />
+                </div>
+              )}
 
               <div>
                 <label className={labelCls}>Storage Shelf / Location</label>

@@ -77,6 +77,19 @@ public class PatientRegistrationController {
         }
     }
 
+    @PutMapping("/{patientId}/insurance")
+    public ResponseEntity<?> updatePatientInsurance(@PathVariable String patientId, @RequestBody Map<String, String> payload) {
+        try {
+            String provider = payload.get("insuranceProvider");
+            String policy = payload.get("insurancePolicyNumber");
+            String coverage = payload.get("insuranceCoverageType");
+            PatientRegistration updatedPatient = patientRegistrationService.updateInsurance(patientId, provider, policy, coverage);
+            return ResponseEntity.ok(updatedPatient);
+        } catch (Exception e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
+        }
+    }
+
     @DeleteMapping("/{nic}")
     public ResponseEntity<?> deletePatient(@PathVariable String nic) {
         try {

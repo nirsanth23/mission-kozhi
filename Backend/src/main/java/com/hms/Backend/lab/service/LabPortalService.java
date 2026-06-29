@@ -613,6 +613,26 @@ public class LabPortalService {
         return result;
     }
 
+    public Map<String, Object> getResultByItemId(Long itemId) {
+        return resultRepository.findByRequestItemId(itemId)
+            .map(result -> {
+                Map<String, Object> map = new java.util.LinkedHashMap<>();
+                map.put("resultStatus", result.getResultStatus());
+                map.put("submittedBy", result.getSubmittedBy());
+                map.put("submittedAt", result.getSubmittedAt());
+                map.put("validatedBy", result.getValidatedBy());
+                map.put("validatedAt", result.getValidatedAt());
+                map.put("overallComments", result.getOverallComments());
+                map.put("valueNumber", result.getValueNumber());
+                map.put("valueText", result.getValueText());
+                map.put("resultData", result.getResultData());
+                map.put("referenceFlags", result.getReferenceFlags());
+                map.put("fileUrl", result.getFileUrl());
+                return map;
+            })
+            .orElse(null);
+    }
+
     public List<LabRequestItemDto> getTestsPendingValidation() {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         LabTechnicianDto profile = getCurrentlyLoggedInTechnicianProfile();

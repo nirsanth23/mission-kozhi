@@ -38,6 +38,11 @@ public class DepartmentController {
         return departmentService.getDepartmentDashboardStats();
     }
 
+    @GetMapping("/next-code")
+    public Map<String, String> getNextCode() {
+        return Map.of("code", departmentService.getNextDepartmentCode());
+    }
+
     @PostMapping
     public Department createDepartment(@RequestBody Department department) {
         return departmentService.createDepartment(department);

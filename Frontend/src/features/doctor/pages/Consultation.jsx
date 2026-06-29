@@ -347,7 +347,6 @@ export default function Consultation() {
                 { label: 'Refer Specialist', icon: Users, path: `/doctor/patients/${id}/add-notes`, color: 'text-[#061E8A]' },
                 { label: 'Prescribe Medication', icon: Pill, path: `/doctor/patients/${id}/prescribe`, color: 'text-[#059669]' },
                 { label: 'Request Lab Test', icon: FlaskConical, path: `/doctor/patients/${id}/request-test`, color: 'text-[#D97706]' },
-                { label: 'Add Physiotherapy Plan', icon: Accessibility, path: `/doctor/physiotherapy?view=add-plan&patientId=${id}`, color: 'text-[#E11D48]' },
                 { label: 'View Patient Details', icon: User, path: `/doctor/patients/${id}`, color: 'text-[#7C3AED]' },
               ].map((action) => (
                 <button

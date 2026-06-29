@@ -24,6 +24,10 @@ public class InpatientService {
     @Autowired
     private PatientCleanupService patientCleanupService;
 
+    @Autowired
+    @org.springframework.context.annotation.Lazy
+    private InpatientBillingService inpatientBillingService;
+
     public List<Inpatient> getAllInpatients() {
         // Perform cleanup before fetching to ensure data integrity
         patientCleanupService.autoDischargeExpiredAdmissions();
@@ -121,7 +125,16 @@ public class InpatientService {
         // Free the bed
         updateBedStatus(existing.getWard(), existing.getRoom(), "Available", null);
         
-        return inpatientRepository.save(existing);
+        Inpatient saved = inpatientRepository.save(existing);
+        
+        try {
+            inpatientBillingService.createBillingRecord(saved);
+            System.out.println("INTEGRATION_LOG: Auto-generated inpatient billing record for patient " + existing.getPatientName());
+        } catch (Exception e) {
+            System.out.println("INTEGRATION_LOG: ERROR generating inpatient billing: " + e.getMessage());
+        }
+        
+        return saved;
     }
 
     @Transactional

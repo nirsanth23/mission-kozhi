@@ -4,7 +4,7 @@ import { Search, Loader2, PlayCircle, MonitorStop, RefreshCcw } from 'lucide-rea
 import Swal from 'sweetalert2';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
-import { getMyActiveTests, sendToMachine } from '../services/labService';
+import { getLabRequests, sendToMachine } from '../services/labService';
 
 function TestProcessing() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -17,9 +17,8 @@ function TestProcessing() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const data = await getMyActiveTests();
-      // Filter active tests by collected or processing status
-      setActiveTests(data.filter(t => t.sampleCollected));
+      const data = await getLabRequests('SAMPLE_COLLECTED');
+      setActiveTests(data);
     } catch (error) {
       console.error("Error fetching processing tests:", error);
     } finally {
@@ -63,6 +62,13 @@ function TestProcessing() {
       test.patientName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       test.barcodeNumber?.includes(searchQuery);
     return matchesSearch;
+  }).sort((a, b) => {
+    // 1. Put tests awaiting machine (sentToMachine === false) first
+    if (!a.sentToMachine && b.sentToMachine) return -1;
+    if (a.sentToMachine && !b.sentToMachine) return 1;
+
+    // 2. Secondary sort: newer tests first (by itemId descending)
+    return b.itemId - a.itemId;
   });
 
   const totalPages = Math.ceil(filteredTests.length / PAGE_SIZE);
@@ -124,7 +130,7 @@ function TestProcessing() {
               <div className="overflow-x-auto flex-1">
                 <div className="min-w-[800px]">
                   <div className="bg-[#061E8A] px-6 py-4 rounded-t-xl">
-                    <div className="grid grid-cols-[160px_1fr_1fr_120px_140px] items-center text-sm font-semibold text-white text-center">
+                    <div className="grid grid-cols-[160px_1.4fr_1fr_130px_160px] items-center text-sm font-semibold text-white text-center">
                       <div>Barcode Number</div>
                       <div>Test / Category</div>
                       <div>Patient Name</div>
@@ -140,7 +146,7 @@ function TestProcessing() {
                       visibleRows.map((test) => (
                         <div
                           key={test.itemId}
-                          className="grid grid-cols-[160px_1fr_1fr_120px_140px] items-center px-6 py-4 text-sm text-gray-700 border-b border-gray-100 last:border-b-0 text-center"
+                          className="grid grid-cols-[160px_1.4fr_1fr_130px_160px] items-center px-6 py-4 text-sm text-gray-700 border-b border-gray-100 last:border-b-0 text-center"
                         >
                         <div className="font-mono bg-yellow-50 text-yellow-800 px-2 py-1 rounded text-xs font-bold border border-yellow-200">
                           {test.barcodeNumber}
@@ -177,14 +183,14 @@ function TestProcessing() {
                             <button
                               onClick={() => handleSendToMachine(test.itemId)}
                               disabled={processingId === test.itemId}
-                              className="bg-[#061E8A] text-white px-4 py-1.5 rounded-lg text-xs font-bold hover:bg-[#041357] transition flex items-center justify-center gap-2"
+                              className="bg-[#061E8A] text-white px-3 py-1.5 rounded-lg text-[11px] font-bold hover:bg-[#041357] transition flex items-center justify-center gap-1.5 whitespace-nowrap"
                             >
-                              {processingId === test.itemId ? <Loader2 size={14} className="animate-spin" /> : <><PlayCircle size={14} /> Send to Machine</>}
+                              {processingId === test.itemId ? <Loader2 size={13} className="animate-spin" /> : <><PlayCircle size={13} /> Send to Machine</>}
                             </button>
                           ) : (
                             <Link
                               to={`/lab/upload/${test.itemId}`}
-                              className="text-[#061E8A] border border-[#061E8A] px-4 py-1.5 rounded-lg text-xs font-bold hover:bg-blue-50 inline-flex items-center"
+                              className="text-[#061E8A] border border-[#061E8A] px-3 py-1.5 rounded-lg text-[11px] font-bold hover:bg-blue-50 inline-flex items-center justify-center whitespace-nowrap"
                             >
                               Enter Results
                             </Link>

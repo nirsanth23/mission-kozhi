@@ -117,14 +117,22 @@ function DepartmentLabSettings() {
       if (result.isConfirmed) {
         try {
           await axios.delete(`${API_BASE_URL}/api/admin/settings/departments/${id}`, { headers: getHeaders() });
+          
+          // Smooth UI removal without triggering full loading state
+          setDepartments(prev => prev.filter(dept => dept.id !== id));
+          setStats(prev => ({
+            ...prev,
+            totalDepartments: Math.max(0, prev.totalDepartments - 1)
+          }));
+
           Swal.fire({
             icon: 'success',
             title: 'Deleted!',
             text: 'Department has been deleted.',
-            timer: 2000,
-            showConfirmButton: false
+            timer: 1500,
+            showConfirmButton: false,
+            backdrop: false // Removes the dark overlay for smoother feel
           });
-          await fetchData();
         } catch {
           Swal.fire({
             icon: 'error',
@@ -290,18 +298,19 @@ function DepartmentLabSettings() {
         <div className="overflow-x-auto rounded-xl border border-slate-150">
           <table className="w-full text-left text-[14px]">
             <thead>
-              <tr className="bg-[#0B2C68] text-white">
-                <th className="px-6 py-4 font-bold text-[13.5px] uppercase tracking-wider">Department Name</th>
-                <th className="px-6 py-4 font-bold text-[13.5px] uppercase tracking-wider">HOD / Incharge</th>
-                <th className="px-6 py-4 font-bold text-[13.5px] uppercase tracking-wider">Total Staff</th>
-                <th className="px-6 py-4 font-bold text-[13.5px] uppercase tracking-wider">Status</th>
-                <th className="px-6 py-4 font-bold text-[13.5px] uppercase tracking-wider text-right pr-10">Actions</th>
+              <tr className="bg-[#061E8A] text-white text-[11px] font-bold uppercase tracking-wider">
+                <th className="w-[15%] px-6 py-4 font-semibold whitespace-nowrap">Department Code</th>
+                <th className="w-[25%] px-6 py-4 font-semibold whitespace-nowrap">Department Name</th>
+                <th className="w-[25%] px-6 py-4 font-semibold whitespace-nowrap">HOD / Incharge</th>
+                <th className="w-[15%] px-6 py-4 font-semibold whitespace-nowrap">Wards Assigned</th>
+                <th className="w-[10%] px-6 py-4 font-semibold whitespace-nowrap">Status</th>
+                <th className="w-[10%] px-6 py-4 font-semibold whitespace-nowrap text-right pr-10">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading && (
                 <tr>
-                  <td colSpan={5} className="px-6 py-10 text-center text-slate-400 font-medium">
+                  <td colSpan={6} className="px-6 py-10 text-center text-slate-400 font-medium">
                     Loading departments...
                   </td>
                 </tr>
@@ -309,25 +318,29 @@ function DepartmentLabSettings() {
 
               {!loading && filteredDepartments.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-6 py-10 text-center text-slate-400 font-medium">
+                  <td colSpan={6} className="px-6 py-10 text-center text-slate-400 font-medium">
                     No departments matching filter.
                   </td>
                 </tr>
               )}
 
               {paginatedDepts.map((row, idx) => {
-                const isActive = row.status === 'active';
+                const isActive = row.status?.toLowerCase() === 'active';
                 const initials = getInitials(row.hodName);
                 const avatarColor = HOD_AVATAR_COLORS[idx % HOD_AVATAR_COLORS.length];
                 const borderAccent = BORDER_ACCENT_COLORS[idx % BORDER_ACCENT_COLORS.length];
-                const docs = row.totalDoctors || 0;
-                const nurses = row.totalNurses || 0;
+                const wardCount = row.wards ? row.wards.length : 0;
 
                 return (
-                  <tr key={row.id} className="hover:bg-slate-50/50 transition">
+                  <tr key={row.id} className="text-[13px] text-slate-600 hover:bg-slate-50/40 transition-colors">
                     
-                    {/* Department Name with left accent border */}
-                    <td className={`px-6 py-4 font-bold text-[#0F2E6B] border-l-4 ${borderAccent}`}>
+                    {/* Department Code */}
+                    <td className="px-6 py-4 font-semibold text-slate-500">
+                      {row.code || 'N/A'}
+                    </td>
+
+                    {/* Department Name */}
+                    <td className="px-6 py-4 font-extrabold text-slate-950 tracking-tight text-[13.5px]">
                       {row.name}
                     </td>
 
@@ -345,13 +358,10 @@ function DepartmentLabSettings() {
                       )}
                     </td>
 
-                    {/* Total Staff */}
+                    {/* Wards */}
                     <td className="px-6 py-4 text-slate-500 font-medium">
                       <span>
-                        <strong className="text-slate-700 font-bold">{row.totalStaff || (docs + nurses)}</strong> Staff 
-                        <span className="text-xs text-slate-400 font-medium ml-1.5">
-                          ({docs} Doctors, {nurses} Nurses)
-                        </span>
+                        <strong className="text-slate-700 font-bold">{wardCount}</strong> Wards
                       </span>
                     </td>
 

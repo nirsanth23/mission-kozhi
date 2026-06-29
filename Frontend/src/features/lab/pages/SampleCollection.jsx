@@ -81,6 +81,13 @@ function SampleCollection() {
       test.patientName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       test.itemId.toString().includes(searchQuery);
     return matchesSearch;
+  }).sort((a, b) => {
+    // 1. Put pending collections (sampleCollected === false) first
+    if (!a.sampleCollected && b.sampleCollected) return -1;
+    if (a.sampleCollected && !b.sampleCollected) return 1;
+
+    // 2. Secondary sort: newer tests first (by itemId descending)
+    return b.itemId - a.itemId;
   });
 
   const totalPages = Math.ceil(filteredTests.length / PAGE_SIZE);
@@ -186,7 +193,7 @@ function SampleCollection() {
 
                         <div className="flex justify-center">
                           <button
-                            onClick={() => navigate(`/lab/sample-collection/${test.itemId}`)}
+                            onClick={() => navigate(test.sampleCollected ? `/lab/requests/${test.itemId}` : `/lab/sample-collection/${test.itemId}`)}
                             className="text-[#061E8A] hover:text-[#0b2bba] transition-colors p-1"
                             title="View Details"
                           >

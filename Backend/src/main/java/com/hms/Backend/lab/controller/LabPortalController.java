@@ -37,60 +37,70 @@ public class LabPortalController {
 
     // Fetch logged in technician's profile
     @GetMapping("/profile")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<LabTechnicianDto> getProfile() {
         return ResponseEntity.ok(labPortalService.getCurrentlyLoggedInTechnicianProfile());
     }
 
     // Update technician's profile information
     @PutMapping("/profile")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<LabTechnicianDto> updateProfile(@RequestBody LabTechnicianDto dto) {
         return ResponseEntity.ok(labPortalService.updateCurrentlyLoggedInTechnicianProfile(dto));
     }
 
     // Upload technician's signature image
     @PostMapping("/profile/signature")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<?> uploadSignature(@RequestParam("file") MultipartFile file) {
         return ResponseEntity.ok(labPortalService.uploadSignature(file));
     }
 
     // Get current technician's signature URL
     @GetMapping("/profile/signature")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<?> getSignature() {
         return ResponseEntity.ok(labPortalService.getMySignature());
     }
 
     // Get list of lab test requests by status
     @GetMapping("/requests")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<List<LabRequestItemDto>> getRequests(@RequestParam(required = false) String status) {
         return ResponseEntity.ok(labPortalService.getLabRequests(status));
     }
 
     // Get detailed info for a test request
     @GetMapping("/requests/{id}")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<LabRequestItemDto> getRequestDetails(@PathVariable Long id) {
         return ResponseEntity.ok(labPortalService.getRequestItemDetails(id));
     }
 
     // Assign a test request to current technician
     @PostMapping("/requests/{id}/take")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<LabRequestItemDto> takeTest(@PathVariable Long id) {
         return ResponseEntity.ok(labPortalService.takeTest(id));
     }
 
     // Record specimen collection for a test
     @PostMapping("/requests/{id}/collect-sample")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<LabRequestItemDto> collectSample(@PathVariable Long id) {
         return ResponseEntity.ok(labPortalService.collectSample(id));
     }
 
     // Mark sample as sent for analysis
     @PostMapping("/requests/{id}/send-to-machine")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<LabRequestItemDto> sendToMachine(@PathVariable Long id) {
         return ResponseEntity.ok(labPortalService.sendToMachine(id));
     }
 
     // Submit final test results for peer validation (no PDF yet)
     @PostMapping("/requests/{id}/submit-result")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<LabResultSubmissionResponseDto> submitResult(
             @PathVariable Long id,
             @RequestPart(value = "result", required = false) LabResultSubmissionDto submission,
@@ -100,6 +110,7 @@ public class LabPortalController {
 
     // Save current form state as draft (no PDF, no status change)
     @PostMapping("/requests/{id}/save-draft")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<LabResultSubmissionResponseDto> saveDraft(
             @PathVariable Long id,
             @RequestPart(value = "result", required = false) String resultJson,
@@ -112,6 +123,7 @@ public class LabPortalController {
 
     // Get existing draft for this item (to pre-populate form)
     @GetMapping("/requests/{id}/draft")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<?> getDraft(@PathVariable Long id) {
         Object draft = labPortalService.getDraft(id);
         if (draft == null) {
@@ -120,14 +132,23 @@ public class LabPortalController {
         return ResponseEntity.ok(draft);
     }
 
+    // Get saved result for an item regardless of status (used by validator)
+    @GetMapping("/requests/{id}/result")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
+    public ResponseEntity<?> getResultByItem(@PathVariable Long id) {
+        return ResponseEntity.ok(labPortalService.getResultByItemId(id));
+    }
+
     // Get list of tests pending peer validation (not submitted by current user)
     @GetMapping("/pending-validation")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<List<LabRequestItemDto>> getPendingValidation() {
         return ResponseEntity.ok(labPortalService.getTestsPendingValidation());
     }
 
     // Validate and release a result (generates PDF + sends email)
     @PostMapping("/requests/{id}/validate-release")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<LabResultSubmissionResponseDto> validateAndRelease(
             @PathVariable Long id,
             @RequestParam(value = "notes", required = false) String validatorNotes) {
@@ -136,6 +157,7 @@ public class LabPortalController {
 
     // Return a result to DRAFT for correction
     @PostMapping("/requests/{id}/return-correction")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<LabResultSubmissionResponseDto> returnForCorrection(
             @PathVariable Long id,
             @RequestParam(value = "notes", required = false) String notes) {
@@ -144,30 +166,35 @@ public class LabPortalController {
 
     // Get list of tests currently being processed
     @GetMapping("/my-active-tests")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<List<ActiveTestDto>> getMyActiveTests() {
         return ResponseEntity.ok(labPortalService.getMyActiveTests());
     }
 
     // Fetch dashboard summary statistics
     @GetMapping("/dashboard")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<LabDashboardResponseDto> getDashboard() {
         return ResponseEntity.ok(labPortalService.getDashboardStats());
     }
 
     // Get list of tests for availability management
     @GetMapping("/availability")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<List<LabAvailabilityDto>> getAvailability() {
         return ResponseEntity.ok(labPortalService.getTestsForAvailability());
     }
 
     // Enable or disable a lab test service
     @PatchMapping("/availability/{id}/toggle")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<LabAvailabilityDto> toggleAvailability(@PathVariable Long id) {
         return ResponseEntity.ok(labPortalService.toggleTestStatus(id));
     }
 
     // Get data entry template for a test type
     @GetMapping("/requests/{itemId}/result-template")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<LabResultTemplateDto> getResultTemplate(@PathVariable Long itemId) {
         return ResponseEntity.ok(labPortalService.getResultTemplate(itemId));
     }
@@ -205,6 +232,7 @@ public class LabPortalController {
 
     // Fetch report metadata for a specific test
     @GetMapping("/reports/item/{requestItemId}")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<LabReportPdf> getReportByItem(@PathVariable Long requestItemId) {
         return pdfRepository.findByRequestItemId(requestItemId)
                 .map(ResponseEntity::ok)
@@ -213,6 +241,7 @@ public class LabPortalController {
 
     // Create a pdf version of inventory reports
     @PostMapping("/inventory/generate-pdf")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<Map<String, String>> generateInventoryPdf(@RequestBody LabInventoryPdfRequest request) {
         try {
             String pdfUrl = inventoryPdfService.generateInventoryPdf(request);
@@ -260,6 +289,7 @@ public class LabPortalController {
 
     // Get previous test results for a patient + test code — powers the History panel in Result Entry
     @GetMapping("/patient/{patientCode}/test-history")
+    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<List<LabTestHistoryDto>> getTestHistory(
             @PathVariable String patientCode,
             @RequestParam String testCode) {

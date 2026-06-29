@@ -40,17 +40,9 @@ const emptyDepartment = {
   phone: '',
   email: '',
   emergencyContact: '',
-  workingDays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
-  openingTime: '',
-  closingTime: '',
-  is24x7: false,
-  services: [],
-  staffAssignments: [],
+  wards: [],
   status: 'Active'
 };
-
-const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const ROLES = ['Doctor', 'Nurse', 'Technician', 'Receptionist', 'Assistant', 'Admin'];
 
 export default function AddDepartment() {
   const navigate = useNavigate();
@@ -60,18 +52,20 @@ export default function AddDepartment() {
   const [formData, setFormData] = useState(emptyDepartment);
   const [loading, setLoading] = useState(isEditMode);
   const [saving, setSaving] = useState(false);
+  const [wardOptions, setWardOptions] = useState([]);
   const [staffOptions, setStaffOptions] = useState([]);
 
-  // Mock initial data for UI preview
   useEffect(() => {
-    // In a real scenario, this fetches from the backend endpoints (e.g. /api/doctors, etc.)
-    const fetchStaff = async () => {
+    const fetchData = async () => {
       try {
-        const [docsRes, nursesRes] = await Promise.all([
+        const [wardsRes, docsRes, nursesRes] = await Promise.all([
+          axios.get(`${API_BASE_URL}/api/admin/wards`, { headers: getHeaders() }).catch(() => ({ data: [] })),
           axios.get(`${API_BASE_URL}/api/doctors`, { headers: getHeaders() }).catch(() => ({ data: [] })),
           axios.get(`${API_BASE_URL}/api/nurses`, { headers: getHeaders() }).catch(() => ({ data: [] }))
         ]);
         
+        setWardOptions(wardsRes.data || []);
+
         let combined = [];
         if (docsRes.data && Array.isArray(docsRes.data)) {
            combined = [...combined, ...docsRes.data.map(d => ({ ...d, role: 'Doctor', empId: `EMP-${d.id || Math.floor(Math.random()*1000)}` }))];
@@ -79,22 +73,17 @@ export default function AddDepartment() {
         if (nursesRes.data && Array.isArray(nursesRes.data)) {
            combined = [...combined, ...nursesRes.data.map(n => ({ ...n, role: 'Nurse', empId: `EMP-${n.id || Math.floor(Math.random()*1000)}` }))];
         }
-
-        // Add some fallbacks if API is empty
-        if (combined.length === 0) {
-            combined = [
-                { id: '101', name: 'Dr. John Smith', role: 'Doctor', empId: 'EMP-1024' },
-                { id: '102', name: 'Dr. Sarah Jenkins', role: 'Doctor', empId: 'EMP-1025' },
-                { id: '201', name: 'Nurse Mary', role: 'Nurse', empId: 'EMP-2041' },
-                { id: '301', name: 'Tech Robert', role: 'Technician', empId: 'EMP-3055' },
-            ];
-        }
         setStaffOptions(combined);
+
+        if (!isEditMode) {
+          const codeRes = await axios.get(`${API_BASE_URL}/api/admin/settings/departments/next-code`, { headers: getHeaders() }).catch(() => ({ data: { code: 'DEP-001' } }));
+          setFormData(prev => ({ ...prev, code: codeRes.data?.code || 'DEP-001' }));
+        }
       } catch (e) {
-        console.warn('Error fetching staff list', e);
+        console.warn('Error fetching data', e);
       }
     };
-    fetchStaff();
+    fetchData();
   }, []);
 
   useEffect(() => {
@@ -108,9 +97,8 @@ export default function AddDepartment() {
               setFormData({
                 ...emptyDepartment,
                 ...dept,
-                services: dept.services || [],
-                staffAssignments: dept.staffAssignments || [],
-                workingDays: dept.workingDays || emptyDepartment.workingDays
+                wards: dept.wards || [],
+                headOfDepartment: dept.headOfDepartmentId || ''
               });
             } else {
               Swal.fire({ icon: 'error', title: 'Not Found', text: 'Department not found.', confirmButtonColor: '#0F2E6B' });
@@ -135,70 +123,27 @@ export default function AddDepartment() {
     }));
   };
 
-  const toggleDay = (day) => {
-    setFormData(prev => {
-      const days = [...prev.workingDays];
-      if (days.includes(day)) {
-        return { ...prev, workingDays: days.filter(d => d !== day) };
-      }
-      return { ...prev, workingDays: [...days, day] };
-    });
-  };
-
-  const addService = () => {
+  const addWardRow = () => {
     setFormData(prev => ({
       ...prev,
-      services: [...prev.services, { id: Date.now(), name: '', description: '' }]
+      wards: [...prev.wards, { id: '', _tempId: Date.now() + Math.random() }]
     }));
   };
 
-  const removeService = (id) => {
+  const removeWardRow = (identifier) => {
     setFormData(prev => ({
       ...prev,
-      services: prev.services.filter(s => s.id !== id)
+      wards: prev.wards.filter(w => (w._tempId || w.id) !== identifier)
     }));
   };
 
-  const updateService = (id, field, value) => {
+  const updateWardRow = (identifier, newWardId) => {
     setFormData(prev => ({
       ...prev,
-      services: prev.services.map(s => s.id === id ? { ...s, [field]: value } : s)
+      wards: prev.wards.map(w => 
+        (w._tempId || w.id) === identifier ? { ...w, id: newWardId } : w
+      )
     }));
-  };
-
-  const addStaff = () => {
-    setFormData(prev => ({
-      ...prev,
-      staffAssignments: [...prev.staffAssignments, { id: Date.now(), staffId: '', role: 'Doctor', empId: '' }]
-    }));
-  };
-
-  const removeStaff = (id) => {
-    setFormData(prev => ({
-      ...prev,
-      staffAssignments: prev.staffAssignments.filter(s => s.id !== id)
-    }));
-  };
-
-  const updateStaff = (id, field, value) => {
-    setFormData(prev => {
-      const updated = prev.staffAssignments.map(s => {
-        if (s.id === id) {
-          let updates = { [field]: value };
-          // Auto-fill empId and role when staffId is selected
-          if (field === 'staffId') {
-            const selectedStaff = staffOptions.find(opt => String(opt.id) === String(value));
-            if (selectedStaff) {
-               updates.empId = selectedStaff.empId;
-               updates.role = selectedStaff.role;
-            }
-          }
-          return { ...s, ...updates };
-        }
-        return s;
-      });
-      return { ...prev, staffAssignments: updated };
-    });
   };
 
   const handleSave = async () => {
@@ -215,11 +160,11 @@ export default function AddDepartment() {
       
       const method = isEditMode ? 'put' : 'post';
       
-      // Clean up mock IDs from services/staff before sending
-      const payload = {
+      const hodStaff = staffOptions.find(s => String(s.id) === String(formData.headOfDepartment));
+      const payload = { 
         ...formData,
-        services: formData.services.map(({ id, ...rest }) => rest),
-        staffAssignments: formData.staffAssignments.map(({ id, ...rest }) => rest),
+        headOfDepartmentId: formData.headOfDepartment,
+        hodName: hodStaff ? hodStaff.name : null
       };
       
       await axios[method](url, payload, { headers: getHeaders() });
@@ -331,10 +276,10 @@ export default function AddDepartment() {
                 <input
                   type="text"
                   name="code"
-                  placeholder="e.g. CARD"
+                  readOnly
+                  placeholder="e.g. DEP-001"
                   value={formData.code}
-                  onChange={handleChange}
-                  className="w-full rounded-xl border border-slate-200 px-4 py-3 text-[14.5px] text-slate-800 outline-none transition focus:border-[#0F2E6B] focus:ring-1 focus:ring-[#0F2E6B]"
+                  className="w-full rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-[14.5px] font-bold text-slate-600 outline-none cursor-not-allowed"
                 />
               </div>
               <div className="md:col-span-2">
@@ -349,7 +294,11 @@ export default function AddDepartment() {
                 >
                   <option value="Clinical Department">Clinical Department</option>
                   <option value="Diagnostic Department">Diagnostic Department</option>
-                  <option value="Support Department">Support Department</option>
+                  <option value="Emergency & Critical Care">Emergency & Critical Care</option>
+                  <option value="Pharmacy">Pharmacy</option>
+                  <option value="Nursing & Patient Care">Nursing & Patient Care</option>
+                  <option value="Rehabilitation">Rehabilitation</option>
+                  <option value="Support Services">Support Services</option>
                   <option value="Administrative Department">Administrative Department</option>
                 </select>
               </div>
@@ -368,144 +317,57 @@ export default function AddDepartment() {
             </div>
           </section>
 
-          {/* Section 6: Services */}
+          {/* Section 5: Assign Wards */}
           <section className="rounded-2xl border border-slate-200 bg-white p-6 md:p-8 shadow-sm">
             <div className="mb-6 flex items-center gap-3 border-b border-slate-100 pb-4">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-                <BriefcaseMedical size={20} />
+                <Building2 size={20} />
               </div>
               <div className="flex-1">
-                <h2 className="text-[16px] font-extrabold text-slate-800">6. Department Services</h2>
-                <p className="text-[13px] text-slate-500">List of services offered by this department</p>
+                <h2 className="text-[16px] font-extrabold text-slate-800">5. Assign Wards</h2>
+                <p className="text-[13px] text-slate-500">Select wards to associate with this department</p>
               </div>
               <button 
-                onClick={addService}
+                onClick={addWardRow}
                 className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-[13px] font-bold text-emerald-700 transition hover:bg-emerald-100"
               >
-                <Plus size={16} /> Add Service
+                <Plus size={16} /> Add Ward
               </button>
             </div>
 
-            {formData.services.length === 0 ? (
+            {formData.wards.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-8 text-slate-400">
-                <BriefcaseMedical size={32} className="mb-3 opacity-30" />
-                <p className="text-[14px]">No services added yet.</p>
+                <Building2 size={32} className="mb-3 opacity-30" />
+                <p className="text-[14px]">No wards added yet. Click 'Add Ward' to assign one.</p>
               </div>
             ) : (
               <div className="space-y-4">
-                {formData.services.map((svc, idx) => (
-                  <div key={svc.id} className="flex flex-col md:flex-row gap-4 rounded-xl border border-slate-100 bg-slate-50 p-4 relative">
-                    <div className="flex-1">
-                      <label className="mb-1 block text-[12px] font-bold text-slate-500">Service Name</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. ECG"
-                        value={svc.name}
-                        onChange={(e) => updateService(svc.id, 'name', e.target.value)}
-                        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-[14px] outline-none focus:border-[#0F2E6B] focus:ring-1 focus:ring-[#0F2E6B]"
-                      />
+                {formData.wards.map((ward, idx) => {
+                  const identifier = ward._tempId || ward.id;
+                  return (
+                    <div key={identifier} className="flex items-center gap-4 rounded-xl border border-slate-100 bg-slate-50 p-4 relative">
+                      <div className="flex-1">
+                        <label className="mb-1 block text-[12px] font-bold text-slate-500">Select Ward</label>
+                        <select
+                          value={ward.id || ''}
+                          onChange={(e) => updateWardRow(identifier, e.target.value)}
+                          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-[14px] outline-none focus:border-[#0F2E6B] focus:ring-1 focus:ring-[#0F2E6B]"
+                        >
+                          <option value="">-- Choose a Ward --</option>
+                          {wardOptions.map(opt => (
+                            <option key={opt.id} value={opt.id}>{opt.name} ({opt.category || 'General'})</option>
+                          ))}
+                        </select>
+                      </div>
+                      <button 
+                        onClick={() => removeWardRow(identifier)}
+                        className="mt-6 text-slate-400 hover:text-red-500 transition"
+                      >
+                        <Trash2 size={18} />
+                      </button>
                     </div>
-                    <div className="flex-[2]">
-                      <label className="mb-1 block text-[12px] font-bold text-slate-500">Description</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Heart monitoring test"
-                        value={svc.description}
-                        onChange={(e) => updateService(svc.id, 'description', e.target.value)}
-                        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-[14px] outline-none focus:border-[#0F2E6B] focus:ring-1 focus:ring-[#0F2E6B]"
-                      />
-                    </div>
-                    <button 
-                      onClick={() => removeService(svc.id)}
-                      className="absolute right-4 top-4 text-slate-400 hover:text-red-500 transition md:static md:mt-6"
-                    >
-                      <Trash2 size={18} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* Section 7: Staff Assignment */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 md:p-8 shadow-sm">
-            <div className="mb-6 flex items-center gap-3 border-b border-slate-100 pb-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
-                <Users size={20} />
-              </div>
-              <div className="flex-1">
-                <h2 className="text-[16px] font-extrabold text-slate-800">7. Assign Staff</h2>
-                <p className="text-[13px] text-slate-500">Allocate personnel to this department</p>
-              </div>
-              <button 
-                onClick={addStaff}
-                className="flex items-center gap-2 rounded-lg bg-indigo-50 px-3 py-2 text-[13px] font-bold text-indigo-700 transition hover:bg-indigo-100"
-              >
-                <Plus size={16} /> Add Staff
-              </button>
-            </div>
-
-            {formData.staffAssignments.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-8 text-slate-400">
-                <Users size={32} className="mb-3 opacity-30" />
-                <p className="text-[14px]">No staff members assigned yet.</p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[600px] text-left">
-                  <thead>
-                    <tr className="border-b border-slate-100 text-[13px] font-bold uppercase tracking-wider text-slate-500">
-                      <th className="pb-3 pl-2">Staff Member</th>
-                      <th className="pb-3">Role</th>
-                      <th className="pb-3">Employee ID</th>
-                      <th className="pb-3 pr-2 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {formData.staffAssignments.map((staff, idx) => (
-                      <tr key={staff.id} className="border-b border-slate-50 last:border-0">
-                        <td className="py-3 pl-2">
-                          <select
-                            value={staff.staffId}
-                            onChange={(e) => updateStaff(staff.id, 'staffId', e.target.value)}
-                            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-[14px] outline-none focus:border-[#0F2E6B] focus:ring-1 focus:ring-[#0F2E6B]"
-                          >
-                            <option value="">-- Select Staff --</option>
-                            {staffOptions.map(opt => (
-                              <option key={opt.id} value={opt.id}>{opt.name}</option>
-                            ))}
-                          </select>
-                        </td>
-                        <td className="py-3 px-2">
-                          <select
-                            value={staff.role}
-                            onChange={(e) => updateStaff(staff.id, 'role', e.target.value)}
-                            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-[14px] outline-none focus:border-[#0F2E6B] focus:ring-1 focus:ring-[#0F2E6B]"
-                          >
-                            {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
-                          </select>
-                        </td>
-                        <td className="py-3 px-2">
-                          <input
-                            type="text"
-                            readOnly
-                            value={staff.empId || ''}
-                            placeholder="Auto-filled"
-                            className="w-full rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-[14px] text-slate-500 outline-none"
-                          />
-                        </td>
-                        <td className="py-3 pr-2 text-right">
-                          <button 
-                            onClick={() => removeStaff(staff.id)}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-red-50 text-red-500 transition hover:bg-red-100"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                  );
+                })}
               </div>
             )}
           </section>
@@ -621,70 +483,7 @@ export default function AddDepartment() {
             </div>
           </section>
 
-          {/* Section 5: Working Hours */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-[15px] font-extrabold text-slate-800">5. Working Schedule</h2>
-              <div className="flex items-center gap-2">
-                <span className="text-[12px] font-bold text-slate-500">24/7</span>
-                <button
-                  type="button"
-                  onClick={() => setFormData(prev => ({ ...prev, is24x7: !prev.is24x7 }))}
-                  className={`relative inline-flex h-5 w-9 items-center rounded-full transition ${formData.is24x7 ? 'bg-[#0F2E6B]' : 'bg-slate-300'}`}
-                >
-                  <span className={`inline-block h-3 w-3 transform rounded-full bg-white transition ${formData.is24x7 ? 'translate-x-5' : 'translate-x-1'}`} />
-                </button>
-              </div>
-            </div>
-
-            <div className={`space-y-4 transition-opacity ${formData.is24x7 ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}>
-              <div>
-                <label className="mb-2 block text-[12px] font-bold uppercase tracking-wider text-slate-500">Working Days</label>
-                <div className="flex flex-wrap gap-2">
-                  {WEEKDAYS.map(day => {
-                    const active = formData.workingDays.includes(day);
-                    return (
-                      <button
-                        key={day}
-                        onClick={() => toggleDay(day)}
-                        className={`rounded-lg px-3 py-1.5 text-[12px] font-bold transition ${active ? 'bg-blue-100 text-[#0F2E6B] border border-blue-200' : 'bg-slate-50 text-slate-500 border border-slate-200 hover:bg-slate-100'}`}
-                      >
-                        {day.substring(0,3)}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4 pt-2">
-                <div>
-                  <label className="mb-1.5 block text-[12px] font-bold uppercase tracking-wider text-slate-500">Opening Time</label>
-                  <div className="relative">
-                    <Clock size={16} className="absolute left-3 top-3 text-slate-400" />
-                    <input
-                      type="time"
-                      name="openingTime"
-                      value={formData.openingTime}
-                      onChange={handleChange}
-                      className="w-full rounded-xl border border-slate-200 pl-10 pr-2 py-2.5 text-[14px] text-slate-800 outline-none transition focus:border-[#0F2E6B] focus:ring-1 focus:ring-[#0F2E6B]"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-[12px] font-bold uppercase tracking-wider text-slate-500">Closing Time</label>
-                  <div className="relative">
-                    <Clock size={16} className="absolute left-3 top-3 text-slate-400" />
-                    <input
-                      type="time"
-                      name="closingTime"
-                      value={formData.closingTime}
-                      onChange={handleChange}
-                      className="w-full rounded-xl border border-slate-200 pl-10 pr-2 py-2.5 text-[14px] text-slate-800 outline-none transition focus:border-[#0F2E6B] focus:ring-1 focus:ring-[#0F2E6B]"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
+          {/* Working Schedule Section Removed */}
 
           {/* Section 8: Status */}
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm flex items-center justify-between">

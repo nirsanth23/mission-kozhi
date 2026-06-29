@@ -104,6 +104,18 @@ public class PatientRegistrationService {
         throw new RuntimeException("Patient not found");
     }
 
+    public PatientRegistration updateInsurance(String patientId, String insuranceProvider, String policyNumber, String coverageType) {
+        Optional<PatientRegistration> existingOpt = patientRegistrationRepository.findByPatientId(patientId);
+        if (existingOpt.isPresent()) {
+            PatientRegistration existing = existingOpt.get();
+            existing.setInsuranceProvider(insuranceProvider);
+            existing.setInsurancePolicyNumber(policyNumber);
+            existing.setInsuranceCoverageType(coverageType);
+            return patientRegistrationRepository.save(existing);
+        }
+        throw new RuntimeException("Patient not found with ID: " + patientId);
+    }
+
     // Delete a patient from the system.
     public void deletePatient(String nic) {
         patientRegistrationRepository.deleteById(nic);
