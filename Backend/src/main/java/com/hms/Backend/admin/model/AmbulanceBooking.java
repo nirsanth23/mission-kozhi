@@ -31,6 +31,9 @@ public class AmbulanceBooking {
     @Column(name = "emergency_level")
     private String emergencyLevel; // Normal, Urgent, Critical
 
+    @Column(name = "ambulance_type")
+    private String ambulanceType; // ALS, BLS, etc.
+
     @Column(name = "requested_by")
     private String requestedBy; // Receptionist, Emergency (A&E), Admin
 

@@ -64,7 +64,6 @@ const Sidebar = () => {
     { icon: CirclePlus, label: "Patient Registration", path: "/receptionist/registration", indent: true },
     { icon: User, label: "Doctor Schedule", path: "/receptionist/doctors-schedule", indent: true },
     { icon: CreditCard, label: "Billing", path: "/receptionist/payments/general-fee", indent: true },
-    { icon: Activity, label: "Physiotherapy", path: "/receptionist/physiotherapy", indent: true },
     { icon: Shield, label: "Insurance", path: "/receptionist/insurance", indent: true },
     { icon: HelpCircle, label: "Visitor Inquiry", path: "/receptionist/visitor-inquiries", indent: true },
     { icon: Ambulance, label: "Ambulance", path: "/receptionist/ambulance" },

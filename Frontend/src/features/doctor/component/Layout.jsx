@@ -279,7 +279,6 @@ const Layout = () => {
     { name: 'Dashboard', icon: DashboardIcon, path: '/doctor' },
     { name: 'Active Patient Roster', icon: RosterIcon, path: '/doctor/roster' },
     { name: 'Medical Reports', icon: ReportsIcon, path: '/doctor/reports' },
-    { name: 'Physiotherapy', icon: Accessibility, path: '/doctor/physiotherapy' },
     { name: 'Operation Theatre', icon: OTIcon, path: '/doctor/ot' },
     { name: 'Medical Records', icon: FolderHeart, path: '/doctor/records' },
     { name: 'Blood Bank', icon: BloodIcon, path: '/doctor/blood-bank' },
