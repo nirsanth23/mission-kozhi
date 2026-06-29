@@ -41,6 +41,32 @@ const INITIAL_LOGS = [
   }
 ];
 
+const getCategoryCode = (categoryName) => {
+  if (!categoryName) return "GEN";
+  const cat = categoryName.trim().toLowerCase();
+  if (cat.includes("equipment")) return "EQU";
+  if (cat.includes("furniture")) return "FUR";
+  if (cat.includes("facility")) return "FAC";
+  if (cat.includes("it") || cat.includes("hardware")) return "ITH";
+  const clean = categoryName.replace(/[^a-zA-Z]/g, "").toUpperCase();
+  return clean.slice(0, 3) || "GEN";
+};
+
+const generateAssetId = (categoryName, currentAssets = []) => {
+  const code = getCategoryCode(categoryName);
+  const regex = new RegExp(`^AST-${code}-(\\d+)$`, "i");
+  let maxNum = 0;
+  (currentAssets || []).forEach((a) => {
+    const idStr = a.assetId || a.id || "";
+    const match = String(idStr).match(regex);
+    if (match) {
+      const num = parseInt(match[1], 10);
+      if (num > maxNum) maxNum = num;
+    }
+  });
+  return `AST-${code}-${maxNum + 1}`;
+};
+
 export default function Assets() {
   const [assets, setAssets] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -122,12 +148,8 @@ export default function Assets() {
   // Handle open modal for adding asset
   const handleAddClick = () => {
     setEditingAsset(null);
-    const assetNumbers = assets.map((a) => {
-      const match = String(a.assetId || a.id).match(/^Asset-(\d+)$/i);
-      return match ? Number(match[1]) : 0;
-    });
-    const nextNumber = assetNumbers.length > 0 ? Math.max(...assetNumbers) + 1 : 1;
-    const generatedId = `Asset-${nextNumber}`;
+    const initialCategory = "Clinical Equipment";
+    const generatedId = generateAssetId(initialCategory, assets);
 
     setForm({
       id: generatedId,
@@ -135,13 +157,24 @@ export default function Assets() {
       badge: "STANDARD",
       badgeType: "standard",
       serialNumber: "",
-      category: "Clinical Equipment",
+      category: initialCategory,
       purchaseDate: new Date().toISOString().split("T")[0],
       purchaseValue: "",
       location: "",
       subLocation: ""
     });
     setIsModalOpen(true);
+  };
+
+  const handleCategoryChange = (newCategory) => {
+    setForm(prev => {
+      const newId = editingAsset ? prev.id : generateAssetId(newCategory, assets);
+      return {
+        ...prev,
+        category: newCategory,
+        id: newId
+      };
+    });
   };
 
   // Handle open modal for editing
@@ -912,7 +945,7 @@ export default function Assets() {
                   <label className={labelCls}>Category *</label>
                   <select
                     value={form.category}
-                    onChange={(e) => setForm(prev => ({ ...prev, category: e.target.value }))}
+                    onChange={(e) => handleCategoryChange(e.target.value)}
                     className={`${inputCls} bg-white cursor-pointer h-10`}
                   >
                     <option value="Clinical Equipment">Clinical Equipment</option>

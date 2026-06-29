@@ -218,6 +218,27 @@ export default function AddNewMedicine() {
       setIsSaving(true);
       const created = await createMedicine(payload);
 
+      try {
+        const savedMovements = localStorage.getItem("hms_stock_movements");
+        const movementsList = savedMovements ? JSON.parse(savedMovements) : [];
+        const createdStock = Number(created?.stock ?? payload?.stock ?? 0);
+        const movementEntry = {
+          dateTime: new Date().toISOString().replace("T", " ").slice(0, 16),
+          item: created?.name || payload.name,
+          category: created?.group || payload.group || "Medicines",
+          batchNo: created?.vendorBatchId || (created?.sku ? `${created.sku}-B1` : "N/A"),
+          type: "OUT",
+          qty: -Math.abs(createdStock),
+          sourceTarget: "Pharmacy Catalog",
+          expiry: created?.expiryDate || payload.expiryDate || "N/A",
+          user: "Pharmacist"
+        };
+        localStorage.setItem("hms_stock_movements", JSON.stringify([movementEntry, ...movementsList]));
+        window.dispatchEvent(new Event("storage"));
+      } catch (e) {
+        console.error("Failed to record stock movement ledger entry:", e);
+      }
+
       await Swal.fire({
         icon: 'success',
         title: 'Medicine Added',

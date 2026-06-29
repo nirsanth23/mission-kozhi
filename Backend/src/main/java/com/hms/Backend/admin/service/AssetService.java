@@ -40,7 +40,11 @@ public class AssetService {
     @Transactional
     public Asset createAsset(Asset payload) {
         Asset asset = new Asset();
-        asset.setAssetId(payload.getAssetId());
+        if (payload.getAssetId() == null || payload.getAssetId().trim().isEmpty()) {
+            asset.setAssetId(generateNextAssetId(payload.getCategory()));
+        } else {
+            asset.setAssetId(payload.getAssetId().trim());
+        }
         asset.setName(payload.getName());
         asset.setBadge(payload.getBadge());
         asset.setBadgeType(payload.getBadgeType());
@@ -52,6 +56,34 @@ public class AssetService {
         asset.setSubLocation(payload.getSubLocation());
 
         return assetRepository.save(asset);
+    }
+
+    public String getCategoryCode(String categoryName) {
+        if (categoryName == null || categoryName.trim().isEmpty()) return "GEN";
+        String cat = categoryName.trim().toLowerCase();
+        if (cat.contains("equipment")) return "EQU";
+        if (cat.contains("furniture")) return "FUR";
+        if (cat.contains("facility")) return "FAC";
+        if (cat.contains("it") || cat.contains("hardware")) return "ITH";
+        String clean = categoryName.replaceAll("[^a-zA-Z]", "").toUpperCase();
+        return clean.length() >= 3 ? clean.substring(0, 3) : "GEN";
+    }
+
+    public String generateNextAssetId(String categoryName) {
+        String code = getCategoryCode(categoryName);
+        String prefix = "AST-" + code + "-";
+        List<Asset> all = assetRepository.findAll();
+        long maxNum = 0;
+        for (Asset a : all) {
+            if (a.getAssetId() != null && a.getAssetId().toUpperCase().startsWith(prefix)) {
+                String suffix = a.getAssetId().substring(prefix.length());
+                try {
+                    long num = Long.parseLong(suffix);
+                    if (num > maxNum) maxNum = num;
+                } catch (Exception ignored) {}
+            }
+        }
+        return prefix + (maxNum + 1);
     }
 
     @Transactional
