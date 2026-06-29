@@ -14,4 +14,5 @@ public class UserProfileUpdateRequest {
     private String assignedLab;
     private String department;
     private String wardNumber;
+    private String nurseType;
 }

@@ -18,6 +18,7 @@ public class UserRegistrationRequest {
   private String licenseNumber; // Doctor, Pharmacist
   private String lab; // Lab Technician
   private String ward; // Nurse, Doctor
+  private String nurseType; // Nurse
   
   // Image Base64 Data
   private String profilePic;

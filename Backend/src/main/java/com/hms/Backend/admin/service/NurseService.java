@@ -47,6 +47,7 @@ public class NurseService {
     dto.setProfilePic(nurse.getProfilePic());
     dto.setNicImage(nurse.getNicImage());
     dto.setStatus(nurse.getStatus());
+    dto.setNurseType(nurse.getNurseType());
     return dto;
   }
 }
