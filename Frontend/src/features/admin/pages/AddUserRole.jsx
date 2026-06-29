@@ -58,6 +58,7 @@ const AddUserRole = () => {
     licenseNumber: "",
     lab: "Hematology Lab",
     ward: "General Ward",
+    nurseType: "Normal Nurse",
   });
 
   const [errors, setErrors] = useState({});
@@ -661,6 +662,24 @@ const AddUserRole = () => {
                         {wards.map(w => (
                           <option key={w} value={w}>{w}</option>
                         ))}
+                      </select>
+                      <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-gray-500">
+                        <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" /></svg>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[13px] font-semibold text-gray-700 mb-1">Nurse Type *</label>
+                    <div className="relative">
+                      <select
+                        name="nurseType"
+                        value={formData.nurseType}
+                        onChange={handleInputChange}
+                        className="w-full px-4 py-2.5 border border-gray-300 rounded-[10px] text-[14px] appearance-none focus:outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] bg-white"
+                      >
+                        <option value="Normal Nurse">Normal Nurse</option>
+                        <option value="Head Nurse">Head Nurse</option>
                       </select>
                       <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-gray-500">
                         <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" /></svg>

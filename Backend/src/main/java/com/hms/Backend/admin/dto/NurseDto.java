@@ -15,4 +15,5 @@ public class NurseDto {
   private String profilePic;
   private String nicImage;
   private String status = "Available";
+  private String nurseType;
 }

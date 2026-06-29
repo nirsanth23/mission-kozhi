@@ -45,6 +45,9 @@ public class Nurse {
   @Column(name = "ward_number")
   private String wardNumber;
 
+  @Column(name = "nurse_type", nullable = false)
+  private String nurseType = "Normal Nurse";
+
   @Column(name = "created_at", nullable = true, updatable = false)
   private java.time.LocalDateTime createdAt = java.time.LocalDateTime.now();
 }

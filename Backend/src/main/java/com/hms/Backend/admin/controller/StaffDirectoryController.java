@@ -155,6 +155,7 @@ public class StaffDirectoryController {
                 m.put("profilePic", n.getProfilePic());
                 m.put("department", n.getWardNumber());
                 m.put("role", "Nurse");
+                m.put("nurseType", n.getNurseType());
 
                 User u = userMap.get(n.getNurseId());
                 m.put("lastLogin", u != null ? u.getLastLoginAt() : null);

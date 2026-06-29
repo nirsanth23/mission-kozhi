@@ -87,6 +87,7 @@ public class UserRegistrationService {
         if (request.getNicImage() != null)
           nurse.setNicImage(request.getNicImage());
         nurse.setWardNumber(request.getWard()); // Added ward
+        nurse.setNurseType(request.getNurseType() != null ? request.getNurseType() : "Normal Nurse");
 
         newId = generateNextId("HMS-NUR-", nurseRepository.findLastNurseId());
         nurse.setNurseId(newId);
@@ -241,6 +242,7 @@ public class UserRegistrationService {
         profile.put("nic", nurse.getNic());
         profile.put("status", nurse.getStatus());
         profile.put("wardNumber", nurse.getWardNumber()); // Added ward
+        profile.put("nurseType", nurse.getNurseType() != null ? nurse.getNurseType() : "Normal Nurse");
         profile.put("profilePic", nurse.getProfilePic());
         profile.put("nicImage", nurse.getNicImage());
         profile.put("createdAt", nurse.getCreatedAt());
@@ -354,6 +356,8 @@ public class UserRegistrationService {
           nurse.setProfilePic(request.getProfilePic());
         if (request.getWardNumber() != null)
           nurse.setWardNumber(request.getWardNumber());
+        if (request.getNurseType() != null)
+          nurse.setNurseType(request.getNurseType());
         staffId = nurse.getNurseId();
         nurseRepository.save(nurse);
         break;
