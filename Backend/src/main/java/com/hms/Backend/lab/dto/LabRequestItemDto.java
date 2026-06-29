@@ -30,6 +30,7 @@ public class LabRequestItemDto {
     private String assignedToName;
     private boolean isAvailable;
     private String barcode;
+    private String barcodeNumber;
     private String notes;
 
     // Populated for pending validation list

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Loader2, CheckCircle2, RefreshCcw, Eye } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Search, Loader2, CheckCircle2, RefreshCcw, Eye, Beaker } from 'lucide-react';
+import { useNavigate, Link } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
@@ -114,11 +114,21 @@ function SampleCollection() {
           <div className="px-8 py-6">
             {/* Breadcrumb */}
             <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-3">
-              <span className="hover:text-[#061E8A] cursor-pointer transition-colors">Dashboard</span>
+              <Link to="/lab/dashboard" className="hover:text-[#061E8A] transition-colors">Dashboard</Link>
               <span>›</span>
               <span className="text-gray-600 font-semibold">Sample Collection</span>
             </div>
-            <h1 className="text-[22px] font-bold text-black mb-6">Specimen Collection</h1>
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight flex items-center gap-2">
+                  <Beaker className="text-[#061E8A]" size={26} />
+                  Sample Collection
+                </h1>
+                <p className="text-sm text-gray-400 font-medium mt-0.5">
+                  Track and finalize specimen collection for pending tests
+                </p>
+              </div>
+            </div>
 
             <div className="flex flex-nowrap items-center gap-3 mb-6 bg-white p-3 rounded-2xl border border-gray-100 shadow-sm overflow-x-auto whitespace-nowrap scrollbar-hide">
               <div className="relative flex-1">

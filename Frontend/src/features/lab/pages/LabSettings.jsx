@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { User, Lock, Bell, Shield, Save, Camera, Eye, EyeOff, Monitor, Smartphone, History, CheckCircle2, AlertCircle, Loader2, Edit3, X, RefreshCw } from 'lucide-react';
+import { User, Lock, Bell, Shield, Save, Camera, Eye, EyeOff, Monitor, Smartphone, History, CheckCircle2, AlertCircle, Loader2, Edit3, X, RefreshCw, Settings } from 'lucide-react';
 import { getLabProfile, updateLabProfile, getMySignature, uploadSignature, getLabDashboardStats } from '../services/labService';
 import { changePassword, logout } from '../../auth/services/authService';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
 import SignatureCanvas from 'react-signature-canvas';
@@ -236,7 +236,24 @@ const LabSettings = () => {
 
         <div className="flex-1 overflow-auto p-8">
           <div className="max-w-6xl mx-auto flex flex-col gap-6 h-full">
-            <h1 className="text-[24px] font-bold text-gray-900 tracking-tight shrink-0">Settings</h1>
+            {/* Breadcrumb */}
+            <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-3">
+              <Link to="/lab/dashboard" className="hover:text-[#061E8A] transition-colors">Dashboard</Link>
+              <span>›</span>
+              <span className="text-gray-600 font-semibold">Settings</span>
+            </div>
+
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight flex items-center gap-2">
+                  <Settings className="text-[#061E8A]" size={26} />
+                  Settings
+                </h1>
+                <p className="text-sm text-gray-400 font-medium mt-0.5">
+                  Manage your profile, preferences and lab configuration
+                </p>
+              </div>
+            </div>
 
             <div className="flex flex-1 gap-8 min-h-0">
               {/* Sidebar navigation tabs */}

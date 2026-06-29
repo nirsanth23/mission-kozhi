@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import {
   ArrowLeft,
@@ -81,7 +81,7 @@ function TestDetails() {
         icon: 'error',
         title: 'Error',
         text: 'Error: ' + (err.response?.data?.message || err.message),
-        confirmButtonColor: '#2aa7ff'
+        confirmButtonColor: '#061E8A'
       });
     }
   };
@@ -136,11 +136,11 @@ function TestDetails() {
             {/* Breadcrumb and Back */}
             <div className="mb-6 flex items-center justify-between">
               <div className="flex items-center gap-2 text-xs text-gray-400 font-medium">
-                <button onClick={() => navigate('/lab/dashboard')} className="hover:text-[#061E8A] transition-colors">Dashboard</button>
+                <Link to="/lab/dashboard" className="hover:text-[#061E8A] transition-colors">Dashboard</Link>
                 <span>›</span>
-                <button onClick={() => navigate(-1)} className="hover:text-[#061E8A] transition-colors">Test Requests</button>
+                <Link to="/lab/tests" className="hover:text-[#061E8A] transition-colors">Test Orders</Link>
                 <span>›</span>
-                <span className="text-gray-600 font-semibold">#{test.requestId}</span>
+                <span className="text-gray-600 font-semibold">Test Request Details</span>
               </div>
               <button
                 onClick={() => navigate(-1)}
@@ -151,10 +151,15 @@ function TestDetails() {
             </div>
 
             {/* Page title and status header */}
-            <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-center justify-between mb-6">
               <div>
-                <h1 className="text-2xl font-bold text-[#0F2E6B] tracking-tight">Test Request Details</h1>
-                <p className="text-xs text-gray-500 font-semibold mt-0.5">Track order workflow and manage clinical details.</p>
+                <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight flex items-center gap-2">
+                  <FileText className="text-[#061E8A]" size={26} />
+                  Test Request Details
+                </h1>
+                <p className="text-sm text-gray-400 font-medium mt-0.5">
+                  Full information for this diagnostic test request
+                </p>
               </div>
               <div className="flex items-center gap-3">
                 <span className="text-xs font-bold bg-gray-100 text-gray-500 px-2.5 py-1 rounded-full border border-gray-200 uppercase tracking-wider">

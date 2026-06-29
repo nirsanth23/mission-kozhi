@@ -338,9 +338,10 @@ function UploadReport() {
       switch (template.resultType) {
         case 'NUMERIC':
           payload.valueNumber = parseFloat(numericValue);
-          payload.unit = template.parameters[0].unit;
-          payload.referenceRangeLow = template.parameters[0].refLow;
-          payload.referenceRangeHigh = template.parameters[0].refHigh;
+          const defaultParam = template.parameters?.[0] || { unit: 'unit', refLow: 0, refHigh: 100 };
+          payload.unit = defaultParam.unit;
+          payload.referenceRangeLow = defaultParam.refLow;
+          payload.referenceRangeHigh = defaultParam.refHigh;
           break;
         case 'MULTIPLE_NUMERIC':
           payload.panelResultsJson = JSON.stringify(panelResults.map(p => ({
@@ -414,7 +415,7 @@ function UploadReport() {
   // ─── Sub-renderers ─────────────────────────────────────────────────────────
 
   const renderNumericForm = () => {
-    const p = template.parameters[0];
+    const p = template.parameters?.[0] || { name: template?.testName || 'Result', unit: 'unit', refLow: 0, refHigh: 100 };
     const flag = getFlag(numericValue, p.refLow, p.refHigh);
     return (
       <div className="space-y-0">

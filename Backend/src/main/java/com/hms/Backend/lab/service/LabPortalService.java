@@ -1194,6 +1194,7 @@ public class LabPortalService {
         dto.setStatus(item.getStatus());
         dto.setOrderedAt(item.getRequest().getSentToLabAt());
         dto.setBarcode(item.getBarcode());
+        dto.setBarcodeNumber(item.getBarcode());
         dto.setTestName(item.getTestName());
         dto.setTestCode(item.getTestCode());
 
