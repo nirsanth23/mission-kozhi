@@ -43,6 +43,7 @@ public class PatientRegistration {
     private String dob;
     private String insuranceProvider;
     private String insurancePolicyNumber;
+    private String insuranceCoverageType;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

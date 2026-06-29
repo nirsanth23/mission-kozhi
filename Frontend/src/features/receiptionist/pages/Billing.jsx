@@ -67,8 +67,12 @@ export default function Billing() {
       });
       if (res.ok) {
         const data = await res.json();
-        // Sort transactions to display newest first
-        setTransactions(data.sort((a, b) => b.id - a.id));
+        // Sort transactions to display newest invoice first
+        setTransactions(data.sort((a, b) => {
+          const numA = a.invoiceId ? parseInt(a.invoiceId.replace(/\\D/g, "")) || 0 : 0;
+          const numB = b.invoiceId ? parseInt(b.invoiceId.replace(/\\D/g, "")) || 0 : 0;
+          return numB - numA;
+        }));
       } else {
         setTransactions([]);
       }
