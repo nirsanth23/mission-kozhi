@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   ChevronRight, 
   ChevronLeft, 
@@ -17,17 +17,32 @@ import {
   Box
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { getAllInventoryItems } from '../../../services/adminService';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 
 export default function LinenLaundry() {
-  // Demo Data for Inventory
-  const [inventory] = useState([
-    { id: 1, item: 'Bed Sheets', quantity: 1250, location: 'Main Store', status: 'In Stock' },
-    { id: 2, item: 'Pillow Covers', quantity: 980, location: 'Main Store', status: 'In Stock' },
-    { id: 3, item: 'Bath Towels', quantity: 640, location: 'Laundry Unit', status: 'In Stock' },
-    { id: 4, item: 'Patient Gowns', quantity: 820, location: 'Ward Store (3F)', status: 'Low Stock' },
-    { id: 5, item: 'Blankets', quantity: 430, location: 'Ward Store (2F)', status: 'In Stock' },
-  ]);
+  const [inventory, setInventory] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchLaundryItems = async () => {
+      try {
+        const items = await getAllInventoryItems();
+        // filter items marked as category laundry
+        const laundryItems = items?.data?.filter(item => 
+          item.category && item.category.trim().toLowerCase() === 'laundry'
+        ) || items?.filter(item => 
+          item.category && item.category.trim().toLowerCase() === 'laundry'
+        ) || [];
+        setInventory(laundryItems);
+      } catch (err) {
+        console.error("Failed to load laundry inventory", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchLaundryItems();
+  }, []);
 
   // Demo Data for Laundry Cycles
   const cycles = [
@@ -80,9 +95,9 @@ export default function LinenLaundry() {
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden">
           <div className="p-5 flex items-center justify-between border-b border-slate-100">
             <h2 className="text-[15px] font-bold text-slate-800">Linen Inventory</h2>
-            <button className="bg-[#0F2E6B] text-white px-4 py-2 rounded-lg text-[13px] font-bold flex items-center gap-2 hover:bg-[#1a3d82] transition active:scale-[0.98]">
+            <Link to="/admin/laundry/add" className="bg-[#0F2E6B] text-white px-4 py-2 rounded-lg text-[13px] font-bold flex items-center gap-2 hover:bg-[#1a3d82] transition active:scale-[0.98]">
               <Plus size={16} /> Add Item
-            </button>
+            </Link>
           </div>
           <div className="overflow-x-auto flex-1">
             <table className="w-full text-left border-collapse">
@@ -96,49 +111,56 @@ export default function LinenLaundry() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {inventory.map((row) => (
-                  <tr key={row.id} className="hover:bg-slate-50 transition">
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-blue-50/50 flex items-center justify-center text-blue-500">
-                          {/* Generic icon since lucide-react imports vary */}
-                          <Building2 size={16} />
-                        </div>
-                        <span className="text-[14px] font-semibold text-slate-700">{row.item}</span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 text-[14px] font-medium text-slate-600">
-                      {row.quantity.toLocaleString()}
-                    </td>
-                    <td className="px-6 py-4 text-[13px] text-slate-500 font-medium">
-                      {row.location}
-                    </td>
-                    <td className="px-6 py-4">
-                      {row.status === 'In Stock' ? (
-                        <span className="inline-flex px-3 py-1 bg-green-50 text-green-600 text-[11px] font-bold rounded-full">
-                          In Stock
-                        </span>
-                      ) : (
-                        <span className="inline-flex px-3 py-1 bg-orange-50 text-orange-600 text-[11px] font-bold rounded-full">
-                          Low Stock
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3 text-slate-400">
-                        <button className="hover:text-blue-600 transition"><Edit2 size={15} /></button>
-                        <button className="hover:text-blue-600 transition"><Eye size={15} /></button>
-                      </div>
+                {inventory.length === 0 ? (
+                  <tr>
+                    <td colSpan="5" className="px-6 py-8 text-center text-slate-500 font-medium">
+                      {loading ? "Loading laundry inventory..." : "No laundry items found. Add some new stock!"}
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  inventory.map((row) => (
+                    <tr key={row.id} className="hover:bg-slate-50 transition">
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-lg bg-blue-50/50 flex items-center justify-center text-blue-500">
+                            <Building2 size={16} />
+                          </div>
+                          <span className="text-[14px] font-semibold text-slate-700">{row.name || row.itemName}</span>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 text-[14px] font-medium text-slate-600">
+                        {Number(row.stock || row.currentQuantity || 0).toLocaleString()} {row.unit}
+                      </td>
+                      <td className="px-6 py-4 text-[13px] text-slate-500 font-medium">
+                        {row.storageLocation || 'Main Store'}
+                      </td>
+                      <td className="px-6 py-4">
+                        {row.status === 'Active' || row.status === 'SUFFICIENT' ? (
+                          <span className="inline-flex px-3 py-1 bg-green-50 text-green-600 text-[11px] font-bold rounded-full">
+                            In Stock
+                          </span>
+                        ) : (
+                          <span className="inline-flex px-3 py-1 bg-orange-50 text-orange-600 text-[11px] font-bold rounded-full">
+                            {row.status || 'Low Stock'}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-3 text-slate-400">
+                          <button className="hover:text-blue-600 transition"><Edit2 size={15} /></button>
+                          <button className="hover:text-blue-600 transition"><Eye size={15} /></button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
           
           {/* Pagination Footer */}
           <div className="p-4 border-t border-slate-100 flex items-center justify-between text-[12px] text-slate-400 font-medium bg-slate-50/50">
-            <span>Showing 1 to 5 of 8 items</span>
+            <span>Showing {inventory.length} items</span>
             <div className="flex items-center gap-1">
               <button className="w-7 h-7 rounded border border-slate-200 flex items-center justify-center hover:bg-slate-100 transition"><ChevronLeft size={14}/></button>
               <button className="w-7 h-7 rounded bg-[#0F2E6B] text-white font-bold flex items-center justify-center">1</button>

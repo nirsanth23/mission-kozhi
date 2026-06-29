@@ -52,7 +52,7 @@ export default function InventoryControl() {
   const [activeTab, setActiveTab] = useState("All Items");
   const [searchQuery, setSearchQuery] = useState("");
 
-  const tabs = ["All Items", "Consumables", "Equipment", "Lab Supplies", "Medicines"];
+  const tabs = ["All Items", "Consumables", "Equipment", "Lab Supplies", "Laundry", "Medicines"];
 
   const navigate = useNavigate();
 
@@ -523,10 +523,7 @@ export default function InventoryControl() {
               <Filter size={13} />
               <span>Filter</span>
             </button>
-            <button className="flex items-center gap-1.5 px-3 py-1.5 border border-gray-200 rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-slate-50 transition-all cursor-pointer">
-              <Download size={13} />
-              <span>Export</span>
-            </button>
+
           </div>
         </div>
 
