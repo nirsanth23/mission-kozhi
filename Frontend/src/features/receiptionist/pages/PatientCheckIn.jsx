@@ -575,9 +575,6 @@ export default function PatientCheckIn() {
 
               {/* Action Buttons */}
               <div className="ci-verify-actions">
-                <button className="ci-change-btn" onClick={() => { setFound(null); setSearchVal(""); }}>
-                  <Calendar size={15} /> Change Appointment
-                </button>
                 <button
                   className="ci-checkin-btn flex items-center justify-center gap-2"
                   onClick={handleCheckIn}
@@ -701,7 +698,6 @@ export default function PatientCheckIn() {
               >
                 <option value="Cash">Cash</option>
                 <option value="Card">Card</option>
-                <option value="Insurance">Insurance</option>
               </select>
             </div>
 

@@ -673,14 +673,22 @@ export default function PatientRegistration() {
                   <label className="text-[12px] font-bold leading-[16px] text-[#191C1E] block">
                     Provider Name
                   </label>
-                  <input
-                    type="text"
-                    name="insuranceProvider"
-                    value={form.insuranceProvider}
-                    onChange={handleInputChange}
-                    placeholder="e.g. BlueCross / Aetna"
-                    className="w-full h-11 px-4 border border-[#C5C5D4] rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#001261]/10 focus:border-[#001261] transition-all font-normal text-[#0B1C30] placeholder-[#6B7280]"
-                  />
+                  <div className="relative">
+                    <select
+                      name="insuranceProvider"
+                      value={form.insuranceProvider}
+                      onChange={handleInputChange}
+                      className={`w-full h-11 px-4 pr-10 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#001261]/10 focus:border-[#001261] transition-all font-normal appearance-none ${
+                        form.insuranceProvider ? "text-[#0B1C30]" : "text-[#6B7280]"
+                      } border-[#C5C5D4] cursor-pointer`}
+                    >
+                      <option value="" className="text-[#6B7280]">Select Provider...</option>
+                      <option value="Aetna" className="text-[#0B1C30]">Aetna</option>
+                      <option value="Medicare" className="text-[#0B1C30]">Medicare</option>
+                      <option value="Sri Lanka Insurance" className="text-[#0B1C30]">Sri Lanka Insurance</option>
+                    </select>
+                    <ChevronDown size={18} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                  </div>
                 </div>
 
                 {/* Policy Number with Verify Button */}
@@ -706,7 +714,7 @@ export default function PatientRegistration() {
                         type="button"
                         onClick={verifyInsurance}
                         disabled={isVerifyingInsurance}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 px-[12px] py-[6px] h-[28px] bg-[#2170E4] hover:bg-[#1b60c9] disabled:bg-slate-300 text-white text-xs font-semibold rounded-[6px] transition shrink-0 cursor-pointer shadow-sm flex items-center justify-center"
+                        className="absolute right-1 top-1 bottom-1 px-4 bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#061E8A] text-[12px] font-bold rounded-md transition-colors border border-gray-200 cursor-pointer flex items-center justify-center shrink-0"
                       >
                         {isVerifyingInsurance ? (
                           <Loader2 className="animate-spin" size={14} />

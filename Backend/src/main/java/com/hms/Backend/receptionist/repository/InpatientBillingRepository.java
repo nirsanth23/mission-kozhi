@@ -9,4 +9,5 @@ import java.util.List;
 @Repository
 public interface InpatientBillingRepository extends JpaRepository<InpatientBilling, Long> {
     List<InpatientBilling> findAllByOrderByIdDesc();
+    java.util.Optional<InpatientBilling> findByInvoiceId(String invoiceId);
 }
