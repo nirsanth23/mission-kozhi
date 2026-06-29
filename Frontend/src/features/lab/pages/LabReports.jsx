@@ -10,10 +10,12 @@ import {
   Printer, 
   ChevronLeft, 
   ChevronRight, 
-  TruckElectric
+  TruckElectric,
+  FileStack
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
+import { Link } from 'react-router-dom';
 import { getMyReports } from '../services/labService';
 
 const LabReports = () => {
@@ -132,10 +134,23 @@ const LabReports = () => {
         <Sidebar />
         <div className="flex-1 overflow-auto bg-[#F8F9FB] p-6">
           
-          {/* Page title and description */}
-          <div className="mb-8">
-            <h1 className="text-2xl font-bold text-gray-900">Reports Archive</h1>
-            <p className="text-gray-500">View and print all submitted lab reports</p>
+          {/* Breadcrumb */}
+          <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-3">
+            <Link to="/lab/dashboard" className="hover:text-[#061E8A] transition-colors">Dashboard</Link>
+            <span>›</span>
+            <span className="text-gray-600 font-semibold">Reports Archive</span>
+          </div>
+
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight flex items-center gap-2">
+                <FileStack className="text-[#061E8A]" size={26} />
+                Reports Archive
+              </h1>
+              <p className="text-sm text-gray-400 font-medium mt-0.5">
+                Browse and download all completed lab test reports
+              </p>
+            </div>
           </div>
 
           {/* Summary statistics cards */}

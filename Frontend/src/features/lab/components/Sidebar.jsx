@@ -2,9 +2,9 @@ import React, { useState, useEffect } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { 
   Home, 
-  ClipboardPlus, 
-  Droplet, 
-  TestTube, 
+  ClipboardList, 
+  Beaker, 
+  Cpu, 
   FileText, 
   FileStack, 
   Microscope, 
@@ -78,9 +78,9 @@ const Sidebar = () => {
 
   const menuItems = [
     { icon: Home, label: "Dashboard", path: "/lab/dashboard" },
-    { icon: ClipboardPlus, label: "Test Orders", path: "/lab/tests" },
-    { icon: Droplet, label: "Sample Collection", path: "/lab/sample-collection" },
-    { icon: TestTube, label: "Test Processing", path: "/lab/test-processing" },
+    { icon: ClipboardList, label: "Test Orders", path: "/lab/tests" },
+    { icon: Beaker, label: "Sample Collection", path: "/lab/sample-collection" },
+    { icon: Cpu, label: "Test Processing", path: "/lab/test-processing" },
     { icon: FileText, label: "Report Entry", path: "/lab/upload" },
     { icon: ShieldCheck, label: "Validate & Release", path: "/lab/validate-release", badge: true },
     { icon: MessageSquare, label: "Messages", path: "/lab/messages", messageBadge: true },
@@ -120,15 +120,15 @@ const Sidebar = () => {
                 >
                   <div className="flex items-center gap-4">
                     <Icon size={20} />
-                    <span className="text-[14px]">{item.label}</span>
+                    <span className="text-[14px] whitespace-nowrap">{item.label}</span>
                   </div>
                   {item.badge && pendingCount > 0 && (
-                    <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 mr-4 animate-pulse">
+                    <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 mr-0 animate-pulse">
                       {pendingCount}
                     </span>
                   )}
                   {item.messageBadge && unreadMessages > 0 && (
-                    <span className="bg-blue-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 mr-4">
+                    <span className="bg-blue-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 mr-0">
                       {unreadMessages > 9 ? '9+' : unreadMessages}
                     </span>
                   )}

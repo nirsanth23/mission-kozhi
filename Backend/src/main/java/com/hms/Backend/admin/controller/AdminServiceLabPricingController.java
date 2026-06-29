@@ -20,6 +20,9 @@ import com.hms.Backend.admin.model.AdminServiceLabNursePricingSection;
 import com.hms.Backend.admin.model.enums.PricingCategory;
 import com.hms.Backend.admin.service.AdminServiceLabPricingService;
 import com.hms.Backend.admin.service.AdminServiceLabPricingService.PricingItemRequest;
+import com.hms.Backend.lab.model.enums.LabCategory;
+import com.hms.Backend.lab.model.enums.SampleType;
+import com.hms.Backend.lab.model.enums.ResultType;
 
 /**
  * This controller handles API requests for managing lab test pricing 
@@ -103,7 +106,8 @@ public class AdminServiceLabPricingController {
 
         return ResponseEntity.status(HttpStatus.CREATED).body(pricingService.createItem(
             request.getSectionKey(), request.getSectionTitle(), request.getName(), 
-            request.getTestCode(), request.getCharge(), request.getStatus(), request.getDisplayOrder()
+            request.getTestCode(), request.getCharge(), request.getStatus(), request.getDisplayOrder(),
+            request.getLabCategory(), request.getSampleType(), request.getResultType(), request.getParameterSchema()
         ));
     }
 
@@ -114,7 +118,8 @@ public class AdminServiceLabPricingController {
 
         Map<String, Object> saved = pricingService.updateItem(
             id, request.getSectionKey(), request.getSectionTitle(), request.getName(), 
-            request.getTestCode(), request.getCharge(), request.getStatus(), request.getDisplayOrder()
+            request.getTestCode(), request.getCharge(), request.getStatus(), request.getDisplayOrder(),
+            request.getLabCategory(), request.getSampleType(), request.getResultType(), request.getParameterSchema()
         );
         if (saved == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Item not found"));
         return ResponseEntity.ok(saved);
@@ -167,6 +172,10 @@ public class AdminServiceLabPricingController {
         private BigDecimal charge;
         private String status;
         private Integer displayOrder;
+        private LabCategory labCategory;
+        private SampleType sampleType;
+        private ResultType resultType;
+        private String parameterSchema;
 
         public String getSectionKey() { return sectionKey; }
         public void setSectionKey(String sectionKey) { this.sectionKey = sectionKey; }
@@ -182,5 +191,13 @@ public class AdminServiceLabPricingController {
         public void setStatus(String status) { this.status = status; }
         public Integer getDisplayOrder() { return displayOrder; }
         public void setDisplayOrder(Integer displayOrder) { this.displayOrder = displayOrder; }
+        public LabCategory getLabCategory() { return labCategory; }
+        public void setLabCategory(LabCategory labCategory) { this.labCategory = labCategory; }
+        public SampleType getSampleType() { return sampleType; }
+        public void setSampleType(SampleType sampleType) { this.sampleType = sampleType; }
+        public ResultType getResultType() { return resultType; }
+        public void setResultType(ResultType resultType) { this.resultType = resultType; }
+        public String getParameterSchema() { return parameterSchema; }
+        public void setParameterSchema(String parameterSchema) { this.parameterSchema = parameterSchema; }
     }
 }

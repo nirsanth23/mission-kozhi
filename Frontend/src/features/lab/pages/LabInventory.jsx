@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
+import { Link } from 'react-router-dom';
 import {
   getInventoryItems,
   getInventoryAlerts,
@@ -448,10 +449,22 @@ export default function LabInventory() {
           <div className="p-6 max-w-7xl mx-auto space-y-6">
 
             {/* Page header and navigation tabs */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            {/* Breadcrumb */}
+            <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-3">
+              <Link to="/lab/dashboard" className="hover:text-[#061E8A] transition-colors">Dashboard</Link>
+              <span>›</span>
+              <span className="text-gray-600 font-semibold">Lab Inventory</span>
+            </div>
+
+            <div className="flex items-center justify-between mb-6">
               <div>
-                <h1 className="text-2xl font-black text-gray-900 tracking-tight">Lab Inventory</h1>
-                <p className="text-sm text-gray-500 font-medium">Manage reagents, supplies, and stock levels</p>
+                <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight flex items-center gap-2">
+                  <Package className="text-[#061E8A]" size={26} />
+                  Lab Inventory
+                </h1>
+                <p className="text-sm text-gray-400 font-medium mt-0.5">
+                  Monitor reagents, supplies and equipment stock levels
+                </p>
               </div>
               <div className="flex bg-white rounded-2xl shadow-sm border border-gray-100 p-1">
                 {['Stock Overview', 'Alerts', 'Reagent Config', 'Reports'].map(tab => (

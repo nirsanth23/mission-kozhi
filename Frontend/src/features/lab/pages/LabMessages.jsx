@@ -5,6 +5,7 @@ import {
 import Swal from 'sweetalert2';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
+import { Link } from 'react-router-dom';
 import { 
   getInbox, getSentMessages, getUnreadMessageCount, getMessageById, getMessageThread, sendMessage, deleteMessage, getColleagues, getLabProfile
 } from '../services/labService';
@@ -345,15 +346,22 @@ function LabMessages() {
       <div className="flex flex-1 overflow-hidden">
         <Sidebar />
         <main className="flex-1 overflow-auto p-8 flex flex-col">
+          {/* Breadcrumb */}
+          <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-3">
+            <Link to="/lab/dashboard" className="hover:text-[#061E8A] transition-colors">Dashboard</Link>
+            <span>›</span>
+            <span className="text-gray-600 font-semibold">Messages</span>
+          </div>
+
           {/* Header */}
           <div className="flex items-center justify-between shrink-0 mb-6">
             <div>
-              <h1 className="text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
-                <MessageSquare className="text-[#061E8A]" size={28} />
+              <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight flex items-center gap-2">
+                <MessageSquare className="text-[#061E8A]" size={26} />
                 Messages
               </h1>
-              <p className="text-sm text-gray-500 mt-1 font-medium">
-                Communicate with your lab team
+              <p className="text-sm text-gray-400 font-medium mt-0.5">
+                Internal communication with doctors and hospital staff
               </p>
             </div>
             {view !== 'compose' && (

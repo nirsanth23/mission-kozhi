@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Loader2, Activity, CheckCircle2, XCircle, AlertCircle } from 'lucide-react';
+import { Search, Loader2, Microscope, CheckCircle2, XCircle, AlertCircle } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { Link } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
 import { getAvailability, toggleAvailability, getLabProfile } from '../services/labService';
@@ -63,14 +64,21 @@ function LabAvailability() {
         <Sidebar />
         <div className="flex-1 overflow-auto">
           <div className="px-8 py-8 max-w-6xl mx-auto">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+            {/* Breadcrumb */}
+            <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-3">
+              <Link to="/lab/dashboard" className="hover:text-[#061E8A] transition-colors">Dashboard</Link>
+              <span>›</span>
+              <span className="text-gray-600 font-semibold">Lab Availability</span>
+            </div>
+
+            <div className="flex items-center justify-between mb-6">
               <div>
-                <h1 className="text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
-                  <Activity className="text-[#061E8A]" size={28} />
-                  Lab Services Availability
+                <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight flex items-center gap-2">
+                  <Microscope className="text-[#061E8A]" size={26} />
+                  Lab Availability
                 </h1>
-                <p className="text-sm text-gray-500 mt-1 font-medium">
-                  Manage which tests are currently available in the <span className="text-[#061E8A] font-bold">{profile?.assignedLab || 'Loading...'}</span>
+                <p className="text-sm text-gray-400 font-medium mt-0.5">
+                  Configure which tests are currently available for ordering
                 </p>
               </div>
 
