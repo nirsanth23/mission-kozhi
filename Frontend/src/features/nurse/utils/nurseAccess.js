@@ -8,15 +8,21 @@ export const getSidebarItemsForAssignment = (assignmentType, hasReliableContext,
 
   switch (assignmentType) {
     case 'HEAD_NURSE':
-      return filterPaths(['/nurse', '/nurse/beds', '/nurse/schedule', '/nurse/notifications', '/nurse/settings']);
+      return filterPaths(['/nurse', '/nurse/schedule', '/nurse/notifications', '/nurse/settings', '/nurse/beds']);
+    case 'WARD_INCHARGE_NURSE':
+      return filterPaths(['/nurse', '/nurse/beds', '/nurse/patients', '/nurse/vitals', '/nurse/daily-notes', '/nurse/patient-transfer', '/nurse/discharge-management', '/nurse/schedule', '/nurse/notifications', '/nurse/settings']);
+    case 'STAFF_NURSE':
     case 'WARD_NURSE':
-      return filterPaths(['/nurse', '/nurse/beds', '/nurse/patients', '/nurse/schedule', '/nurse/inventory', '/nurse/settings']);
+      return filterPaths(['/nurse', '/nurse/beds', '/nurse/patients', '/nurse/vitals', '/nurse/daily-notes', '/nurse/schedule', '/nurse/notifications', '/nurse/settings']);
+    case 'ICU_NURSE':
+      return filterPaths(['/nurse', '/nurse/beds', '/nurse/vitals', '/nurse/daily-notes', '/nurse/schedule', '/nurse/notifications', '/nurse/settings']);
     case 'OT_NURSE':
-      return filterPaths(['/nurse', '/nurse/ot-schedule', '/nurse/patients', '/nurse/daily-notes', '/nurse/notifications', '/nurse/settings']);
+      return filterPaths(['/nurse', '/nurse/ot-schedule', '/nurse/daily-notes', '/nurse/schedule', '/nurse/notifications', '/nurse/settings']);
     case 'DRESSING_NURSE':
-      return filterPaths(['/nurse', '/nurse/patients', '/nurse/daily-notes', '/nurse/notifications', '/nurse/settings']);
+      return filterPaths(['/nurse', '/nurse/patients', '/nurse/daily-notes', '/nurse/schedule', '/nurse/notifications', '/nurse/settings']);
+    case 'OUTPATIENT_NURSE':
     case 'OUTPATIENT_ASSISTANT_NURSE':
-      return filterPaths(['/nurse', '/nurse/schedule', '/nurse/patients', '/nurse/daily-notes', '/nurse/notifications', '/nurse/settings']);
+      return filterPaths(['/nurse', '/nurse/patients', '/nurse/vitals', '/nurse/schedule', '/nurse/notifications', '/nurse/settings']);
     case 'GENERAL_NURSE':
     default:
       return filterPaths(['/nurse', '/nurse/schedule', '/nurse/notifications', '/nurse/settings']);
@@ -32,14 +38,20 @@ export const canAccessNurseRoute = (path, assignmentType, hasReliableContext) =>
   switch (assignmentType) {
     case 'HEAD_NURSE':
       return ['/nurse/beds', '/nurse/schedule', '/nurse/physicians'].some(p => path.startsWith(p));
-    case 'WARD_NURSE':
+    case 'WARD_INCHARGE_NURSE':
       return ['/nurse/beds', '/nurse/patients', '/nurse/schedule', '/nurse/inventory', '/nurse/admissions', '/nurse/vitals', '/nurse/daily-notes', '/nurse/patient-transfer', '/nurse/inpatient-services', '/nurse/discharge-management', '/nurse/emergency-beds'].some(p => path.startsWith(p));
+    case 'STAFF_NURSE':
+    case 'WARD_NURSE':
+      return ['/nurse/beds', '/nurse/patients', '/nurse/schedule', '/nurse/vitals', '/nurse/daily-notes', '/nurse/emergency-beds', '/nurse/inpatient-services'].some(p => path.startsWith(p));
+    case 'ICU_NURSE':
+      return ['/nurse/beds', '/nurse/patients', '/nurse/vitals', '/nurse/daily-notes', '/nurse/schedule', '/nurse/emergency-beds', '/nurse/inpatient-services'].some(p => path.startsWith(p));
     case 'OT_NURSE':
-      return ['/nurse/ot-schedule', '/nurse/patients', '/nurse/daily-notes'].some(p => path.startsWith(p));
+      return ['/nurse/ot-schedule', '/nurse/patients', '/nurse/daily-notes', '/nurse/schedule'].some(p => path.startsWith(p));
     case 'DRESSING_NURSE':
-      return ['/nurse/patients', '/nurse/daily-notes'].some(p => path.startsWith(p));
+      return ['/nurse/patients', '/nurse/daily-notes', '/nurse/schedule'].some(p => path.startsWith(p));
+    case 'OUTPATIENT_NURSE':
     case 'OUTPATIENT_ASSISTANT_NURSE':
-      return ['/nurse/schedule', '/nurse/patients', '/nurse/daily-notes'].some(p => path.startsWith(p));
+      return ['/nurse/schedule', '/nurse/patients', '/nurse/vitals', '/nurse/daily-notes'].some(p => path.startsWith(p));
     case 'GENERAL_NURSE':
     default:
       return ['/nurse/schedule'].some(p => path.startsWith(p));

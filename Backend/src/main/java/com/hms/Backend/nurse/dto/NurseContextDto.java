@@ -15,6 +15,21 @@ public class NurseContextDto {
     private Long assignedDepartmentId;
     private String assignedDepartmentName;
     private String assignedDepartmentCode;
+    private String nurseCategory;
+    private String departmentType;
+    private Long departmentId;
+    private String departmentName;
+    private String clinicalAreaType;
+    private String targetType;
+    private Long targetId;
+    private String targetName;
+    private boolean isIncharge;
+    private String workType;
+    private Long shiftId;
+    private String shiftLabel;
+    private String shiftStart;
+    private String shiftEnd;
+    private String shiftDate;
     private List<String> shiftAssignments;
     private List<String> permissions;
     private List<String> features;
@@ -49,4 +64,34 @@ public class NurseContextDto {
     public void setPermissions(List<String> permissions) { this.permissions = permissions; }
     public List<String> getFeatures() { return features; }
     public void setFeatures(List<String> features) { this.features = features; }
+    public String getNurseCategory() { return nurseCategory; }
+    public void setNurseCategory(String nurseCategory) { this.nurseCategory = nurseCategory; }
+    public String getDepartmentType() { return departmentType; }
+    public void setDepartmentType(String departmentType) { this.departmentType = departmentType; }
+    public Long getDepartmentId() { return departmentId; }
+    public void setDepartmentId(Long departmentId) { this.departmentId = departmentId; }
+    public String getDepartmentName() { return departmentName; }
+    public void setDepartmentName(String departmentName) { this.departmentName = departmentName; }
+    public String getClinicalAreaType() { return clinicalAreaType; }
+    public void setClinicalAreaType(String clinicalAreaType) { this.clinicalAreaType = clinicalAreaType; }
+    public String getTargetType() { return targetType; }
+    public void setTargetType(String targetType) { this.targetType = targetType; }
+    public Long getTargetId() { return targetId; }
+    public void setTargetId(Long targetId) { this.targetId = targetId; }
+    public String getTargetName() { return targetName; }
+    public void setTargetName(String targetName) { this.targetName = targetName; }
+    public boolean getIsIncharge() { return isIncharge; }
+    public void setIsIncharge(boolean isIncharge) { this.isIncharge = isIncharge; }
+    public String getWorkType() { return workType; }
+    public void setWorkType(String workType) { this.workType = workType; }
+    public Long getShiftId() { return shiftId; }
+    public void setShiftId(Long shiftId) { this.shiftId = shiftId; }
+    public String getShiftLabel() { return shiftLabel; }
+    public void setShiftLabel(String shiftLabel) { this.shiftLabel = shiftLabel; }
+    public String getShiftStart() { return shiftStart; }
+    public void setShiftStart(String shiftStart) { this.shiftStart = shiftStart; }
+    public String getShiftEnd() { return shiftEnd; }
+    public void setShiftEnd(String shiftEnd) { this.shiftEnd = shiftEnd; }
+    public String getShiftDate() { return shiftDate; }
+    public void setShiftDate(String shiftDate) { this.shiftDate = shiftDate; }
 }

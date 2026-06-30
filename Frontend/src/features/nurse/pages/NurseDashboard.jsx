@@ -180,18 +180,62 @@ export default function NurseDashboard() {
     <NurseLayout>
       <div className="flex flex-col gap-6 px-2 py-4">
         {hasReliableContext && (
-          <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-4 flex justify-between items-center shadow-sm">
-            <div>
-              <h2 className="text-sm font-black text-indigo-900 uppercase tracking-widest">{assignmentType.replace(/_/g, ' ')}</h2>
-              <p className="text-xs text-indigo-600 font-semibold mt-1">
-                {nurseContext?.assignedWardCode ? `Assigned to Ward: ${nurseContext.assignedWardCode}` : "General Assignment Context"}
-              </p>
+          <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-4 shadow-sm mb-2">
+            <div className="flex justify-between items-start">
+              <div>
+                <h2 className="text-lg font-black text-indigo-900 uppercase tracking-widest">
+                  {assignmentType === 'WARD_INCHARGE_NURSE' ? 'Ward Incharge' :
+                   assignmentType === 'HEAD_NURSE' ? 'Global Nursing Administration' :
+                   assignmentType === 'STAFF_NURSE' ? 'Staff Nurse' :
+                   assignmentType === 'ICU_NURSE' ? 'ICU Nurse' :
+                   assignmentType === 'OT_NURSE' ? 'OT Nurse' :
+                   assignmentType === 'DRESSING_NURSE' ? 'Dressing Nurse' :
+                   assignmentType === 'OUTPATIENT_NURSE' ? 'Outpatient Nurse' :
+                   assignmentType.replace(/_/g, ' ')}
+                </h2>
+                <p className="text-sm text-indigo-700 font-bold mt-1 flex items-center gap-2">
+                  {nurseContext?.targetName ? `Target: ${nurseContext.targetName}` : 
+                   nurseContext?.assignedWardCode ? `Ward: ${nurseContext.assignedWardCode}` : 
+                   "Assignment not configured yet"}
+                  {nurseContext?.departmentName && <span className="text-indigo-400">| {nurseContext.departmentName}</span>}
+                </p>
+                {nurseContext?.shiftLabel && (
+                  <p className="text-xs text-indigo-500 font-semibold mt-1">
+                    Shift: {nurseContext.shiftLabel} 
+                    {nurseContext.shiftStart && nurseContext.shiftEnd ? ` (${nurseContext.shiftStart} - ${nurseContext.shiftEnd})` : ''}
+                  </p>
+                )}
+              </div>
+              {assignmentType === 'HEAD_NURSE' && (
+                <span className="px-3 py-1 bg-indigo-600 text-white text-[10px] font-bold rounded-full uppercase tracking-wider">
+                  Head Nurse Privileges
+                </span>
+              )}
             </div>
-            {assignmentType === 'HEAD_NURSE' && (
-              <span className="px-3 py-1 bg-indigo-600 text-white text-[10px] font-bold rounded-full uppercase tracking-wider">
-                Head Nurse Privileges
-              </span>
-            )}
+            
+            <div className="mt-4 pt-3 border-t border-indigo-100/50 flex flex-wrap gap-2">
+              {assignmentType === 'HEAD_NURSE' && (
+                <span className="text-xs text-indigo-800 font-semibold">Includes: All nurse/area coverage overview • Shift coverage quick action • Notifications</span>
+              )}
+              {assignmentType === 'WARD_INCHARGE_NURSE' && (
+                <span className="text-xs text-indigo-800 font-semibold">Includes: Ward patients • Ward rooms • Ward staff coverage • Transfer/discharge coordination quick actions</span>
+              )}
+              {assignmentType === 'STAFF_NURSE' && (
+                <span className="text-xs text-indigo-800 font-semibold">Includes: Patient care • Vitals • Daily notes • Own schedule</span>
+              )}
+              {assignmentType === 'ICU_NURSE' && (
+                <span className="text-xs text-indigo-800 font-semibold">Includes: Critical vitals • ICU beds/patients fallback • Own schedule</span>
+              )}
+              {assignmentType === 'OT_NURSE' && (
+                <span className="text-xs text-indigo-800 font-semibold">Includes: OT schedule • OT notes/tasks • Own schedule</span>
+              )}
+              {assignmentType === 'DRESSING_NURSE' && (
+                <span className="text-xs text-indigo-800 font-semibold">Includes: Dressing tasks/wound notes • Own schedule</span>
+              )}
+              {(assignmentType === 'OUTPATIENT_NURSE' || assignmentType === 'OUTPATIENT_ASSISTANT_NURSE') && (
+                <span className="text-xs text-indigo-800 font-semibold">Includes: OPD patient support • Pre-consultation/vitals • Own schedule</span>
+              )}
+            </div>
           </div>
         )}
 

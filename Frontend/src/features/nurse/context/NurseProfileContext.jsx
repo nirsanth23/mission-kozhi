@@ -104,7 +104,25 @@ export const NurseProfileProvider = ({ children }) => {
       features,
       contextLoading,
       contextError,
-      hasReliableContext
+      hasReliableContext,
+      nurseCategory: nurseContext?.nurseCategory,
+      departmentType: nurseContext?.departmentType,
+      departmentId: nurseContext?.departmentId,
+      departmentName: nurseContext?.departmentName,
+      clinicalAreaType: nurseContext?.clinicalAreaType,
+      targetType: nurseContext?.targetType,
+      targetId: nurseContext?.targetId,
+      targetName: nurseContext?.targetName,
+      wardCode: nurseContext?.wardCode,
+      assignedWardId: nurseContext?.assignedWardId,
+      assignedWardCode: nurseContext?.assignedWardCode,
+      isIncharge: nurseContext?.isIncharge,
+      workType: nurseContext?.workType,
+      shiftId: nurseContext?.shiftId,
+      shiftLabel: nurseContext?.shiftLabel,
+      shiftStart: nurseContext?.shiftStart,
+      shiftEnd: nurseContext?.shiftEnd,
+      shiftDate: nurseContext?.shiftDate
     }}>
       {children}
     </NurseProfileContext.Provider>
