@@ -341,9 +341,6 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
   const [editTestCode, setEditTestCode] = useState("");
   const [editCharge, setEditCharge] = useState("");
   const [editStatus, setEditStatus] = useState("Active");
-  const [editSampleType, setEditSampleType] = useState("BLOOD");
-  const [editResultType, setEditResultType] = useState("NUMERIC");
-  const [editParams, setEditParams] = useState([]);
   const [isManualEditTestCode, setIsManualEditTestCode] = useState(false);
 
   const [addItemModal, setAddItemModal] = useState(false);
@@ -351,9 +348,6 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
   const [addTestCode, setAddTestCode] = useState("");
   const [addCharge, setAddCharge] = useState("");
   const [addStatus, setAddStatus] = useState("Active");
-  const [addSampleType, setAddSampleType] = useState("BLOOD");
-  const [addResultType, setAddResultType] = useState("NUMERIC");
-  const [addParams, setAddParams] = useState([]);
   const [isManualTestCode, setIsManualTestCode] = useState(false);
 
   /* delete confirm */
@@ -365,10 +359,7 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
     setEditTestCode(items[idx].testCode || "");
     setEditCharge(items[idx].charge);
     setEditStatus(items[idx].status);
-    setEditSampleType(items[idx].sampleType || "BLOOD");
-    setEditResultType(items[idx].resultType || "NUMERIC");
-    setEditParams(items[idx].parameters || []);
-    setIsManualEditTestCode(true); // Default to true so it doesn't auto-regenerate unless name is cleared
+    setIsManualEditTestCode(true);
     setEditModal({ itemIndex: idx });
   };
 
@@ -400,9 +391,6 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
               testCode: editTestCode.trim(), 
               charge: numericCharge.toFixed(2), 
               status: editStatus,
-              sampleType: editSampleType,
-              resultType: editResultType,
-              parameters: (editResultType === "NUMERIC" || editResultType === "MULTIPLE_NUMERIC") ? editParams : [],
             }
           : item
       )
@@ -441,9 +429,6 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
         testCode: addTestCode.trim(), 
         charge: numericCharge.toFixed(2), 
         status: addStatus,
-        sampleType: addSampleType,
-        resultType: addResultType,
-        parameters: (addResultType === "NUMERIC" || addResultType === "MULTIPLE_NUMERIC") ? addParams : [],
       },
     ]);
 
@@ -452,9 +437,6 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
     setAddTestCode("");
     setAddCharge("");
     setAddStatus("Active");
-    setAddSampleType("BLOOD");
-    setAddResultType("NUMERIC");
-    setAddParams([]);
     setIsManualTestCode(false);
   };
 
@@ -483,9 +465,6 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
                 setAddTestCode("");
                 setAddCharge("");
                 setAddStatus("Active");
-                setAddSampleType("BLOOD");
-                setAddResultType("NUMERIC");
-                setAddParams([]);
                 setIsManualTestCode(false);
                 setAddItemModal(true);
               }}
@@ -499,13 +478,11 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
         {/* table */}
         <div className="overflow-y-auto flex-1 px-7 pb-2">
           {/* column headings */}
-          <div className={`grid ${activeTab === "lab" ? "grid-cols-[1.5fr_0.8fr_0.9fr_1.2fr_0.8fr_0.9fr_auto]" : "grid-cols-[1.5fr_1fr_1.3fr_auto]"} bg-[#F4F6F8] rounded-xl px-4 py-3 mb-3 text-[13px] font-semibold text-[#1E1E1E] gap-4`}>
+          <div className={`grid ${activeTab === "lab" ? "grid-cols-[1.5fr_0.8fr_0.9fr_0.9fr_auto]" : "grid-cols-[1.5fr_1fr_1.3fr_auto]"} bg-[#F4F6F8] rounded-xl px-4 py-3 mb-3 text-[13px] font-semibold text-[#1E1E1E] gap-4`}>
             <span>Test Name</span>
             {activeTab === "lab" && (
               <>
                 <span>Code</span>
-                <span className="text-center">Sample</span>
-                <span className="text-center">Format</span>
               </>
             )}
             <span>Price (LKR)</span>
@@ -520,14 +497,12 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
           {items.map((item, idx) => (
             <div
               key={`detail-${idx}`}
-              className={`grid ${activeTab === "lab" ? "grid-cols-[1.5fr_0.8fr_0.9fr_1.2fr_0.8fr_0.9fr_auto]" : "grid-cols-[1.5fr_1fr_1.3fr_auto]"} items-center px-4 py-3 gap-4 border-b border-slate-50 last:border-0`}
+              className={`grid ${activeTab === "lab" ? "grid-cols-[1.5fr_0.8fr_0.9fr_0.9fr_auto]" : "grid-cols-[1.5fr_1fr_1.3fr_auto]"} items-center px-4 py-3 gap-4 border-b border-slate-50 last:border-0`}
             >
               <span className="text-[14px] text-[#2B3442] truncate font-semibold" title={item.name}>{item.name}</span>
               {activeTab === "lab" && (
                 <>
                   <span className="text-[13px] text-gray-600 font-mono font-bold">{item.testCode || "-"}</span>
-                  <span className="text-[11px] text-gray-500 bg-gray-50 border border-gray-150 rounded-md px-1.5 py-0.5 text-center font-extrabold uppercase truncate" title={item.sampleType}>{item.sampleType || "-"}</span>
-                  <span className="text-[11px] text-blue-700 bg-blue-50 border border-blue-100 rounded-md px-1.5 py-0.5 text-center font-extrabold uppercase truncate" title={item.resultType}>{item.resultType || "-"}</span>
                 </>
               )}
               <span className="text-[14px] text-[#2B3442] tabular-nums">{item.charge}</span>
@@ -605,45 +580,6 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm font-mono"
                   />
                 </div>
-
-                <div className="mb-4">
-                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Sample Type</label>
-                  <select
-                    value={editSampleType}
-                    onChange={(e) => setEditSampleType(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm font-semibold cursor-pointer"
-                  >
-                    <option value="BLOOD">BLOOD (Blood Draw)</option>
-                    <option value="SERUM">SERUM (Serum Sample)</option>
-                    <option value="URINE">URINE (Urine Sample)</option>
-                    <option value="STOOL">STOOL (Stool Sample)</option>
-                    <option value="SWAB">SWAB (Swab Test)</option>
-                    <option value="TISSUE">TISSUE (Biopsy/Tissue)</option>
-                    <option value="CELLS">CELLS (Cytology Smear)</option>
-                    <option value="CULTURE">CULTURE (Microbiology Culture)</option>
-                  </select>
-                </div>
-
-                <div className="mb-4">
-                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Result Format</label>
-                  <select
-                    value={editResultType}
-                    onChange={(e) => setEditResultType(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm font-semibold cursor-pointer"
-                  >
-                    <option value="NUMERIC">NUMERIC (Single Value)</option>
-                    <option value="MULTIPLE_NUMERIC">MULTIPLE_NUMERIC (Profile Panel)</option>
-                    <option value="TEXT">TEXT (Simple Note)</option>
-                    <option value="POSITIVE_NEGATIVE">POSITIVE_NEGATIVE (Screening)</option>
-                    <option value="TEXT_REPORT">TEXT_REPORT (Detailed Narrative)</option>
-                    <option value="STRUCTURED_TEXT">STRUCTURED_TEXT (Template Findings)</option>
-                    <option value="SENSITIVITY_TABLE">SENSITIVITY_TABLE (Antibiotic Grid)</option>
-                  </select>
-                </div>
-
-                {(editResultType === "NUMERIC" || editResultType === "MULTIPLE_NUMERIC") && (
-                  <ParameterBuilder params={editParams} setParams={setEditParams} testName={editName} />
-                )}
               </>
             )}
 
@@ -721,45 +657,6 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm font-mono"
                   />
                 </div>
-
-                <div className="mb-4">
-                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Sample Type</label>
-                  <select
-                    value={addSampleType}
-                    onChange={(e) => setAddSampleType(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm font-semibold cursor-pointer"
-                  >
-                    <option value="BLOOD">BLOOD (Blood Draw)</option>
-                    <option value="SERUM">SERUM (Serum Sample)</option>
-                    <option value="URINE">URINE (Urine Sample)</option>
-                    <option value="STOOL">STOOL (Stool Sample)</option>
-                    <option value="SWAB">SWAB (Swab Test)</option>
-                    <option value="TISSUE">TISSUE (Biopsy/Tissue)</option>
-                    <option value="CELLS">CELLS (Cytology Smear)</option>
-                    <option value="CULTURE">CULTURE (Microbiology Culture)</option>
-                  </select>
-                </div>
-
-                <div className="mb-4">
-                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Result Format</label>
-                  <select
-                    value={addResultType}
-                    onChange={(e) => setAddResultType(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm font-semibold cursor-pointer"
-                  >
-                    <option value="NUMERIC">NUMERIC (Single Value)</option>
-                    <option value="MULTIPLE_NUMERIC">MULTIPLE_NUMERIC (Profile Panel)</option>
-                    <option value="TEXT">TEXT (Simple Note)</option>
-                    <option value="POSITIVE_NEGATIVE">POSITIVE_NEGATIVE (Screening)</option>
-                    <option value="TEXT_REPORT">TEXT_REPORT (Detailed Narrative)</option>
-                    <option value="STRUCTURED_TEXT">STRUCTURED_TEXT (Template Findings)</option>
-                    <option value="SENSITIVITY_TABLE">SENSITIVITY_TABLE (Antibiotic Grid)</option>
-                  </select>
-                </div>
-
-                {(addResultType === "NUMERIC" || addResultType === "MULTIPLE_NUMERIC") && (
-                  <ParameterBuilder params={addParams} setParams={setAddParams} testName={addName} />
-                )}
               </>
             )}
 
