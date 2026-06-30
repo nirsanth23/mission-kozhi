@@ -59,6 +59,7 @@ public class StaffDirectoryController {
                     Map<String, String> m = new LinkedHashMap<>();
                     m.put("id", n.getNurseId());
                     m.put("assignment", n.getWardNumber());
+                    m.put("nurseType", n.getNurseType());
                     return m;
                 })
                 .sorted((a, b) -> a.get("id").compareTo(b.get("id")))
