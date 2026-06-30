@@ -224,10 +224,8 @@ export default function DutySchedule() {
         }
 
         if (mainCategory === "Inpatient (IPD)") {
-          const wardFound = currentSectionTitle?.match(/Ward|ICU|Emergency|Unit|Observation/i) ? currentSectionTitle : "";
-          // Extract base ward name from section title (e.g. "General Ward (Ward 1)" -> "General Ward")
-          const baseTitle = currentSectionTitle.split(' (')[0];
-          return staff.assignment === currentSectionTitle || staff.assignment === baseTitle || (staff.assignment === "ICU" && currentSectionTitle.includes("ICU"));
+          // Allow any normal nurse to be assigned to any inpatient ward
+          return true;
         }
       }
       return true;

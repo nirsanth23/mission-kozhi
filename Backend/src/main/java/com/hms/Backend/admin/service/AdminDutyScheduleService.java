@@ -15,6 +15,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import com.hms.Backend.admin.repository.WardRepository;
+import com.hms.Backend.admin.model.Ward;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,18 +43,21 @@ public class AdminDutyScheduleService {
     private final ObjectMapper objectMapper;
     private final LabTechnicianNotificationRepository labTechnicianNotificationRepository;
     private final com.hms.Backend.nurse.repository.NurseNotificationRepository nurseNotificationRepository;
+    private final WardRepository wardRepository;
 
     public AdminDutyScheduleService(
             AdminDutyScheduleWeekRepository weekRepository,
             AdminDoctorFeeConfigRepository doctorFeeRepository,
             ObjectMapper objectMapper,
             LabTechnicianNotificationRepository labTechnicianNotificationRepository,
-            com.hms.Backend.nurse.repository.NurseNotificationRepository nurseNotificationRepository) {
+            com.hms.Backend.nurse.repository.NurseNotificationRepository nurseNotificationRepository,
+            WardRepository wardRepository) {
         this.weekRepository = weekRepository;
         this.doctorFeeRepository = doctorFeeRepository;
         this.objectMapper = objectMapper;
         this.labTechnicianNotificationRepository = labTechnicianNotificationRepository;
         this.nurseNotificationRepository = nurseNotificationRepository;
+        this.wardRepository = wardRepository;
     }
 
     /**
@@ -60,7 +65,17 @@ public class AdminDutyScheduleService {
      */
     public Optional<AdminDutyScheduleWeek> getWeek(String staffType, String weekStart, String mainCategory, String opdType) {
         LocalDate startDate = parseWeekStart(weekStart);
-        return weekRepository.findByStaffTypeIgnoreCaseAndWeekStartDateAndMainCategoryAndOpdType(staffType, startDate, mainCategory, opdType);
+        Optional<AdminDutyScheduleWeek> optWeek = weekRepository.findByStaffTypeIgnoreCaseAndWeekStartDateAndMainCategoryAndOpdType(staffType, startDate, mainCategory, opdType);
+        
+        optWeek.ifPresent(week -> {
+            if ("Nurses".equalsIgnoreCase(staffType) && "Inpatient (IPD)".equalsIgnoreCase(mainCategory)) {
+                if (syncMissingInpatientWards(week)) {
+                    weekRepository.save(week);
+                }
+            }
+        });
+        
+        return optWeek;
     }
 
     public List<AdminDutyScheduleWeek> getAllWeeks() {
@@ -529,6 +544,11 @@ public class AdminDutyScheduleService {
         boolean isDocConsultation = "Nurses".equalsIgnoreCase(staffType) && "Outpatient (OPD)".equalsIgnoreCase(mainCategory) && "Doctor Consultation".equalsIgnoreCase(opdType);
 
         if (week.getId() != null && !week.getUnits().isEmpty() && !isDocConsultation && !isStructureInvalid(week)) {
+            if ("Nurses".equalsIgnoreCase(staffType) && "Inpatient (IPD)".equalsIgnoreCase(mainCategory)) {
+                if (syncMissingInpatientWards(week)) {
+                    return weekRepository.save(week);
+                }
+            }
             return week;
         }
 
@@ -545,6 +565,11 @@ public class AdminDutyScheduleService {
 
             if (sourceWeek != null) {
                 copyStructure(sourceWeek, week);
+                
+                // For Inpatient Nurses, ensure any newly created wards in Ward Management are automatically appended
+                if ("Nurses".equalsIgnoreCase(staffType) && "Inpatient (IPD)".equalsIgnoreCase(mainCategory)) {
+                    syncMissingInpatientWards(week);
+                }
             } else {
                 // Fallback to hardcoded defaults
                 JsonNode seededSections = objectMapper.valueToTree(defaultSectionsForStaff(staffType, mainCategory, opdType));
@@ -798,9 +823,35 @@ public class AdminDutyScheduleService {
     }
 
     private List<List<String>> emptyStaffByDay() {
-        List<List<String>> days = new ArrayList<>();
-        for (int i = 0; i < 7; i++) days.add(new ArrayList<>());
-        return days;
+        List<List<String>> list = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            list.add(new ArrayList<>());
+        }
+        return list;
+    }
+
+    private boolean syncMissingInpatientWards(AdminDutyScheduleWeek week) {
+        boolean addedAny = false;
+        java.util.List<com.hms.Backend.admin.model.Ward> allWards = wardRepository.findAll();
+        for (com.hms.Backend.admin.model.Ward ward : allWards) {
+            String title = ward.getName();
+            if (ward.getDepartmentName() != null && !ward.getDepartmentName().trim().isEmpty()) {
+                title += " (" + ward.getDepartmentName() + ")";
+            }
+            String finalTitle = title;
+            boolean exists = week.getUnits().stream().anyMatch(u -> u.getUnitName().equals(finalTitle));
+            if (!exists) {
+                AdminDutyScheduleUnit newUnit = new AdminDutyScheduleUnit();
+                newUnit.setScheduleWeek(week);
+                newUnit.setUnitName(finalTitle);
+                newUnit.setBadge("Draft Mode");
+                newUnit.setDotColor("bg-amber-400");
+                newUnit.setDisplayOrder(week.getUnits().size());
+                week.getUnits().add(newUnit);
+                addedAny = true;
+            }
+        }
+        return addedAny;
     }
 
     private LocalDate parseWeekStart(String weekStart) {
@@ -842,15 +893,28 @@ public class AdminDutyScheduleService {
                 ))
             );
         }
-        if ("Nurses".equalsIgnoreCase(staffType) && "Inpatient (IPD)".equalsIgnoreCase(mainCategory)) {
+        if ("Nurses".equalsIgnoreCase(staffType) && "Outpatient (OPD)".equalsIgnoreCase(mainCategory) && "Nurse Service".equalsIgnoreCase(opdType)) {
             return Arrays.asList(
-                section("General Ward", List.of(shift("Duty", ""))),
-                section("Intensive Care Unit (ICU)", List.of(shift("Duty", ""))),
-                section("Pediatric Ward", List.of(shift("Duty", ""))),
-                section("Maternity Ward", List.of(shift("Duty", ""))),
-                section("Surgical Ward", List.of(shift("Duty", ""))),
-                section("Emergency Observation", List.of(shift("Duty", "")))
+                section("Operation Theater", new ArrayList<>()),
+                section("Dressing Room", new ArrayList<>())
             );
+        }
+        if ("Nurses".equalsIgnoreCase(staffType) && "Inpatient (IPD)".equalsIgnoreCase(mainCategory)) {
+            List<Ward> wards = wardRepository.findAll();
+            if (wards.isEmpty()) {
+                return Arrays.asList(
+                    section("General Ward", new ArrayList<>())
+                );
+            }
+            return wards.stream()
+                .map(ward -> {
+                    String title = ward.getName();
+                    if (ward.getDepartmentName() != null && !ward.getDepartmentName().trim().isEmpty()) {
+                        title += " (" + ward.getDepartmentName() + ")";
+                    }
+                    return section(title, new ArrayList<>());
+                })
+                .collect(Collectors.toList());
         }
         if ("Lab Technicians".equalsIgnoreCase(staffType)) {
             return getAvailableLabs().stream()
