@@ -53,6 +53,9 @@ public class WardController {
                     ward.setFloor(wardDetails.getFloor());
                     ward.setCapacity(wardDetails.getCapacity());
                     ward.setDescription(wardDetails.getDescription());
+                    if(wardDetails.getClinicalAreaType() != null) {
+                        ward.setClinicalAreaType(wardDetails.getClinicalAreaType());
+                    }
                     return ResponseEntity.ok(wardRepository.save(ward));
                 })
                 .orElse(ResponseEntity.notFound().build());

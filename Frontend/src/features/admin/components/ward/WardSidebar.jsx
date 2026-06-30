@@ -1,12 +1,12 @@
 import React from "react";
 import { Layout, Plus, Trash2 } from "lucide-react";
 
-const WardSidebar = ({ wards, beds, selectedWard, setSelectedWard, setShowAddWardModal, handleDeleteWard }) => {
+const WardSidebar = ({ wards, beds, selectedWard, setSelectedWard, setShowAddWardModal, handleDeleteWard, titleOverride, addBtnOverride }) => {
   return (
     <div className="w-80 flex flex-col gap-6 overflow-hidden">
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-          <Layout className="text-blue-600" /> Wards
+          <Layout className="text-blue-600" /> {titleOverride || "Wards"}
         </h2>
         <button 
           onClick={() => setShowAddWardModal(true)}
