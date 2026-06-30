@@ -23,7 +23,7 @@ export default function NursePatientList() {
     try {
       setLoading(true);
       
-      if (hasReliableContext && assignmentType === 'WARD_NURSE' && !assignedTo && !filter) {
+      if (hasReliableContext && (assignmentType === 'WARD_NURSE' || assignmentType === 'STAFF_NURSE' || assignmentType === 'WARD_INCHARGE_NURSE') && !assignedTo && !filter) {
         const response = await getWardContextPatients();
         setPatients(response.data);
       } else {
