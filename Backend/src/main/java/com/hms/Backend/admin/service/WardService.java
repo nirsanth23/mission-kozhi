@@ -83,7 +83,7 @@ public class WardService {
         int maxRoomNum = floorNum * 100; // e.g., 100 for Floor 1, 200 for Floor 2
 
         for (Ward w : wardsOnFloor) {
-            List<Bed> beds = bedRepository.findByWardUnit(w.getName());
+            List<Bed> beds = new java.util.ArrayList<>(bedRepository.findByWardUnit(w.getName()));
             if (w.getId() != null) {
                 beds.addAll(bedRepository.findByWardId(w.getId()));
             }
@@ -116,7 +116,8 @@ public class WardService {
             if (deptOpt.isPresent()) {
                 Department dept = deptOpt.get();
                 // Ensure no duplicate records in the join table
-                boolean alreadyAssigned = dept.getWards().stream().anyMatch(w -> w.getId().equals(savedWard.getId()));
+                final Long finalWardId = savedWard.getId();
+                boolean alreadyAssigned = dept.getWards().stream().anyMatch(w -> w.getId().equals(finalWardId));
                 if (!alreadyAssigned) {
                     dept.addWard(savedWard);
                     departmentRepository.save(dept);
