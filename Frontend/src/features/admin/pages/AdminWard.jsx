@@ -34,7 +34,7 @@ const AdminWard = () => {
   const [newWardForm, setNewWardForm] = useState({
     name: "", // optional display name
     departmentId: "",
-    category: "General Ward",
+    category: "General",
     floor: "",
     capacity: 5,
     description: ""
@@ -103,7 +103,7 @@ const AdminWard = () => {
       setNewWardForm({
         name: "", 
         departmentId: "",
-        category: "General Ward",
+        category: "General",
         floor: "",
         capacity: 5,
         description: ""
@@ -293,24 +293,6 @@ const AdminWard = () => {
               </div>
               <div className="grid grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Category</label>
-                  <select 
-                    className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold"
-                    value={newWardForm.category}
-                    onChange={e => setNewWardForm({...newWardForm, category: e.target.value})}
-                  >
-                    <option value="General Ward">General Ward</option>
-                    <option value="Intensive Care Unit (ICU)">Intensive Care Unit (ICU)</option>
-                    <option value="Pediatric Ward">Pediatric Ward</option>
-                    <option value="Maternity Ward">Maternity Ward</option>
-                    <option value="Surgical Ward">Surgical Ward</option>
-                    <option value="Emergency Observation">Emergency Observation</option>
-                    <option value="Cardiac Care Unit (CCU)">Cardiac Care Unit (CCU)</option>
-                    <option value="Neonatal ICU">Neonatal ICU</option>
-                    <option value="Operation Theater">Operation Theater</option>
-                  </select>
-                </div>
-                <div>
                   <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Floor Number</label>
                   <input 
                     type="number" required min="1"
@@ -320,15 +302,15 @@ const AdminWard = () => {
                     placeholder="1"
                   />
                 </div>
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Number of Rooms</label>
-                <input 
-                  type="number" required min="1" max="50"
-                  className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold"
-                  value={newWardForm.capacity}
-                  onChange={e => setNewWardForm({...newWardForm, capacity: parseInt(e.target.value) || 0})}
-                />
+                <div>
+                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Number of Rooms</label>
+                  <input 
+                    type="number" required min="1" max="50"
+                    className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold"
+                    value={newWardForm.capacity}
+                    onChange={e => setNewWardForm({...newWardForm, capacity: parseInt(e.target.value) || 0})}
+                  />
+                </div>
               </div>
               <div className="flex gap-4 pt-4">
                 <button type="button" onClick={() => setShowAddWardModal(false)} className="flex-1 py-4 font-bold text-gray-400">Cancel</button>
