@@ -15,4 +15,6 @@ public class DoctorLabTestDto {
     private SampleType sampleType;
     private ResultType resultType;
     private Boolean active;
+    private String parameterSchema;
 }
+

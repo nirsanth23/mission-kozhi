@@ -21,6 +21,7 @@ import RoleManagement from "./pages/RoleManagement";
 import DutySchedule from "./pages/DutySchedule";
 import DoctorDutyFee from "./pages/DoctorDutyFee";
 import ServicesLabPricing from "./pages/ServicesLabPricing";
+import LabTestManagement from "./pages/LabTestManagement";
 import NotificationsPage from "./pages/Notifications";
 import PlaceholderPage from "./pages/PlaceholderPage";
 import UserProfile from "./pages/UserProfile";
@@ -60,22 +61,25 @@ function RequireAdminAuth({ children }) {
     }
   }
 
-  console.log("RequireAdminAuth guard check:", {
-    path: window.location.pathname,
-    hasSession: !!session,
-    role: session?.role,
-    token: session?.token
-  });
-
   // Explicit dev flag to allow a mock admin session for local development only
   const isDevMockEnabled =
     import.meta.env.DEV ||
     import.meta.env.VITE_ENABLE_ADMIN_MOCK === "true" ||
     (typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"));
 
+  console.log("RequireAdminAuth guard check:", {
+    path: window.location.pathname,
+    hasSession: !!session,
+    role: session?.role,
+    token: session?.token,
+    isDevMockEnabled
+  });
+
   // If there is no valid session
   if (!session || typeof session !== "object") {
+    console.log("RequireAdminAuth: No valid session found.");
     if (isDevMockEnabled) {
+      console.log("RequireAdminAuth: Dev mock mode enabled. Generating mock admin session...");
       const mockSession = {
         token: "mock-admin-token",
         username: "admin",
@@ -86,6 +90,7 @@ function RequireAdminAuth({ children }) {
       return children;
     }
 
+    console.log("RequireAdminAuth: Redirecting to login because session is missing and mock is disabled.");
     // No session and no mock allowed: redirect to login
     return <Navigate to="/login" replace />;
   }
@@ -93,7 +98,9 @@ function RequireAdminAuth({ children }) {
   // Deny access when a non-admin session is present
   const userRole = session.role ? session.role.toUpperCase() : "";
   if (!userRole.includes("ADMIN") || !session.token) {
+    console.log("RequireAdminAuth: Role is not ADMIN or token is missing.", { userRole, hasToken: !!session.token });
     if (isDevMockEnabled) {
+      console.log("RequireAdminAuth: Dev mock mode enabled. Overriding session to ADMIN...");
       const mockSession = {
         token: "mock-admin-token",
         username: "admin",
@@ -104,9 +111,11 @@ function RequireAdminAuth({ children }) {
       localStorage.setItem("hms_session", JSON.stringify(mockSession));
       return children;
     }
+    console.log("RequireAdminAuth: Redirecting to login due to unauthorized role/token.");
     return <Navigate to="/login" replace />;
   }
 
+  console.log("RequireAdminAuth: Access granted to admin route.");
   return children;
 }
 
@@ -177,6 +186,7 @@ export default function AdminRoutes() {
       <Route path="settings/doctordutyfee" element={<DoctorDutyFee />} />
       <Route path="settings/dutyschedule" element={<DutySchedule />} />
       <Route path="settings/servicelabpricing" element={<ServicesLabPricing />} />
+      <Route path="settings/lab-tests" element={<LabTestManagement />} />
       <Route path="settings/security" element={<SecuritySettings />} />
     </Route>
   );

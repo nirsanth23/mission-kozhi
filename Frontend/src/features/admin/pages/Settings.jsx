@@ -9,6 +9,7 @@ import {
   Lock,
   Settings2,
   UserCog,
+  FlaskConical,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
@@ -44,11 +45,18 @@ const settingCards = [
     to: '/admin/settings/servicelabpricing',
   },
   {
+    title: 'Lab Test Management',
+    description: 'Configure lab test codes, sample types, parameters, and normal reference ranges',
+    icon: FlaskConical,
+    to: '/admin/settings/lab-tests',
+  },
+  {
     title: 'Duty Schedule',
     description: 'Set work hours, shifts for support staffs',
     icon: Clock3,
     to: '/admin/settings/dutyschedule',
   },
+
   {
     title: 'Notifications & Alerts',
     description: 'Update alert channels, contact rules, escalation flow',

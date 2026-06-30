@@ -29,7 +29,8 @@ import {
   CalendarRange,
   Layers,
   Lock,
-  BedDouble
+  BedDouble,
+  FlaskConical
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 
@@ -89,6 +90,7 @@ export default function AdminSidebar() {
     { icon: Coins, label: "Doctor Duty & Fee", path: "/admin/settings/doctordutyfee" },
     { icon: CalendarRange, label: "Duty Schedule", path: "/admin/settings/dutyschedule" },
     { icon: Layers, label: "Service & Lab Pricing", path: "/admin/settings/servicelabpricing" },
+    { icon: FlaskConical, label: "Lab Test Management", path: "/admin/settings/lab-tests" },
     { icon: Lock, label: "Security Settings", path: "/admin/settings/security" }
   ];
 
