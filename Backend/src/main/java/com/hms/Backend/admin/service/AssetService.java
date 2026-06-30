@@ -52,6 +52,11 @@ public class AssetService {
         asset.setCategory(payload.getCategory());
         asset.setPurchaseDate(payload.getPurchaseDate());
         asset.setPurchaseValue(payload.getPurchaseValue());
+        if (payload.getCurrentValue() != null) {
+            asset.setCurrentValue(payload.getCurrentValue());
+        } else {
+            asset.setCurrentValue(payload.getPurchaseValue());
+        }
         asset.setLocation(payload.getLocation());
         asset.setSubLocation(payload.getSubLocation());
 
@@ -98,6 +103,7 @@ public class AssetService {
         asset.setCategory(payload.getCategory());
         asset.setPurchaseDate(payload.getPurchaseDate());
         asset.setPurchaseValue(payload.getPurchaseValue());
+        asset.setCurrentValue(payload.getCurrentValue());
         asset.setLocation(payload.getLocation());
         asset.setSubLocation(payload.getSubLocation());
 
