@@ -108,7 +108,23 @@ public class WardService {
 
         // 5. Update Ward Capacity
         savedWard.setCapacity(roomQuantity);
-        return wardRepository.save(savedWard);
+        savedWard = wardRepository.save(savedWard);
+
+        // 6. Link to Department if departmentId is present (to satisfy Department module's assignedWards relation)
+        if (savedWard.getDepartmentId() != null) {
+            Optional<Department> deptOpt = departmentRepository.findById(savedWard.getDepartmentId());
+            if (deptOpt.isPresent()) {
+                Department dept = deptOpt.get();
+                // Ensure no duplicate records in the join table
+                boolean alreadyAssigned = dept.getWards().stream().anyMatch(w -> w.getId().equals(savedWard.getId()));
+                if (!alreadyAssigned) {
+                    dept.addWard(savedWard);
+                    departmentRepository.save(dept);
+                }
+            }
+        }
+        
+        return savedWard;
     }
     
     private String getSuffixFromCount(long count) {
