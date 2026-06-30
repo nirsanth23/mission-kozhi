@@ -21,6 +21,7 @@ import {
 import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
+import { useNurseProfile } from "../context/NurseProfileContext";
 
 export default function NurseDashboard() {
   const navigate = useNavigate();
@@ -96,6 +97,8 @@ export default function NurseDashboard() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  const { assignmentType, nurseContext, hasReliableContext } = useNurseProfile();
 
   // Compute Census Stats
   const census = useMemo(() => {
@@ -176,6 +179,22 @@ export default function NurseDashboard() {
   return (
     <NurseLayout>
       <div className="flex flex-col gap-6 px-2 py-4">
+        {hasReliableContext && (
+          <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-4 flex justify-between items-center shadow-sm">
+            <div>
+              <h2 className="text-sm font-black text-indigo-900 uppercase tracking-widest">{assignmentType.replace(/_/g, ' ')}</h2>
+              <p className="text-xs text-indigo-600 font-semibold mt-1">
+                {nurseContext?.assignedWardCode ? `Assigned to Ward: ${nurseContext.assignedWardCode}` : "General Assignment Context"}
+              </p>
+            </div>
+            {assignmentType === 'HEAD_NURSE' && (
+              <span className="px-3 py-1 bg-indigo-600 text-white text-[10px] font-bold rounded-full uppercase tracking-wider">
+                Head Nurse Privileges
+              </span>
+            )}
+          </div>
+        )}
+
         {/* ─── Top Row: 3 Stat Cards ─── */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Ward Census */}
@@ -232,7 +251,7 @@ export default function NurseDashboard() {
             <div className="flex justify-between items-center mt-2">
               <p className="text-xs font-semibold text-white/80">High-acuity patients assigned</p>
               <Link to="/nurse/schedule" className="text-[10px] font-bold text-white/80 hover:text-white hover:underline uppercase tracking-wider">
-                View Full Schedule
+                {assignmentType === 'HEAD_NURSE' ? 'Ward Coverage' : (assignmentType === 'OT_NURSE' ? 'OT Schedule' : 'View Full Schedule')}
               </Link>
             </div>
           </div>

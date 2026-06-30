@@ -6,14 +6,16 @@ import {
   Eye, MoreVertical, ClipboardCheck, FileEdit, XCircle, Info, X,
   HeartPulse, Stethoscope, FileText
 } from "lucide-react";
-import nurseService, { getNurseBeds } from "../../../services/nurseService";
+import nurseService, { getNurseBeds, getWardContextRooms } from "../../../services/nurseService";
 import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
+import { useNurseProfile } from "../context/NurseProfileContext";
 
 export default function NurseBedWard() {
   const navigate = useNavigate();
   const modal = useModal();
+  const { assignmentType, hasReliableContext } = useNurseProfile();
 
   const [beds, setBeds] = useState([]);
   const [inpatients, setInpatients] = useState([]);
@@ -40,8 +42,16 @@ export default function NurseBedWard() {
     setLoading(true);
     try {
       const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+      
+      let bedsPromise;
+      if (hasReliableContext && assignmentType === 'WARD_NURSE') {
+        bedsPromise = getWardContextRooms();
+      } else {
+        bedsPromise = getNurseBeds();
+      }
+
       const [bedsRes, inpatientsRes] = await Promise.all([
-        getNurseBeds(),
+        bedsPromise,
         nurseService.get(`${API_BASE_URL}/api/inpatient`, { baseURL: '' })
       ]);
       setBeds(bedsRes.data);
