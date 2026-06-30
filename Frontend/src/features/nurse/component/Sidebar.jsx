@@ -38,15 +38,15 @@ const Sidebar = ({ variant = "full" }) => {
   const { profile, loading } = useNurseProfile();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
-  // Flat menu items for the full sidebar navigation
   const fullMenuItems = [
+    { isHeader: true, label: "Main Operations" },
     { icon: LayoutGrid, label: "Dashboard", path: "/nurse" },
-    { icon: Calendar, label: "Ward Overview", path: "/nurse/ot-schedule" },
-    { icon: UserPlus, label: "Patient Admissions", path: "/nurse/admissions" },
-    { icon: ClipboardCheck, label: "Patient Discharge", path: "/nurse/discharge-management" },
-    { icon: BedDouble, label: "Bed Management", path: "/nurse/beds" },
-    { icon: Clock, label: "Shift Assignments", path: "/nurse/physicians" },
-    { icon: Layers, label: "Ward Management", path: "/nurse/inventory" },
+    { icon: UserPlus, label: "Admissions", path: "/nurse/admissions" },
+    { icon: BedDouble, label: "Ward & Beds", path: "/nurse/beds" },
+    { icon: Users, label: "Patient Care", path: "/nurse/patients" },
+    { icon: Calendar, label: "Schedule & Staff", path: "/nurse/schedule" },
+    { icon: Package, label: "Resources", path: "/nurse/inventory" },
+    { icon: Settings, label: "Settings", path: "/nurse/settings" }
   ];
 
   // Alternate sidebar menu items — for Bed Transfer modal background
@@ -72,7 +72,14 @@ const Sidebar = ({ variant = "full" }) => {
         {/* Only render menu items for "full" and "alternate" variants */}
         {variant !== "minimal" && (
           <ul className="space-y-1">
-            {menuItems.map((item) => {
+            {menuItems.map((item, index) => {
+              if (item.isHeader) {
+                return (
+                  <li key={`header-${index}`} className="px-6 py-2 mt-4 text-[10px] font-bold text-white/50 uppercase tracking-widest">
+                    {item.label}
+                  </li>
+                );
+              }
               const Icon = item.icon;
               // Check if path is active: active if path matches exactly or if it is a subpath (e.g. /nurse/vitals/add/1 matches /nurse/vitals)
               const isPathActive = location.pathname === item.path || (item.path !== "/nurse" && location.pathname.startsWith(item.path));

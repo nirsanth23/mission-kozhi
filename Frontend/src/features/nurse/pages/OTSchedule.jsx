@@ -4,7 +4,7 @@ import {
   Users, User, AlertTriangle, Bell, Wifi, 
   CheckSquare, Square, Plus, ChevronRight
 } from "lucide-react";
-import axios from "axios";
+import nurseService, { getNurseBeds } from "../../../services/nurseService";
 import toast from "react-hot-toast";
 import NurseLayout from "../component/layout/NurseLayout";
 
@@ -37,21 +37,18 @@ export default function OTSchedule() {
     urgentAlerts: 0
   });
 
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
-    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    const nurseId = session?.username || '';
-    return { API_BASE_URL, headers, nurseId };
+  const getSession = () => {
+    return JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
   };
 
   const fetchData = async () => {
     try {
-      const { API_BASE_URL, headers, nurseId } = getApiConfig();
-      const bedsResponse = await axios.get(`${API_BASE_URL}/api/nurse/beds`, { headers });
+      const session = getSession();
+      const nurseId = session?.username || '';
+      const bedsResponse = await getNurseBeds();
       setBeds(bedsResponse.data);
 
-      const statsResponse = await axios.get(`${API_BASE_URL}/api/nurse/dashboard/stats/${nurseId}`, { headers });
+      const statsResponse = await nurseService.get(`/dashboard/stats/${nurseId}`);
       setStats(statsResponse.data);
       if (statsResponse.data?.recentAlerts) {
         setAlerts(statsResponse.data.recentAlerts.map(a => ({
@@ -135,8 +132,7 @@ export default function OTSchedule() {
 
   const handleAcknowledgeAlert = async (id) => {
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      await axios.put(`${API_BASE_URL}/api/nurse/notifications/${id}/read`, {}, { headers });
+      await nurseService.put(`/notifications/${id}/read`, {});
       setAlerts(prev => prev.filter(a => a.id !== id));
     } catch (error) {
       console.error("Failed to acknowledge alert:", error);

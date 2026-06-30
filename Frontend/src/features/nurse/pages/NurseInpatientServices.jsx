@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
-import axios from "axios";
+
 import {
   Search, User, Filter, Plus, Trash2, Calendar, Activity, Clock,
   ChevronRight, ClipboardList, Stethoscope, ChevronDown, Edit, Check, X
@@ -187,9 +187,7 @@ export default function NurseInpatientServices() {
       return;
     }
     try {
-      await axios.post(`${import.meta.env.VITE_API_BASE_URL || ''}/api/inpatient/${ip.id}/discharge`, {}, {
-        headers: { Authorization: `Bearer ${JSON.parse(localStorage.getItem('hms_session') || '{}').token}` }
-      });
+      await nurseInpatientService.dischargeInpatient(ip.id);
       setStatusMsg("✅ Patient discharged successfully!");
       setConfirmDischarge(null);
       loadData();
@@ -203,11 +201,7 @@ export default function NurseInpatientServices() {
 
   const onUpdateDischargeDate = async (id, newDate) => {
     try {
-      await axios.patch(`${import.meta.env.VITE_API_BASE_URL || ''}/api/inpatient/${id}/discharge-date`, {
-        dischargeDate: newDate
-      }, {
-        headers: { Authorization: `Bearer ${JSON.parse(localStorage.getItem('hms_session') || '{}').token}` }
-      });
+      await nurseInpatientService.updateDischargeDate(id, newDate);
       setStatusMsg("✅ Discharge date updated!");
       setEditingDischargeDate(null);
       loadData();

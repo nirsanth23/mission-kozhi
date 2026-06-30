@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import {
   BedDouble, CheckCircle2, LogOut, AlertTriangle,
   ZoomIn, ZoomOut, UserPlus, ArrowRightLeft, Wrench,
   Eye, MoreVertical, ClipboardCheck, FileEdit, XCircle, Info, X,
   HeartPulse, Stethoscope, FileText
 } from "lucide-react";
-import axios from "axios";
+import nurseService, { getNurseBeds } from "../../../services/nurseService";
 import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
@@ -32,20 +32,17 @@ export default function NurseBedWard() {
   const [transferTime, setTransferTime] = useState("02:30 PM");
   const [transferType, setTransferType] = useState("Internal Ward Transfer");
 
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
-    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    return { API_BASE_URL, headers };
+  const getSession = () => {
+    return JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
   };
 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
       const [bedsRes, inpatientsRes] = await Promise.all([
-        axios.get(`${API_BASE_URL}/api/nurse/beds`, { headers }),
-        axios.get(`${API_BASE_URL}/api/inpatient`, { headers })
+        getNurseBeds(),
+        nurseService.get(`${API_BASE_URL}/api/inpatient`, { baseURL: '' })
       ]);
       setBeds(bedsRes.data);
       setInpatients(inpatientsRes.data.filter(p => p.status !== "DISCHARGED"));
@@ -232,12 +229,12 @@ export default function NurseBedWard() {
           toast.error("Inpatient ID not found.");
           return;
         }
-        const { API_BASE_URL, headers } = getApiConfig();
+        const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
         try {
-          const res = await axios.get(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, { headers });
+          const res = await nurseService.get(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, { baseURL: '' });
           const currentInpatient = res.data;
           currentInpatient.diagnosis = newDiag;
-          await axios.put(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, currentInpatient, { headers });
+          await nurseService.put(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, currentInpatient, { baseURL: '' });
           toast.success("Patient diagnosis updated successfully!");
           fetchData();
         } catch (err) {
@@ -257,9 +254,9 @@ export default function NurseBedWard() {
           toast.error("Inpatient ID not found.");
           return;
         }
-        const { API_BASE_URL, headers } = getApiConfig();
+        const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
         try {
-          await axios.delete(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, { headers });
+          await nurseService.delete(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, { baseURL: '' });
           toast.success("Admission cancelled successfully!");
           fetchData();
         } catch (err) {
@@ -275,8 +272,7 @@ export default function NurseBedWard() {
       toast.error("Please select destination ward and bed details.");
       return;
     }
-    const { API_BASE_URL, headers } = getApiConfig();
-    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+    const session = getSession();
     const username = session.username || "nurse";
     const payload = {
       patientId: selectedTransferBed.patientId,
@@ -291,7 +287,7 @@ export default function NurseBedWard() {
     };
 
     try {
-      await axios.post(`${API_BASE_URL}/api/nurse/transfers`, payload, { headers });
+      await nurseService.post(`/transfers`, payload);
       toast.success("Patient transferred successfully!");
       setShowTransferModal(false);
       fetchData();
@@ -309,7 +305,26 @@ export default function NurseBedWard() {
     <NurseLayout>
       <div className="flex flex-col gap-6 px-2 py-4">
         {/* Title */}
-        <h1 className="text-2xl font-black text-[#061E8A]">Bed Management</h1>
+        <h1 className="text-2xl font-black text-[#061E8A] mb-2">Ward & Beds Hub</h1>
+
+        {/* ─── Top Navigation ─── */}
+        <div className="flex flex-wrap gap-3 mb-4 pb-3 border-b border-gray-100">
+          <Link to="/nurse/beds" className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-lg font-bold text-sm">
+            <BedDouble size={16} /> Bed Management
+          </Link>
+          <Link to="/nurse/emergency-beds" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
+            <AlertTriangle size={16} /> Emergency Beds
+          </Link>
+          <Link to="/nurse/patient-transfer" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
+            <ArrowRightLeft size={16} /> Patient Transfer
+          </Link>
+          <Link to="/nurse/inpatient-services" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
+            <Stethoscope size={16} /> Inpatient Services
+          </Link>
+          <Link to="/nurse/discharge-management" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
+            <LogOut size={16} /> Discharge Management
+          </Link>
+        </div>
 
         {/* ─── Top Row: 4 Stat Cards ─── */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-5">

@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import { logout } from "../../auth/services/authService";
 import { useHospitalLogo } from "../../../hooks/useHospitalLogo";
-import axios from "axios";
+import nurseService, { getNurseNotifications } from "../../../services/nurseService";
 
 const Navbar = () => {
   const navigate = useNavigate();
@@ -13,19 +13,16 @@ const Navbar = () => {
   const [notifications, setNotifications] = useState([]);
   const [showNotifications, setShowNotifications] = useState(false);
 
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
-    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    const nurseId = session?.username || '';
-    return { API_BASE_URL, headers, nurseId };
+  const getSession = () => {
+    return JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
   };
 
   const fetchNotifications = async () => {
     try {
-      const { API_BASE_URL, headers, nurseId } = getApiConfig();
+      const session = getSession();
+      const nurseId = session?.username || '';
       if (!nurseId) return;
-      const response = await axios.get(`${API_BASE_URL}/api/nurse/notifications/${nurseId}`, { headers });
+      const response = await getNurseNotifications(nurseId);
       setNotifications(response.data || []);
     } catch (e) {
       console.error("Error fetching notifications in navbar:", e);

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import axios from "axios";
+import { getNurseNotifications, markNotificationRead } from "../../../services/nurseService";
 import toast from "react-hot-toast";
 import NurseLayout from "../component/layout/NurseLayout";
 import { Check } from "lucide-react";
@@ -10,20 +10,17 @@ export default function NurseNotifications() {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+  const getNurseId = () => {
     const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    const nurseId = session?.username || '';
-    return { API_BASE_URL, headers, nurseId };
+    return session?.username || '';
   };
 
   const fetchNotifications = async () => {
     try {
-      const { API_BASE_URL, headers, nurseId } = getApiConfig();
+      const nurseId = getNurseId();
       if (!nurseId) return;
       
-      const response = await axios.get(`${API_BASE_URL}/api/nurse/notifications/${nurseId}`, { headers });
+      const response = await getNurseNotifications(nurseId);
       setNotifications(response.data || []);
     } catch (e) {
       console.error("Error fetching notifications:", e);
@@ -41,8 +38,7 @@ export default function NurseNotifications() {
 
   const handleMarkRead = async (id) => {
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      await axios.put(`${API_BASE_URL}/api/nurse/notifications/${id}/read`, {}, { headers });
+      await markNotificationRead(id);
       setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
       toast.success("Notification marked as read");
       window.dispatchEvent(new Event("nurse_notifications_updated"));

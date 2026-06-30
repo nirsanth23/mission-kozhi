@@ -1,6 +1,11 @@
 import React, { useState, useEffect } from "react";
-import axios from "axios";
-import { Calendar, Clock, MapPin, ChevronRight, History, FastForward, CheckCircle2, AlertCircle } from "lucide-react";
+import {
+  getNurseScheduleToday,
+  getNurseSchedulePast,
+  getNurseScheduleFuture
+} from "../../../services/nurseService";
+import { Calendar, Clock, MapPin, ChevronRight, History, FastForward, CheckCircle2, AlertCircle, Users, Scissors } from "lucide-react";
+import { Link } from "react-router-dom";
 import NurseLayout from "../component/layout/NurseLayout";
 
 export default function NurseSchedule() {
@@ -10,12 +15,9 @@ export default function NurseSchedule() {
   const [pastSchedule, setPastSchedule] = useState({ inpatient: [], outpatient: [] });
   const [futureSchedule, setFutureSchedule] = useState({ inpatient: [], outpatient: [] });
 
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+  const getNurseId = () => {
     const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    const nurseId = session?.username || '';
-    return { API_BASE_URL, headers, nurseId };
+    return session?.username || '';
   };
 
   useEffect(() => { fetchSchedule(); }, []);
@@ -23,29 +25,33 @@ export default function NurseSchedule() {
   const fetchSchedule = async () => {
     setLoading(true);
     try {
-      const { API_BASE_URL, headers, nurseId } = getApiConfig();
-      const response = await axios.get(`${API_BASE_URL}/api/nurse/schedule/${nurseId}`, { headers });
-      const data = response.data;
+      const nurseId = getNurseId();
+      if (!nurseId) return;
 
-      // Today
-      const todayInpatient = data.todayInpatient || [];
-      const todayOutpatient = data.todayOutpatient || [];
+      const [todayRes, pastRes, futureRes] = await Promise.all([
+        getNurseScheduleToday(nurseId).catch(() => ({ data: {} })),
+        getNurseSchedulePast(nurseId).catch(() => ({ data: {} })),
+        getNurseScheduleFuture(nurseId).catch(() => ({ data: {} }))
+      ]);
+
+      const todayData = todayRes.data || {};
+      const pastData = pastRes.data || {};
+      const futureData = futureRes.data || {};
+
       setSchedule({
-        hasAssignment: todayInpatient.length > 0 || todayOutpatient.length > 0,
-        inpatient: todayInpatient,
-        outpatient: todayOutpatient
+        hasAssignment: todayData.hasAssignment || (todayData.inpatient?.length > 0 || todayData.outpatient?.length > 0),
+        inpatient: todayData.inpatient || [],
+        outpatient: todayData.outpatient || []
       });
 
-      // Past
       setPastSchedule({
-        inpatient: data.pastInpatient || [],
-        outpatient: data.pastOutpatient || []
+        inpatient: pastData.inpatient || [],
+        outpatient: pastData.outpatient || []
       });
 
-      // Future
       setFutureSchedule({
-        inpatient: data.futureInpatient || [],
-        outpatient: data.futureOutpatient || []
+        inpatient: futureData.inpatient || [],
+        outpatient: futureData.outpatient || []
       });
     } catch (error) {
       console.error("Error fetching schedule:", error);
@@ -105,8 +111,21 @@ export default function NurseSchedule() {
       <div className="flex flex-col gap-6 px-2 py-4 font-sans">
         {/* Header */}
         <div>
-          <h1 className="text-[28px] font-bold text-[#061E8A]">My Duty Schedule</h1>
+          <h1 className="text-[28px] font-bold text-[#061E8A]">Schedule & Staff Hub</h1>
           <p className="text-sm text-gray-500 mt-1">View your past, current, and upcoming ward assignments.</p>
+        </div>
+
+        {/* ─── Top Navigation ─── */}
+        <div className="flex flex-wrap gap-3 mb-2 pb-3 border-b border-gray-100">
+          <Link to="/nurse/schedule" className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-lg font-bold text-sm">
+            <History size={16} /> My Schedule
+          </Link>
+          <Link to="/nurse/physicians" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
+            <Users size={16} /> Physicians / Staff
+          </Link>
+          <Link to="/nurse/ot-schedule" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
+            <Scissors size={16} /> OT Schedule
+          </Link>
         </div>
 
         {/* Tabs */}

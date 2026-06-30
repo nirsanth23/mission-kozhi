@@ -5,9 +5,19 @@ import {
   CheckCheck,
   MoreVertical,
   ChevronRight,
-  ClipboardList
+  ClipboardList,
+  Users, UserPlus, BedDouble, HeartPulse, FileText, Bell, History
 } from "lucide-react";
-import axios from "axios";
+import {
+  getNurseTasks,
+  getNurseBeds,
+  getNursePatients,
+  getNurseDashboardStats,
+  markNotificationRead,
+  createNurseTask,
+  toggleNurseTask,
+  deleteNurseTask
+} from "../../../services/nurseService";
 import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
@@ -37,18 +47,15 @@ export default function NurseDashboard() {
   const [showTaskModal, setShowTaskModal] = useState(false);
   const [newTask, setNewTask] = useState({ time: "", title: "", subtitle: "" });
 
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+  const getNurseId = () => {
     const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    const nurseId = session?.username || '';
-    return { API_BASE_URL, headers, nurseId };
+    return session?.username || '';
   };
 
   const fetchTasks = async () => {
     try {
-      const { API_BASE_URL, headers, nurseId } = getApiConfig();
-      const res = await axios.get(`${API_BASE_URL}/api/nurse/tasks?nurseId=${nurseId}`, { headers });
+      const nurseId = getNurseId();
+      const res = await getNurseTasks(nurseId);
       setTasks(res.data || []);
     } catch (e) {
       console.error("Error fetching nurse tasks:", e);
@@ -58,15 +65,15 @@ export default function NurseDashboard() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const { API_BASE_URL, headers, nurseId } = getApiConfig();
-      const bedsResponse = await axios.get(`${API_BASE_URL}/api/nurse/beds`, { headers });
+      const nurseId = getNurseId();
+      const bedsResponse = await getNurseBeds();
       setBeds(bedsResponse.data);
-      const patientsResponse = await axios.get(`${API_BASE_URL}/api/nurse/patients?nurseId=${nurseId}`, { headers });
+      const patientsResponse = await getNursePatients(nurseId);
       setPatients(patientsResponse.data);
       
       await fetchTasks();
 
-      const statsResponse = await axios.get(`${API_BASE_URL}/api/nurse/dashboard/stats/${nurseId}`, { headers });
+      const statsResponse = await getNurseDashboardStats(nurseId);
       setStats(statsResponse.data);
       if (statsResponse.data?.recentAlerts) {
         setAlerts(statsResponse.data.recentAlerts.map(a => ({
@@ -109,8 +116,7 @@ export default function NurseDashboard() {
 
   const handleAcknowledgeAlert = async (id) => {
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      await axios.put(`${API_BASE_URL}/api/nurse/notifications/${id}/read`, {}, { headers });
+      await markNotificationRead(id);
       setAlerts(prev => prev.filter(a => a.id !== id));
     } catch (error) {
       console.error("Failed to acknowledge alert:", error);
@@ -122,14 +128,14 @@ export default function NurseDashboard() {
     e.preventDefault();
     if (!newTask.title || !newTask.time) return toast.error("Task title and time are required.");
     try {
-      const { API_BASE_URL, headers, nurseId } = getApiConfig();
-      await axios.post(`${API_BASE_URL}/api/nurse/tasks`, {
+      const nurseId = getNurseId();
+      await createNurseTask({
         nurseId,
         taskTime: newTask.time,
         title: newTask.title,
         subtitle: newTask.subtitle || "General Task",
         completed: false
-      }, { headers });
+      });
       setShowTaskModal(false);
       setNewTask({ time: "", title: "", subtitle: "" });
       fetchTasks();
@@ -141,8 +147,7 @@ export default function NurseDashboard() {
 
   const toggleTaskCompleted = async (id) => {
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      await axios.put(`${API_BASE_URL}/api/nurse/tasks/${id}/toggle`, {}, { headers });
+      await toggleNurseTask(id);
       fetchTasks();
     } catch (error) {
       console.error("Error toggling task completion:", error);
@@ -159,8 +164,7 @@ export default function NurseDashboard() {
     });
     if (!confirmed) return;
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      await axios.delete(`${API_BASE_URL}/api/nurse/tasks/${id}`, { headers });
+      await deleteNurseTask(id);
       setActiveTaskMenu(null);
       fetchTasks();
     } catch (error) {
@@ -231,6 +235,30 @@ export default function NurseDashboard() {
                 View Full Schedule
               </Link>
             </div>
+          </div>
+        </div>
+
+        {/* ─── Quick Actions ─── */}
+        <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+          <h2 className="text-xs font-black text-gray-900 uppercase tracking-widest mb-4">Quick Actions</h2>
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+            {[
+              { icon: UserPlus, label: "New Admission", path: "/nurse/admissions", color: "bg-blue-50 text-blue-600 hover:bg-blue-100" },
+              { icon: BedDouble, label: "View Beds", path: "/nurse/beds", color: "bg-indigo-50 text-indigo-600 hover:bg-indigo-100" },
+              { icon: Users, label: "Patient Care", path: "/nurse/patients", color: "bg-purple-50 text-purple-600 hover:bg-purple-100" },
+              { icon: HeartPulse, label: "Vitals", path: "/nurse/vitals", color: "bg-rose-50 text-rose-600 hover:bg-rose-100" },
+              { icon: FileText, label: "Daily Notes", path: "/nurse/daily-notes", color: "bg-amber-50 text-amber-600 hover:bg-amber-100" },
+              { icon: Bell, label: "Notifications", path: "/nurse/notifications", color: "bg-red-50 text-red-600 hover:bg-red-100" },
+              { icon: History, label: "Schedule", path: "/nurse/schedule", color: "bg-teal-50 text-teal-600 hover:bg-teal-100" }
+            ].map((action, idx) => {
+              const Icon = action.icon;
+              return (
+                <Link key={idx} to={action.path} className={`flex flex-col items-center justify-center p-3 rounded-xl transition-all duration-200 ${action.color}`}>
+                  <Icon size={20} className="mb-2" />
+                  <span className="text-[10px] font-bold text-gray-700 text-center uppercase tracking-wide">{action.label}</span>
+                </Link>
+              );
+            })}
           </div>
         </div>
 

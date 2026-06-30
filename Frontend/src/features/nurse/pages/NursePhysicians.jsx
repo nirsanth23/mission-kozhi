@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
   Printer, RefreshCw, ChevronRight, MessageSquare, BarChart3, Send, Calendar
 } from "lucide-react";
-import axios from "axios";
+import nurseService from "../../../services/nurseService";
 import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
@@ -17,18 +17,14 @@ export default function NursePhysicians() {
   const [activeTab, setActiveTab] = useState("room");
   const [handoffNotes, setHandoffNotes] = useState("");
 
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
-    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    return { API_BASE_URL, headers };
+  const getSession = () => {
+    return JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
   };
 
   const fetchShiftAssignments = async () => {
     setLoading(true);
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      const res = await axios.get(`${API_BASE_URL}/api/nurse/shift-assignments`, { headers });
+      const res = await nurseService.get(`/shift-assignments`);
       const mapped = res.data.map(item => {
         let statusColor = "bg-green-100 text-green-700";
         const statusLower = (item.status || "").toLowerCase();

@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import {
   Users, AlertTriangle, LogOut, Printer, ArrowRightLeft,
-  Heart, Eye, MoreVertical, ChevronLeft, ChevronRight
+  Heart, Eye, MoreVertical, ChevronLeft, ChevronRight, Package, Scissors
 } from "lucide-react";
-import axios from "axios";
+import { getNursePatients, getOnCallPhysicians } from "../../../services/nurseService";
 import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
@@ -21,23 +21,20 @@ export default function NurseInventory() {
 
   const filters = ["All Patients", "My Patients", "Critical Care", "Pending Discharges", "Post-op"];
 
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
-    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    return { API_BASE_URL, headers, session };
+  const getSession = () => {
+    return JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
   };
 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const { API_BASE_URL, headers, session } = getApiConfig();
+      const session = getSession();
       const username = session.username || "nurse";
       
       const [allRes, myRes, doctorsRes] = await Promise.all([
-        axios.get(`${API_BASE_URL}/api/nurse/patients`, { headers }),
-        axios.get(`${API_BASE_URL}/api/nurse/patients?nurseId=${username}`, { headers }),
-        axios.get(`${API_BASE_URL}/api/nurse/physicians/on-call`, { headers })
+        getNursePatients(),
+        getNursePatients(username),
+        getOnCallPhysicians()
       ]);
       
       setAllPatients(allRes.data);
@@ -174,9 +171,9 @@ export default function NurseInventory() {
     <NurseLayout>
       <div className="flex flex-col gap-6 px-2 py-4">
         {/* ─── Header ─── */}
-        <div className="flex justify-between items-start">
+        <div className="flex justify-between items-start mb-2">
           <div>
-            <h1 className="text-2xl font-black text-[#061E8A]">Ward Management View</h1>
+            <h1 className="text-2xl font-black text-[#061E8A]">Resources Hub</h1>
             <p className="text-sm text-gray-400 mt-1">Floor 4: Cardiology & Critical Care Unit</p>
           </div>
           <div className="flex gap-3">
@@ -187,6 +184,19 @@ export default function NurseInventory() {
               <ArrowRightLeft size={16} /> Manage Patient Transfer
             </button>
           </div>
+        </div>
+
+        {/* ─── Top Navigation ─── */}
+        <div className="flex flex-wrap gap-3 mb-4 pb-3 border-b border-gray-100">
+          <Link to="/nurse/inventory" className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-lg font-bold text-sm">
+            <Package size={16} /> Inventory & Resources
+          </Link>
+          <Link to="/nurse/emergency-beds" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
+            <AlertTriangle size={16} /> Emergency Beds
+          </Link>
+          <Link to="/nurse/ot-schedule" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
+            <Scissors size={16} /> OT Schedule
+          </Link>
         </div>
 
         {/* ─── Top Row: 3 Stat Cards ─── */}
