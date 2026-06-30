@@ -455,23 +455,32 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
 
         {/* header */}
         <div className="flex items-center justify-between px-7 pt-6 pb-4 shrink-0">
-          <h2 className="text-[17px] font-bold text-[#1E1E1E]">{section.title}</h2>
+          <div>
+            <h2 className="text-[17px] font-bold text-[#1E1E1E]">{section.title}</h2>
+            {activeTab === "lab" && (
+              <p className="text-xs text-[#64748B] mt-0.5 font-medium">
+                To manage test items, parameter fields, or sample types, use the <Link to="/admin/settings/lab-tests" className="text-[#061E8A] font-bold hover:underline">Lab Test Management</Link> settings.
+              </p>
+            )}
+          </div>
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              aria-label="Add charge"
-              onClick={() => {
-                setAddName("");
-                setAddTestCode("");
-                setAddCharge("");
-                setAddStatus("Active");
-                setIsManualTestCode(false);
-                setAddItemModal(true);
-              }}
-              className="inline-flex items-center justify-center mr-1 h-8 w-8 text-[#061E8A] cursor-pointer hover:opacity-80 "
-            >
-              <Plus size={20} />
-            </button>
+            {activeTab !== "lab" && (
+              <button
+                type="button"
+                aria-label="Add charge"
+                onClick={() => {
+                  setAddName("");
+                  setAddTestCode("");
+                  setAddCharge("");
+                  setAddStatus("Active");
+                  setIsManualTestCode(false);
+                  setAddItemModal(true);
+                }}
+                className="inline-flex items-center justify-center mr-1 h-8 w-8 text-[#061E8A] cursor-pointer hover:opacity-80 "
+              >
+                <Plus size={20} />
+              </button>
+            )}
           </div>
         </div>
 
@@ -518,14 +527,16 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
                 >
                   <Pencil size={16} color="#E89929" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setDeleteIndex(idx)}
-                  className="cursor-pointer hover:opacity-75 transition-opacity"
-                  aria-label="Delete"
-                >
-                  <Trash2 size={16} color="#C40E0E" />
-                </button>
+                {activeTab !== "lab" && (
+                  <button
+                    type="button"
+                    onClick={() => setDeleteIndex(idx)}
+                    className="cursor-pointer hover:opacity-75 transition-opacity"
+                    aria-label="Delete"
+                  >
+                    <Trash2 size={16} color="#C40E0E" />
+                  </button>
+                )}
               </div>
             </div>
           ))}
@@ -562,9 +573,10 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
               <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Test / Service Name</label>
               <input
                 type="text"
+                disabled={activeTab === "lab"}
                 value={editName}
                 onChange={handleEditNameChange}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm font-medium"
+                className={`w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm font-medium ${activeTab === "lab" ? "bg-gray-100 text-gray-400 cursor-not-allowed" : ""}`}
               />
             </div>
 
@@ -574,10 +586,11 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
                   <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Test Code</label>
                   <input
                     type="text"
+                    disabled={activeTab === "lab"}
                     value={editTestCode}
                     onChange={handleEditTestCodeChange}
                     placeholder="e.g. CBC001"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm font-mono"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm font-mono bg-gray-100 text-gray-400 cursor-not-allowed"
                   />
                 </div>
               </>
