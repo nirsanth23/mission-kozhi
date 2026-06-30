@@ -159,7 +159,7 @@ export default function UserRoleManagement() {
     const rows = filteredUsers.map((u) => [
       u.id,
       u.name,
-      u.role === "Nurse" && u.nurseType === "Head Nurse" ? "Head Nurse" : getDisplayRole(u.role),
+      u.role === "Nurse" ? (u.nurseType || "Nurse") : getDisplayRole(u.role),
       u.department || "—",
       u.nic,
       u.phone || "—",
@@ -224,7 +224,7 @@ export default function UserRoleManagement() {
                 <tr>
                   <td style="font-family: monospace; font-weight: bold;">${u.id}</td>
                   <td>${u.name}</td>
-                  <td>${u.role === "Nurse" && u.nurseType === "Head Nurse" ? "Head Nurse" : getDisplayRole(u.role)}</td>
+                  <td>${u.role === "Nurse" ? (u.nurseType || "Nurse") : getDisplayRole(u.role)}</td>
                   <td>${u.department || "—"}</td>
                   <td>${u.nic}</td>
                   <td>${u.phone || "—"}</td>
@@ -425,7 +425,7 @@ export default function UserRoleManagement() {
                   {/* Role Column */}
                   <td className="py-1 px-3.5 text-xs whitespace-nowrap">
                     <span className="px-2 py-0.5 bg-slate-100 text-slate-650 rounded text-[10.5px] font-semibold border border-slate-200/60">
-                      {user.role === "Nurse" && user.nurseType === "Head Nurse" ? "Head Nurse" : getDisplayRole(user.role)}
+                      {user.role === "Nurse" ? (user.nurseType || "Nurse") : getDisplayRole(user.role)}
                     </span>
                   </td>
 

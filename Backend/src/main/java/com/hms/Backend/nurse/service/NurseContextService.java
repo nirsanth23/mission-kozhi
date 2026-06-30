@@ -85,19 +85,20 @@ public class NurseContextService {
         dto.setShiftAssignments(activeShifts);
 
         // Derive Assignment Type safely
-        if ("Head Nurse".equalsIgnoreCase(nurse.getNurseType())) {
+        String category = nurse.getNurseCategory() != null ? nurse.getNurseCategory() : nurse.getNurseType();
+        if ("HEAD_NURSE".equalsIgnoreCase(category) || "Head Nurse".equalsIgnoreCase(category)) {
             dto.setAssignmentType("HEAD_NURSE");
             dto.setPermissions(Arrays.asList("WARD_OVERVIEW", "WARD_COVERAGE", "VIEW_WARD_NURSES", "NOTES", "NOTIFICATIONS", "SETTINGS"));
-        } else if (nurse.getWardNumber() != null && !nurse.getWardNumber().isEmpty()) {
+        } else if ("STAFF_NURSE".equalsIgnoreCase(category) || "ICU_NURSE".equalsIgnoreCase(category) || "WARD_NURSE".equalsIgnoreCase(category) || (nurse.getWardNumber() != null && !nurse.getWardNumber().isEmpty())) {
             dto.setAssignmentType("WARD_NURSE");
             dto.setPermissions(Arrays.asList("WARD_PATIENTS", "WARD_ROOMS", "VITALS", "DAILY_NOTES", "TRANSFERS", "DISCHARGE", "NOTIFICATIONS", "SETTINGS"));
-        } else if (isOt) {
+        } else if ("OT_NURSE".equalsIgnoreCase(category) || isOt) {
             dto.setAssignmentType("OT_NURSE");
             dto.setPermissions(Arrays.asList("OT_SCHEDULE", "OT_TASKS", "NOTIFICATIONS", "SETTINGS"));
-        } else if (isDressing) {
+        } else if ("DRESSING_NURSE".equalsIgnoreCase(category) || isDressing) {
             dto.setAssignmentType("DRESSING_NURSE");
             dto.setPermissions(Arrays.asList("DRESSING_TASKS", "DRESSING_NOTES", "NOTIFICATIONS", "SETTINGS"));
-        } else if (isOutpatient) {
+        } else if ("OUTPATIENT_NURSE".equalsIgnoreCase(category) || isOutpatient) {
             dto.setAssignmentType("OUTPATIENT_ASSISTANT_NURSE");
             dto.setPermissions(Arrays.asList("OUTPATIENT_CONSULTATION", "PATIENT_BASIC_INFO", "NOTIFICATIONS", "SETTINGS"));
         } else {
