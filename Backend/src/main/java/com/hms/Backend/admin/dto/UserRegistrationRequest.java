@@ -19,6 +19,10 @@ public class UserRegistrationRequest {
   private String lab; // Lab Technician
   private String ward; // Nurse, Doctor
   private String nurseType; // Nurse
+  private String nurseCategory;
+  private String departmentType;
+  private Long departmentId;
+  private String departmentName;
   
   // Image Base64 Data
   private String profilePic;

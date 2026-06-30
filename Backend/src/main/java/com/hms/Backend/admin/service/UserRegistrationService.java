@@ -86,8 +86,15 @@ public class UserRegistrationService {
           nurse.setProfilePic(request.getProfilePic());
         if (request.getNicImage() != null)
           nurse.setNicImage(request.getNicImage());
-        nurse.setWardNumber(request.getWard()); // Added ward
-        nurse.setNurseType(request.getNurseType() != null ? request.getNurseType() : "Normal Nurse");
+        
+        // Category-based department flow
+        String category = request.getNurseCategory() != null ? request.getNurseCategory() : request.getNurseType();
+        nurse.setNurseType(category);
+        nurse.setNurseCategory(category);
+        nurse.setDepartmentType(request.getDepartmentType());
+        nurse.setDepartmentId(request.getDepartmentId());
+        nurse.setDepartmentName(request.getDepartmentName());
+        nurse.setWardNumber(null); // ward must be null during registration
 
         newId = generateNextId("HMS-NUR-", nurseRepository.findLastNurseId());
         nurse.setNurseId(newId);
@@ -243,6 +250,10 @@ public class UserRegistrationService {
         profile.put("status", nurse.getStatus());
         profile.put("wardNumber", nurse.getWardNumber()); // Added ward
         profile.put("nurseType", nurse.getNurseType() != null ? nurse.getNurseType() : "Normal Nurse");
+        profile.put("nurseCategory", nurse.getNurseCategory());
+        profile.put("departmentType", nurse.getDepartmentType());
+        profile.put("departmentId", nurse.getDepartmentId());
+        profile.put("departmentName", nurse.getDepartmentName());
         profile.put("profilePic", nurse.getProfilePic());
         profile.put("nicImage", nurse.getNicImage());
         profile.put("createdAt", nurse.getCreatedAt());
@@ -356,8 +367,20 @@ public class UserRegistrationService {
           nurse.setProfilePic(request.getProfilePic());
         if (request.getWardNumber() != null)
           nurse.setWardNumber(request.getWardNumber());
-        if (request.getNurseType() != null)
+        if (request.getNurseType() != null) {
           nurse.setNurseType(request.getNurseType());
+          nurse.setNurseCategory(request.getNurseType());
+        }
+        if (request.getNurseCategory() != null) {
+          nurse.setNurseCategory(request.getNurseCategory());
+          nurse.setNurseType(request.getNurseCategory());
+        }
+        if (request.getDepartmentType() != null)
+          nurse.setDepartmentType(request.getDepartmentType());
+        if (request.getDepartmentId() != null)
+          nurse.setDepartmentId(request.getDepartmentId());
+        if (request.getDepartmentName() != null)
+          nurse.setDepartmentName(request.getDepartmentName());
         staffId = nurse.getNurseId();
         nurseRepository.save(nurse);
         break;

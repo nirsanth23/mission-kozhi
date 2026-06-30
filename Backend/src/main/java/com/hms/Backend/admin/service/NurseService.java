@@ -48,6 +48,11 @@ public class NurseService {
     dto.setNicImage(nurse.getNicImage());
     dto.setStatus(nurse.getStatus());
     dto.setNurseType(nurse.getNurseType());
+    dto.setNurseCategory(nurse.getNurseCategory());
+    dto.setDepartmentType(nurse.getDepartmentType());
+    dto.setDepartmentId(nurse.getDepartmentId());
+    dto.setDepartmentName(nurse.getDepartmentName());
+    dto.setWardNumber(nurse.getWardNumber());
     return dto;
   }
 }
