@@ -285,15 +285,30 @@ public class AdminDutyScheduleService {
         Map<String, List<String>> techSchedule = new HashMap<>();
         
         for (AdminDutyScheduleShift shift : unit.getShifts()) {
+            // Replace AM/PM spacing if needed, but timeStr from DB is usually "06:00 AM - 06:00 PM"
+            // The user requested "06.00 AM to 06.00 PM". Let's adapt if Head Nurse.
             String timeStr = shift.getStartTime() + (shift.getEndTime() != null && !shift.getEndTime().isEmpty() ? " - " + shift.getEndTime() : "");
+            String headNurseTimeStr = shift.getStartTime().replace(":", ".") + " to " + (shift.getEndTime() != null ? shift.getEndTime().replace(":", ".") : "");
+            
             for (AdminDutyShiftAssignment assignment : shift.getAssignments()) {
                 String staffId = assignment.getStaffId();
-                String dayStr = assignment.getDutyDate().getDayOfWeek().toString().charAt(0) + 
-                                assignment.getDutyDate().getDayOfWeek().toString().substring(1).toLowerCase() + 
-                                " (" + assignment.getDutyDate().format(DateTimeFormatter.ofPattern("MMM dd")) + ")";
-                
                 String sortPrefix = assignment.getDutyDate().toString() + "_" + shift.getStartTime() + "|";
-                String shiftDesc = sortPrefix + dayStr + " : " + timeStr;
+                String shiftDesc;
+                
+                if ("Head Nurse".equals(safeMainCat)) {
+                    String monthName = startDate.plusDays(1).format(DateTimeFormatter.ofPattern("MMMM"));
+                    int lastDay = startDate.plusDays(1).lengthOfMonth();
+                    if (assignment.getDutyDate().getDayOfWeek() == java.time.DayOfWeek.MONDAY) {
+                        shiftDesc = sortPrefix + monthName + " 1 - " + monthName + " 15 " + headNurseTimeStr;
+                    } else {
+                        shiftDesc = sortPrefix + monthName + " 16 - " + monthName + " " + lastDay + " " + headNurseTimeStr;
+                    }
+                } else {
+                    String dayStr = assignment.getDutyDate().getDayOfWeek().toString().charAt(0) + 
+                                    assignment.getDutyDate().getDayOfWeek().toString().substring(1).toLowerCase() + 
+                                    " (" + assignment.getDutyDate().format(DateTimeFormatter.ofPattern("MMM dd")) + ")";
+                    shiftDesc = sortPrefix + dayStr + " : " + timeStr;
+                }
                 
                 techSchedule.computeIfAbsent(staffId, k -> new ArrayList<>()).add(shiftDesc);
             }
@@ -310,7 +325,10 @@ public class AdminDutyScheduleService {
         }
         
         String baseMessage = "";
-        if ("Inpatient (IPD)".equals(safeMainCat)) {
+        if ("Head Nurse".equals(safeMainCat)) {
+            String monthName = startDate.plusDays(1).format(DateTimeFormatter.ofPattern("MMMM"));
+            baseMessage = "Your monthly schedule as head nurse for " + monthName + " month:\n";
+        } else if ("Inpatient (IPD)".equals(safeMainCat)) {
             baseMessage = "You have been assigned to Ward: " + unitName + " for the week of " + weekRangeStr + ".\n\n";
         } else if ("Doctor Consultation".equals(safeOpdType)) {
             String extractDocName = unitName;
@@ -362,14 +380,26 @@ public class AdminDutyScheduleService {
             n.setWeekStartDate(startDate);
             n.setScheduleHash(newScheduleStr);
             
-            if (lastNotif == null) {
-                n.setTitle("New Weekly Duty Schedule");
-                n.setType("NEW_SCHEDULE");
-                n.setDetail(baseMessage + "\n" + newScheduleStr);
+            if ("Head Nurse".equals(safeMainCat)) {
+                if (lastNotif == null) {
+                    n.setTitle("New Monthly Duty Schedule");
+                    n.setType("NEW_SCHEDULE");
+                    n.setDetail(baseMessage + newScheduleStr);
+                } else {
+                    n.setTitle("Updated Monthly Duty Schedule");
+                    n.setType("UPDATED_SCHEDULE");
+                    n.setDetail(baseMessage + " (Updated)\n" + newScheduleStr);
+                }
             } else {
-                n.setTitle("Updated Weekly Duty Schedule");
-                n.setType("UPDATED_SCHEDULE");
-                n.setDetail(baseMessage.replace("You have been assigned to", "Your schedule for").trim() + " has been updated.\n\n" + newScheduleStr);
+                if (lastNotif == null) {
+                    n.setTitle("New Weekly Duty Schedule");
+                    n.setType("NEW_SCHEDULE");
+                    n.setDetail(baseMessage + "\n" + newScheduleStr);
+                } else {
+                    n.setTitle("Updated Weekly Duty Schedule");
+                    n.setType("UPDATED_SCHEDULE");
+                    n.setDetail(baseMessage.replace("You have been assigned to", "Your schedule for").trim() + " has been updated.\n\n" + newScheduleStr);
+                }
             }
             nurseNotificationRepository.save(n);
             prevNotifsMap.remove(staffId);
@@ -803,6 +833,15 @@ public class AdminDutyScheduleService {
     }
 
     private List<Map<String, Object>> defaultSectionsForStaff(String staffType, String mainCategory, String opdType) {
+        if ("Nurses".equalsIgnoreCase(staffType) && "Head Nurse".equalsIgnoreCase(mainCategory)) {
+            String currentMonth = LocalDate.now().getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH);
+            return Arrays.asList(
+                section("Schedule for the month : " + currentMonth, Arrays.asList(
+                    shift("Morning Shift", "06:00 AM - 06:00 PM"),
+                    shift("Night Shift", "06:00 PM - 06:00 AM")
+                ))
+            );
+        }
         if ("Nurses".equalsIgnoreCase(staffType) && "Inpatient (IPD)".equalsIgnoreCase(mainCategory)) {
             return Arrays.asList(
                 section("General Ward", List.of(shift("Duty", ""))),
