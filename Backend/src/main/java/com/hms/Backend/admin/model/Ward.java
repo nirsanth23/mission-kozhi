@@ -30,6 +30,21 @@ public class Ward {
     @Column(name = "description", length = 500)
     private String description;
 
+    @Column(name = "department_id")
+    private Long departmentId;
+
+    @Column(name = "department_name", length = 150)
+    private String departmentName;
+
+    @Column(name = "department_code", length = 50)
+    private String departmentCode;
+
+    @Column(name = "ward_code", unique = true, length = 100)
+    private String wardCode;
+
+    @Column(name = "status", length = 20)
+    private String status = "Active";
+
     public Ward() {}
 
     public Ward(String name, String category, String floor, int capacity, String description) {

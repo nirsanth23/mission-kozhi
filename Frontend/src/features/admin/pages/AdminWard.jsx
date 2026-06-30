@@ -8,10 +8,8 @@ import {
   Clock
 } from "lucide-react";
 
-// Components
 import WardSidebar from "../components/ward/WardSidebar";
 import RoomCard from "../components/ward/RoomCard";
-import AssignmentModal from "../components/ward/AssignmentModal";
 
 // Services
 import { getAllBeds, getAllWards, createWard, createBed, deleteWard, getNextRoomNumber } from "../../../services/adminService";
@@ -23,8 +21,7 @@ const roomCategories = [
 const AdminWard = () => {
   const [wards, setWards] = useState([]);
   const [beds, setBeds] = useState([]);
-  const [nurses, setNurses] = useState([]);
-  const [doctors, setDoctors] = useState([]);
+  const [departments, setDepartments] = useState([]);
   const [selectedWard, setSelectedWard] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -35,112 +32,50 @@ const AdminWard = () => {
 
   // Forms
   const [newWardForm, setNewWardForm] = useState({
-    name: "",
+    name: "", // optional display name
+    departmentId: "",
     category: "General Ward",
     floor: "",
     capacity: 5,
     description: ""
   });
   const [newBedForm, setNewBedForm] = useState({ bedNumber: "", roomCategory: "Inpatient", roomType: "General" });
-  const [assignForm, setAssignForm] = useState({ 
-    nurseId: "", 
-    doctorId: "", 
-    workType: "General Care",
-    startDate: new Date().toISOString().split('T')[0],
-    endDate: "", 
-    shiftLabel: "Morning Shift"
-  });
-
   const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
   const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
   const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-
-  const [allDoctors, setAllDoctors] = useState([]);
-  const getNurseName = (id) => nurses.find(n => n.nurseId === id)?.name || id;
-  const getDoctorName = (id) => allDoctors.find(d => d.doctorId === id)?.name || id;
 
   useEffect(() => {
     fetchInitialData();
   }, []);
 
-  // WHY: This effect re-fetches available staff whenever the Date or Shift changes in the Assignment Modal.
-  // This ensures we only assign nurses/doctors who are actually on duty that day.
-  useEffect(() => {
-    if (showAssignModal && assignForm.startDate) {
-      fetchAvailableNurses(assignForm.startDate, assignForm.shiftLabel, showAssignModal.wardCategory);
-      fetchAvailableDoctors(assignForm.startDate, assignForm.shiftLabel, showAssignModal.wardCategory);
-    }
-  }, [assignForm.startDate, assignForm.shiftLabel, showAssignModal]);
-
-  // WHY: Fetches nurses scheduled for a specific date, shift, and ward category (e.g. ICU or General).
-  const fetchAvailableNurses = async (date, shift, wardCategory) => {
-    try {
-      const response = await axios.get(`${API_BASE_URL}/api/admin/duty-schedule/nurses`, {
-        params: { date, shift, mainCategory: "Inpatient (IPD)", unitName: wardCategory },
-        headers
-      });
-      setNurses(response.data);
-    } catch (error) {
-      console.error("Error fetching nurses:", error);
-    }
-  };
-
-  const fetchAvailableDoctors = async (date, shift, wardCategory) => {
-    try {
-      const response = await axios.get(`${API_BASE_URL}/api/admin/duty-schedule/doctors`, {
-        params: { 
-          date, 
-          shift, 
-          mainCategory: "Inpatient (IPD)",
-          unitName: wardCategory 
-        },
-        headers
-      });
-      setDoctors(response.data);
-    } catch (error) {
-      console.error("Error fetching doctors:", error);
-    }
-  };
-
   const fetchInitialData = async () => {
     setLoading(true);
     try {
-      const today = new Date().toISOString().split('T')[0];
-      const [wardsRes, bedsRes, assignmentsRes, doctorAssignmentsRes, nursesRes, inpatientsRes, allDocsRes] = await Promise.all([
+      const [wardsRes, deptsRes, inpatientsRes] = await Promise.all([
         getAllWards(), 
-        getAllBeds(),
-        axios.get(`${API_BASE_URL}/api/admin/nurse-room-assignments?date=${today}`, { headers }),
-        axios.get(`${API_BASE_URL}/api/admin/doctor-room-assignments?date=${today}`, { headers }),
-        axios.get(`${API_BASE_URL}/api/admin/duty-schedule/nurses?date=${today}&mainCategory=Inpatient (IPD)`, { headers }),
-        axios.get(`${API_BASE_URL}/api/nurse/patients`, { headers }),
-        axios.get(`${API_BASE_URL}/api/doctors`, { headers })
+        axios.get(`${API_BASE_URL}/api/admin/settings/departments`, { headers }).catch(() => ({ data: [] })),
+        axios.get(`${API_BASE_URL}/api/nurse/patients`, { headers }).catch(() => ({ data: [] }))
       ]);
 
-      setWards(wardsRes.data);
-      setNurses(nursesRes.data);
-      setAllDoctors(allDocsRes.data);
+      setWards(wardsRes.data || []);
+      const activeDepts = (deptsRes.data || []).filter(d => d.status === "Active");
+      setDepartments(activeDepts);
+      
+      let allRooms = [];
+      try {
+        const bedsRes = await getAllBeds();
+        allRooms = bedsRes.data || [];
+      } catch (err) {
+         console.warn("Could not fetch beds");
+      }
 
-      const mergedBeds = bedsRes.data.map(bed => {
-        const roomAssignments = assignmentsRes.data.filter(a => 
-          a.roomNumber === String(bed.bedNumber) && 
-          a.wardUnit === bed.wardUnit && 
-          a.status === "Active"
-        );
-        
-        const roomDocAssignments = doctorAssignmentsRes.data.filter(a => 
-          a.roomNumber === String(bed.bedNumber) && 
-          a.wardUnit === bed.wardUnit && 
-          a.status === "Active"
-        );
-        
-        const ward = wardsRes.data.find(w => w.name === bed.wardUnit);
-        const patient = inpatientsRes.data.find(p => p.bed === String(bed.bedNumber) && p.room === bed.wardUnit);
+      const mergedBeds = allRooms.map(bed => {
+        const ward = wardsRes.data?.find(w => w.name === bed.wardUnit || w.id === bed.wardId);
+        const patient = inpatientsRes.data?.find(p => p.bed === String(bed.bedNumber) && p.room === bed.wardUnit);
         
         return {
           ...bed,
           wardCategory: ward?.category,
-          activeAssignments: roomAssignments,
-          activeDoctorAssignments: roomDocAssignments,
           patientName: patient?.patientName,
           patientId: patient?.patientId
         };
@@ -157,10 +92,22 @@ const AdminWard = () => {
 
   const handleCreateWard = async (e) => {
     e.preventDefault();
+    if (!newWardForm.departmentId) {
+       alert("Please select a department");
+       return;
+    }
     try {
-      await createWard(newWardForm);
+      await axios.post(`${API_BASE_URL}/api/admin/wards`, newWardForm, { headers });
       await fetchInitialData();
       setShowAddWardModal(false);
+      setNewWardForm({
+        name: "", 
+        departmentId: "",
+        category: "General Ward",
+        floor: "",
+        capacity: 5,
+        description: ""
+      });
     } catch (error) {
       alert("Failed to create ward");
     }
@@ -177,10 +124,11 @@ const AdminWard = () => {
       const payload = {
         ...newBedForm,
         bedNumber: roomNum,
+        wardId: selectedWard.id,
         wardUnit: selectedWard.name,
         status: "Available"
       };
-      await createBed(payload);
+      await axios.post(`${API_BASE_URL}/api/admin/wards/${selectedWard.id}/rooms`, payload, { headers });
       await fetchInitialData();
       setShowAddBedModal(false);
       setNewBedForm({ bedNumber: "", roomCategory: "Inpatient", roomType: "General" });
@@ -189,84 +137,7 @@ const AdminWard = () => {
     }
   };
 
-  const handleAssignStaff = async (e) => {
-    e.preventDefault();
-    if (!assignForm.nurseId && !assignForm.doctorId) {
-      alert("Please select at least one staff member!");
-      return;
-    }
-    try {
-      if (assignForm.nurseId) {
-        const existingNurse = showAssignModal.activeAssignments?.find(a => a.shiftLabel === assignForm.shiftLabel);
-        if (existingNurse && existingNurse.id) {
-          await axios.delete(`${API_BASE_URL}/api/admin/nurse-room-assignments/${existingNurse.id}`, { headers });
-        }
-        
-        const nursePayload = {
-          nurseId: assignForm.nurseId,
-          roomId: showAssignModal.id,
-          roomNumber: String(showAssignModal.bedNumber),
-          wardUnit: showAssignModal.wardUnit,
-          startDate: assignForm.startDate,
-          assignmentDate: assignForm.startDate,
-          shiftLabel: assignForm.shiftLabel,
-          assignmentCategory: showAssignModal.roomCategory,
-          workType: "General Care",
-          status: "Active"
-        };
-        await axios.post(`${API_BASE_URL}/api/admin/nurse-room-assignments`, nursePayload, { headers });
-      }
 
-      if (assignForm.doctorId) {
-        const existingDoc = showAssignModal.activeDoctorAssignments?.find(a => a.shiftLabel === assignForm.shiftLabel);
-        if (existingDoc && existingDoc.id) {
-          await axios.delete(`${API_BASE_URL}/api/admin/doctor-room-assignments/${existingDoc.id}`, { headers });
-        }
-        
-        const docPayload = {
-          doctorId: assignForm.doctorId,
-          roomId: showAssignModal.id,
-          roomNumber: String(showAssignModal.bedNumber),
-          wardUnit: showAssignModal.wardUnit,
-          assignmentDate: assignForm.startDate,
-          shiftLabel: assignForm.shiftLabel,
-          workType: "In-charge",
-          status: "Active"
-        };
-        await axios.post(`${API_BASE_URL}/api/admin/doctor-room-assignments`, docPayload, { headers });
-      }
-
-      alert("Assignments updated successfully!");
-      setShowAssignModal(null);
-      setAssignForm({ 
-        nurseId: "", 
-        doctorId: "", 
-        workType: "General Care",
-        startDate: new Date().toISOString().split('T')[0],
-        endDate: "", 
-        shiftLabel: "Morning Shift"
-      }); 
-      fetchInitialData();
-    } catch (error) {
-      console.error("Assignment error:", error);
-      alert("Failed to update assignments.");
-    }
-  };
-
-  const handleOpenAssignModal = (room, shift) => {
-    if (room.status !== 'Occupied') {
-      alert("Cannot assign staff to an empty room.");
-      return;
-    }
-    setAssignForm({ 
-      ...assignForm,
-      nurseId: "",
-      doctorId: "",
-      shiftLabel: shift || "Morning Shift",
-      startDate: new Date().toISOString().split('T')[0]
-    });
-    setShowAssignModal(room);
-  };
 
   const handleDeleteWard = async (id, name) => {
     if (window.confirm(`Delete "${name}"?`)) {
@@ -291,7 +162,7 @@ const AdminWard = () => {
     }
   };
 
-  const filteredBeds = selectedWard ? beds.filter(b => b.wardUnit === selectedWard.name) : [];
+  const filteredBeds = selectedWard ? beds.filter(b => b.wardUnit === selectedWard.name || b.wardId === selectedWard.id) : [];
 
   // Derived metrics for summary cards
   const totalWards = wards.length;
@@ -374,9 +245,6 @@ const AdminWard = () => {
                 <RoomCard 
                   key={room.id} 
                   room={room} 
-                  getNurseName={getNurseName} 
-                  getDoctorName={getDoctorName} 
-                  handleOpenAssignModal={handleOpenAssignModal} 
                 />
               ))}
             </div>
@@ -395,15 +263,33 @@ const AdminWard = () => {
           <div className="bg-white rounded-2xl w-full max-w-lg p-10 shadow-2xl animate-in zoom-in-95 duration-200">
             <h2 className="text-2xl font-black text-gray-900 mb-8">Create New Ward</h2>
             <form onSubmit={handleCreateWard} className="space-y-6">
-              <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Ward Name</label>
-                <input 
-                  type="text" required
-                  className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold"
-                  value={newWardForm.name}
-                  onChange={e => setNewWardForm({...newWardForm, name: e.target.value})}
-                  placeholder="e.g. General Ward A"
-                />
+              <div className="grid grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Department</label>
+                  <select 
+                    className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold"
+                    value={newWardForm.departmentId}
+                    onChange={e => setNewWardForm({...newWardForm, departmentId: e.target.value})}
+                    required
+                  >
+                    <option value="">-- Select Department --</option>
+                    {departments.map(dept => (
+                      <option key={dept.id} value={dept.id}>
+                        {dept.name} - {dept.code}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Ward Name (Optional)</label>
+                  <input 
+                    type="text"
+                    className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold"
+                    value={newWardForm.name}
+                    onChange={e => setNewWardForm({...newWardForm, name: e.target.value})}
+                    placeholder="Auto-generated if empty"
+                  />
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-6">
                 <div>
@@ -491,16 +377,7 @@ const AdminWard = () => {
         </div>
       )}
 
-      <AssignmentModal 
-        showAssignModal={showAssignModal}
-        setShowAssignModal={setShowAssignModal}
-        assignForm={assignForm}
-        setAssignForm={setAssignForm}
-        nurses={nurses}
-        doctors={doctors}
-        loading={loading}
-        handleAssignStaff={handleAssignStaff}
-      />
+
     </div>
   );
 };

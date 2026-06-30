@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/admin/wards")
@@ -30,6 +31,11 @@ public class WardController {
         return wardRepository.findById(id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/department/{departmentId}")
+    public ResponseEntity<List<Ward>> getWardsByDepartment(@PathVariable Long departmentId) {
+        return ResponseEntity.ok(wardRepository.findByDepartmentId(departmentId));
     }
 
     @PostMapping
@@ -61,11 +67,78 @@ public class WardController {
                 .map(ward -> {
                     // Delete all beds associated with this ward name
                     List<com.hms.Backend.admin.model.Bed> beds = bedRepository.findByWardUnit(ward.getName());
+                    if (ward.getId() != null) {
+                        beds.addAll(bedRepository.findByWardId(ward.getId()));
+                    }
                     bedRepository.deleteAll(beds);
                     
                     // Delete the ward
                     wardRepository.delete(ward);
                     return ResponseEntity.ok().<Void>build();
+                })
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/{wardId}/rooms")
+    public ResponseEntity<List<com.hms.Backend.admin.model.Bed>> getRoomsByWard(@PathVariable Long wardId) {
+        Optional<Ward> wardOpt = wardRepository.findById(wardId);
+        if (wardOpt.isPresent()) {
+            List<com.hms.Backend.admin.model.Bed> beds = bedRepository.findByWardId(wardId);
+            // Fallback for legacy
+            if (beds.isEmpty()) {
+                beds = bedRepository.findByWardUnit(wardOpt.get().getName());
+            }
+            return ResponseEntity.ok(beds);
+        }
+        return ResponseEntity.notFound().build();
+    }
+
+    @PostMapping("/{wardId}/rooms")
+    public ResponseEntity<com.hms.Backend.admin.model.Bed> createRoomInWard(@PathVariable Long wardId, @RequestBody com.hms.Backend.admin.model.Bed room) {
+        Optional<Ward> wardOpt = wardRepository.findById(wardId);
+        if (wardOpt.isPresent()) {
+            Ward ward = wardOpt.get();
+            room.setWardId(ward.getId());
+            room.setWardUnit(ward.getName());
+            if (room.getStatus() == null) room.setStatus("Available");
+            if (room.getRoomCategory() == null) room.setRoomCategory("Inpatient");
+            if (room.getRoomType() == null) room.setRoomType("General");
+            
+            // Auto increment bed number if not provided
+            if (room.getBedNumber() <= 0) {
+                room.setBedNumber(wardService.getNextRoomNumberForWard(ward.getName()));
+            }
+            
+            com.hms.Backend.admin.model.Bed savedBed = bedRepository.save(room);
+            
+            // Update capacity
+            ward.setCapacity(ward.getCapacity() + 1);
+            wardRepository.save(ward);
+            
+            return ResponseEntity.ok(savedBed);
+        }
+        return ResponseEntity.notFound().build();
+    }
+
+    @PutMapping("/{wardId}/rooms/{roomId}")
+    public ResponseEntity<com.hms.Backend.admin.model.Bed> updateRoom(@PathVariable Long wardId, @PathVariable Long roomId, @RequestBody com.hms.Backend.admin.model.Bed roomDetails) {
+        return bedRepository.findById(roomId)
+                .map(room -> {
+                    room.setBedNumber(roomDetails.getBedNumber());
+                    room.setRoomCategory(roomDetails.getRoomCategory());
+                    room.setRoomType(roomDetails.getRoomType());
+                    room.setStatus(roomDetails.getStatus());
+                    return ResponseEntity.ok(bedRepository.save(room));
+                })
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @PatchMapping("/{wardId}/rooms/{roomId}/status")
+    public ResponseEntity<com.hms.Backend.admin.model.Bed> updateRoomStatus(@PathVariable Long wardId, @PathVariable Long roomId, @RequestBody java.util.Map<String, String> payload) {
+        return bedRepository.findById(roomId)
+                .map(room -> {
+                    room.setStatus(payload.get("status"));
+                    return ResponseEntity.ok(bedRepository.save(room));
                 })
                 .orElse(ResponseEntity.notFound().build());
     }
