@@ -72,20 +72,28 @@ public class NurseContextController {
                 return ResponseEntity.ok(new ArrayList<>());
             }
             
-            // All beds in the ward that have an assigned patient
+            // Get all beds in the assigned ward
             List<Bed> beds = bedRepository.findByWardUnit(context.getAssignedWardCode());
-            List<String> patientNames = beds.stream()
-                .filter(b -> b.getPatientName() != null && !b.getPatientName().isEmpty())
-                .map(Bed::getPatientName)
-                .collect(Collectors.toList());
-
-            // Get all patients assigned to this nurse as well as any in the ward
-            List<NursePatientResponseDto> myPatients = nursePatientService.getPatientsForNurse(nurseId);
-            // In a real implementation, we would query the database by ward code.
-            // Since NursePatientService doesn't expose a findByWard method easily right now,
-            // we will filter all outpatients/inpatients or just return myPatients + ward filtered
             
-            return ResponseEntity.ok(myPatients);
+            // Convert occupied beds (those with a patient) into NursePatientResponseDto
+            List<NursePatientResponseDto> wardPatients = beds.stream()
+                .filter(b -> b.getPatientName() != null && !b.getPatientName().trim().isEmpty())
+                .map(b -> {
+                    NursePatientResponseDto dto = new NursePatientResponseDto();
+                    dto.setId(b.getPatientId() != null ? b.getPatientId() : String.valueOf(b.getId()));
+                    dto.setPatientId(b.getPatientId() != null ? b.getPatientId() : String.valueOf(b.getId()));
+                    dto.setPatientName(b.getPatientName());
+                    dto.setRoom(context.getAssignedWardCode());
+                    dto.setBed(String.valueOf(b.getBedNumber()));
+                    dto.setStatus(b.getStatus() != null ? b.getStatus() : "Admitted");
+                    dto.setDiagnosis(null); // Not available on Bed entity
+                    dto.setAge(null);       // Not available on Bed entity
+                    dto.setGender(null);    // Not available on Bed entity
+                    return dto;
+                })
+                .collect(Collectors.toList());
+            
+            return ResponseEntity.ok(wardPatients);
         } catch (org.springframework.security.authentication.AuthenticationCredentialsNotFoundException e) {
             return ResponseEntity.status(401).build();
         } catch (Exception e) {
