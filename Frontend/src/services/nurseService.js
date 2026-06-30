@@ -44,6 +44,15 @@ nurseService.interceptors.response.use(
    NURSE API EXPORTS
 ========================================= */
 
+// Context & Assignment (Phase 2 endpoints)
+export const getNurseContext = () => nurseService.get(`/context/me`);
+export const getWardContextPatients = () => nurseService.get(`/context/ward/patients`);
+export const getWardContextRooms = () => nurseService.get(`/context/ward/rooms`);
+export const getWardContextVitals = () => nurseService.get(`/context/ward/vitals`);
+export const getWardContextNotes = () => nurseService.get(`/context/ward/notes`);
+export const getHeadNurseWards = () => nurseService.get(`/head-nurse/wards`);
+export const getHeadNurseWardNurses = (wardId) => nurseService.get(`/head-nurse/ward/${wardId}/nurses`);
+
 // Dashboard / Ward Overview
 export const getNurseDashboardStats = (nurseId) => nurseService.get(`/dashboard/stats/${nurseId}`);
 export const getNurseTasks = (nurseId) => nurseService.get(`/tasks?nurseId=${nurseId}`);

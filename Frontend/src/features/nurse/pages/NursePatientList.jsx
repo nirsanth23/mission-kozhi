@@ -3,10 +3,13 @@ import { useLocation, useNavigate, Link } from "react-router-dom";
 import { Users, HeartPulse, FileText } from "lucide-react";
 import nurseService from "../../../services/nurseService";
 import NurseLayout from "../component/layout/NurseLayout";
+import { useNurseProfile } from "../context/NurseProfileContext";
+import { getWardContextPatients } from "../../../services/nurseService";
 
 export default function NursePatientList() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { assignmentType, hasReliableContext } = useNurseProfile();
   const [patients, setPatients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -18,13 +21,20 @@ export default function NursePatientList() {
 
   const fetchPatients = async () => {
     try {
-      const params = new URLSearchParams();
-      if (assignedTo) params.append("assignedTo", assignedTo);
-      if (filter) params.append("filter", filter);
-      const qs = params.toString();
-      const url = `/patients${qs ? '?' + qs : ''}`;
-      const response = await nurseService.get(url);
-      setPatients(response.data);
+      setLoading(true);
+      
+      if (hasReliableContext && assignmentType === 'WARD_NURSE' && !assignedTo && !filter) {
+        const response = await getWardContextPatients();
+        setPatients(response.data);
+      } else {
+        const params = new URLSearchParams();
+        if (assignedTo) params.append("assignedTo", assignedTo);
+        if (filter) params.append("filter", filter);
+        const qs = params.toString();
+        const url = `/patients${qs ? '?' + qs : ''}`;
+        const response = await nurseService.get(url);
+        setPatients(response.data);
+      }
     } catch (e) {
       console.error("Failed to fetch patients", e);
       setError("Unable to load patient data.");

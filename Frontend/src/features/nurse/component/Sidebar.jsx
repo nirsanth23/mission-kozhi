@@ -26,6 +26,8 @@ import {
 import { useNurseProfile } from "../context/NurseProfileContext";
 import { logout } from "../../auth/services/authService";
 
+import { getSidebarItemsForAssignment } from "../utils/nurseAccess";
+
 /**
  * Sidebar with 3 variants:
  *   "full"      — Standard grouped 14-item navigation (default)
@@ -35,17 +37,21 @@ import { logout } from "../../auth/services/authService";
 const Sidebar = ({ variant = "full" }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { profile, loading } = useNurseProfile();
+  const { profile, loading, assignmentType, hasReliableContext } = useNurseProfile();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
+  // Note: Added OT Schedule to default items for OT Nurses filtering
   const fullMenuItems = [
     { isHeader: true, label: "Main Operations" },
     { icon: LayoutGrid, label: "Dashboard", path: "/nurse" },
     { icon: UserPlus, label: "Admissions", path: "/nurse/admissions" },
     { icon: BedDouble, label: "Ward & Beds", path: "/nurse/beds" },
+    { icon: Scissors, label: "OT Schedule", path: "/nurse/ot-schedule" },
     { icon: Users, label: "Patient Care", path: "/nurse/patients" },
+    { icon: FileText, label: "Daily Notes", path: "/nurse/daily-notes" },
     { icon: Calendar, label: "Schedule & Staff", path: "/nurse/schedule" },
     { icon: Package, label: "Resources", path: "/nurse/inventory" },
+    { icon: Bell, label: "Notifications", path: "/nurse/notifications" },
     { icon: Settings, label: "Settings", path: "/nurse/settings" }
   ];
 
@@ -63,7 +69,10 @@ const Sidebar = ({ variant = "full" }) => {
     navigate("/login", { replace: true });
   };
 
-  const menuItems = variant === "alternate" ? alternateMenuItems : fullMenuItems;
+  const rawMenuItems = variant === "alternate" ? alternateMenuItems : fullMenuItems;
+  
+  // Dynamic filtering based on assignment
+  const menuItems = getSidebarItemsForAssignment(assignmentType, hasReliableContext, rawMenuItems);
 
   return (
     <aside className="h-full w-64 bg-gradient-to-b from-[#061E8A] to-[#041B83] flex flex-col pt-8 pb-6 no-print overflow-hidden shadow-2xl font-['Poppins',sans-serif]">
