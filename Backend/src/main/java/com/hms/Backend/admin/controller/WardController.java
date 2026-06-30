@@ -66,7 +66,7 @@ public class WardController {
         return wardRepository.findById(id)
                 .map(ward -> {
                     // Delete all beds associated with this ward name
-                    List<com.hms.Backend.admin.model.Bed> beds = bedRepository.findByWardUnit(ward.getName());
+                    List<com.hms.Backend.admin.model.Bed> beds = new java.util.ArrayList<>(bedRepository.findByWardUnit(ward.getName()));
                     if (ward.getId() != null) {
                         beds.addAll(bedRepository.findByWardId(ward.getId()));
                     }

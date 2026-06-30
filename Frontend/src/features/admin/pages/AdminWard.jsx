@@ -109,7 +109,8 @@ const AdminWard = () => {
         description: ""
       });
     } catch (error) {
-      alert("Failed to create ward");
+      const errorMsg = error.response?.data?.message || error.message || "Unknown error";
+      alert(`Failed to create ward: ${errorMsg}`);
     }
   };
 
