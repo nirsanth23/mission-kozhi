@@ -45,6 +45,9 @@ public class Ward {
     @Column(name = "status", length = 20)
     private String status = "Active";
 
+    @Column(name = "clinical_area_type", length = 50)
+    private String clinicalAreaType = "INPATIENT_WARD";
+
     public Ward() {}
 
     public Ward(String name, String category, String floor, int capacity, String description) {

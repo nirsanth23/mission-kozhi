@@ -53,6 +53,10 @@ public class WardService {
             }
         }
 
+        if (ward.getClinicalAreaType() == null || ward.getClinicalAreaType().trim().isEmpty()) {
+            ward.setClinicalAreaType("INPATIENT_WARD");
+        }
+
         // 1. Save the Ward first
         Ward savedWard = wardRepository.save(ward);
 
