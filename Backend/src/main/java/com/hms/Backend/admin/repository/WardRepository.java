@@ -12,4 +12,5 @@ public interface WardRepository extends JpaRepository<Ward, Long> {
 	java.util.List<Ward> findByDepartmentId(Long departmentId);
 	long countByDepartmentId(Long departmentId);
 	java.util.Optional<Ward> findByWardCode(String wardCode);
+	java.util.List<Ward> findByClinicalAreaTypeIgnoreCase(String clinicalAreaType);
 }
