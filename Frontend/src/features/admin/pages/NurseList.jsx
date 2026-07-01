@@ -98,6 +98,7 @@ const NurseList = () => {
                   <th className="py-3 px-6 font-semibold text-gray-700 text-sm whitespace-nowrap">Name</th>
                   <th className="py-3 px-6 font-semibold text-gray-700 text-sm whitespace-nowrap">HMS ID</th>
                   <th className="py-3 px-6 font-semibold text-gray-700 text-sm whitespace-nowrap">NIC</th>
+                  <th className="py-3 px-6 font-semibold text-gray-700 text-sm whitespace-nowrap">Department</th>
                   <th className="py-3 px-6 font-semibold text-gray-700 text-sm whitespace-nowrap">Phone Number</th>
                   <th className="py-3 px-6 font-semibold text-gray-700 text-sm text-center whitespace-nowrap">Status</th>
                 </tr>
@@ -115,6 +116,7 @@ const NurseList = () => {
                     </td>
                     <td className="py-4 px-6 text-sm text-gray-600 whitespace-nowrap">{nurse.nurseId}</td>
                     <td className="py-4 px-6 text-sm text-gray-600 whitespace-nowrap">{nurse.nic}</td>
+                    <td className="py-4 px-6 text-sm text-gray-600 whitespace-nowrap font-medium">{nurse.departmentName || (nurse.wardNumber ? "Ward " + nurse.wardNumber : "—")}</td>
                     <td className="py-4 px-6 text-sm text-gray-600 whitespace-nowrap">{nurse.phoneCode} {nurse.phone}</td>
                     <td className="py-4 px-6 text-sm text-center">
                       <span className={`inline-block px-6 py-1.5 rounded-md text-white font-medium text-xs w-28 text-center ${nurse.status === "Available" ? "bg-[#4FC3F7]" : "bg-[#EF5350]"}`}>
