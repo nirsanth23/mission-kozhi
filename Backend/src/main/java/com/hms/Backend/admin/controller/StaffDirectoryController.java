@@ -61,6 +61,7 @@ public class StaffDirectoryController {
                     String dept = n.getDepartmentName();
                     m.put("assignment", (dept != null && !dept.isBlank()) ? dept : (n.getWardNumber() != null ? "Ward " + n.getWardNumber() : null));
                     m.put("nurseType", n.getNurseType());
+                    m.put("nurseCategory", n.getNurseCategory());
                     return m;
                 })
                 .sorted((a, b) -> a.get("id").compareTo(b.get("id")))

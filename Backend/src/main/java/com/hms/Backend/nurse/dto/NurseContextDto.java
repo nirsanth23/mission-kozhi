@@ -12,6 +12,7 @@ public class NurseContextDto {
     private String wardNumber;
     private Long assignedWardId;
     private String assignedWardCode;
+    private String wardCode;
     private Long assignedDepartmentId;
     private String assignedDepartmentName;
     private String assignedDepartmentCode;
@@ -52,6 +53,8 @@ public class NurseContextDto {
     public void setAssignedWardId(Long assignedWardId) { this.assignedWardId = assignedWardId; }
     public String getAssignedWardCode() { return assignedWardCode; }
     public void setAssignedWardCode(String assignedWardCode) { this.assignedWardCode = assignedWardCode; }
+    public String getWardCode() { return wardCode; }
+    public void setWardCode(String wardCode) { this.wardCode = wardCode; }
     public Long getAssignedDepartmentId() { return assignedDepartmentId; }
     public void setAssignedDepartmentId(Long assignedDepartmentId) { this.assignedDepartmentId = assignedDepartmentId; }
     public String getAssignedDepartmentName() { return assignedDepartmentName; }

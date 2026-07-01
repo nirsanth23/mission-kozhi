@@ -44,8 +44,12 @@ const getInitialSelectedStaff = () => {
 };
 
 const getInitialMainCategory = () => {
-  if (typeof window === "undefined") return "Inpatient (IPD)";
-  return window.localStorage.getItem(MAIN_CATEGORY_STORAGE_KEY) || "Inpatient (IPD)";
+  if (typeof window === "undefined") return "HEAD_NURSE";
+  const stored = window.localStorage.getItem(MAIN_CATEGORY_STORAGE_KEY);
+  if (stored === "Head Nurse") return "HEAD_NURSE";
+  if (stored === "Inpatient (IPD)") return "STAFF_NURSE";
+  if (stored === "Outpatient (OPD)") return "OUTPATIENT_NURSE";
+  return stored || "HEAD_NURSE";
 };
 
 const getInitialOpdType = () => {
@@ -202,7 +206,7 @@ export default function DutySchedule() {
   const [multipleStaffInput, setMultipleStaffInput] = useState("");
   const [overrides, setOverrides] = useState({});
   
-  const isHeadNurse = selectedStaff === "Nurses" && mainCategory === "Head Nurse";
+  const isHeadNurse = selectedStaff === "Nurses" && (mainCategory === "HEAD_NURSE" || mainCategory === "Head Nurse");
 
   const getFilteredStaffForSection = (sectionIndex) => {
     const staffList = staffByType[selectedStaff] || [];
@@ -214,19 +218,26 @@ export default function DutySchedule() {
         return staff.assignment === currentSectionTitle;
       }
       if (selectedStaff === "Nurses") {
-        if (isHeadNurse) {
-          return staff.nurseType === "Head Nurse";
+        const cat = staff.nurseCategory || staff.nurseType || "";
+        if (mainCategory === "HEAD_NURSE" || mainCategory === "Head Nurse") {
+          return cat === "HEAD_NURSE" || cat === "Head Nurse";
         }
-        
-        // For Normal Nurses, exclude Head Nurses
-        if (staff.nurseType === "Head Nurse") {
-          return false;
+        if (mainCategory === "STAFF_NURSE" || mainCategory === "Inpatient (IPD)") {
+          return cat === "STAFF_NURSE" || cat === "Normal Nurse" || cat === "Inpatient";
         }
-
-        if (mainCategory === "Inpatient (IPD)") {
-          // Allow any normal nurse to be assigned to any inpatient ward
-          return true;
+        if (mainCategory === "OUTPATIENT_NURSE" || (mainCategory === "Outpatient (OPD)" && opdType === "Doctor Consultation")) {
+          return cat === "OUTPATIENT_NURSE" || cat === "Doctor Consultation";
         }
+        if (mainCategory === "OT_NURSE") {
+          return cat === "OT_NURSE";
+        }
+        if (mainCategory === "ICU_NURSE") {
+          return cat === "ICU_NURSE";
+        }
+        if (mainCategory === "DRESSING_NURSE") {
+          return cat === "DRESSING_NURSE";
+        }
+        return true;
       }
       return true;
     });
@@ -246,8 +257,7 @@ export default function DutySchedule() {
 
   const isNurseDoctorOPD = useMemo(() => 
     selectedStaff === "Nurses" && 
-    mainCategory === "Outpatient (OPD)" && 
-    opdType === "Doctor Consultation",
+    (mainCategory === "OUTPATIENT_NURSE" || (mainCategory === "Outpatient (OPD)" && opdType === "Doctor Consultation")),
     [selectedStaff, mainCategory, opdType]
   );
 
@@ -628,7 +638,7 @@ export default function DutySchedule() {
         cleanUnitName, 
         weekStartKey, 
         mainCategory,
-        mainCategory === "Outpatient (OPD)" ? opdType : ""
+        (mainCategory === "Outpatient (OPD)" || mainCategory === "OUTPATIENT_NURSE") ? (opdType || "Doctor Consultation") : ""
       );
       if (isHeadNurse) {
         toast.success(`Schedule notifications sent successfully to all staffs assigned in ${cleanUnitName}!`);
@@ -828,8 +838,11 @@ export default function DutySchedule() {
     if (!start || !end) return "";
 
     if (isHeadNurse) {
-      const monthStart = new Date(start.getFullYear(), start.getMonth(), 1);
-      const monthEnd = new Date(start.getFullYear(), start.getMonth() + 1, 0);
+      // Use Thursday's month (index 3 in Mon-Sun array) — ISO standard for week ownership.
+      // Week Jun 29 - Jul 5: Thursday = Jul 2 → shows "Jul 1 - Jul 31" (July ✓)
+      const thursday = visibleDays[3]?.fullDate || start;
+      const monthStart = new Date(thursday.getFullYear(), thursday.getMonth(), 1);
+      const monthEnd = new Date(thursday.getFullYear(), thursday.getMonth() + 1, 0);
       const startMonth = monthStart.toLocaleString("en-US", { month: "short" });
       const endMonth = monthEnd.toLocaleString("en-US", { month: "short" });
       return `${startMonth} 1 - ${endMonth} ${monthEnd.getDate()}, ${monthEnd.getFullYear()}`;
@@ -853,14 +866,15 @@ export default function DutySchedule() {
     "Doctors": "New Ward",
   };
 
-  const isNurseServiceOPD = selectedStaff === "Nurses" && mainCategory === "Outpatient (OPD)" && opdType === "Nurse Service";
-  const isNurseIPD = selectedStaff === "Nurses" && mainCategory === "Inpatient (IPD)";
+  const isNurseServiceOPD = false;
+  const isNurseIPD = selectedStaff === "Nurses" && (mainCategory === "STAFF_NURSE" || mainCategory === "Inpatient (IPD)");
+  const isBlankNurseCategory = selectedStaff === "Nurses" && (mainCategory === "OT_NURSE" || mainCategory === "ICU_NURSE" || mainCategory === "DRESSING_NURSE");
   const isLabTech = selectedStaff === "Lab Technicians";
   const isDoctor = selectedStaff === "Doctors";
-  const isDirectShiftView = isNurseServiceOPD || isLabTech || isNurseIPD || isNurseDoctorOPD || isDoctor || isHeadNurse;
+  const isDirectShiftView = isLabTech || isNurseIPD || isNurseDoctorOPD || isDoctor || isHeadNurse || isBlankNurseCategory;
 
-  const dynamicSectionEntityLabel = isNurseDoctorOPD ? "Doctor" : (isNurseServiceOPD ? "Section" : (sectionEntityLabelByStaff[selectedStaff] || "Ward"));
-  const dynamicSectionNameLabel = isNurseDoctorOPD ? "Doctor Name" : (isNurseServiceOPD ? "Section Name" : (sectionNameLabelByStaff[selectedStaff] || "Ward Name"));
+  const dynamicSectionEntityLabel = isNurseDoctorOPD ? "Doctor" : (isBlankNurseCategory ? "Section" : (sectionEntityLabelByStaff[selectedStaff] || "Ward"));
+  const dynamicSectionNameLabel = isNurseDoctorOPD ? "Doctor Name" : (isBlankNurseCategory ? "Section Name" : (sectionNameLabelByStaff[selectedStaff] || "Ward Name"));
 
   const handleDeleteSection = (sectionIndex) => {
     const sectionTitle = sections[sectionIndex].title;
@@ -1358,60 +1372,45 @@ export default function DutySchedule() {
                     className="flex items-center gap-2 border border-gray-300 rounded-md bg-[#E6EDF5] px-3 py-2 cursor-pointer"
                   >
                     <Check size={14} className="flex-shrink-0" />
-                    <span className="truncate">
-                      {mainCategory === "Head Nurse" 
-                        ? "Head Nurse" 
-                        : mainCategory === "Inpatient (IPD)" 
-                          ? "Normal Nurse - Inpatient" 
-                          : `Normal Nurse - ${opdType}`}
+                    <span className="truncate font-medium text-slate-700">
+                      {[
+                        { id: "HEAD_NURSE", label: "HEAD_NURSE" },
+                        { id: "STAFF_NURSE", label: "STAFF_NURSE" },
+                        { id: "OUTPATIENT_NURSE", label: "OUTPATIENT_NURSE" },
+                        { id: "OT_NURSE", label: "OT_NURSE" },
+                        { id: "ICU_NURSE", label: "ICU_NURSE" },
+                        { id: "DRESSING_NURSE", label: "DRESSING_NURSE" }
+                      ].find(c => c.id === mainCategory || (mainCategory === "Head Nurse" && c.id === "HEAD_NURSE") || (mainCategory === "Inpatient (IPD)" && c.id === "STAFF_NURSE") || ((mainCategory === "Outpatient (OPD)" || mainCategory === "Doctor Consultation") && c.id === "OUTPATIENT_NURSE"))?.label || mainCategory}
                     </span>
                   </div>
                   
                   {openMainCategoryDropdown && (
                     <div className="absolute z-30 w-full mt-1 bg-[#E6EDF5] border border-gray-300 rounded-md shadow-lg overflow-hidden">
-                      <div
-                        onClick={() => handleCategoryChange("Head Nurse")}
-                        className={`flex items-center gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer ${mainCategory === "Head Nurse" ? 'bg-blue-50 text-blue-600 font-semibold' : ''}`}
-                      >
-                        {mainCategory === "Head Nurse" ? <Check size={14} /> : <span className="w-[14px]" />}
-                        Head Nurse
-                      </div>
-                      
-                      <div
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setShowOpdSubMenu(!showOpdSubMenu);
-                        }}
-                        className={`flex items-center justify-between gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer ${mainCategory !== "Head Nurse" ? 'bg-blue-50 text-blue-600 font-semibold' : ''}`}
-                      >
-                        <div className="flex items-center gap-2">
-                          {mainCategory !== "Head Nurse" ? <Check size={14} /> : <span className="w-[14px]" />}
-                          Normal Nurse
-                        </div>
-                        <ChevronRight size={14} className={`transition-transform ${showOpdSubMenu ? 'rotate-90' : ''}`} />
-                      </div>
-                      
-                      {showOpdSubMenu && (
-                        <div className="bg-white/50 border-t border-gray-200">
+                      {[
+                        { id: "HEAD_NURSE", label: "HEAD_NURSE" },
+                        { id: "STAFF_NURSE", label: "STAFF_NURSE" },
+                        { id: "OUTPATIENT_NURSE", label: "OUTPATIENT_NURSE" },
+                        { id: "OT_NURSE", label: "OT_NURSE" },
+                        { id: "ICU_NURSE", label: "ICU_NURSE" },
+                        { id: "DRESSING_NURSE", label: "DRESSING_NURSE" }
+                      ].map((cat) => {
+                        const isSelected = mainCategory === cat.id || (mainCategory === "Head Nurse" && cat.id === "HEAD_NURSE") || (mainCategory === "Inpatient (IPD)" && cat.id === "STAFF_NURSE") || ((mainCategory === "Outpatient (OPD)" || mainCategory === "Doctor Consultation") && cat.id === "OUTPATIENT_NURSE");
+                        return (
                           <div
-                            onClick={() => handleCategoryChange("Inpatient (IPD)")}
-                            className={`flex items-center gap-2 px-3 py-2 pl-9 hover:bg-gray-200 cursor-pointer text-sm ${mainCategory === "Inpatient (IPD)" ? 'font-semibold text-blue-600' : ''}`}
+                            key={cat.id}
+                            onClick={() => {
+                              handleCategoryChange(cat.id);
+                              if (cat.id === "OUTPATIENT_NURSE") {
+                                setOpdType("Doctor Consultation");
+                              }
+                            }}
+                            className={`flex items-center gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer ${isSelected ? 'bg-blue-50 text-blue-600 font-semibold' : ''}`}
                           >
-                            {mainCategory === "Inpatient (IPD)" ? <Check size={12} /> : <span className="w-[12px]" />}
-                            Inpatient
+                            {isSelected ? <Check size={14} /> : <span className="w-[14px]" />}
+                            {cat.label}
                           </div>
-                          {["Doctor Consultation", "Nurse Service"].map((type) => (
-                            <div
-                              key={type}
-                              onClick={() => handleOpdChange(type)}
-                              className={`flex items-center gap-2 px-3 py-2 pl-9 hover:bg-gray-200 cursor-pointer text-sm ${opdType === type && mainCategory === "Outpatient (OPD)" ? 'font-semibold text-blue-600' : ''}`}
-                            >
-                              {opdType === type && mainCategory === "Outpatient (OPD)" ? <Check size={12} /> : <span className="w-[12px]" />}
-                              {type}
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
