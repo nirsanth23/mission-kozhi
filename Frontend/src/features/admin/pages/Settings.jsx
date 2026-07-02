@@ -27,8 +27,8 @@ const settingCards = [
     to: '/admin/settings/role-management',
   },
   {
-    title: 'Department & Lab settings',
-    description: 'Configure departments, test units, labs',
+    title: 'Department Management',
+    description: 'Configure departments and unit allocations',
     icon: Filter,
     to: '/admin/settings/department-lab',
   },

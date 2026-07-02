@@ -77,7 +77,12 @@ function StatusBadge({ active }) {
 
 /* ── Param pills: shows up to 3 param names then a +N more badge ── */
 const MAX_VISIBLE_PILLS = 3;
-function ParamPills({ parameterSchema }) {
+const DEFAULT_ANTIBIOTICS = [
+  "Ampicillin", "Amoxicillin", "Ciprofloxacin", "Gentamicin", "Ceftriaxone",
+  "Cotrimoxazole", "Meropenem", "Azithromycin", "Clindamycin", "Metronidazole"
+];
+
+function ParamPills({ parameterSchema, resultType }) {
   let params = [];
   if (parameterSchema) {
     try { params = JSON.parse(parameterSchema); } catch { params = []; }
@@ -85,7 +90,35 @@ function ParamPills({ parameterSchema }) {
   }
 
   if (params.length === 0) {
-    return <span className="text-[12px] text-gray-400 italic">—</span>;
+    if (resultType === "SENSITIVITY_TABLE") {
+      params = DEFAULT_ANTIBIOTICS.map(name => ({ name }));
+    } else if (resultType === "STRUCTURED_TEXT") {
+      return (
+        <span className="inline-block rounded-md bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11px] font-semibold text-amber-700 leading-tight">
+          Structured Template
+        </span>
+      );
+    } else if (resultType === "POSITIVE_NEGATIVE") {
+      return (
+        <span className="inline-block rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 leading-tight">
+          Positive / Negative
+        </span>
+      );
+    } else if (resultType === "FILE") {
+      return (
+        <span className="inline-block rounded-md bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 leading-tight">
+          File Upload Report
+        </span>
+      );
+    } else if (resultType === "TEXT_REPORT" || resultType === "TEXT") {
+      return (
+        <span className="inline-block rounded-md bg-slate-50 border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-600 leading-tight">
+          Narrative Text
+        </span>
+      );
+    } else {
+      return <span className="text-[12px] text-gray-400 italic">—</span>;
+    }
   }
 
   const visible = params.slice(0, MAX_VISIBLE_PILLS);
@@ -426,7 +459,7 @@ export default function LabTestManagement() {
             <button
               type="button"
               onClick={handleOpenAdd}
-              className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white shadow-lg hover:shadow-xl transition-all active:scale-95 cursor-pointer h-[42px] bg-[#061E8A] hover:bg-[#04155f]"
+              className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white shadow-lg hover:shadow-xl transition-all active:scale-95 cursor-pointer h-[42px] bg-[#061E8A] hover:bg-[#04155f] shrink-0 whitespace-nowrap"
             >
               <Plus size={18} />
               Add Lab Test
@@ -473,7 +506,7 @@ export default function LabTestManagement() {
                     <span className="text-[13px] font-mono font-bold text-gray-600 bg-gray-100 px-2 py-0.5 rounded w-fit mt-0.5">{test.code}</span>
                     <span className="text-[13px] font-medium text-gray-600 pt-0.5">{test.sampleType || "BLOOD"}</span>
                     <span className="text-[13px] font-medium text-gray-600 pt-0.5">{test.resultType || "NUMERIC"}</span>
-                    <ParamPills parameterSchema={test.parameterSchema} />
+                    <ParamPills parameterSchema={test.parameterSchema} resultType={test.resultType} />
                     <div className="flex justify-center pt-0.5">
                       <StatusBadge active={test.active} />
                     </div>

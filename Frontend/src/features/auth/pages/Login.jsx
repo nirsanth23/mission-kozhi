@@ -60,7 +60,7 @@ export default function Login() {
     let hasError = false;
 
     if (!username.trim()) {
-      setUsernameError("Email or Username is required");
+      setUsernameError("Username is required");
       hasError = true;
     }
     
@@ -355,16 +355,16 @@ export default function Login() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Email/Username field */}
+            {/* Username field */}
             <div>
               <label className="text-slate-600 font-semibold text-xs tracking-wider uppercase mb-1.5 block">
-                Email / Username
+                Username
               </label>
               <div className={`flex items-center gap-3 rounded-xl border ${usernameError ? 'border-red-400 focus-within:border-red-500 focus-within:ring-red-500/10' : 'border-slate-200 hover:border-slate-300 focus-within:border-sky-500 focus-within:ring-sky-500/10'} focus-within:ring-4 px-4 py-3.5 bg-slate-50/50 focus-within:bg-white transition-all duration-200`}>
                 <User className="h-5 w-5 text-slate-400 flex-shrink-0" />
                 <input
                   className="w-full bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400 font-medium"
-                  placeholder="Enter your email or username"
+                  placeholder="Enter your username"
                   value={username}
                   onChange={(e) => {
                     setUsername(e.target.value);
