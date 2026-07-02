@@ -85,7 +85,7 @@ export default function AdminSidebar() {
 
   const settingsSubItems = [
     { icon: Building2, label: "Hospital Profile", path: "/admin/settings/hospital-profile" },
-    { icon: Network, label: "Department & Lab", path: "/admin/settings/department-lab" },
+    { icon: Network, label: "Department Management", path: "/admin/settings/department-lab" },
     { icon: UserCheck, label: "Role Management", path: "/admin/settings/role-management" },
     { icon: Coins, label: "Doctor Duty & Fee", path: "/admin/settings/doctordutyfee" },
     { icon: CalendarRange, label: "Duty Schedule", path: "/admin/settings/dutyschedule" },
@@ -133,14 +133,18 @@ export default function AdminSidebar() {
 
           {/* User & Role Management Dropdown */}
           <div>
-            <div className="flex items-center justify-between w-full rounded-xl transition-all">
+            <div className={`flex items-center justify-between w-full rounded-xl transition-all ${
+              location.pathname === "/admin/management/users"
+                ? "bg-white shadow-md shadow-black/10"
+                : ""
+            }`}>
               <NavLink
                 to="/admin/management/users"
                 end
                 className={({ isActive }) =>
                   `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all flex-1 ${
                     isActive
-                      ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                      ? "text-[#0A1B44]"
                       : isUserSectionActive
                         ? "text-white hover:bg-white/5"
                         : "hover:bg-white/5 hover:text-white"

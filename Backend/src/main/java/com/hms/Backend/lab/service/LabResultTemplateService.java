@@ -179,45 +179,57 @@ public class LabResultTemplateService {
 
     // Get template
     public LabResultTemplateDto getTemplate(Long itemId, String testCode, String testName) {
-        LabResultTemplateDto base = TEMPLATES.get(testCode);
+        Optional<DoctorLabTest> dbTestOpt = testRepository.findByTestCodeIgnoreCase(testCode);
         String finalResultType = "NUMERIC";
         List<ParameterTemplate> finalParameters = null;
         List<String> finalAntibiotics = null;
         List<String> finalPositiveNegativeOptions = null;
 
+        // 1. Get default settings from hardcoded TEMPLATES map if available
+        LabResultTemplateDto base = TEMPLATES.get(testCode);
         if (base != null) {
             finalResultType = base.getResultType();
             finalParameters = base.getParameters();
             finalAntibiotics = base.getAntibiotics();
             finalPositiveNegativeOptions = base.getPositiveNegativeOptions();
-        } else {
-            // Check in the database
-            Optional<DoctorLabTest> dbTestOpt = testRepository.findByTestCodeIgnoreCase(testCode);
-            if (dbTestOpt.isPresent()) {
-                DoctorLabTest dbTest = dbTestOpt.get();
-                if (dbTest.getResultType() != null) {
-                    finalResultType = dbTest.getResultType().name();
-                }
-                if (dbTest.getParameterSchema() != null && !dbTest.getParameterSchema().trim().isEmpty()) {
-                    try {
-                        finalParameters = Arrays.asList(objectMapper.readValue(dbTest.getParameterSchema(), ParameterTemplate[].class));
-                    } catch (Exception e) {
-                        finalParameters = null;
+        }
+
+        // 2. Override with custom settings from database if available
+        if (dbTestOpt.isPresent()) {
+            DoctorLabTest dbTest = dbTestOpt.get();
+            if (dbTest.getResultType() != null) {
+                finalResultType = dbTest.getResultType().name();
+            }
+            if (dbTest.getParameterSchema() != null && !dbTest.getParameterSchema().trim().isEmpty() && !dbTest.getParameterSchema().equals("[]")) {
+                try {
+                    ParameterTemplate[] parsed = objectMapper.readValue(dbTest.getParameterSchema(), ParameterTemplate[].class);
+                    if (parsed != null && parsed.length > 0) {
+                        if ("SENSITIVITY_TABLE".equalsIgnoreCase(finalResultType)) {
+                            finalAntibiotics = Arrays.stream(parsed)
+                                    .map(ParameterTemplate::getName)
+                                    .filter(name -> name != null && !name.trim().isEmpty())
+                                    .toList();
+                            finalParameters = null;
+                        } else {
+                            finalParameters = Arrays.asList(parsed);
+                        }
                     }
+                } catch (Exception e) {
+                    System.err.println("Error parsing database parameter schema: " + e.getMessage());
                 }
             }
-            
-            // Build default parameters based on derived resultType if database parameter schema is missing
-            if (finalParameters == null) {
-                if ("NUMERIC".equalsIgnoreCase(finalResultType) || "MULTIPLE_NUMERIC".equalsIgnoreCase(finalResultType)) {
-                    finalParameters = List.of(param(testName, "unit", 0.0, 100.0));
-                } else if ("POSITIVE_NEGATIVE".equalsIgnoreCase(finalResultType)) {
-                    finalPositiveNegativeOptions = List.of(testName);
-                } else if ("SENSITIVITY_TABLE".equalsIgnoreCase(finalResultType)) {
-                    finalAntibiotics = SENSITIVITY_ANTIBIOTICS;
-                } else if ("STRUCTURED_TEXT".equalsIgnoreCase(finalResultType)) {
-                    finalPositiveNegativeOptions = List.of(testName);
-                }
+        }
+
+        // 3. Fallback defaults if still empty
+        if (finalParameters == null && finalAntibiotics == null && finalPositiveNegativeOptions == null) {
+            if ("NUMERIC".equalsIgnoreCase(finalResultType) || "MULTIPLE_NUMERIC".equalsIgnoreCase(finalResultType)) {
+                finalParameters = List.of(param(testName, "unit", 0.0, 100.0));
+            } else if ("POSITIVE_NEGATIVE".equalsIgnoreCase(finalResultType)) {
+                finalPositiveNegativeOptions = List.of(testName);
+            } else if ("SENSITIVITY_TABLE".equalsIgnoreCase(finalResultType)) {
+                finalAntibiotics = SENSITIVITY_ANTIBIOTICS;
+            } else if ("STRUCTURED_TEXT".equalsIgnoreCase(finalResultType)) {
+                finalPositiveNegativeOptions = List.of(testName);
             }
         }
 
