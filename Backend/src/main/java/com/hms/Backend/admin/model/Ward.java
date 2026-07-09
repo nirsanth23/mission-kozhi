@@ -25,7 +25,7 @@ public class Ward {
     private String floor;
 
     @Column(name = "capacity")
-    private int capacity = 0;
+    private Integer capacity = 0;
 
     @Column(name = "description", length = 500)
     private String description;

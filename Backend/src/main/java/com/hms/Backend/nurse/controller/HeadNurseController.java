@@ -5,23 +5,29 @@ import com.hms.Backend.admin.model.Nurse;
 import com.hms.Backend.admin.repository.WardRepository;
 import com.hms.Backend.admin.repository.NurseRepository;
 import com.hms.Backend.nurse.dto.NurseContextDto;
+import com.hms.Backend.nurse.dto.HeadNurseDashboardDto;
+import com.hms.Backend.nurse.dto.WardInchargeCandidateDto;
+import com.hms.Backend.nurse.dto.WardInchargeUpdateRequest;
+import com.hms.Backend.nurse.service.HeadNurseService;
 import com.hms.Backend.nurse.service.NurseContextService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.ArrayList;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @RestController
 @RequestMapping("/api/nurse/head-nurse")
 public class HeadNurseController {
+
+    private static final Logger logger = LoggerFactory.getLogger(HeadNurseController.class);
 
     @Autowired
     private WardRepository wardRepository;
@@ -32,6 +38,9 @@ public class HeadNurseController {
     @Autowired
     private NurseContextService nurseContextService;
 
+    @Autowired
+    private HeadNurseService headNurseService;
+
     private boolean isHeadNurse(Principal principal) {
         if (principal == null || principal.getName() == null || principal.getName().trim().isEmpty()) {
             throw new org.springframework.security.authentication.AuthenticationCredentialsNotFoundException("Unauthorized access");
@@ -40,13 +49,72 @@ public class HeadNurseController {
         return "HEAD_NURSE".equals(context.getAssignmentType());
     }
 
+    @GetMapping("/dashboard")
+    public ResponseEntity<HeadNurseDashboardDto> getDashboard(Principal principal, @RequestParam(required = false) String date) {
+        try {
+            if (!isHeadNurse(principal)) {
+                return ResponseEntity.status(403).build();
+            }
+            LocalDate localDate = (date != null && !date.isEmpty()) ? LocalDate.parse(date) : LocalDate.now();
+            return ResponseEntity.ok(headNurseService.getDashboardStats(localDate));
+        } catch (org.springframework.security.authentication.AuthenticationCredentialsNotFoundException e) {
+            return ResponseEntity.status(401).build();
+        } catch (Exception e) {
+            logger.error("Failed to load Head Nurse dashboard", e);
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
+    @GetMapping("/my-shift")
+    public ResponseEntity<NurseContextDto> getMyShift(Principal principal) {
+        try {
+            if (!isHeadNurse(principal)) {
+                return ResponseEntity.status(403).build();
+            }
+            return ResponseEntity.ok(nurseContextService.getContextForNurse(principal.getName()));
+        } catch (org.springframework.security.authentication.AuthenticationCredentialsNotFoundException e) {
+            return ResponseEntity.status(401).build();
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
+    @GetMapping("/ward-incharge/candidates")
+    public ResponseEntity<List<WardInchargeCandidateDto>> getCandidates(@RequestParam String wardCode, @RequestParam String date, @RequestParam Long shiftId, Principal principal) {
+        try {
+            if (!isHeadNurse(principal)) {
+                return ResponseEntity.status(403).build();
+            }
+            return ResponseEntity.ok(headNurseService.getWardInchargeCandidates(wardCode, LocalDate.parse(date), shiftId));
+        } catch (org.springframework.security.authentication.AuthenticationCredentialsNotFoundException e) {
+            return ResponseEntity.status(401).build();
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
+    @PutMapping("/ward-incharge")
+    public ResponseEntity<?> updateWardIncharge(@RequestBody WardInchargeUpdateRequest request, Principal principal) {
+        try {
+            if (!isHeadNurse(principal)) {
+                return ResponseEntity.status(403).build();
+            }
+            headNurseService.updateWardIncharge(request);
+            return ResponseEntity.ok().build();
+        } catch (org.springframework.security.authentication.AuthenticationCredentialsNotFoundException e) {
+            return ResponseEntity.status(401).build();
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
     @GetMapping("/wards")
     public ResponseEntity<List<Ward>> getAllWards(Principal principal) {
         try {
             if (!isHeadNurse(principal)) {
                 return ResponseEntity.status(403).body(new ArrayList<>());
             }
-            return ResponseEntity.ok(wardRepository.findAll());
+            return ResponseEntity.ok(wardRepository.findByClinicalAreaTypeIgnoreCase("INPATIENT_WARD"));
         } catch (org.springframework.security.authentication.AuthenticationCredentialsNotFoundException e) {
             return ResponseEntity.status(401).build();
         } catch (Exception e) {
@@ -78,3 +146,4 @@ public class HeadNurseController {
         }
     }
 }
+

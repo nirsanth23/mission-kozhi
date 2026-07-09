@@ -50,6 +50,7 @@ const Sidebar = ({ variant = "full" }) => {
     { icon: Users, label: "Patient Care", path: "/nurse/patients" },
     { icon: FileText, label: "Daily Notes", path: "/nurse/daily-notes" },
     { icon: Calendar, label: "Schedule & Staff", path: "/nurse/schedule" },
+    { icon: ClipboardCheck, label: "Ward In-charge Assignment", path: "/nurse/head-nurse/ward-incharge" },
     { icon: Package, label: "Resources", path: "/nurse/inventory" },
     { icon: Bell, label: "Notifications", path: "/nurse/notifications" },
     { icon: Settings, label: "Settings", path: "/nurse/settings" }
