@@ -11,8 +11,23 @@ import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
 import { useNurseProfile } from "../context/NurseProfileContext";
+import HeadNurseWardBeds from "./HeadNurseWardBeds";
 
 export default function NurseBedWard() {
+  const { assignmentType } = useNurseProfile();
+
+  if (assignmentType === "HEAD_NURSE") {
+    return (
+      <NurseLayout>
+        <HeadNurseWardBeds />
+      </NurseLayout>
+    );
+  }
+
+  return <NurseBedWardInternal />;
+}
+
+function NurseBedWardInternal() {
   const navigate = useNavigate();
   const modal = useModal();
   const { assignmentType, hasReliableContext } = useNurseProfile();
@@ -141,11 +156,11 @@ export default function NurseBedWard() {
       return {
         bed: p.room,
         patient: p.patientName,
-        nurse: "Nurse Anjali",
-        nurseInitials: "NA",
-        nurseColor: "bg-blue-500",
-        doctor: p.doctorName || "Dr. Sarah Thompson",
-        lastRounds: "Today"
+        nurse: p.assignedNurse || "Primary Nurse",
+        nurseInitials: "PN",
+        doctor: p.doctorName || "Attending Doctor",
+        doctorInitials: "AD",
+        lastRounds: p.admissionDate ? new Date(p.admissionDate).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : "N/A"
       };
     });
   }, [inpatients]);
@@ -322,9 +337,6 @@ export default function NurseBedWard() {
           <Link to="/nurse/beds" className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-lg font-bold text-sm">
             <BedDouble size={16} /> Bed Management
           </Link>
-          <Link to="/nurse/emergency-beds" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
-            <AlertTriangle size={16} /> Emergency Beds
-          </Link>
           <Link to="/nurse/patient-transfer" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
             <ArrowRightLeft size={16} /> Patient Transfer
           </Link>
@@ -380,7 +392,7 @@ export default function NurseBedWard() {
             <p className="text-3xl font-black text-[#041B83] mt-1">{stats.discharging}</p>
           </div>
 
-          {/* High Alert Beds */}
+          {/* Critical Beds */}
           <div 
             onClick={() => setBedFilter(prev => prev === 'urgent' ? 'ALL' : 'urgent')}
             className={`rounded-2xl border p-5 shadow-sm cursor-pointer hover:shadow-md hover:scale-[1.02] transition-all ${bedFilter === 'urgent' ? 'border-[#061E8A] bg-blue-50 ring-1 ring-[#061E8A]' : 'bg-white border-gray-100'}`}
@@ -388,7 +400,7 @@ export default function NurseBedWard() {
             <div className="w-9 h-9 rounded-xl bg-red-50 flex items-center justify-center mb-3">
               <AlertTriangle size={18} className="text-[#C92A2A]" />
             </div>
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">High Alert Beds</p>
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Critical Beds</p>
             <p className="text-3xl font-black text-[#041B83] mt-1">{stats.urgent}</p>
           </div>
         </div>
@@ -404,21 +416,9 @@ export default function NurseBedWard() {
             <div className="lg:col-span-8">
               <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 overflow-hidden">
                 <div className="flex justify-between items-center mb-1">
-                  <h2 className="text-base font-black text-gray-900">Interactive Ward Layout</h2>
-                  <div className="flex items-center gap-3">
-                    <button 
-                      onClick={() => navigate("/nurse/emergency-beds")}
-                      className="px-3 py-1.5 rounded-lg border border-red-200 text-xs font-bold text-[#C92A2A] bg-red-50 hover:bg-red-100 active:scale-95 transition flex items-center gap-1.5 uppercase tracking-wider"
-                    >
-                      <AlertTriangle size={12} /> View Emergency Rooms
-                    </button>
-                    <div className="flex gap-1.5">
-                      <button onClick={handleZoomIn} className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center hover:bg-gray-50 active:scale-90 transition"><ZoomIn size={14} className="text-gray-500" /></button>
-                      <button onClick={handleZoomOut} className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center hover:bg-gray-50 active:scale-90 transition"><ZoomOut size={14} className="text-gray-500" /></button>
-                    </div>
-                  </div>
+                  <h2 className="text-base font-black text-gray-900">Ward Beds</h2>
                 </div>
-                <p className="text-xs text-gray-400 mb-4">Ward 4C - Intensive Care Unit • Zoom: {Math.round(zoomScale * 100)}%</p>
+                <p className="text-xs text-gray-400 mb-4">{wardsList.join(", ") || "Current Ward"} • Bed Coverage</p>
 
                 {/* Legend */}
                 <div className="flex gap-5 mb-4 text-[10px] font-semibold text-gray-500">

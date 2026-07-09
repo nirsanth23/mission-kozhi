@@ -112,84 +112,29 @@ public class NurseInventorySeeder implements CommandLineRunner {
         // 3. Seed Patient Registrations (Outpatients)
         if (patientRegistrationRepository.count() == 0) {
             System.out.println("Seeding Patient Registrations...");
-            seedRegistration("PX-99284-01", "Johnathan Doe", "Male", 45, "1981-04-12");
-            seedRegistration("PX-99281", "Johnathan Smith", "Male", 48, "1978-08-22");
-            seedRegistration("PX-99282", "Martha Higgins", "Female", 54, "1972-02-14");
-            seedRegistration("PX-99283", "Anand Nair", "Male", 35, "1991-03-24");
-            seedRegistration("PX-99285", "Sarah Williams", "Female", 28, "1998-05-18");
-            seedRegistration("PX-99286", "Robert Chen", "Male", 65, "1961-10-10");
-            seedRegistration("PX-99287", "Emily Davis", "Female", 12, "2014-06-12");
-            seedRegistration("PX-99288", "Victor Hugo", "Male", 54, "1972-03-09");
-            seedRegistration("PX-99289", "Elena Richardson", "Female", 42, "1984-07-21");
-            seedRegistration("PX-99290", "Miller J.", "Male", 39, "1987-12-05");
-            seedRegistration("PX-99291", "Rodriguez L.", "Female", 31, "1995-02-28");
-            seedRegistration("PX-99292", "Zhang W.", "Male", 60, "1966-08-14");
+            // Fake patient registrations removed for production readiness
             System.out.println("Patient Registrations seeded!");
         }
 
         // 4. Seed Beds
         if (bedRepository.count() == 0) {
             System.out.println("Seeding Beds...");
-            // Cardiology Ward Beds
-            seedBed(402, "Elena Richardson", "Occupied", "Cardiology", "General", "Inpatient");
-            seedBed(405, "Sarah Williams", "Occupied", "Cardiology", "General", "Inpatient");
-            seedBed(410, "Victor Hugo", "Occupied", "Cardiology", "General", "Inpatient");
-            seedBed(415, "Marcus Thorne", "Occupied", "Cardiology", "General", "Inpatient");
-            seedBed(418, null, "Available", "Cardiology", "General", "Inpatient");
-
-            // ICU Ward Beds
-            seedBed(1, "Anand Nair", "Occupied", "ICU", "ICU", "Inpatient");
-            seedBed(2, "Robert Chen", "Occupied", "ICU", "ICU", "Occupied");
-            seedBed(3, "Emily Davis", "Reserved", "ICU", "ICU", "Inpatient");
-            seedBed(4, "Victor Hugo", "Maintenance", "ICU", "ICU", "Inpatient");
-
-            // General Surgery Ward Beds
-            seedBed(204, "Johnathan Smith", "Occupied", "General Surgery - Wing-A", "General", "Inpatient");
-
-            // Ward 4C (301 - 324) - ICU North / Ward 4C Overview
-            for (int roomNum = 301; roomNum <= 324; roomNum++) {
-                String status = "Occupied";
-                String patient = "Patient " + roomNum;
-                if (roomNum == 304 || roomNum == 305 || roomNum == 323) {
-                    status = "Urgent";
-                    patient = "Urgent Patient " + roomNum;
-                } else if (roomNum == 315 || roomNum == 318 || roomNum == 319 || roomNum == 320) {
-                    status = "Available";
-                    patient = null;
-                }
-                seedBed(roomNum, patient, status, "Ward 4C", "ICU", "Inpatient");
-            }
+            // The fake/demo beds for Cardiology, ICU, General Surgery, and Ward 4C have been removed
+            // to ensure no fake beds appear in production/testing.
             System.out.println("Beds seeded successfully!");
         }
 
         // 5. Seed Inpatients (Active Admitted Patients)
         if (inpatientRepository.count() == 0) {
             System.out.println("Seeding Inpatients...");
-            seedInpatient("PX-99284-01", "Johnathan Doe", "Cardiology", "402", "Hypertension", "11/20/2024, 10:00 AM");
-            seedInpatient("PX-99281", "Johnathan Smith", "General Surgery - Wing-A", "204", "Post-Op Recovery", "11/18/2024, 09:00 AM");
-            seedInpatient("PX-99283", "Anand Nair", "ICU", "402", "Post-Op Recovery", "11/19/2024, 02:00 PM");
-            seedInpatient("PX-99285", "Sarah Williams", "ICU", "405", "Observation", "11/17/2024, 11:30 AM");
-            seedInpatient("PX-99286", "Robert Chen", "ICU", "405", "General Care", "11/16/2024, 08:00 AM");
-            seedInpatient("PX-99287", "Emily Davis", "ICU", "409", "Pre-Op Observation", "11/19/2024, 04:00 PM");
-            seedInpatient("PX-99288", "Victor Hugo", "ICU", "410", "Critical Observation", "11/15/2024, 10:30 AM");
-            seedInpatient("PX-99289", "Elena Richardson", "Cardiology", "402", "Tachycardia", "11/20/2024, 02:15 PM");
+            // Fake inpatients removed for production readiness
             System.out.println("Inpatients seeded successfully!");
         }
 
         // 6. Seed Nurse Assignments for "nurse"
         if (nurseRoomAssignmentRepository.count() == 0) {
             System.out.println("Seeding Nurse Room Assignments...");
-            seedAssignment("nurse", 402, "402", "Cardiology");
-            seedAssignment("nurse", 405, "405", "Cardiology");
-            seedAssignment("nurse", 410, "410", "Cardiology");
-            seedAssignment("nurse", 415, "415", "Cardiology");
-            seedAssignment("nurse", 418, "418", "Cardiology");
-            seedAssignment("nurse", 204, "204", "General Surgery - Wing-A");
-            
-            // Assign Ward 4C rooms for Ward Overview
-            for (int r = 301; r <= 324; r++) {
-                seedAssignment("nurse", r, String.valueOf(r), "Ward 4C");
-            }
+            // Fake nurse assignments removed for production readiness
             System.out.println("Nurse Assignments seeded!");
         }
 

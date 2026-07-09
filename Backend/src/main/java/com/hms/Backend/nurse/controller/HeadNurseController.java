@@ -65,6 +65,53 @@ public class HeadNurseController {
         }
     }
 
+    @GetMapping("/dashboard/staff")
+    public ResponseEntity<List<HeadNurseDashboardDto.StaffDetail>> getDashboardStaff(Principal principal) {
+        try {
+            if (!isHeadNurse(principal)) return ResponseEntity.status(403).build();
+            return ResponseEntity.ok(headNurseService.getStaffDetails());
+        } catch (Exception e) {
+            logger.error("Failed to load staff details", e);
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
+    @GetMapping("/dashboard/on-duty")
+    public ResponseEntity<List<HeadNurseDashboardDto.OnDutyDetail>> getDashboardOnDuty(Principal principal, @RequestParam(required = false) String date) {
+        try {
+            if (!isHeadNurse(principal)) return ResponseEntity.status(403).build();
+            LocalDate localDate = (date != null && !date.isEmpty()) ? LocalDate.parse(date) : LocalDate.now();
+            return ResponseEntity.ok(headNurseService.getOnDutyDetails(localDate));
+        } catch (Exception e) {
+            logger.error("Failed to load on-duty details", e);
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
+    @GetMapping("/dashboard/unassigned")
+    public ResponseEntity<List<HeadNurseDashboardDto.UnassignedDetail>> getDashboardUnassigned(Principal principal, @RequestParam(required = false) String date) {
+        try {
+            if (!isHeadNurse(principal)) return ResponseEntity.status(403).build();
+            LocalDate localDate = (date != null && !date.isEmpty()) ? LocalDate.parse(date) : LocalDate.now();
+            return ResponseEntity.ok(headNurseService.getUnassignedDetails(localDate));
+        } catch (Exception e) {
+            logger.error("Failed to load unassigned details", e);
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
+    @GetMapping("/dashboard/wards-without-incharge")
+    public ResponseEntity<List<HeadNurseDashboardDto.WardWithoutInchargeDetail>> getDashboardWardsWithoutIncharge(Principal principal, @RequestParam(required = false) String date) {
+        try {
+            if (!isHeadNurse(principal)) return ResponseEntity.status(403).build();
+            LocalDate localDate = (date != null && !date.isEmpty()) ? LocalDate.parse(date) : LocalDate.now();
+            return ResponseEntity.ok(headNurseService.getWardsWithoutInchargeDetails(localDate));
+        } catch (Exception e) {
+            logger.error("Failed to load wards without incharge details", e);
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
     @GetMapping("/my-shift")
     public ResponseEntity<NurseContextDto> getMyShift(Principal principal) {
         try {

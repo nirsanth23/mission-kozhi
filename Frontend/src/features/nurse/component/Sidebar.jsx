@@ -45,6 +45,7 @@ const Sidebar = ({ variant = "full" }) => {
     { isHeader: true, label: "Main Operations" },
     { icon: LayoutGrid, label: "Dashboard", path: "/nurse" },
     { icon: UserPlus, label: "Admissions", path: "/nurse/admissions" },
+    { icon: UserPlus, label: "Ward Admission", path: "/nurse/ward-admission" },
     { icon: BedDouble, label: "Ward & Beds", path: "/nurse/beds" },
     { icon: Scissors, label: "OT Schedule", path: "/nurse/ot-schedule" },
     { icon: Users, label: "Patient Care", path: "/nurse/patients" },

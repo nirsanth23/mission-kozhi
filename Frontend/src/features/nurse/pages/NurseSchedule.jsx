@@ -7,8 +7,18 @@ import {
 import { Calendar, Clock, MapPin, ChevronRight, History, FastForward, CheckCircle2, AlertCircle, Users, Scissors } from "lucide-react";
 import { Link } from "react-router-dom";
 import NurseLayout from "../component/layout/NurseLayout";
+import { useNurseProfile } from "../context/NurseProfileContext";
+import HeadNurseSchedule from "./HeadNurseSchedule";
 
 export default function NurseSchedule() {
+  const { assignmentType } = useNurseProfile();
+  if (assignmentType === "HEAD_NURSE") {
+    return <HeadNurseSchedule />;
+  }
+  return <NurseScheduleInternal />;
+}
+
+function NurseScheduleInternal() {
   const [activeTab, setActiveTab] = useState("today");
   const [loading, setLoading] = useState(true);
   const [schedule, setSchedule] = useState({ hasAssignment: false, inpatient: [], outpatient: [] });
@@ -115,18 +125,7 @@ export default function NurseSchedule() {
           <p className="text-sm text-gray-500 mt-1">View your past, current, and upcoming ward assignments.</p>
         </div>
 
-        {/* ─── Top Navigation ─── */}
-        <div className="flex flex-wrap gap-3 mb-2 pb-3 border-b border-gray-100">
-          <Link to="/nurse/schedule" className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-lg font-bold text-sm">
-            <History size={16} /> My Schedule
-          </Link>
-          <Link to="/nurse/physicians" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
-            <Users size={16} /> Physicians / Staff
-          </Link>
-          <Link to="/nurse/ot-schedule" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
-            <Scissors size={16} /> OT Schedule
-          </Link>
-        </div>
+
 
         {/* Tabs */}
         <div className="flex bg-white p-1.5 rounded-2xl shadow-sm border border-gray-100 w-fit">

@@ -105,20 +105,13 @@ export default function NurseDashboard() {
 
   // Compute Census Stats
   const census = useMemo(() => {
-    const total = beds.length || 25;
-    const occupied = beds.filter(b => (b.status || "").toLowerCase() === "occupied").length || 22;
-    const pct = Math.round((occupied / total) * 100);
+    const total = beds.length || 0;
+    const occupied = beds.filter(b => (b.status || "").toLowerCase() === "occupied").length || 0;
+    const pct = total === 0 ? 0 : Math.round((occupied / total) * 100);
     return { total, occupied, pct };
   }, [beds]);
 
-  // Urgent alerts — Figma exact
   const [alerts, setAlerts] = useState([]);
-
-  const defaultPatients = [
-    { patientId: 1, bed: "408-A", patientName: "Grace Higgins", diagnosis: "POST-OP RECOVERY", imageUrl: "https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=100&h=100&fit=crop" },
-    { patientId: 2, bed: "412-B", patientName: "Thomas Wu", diagnosis: "OBSERVATION", imageUrl: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&h=100&fit=crop" },
-    { patientId: 3, bed: "412-B", patientName: "Thomas Wu", diagnosis: "OBSERVATION", imageUrl: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop" }
-  ];
 
   const handleAcknowledgeAlert = async (id) => {
     try {
@@ -249,13 +242,10 @@ export default function NurseDashboard() {
         {/* ─── Top Row: 3 Stat Cards ─── */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Ward Census */}
-          <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex flex-col justify-between min-h-[150px]">
+          <Link to="/nurse/beds" className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex flex-col justify-between min-h-[150px] hover:shadow-md hover:border-[#061E8A]/30 transition group cursor-pointer block">
             <div>
               <div className="flex justify-between items-start">
-                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">WARD CENSUS</p>
-                <Link to="/nurse/emergency-beds" className="text-[10px] font-bold text-[#061E8A] hover:underline uppercase tracking-wider">
-                  View Emergency Beds
-                </Link>
+                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest group-hover:text-[#061E8A] transition">WARD CENSUS</p>
               </div>
               <div className="flex items-baseline gap-2 mt-2">
                 <span className="text-[44px] font-black text-[#041B83] leading-none">{census.occupied}</span>
@@ -264,48 +254,47 @@ export default function NurseDashboard() {
               <p className="text-xs text-gray-400 font-semibold mt-1">Beds occupied ({census.pct}%)</p>
             </div>
             <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden mt-4">
-              <div className="bg-[#041B83] h-full rounded-full transition-all duration-500" style={{ width: `${census.pct}%` }} />
+              <div className="bg-[#041B83] h-full rounded-full transition-all duration-500 group-hover:bg-[#061E8A]" style={{ width: `${census.pct}%` }} />
             </div>
-          </div>
+          </Link>
 
-          {/* Medication Rounds */}
-          <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex flex-col justify-between min-h-[150px]">
+          {/* Tasks Summary */}
+          <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex flex-col justify-between min-h-[150px] hover:shadow-md transition">
             <div>
               <div className="flex justify-between items-start">
-                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">MEDICATION ROUNDS</p>
-                <Link to="/nurse/inpatient-services" className="text-[10px] font-bold text-[#061E8A] hover:underline uppercase tracking-wider">
-                  Log Services
-                </Link>
+                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">TASK PROGRESS</p>
               </div>
-              <h3 className="font-bold text-gray-800 mt-2 text-base">Morning Shift A</h3>
-              <p className="text-xs text-gray-400 mt-1">Next scheduled: <span className="text-[#061E8A] font-bold">11:30 AM</span></p>
+              <h3 className="font-bold text-gray-800 mt-2 text-base">Current Shift</h3>
+              <p className="text-xs text-gray-400 mt-1">
+                {tasks.filter(t => !t.completed).length > 0 
+                  ? <span className="text-[#061E8A] font-bold">{tasks.filter(t => !t.completed).length} pending tasks</span>
+                  : <span>All tasks completed</span>
+                }
+              </p>
             </div>
             <div>
               <div className="flex items-center justify-between text-xs font-semibold text-gray-700 mb-1.5">
-                <span>Progress</span>
-                <span className="font-bold">14/18 Patients</span>
+                <span>Completion</span>
+                <span className="font-bold">{tasks.filter(t => t.completed).length}/{tasks.length} Tasks</span>
               </div>
               <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
-                <div className="bg-[#061E8A] h-full rounded-full" style={{ width: `${Math.round((14/18)*100)}%` }} />
+                <div className="bg-[#061E8A] h-full rounded-full transition-all duration-500" style={{ width: tasks.length > 0 ? `${Math.round((tasks.filter(t => t.completed).length / tasks.length) * 100)}%` : '0%' }} />
               </div>
             </div>
           </div>
 
           {/* My Assignments — Dark blue gradient card */}
-          <div className="bg-gradient-to-br from-[#061E8A] to-[#041B83] text-white rounded-2xl p-6 shadow-sm flex flex-col justify-between min-h-[150px]">
+          <Link to="/nurse/patients" className="bg-gradient-to-br from-[#061E8A] to-[#041B83] text-white rounded-2xl p-6 shadow-sm flex flex-col justify-between min-h-[150px] hover:shadow-lg transition group cursor-pointer block hover:-translate-y-0.5">
             <div>
               <p className="text-[10px] font-bold text-white/60 uppercase tracking-widest">MY ASSIGNMENTS</p>
-              <div className="text-[56px] font-black leading-none mt-1">
+              <div className="text-[56px] font-black leading-none mt-1 group-hover:scale-105 origin-left transition-transform">
                 {patients.length < 10 ? `0${patients.length}` : patients.length}
               </div>
             </div>
             <div className="flex justify-between items-center mt-2">
-              <p className="text-xs font-semibold text-white/80">High-acuity patients assigned</p>
-              <Link to="/nurse/schedule" className="text-[10px] font-bold text-white/80 hover:text-white hover:underline uppercase tracking-wider">
-                {assignmentType === 'HEAD_NURSE' ? 'Ward Coverage' : (assignmentType === 'OT_NURSE' ? 'OT Schedule' : 'View Full Schedule')}
-              </Link>
+              <p className="text-xs font-semibold text-white/80">Patients assigned</p>
             </div>
-          </div>
+          </Link>
         </div>
 
         {/* ─── Quick Actions ─── */}

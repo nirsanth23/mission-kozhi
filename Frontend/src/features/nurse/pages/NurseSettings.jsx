@@ -3,10 +3,19 @@ import { User, Edit2, Camera, CheckCircle } from "lucide-react";
 import nurseService from "../../../services/nurseService";
 import NurseLayout from "../component/layout/NurseLayout";
 import { useNurseProfile } from "../context/NurseProfileContext";
+import HeadNurseSettings from "./HeadNurseSettings";
 
 export default function NurseSettings() {
-  const { profile, updateProfile } = useNurseProfile();
+  const { profile, updateProfile, assignmentType } = useNurseProfile();
 
+  if (assignmentType === "HEAD_NURSE") {
+    return <HeadNurseSettings />;
+  }
+
+  return <NurseSettingsInternal profile={profile} updateProfile={updateProfile} />;
+}
+
+function NurseSettingsInternal({ profile, updateProfile }) {
   const [formData, setFormData] = useState({ ...profile });
   const [saved, setSaved] = useState(false);
   const [errors, setErrors] = useState({});

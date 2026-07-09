@@ -64,10 +64,21 @@ public class WardController {
     @Autowired
     private com.hms.Backend.admin.repository.BedRepository bedRepository;
 
+    @Autowired
+    private com.hms.Backend.admin.repository.DepartmentRepository departmentRepository;
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteWard(@PathVariable Long id) {
         return wardRepository.findById(id)
                 .map(ward -> {
+                    // Remove ward from department to satisfy foreign key constraint
+                    if (ward.getDepartmentId() != null) {
+                        departmentRepository.findById(ward.getDepartmentId()).ifPresent(dept -> {
+                            dept.getWards().removeIf(w -> w.getId().equals(ward.getId()));
+                            departmentRepository.save(dept);
+                        });
+                    }
+
                     // Delete all beds associated with this ward name
                     List<com.hms.Backend.admin.model.Bed> beds = new java.util.ArrayList<>(bedRepository.findByWardUnit(ward.getName()));
                     if (ward.getId() != null) {
