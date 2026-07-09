@@ -79,6 +79,20 @@ public class HeadNurseController {
         }
     }
 
+    @GetMapping("/ward-incharge/shifts")
+    public ResponseEntity<List<java.util.Map<String, Object>>> getShifts(@RequestParam String wardCode, @RequestParam String date, Principal principal) {
+        try {
+            if (!isHeadNurse(principal)) {
+                return ResponseEntity.status(403).build();
+            }
+            return ResponseEntity.ok(headNurseService.getAvailableShifts(wardCode, LocalDate.parse(date)));
+        } catch (org.springframework.security.authentication.AuthenticationCredentialsNotFoundException e) {
+            return ResponseEntity.status(401).build();
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
     @GetMapping("/ward-incharge/candidates")
     public ResponseEntity<List<WardInchargeCandidateDto>> getCandidates(@RequestParam String wardCode, @RequestParam String date, @RequestParam Long shiftId, Principal principal) {
         try {

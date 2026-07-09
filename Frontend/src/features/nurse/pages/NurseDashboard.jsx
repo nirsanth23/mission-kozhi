@@ -29,9 +29,6 @@ export default function NurseDashboard() {
   const modal = useModal();
   const { nurseContext, hasReliableContext, assignmentType } = useNurseProfile();
 
-  if (assignmentType === 'HEAD_NURSE') {
-    return <HeadNurseDashboard />;
-  }
 
   // State
   const [beds, setBeds] = useState([]);
@@ -60,6 +57,7 @@ export default function NurseDashboard() {
   };
 
   const fetchTasks = async () => {
+    if (assignmentType === 'HEAD_NURSE') return;
     try {
       const nurseId = getNurseId();
       const res = await getNurseTasks(nurseId);
@@ -70,6 +68,7 @@ export default function NurseDashboard() {
   };
 
   const fetchData = async () => {
+    if (assignmentType === 'HEAD_NURSE') return;
     setLoading(true);
     try {
       const nurseId = getNurseId();
@@ -179,6 +178,10 @@ export default function NurseDashboard() {
       toast.error("Failed to delete task.");
     }
   };
+
+  if (assignmentType === 'HEAD_NURSE') {
+    return <HeadNurseDashboard />;
+  }
 
   return (
     <NurseLayout>

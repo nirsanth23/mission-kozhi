@@ -17,4 +17,10 @@ public interface AdminDutyShiftAssignmentRepository extends JpaRepository<AdminD
     @Transactional
     @Query("DELETE FROM AdminDutyShiftAssignment a WHERE a.staffId LIKE 'N%'")
     void deleteLegacyNurseAssignments();
+
+    @Query("SELECT DISTINCT a.shift FROM AdminDutyShiftAssignment a WHERE a.dutyDate = :date AND a.shift.unit.unitName LIKE CONCAT(:wardCode, '%')")
+    java.util.List<com.hms.Backend.admin.model.AdminDutyScheduleShift> findShiftsByWardAndDate(@org.springframework.data.repository.query.Param("wardCode") String wardCode, @org.springframework.data.repository.query.Param("date") java.time.LocalDate date);
+
+    @Query("SELECT a FROM AdminDutyShiftAssignment a WHERE a.dutyDate = :date AND a.shift.id = :shiftId AND a.shift.unit.unitName LIKE CONCAT(:wardCode, '%')")
+    java.util.List<AdminDutyShiftAssignment> findCandidatesForWardAndShift(@org.springframework.data.repository.query.Param("date") java.time.LocalDate date, @org.springframework.data.repository.query.Param("shiftId") Long shiftId, @org.springframework.data.repository.query.Param("wardCode") String wardCode);
 }
