@@ -141,6 +141,7 @@ export const deleteOTBooking = (id) => nurseService.delete(`/ot-bookings/${id}`)
 // --- Head Nurse specific endpoints ---
 export const getHeadNurseDashboard = (date) => nurseService.get(`/head-nurse/dashboard${date ? `?date=${date}` : ''}`);
 export const getHeadNurseMyShift = () => nurseService.get(`/head-nurse/my-shift`);
+export const getWardInchargeShifts = (wardCode, date) => nurseService.get(`/head-nurse/ward-incharge/shifts?wardCode=${wardCode}&date=${date}`);
 export const getWardInchargeCandidates = (wardCode, date, shiftId) => nurseService.get(`/head-nurse/ward-incharge/candidates?wardCode=${wardCode}&date=${date}&shiftId=${shiftId}`);
 export const updateWardIncharge = (data) => nurseService.put(`/head-nurse/ward-incharge`, data);
 

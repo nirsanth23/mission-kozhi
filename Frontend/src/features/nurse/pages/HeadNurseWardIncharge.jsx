@@ -4,6 +4,7 @@ import { ClipboardCheck, Calendar, MapPin, Users, CheckCircle, AlertTriangle, Us
 import toast from "react-hot-toast";
 import { 
   getHeadNurseWards, 
+  getWardInchargeShifts,
   getWardInchargeCandidates, 
   updateWardIncharge 
 } from "../../../services/nurseService";
@@ -12,6 +13,7 @@ export default function HeadNurseWardIncharge() {
   const [wards, setWards] = useState([]);
   const [selectedWard, setSelectedWard] = useState("");
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split("T")[0]);
+  const [shifts, setShifts] = useState([]);
   const [selectedShift, setSelectedShift] = useState("");
   const [candidates, setCandidates] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -20,6 +22,15 @@ export default function HeadNurseWardIncharge() {
   useEffect(() => {
     fetchWards();
   }, []);
+
+  useEffect(() => {
+    if (selectedWard && selectedDate) {
+      fetchShifts();
+    } else {
+      setShifts([]);
+      setSelectedShift("");
+    }
+  }, [selectedWard, selectedDate]);
 
   useEffect(() => {
     if (selectedWard && selectedDate && selectedShift) {
@@ -35,6 +46,19 @@ export default function HeadNurseWardIncharge() {
       setWards(res.data || []);
     } catch (err) {
       toast.error("Failed to fetch wards");
+    }
+  };
+
+  const fetchShifts = async () => {
+    try {
+      const res = await getWardInchargeShifts(selectedWard, selectedDate);
+      setShifts(res.data || []);
+      // Reset selected shift if the currently selected one is no longer available
+      if (selectedShift && !res.data?.find(s => s.id.toString() === selectedShift)) {
+        setSelectedShift("");
+      }
+    } catch (err) {
+      toast.error("Failed to fetch shifts for the selected ward and date");
     }
   };
 
@@ -103,12 +127,13 @@ export default function HeadNurseWardIncharge() {
               <select
                 value={selectedShift}
                 onChange={(e) => setSelectedShift(e.target.value)}
-                className="w-full border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500"
+                disabled={shifts.length === 0}
+                className="w-full border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 disabled:bg-gray-100 disabled:text-gray-500"
               >
-                <option value="">-- Choose Shift --</option>
-                <option value="1">Morning Shift</option>
-                <option value="2">Evening Shift</option>
-                <option value="3">Night Shift</option>
+                <option value="">{shifts.length === 0 ? '-- No Shifts Available --' : '-- Choose Shift --'}</option>
+                {shifts.map(s => (
+                  <option key={s.id} value={s.id}>{s.label}</option>
+                ))}
               </select>
             </div>
             <div>

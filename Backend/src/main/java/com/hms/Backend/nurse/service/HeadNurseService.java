@@ -1,8 +1,11 @@
 package com.hms.Backend.nurse.service;
 
+import com.hms.Backend.admin.model.AdminDutyScheduleShift;
+import com.hms.Backend.admin.model.AdminDutyShiftAssignment;
 import com.hms.Backend.admin.model.Nurse;
 import com.hms.Backend.admin.model.NurseRoomAssignment;
 import com.hms.Backend.admin.model.Ward;
+import com.hms.Backend.admin.repository.AdminDutyShiftAssignmentRepository;
 import com.hms.Backend.admin.repository.NurseRepository;
 import com.hms.Backend.admin.repository.NurseRoomAssignmentRepository;
 import com.hms.Backend.admin.repository.WardRepository;
@@ -30,6 +33,9 @@ public class HeadNurseService {
 
     @Autowired
     private WardRepository wardRepository;
+
+    @Autowired
+    private AdminDutyShiftAssignmentRepository dutyShiftAssignmentRepository;
 
     public HeadNurseDashboardDto getDashboardStats(LocalDate date) {
         HeadNurseDashboardDto dto = new HeadNurseDashboardDto();
@@ -92,26 +98,53 @@ public class HeadNurseService {
         return dto;
     }
 
+    public List<java.util.Map<String, Object>> getAvailableShifts(String wardCode, LocalDate date) {
+        List<AdminDutyScheduleShift> shifts = dutyShiftAssignmentRepository.findShiftsByWardAndDate(wardCode, date);
+        List<java.util.Map<String, Object>> result = new ArrayList<>();
+        for (AdminDutyScheduleShift shift : shifts) {
+            java.util.Map<String, Object> map = new java.util.HashMap<>();
+            map.put("id", shift.getId());
+            map.put("label", shift.getShiftLabel());
+            result.add(map);
+        }
+        return result;
+    }
+
     public List<WardInchargeCandidateDto> getWardInchargeCandidates(String wardCode, LocalDate date, Long shiftId) {
-        List<NurseRoomAssignment> assignments = nurseRoomAssignmentRepository.findActiveAssignmentsOnDate(date);
+        List<AdminDutyShiftAssignment> dutyAssignments = dutyShiftAssignmentRepository.findCandidatesForWardAndShift(date, shiftId, wardCode);
         List<WardInchargeCandidateDto> candidates = new ArrayList<>();
 
-        for (NurseRoomAssignment a : assignments) {
-            if (wardCode.equals(a.getWardUnit()) && shiftId.equals(a.getShiftId())) {
-                WardInchargeCandidateDto dto = new WardInchargeCandidateDto();
-                dto.setNurseId(a.getNurseId());
-                dto.setCurrentWorkType(a.getWorkType());
-                dto.setIncharge(AppConstants.WORK_TYPE_INCHARGE.equalsIgnoreCase(a.getWorkType()) || "Ward In-charge".equalsIgnoreCase(a.getWorkType()));
-                
-                nurseRepository.findByNurseId(a.getNurseId()).ifPresent(n -> {
-                    // Only Staff Nurses can be incharge
-                    String category = n.getNurseCategory() != null ? n.getNurseCategory() : n.getNurseType();
-                    if ("STAFF_NURSE".equalsIgnoreCase(category)) {
-                        dto.setName(n.getName());
-                        candidates.add(dto);
+        for (AdminDutyShiftAssignment a : dutyAssignments) {
+            WardInchargeCandidateDto dto = new WardInchargeCandidateDto();
+            dto.setNurseId(a.getStaffId());
+            
+            // Check NurseRoomAssignment for workType
+            List<NurseRoomAssignment> nras = nurseRoomAssignmentRepository.findByNurseIdOnDate(a.getStaffId(), date);
+            NurseRoomAssignment currentNra = null;
+            for (NurseRoomAssignment nra : nras) {
+                if (wardCode.equals(nra.getWardUnit()) || (nra.getWardUnit() != null && nra.getWardUnit().startsWith(wardCode))) {
+                    if (shiftId.equals(nra.getShiftId())) {
+                        currentNra = nra;
+                        break;
                     }
-                });
+                }
             }
+
+            if (currentNra != null && currentNra.getWorkType() != null) {
+                dto.setCurrentWorkType(currentNra.getWorkType());
+                dto.setIncharge(AppConstants.WORK_TYPE_INCHARGE.equalsIgnoreCase(currentNra.getWorkType()) || "Ward In-charge".equalsIgnoreCase(currentNra.getWorkType()) || "In-charge".equalsIgnoreCase(currentNra.getWorkType()));
+            } else {
+                dto.setCurrentWorkType("General Care");
+                dto.setIncharge(false);
+            }
+            
+            nurseRepository.findByNurseId(a.getStaffId()).ifPresent(n -> {
+                String category = n.getNurseCategory() != null ? n.getNurseCategory() : n.getNurseType();
+                if ("STAFF_NURSE".equalsIgnoreCase(category)) {
+                    dto.setName(n.getName());
+                    candidates.add(dto);
+                }
+            });
         }
         return candidates;
     }
@@ -119,20 +152,53 @@ public class HeadNurseService {
     @Transactional
     public void updateWardIncharge(WardInchargeUpdateRequest request) {
         LocalDate date = LocalDate.parse(request.getDate());
-        List<NurseRoomAssignment> assignments = nurseRoomAssignmentRepository.findActiveAssignmentsOnDate(date);
-
-        for (NurseRoomAssignment a : assignments) {
-            if (request.getWardCode().equals(a.getWardUnit()) && request.getShiftId().equals(a.getShiftId())) {
-                if (a.getNurseId().equals(request.getNurseId())) {
-                    // Promote to In-charge
-                    a.setWorkType(AppConstants.WORK_TYPE_INCHARGE);
-                    nurseRoomAssignmentRepository.save(a);
-                } else if (AppConstants.WORK_TYPE_INCHARGE.equalsIgnoreCase(a.getWorkType()) || "Ward In-charge".equalsIgnoreCase(a.getWorkType())) {
-                    // Demote previous incharge
-                    a.setWorkType(AppConstants.WORK_TYPE_GENERAL_CARE);
-                    nurseRoomAssignmentRepository.save(a);
+        
+        // 1. Demote any existing in-charge for this ward and shift
+        List<AdminDutyShiftAssignment> dutyAssignments = dutyShiftAssignmentRepository.findCandidatesForWardAndShift(date, request.getShiftId(), request.getWardCode());
+        for (AdminDutyShiftAssignment a : dutyAssignments) {
+            if (!a.getStaffId().equals(request.getNurseId())) {
+                List<NurseRoomAssignment> nras = nurseRoomAssignmentRepository.findByNurseIdOnDate(a.getStaffId(), date);
+                for (NurseRoomAssignment nra : nras) {
+                    if (request.getWardCode().equals(nra.getWardUnit()) || (nra.getWardUnit() != null && nra.getWardUnit().startsWith(request.getWardCode()))) {
+                        if (request.getShiftId().equals(nra.getShiftId())) {
+                            if (AppConstants.WORK_TYPE_INCHARGE.equalsIgnoreCase(nra.getWorkType()) || "Ward In-charge".equalsIgnoreCase(nra.getWorkType()) || "In-charge".equalsIgnoreCase(nra.getWorkType())) {
+                                nra.setWorkType(AppConstants.WORK_TYPE_GENERAL_CARE);
+                                nurseRoomAssignmentRepository.save(nra);
+                            }
+                        }
+                    }
                 }
             }
+        }
+
+        // 2. Promote the selected nurse
+        List<NurseRoomAssignment> selectedNras = nurseRoomAssignmentRepository.findByNurseIdOnDate(request.getNurseId(), date);
+        NurseRoomAssignment targetNra = null;
+        for (NurseRoomAssignment nra : selectedNras) {
+            if (request.getWardCode().equals(nra.getWardUnit()) || (nra.getWardUnit() != null && nra.getWardUnit().startsWith(request.getWardCode()))) {
+                if (request.getShiftId().equals(nra.getShiftId())) {
+                    targetNra = nra;
+                    break;
+                }
+            }
+        }
+        
+        if (targetNra != null) {
+            targetNra.setWorkType("In-charge");
+            nurseRoomAssignmentRepository.save(targetNra);
+        } else {
+            // If they are in Duty Schedule but no NurseRoomAssignment exists, create it
+            NurseRoomAssignment newNra = new NurseRoomAssignment();
+            newNra.setNurseId(request.getNurseId());
+            newNra.setWardUnit(request.getWardCode());
+            newNra.setRoomId(1L); // Default fallback
+            newNra.setRoomNumber("General");
+            newNra.setStartDate(date);
+            newNra.setAssignmentDate(date);
+            newNra.setShiftId(request.getShiftId());
+            newNra.setWorkType("In-charge");
+            newNra.setStatus("Active");
+            nurseRoomAssignmentRepository.save(newNra);
         }
     }
 }
