@@ -22,10 +22,16 @@ import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
 import { useNurseProfile } from "../context/NurseProfileContext";
+import HeadNurseDashboard from "./HeadNurseDashboard";
 
 export default function NurseDashboard() {
   const navigate = useNavigate();
   const modal = useModal();
+  const { nurseContext, hasReliableContext, assignmentType } = useNurseProfile();
+
+  if (assignmentType === 'HEAD_NURSE') {
+    return <HeadNurseDashboard />;
+  }
 
   // State
   const [beds, setBeds] = useState([]);
@@ -97,8 +103,6 @@ export default function NurseDashboard() {
   useEffect(() => {
     fetchData();
   }, []);
-
-  const { assignmentType, nurseContext, hasReliableContext } = useNurseProfile();
 
   // Compute Census Stats
   const census = useMemo(() => {

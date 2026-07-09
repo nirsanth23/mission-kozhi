@@ -12,6 +12,7 @@ import PatientDischargeManagement from "./pages/PatientDischargeManagement";
 import NursePatientList from "./pages/NursePatientList";
 import NursePhysicians from "./pages/NursePhysicians";
 import NurseInventory from "./pages/NurseInventory";
+import HeadNurseWardIncharge from "./pages/HeadNurseWardIncharge";
 
 // Restored legacy pages
 import NurseVitals from "./pages/NurseVitals";
@@ -44,6 +45,9 @@ export default function NurseRoutes() {
       <Route path="settings" element={<NurseSettings />} />
       <Route path="patients" element={<NursePatientList />} />
       
+      {/* Head Nurse Routes */}
+      <Route path="head-nurse/ward-incharge" element={<HeadNurseWardIncharge />} />
+
       {/* Restored legacy routes */}
       <Route path="vitals" element={<NurseVitals />} />
       <Route path="vitals/add/:id" element={<NurseAddVitals />} />
