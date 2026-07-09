@@ -13,6 +13,7 @@ import NursePatientList from "./pages/NursePatientList";
 import NursePhysicians from "./pages/NursePhysicians";
 import NurseInventory from "./pages/NurseInventory";
 import HeadNurseWardIncharge from "./pages/HeadNurseWardIncharge";
+import WardInchargeInpatientRegistration from "./pages/WardInchargeInpatientRegistration";
 
 // Restored legacy pages
 import NurseVitals from "./pages/NurseVitals";
@@ -38,6 +39,7 @@ export default function NurseRoutes() {
       <Route index element={<NurseDashboard />} />
       <Route path="ot-schedule" element={<OTSchedule />} />
       <Route path="admissions" element={<PatientAdmissionIntake />} />
+      <Route path="ward-admission" element={<WardInchargeInpatientRegistration />} />
       <Route path="beds" element={<NurseBedWard />} />
       <Route path="physicians" element={<NursePhysicians />} />
       <Route path="inventory" element={<NurseInventory />} />

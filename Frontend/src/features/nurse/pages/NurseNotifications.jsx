@@ -4,11 +4,22 @@ import toast from "react-hot-toast";
 import NurseLayout from "../component/layout/NurseLayout";
 import { Check } from "lucide-react";
 import { useNurseProfile } from "../context/NurseProfileContext";
+import HeadNurseNotifications from "./HeadNurseNotifications";
 
 export default function NurseNotifications() {
-  const { profile } = useNurseProfile();
+  const { profile, assignmentType } = useNurseProfile();
+  
+  if (assignmentType === "HEAD_NURSE") {
+    return <HeadNurseNotifications />;
+  }
+
+  return <NurseNotificationsInternal profile={profile} />;
+}
+
+function NurseNotificationsInternal({ profile }) {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState('ALL');
 
   const getNurseId = () => {
     const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
@@ -82,21 +93,30 @@ export default function NurseNotifications() {
 
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm flex items-center gap-6 cursor-pointer hover:shadow-md transition">
+          <div 
+            onClick={() => setFilter('ALL')}
+            className={`rounded-2xl border p-5 shadow-sm flex items-center gap-6 cursor-pointer hover:shadow-md transition ${filter === 'ALL' ? 'border-[#061E8A] bg-blue-50 ring-1 ring-[#061E8A]' : 'bg-white border-gray-100'}`}
+          >
             <div className="bg-[#EEF2FF] text-[#061E8A] w-12 h-12 rounded-xl flex items-center justify-center text-xl font-black">
               {allCount}
             </div>
             <span className="font-bold text-gray-700 tracking-widest text-xs uppercase">ALL</span>
           </div>
 
-          <div className="bg-white rounded-2xl border border-blue-200 p-5 shadow-md flex items-center gap-6 cursor-pointer transform scale-105 z-10 ring-2 ring-blue-500/20">
+          <div 
+            onClick={() => setFilter('UNREAD')}
+            className={`rounded-2xl border p-5 shadow-sm flex items-center gap-6 cursor-pointer hover:shadow-md transition ${filter === 'UNREAD' ? 'border-amber-500 bg-amber-50 ring-1 ring-amber-500' : 'bg-white border-blue-200'}`}
+          >
             <div className="bg-[#FFF8F0] text-[#D97706] w-12 h-12 rounded-xl flex items-center justify-center text-xl font-black shadow-sm">
               {unreadCount}
             </div>
             <span className="font-bold text-gray-700 tracking-widest text-xs uppercase">UNREAD</span>
           </div>
 
-          <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm flex items-center gap-6 cursor-pointer hover:shadow-md transition">
+          <div 
+            onClick={() => setFilter('CRITICAL')}
+            className={`rounded-2xl border p-5 shadow-sm flex items-center gap-6 cursor-pointer hover:shadow-md transition ${filter === 'CRITICAL' ? 'border-red-600 bg-red-50 ring-1 ring-red-600' : 'bg-white border-gray-100'}`}
+          >
             <div className="bg-[#FEF2F2] text-[#DC2626] w-12 h-12 rounded-xl flex items-center justify-center text-xl font-black">
               {criticalCount}
             </div>
@@ -130,7 +150,9 @@ export default function NurseNotifications() {
           ) : notifications.length === 0 ? (
             <div className="px-6 py-12 text-center text-sm font-semibold text-gray-400">No notifications found.</div>
           ) : (
-            notifications.map((notif) => (
+            notifications
+              .filter(n => filter === 'ALL' || (filter === 'UNREAD' && !n.isRead) || (filter === 'CRITICAL' && n.isCritical))
+              .map((notif) => (
               <div key={notif.id} className="px-6 py-5 flex items-center justify-between hover:bg-slate-50/50 transition group">
                 {/* Type */}
                 <div className="w-[15%] flex items-center gap-3">

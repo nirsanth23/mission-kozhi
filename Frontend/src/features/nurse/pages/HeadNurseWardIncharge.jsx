@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import NurseLayout from "../component/layout/NurseLayout";
 import { ClipboardCheck, Calendar, MapPin, Users, CheckCircle, AlertTriangle, UserCheck } from "lucide-react";
 import toast from "react-hot-toast";
@@ -10,11 +11,14 @@ import {
 } from "../../../services/nurseService";
 
 export default function HeadNurseWardIncharge() {
+  const location = useLocation();
+  const queryParams = new URLSearchParams(location.search);
+  
   const [wards, setWards] = useState([]);
-  const [selectedWard, setSelectedWard] = useState("");
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split("T")[0]);
+  const [selectedWard, setSelectedWard] = useState(queryParams.get('wardCode') || "");
+  const [selectedDate, setSelectedDate] = useState(queryParams.get('date') || new Date().toISOString().split("T")[0]);
   const [shifts, setShifts] = useState([]);
-  const [selectedShift, setSelectedShift] = useState("");
+  const [selectedShift, setSelectedShift] = useState(queryParams.get('shiftId') || "");
   const [candidates, setCandidates] = useState([]);
   const [loading, setLoading] = useState(false);
   const [updating, setUpdating] = useState(false);
@@ -53,8 +57,11 @@ export default function HeadNurseWardIncharge() {
     try {
       const res = await getWardInchargeShifts(selectedWard, selectedDate);
       setShifts(res.data || []);
-      // Reset selected shift if the currently selected one is no longer available
-      if (selectedShift && !res.data?.find(s => s.id.toString() === selectedShift)) {
+      // Preselect shiftId from query param if available
+      const shiftIdParam = queryParams.get('shiftId');
+      if (shiftIdParam && res.data?.find(s => s.id.toString() === shiftIdParam)) {
+        setSelectedShift(shiftIdParam);
+      } else if (selectedShift && !res.data?.find(s => s.id.toString() === selectedShift)) {
         setSelectedShift("");
       }
     } catch (err) {

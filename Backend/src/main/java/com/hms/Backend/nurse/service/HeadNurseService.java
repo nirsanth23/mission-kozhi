@@ -57,7 +57,6 @@ public class HeadNurseService {
         dto.setTotalWards(wards.size());
 
         List<HeadNurseDashboardDto.CoverageSummary> coverages = new ArrayList<>();
-        int wardsWithoutIncharge = 0;
 
         for (Ward ward : wards) {
             HeadNurseDashboardDto.CoverageSummary cs = new HeadNurseDashboardDto.CoverageSummary();
@@ -74,25 +73,24 @@ public class HeadNurseService {
 
             Optional<NurseRoomAssignment> inchargeOpt = assignmentsToday.stream()
                 .filter(a -> ward.getWardCode().equals(a.getWardUnit()))
-                .filter(a -> AppConstants.WORK_TYPE_INCHARGE.equalsIgnoreCase(a.getWorkType()) || "Ward In-charge".equalsIgnoreCase(a.getWorkType()))
+                .filter(a -> AppConstants.WORK_TYPE_INCHARGE.equalsIgnoreCase(a.getWorkType()) || "Ward In-charge".equalsIgnoreCase(a.getWorkType()) || "In-charge".equalsIgnoreCase(a.getWorkType()))
                 .findFirst();
 
             if (inchargeOpt.isPresent()) {
                 NurseRoomAssignment incharge = inchargeOpt.get();
                 cs.setInchargeNurseId(incharge.getNurseId());
                 cs.setHasIncharge(true);
-                // Try to find name
                 nurseRepository.findByNurseId(incharge.getNurseId())
                     .ifPresent(n -> cs.setInchargeNurseName(n.getName()));
             } else {
                 cs.setHasIncharge(false);
-                wardsWithoutIncharge++;
             }
 
             coverages.add(cs);
         }
 
-        dto.setWardsWithoutIncharge(wardsWithoutIncharge);
+        List<HeadNurseDashboardDto.WardWithoutInchargeDetail> withoutInchargeList = getWardsWithoutInchargeDetails(date);
+        dto.setWardsWithoutIncharge(withoutInchargeList.size());
         dto.setCoverage(coverages);
         
         return dto;
@@ -200,5 +198,96 @@ public class HeadNurseService {
             newNra.setStatus("Active");
             nurseRoomAssignmentRepository.save(newNra);
         }
+    }
+
+    public List<HeadNurseDashboardDto.StaffDetail> getStaffDetails() {
+        return nurseRepository.findAll().stream().map(n -> {
+            HeadNurseDashboardDto.StaffDetail dto = new HeadNurseDashboardDto.StaffDetail();
+            dto.setNurseId(n.getNurseId());
+            dto.setName(n.getName());
+            dto.setCategory(n.getNurseCategory() != null ? n.getNurseCategory() : n.getNurseType());
+            dto.setDepartment(n.getDepartmentName());
+            dto.setStatus(n.getStatus() != null ? n.getStatus() : "Active");
+            return dto;
+        }).collect(java.util.stream.Collectors.toList());
+    }
+
+    public List<HeadNurseDashboardDto.OnDutyDetail> getOnDutyDetails(LocalDate date) {
+        List<NurseRoomAssignment> assignments = nurseRoomAssignmentRepository.findActiveAssignmentsOnDate(date);
+        List<HeadNurseDashboardDto.OnDutyDetail> details = new ArrayList<>();
+        
+        for (NurseRoomAssignment a : assignments) {
+            HeadNurseDashboardDto.OnDutyDetail dto = new HeadNurseDashboardDto.OnDutyDetail();
+            dto.setNurseId(a.getNurseId());
+            nurseRepository.findByNurseId(a.getNurseId()).ifPresent(n -> dto.setName(n.getName()));
+            dto.setWardCode(a.getWardUnit());
+            wardRepository.findByWardCode(a.getWardUnit()).ifPresent(w -> dto.setWardName(w.getName()));
+            dto.setShiftId(a.getShiftId());
+            dto.setShiftLabel(a.getShiftLabel());
+            dto.setWorkType(a.getWorkType());
+            
+            // fetch start/end time from shift logic if needed, skipped for now to avoid complexity, or just set from duty shift
+            if (a.getShiftId() != null) {
+                // Actually Duty Shift has start/end time, we can query it if we had shift repository.
+            }
+            details.add(dto);
+        }
+        return details;
+    }
+
+    public List<HeadNurseDashboardDto.UnassignedDetail> getUnassignedDetails(LocalDate date) {
+        List<NurseRoomAssignment> assignments = nurseRoomAssignmentRepository.findActiveAssignmentsOnDate(date);
+        java.util.Set<String> assignedNurseIds = assignments.stream().map(NurseRoomAssignment::getNurseId).collect(java.util.stream.Collectors.toSet());
+        
+        return nurseRepository.findAll().stream()
+            .filter(n -> !assignedNurseIds.contains(n.getNurseId()))
+            .map(n -> {
+                HeadNurseDashboardDto.UnassignedDetail dto = new HeadNurseDashboardDto.UnassignedDetail();
+                dto.setNurseId(n.getNurseId());
+                dto.setName(n.getName());
+                dto.setCategory(n.getNurseCategory() != null ? n.getNurseCategory() : n.getNurseType());
+                dto.setDepartment(n.getDepartmentName());
+                dto.setReason("No duty assignment today");
+                return dto;
+            }).collect(java.util.stream.Collectors.toList());
+    }
+
+    public List<HeadNurseDashboardDto.WardWithoutInchargeDetail> getWardsWithoutInchargeDetails(LocalDate date) {
+        List<HeadNurseDashboardDto.WardWithoutInchargeDetail> details = new ArrayList<>();
+        List<Ward> wards = wardRepository.findByClinicalAreaTypeIgnoreCase("INPATIENT_WARD");
+        
+        for (Ward ward : wards) {
+            List<AdminDutyScheduleShift> shifts = dutyShiftAssignmentRepository.findShiftsByWardAndDate(ward.getWardCode(), date);
+            for (AdminDutyScheduleShift shift : shifts) {
+                List<AdminDutyShiftAssignment> dutyAssignments = dutyShiftAssignmentRepository.findCandidatesForWardAndShift(date, shift.getId(), ward.getWardCode());
+                if (!dutyAssignments.isEmpty()) {
+                    boolean hasIncharge = false;
+                    for (AdminDutyShiftAssignment da : dutyAssignments) {
+                        List<NurseRoomAssignment> nras = nurseRoomAssignmentRepository.findByNurseIdOnDate(da.getStaffId(), date);
+                        for (NurseRoomAssignment nra : nras) {
+                            if (ward.getWardCode().equals(nra.getWardUnit()) && shift.getId().equals(nra.getShiftId())) {
+                                if (AppConstants.WORK_TYPE_INCHARGE.equalsIgnoreCase(nra.getWorkType()) || "Ward In-charge".equalsIgnoreCase(nra.getWorkType()) || "In-charge".equalsIgnoreCase(nra.getWorkType())) {
+                                    hasIncharge = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if (hasIncharge) break;
+                    }
+                    if (!hasIncharge) {
+                        HeadNurseDashboardDto.WardWithoutInchargeDetail dto = new HeadNurseDashboardDto.WardWithoutInchargeDetail();
+                        dto.setWardCode(ward.getWardCode());
+                        dto.setWardName(ward.getName());
+                        dto.setDate(date.toString());
+                        dto.setShiftId(shift.getId());
+                        dto.setShiftLabel(shift.getShiftLabel());
+                        dto.setAssignedStaffCount(dutyAssignments.size());
+                        dto.setNeedsIncharge(true);
+                        details.add(dto);
+                    }
+                }
+            }
+        }
+        return details;
     }
 }

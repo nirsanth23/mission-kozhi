@@ -79,6 +79,8 @@ public class NurseContextService {
                 activeShifts.add(a.getShiftLabel() + " - " + a.getRoomNumber());
                 if (currentShift == null) {
                     currentShift = a;
+                } else if ("In-charge".equalsIgnoreCase(a.getWorkType())) {
+                    currentShift = a; // Prefer In-charge if multiple found
                 }
             }
         }

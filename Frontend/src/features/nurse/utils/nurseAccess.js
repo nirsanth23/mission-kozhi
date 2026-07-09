@@ -10,7 +10,7 @@ export const getSidebarItemsForAssignment = (assignmentType, hasReliableContext,
     case 'HEAD_NURSE':
       return filterPaths(['/nurse', '/nurse/schedule', '/nurse/head-nurse/ward-incharge', '/nurse/beds', '/nurse/notifications', '/nurse/settings']);
     case 'WARD_INCHARGE_NURSE':
-      return filterPaths(['/nurse', '/nurse/beds', '/nurse/patients', '/nurse/vitals', '/nurse/daily-notes', '/nurse/patient-transfer', '/nurse/discharge-management', '/nurse/schedule', '/nurse/notifications', '/nurse/settings']);
+      return filterPaths(['/nurse', '/nurse/ward-admission', '/nurse/beds', '/nurse/patients', '/nurse/vitals', '/nurse/daily-notes', '/nurse/patient-transfer', '/nurse/discharge-management', '/nurse/schedule', '/nurse/notifications', '/nurse/settings']);
     case 'STAFF_NURSE':
     case 'WARD_NURSE':
       return filterPaths(['/nurse', '/nurse/beds', '/nurse/patients', '/nurse/vitals', '/nurse/daily-notes', '/nurse/schedule', '/nurse/notifications', '/nurse/settings']);
@@ -39,10 +39,10 @@ export const canAccessNurseRoute = (path, assignmentType, hasReliableContext) =>
     case 'HEAD_NURSE':
       return ['/nurse/beds', '/nurse/schedule', '/nurse/physicians', '/nurse/head-nurse/ward-incharge'].some(p => path.startsWith(p));
     case 'WARD_INCHARGE_NURSE':
-      return ['/nurse/beds', '/nurse/patients', '/nurse/schedule', '/nurse/inventory', '/nurse/admissions', '/nurse/vitals', '/nurse/daily-notes', '/nurse/patient-transfer', '/nurse/inpatient-services', '/nurse/discharge-management', '/nurse/emergency-beds'].some(p => path.startsWith(p));
+      return ['/nurse/beds', '/nurse/patients', '/nurse/schedule', '/nurse/inventory', '/nurse/admissions', '/nurse/vitals', '/nurse/daily-notes', '/nurse/patient-transfer', '/nurse/inpatient-services', '/nurse/discharge-management', '/nurse/emergency-beds', '/nurse/ward-admission'].some(p => path.startsWith(p));
     case 'STAFF_NURSE':
     case 'WARD_NURSE':
-      return ['/nurse/beds', '/nurse/patients', '/nurse/schedule', '/nurse/vitals', '/nurse/daily-notes', '/nurse/emergency-beds', '/nurse/inpatient-services'].some(p => path.startsWith(p));
+      return ['/nurse/beds', '/nurse/patients', '/nurse/schedule', '/nurse/vitals', '/nurse/daily-notes', '/nurse/inpatient-services'].some(p => path.startsWith(p));
     case 'ICU_NURSE':
       return ['/nurse/beds', '/nurse/patients', '/nurse/vitals', '/nurse/daily-notes', '/nurse/schedule', '/nurse/emergency-beds', '/nurse/inpatient-services'].some(p => path.startsWith(p));
     case 'OT_NURSE':
