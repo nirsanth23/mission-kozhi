@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import com.hms.Backend.admin.model.AdminNotification;
+import com.hms.Backend.admin.repository.AdminNotificationRepository;
 import com.hms.Backend.pharmacist.model.Supplier;
 import com.hms.Backend.pharmacist.model.SupplierRequest;
 import com.hms.Backend.pharmacist.repository.SupplierRepository;
@@ -25,6 +27,9 @@ public class SupplierRequestController {
     @Autowired
     private SupplierRepository supplierRepository;
 
+    @Autowired
+    private AdminNotificationRepository adminNotificationRepository;
+
     @GetMapping
     public List<SupplierRequest> getAllRequests() {
         return requestRepository.findAll();
@@ -36,7 +41,22 @@ public class SupplierRequestController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Supplier name is required");
         }
         request.setStatus("PENDING");
-        return requestRepository.save(request);
+        SupplierRequest saved = requestRepository.save(request);
+
+        // Send a notification to Admin
+        try {
+            AdminNotification notification = new AdminNotification();
+            notification.setTitle("New Supplier Approval Request");
+            notification.setMessage("Pharmacist has requested approval for new supplier: " + saved.getName());
+            notification.setType("SUPPLIER_REQUEST");
+            notification.setRead(false);
+            notification.setCreatedAt(java.time.LocalDateTime.now());
+            adminNotificationRepository.save(notification);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        return saved;
     }
 
     @PostMapping("/{id}/approve")
