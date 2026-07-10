@@ -9,6 +9,7 @@ import {
   getWardInchargeCandidates, 
   updateWardIncharge 
 } from "../../../services/nurseService";
+import { toLocalDateString } from "../utils/dateUtils";
 
 export default function HeadNurseWardIncharge() {
   const location = useLocation();
@@ -16,7 +17,7 @@ export default function HeadNurseWardIncharge() {
   
   const [wards, setWards] = useState([]);
   const [selectedWard, setSelectedWard] = useState(queryParams.get('wardCode') || "");
-  const [selectedDate, setSelectedDate] = useState(queryParams.get('date') || new Date().toISOString().split("T")[0]);
+  const [selectedDate, setSelectedDate] = useState(queryParams.get('date') || toLocalDateString());
   const [shifts, setShifts] = useState([]);
   const [selectedShift, setSelectedShift] = useState(queryParams.get('shiftId') || "");
   const [candidates, setCandidates] = useState([]);
@@ -93,11 +94,13 @@ export default function HeadNurseWardIncharge() {
       toast.success("Ward In-charge updated successfully");
       fetchCandidates(); // Refresh list to reflect new incharge
     } catch (err) {
-      toast.error("Failed to update ward in-charge");
+      toast.error(err.response?.data || "Failed to update ward in-charge");
     } finally {
       setUpdating(false);
     }
   };
+
+  const isPastShift = selectedDate < toLocalDateString();
 
   return (
     <NurseLayout>
@@ -169,6 +172,13 @@ export default function HeadNurseWardIncharge() {
               Available Staff Nurses
             </h3>
             
+            {isPastShift && (
+              <div className="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-700 text-sm flex items-center gap-2">
+                <AlertTriangle className="w-5 h-5 flex-shrink-0" />
+                Past shifts are read-only. In-charge assignments can only be changed for current or future shifts.
+              </div>
+            )}
+
             {loading ? (
               <div className="text-center py-8 text-gray-500">Loading candidates...</div>
             ) : candidates.length === 0 ? (
@@ -203,7 +213,7 @@ export default function HeadNurseWardIncharge() {
                     {!nurse.incharge && (
                       <button
                         onClick={() => handleAssignIncharge(nurse.nurseId)}
-                        disabled={updating}
+                        disabled={updating || isPastShift}
                         className="px-4 py-2 bg-white border border-indigo-200 text-indigo-600 rounded-lg text-sm font-semibold hover:bg-indigo-50 hover:border-indigo-300 disabled:opacity-50 transition-colors flex items-center gap-2"
                       >
                         <UserCheck className="w-4 h-4" />

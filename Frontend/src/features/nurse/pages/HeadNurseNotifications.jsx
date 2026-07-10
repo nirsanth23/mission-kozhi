@@ -10,6 +10,7 @@ import toast from "react-hot-toast";
 import NurseLayout from "../component/layout/NurseLayout";
 import { Check } from "lucide-react";
 import { useNurseProfile } from "../context/NurseProfileContext";
+import { toLocalDateString } from "../utils/dateUtils";
 
 export default function HeadNurseNotifications() {
   const { profile } = useNurseProfile();
@@ -26,7 +27,7 @@ export default function HeadNurseNotifications() {
     try {
       const nurseId = getNurseId();
       if (!nurseId) return;
-      const today = new Date().toISOString().split('T')[0];
+      const today = toLocalDateString();
       
       const [dbNotifsRes, noInchargeRes, unassignedRes, onDutyRes] = await Promise.all([
         getNurseNotifications(nurseId).catch(() => ({ data: [] })),

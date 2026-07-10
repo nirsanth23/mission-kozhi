@@ -12,7 +12,13 @@ export default function HeadNurseWardBeds() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('TOTAL_WARDS');
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const toLocalDateString = (date = new Date()) => {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  };
+  const todayStr = toLocalDateString();
 
   useEffect(() => {
     const fetchData = async () => {

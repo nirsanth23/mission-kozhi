@@ -16,6 +16,14 @@ export default function HeadNurseDashboard() {
   const [detailData, setDetailData] = useState([]);
   const [detailLoading, setDetailLoading] = useState(false);
 
+  const toLocalDateString = (date = new Date()) => {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  };
+  const todayStr = toLocalDateString();
+
   useEffect(() => {
     fetchDashboardStats();
   }, []);
@@ -23,7 +31,7 @@ export default function HeadNurseDashboard() {
   const fetchDashboardStats = async () => {
     try {
       setLoading(true);
-      const res = await getHeadNurseDashboard();
+      const res = await getHeadNurseDashboard(todayStr);
       setStats(res.data);
     } catch (err) {
       toast.error("Failed to load dashboard data");
@@ -41,13 +49,13 @@ export default function HeadNurseDashboard() {
         const res = await getHeadNurseStaff();
         setDetailData(res.data);
       } else if (type === 'onduty') {
-        const res = await getHeadNurseOnDuty();
+        const res = await getHeadNurseOnDuty(todayStr);
         setDetailData(res.data);
       } else if (type === 'unassigned') {
-        const res = await getHeadNurseUnassigned();
+        const res = await getHeadNurseUnassigned(todayStr);
         setDetailData(res.data);
       } else if (type === 'without-incharge') {
-        const res = await getHeadNurseWardsWithoutIncharge();
+        const res = await getHeadNurseWardsWithoutIncharge(todayStr);
         setDetailData(res.data);
       }
     } catch (error) {
@@ -113,7 +121,7 @@ export default function HeadNurseDashboard() {
               className="bg-white rounded-xl border border-gray-100 p-5 shadow-sm flex items-center justify-between cursor-pointer hover:border-green-300 hover:shadow-md transition-all"
             >
               <div>
-                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Nurses on Duty Today</p>
+                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Nurses On Duty Now</p>
                 <div className="text-3xl font-black text-green-600 leading-none mt-2">{stats.todayAssignedNurses}</div>
               </div>
               <Activity className="w-8 h-8 text-gray-200" />
@@ -143,7 +151,7 @@ export default function HeadNurseDashboard() {
           </div>
         ) : (
           <div className="text-center text-gray-500 py-10 bg-white rounded-xl border border-dashed">
-            No statistics available for today.
+            No active shift right now.
           </div>
         )}
 
@@ -158,7 +166,7 @@ export default function HeadNurseDashboard() {
                 {activeDetail === 'without-incharge' && <ShieldAlert className="w-5 h-5 text-red-600" />}
                 
                 {activeDetail === 'staff' && "Total Nursing Staff Details"}
-                {activeDetail === 'onduty' && "Nurses on Duty Today"}
+                {activeDetail === 'onduty' && "Nurses On Duty Now"}
                 {activeDetail === 'unassigned' && "Unassigned Nurses Details"}
                 {activeDetail === 'without-incharge' && "Wards/Shifts Needing In-charge"}
               </h3>
@@ -288,7 +296,7 @@ export default function HeadNurseDashboard() {
           <div className="p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
             <h3 className="font-bold text-gray-800 uppercase tracking-wider text-sm flex items-center gap-2">
               <ClipboardCheck className="w-4 h-4 text-[#061E8A]" />
-              Global Nursing Coverage (Today)
+              Global Nursing Coverage (Current Shift)
             </h3>
             <Link to="/nurse/head-nurse/ward-incharge" className="text-xs font-bold text-indigo-600 hover:text-indigo-800 uppercase tracking-wider">
               Manage Ward In-charges &rarr;
@@ -329,7 +337,7 @@ export default function HeadNurseDashboard() {
                         </td>
                         <td className="py-3 px-4 text-right">
                           <Link 
-                            to={`/nurse/head-nurse/ward-incharge?wardCode=${c.wardCode}&date=${new Date().toISOString().split('T')[0]}`} 
+                            to={`/nurse/head-nurse/ward-incharge?wardCode=${c.wardCode}&date=${todayStr}`} 
                             className="text-xs font-bold text-indigo-600 hover:text-indigo-800 uppercase tracking-wider"
                           >
                             Update
@@ -345,9 +353,9 @@ export default function HeadNurseDashboard() {
                 <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-3 border border-gray-100">
                   <ClipboardCheck className="w-8 h-8 text-gray-300" />
                 </div>
-                <h4 className="font-bold text-gray-700">No Coverage Data</h4>
+                <h4 className="font-bold text-gray-700">No Active Shift</h4>
                 <p className="text-sm text-gray-400 mt-1 max-w-sm">
-                  There are no active shift assignments for today. Please check the Duty Schedule.
+                  No active shift right now.
                 </p>
               </div>
             )}

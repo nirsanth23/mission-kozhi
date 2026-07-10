@@ -7,6 +7,7 @@ import {
 } from "../../../services/nurseService";
 import { Calendar, Clock, MapPin, CheckCircle2, AlertCircle, Users, Activity } from "lucide-react";
 import NurseLayout from "../component/layout/NurseLayout";
+import { toLocalDateString } from "../utils/dateUtils";
 
 export default function HeadNurseSchedule() {
   const [loading, setLoading] = useState(true);
@@ -21,7 +22,7 @@ export default function HeadNurseSchedule() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const today = new Date().toISOString().split('T')[0];
+      const today = toLocalDateString();
       const [dutyRes, noInchargeRes, unassignedRes] = await Promise.all([
         getHeadNurseOnDuty(today).catch(() => ({ data: [] })),
         getHeadNurseWardsWithoutIncharge(today).catch(() => ({ data: [] })),

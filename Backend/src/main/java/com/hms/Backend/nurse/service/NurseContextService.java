@@ -33,6 +33,9 @@ public class NurseContextService {
     @Autowired
     private NurseRoomAssignmentRepository nurseRoomAssignmentRepository;
 
+    @Autowired
+    private HeadNurseService headNurseService;
+
     public NurseContextDto getContextForNurse(String nurseId) {
         if (nurseId == null || nurseId.trim().isEmpty()) {
             throw new RuntimeException("Nurse ID is required to fetch context.");
@@ -68,6 +71,8 @@ public class NurseContextService {
             }
         }
 
+        com.hms.Backend.admin.model.AdminDutyScheduleShift activeShift = headNurseService.resolveCurrentActiveShift(LocalDate.now());
+
         // Fetch today's shift assignments
         List<NurseRoomAssignment> assignments = nurseRoomAssignmentRepository.findActiveAssignmentsOnDate(LocalDate.now());
         List<String> activeShifts = new ArrayList<>();
@@ -77,10 +82,12 @@ public class NurseContextService {
         for (NurseRoomAssignment a : assignments) {
             if (nurseId.equals(a.getNurseId())) {
                 activeShifts.add(a.getShiftLabel() + " - " + a.getRoomNumber());
-                if (currentShift == null) {
-                    currentShift = a;
-                } else if ("In-charge".equalsIgnoreCase(a.getWorkType())) {
-                    currentShift = a; // Prefer In-charge if multiple found
+                if (activeShift != null && activeShift.getId().equals(a.getShiftId())) {
+                    if (currentShift == null) {
+                        currentShift = a;
+                    } else if ("In-charge".equalsIgnoreCase(a.getWorkType()) || "Ward In-charge".equalsIgnoreCase(a.getWorkType()) || "WARD_INCHARGE".equalsIgnoreCase(a.getWorkType())) {
+                        currentShift = a; // Prefer In-charge if multiple found
+                    }
                 }
             }
         }

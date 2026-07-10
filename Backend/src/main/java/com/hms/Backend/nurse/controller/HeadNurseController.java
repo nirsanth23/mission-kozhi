@@ -165,7 +165,7 @@ public class HeadNurseController {
         } catch (org.springframework.security.authentication.AuthenticationCredentialsNotFoundException e) {
             return ResponseEntity.status(401).build();
         } catch (Exception e) {
-            return ResponseEntity.badRequest().build();
+            return ResponseEntity.badRequest().body(java.util.Collections.singletonMap("message", e.getMessage()));
         }
     }
 
