@@ -70,6 +70,7 @@ export const getNursePatients = (nurseId) => {
   return nurseService.get(`/patients${qs}`);
 };
 export const getOutpatientsList = () => nurseService.get(`/outpatients-list`);
+export const markOutpatientChecked = (appointmentId) => nurseService.put(`/outpatients/checked/${appointmentId}`);
 
 // Vitals
 export const getPatientVitals = (patientId, nurseId) => {
@@ -105,6 +106,8 @@ export const getNurseSchedule = async (nurseId) => {
 // Daily Notes
 export const getDailyNotes = () => nurseService.get(`/daily-notes`);
 export const getPatientDailyNotes = (patientId) => nurseService.get(`/notes/patient/${patientId}`);
+
+
 export const createDailyNote = (payload) => nurseService.post(`/daily-notes`, payload);
 export const createPatientDailyNote = (payload) => nurseService.post(`/notes`, payload);
 
@@ -124,6 +127,10 @@ export const saveDischargeChecklist = (payload) => nurseService.post(`/discharge
 export const getNurseInventory = () => nurseService.get(`/inventory`);
 export const getSupplyRequests = () => nurseService.get(`/inventory/supply-requests`);
 
+// Supply Request Feature (Pharmacist Integration)
+export const getNurseSupplyItems = () => nurseService.get('/supply-requests/items');
+export const createNurseSupplyRequest = (data) => nurseService.post('/supply-requests', data);
+export const getMyNurseSupplyRequests = () => nurseService.get('/supply-requests/my');
 // Physicians / Staff
 export const getOnCallPhysicians = () => nurseService.get(`/physicians/on-call`);
 export const getShiftAssignments = () => nurseService.get(`/shift-assignments`);

@@ -12,23 +12,57 @@ public class NurseSupplyRequest {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "request_id", nullable = false)
-    private String requestId;
-
-    @Column(name = "requested_by", nullable = false)
-    private String requestedBy;
+    @Column(name = "item_id", nullable = false)
+    private Long itemId;
 
     @Column(name = "item_name", nullable = false)
     private String itemName;
 
-    @Column(nullable = false)
-    private String status;
+    @Column(name = "requested_quantity", nullable = false)
+    private Integer requestedQuantity;
 
-    @Column(name = "created_at", updatable = false)
-    private LocalDateTime createdAt;
+    @Column(columnDefinition = "TEXT", nullable = false)
+    private String reason;
+
+    private String priority; // ROUTINE / URGENT
+
+    @Column(name = "requester_nurse_id", nullable = false)
+    private String requesterNurseId;
+
+    @Column(name = "requester_name", nullable = false)
+    private String requesterName;
+
+    @Column(name = "requester_role", nullable = false)
+    private String requesterRole;
+
+    @Column(name = "ward_code")
+    private String wardCode;
+
+    @Column(name = "requested_at", updatable = false)
+    private LocalDateTime requestedAt;
+
+    @Column(nullable = false)
+    private String status; // PENDING / APPROVED / ISSUED / REJECTED / CANCELLED
+
+    @Column(name = "pharmacist_remarks", columnDefinition = "TEXT")
+    private String pharmacistRemarks;
+
+    @Column(name = "approved_quantity")
+    private Integer approvedQuantity;
+
+    @Column(name = "issued_quantity")
+    private Integer issuedQuantity;
+
+    @Column(name = "processed_by")
+    private String processedBy;
+
+    @Column(name = "processed_at")
+    private LocalDateTime processedAt;
 
     @PrePersist
     protected void onCreate() {
-        createdAt = LocalDateTime.now();
+        if (requestedAt == null) {
+            requestedAt = LocalDateTime.now();
+        }
     }
 }

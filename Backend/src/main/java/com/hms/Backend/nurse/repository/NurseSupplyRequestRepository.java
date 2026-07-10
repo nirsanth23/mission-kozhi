@@ -7,5 +7,5 @@ import java.util.List;
 
 @Repository
 public interface NurseSupplyRequestRepository extends JpaRepository<NurseSupplyRequest, Long> {
-    List<NurseSupplyRequest> findAllByOrderByCreatedAtDesc();
+    List<NurseSupplyRequest> findAllByOrderByRequestedAtDesc();
 }
