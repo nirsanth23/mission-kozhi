@@ -25,6 +25,17 @@ import java.util.Optional;
 @Service
 public class HeadNurseService {
 
+    private static final java.time.ZoneId HOSPITAL_ZONE = java.time.ZoneId.of("Asia/Colombo");
+    private static final java.time.format.DateTimeFormatter TIME_FORMATTER = java.time.format.DateTimeFormatter.ofPattern("hh:mm a", java.util.Locale.ENGLISH);
+
+    private LocalDate hospitalToday() {
+        return LocalDate.now(HOSPITAL_ZONE);
+    }
+
+    private java.time.LocalTime hospitalNowTime() {
+        return java.time.LocalTime.now(HOSPITAL_ZONE);
+    }
+
     @Autowired
     private NurseRepository nurseRepository;
 
@@ -41,31 +52,44 @@ public class HeadNurseService {
     private com.hms.Backend.admin.repository.AdminDutyScheduleShiftRepository shiftRepository;
 
     public AdminDutyScheduleShift resolveCurrentActiveShift(LocalDate selectedDate) {
-        if (!LocalDate.now().equals(selectedDate)) {
+        if (!hospitalToday().equals(selectedDate)) {
             return null; 
         }
         
-        java.time.LocalTime now = java.time.LocalTime.now();
+        java.time.LocalTime now = hospitalNowTime();
         List<AdminDutyScheduleShift> allShifts = shiftRepository.findAll();
+        List<AdminDutyScheduleShift> activeShifts = new java.util.ArrayList<>();
         for (AdminDutyScheduleShift shift : allShifts) {
             if (shift.getStartTime() == null || shift.getEndTime() == null) continue;
             try {
-                java.time.LocalTime start = java.time.LocalTime.parse(shift.getStartTime().trim());
-                java.time.LocalTime end = java.time.LocalTime.parse(shift.getEndTime().trim());
+                java.time.LocalTime start = java.time.LocalTime.parse(shift.getStartTime().trim(), TIME_FORMATTER);
+                java.time.LocalTime end = java.time.LocalTime.parse(shift.getEndTime().trim(), TIME_FORMATTER);
                 
                 if (start.isAfter(end)) {
                     if (now.equals(start) || now.isAfter(start) || now.equals(end) || now.isBefore(end)) {
-                        return shift;
+                        activeShifts.add(shift);
                     }
                 } else {
                     if ((now.equals(start) || now.isAfter(start)) && (now.equals(end) || now.isBefore(end))) {
-                        return shift;
+                        activeShifts.add(shift);
                     }
                 }
             } catch (Exception e) {
             }
         }
-        return null;
+        
+        if (activeShifts.isEmpty()) return null;
+        if (activeShifts.size() == 1) return activeShifts.get(0);
+
+        // Prefer the shift that actually has assignments today
+        for (AdminDutyScheduleShift shift : activeShifts) {
+            long count = dutyShiftAssignmentRepository.findByDateAndShift(selectedDate, shift.getId()).size();
+            if (count > 0) {
+                return shift;
+            }
+        }
+
+        return activeShifts.get(0);
     }
 
     public HeadNurseDashboardDto getDashboardStats(LocalDate date) {
@@ -197,7 +221,7 @@ public class HeadNurseService {
     @Transactional
     public void updateWardIncharge(WardInchargeUpdateRequest request) {
         LocalDate date = LocalDate.parse(request.getDate());
-        LocalDate today = LocalDate.now();
+        LocalDate today = hospitalToday();
 
         if (date.isBefore(today)) {
             throw new RuntimeException("Cannot modify past shift assignments.");
@@ -208,9 +232,17 @@ public class HeadNurseService {
                 .stream().filter(s -> s.getId().equals(request.getShiftId())).findFirst();
             if (shiftOpt.isPresent() && shiftOpt.get().getEndTime() != null && !shiftOpt.get().getEndTime().trim().isEmpty()) {
                 try {
-                    java.time.LocalTime endTime = java.time.LocalTime.parse(shiftOpt.get().getEndTime().trim());
-                    if (java.time.LocalTime.now().isAfter(endTime)) {
-                        throw new RuntimeException("Cannot modify past shift assignments.");
+                    java.time.LocalTime start = java.time.LocalTime.parse(shiftOpt.get().getStartTime().trim(), TIME_FORMATTER);
+                    java.time.LocalTime end = java.time.LocalTime.parse(shiftOpt.get().getEndTime().trim(), TIME_FORMATTER);
+                    java.time.LocalTime now = hospitalNowTime();
+                    
+                    if (start.isAfter(end)) {
+                        // overnight shift starting today and ending tomorrow
+                        // cannot be past today
+                    } else {
+                        if (now.isAfter(end)) {
+                            throw new RuntimeException("Cannot modify past shift assignments.");
+                        }
                     }
                 } catch (Exception e) {
                     // Fallback safely if parse error

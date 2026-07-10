@@ -21,6 +21,12 @@ import java.time.LocalDate;
 @Service
 public class NurseContextService {
 
+    private static final java.time.ZoneId HOSPITAL_ZONE = java.time.ZoneId.of("Asia/Colombo");
+
+    private LocalDate hospitalToday() {
+        return LocalDate.now(HOSPITAL_ZONE);
+    }
+
     @Autowired
     private NurseRepository nurseRepository;
 
@@ -71,10 +77,10 @@ public class NurseContextService {
             }
         }
 
-        com.hms.Backend.admin.model.AdminDutyScheduleShift activeShift = headNurseService.resolveCurrentActiveShift(LocalDate.now());
+        com.hms.Backend.admin.model.AdminDutyScheduleShift activeShift = headNurseService.resolveCurrentActiveShift(hospitalToday());
 
         // Fetch today's shift assignments
-        List<NurseRoomAssignment> assignments = nurseRoomAssignmentRepository.findActiveAssignmentsOnDate(LocalDate.now());
+        List<NurseRoomAssignment> assignments = nurseRoomAssignmentRepository.findActiveAssignmentsOnDate(hospitalToday());
         List<String> activeShifts = new ArrayList<>();
         
         NurseRoomAssignment currentShift = null;
