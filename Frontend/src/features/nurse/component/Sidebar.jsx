@@ -53,6 +53,7 @@ const Sidebar = ({ variant = "full" }) => {
     { icon: Calendar, label: "Schedule & Staff", path: "/nurse/schedule" },
     { icon: ClipboardCheck, label: "Ward In-charge Assignment", path: "/nurse/head-nurse/ward-incharge" },
     { icon: Package, label: "Resources", path: "/nurse/inventory" },
+    { icon: Package, label: "Supply Request", path: "/nurse/supply-request" },
     { icon: Bell, label: "Notifications", path: "/nurse/notifications" },
     { icon: Settings, label: "Settings", path: "/nurse/settings" }
   ];
@@ -64,6 +65,7 @@ const Sidebar = ({ variant = "full" }) => {
     { icon: ClipboardCheck, label: "PATIENTS DISCHARGE", path: "/nurse/discharge-management" },
     { icon: Users, label: "PHYSICIANS", path: "/nurse/physicians" },
     { icon: Package, label: "INVENTORY", path: "/nurse/inventory" },
+    { icon: Package, label: "SUPPLY REQUEST", path: "/nurse/supply-request" },
   ];
 
   const handleLogout = () => {

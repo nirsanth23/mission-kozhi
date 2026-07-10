@@ -435,7 +435,7 @@ public class NursePatientController {
 
     @GetMapping("/inventory/supply-requests")
     public ResponseEntity<List<NurseSupplyRequest>> getSupplyRequests() {
-        return ResponseEntity.ok(nurseSupplyRequestRepository.findAllByOrderByCreatedAtDesc());
+        return ResponseEntity.ok(nurseSupplyRequestRepository.findAllByOrderByRequestedAtDesc());
     }
 
     // ======= PHYSICIANS ENDPOINTS (Connected to Database) =======
