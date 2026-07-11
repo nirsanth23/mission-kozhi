@@ -52,6 +52,9 @@ public class Asset {
     @Column(name = "purchase_value", nullable = false, precision = 15, scale = 2)
     private BigDecimal purchaseValue;
 
+    @Column(name = "current_value", precision = 15, scale = 2)
+    private BigDecimal currentValue;
+
     @Column(nullable = false, length = 100)
     private String location;
 

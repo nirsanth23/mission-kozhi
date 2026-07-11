@@ -43,8 +43,12 @@ const NotificationsPage = () => {
     }
     const titleLower = (notif.title || "").toLowerCase();
     const msgLower = (notif.message || "").toLowerCase();
+    const isSupplierRequest = notif.type === "SUPPLIER_REQUEST" || titleLower.includes("supplier") || msgLower.includes("supplier");
     const isStockRequest = notif.type === "STOCK_REQUEST" || titleLower.includes("request") || msgLower.includes("request");
-    if (isStockRequest) {
+    
+    if (isSupplierRequest) {
+      navigate("/admin/inventory-control/suppliers");
+    } else if (isStockRequest) {
       navigate("/admin/inventory-control/pending-requests");
     } else if (titleLower.includes("medicine") || msgLower.includes("medicine")) {
       navigate("/admin/inventory-control/reports-analytics");

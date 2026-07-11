@@ -59,7 +59,9 @@ public class AdminAssetSeeder implements CommandLineRunner {
         asset.setSerialNumber(serialNumber);
         asset.setCategory(category);
         asset.setPurchaseDate(LocalDate.parse(dateStr));
-        asset.setPurchaseValue(new BigDecimal(valueStr));
+        BigDecimal value = new BigDecimal(valueStr);
+        asset.setPurchaseValue(value);
+        asset.setCurrentValue(value);
         asset.setLocation(location);
         asset.setSubLocation(subLocation);
 
