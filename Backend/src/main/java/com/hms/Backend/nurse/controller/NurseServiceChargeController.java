@@ -58,6 +58,36 @@ public class NurseServiceChargeController {
         String username = auth.getName();
         return ResponseEntity.ok(nurseExtraServiceService.getServicesByNurseId(username));
     }
+    @GetMapping("/patients")
+    public ResponseEntity<List<NursePatientResponseDto>> getScopedPatients() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Unauthorized");
+        }
+        String username = auth.getName();
+        NurseContextDto context = nurseContextService.getContextForNurse(username);
+        return ResponseEntity.ok(nursePatientService.getServiceChargePatientsForNurse(username, context));
+    }
+
+    @GetMapping("/history/{patientId}")
+    public ResponseEntity<List<NurseExtraService>> getPatientServiceHistory(@PathVariable String patientId) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Unauthorized");
+        }
+        String username = auth.getName();
+        NurseContextDto context = nurseContextService.getContextForNurse(username);
+        
+        // Scope Check
+        boolean isAllowed = nursePatientService.validateServiceChargePatientScope(patientId, "INPATIENT", username, context) ||
+                            nursePatientService.validateServiceChargePatientScope(patientId, "OUTPATIENT", username, context);
+                            
+        if (!isAllowed) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Patient is not within your allowed scope to view history.");
+        }
+        
+        return ResponseEntity.ok(nurseExtraServiceService.getServicesByPatientId(patientId));
+    }
 
     @PostMapping
     public ResponseEntity<NurseExtraService> createServiceCharge(@Valid @RequestBody NurseServiceChargeRequest request) {
@@ -72,38 +102,25 @@ public class NurseServiceChargeController {
         if ("HEAD_NURSE".equalsIgnoreCase(context.getAssignmentType())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "HEAD_NURSE is not allowed to create service charges.");
         }
-
-        boolean patientAllowed = false;
-        String patientName = "Unknown";
         
-        if ("INPATIENT".equalsIgnoreCase(request.getPatientType())) {
-            List<NursePatientResponseDto> allowedPatients = nursePatientService.getPatientsForNurse(username);
-            for (NursePatientResponseDto p : allowedPatients) {
-                if (p.getPatientId().equals(request.getPatientId())) {
-                    patientAllowed = true;
-                    patientName = p.getPatientName();
-                    break;
-                }
-            }
-        } else if ("OUTPATIENT".equalsIgnoreCase(request.getPatientType())) {
-            if ("OUTPATIENT_NURSE".equalsIgnoreCase(context.getAssignmentType()) || "DRESSING_NURSE".equalsIgnoreCase(context.getAssignmentType())) {
-                 List<NursePatientResponseDto> allowedOutpatients = nursePatientService.getOutpatientsForNurse(username);
-                 for (NursePatientResponseDto p : allowedOutpatients) {
-                    if (p.getPatientId().equals(request.getPatientId())) {
-                        patientAllowed = true;
-                        patientName = p.getPatientName();
-                        break;
-                    }
-                 }
-            } else {
-                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Your role does not allow recording OUTPATIENT service charges.");
-            }
-        } else {
+        if (request.getPatientType() == null || (!"INPATIENT".equalsIgnoreCase(request.getPatientType()) && !"OUTPATIENT".equalsIgnoreCase(request.getPatientType()))) {
              throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid patientType. Must be INPATIENT or OUTPATIENT.");
         }
 
+        boolean patientAllowed = nursePatientService.validateServiceChargePatientScope(request.getPatientId(), request.getPatientType(), username, context);
+
         if (!patientAllowed) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Patient is not within your allowed scope.");
+        }
+
+        // Get patient name for saving
+        String patientName = "Unknown";
+        List<NursePatientResponseDto> scopedPatients = nursePatientService.getServiceChargePatientsForNurse(username, context);
+        for(NursePatientResponseDto p : scopedPatients) {
+            if (p.getPatientId().equals(request.getPatientId())) {
+                patientName = p.getPatientName();
+                break;
+            }
         }
 
         Long pricingId;

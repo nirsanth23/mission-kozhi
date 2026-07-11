@@ -47,6 +47,8 @@ public class NurseContextService {
             throw new RuntimeException("Nurse ID is required to fetch context.");
         }
 
+
+
         Nurse nurse = nurseRepository.findByNurseId(nurseId)
                 .orElseThrow(() -> new RuntimeException("Nurse not found for ID: " + nurseId));
 
