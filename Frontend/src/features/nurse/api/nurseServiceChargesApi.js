@@ -22,6 +22,20 @@ export const getMyServiceCharges = async () => {
   return response.data;
 };
 
+export const getScopedPatients = async () => {
+  const response = await axios.get(`${API_BASE_URL}/api/nurse/service-charges/patients`, {
+    headers: getHeaders()
+  });
+  return response.data;
+};
+
+export const getPatientServiceHistory = async (patientId) => {
+  const response = await axios.get(`${API_BASE_URL}/api/nurse/service-charges/history/${patientId}`, {
+    headers: getHeaders()
+  });
+  return response.data;
+};
+
 export const createServiceCharge = async (data) => {
   const response = await axios.post(`${API_BASE_URL}/api/nurse/service-charges`, data, {
     headers: getHeaders()

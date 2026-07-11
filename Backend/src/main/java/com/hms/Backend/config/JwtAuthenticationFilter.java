@@ -41,22 +41,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         jwt = authHeader.substring(7);
-        // --- MOCK TOKEN SUPPORT FOR DEVELOPMENT ---
-        if (jwt.startsWith("mock-")) {
-            String mockRole = jwt.replace("mock-", "").replace("-token", "").toUpperCase();
-            // Handle special case for lab
-            if (mockRole.equals("LAB")) mockRole = "LAB_TECHNICIAN";
-            
-            log.info("Bypassing JWT for mock token: {} (Role: {})", jwt, mockRole);
-            UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
-                    "mock-user", null, List.of(new SimpleGrantedAuthority("ROLE_" + mockRole))
-            );
-            authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-            SecurityContextHolder.getContext().setAuthentication(authToken);
-            filterChain.doFilter(request, response);
-            return;
-        }
-        // ------------------------------------------
+
 
         if (jwtUtil.isTokenValid(jwt)) {
             username = jwtUtil.extractUsername(jwt);
