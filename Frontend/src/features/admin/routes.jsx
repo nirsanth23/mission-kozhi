@@ -62,10 +62,7 @@ function RequireAdminAuth({ children }) {
   }
 
   // Explicit dev flag to allow a mock admin session for local development only
-  const isDevMockEnabled =
-    import.meta.env.DEV ||
-    import.meta.env.VITE_ENABLE_ADMIN_MOCK === "true" ||
-    (typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"));
+  const isDevMockEnabled = false; // Disabled since mock tokens are removed from backend
 
   console.log("RequireAdminAuth guard check:", {
     path: window.location.pathname,
@@ -77,20 +74,7 @@ function RequireAdminAuth({ children }) {
 
   // If there is no valid session
   if (!session || typeof session !== "object") {
-    console.log("RequireAdminAuth: No valid session found.");
-    if (isDevMockEnabled) {
-      console.log("RequireAdminAuth: Dev mock mode enabled. Generating mock admin session...");
-      const mockSession = {
-        token: "mock-admin-token",
-        username: "admin",
-        role: "ADMIN",
-        fullName: "System Administrator",
-      };
-      sessionStorage.setItem("hms_session", JSON.stringify(mockSession));
-      return children;
-    }
-
-    console.log("RequireAdminAuth: Redirecting to login because session is missing and mock is disabled.");
+    console.log("RequireAdminAuth: Redirecting to login because session is missing.");
     // No session and no mock allowed: redirect to login
     return <Navigate to="/login" replace />;
   }
@@ -99,18 +83,6 @@ function RequireAdminAuth({ children }) {
   const userRole = session.role ? session.role.toUpperCase() : "";
   if (!userRole.includes("ADMIN") || !session.token) {
     console.log("RequireAdminAuth: Role is not ADMIN or token is missing.", { userRole, hasToken: !!session.token });
-    if (isDevMockEnabled) {
-      console.log("RequireAdminAuth: Dev mock mode enabled. Overriding session to ADMIN...");
-      const mockSession = {
-        token: "mock-admin-token",
-        username: "admin",
-        role: "ADMIN",
-        fullName: "System Administrator",
-      };
-      sessionStorage.setItem("hms_session", JSON.stringify(mockSession));
-      localStorage.setItem("hms_session", JSON.stringify(mockSession));
-      return children;
-    }
     console.log("RequireAdminAuth: Redirecting to login due to unauthorized role/token.");
     return <Navigate to="/login" replace />;
   }

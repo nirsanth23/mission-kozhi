@@ -16,39 +16,8 @@ export const ROLE_HOME = {
 };
 
 export async function login(username, password, remember) {
-  // Hardcoded admin login for priority access
-  if (username === "admin" && password === "admin") {
-    const session = { token: "mock-admin-token", username: "admin", role: "ADMIN", fullName: "System Admin" };
-    const storage = remember ? localStorage : sessionStorage;
-    storage.setItem("hms_session", JSON.stringify(session));
-    return { ok: true, session };
-  }
+  // Attempt actual backend login
 
-  // Mock credentials for testing different roles
-  const mocks = {
-    "nurse1": { role: "NURSE", name: "Nurse Jenny (Mock)", token: "mock-nurse-token" },
-    "doc1": { role: "DOCTOR", name: "Doctor Mock", token: "mock-doctor-token" },
-    "lab1": { role: "LAB_TECHNICIAN", name: "Lab Tech Mock", token: "mock-lab-token" },
-    "phr1": { role: "PHARMACIST", name: "Pharmacist Mock", token: "mock-pharmacist-token" },
-    "pharmacist1": { role: "PHARMACIST", name: "Pharmacist Mock", token: "mock-pharmacist-token" },
-    "rec1": { role: "RECEPTIONIST", name: "Receptionist Mock", token: "mock-reception-token" },
-    "receptionist1": { role: "RECEPTIONIST", name: "Receptionist Mock", token: "mock-reception-token" },
-    "patient1": { role: "PATIENT", name: "Sarah Jenkins (Mock)", token: "mock-patient-token" },
-  };
-
-  if (mocks[username] && password === "1234") {
-    const session = { 
-      token: mocks[username].token, 
-      username: username, 
-      role: mocks[username].role, 
-      fullName: mocks[username].name 
-    };
-    const storage = remember ? localStorage : sessionStorage;
-    storage.setItem("hms_session", JSON.stringify(session));
-    return { ok: true, session };
-  }
-
-  // Attempt actual backend login if mocks do not match
 
   try {
     const res = await fetch(`${API_URL}/login`, {
