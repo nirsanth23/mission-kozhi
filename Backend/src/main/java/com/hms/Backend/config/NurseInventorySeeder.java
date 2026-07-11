@@ -272,10 +272,23 @@ public class NurseInventorySeeder implements CommandLineRunner {
 
     private void seedSupplyRequest(String reqId, String reqBy, String itemName, String status) {
         NurseSupplyRequest req = new NurseSupplyRequest();
-        req.setRequestId(reqId);
-        req.setRequestedBy(reqBy);
+        req.setItemId(1L);
         req.setItemName(itemName);
-        req.setStatus(status);
+        req.setRequestedQuantity(15);
+        req.setReason("Restocking inventory");
+        req.setPriority("ROUTINE");
+        req.setRequesterNurseId("nurse");
+        req.setRequesterName(reqBy);
+        req.setRequesterRole("WARD_INCHARGE_NURSE");
+        req.setWardCode("Cardiology");
+        req.setRequestedAt(LocalDateTime.now());
+        
+        String upperStatus = status != null ? status.toUpperCase() : "PENDING";
+        if ("ORDERED".equals(upperStatus)) {
+            upperStatus = "PENDING";
+        }
+        req.setStatus(upperStatus);
+        
         supplyRequestRepository.save(req);
     }
 }
