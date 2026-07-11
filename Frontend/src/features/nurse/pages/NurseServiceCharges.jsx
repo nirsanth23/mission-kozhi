@@ -1,14 +1,27 @@
 import React, { useState, useEffect } from 'react';
-import { Package, Plus, DollarSign, Clock, User, Clipboard, CheckCircle, AlertTriangle } from 'lucide-react';
-import { nurseInpatientService } from '../api/nurseInpatientService';
-import { getServices, getMyServiceCharges, createServiceCharge } from '../api/nurseServiceChargesApi';
+import { Package, Plus, DollarSign, Clock, User, Clipboard, CheckCircle, AlertTriangle, FileText } from 'lucide-react';
+import { getServices, getMyServiceCharges, createServiceCharge, getScopedPatients, getPatientServiceHistory } from '../api/nurseServiceChargesApi';
+import { useNurseProfile } from '../context/NurseProfileContext';
 
 export default function NurseServiceCharges() {
-  const [activeTab, setActiveTab] = useState(0);
+  const { nurseProfile } = useNurseProfile();
+  const role = nurseProfile?.assignmentType?.toUpperCase() || 'STAFF_NURSE';
+  
+  // Determine allowed tabs based on role
+  const canSeeInpatient = ['STAFF_NURSE', 'WARD_INCHARGE_NURSE', 'ICU_NURSE', 'DRESSING_NURSE'].includes(role);
+  const canSeeOutpatient = ['OUTPATIENT_NURSE', 'DRESSING_NURSE'].includes(role);
+  const canSeeOT = role === 'OT_NURSE';
+  
+  // Default to Outpatient if they can't see Inpatient but can see Outpatient
+  const defaultTab = (!canSeeInpatient && canSeeOutpatient) ? 1 : 0;
+  
+  const [activeTab, setActiveTab] = useState(defaultTab);
   const [patients, setPatients] = useState([]);
   const [services, setServices] = useState([]);
   const [recentCharges, setRecentCharges] = useState([]);
+  const [patientHistory, setPatientHistory] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState('');
@@ -20,7 +33,7 @@ export default function NurseServiceCharges() {
     notes: ''
   });
 
-  const patientType = activeTab === 0 ? 'INPATIENT' : 'OUTPATIENT';
+  const patientType = activeTab === 0 ? 'INPATIENT' : (activeTab === 1 ? 'OUTPATIENT' : 'OT');
 
   useEffect(() => {
     fetchInitialData();
@@ -30,12 +43,9 @@ export default function NurseServiceCharges() {
     setLoading(true);
     setError(null);
     try {
-      let pts = [];
-      if (patientType === 'INPATIENT') {
-        pts = await nurseInpatientService.getInpatients();
-      } else {
-        pts = await nurseInpatientService.getOutpatients();
-      }
+      const allPts = await getScopedPatients();
+      // Filter by the currently active tab type
+      const pts = allPts.filter(p => patientType === 'INPATIENT' ? p.admissionDate : !p.admissionDate);
       setPatients(pts || []);
 
       const svcs = await getServices(patientType);
@@ -50,6 +60,7 @@ export default function NurseServiceCharges() {
         quantity: 1,
         notes: ''
       });
+      setPatientHistory([]);
     } catch (err) {
       console.error(err);
       setError('Failed to load required data.');
@@ -58,11 +69,33 @@ export default function NurseServiceCharges() {
     }
   };
 
+  const fetchPatientHistory = async (patientId) => {
+    if (!patientId) {
+      setPatientHistory([]);
+      return;
+    }
+    setHistoryLoading(true);
+    try {
+      const hist = await getPatientServiceHistory(patientId);
+      setPatientHistory(hist || []);
+    } catch (err) {
+      console.error('Failed to fetch patient history', err);
+      setPatientHistory([]);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
   const handleChange = (e) => {
+    const { name, value } = e.target;
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value
+      [name]: value
     });
+    
+    if (name === 'patientId') {
+      fetchPatientHistory(value);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -116,26 +149,46 @@ export default function NurseServiceCharges() {
         </div>
       )}
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 mb-8 overflow-hidden">
-        <div className="flex border-b border-gray-200">
-          <button
-            className={`flex-1 py-4 text-center font-medium transition-colors ${activeTab === 0 ? 'text-blue-600 border-b-2 border-blue-600 bg-blue-50/30' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
-            onClick={() => setActiveTab(0)}
-          >
-            Inpatient Services
-          </button>
-          <button
-            className={`flex-1 py-4 text-center font-medium transition-colors ${activeTab === 1 ? 'text-blue-600 border-b-2 border-blue-600 bg-blue-50/30' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
-            onClick={() => setActiveTab(1)}
-          >
-            Outpatient Services
-          </button>
+      {role === 'HEAD_NURSE' ? (
+        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-8 text-center">
+          <AlertTriangle className="w-12 h-12 text-yellow-500 mx-auto mb-4" />
+          <h2 className="text-xl font-bold text-gray-800 mb-2">Access Restricted</h2>
+          <p className="text-gray-600">HEAD_NURSE is not permitted to add service charges.</p>
         </div>
+      ) : (
+      <>
+        <div className="bg-white rounded-xl shadow-sm border border-gray-100 mb-8 overflow-hidden">
+          <div className="flex border-b border-gray-200">
+            {canSeeInpatient && (
+              <button
+                className={`flex-1 py-4 text-center font-medium transition-colors ${activeTab === 0 ? 'text-blue-600 border-b-2 border-blue-600 bg-blue-50/30' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
+                onClick={() => setActiveTab(0)}
+              >
+                Inpatient Services
+              </button>
+            )}
+            {canSeeOutpatient && (
+              <button
+                className={`flex-1 py-4 text-center font-medium transition-colors ${activeTab === 1 ? 'text-blue-600 border-b-2 border-blue-600 bg-blue-50/30' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
+                onClick={() => setActiveTab(1)}
+              >
+                Outpatient Services
+              </button>
+            )}
+            {canSeeOT && (
+              <button
+                className={`flex-1 py-4 text-center font-medium transition-colors ${activeTab === 2 ? 'text-blue-600 border-b-2 border-blue-600 bg-blue-50/30' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
+                onClick={() => setActiveTab(2)}
+              >
+                OT Services
+              </button>
+            )}
+          </div>
 
-        <div className="p-6">
-          <h2 className="text-lg font-semibold text-gray-800 mb-6">
-            Record New {patientType === 'INPATIENT' ? 'Inpatient' : 'Outpatient'} Service
-          </h2>
+          <div className="p-6">
+            <h2 className="text-lg font-semibold text-gray-800 mb-6">
+              Record New {patientType === 'INPATIENT' ? 'Inpatient' : (patientType === 'OUTPATIENT' ? 'Outpatient' : 'OT')} Service
+            </h2>
 
           {loading ? (
             <div className="flex justify-center p-8">
@@ -322,6 +375,44 @@ export default function NurseServiceCharges() {
           </table>
         </div>
       </div>
+      
+      {formData.patientId && (
+        <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden mt-8">
+          <div className="p-5 border-b border-gray-200 bg-indigo-50/50">
+            <h2 className="text-lg font-bold text-indigo-800 flex items-center">
+              <FileText className="w-5 h-5 mr-2 text-indigo-500" />
+              Patient Service History (Scoped Access)
+            </h2>
+          </div>
+          <div className="p-6">
+            {historyLoading ? (
+               <div className="flex justify-center p-4">
+                 <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-indigo-600"></div>
+               </div>
+            ) : patientHistory.length === 0 ? (
+               <p className="text-gray-500 italic">No past service charges found for this patient in your scope.</p>
+            ) : (
+               <div className="space-y-4">
+                 {patientHistory.map((hist) => (
+                   <div key={hist.id} className="border border-gray-100 rounded-lg p-4 bg-gray-50 flex justify-between items-center">
+                     <div>
+                       <h4 className="font-semibold text-gray-800">{hist.serviceType}</h4>
+                       <p className="text-sm text-gray-500">Recorded by: {hist.nurseName} ({hist.nurseId}) on {hist.createdAt ? new Date(hist.createdAt).toLocaleString() : '-'}</p>
+                     </div>
+                     <div className="text-right">
+                       <span className={`inline-flex items-center px-2 py-1 rounded text-xs font-medium ${hist.status === 'Completed' || hist.status === 'ADDED_TO_BILL' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
+                         {hist.status || 'PENDING'}
+                       </span>
+                     </div>
+                   </div>
+                 ))}
+               </div>
+            )}
+          </div>
+        </div>
+      )}
+      </>
+      )}
     </div>
   );
 }
