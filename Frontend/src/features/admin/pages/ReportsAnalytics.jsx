@@ -25,8 +25,8 @@ import {
   Printer,
   ChevronLeft,
   ChevronRight,
-  RefreshCw
 } from "lucide-react";
+import { getAllInventoryItems, getAdminInventoryMedicines } from "../../../services/adminService";
 
 // Mock Ledger Data representing hospital stock moves
 const INITIAL_LEDGER_ENTRIES = [
@@ -135,6 +135,226 @@ export default function ReportsAnalytics() {
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [ledgerEntries, setLedgerEntries] = useState(INITIAL_LEDGER_ENTRIES);
+  const [inventoryItems, setInventoryItems] = useState([]);
+  const [medicineItems, setMedicineItems] = useState([]);
+  const [loadingAlerts, setLoadingAlerts] = useState(true);
+
+  useEffect(() => {
+    const loadInventoryData = async () => {
+      try {
+        const [items, meds] = await Promise.all([
+          getAllInventoryItems(),
+          getAdminInventoryMedicines()
+        ]);
+        setInventoryItems(items || []);
+        setMedicineItems(meds || []);
+      } catch (err) {
+        console.error("Failed to load inventory data for alerts:", err);
+      } finally {
+        setLoadingAlerts(false);
+      }
+    };
+    loadInventoryData();
+  }, []);
+
+  // Generate real-time alerts based on actual database stock levels
+  const criticalAlerts = useMemo(() => {
+    const alerts = [];
+    const now = new Date();
+
+    const processItem = (item, isMedicine) => {
+      const stock = item.stock !== undefined && item.stock !== null ? item.stock : 0;
+      const name = item.name || "Unknown Item";
+      const location = item.storageLocation || (isMedicine ? "Pharmacy Vault" : "Central Store");
+      const batchInfo = item.batchId ? `Batch ${item.batchId}` : "";
+
+      // 1. Check Expiry
+      if (item.expirationDate) {
+        const expDate = new Date(item.expirationDate);
+        const diffTime = expDate - now;
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        
+        if (diffDays >= 0 && diffDays <= 30) {
+          alerts.push({
+            type: "EXPIRY",
+            priority: diffDays <= 7 ? 1 : 3, // Expiry within 7 days is higher priority
+            badgeText: `Expiry Impending — ${diffDays} Days`,
+            badgeColor: diffDays <= 7 ? "red" : "orange",
+            title: name,
+            details: batchInfo ? `${batchInfo} | ${location}` : location
+          });
+        }
+      }
+
+      // 2. Check Stock Level
+      if (stock === 0) {
+        alerts.push({
+          type: "OUT_OF_STOCK",
+          priority: 1,
+          badgeText: "Out of Stock",
+          badgeColor: "red",
+          title: name,
+          details: `Reorder immediately | ${location}`
+        });
+      } else if (stock <= 15) {
+        alerts.push({
+          type: "LOW_STOCK",
+          priority: stock <= 5 ? 1 : 2, // Stock <= 5 is higher priority
+          badgeText: `Low Stock — ${stock} ${item.unit || 'Units'} left`,
+          badgeColor: stock <= 5 ? "red" : "orange",
+          title: name,
+          details: location
+        });
+      }
+    };
+
+    inventoryItems.forEach(item => processItem(item, false));
+    medicineItems.forEach(item => processItem(item, true));
+
+    // Sort by priority (1 first), then name
+    return alerts.sort((a, b) => {
+      if (a.priority !== b.priority) {
+        return a.priority - b.priority;
+      }
+      return a.title.localeCompare(b.title);
+    });
+  }, [inventoryItems, medicineItems]);
+
+  const [chartView, setChartView] = useState("levels"); // "levels" or "movements"
+
+  // Aggregate current stock levels dynamically by category
+  const stockLevelsChartData = useMemo(() => {
+    const categories = {
+      "Consumables": { name: "Consumables", Stock: 0 },
+      "Equipment": { name: "Equipment", Stock: 0 },
+      "Lab Supplies": { name: "Lab Supplies", Stock: 0 },
+      "Laundry": { name: "Laundry", Stock: 0 },
+      "Medicines": { name: "Medicines", Stock: 0 }
+    };
+
+    // Group general items
+    inventoryItems.forEach(item => {
+      const cat = item.category || "";
+      if (categories[cat]) {
+        categories[cat].Stock += (item.stock || 0);
+      }
+    });
+
+    // Group medicines under "Medicines"
+    medicineItems.forEach(med => {
+      categories["Medicines"].Stock += (med.stock || 0);
+    });
+
+    return Object.values(categories);
+  }, [inventoryItems, medicineItems]);
+
+  // Aggregate stock movements dynamically by category from ledger entries
+  const stockMovementsChartData = useMemo(() => {
+    const categories = {
+      "Consumables": { name: "Consumables", Received: 0, Dispatched: 0 },
+      "Equipment": { name: "Equipment", Received: 0, Dispatched: 0 },
+      "Lab Supplies": { name: "Lab Supplies", Received: 0, Dispatched: 0 },
+      "Laundry": { name: "Laundry", Received: 0, Dispatched: 0 },
+      "Medicines": { name: "Medicines", Received: 0, Dispatched: 0 }
+    };
+
+    ledgerEntries.forEach(entry => {
+      const cat = entry.category || "";
+      // Map general inventory categories, any other category (e.g. medicine groups, pharmacy) maps to Medicines
+      const chartCat = ["Consumables", "Equipment", "Lab Supplies", "Laundry"].includes(cat) ? cat : "Medicines";
+
+      if (categories[chartCat]) {
+        const qty = entry.qty || 0;
+        if (qty > 0) {
+          categories[chartCat].Received += qty;
+        } else {
+          categories[chartCat].Dispatched += Math.abs(qty);
+        }
+      }
+    });
+
+    return Object.values(categories);
+  }, [ledgerEntries]);
+
+  // Compute dynamic KPI stats for summary cards
+  const summaryStats = useMemo(() => {
+    // 1. Total Value
+    let totalValue = 0;
+    inventoryItems.forEach(item => {
+      const stock = item.stock || 0;
+      const cost = parseFloat(item.cost) || 0;
+      totalValue += stock * cost;
+    });
+    medicineItems.forEach(med => {
+      const stock = med.stock || 0;
+      const price = parseFloat(med.price) || 0;
+      totalValue += stock * price;
+    });
+
+    // 2. Active Batches (count unique non-empty batchIds)
+    const uniqueBatches = new Set();
+    inventoryItems.forEach(item => {
+      if (item.batchId && item.batchId.trim()) {
+        uniqueBatches.add(item.batchId.trim());
+      }
+    });
+    medicineItems.forEach(med => {
+      if (med.batchId && med.batchId.trim()) {
+        uniqueBatches.add(med.batchId.trim());
+      }
+    });
+    const activeBatchesCount = uniqueBatches.size;
+
+    // 3. Unique locations count
+    const uniqueLocations = new Set();
+    inventoryItems.forEach(item => {
+      if (item.storageLocation) uniqueLocations.add(item.storageLocation);
+    });
+    medicineItems.forEach(med => {
+      if (med.storageLocation) uniqueLocations.add(med.storageLocation);
+    });
+    const locationsCount = uniqueLocations.size || 1;
+
+    // 4. Movement Index
+    let totalEndingStock = 0;
+    inventoryItems.forEach(item => {
+      totalEndingStock += (item.stock || 0);
+    });
+    medicineItems.forEach(med => {
+      totalEndingStock += (med.stock || 0);
+    });
+
+    let totalOutflow = 0;
+    let netChange = 0;
+    ledgerEntries.forEach(entry => {
+      const qty = entry.qty || 0;
+      netChange += qty;
+      if (qty < 0) {
+        totalOutflow += Math.abs(qty);
+      }
+    });
+
+    const beginningStock = Math.max(0, totalEndingStock - netChange);
+    const averageStock = (beginningStock + totalEndingStock) / 2 || totalEndingStock || 1;
+    const movementIndex = totalOutflow / averageStock;
+
+    let trendText = "No recent movements";
+    if (movementIndex > 0.8) {
+      trendText = "High turnover rate";
+    } else if (movementIndex > 0.4) {
+      trendText = "Medium turnover rate";
+    } else if (movementIndex > 0) {
+      trendText = "Low turnover rate";
+    }
+
+    return {
+      totalValue: `$${totalValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      activeBatches: activeBatchesCount.toLocaleString(),
+      movementIndex: movementIndex.toFixed(2),
+      movementTrend: trendText,
+      locationsCount
+    };
+  }, [inventoryItems, medicineItems, ledgerEntries]);
 
   useEffect(() => {
     const loadLedger = () => {
@@ -335,18 +555,39 @@ export default function ReportsAnalytics() {
         <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm lg:col-span-2 flex flex-col justify-between min-h-[380px]">
           <div className="flex items-center justify-between mb-4 border-b border-slate-50 pb-3 select-none">
             <h3 className="font-extrabold text-[#061E8A] text-xs uppercase tracking-wider">
-              Stock Levels by Category
+              {chartView === "levels" ? "Stock Levels by Category" : "Stock Movements (IN vs OUT)"}
             </h3>
-            <span className="text-[9px] font-black bg-blue-50 text-[#061E8A] px-2 py-0.5 rounded border border-blue-100">
-              UNIT QUANTITY
-            </span>
+            
+            {/* Toggle controls */}
+            <div className="flex items-center gap-1 bg-slate-100/80 p-0.5 rounded-lg">
+              <button
+                onClick={() => setChartView("levels")}
+                className={`px-3 py-1 rounded-md text-[9px] font-black transition-all cursor-pointer whitespace-nowrap ${
+                  chartView === "levels"
+                    ? "bg-white text-[#061E8A] shadow-sm shadow-slate-200"
+                    : "text-slate-500 hover:text-slate-700"
+                }`}
+              >
+                Stock Levels
+              </button>
+              <button
+                onClick={() => setChartView("movements")}
+                className={`px-3 py-1 rounded-md text-[9px] font-black transition-all cursor-pointer whitespace-nowrap ${
+                  chartView === "movements"
+                    ? "bg-white text-[#061E8A] shadow-sm shadow-slate-200"
+                    : "text-slate-500 hover:text-slate-700"
+                }`}
+              >
+                Movements
+              </button>
+            </div>
           </div>
 
           {/* Chart Wrapper Container */}
           <div className="w-full flex-1 min-h-[260px] relative mt-2">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
-                data={CHART_DATA}
+                data={chartView === "levels" ? stockLevelsChartData : stockMovementsChartData}
                 margin={{ top: 10, right: 5, left: -20, bottom: 5 }}
                 barCategoryGap="25%"
                 barGap={4}
@@ -388,10 +629,14 @@ export default function ReportsAnalytics() {
                     paddingBottom: "10px"
                   }}
                 />
-                {/* 3 Bars corresponding to Medics, Critical, Consumables */}
-                <Bar dataKey="Medics" fill="#061E8A" name="Medics" radius={[3, 3, 0, 0]} maxBarSize={16} />
-                <Bar dataKey="Critical" fill="#D84B4B" name="Critical" radius={[3, 3, 0, 0]} maxBarSize={16} />
-                <Bar dataKey="Consumables" fill="#4FC3F7" name="Consumables" radius={[3, 3, 0, 0]} maxBarSize={16} />
+                {chartView === "levels" ? (
+                  <Bar dataKey="Stock" fill="#061E8A" name="Total Stock Level" radius={[3, 3, 0, 0]} maxBarSize={20} />
+                ) : (
+                  <>
+                    <Bar dataKey="Received" fill="#10B981" name="Stock Received (+)" radius={[3, 3, 0, 0]} maxBarSize={14} />
+                    <Bar dataKey="Dispatched" fill="#EF4444" name="Stock Dispatched (-)" radius={[3, 3, 0, 0]} maxBarSize={14} />
+                  </>
+                )}
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -406,54 +651,44 @@ export default function ReportsAnalytics() {
             </h3>
           </div>
 
-          <div className="space-y-3 flex-1 overflow-y-auto pr-1">
-            {/* Alert Item 1: Low Stock */}
-            <div className="bg-white border border-slate-100 border-l-4 border-l-[#D84B4B] rounded-xl p-3 flex gap-3.5 shadow-sm hover:shadow-md transition-shadow">
-              <div className="w-1.5 h-1.5 rounded-full bg-[#D84B4B] shrink-0 mt-1"></div>
-              <div className="text-left">
-                <span className="text-[8px] font-black text-[#D84B4B] uppercase bg-rose-50 border border-rose-100 px-1.5 py-0.5 rounded tracking-wide">
-                  Low Stock — 2 Units left
-                </span>
-                <h4 className="font-bold text-xs text-[#061E8A] mt-1.5">
-                  Adrenaline Injection BP
-                </h4>
-                <p className="text-[10px] text-gray-400 font-semibold mt-1">
-                  Main Pharmacy Warehouse
-                </p>
+          <div className="space-y-3 flex-1 overflow-y-auto pr-1 max-h-[350px]">
+            {loadingAlerts ? (
+              <div className="flex flex-col items-center justify-center py-10 gap-2 text-slate-400 text-xs">
+                <div className="w-4 h-4 rounded-full border-2 border-[#061E8A] border-t-transparent animate-spin" />
+                <span>Loading real-time alerts...</span>
               </div>
-            </div>
+            ) : criticalAlerts.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-16 text-center text-slate-400 text-xs font-semibold">
+                <Info size={20} className="text-slate-300 mb-2" />
+                <span>No critical inventory alerts at this time. All stock levels are optimal.</span>
+              </div>
+            ) : (
+              criticalAlerts.map((alert, index) => {
+                const isRed = alert.badgeColor === "red";
+                const borderCls = isRed ? "border-l-4 border-l-[#D84B4B]" : "border-l-4 border-l-orange-500";
+                const dotCls = isRed ? "bg-[#D84B4B]" : "bg-orange-500";
+                const textCls = isRed
+                  ? "text-[8px] font-black text-[#D84B4B] uppercase bg-rose-50 border border-rose-100 px-1.5 py-0.5 rounded tracking-wide"
+                  : "text-[8px] font-black text-orange-500 uppercase bg-orange-50 border border-orange-100 px-1.5 py-0.5 rounded tracking-wide";
 
-            {/* Alert Item 2: Expiry Impending */}
-            <div className="bg-white border border-slate-100 border-l-4 border-l-orange-500 rounded-xl p-3 flex gap-3.5 shadow-sm hover:shadow-md transition-shadow">
-              <div className="w-1.5 h-1.5 rounded-full bg-orange-500 shrink-0 mt-1"></div>
-              <div className="text-left">
-                <span className="text-[8px] font-black text-orange-500 uppercase bg-orange-50 border border-orange-100 px-1.5 py-0.5 rounded tracking-wide">
-                  Expiry Impending — 11 Days
-                </span>
-                <h4 className="font-bold text-xs text-[#061E8A] mt-1.5">
-                  Lidocaine HCl 2%
-                </h4>
-                <p className="text-[10px] text-gray-400 font-semibold mt-1">
-                  Batch PL-9021 | OT Stock
-                </p>
-              </div>
-            </div>
-
-            {/* Alert Item 3: Reorder Limit reached */}
-            <div className="bg-white border border-slate-100 border-l-4 border-l-slate-400 rounded-xl p-3 flex gap-3.5 shadow-sm hover:shadow-md transition-shadow">
-              <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0 mt-1"></div>
-              <div className="text-left">
-                <span className="text-[8px] font-black text-slate-500 uppercase bg-slate-50 border border-slate-200 px-1.5 py-0.5 rounded tracking-wide">
-                  Re-Order Point reached
-                </span>
-                <h4 className="font-bold text-xs text-[#061E8A] mt-1.5">
-                  Disposable Syringes 5ml
-                </h4>
-                <p className="text-[10px] text-gray-400 font-semibold mt-1">
-                  Reached threshold 100 units
-                </p>
-              </div>
-            </div>
+                return (
+                  <div key={index} className={`bg-white border border-slate-100 ${borderCls} rounded-xl p-3 flex gap-3.5 shadow-sm hover:shadow-md transition-shadow`}>
+                    <div className={`w-1.5 h-1.5 rounded-full ${dotCls} shrink-0 mt-1`}></div>
+                    <div className="text-left">
+                      <span className={textCls}>
+                        {alert.badgeText}
+                      </span>
+                      <h4 className="font-bold text-xs text-[#061E8A] mt-1.5">
+                        {alert.title}
+                      </h4>
+                      <p className="text-[10px] text-gray-400 font-semibold mt-1">
+                        {alert.details}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })
+            )}
           </div>
         </div>
       </div>
@@ -462,23 +697,23 @@ export default function ReportsAnalytics() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         <ReportStatCard
           label="Total Value"
-          value="$128,450.00"
-          trend="+12% from last month"
-          trendColor="text-emerald-500"
+          value={summaryStats.totalValue}
+          trend="Real-time valuation"
+          trendColor="text-slate-500"
           icon={Wallet}
           isBlueBorder
         />
         <ReportStatCard
           label="Active Batches"
-          value="1,402"
-          trend="Tracking in 12 departments"
+          value={summaryStats.activeBatches}
+          trend={`Tracking in ${summaryStats.locationsCount} active locations`}
           icon={FileText}
           isBlueBorder
         />
         <ReportStatCard
           label="Movement Index"
-          value="0.92"
-          trend="High turnover rate (Medical)"
+          value={summaryStats.movementIndex}
+          trend={summaryStats.movementTrend}
           icon={Activity}
           isBlueBorder
         />
