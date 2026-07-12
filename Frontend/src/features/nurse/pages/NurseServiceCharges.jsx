@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Package, Plus, DollarSign, Clock, User, Clipboard, CheckCircle, AlertTriangle, FileText } from 'lucide-react';
 import { getServices, getMyServiceCharges, createServiceCharge, getScopedPatients, getPatientServiceHistory } from '../api/nurseServiceChargesApi';
 import { useNurseProfile } from '../context/NurseProfileContext';
+import NurseLayout from '../component/layout/NurseLayout';
 
 export default function NurseServiceCharges() {
   const { nurseProfile } = useNurseProfile();
@@ -129,8 +130,9 @@ export default function NurseServiceCharges() {
   const selectedService = services.find(s => s.id.toString() === formData.serviceId);
 
   return (
-    <div className="p-6 bg-gray-50 min-h-screen">
-      <div className="flex items-center mb-6">
+    <NurseLayout>
+      <div className="p-6 bg-gray-50 min-h-screen">
+        <div className="flex items-center mb-6">
         <Package className="w-8 h-8 text-blue-600 mr-3" />
         <h1 className="text-2xl font-bold text-gray-800">Service Charges</h1>
       </div>
@@ -413,6 +415,7 @@ export default function NurseServiceCharges() {
       )}
       </>
       )}
-    </div>
+      </div>
+    </NurseLayout>
   );
 }

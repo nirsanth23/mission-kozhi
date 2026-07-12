@@ -6,6 +6,7 @@ import {
   getMyNurseSupplyRequests 
 } from '../../../services/nurseService';
 import { ShieldAlert, PackageSearch, RefreshCw } from 'lucide-react';
+import NurseLayout from '../component/layout/NurseLayout';
 
 const ALLOWED_ROLES = [
   'WARD_INCHARGE_NURSE',
@@ -109,25 +110,32 @@ const NurseSupplyRequest = () => {
   };
 
   if (loadingContext) {
-    return <div className="p-6">Loading context...</div>;
+    return (
+      <NurseLayout>
+        <div className="p-6">Loading context...</div>
+      </NurseLayout>
+    );
   }
 
   if (!context || !ALLOWED_ROLES.includes(context.nurseCategory)) {
     return (
-      <div className="p-6">
-        <div className="bg-red-50 text-red-700 p-6 rounded-lg flex flex-col items-center justify-center text-center">
-          <ShieldAlert className="w-12 h-12 mb-4 text-red-500" />
-          <h2 className="text-xl font-bold mb-2">Access Denied</h2>
-          <p>Supply Request is available only for ward/unit nursing request roles.</p>
-          <p className="text-sm mt-2 opacity-80">Current Role: {context?.nurseCategory || 'Unknown'}</p>
+      <NurseLayout>
+        <div className="p-6">
+          <div className="bg-red-50 text-red-700 p-6 rounded-lg flex flex-col items-center justify-center text-center">
+            <ShieldAlert className="w-12 h-12 mb-4 text-red-500" />
+            <h2 className="text-xl font-bold mb-2">Access Denied</h2>
+            <p>Supply Request is available only for ward/unit nursing request roles.</p>
+            <p className="text-sm mt-2 opacity-80">Current Role: {context?.nurseCategory || 'Unknown'}</p>
+          </div>
         </div>
-      </div>
+      </NurseLayout>
     );
   }
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
-      <div className="flex justify-between items-center">
+    <NurseLayout>
+      <div className="p-6 max-w-7xl mx-auto space-y-6">
+        <div className="flex justify-between items-center">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">Supply Request</h1>
           <p className="text-gray-500 text-sm mt-1">
@@ -306,6 +314,7 @@ const NurseSupplyRequest = () => {
         </div>
       </div>
     </div>
+    </NurseLayout>
   );
 };
 
