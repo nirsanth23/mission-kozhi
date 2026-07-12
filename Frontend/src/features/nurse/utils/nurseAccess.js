@@ -46,7 +46,7 @@ export const canAccessNurseRoute = (path, assignmentType, hasReliableContext) =>
     case 'ICU_NURSE':
       return ['/nurse/beds', '/nurse/patients', '/nurse/vitals', '/nurse/daily-notes', '/nurse/schedule', '/nurse/emergency-beds', '/nurse/inpatient-services', '/nurse/supply-request', '/nurse/service-charges'].some(p => path.startsWith(p));
     case 'OT_NURSE':
-      return ['/nurse/ot-schedule', '/nurse/patients', '/nurse/daily-notes', '/nurse/schedule', '/nurse/supply-request', '/nurse/service-charges'].some(p => path.startsWith(p));
+      return ['/nurse/ot-schedule', '/nurse/daily-notes', '/nurse/schedule', '/nurse/supply-request', '/nurse/service-charges'].some(p => path.startsWith(p));
     case 'DRESSING_NURSE':
       return ['/nurse/patients', '/nurse/daily-notes', '/nurse/schedule', '/nurse/supply-request', '/nurse/service-charges'].some(p => path.startsWith(p));
     case 'OUTPATIENT_NURSE':
