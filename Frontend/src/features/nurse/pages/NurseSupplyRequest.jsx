@@ -7,6 +7,7 @@ import {
   getNurseStockMovements
 } from '../../../services/nurseService';
 import { ShieldAlert, PackageSearch, RefreshCw, Search, ChevronDown, Check } from 'lucide-react';
+import NurseLayout from '../component/layout/NurseLayout';
 
 
 const ALLOWED_ROLES = [
