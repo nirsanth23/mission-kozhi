@@ -16,9 +16,7 @@ export const ROLE_HOME = {
 };
 
 export async function login(username, password, remember) {
-  // Attempt actual backend login
-
-
+  // Always authenticate against the real backend
   try {
     const res = await fetch(`${API_URL}/login`, {
       method: "POST",
@@ -29,8 +27,7 @@ export async function login(username, password, remember) {
     const data = await res.json();
 
     if (!res.ok) {
-        // Return error if backend login fails
-        return { ok: false, message: data.message || "Login failed" };
+      return { ok: false, message: data.message || "Invalid username or password" };
     }
 
     const session = {
@@ -46,7 +43,7 @@ export async function login(username, password, remember) {
     return { ok: true, session };
   } catch (err) {
     console.error(err);
-    return { ok: false, message: "Cannot connect to server. Check backend." };
+    return { ok: false, message: "Cannot connect to server. Please ensure the backend is running." };
   }
 }
 
