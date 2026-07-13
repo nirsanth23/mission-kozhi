@@ -28,48 +28,8 @@ import {
   Eye
 } from "lucide-react";
 
-const DEFAULT_MOCK_SUPPLIERS = [
-  {
-    name: "PharmaLink Int'l",
-    contactPerson: "John Doe",
-    email: "contact@pharmalink.com",
-    phone: "+1 (555) 012-3456",
-    address: "123 Pharma Way, Suite 100, New York, NY 10001",
-    category: "Pharmaceuticals, Vaccines",
-    status: "ACTIVE",
-    notes: "Primary vaccine and pharmaceutical supplier. GMP Certified."
-  },
-  {
-    name: "MedSurg Solutions",
-    contactPerson: "Sarah Jenkins",
-    email: "logistics@medsurg.io",
-    phone: "+1 (555) 987-6543",
-    address: "456 Surgical Pkwy, Chicago, IL 60601",
-    category: "Surgical, Orthopedic",
-    status: "ACTIVE",
-    notes: "Surgical instrument supplier. Weekly delivery schedule."
-  },
-  {
-    name: "Global Bio-Care",
-    contactPerson: "David Lee",
-    email: "info@globalbiocare.com",
-    phone: "+1 (555) 234-5678",
-    address: "789 Bioscience Dr, San Francisco, CA 94107",
-    category: "Lab Supplies, Diagnostics",
-    status: "ACTIVE",
-    notes: "Supplier for diagnostic kits and lab reagents."
-  },
-  {
-    name: "Apex Consumables",
-    contactPerson: "Emily Davis",
-    email: "sales@apexconsumables.com",
-    phone: "+1 (555) 876-5432",
-    address: "321 Supply Rd, Dallas, TX 75201",
-    category: "Consumables",
-    status: "PENDING",
-    notes: "Supplier for gloves, masks, and syringes. Verification in progress."
-  }
-];
+// DEFAULT_MOCK_SUPPLIERS is kept empty to delete all mock supplier data
+const DEFAULT_MOCK_SUPPLIERS = [];
 
 export default function SupplierManagement() {
   const {
@@ -189,7 +149,22 @@ export default function SupplierManagement() {
   // Form submit handler (Add / Edit)
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.name || !form.email || !form.category) {
+
+    // Auto-commit any trailing text in the category input
+    let finalCategory = form.category;
+    const pendingCat = typedCategory.trim();
+    if (pendingCat) {
+      const currentCats = form.category
+        ? form.category.split(",").map(c => c.trim()).filter(Boolean)
+        : [];
+      if (!currentCats.includes(pendingCat)) {
+        currentCats.push(pendingCat);
+      }
+      finalCategory = currentCats.join(", ");
+      form.category = finalCategory;
+    }
+
+    if (!form.name || !form.email || !finalCategory) {
       Swal.fire({
         icon: "warning",
         title: "Required Fields",

@@ -344,3 +344,41 @@ export const sendUnitWeekNotification = async (staffType, unitName, weekStart, m
   });
   return response;
 };
+
+export const getStockMovements = async () => {
+  const response = await axios.get(`${API_BASE}/stock-movements`);
+  return response.data;
+};
+
+export const createStockMovement = async (payload) => {
+  const response = await axios.post(`${API_BASE}/stock-movements`, payload);
+  return response.data;
+};
+
+export const getPendingNurseSupplyRequests = async () => {
+  const response = await axios.get(`/api/nurse/supply-requests/pending`);
+  return response.data;
+};
+
+export const approveNurseSupplyRequest = async (id, approvedQty) => {
+  const response = await axios.put(`/api/nurse/supply-requests/${id}/approve`, null, {
+    params: { approvedQty }
+  });
+  return response.data;
+};
+
+export const rejectNurseSupplyRequest = async (id, remarks) => {
+  const response = await axios.put(`/api/nurse/supply-requests/${id}/reject`, null, {
+    params: { remarks }
+  });
+  return response.data;
+};
+
+export const createDirectTransfer = async (itemId, itemName, quantity, wardCode) => {
+  const response = await axios.post(`/api/nurse/supply-requests/direct-transfer`, null, {
+    params: { itemId, itemName, quantity, wardCode }
+  });
+  return response.data;
+};
+
+

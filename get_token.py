@@ -8,7 +8,7 @@ ctx.check_hostname = False
 ctx.verify_mode = ssl.CERT_NONE
 
 req = urllib.request.Request('http://localhost:8081/api/auth/login', 
-    data=json.dumps({"username":"admin","password":"password"}).encode('utf-8'), 
+    data=json.dumps({"username":"admin","password":"admin"}).encode('utf-8'), 
     headers={'Content-Type': 'application/json'})
 
 try:

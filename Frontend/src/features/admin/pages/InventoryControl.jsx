@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import Swal from "sweetalert2";
-import { getAllInventoryItems, deleteInventoryItem, updateInventoryItem, getDepartments, getAdminInventoryMedicines, createAdminInventoryMedicine, updateAdminInventoryMedicine, deleteAdminInventoryMedicine, transferAdminInventoryMedicineToPharmacy } from "../../../services/adminService";
+import { getAllInventoryItems, deleteInventoryItem, updateInventoryItem, getDepartments, getAdminInventoryMedicines, createAdminInventoryMedicine, updateAdminInventoryMedicine, deleteAdminInventoryMedicine, transferAdminInventoryMedicineToPharmacy, createStockMovement, createDirectTransfer } from "../../../services/adminService";
+
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
 import InventoryItemDetails from "./InventoryItemDetails";
 import EditInventoryModal from "./EditInventoryModal";
@@ -210,41 +211,48 @@ export default function InventoryControl() {
     }
 
     try {
-      const updatedStock = selectedItem.stock - qtyNum;
-      const newStatus = updatedStock === 0 ? "CRITICAL" : (updatedStock < 100 ? "LOW STOCK" : "Active");
+      const qtyNum = Number(quantity);
+      const isWardTransfer = toDepartment && toDepartment !== "Pharmacy" && toDepartment !== "Pharmacist";
 
-      if (selectedItem.rawItem?.isAdminMed) {
-        await transferAdminInventoryMedicineToPharmacy(selectedItem.rawItem.rawId, qtyNum);
-      } else if (selectedItem.source === "inventory") {
-        await updateInventoryItem(selectedItem.rawItem.id, {
-          ...selectedItem.rawItem,
-          stock: updatedStock,
-          status: newStatus
-        });
-      } else if (selectedItem.source === "medicine") {
-        await updateMedicine(selectedItem.originalMedId, {
-          ...selectedItem.rawItem,
-          stock: updatedStock
-        });
-      }
+      if (isWardTransfer) {
+        // Atomic transfer on the backend (deducts admin stock, adds nurse stock, logs movement)
+        const targetItemId = Number(selectedItem.rawItem?.id || selectedItem.originalMedId || selectedItem.rawItem?.rawId || 9999);
+        await createDirectTransfer(targetItemId, selectedItem.name, qtyNum, toDepartment);
+      } else {
+        // Standard pharmacy transfer
+        const updatedStock = selectedItem.stock - qtyNum;
+        const newStatus = updatedStock === 0 ? "CRITICAL" : (updatedStock < 100 ? "LOW STOCK" : "Active");
 
-      try {
-        const savedMovements = localStorage.getItem("hms_stock_movements");
-        const movementsList = savedMovements ? JSON.parse(savedMovements) : [];
-        const movementEntry = {
-          dateTime: new Date().toISOString().replace("T", " ").slice(0, 16),
-          item: selectedItem.name,
-          category: selectedItem.category || "General",
-          batchNo: selectedItem.batchNo || selectedItem.rawItem?.batchId || (selectedItem.sku ? `${selectedItem.sku}-B1` : "N/A"),
-          type: "OUT",
-          qty: -Math.abs(qtyNum),
-          sourceTarget: `${toDepartment || "Pharmacy"}`,
-          user: "Admin (Stock Transfer)"
-        };
-        localStorage.setItem("hms_stock_movements", JSON.stringify([movementEntry, ...movementsList]));
-        window.dispatchEvent(new Event("storage"));
-      } catch (e) {
-        console.error("Failed to log movement:", e);
+        if (selectedItem.rawItem?.isAdminMed) {
+          await transferAdminInventoryMedicineToPharmacy(selectedItem.rawItem.rawId, qtyNum);
+        } else if (selectedItem.source === "inventory") {
+          await updateInventoryItem(selectedItem.rawItem.id, {
+            ...selectedItem.rawItem,
+            stock: updatedStock,
+            status: newStatus
+          });
+        } else if (selectedItem.source === "medicine") {
+          await updateMedicine(selectedItem.originalMedId, {
+            ...selectedItem.rawItem,
+            stock: updatedStock
+          });
+        }
+
+        // Log central StockMovement record for pharmacy transfers
+        try {
+          const movementEntry = {
+            item: selectedItem.name,
+            category: selectedItem.category || "General",
+            batchNo: selectedItem.batchNo || selectedItem.rawItem?.batchId || (selectedItem.sku ? `${selectedItem.sku}-B1` : "N/A"),
+            type: "OUT",
+            qty: -Math.abs(qtyNum),
+            sourceTarget: `${toDepartment || "Pharmacy"}`,
+            user: "Admin (Stock Transfer)"
+          };
+          await createStockMovement(movementEntry);
+        } catch (e) {
+          console.error("Failed to log movement:", e);
+        }
       }
 
       Swal.fire({

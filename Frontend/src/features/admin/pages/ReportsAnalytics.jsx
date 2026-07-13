@@ -26,99 +26,11 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
-import { getAllInventoryItems, getAdminInventoryMedicines } from "../../../services/adminService";
+import { getAllInventoryItems, getAdminInventoryMedicines, getStockMovements } from "../../../services/adminService";
 
-// Mock Ledger Data representing hospital stock moves
-const INITIAL_LEDGER_ENTRIES = [
-  {
-    dateTime: "2023-10-24 09:15",
-    item: "Propofol 1% 20ml",
-    category: "Anesthesia",
-    batchNo: "PF-11209",
-    type: "OUT",
-    qty: -20,
-    sourceTarget: "Surgical OT-1",
-    expiry: "2026-01-15",
-    user: "A. Miller"
-  },
-  {
-    dateTime: "2023-10-24 10:30",
-    item: "Saline Solution 500ml",
-    category: "Fluids/IV",
-    batchNo: "SL-5541",
-    type: "IN",
-    qty: 500,
-    sourceTarget: "Supplier: PharmaCorp",
-    expiry: "2025-05-10",
-    user: "Inventory Bot"
-  },
-  {
-    dateTime: "2023-10-24 11:12",
-    item: "Nitrile Gloves (M)",
-    category: "Consumables",
-    batchNo: "GL-002",
-    type: "XFER",
-    qty: 100,
-    sourceTarget: "Store -> ER Ward",
-    expiry: "N/A",
-    user: "R. Chen"
-  },
-  {
-    dateTime: "2023-10-24 13:45",
-    item: "Ceftriaxone 1g Inj.",
-    category: "Antibiotics",
-    batchNo: "CX-88712",
-    type: "OUT",
-    qty: -10,
-    sourceTarget: "ICU Cluster A",
-    expiry: "2024-09-20",
-    user: "S. James"
-  },
-  {
-    dateTime: "2023-10-24 14:20",
-    item: "Ventolin Inhaler",
-    category: "Respiratory",
-    batchNo: "VT-2211",
-    type: "OUT",
-    qty: -5,
-    sourceTarget: "OPD Pharmacy",
-    expiry: "2025-08-30",
-    user: "L. Peterson"
-  },
-  {
-    dateTime: "2023-10-24 15:10",
-    item: "Adrenaline 1mg/ml",
-    category: "Emergency",
-    batchNo: "AD-9981",
-    type: "OUT",
-    qty: -15,
-    sourceTarget: "Crash Cart B",
-    expiry: "2026-06-12",
-    user: "A. Miller"
-  },
-  {
-    dateTime: "2023-10-24 16:05",
-    item: "Paracetamol 500mg",
-    category: "Antibiotics",
-    batchNo: "PC-0091",
-    type: "IN",
-    qty: 1000,
-    sourceTarget: "Supplier: Global Bio-Care",
-    expiry: "2027-02-18",
-    user: "Inventory Bot"
-  },
-  {
-    dateTime: "2023-10-24 16:40",
-    item: "Lidocaine HCl 2%",
-    category: "Anesthesia",
-    batchNo: "LD-9021",
-    type: "XFER",
-    qty: 50,
-    sourceTarget: "Main Pharmacy -> OT-3",
-    expiry: "2024-06-29",
-    user: "Nurse Martha"
-  }
-];
+
+// INITIAL_LEDGER_ENTRIES is kept empty to delete all mock stock movement entries
+const INITIAL_LEDGER_ENTRIES = [];
 
 // Category stock distribution chart data matching Figma colors
 const CHART_DATA = [
@@ -357,24 +269,28 @@ export default function ReportsAnalytics() {
   }, [inventoryItems, medicineItems, ledgerEntries]);
 
   useEffect(() => {
-    const loadLedger = () => {
+    const loadLedger = async () => {
       let activeMovements = [];
       try {
-        const savedMovements = localStorage.getItem("hms_stock_movements");
-        if (savedMovements) {
-          activeMovements = JSON.parse(savedMovements);
+        const data = await getStockMovements();
+        if (data) {
+          activeMovements = data;
         }
       } catch (e) {
-        console.error("Failed to parse stock movements:", e);
+        console.error("Failed to fetch stock movements from database:", e);
+        try {
+          const savedMovements = localStorage.getItem("hms_stock_movements");
+          if (savedMovements) {
+            activeMovements = JSON.parse(savedMovements);
+          }
+        } catch (localError) {
+          console.error("Failed to parse local stock movements:", localError);
+        }
       }
       setLedgerEntries([...activeMovements, ...INITIAL_LEDGER_ENTRIES]);
     };
 
     loadLedger();
-
-    const handleStorageChange = () => loadLedger();
-    window.addEventListener("storage", handleStorageChange);
-    return () => window.removeEventListener("storage", handleStorageChange);
   }, []);
 
   // Pagination state

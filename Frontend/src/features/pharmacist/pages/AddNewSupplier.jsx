@@ -83,7 +83,21 @@ export default function AddNewSupplier() {
       return;
     }
 
-    if (!form.category.trim()) {
+    // Auto-commit any trailing text in the category input
+    let finalCategory = form.category;
+    const pendingCat = typedCategory.trim();
+    if (pendingCat) {
+      const currentCats = form.category
+        ? form.category.split(",").map(c => c.trim()).filter(Boolean)
+        : [];
+      if (!currentCats.includes(pendingCat)) {
+        currentCats.push(pendingCat);
+      }
+      finalCategory = currentCats.join(", ");
+      form.category = finalCategory;
+    }
+
+    if (!finalCategory.trim()) {
       setError("Categories Supplied is required.");
       return;
     }

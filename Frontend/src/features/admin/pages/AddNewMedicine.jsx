@@ -5,7 +5,8 @@ import Swal from "sweetalert2";
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
 import { parseValidatedPrice, isValidPriceInput } from "../../pharmacist/utils/medicinePriceValidation";
 import { parseValidatedStock, isValidStockInput } from "../../pharmacist/utils/medicineStockValidation";
-import { createAdminInventoryMedicine, getAdminInventoryMedicines } from "../../../services/adminService";
+import { createAdminInventoryMedicine, getAdminInventoryMedicines, createStockMovement } from "../../../services/adminService";
+
 
 const _generateCode = (prefix) => {
   const now = new Date();
@@ -224,22 +225,17 @@ export default function AddNewMedicine() {
       await createAdminInventoryMedicine(adminMedicinePayload);
 
       try {
-        const savedMovements = localStorage.getItem("hms_stock_movements");
-        const movementsList = savedMovements ? JSON.parse(savedMovements) : [];
         const createdStock = Number(adminMedicinePayload.stock || 0);
         const movementEntry = {
-          dateTime: new Date().toISOString().replace("T", " ").slice(0, 16),
           item: adminMedicinePayload.name,
           category: adminMedicinePayload.group || "Medicines",
           batchNo: adminMedicinePayload.batchId || `${activeSku}-B1`,
           type: "OUT",
           qty: -Math.abs(createdStock),
           sourceTarget: "Pharmacy Catalog",
-          expiry: adminMedicinePayload.expirationDate || "N/A",
           user: "Admin (Registration)"
         };
-        localStorage.setItem("hms_stock_movements", JSON.stringify([movementEntry, ...movementsList]));
-        window.dispatchEvent(new Event("storage"));
+        await createStockMovement(movementEntry);
       } catch (e) {
         console.error("Failed to record stock movement ledger entry:", e);
       }

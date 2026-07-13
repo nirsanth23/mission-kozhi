@@ -36,4 +36,40 @@ public class NurseSupplyRequestController {
     public ResponseEntity<List<NurseSupplyRequestDto>> getMyRequests() {
         return ResponseEntity.ok(supplyRequestService.getMyRequests());
     }
+
+    @GetMapping("/pending")
+    public ResponseEntity<List<NurseSupplyRequestDto>> getPendingRequests() {
+        return ResponseEntity.ok(supplyRequestService.getPendingRequests());
+    }
+
+    @PutMapping("/{id}/approve")
+    public ResponseEntity<NurseSupplyRequestDto> approveRequest(
+            @PathVariable Long id, 
+            @RequestParam Integer approvedQty,
+            @RequestParam(defaultValue = "admin") String username) {
+        return ResponseEntity.ok(supplyRequestService.approveRequest(id, approvedQty, username));
+    }
+
+    @PutMapping("/{id}/reject")
+    public ResponseEntity<NurseSupplyRequestDto> rejectRequest(
+            @PathVariable Long id, 
+            @RequestParam String remarks,
+            @RequestParam(defaultValue = "admin") String username) {
+        return ResponseEntity.ok(supplyRequestService.rejectRequest(id, remarks, username));
+    }
+
+    @PostMapping("/direct-transfer")
+    public ResponseEntity<NurseSupplyRequestDto> createDirectTransfer(
+            @RequestParam Long itemId,
+            @RequestParam String itemName,
+            @RequestParam Integer quantity,
+            @RequestParam String wardCode,
+            @RequestParam(defaultValue = "admin") String username) {
+        return ResponseEntity.ok(supplyRequestService.createDirectTransfer(itemId, itemName, quantity, wardCode, username));
+    }
+
+    @GetMapping("/stock-movements")
+    public ResponseEntity<List<com.hms.Backend.admin.model.StockMovement>> getWardStockMovements() {
+        return ResponseEntity.ok(supplyRequestService.getWardStockMovements());
+    }
 }
