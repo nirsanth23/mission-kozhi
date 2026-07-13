@@ -2,19 +2,20 @@ import React, { useState, useEffect } from 'react';
 import { Package, Plus, DollarSign, Clock, User, Clipboard, CheckCircle, AlertTriangle, FileText } from 'lucide-react';
 import { getServices, getMyServiceCharges, createServiceCharge, getScopedPatients, getPatientServiceHistory } from '../api/nurseServiceChargesApi';
 import { useNurseProfile } from '../context/NurseProfileContext';
+import NurseLayout from '../component/layout/NurseLayout';
 
 export default function NurseServiceCharges() {
   const { nurseProfile } = useNurseProfile();
   const role = nurseProfile?.assignmentType?.toUpperCase() || 'STAFF_NURSE';
-  
+
   // Determine allowed tabs based on role
   const canSeeInpatient = ['STAFF_NURSE', 'WARD_INCHARGE_NURSE', 'ICU_NURSE', 'DRESSING_NURSE'].includes(role);
   const canSeeOutpatient = ['OUTPATIENT_NURSE', 'DRESSING_NURSE'].includes(role);
   const canSeeOT = role === 'OT_NURSE';
-  
+
   // Default to Outpatient if they can't see Inpatient but can see Outpatient
   const defaultTab = (!canSeeInpatient && canSeeOutpatient) ? 1 : 0;
-  
+
   const [activeTab, setActiveTab] = useState(defaultTab);
   const [patients, setPatients] = useState([]);
   const [services, setServices] = useState([]);
@@ -92,7 +93,7 @@ export default function NurseServiceCharges() {
       ...formData,
       [name]: value
     });
-    
+
     if (name === 'patientId') {
       fetchPatientHistory(value);
     }
@@ -117,7 +118,7 @@ export default function NurseServiceCharges() {
         notes: formData.notes
       });
       setSuccess('Service charge successfully recorded.');
-      fetchInitialData(); 
+      fetchInitialData();
     } catch (err) {
       console.error(err);
       setError(err.response?.data?.message || 'Failed to submit service charge. Ensure the patient is in your scope.');
@@ -129,8 +130,9 @@ export default function NurseServiceCharges() {
   const selectedService = services.find(s => s.id.toString() === formData.serviceId);
 
   return (
-    <div className="p-6 bg-gray-50 min-h-screen">
-      <div className="flex items-center mb-6">
+    <NurseLayout>
+      <div className="p-6 bg-gray-50 min-h-screen">
+        <div className="flex items-center mb-6">
         <Package className="w-8 h-8 text-blue-600 mr-3" />
         <h1 className="text-2xl font-bold text-gray-800">Service Charges</h1>
       </div>
@@ -214,7 +216,13 @@ export default function NurseServiceCharges() {
                       </option>
                     ))}
                   </select>
-                  {patients.length === 0 && <p className="text-xs text-red-500 mt-1">No allowed patients found</p>}
+                    {patients.length === 0 && (
+                      <p className="text-xs text-red-500 mt-1">
+                        {role === 'OT_NURSE'
+                          ? "Missing Dependency: OT patient assignment module is not implemented yet. Cannot load scoped patients."
+                          : "No allowed patients found"}
+                      </p>
+                    )}
                 </div>
 
                 <div>
@@ -375,7 +383,7 @@ export default function NurseServiceCharges() {
           </table>
         </div>
       </div>
-      
+
       {formData.patientId && (
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden mt-8">
           <div className="p-5 border-b border-gray-200 bg-indigo-50/50">
@@ -413,6 +421,7 @@ export default function NurseServiceCharges() {
       )}
       </>
       )}
-    </div>
+      </div>
+    </NurseLayout>
   );
 }
