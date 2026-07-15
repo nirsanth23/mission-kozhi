@@ -150,8 +150,13 @@ public class NurseContextService {
                 dto.setPermissions(Arrays.asList("ASSIGNED_WARD", "WARD_PATIENTS", "VITALS", "DAILY_NOTES", "OWN_SCHEDULE", "NOTIFICATIONS", "SETTINGS"));
             }
         } else if ("ICU_NURSE".equalsIgnoreCase(category)) {
-            assignmentType = "ICU_NURSE";
-            dto.setPermissions(Arrays.asList("ICU_UNIT", "ICU_PATIENTS", "CRITICAL_VITALS", "ICU_ALERTS", "OWN_SCHEDULE", "NOTIFICATIONS", "SETTINGS"));
+            if (dto.getIsIncharge()) {
+                assignmentType = "ICU_INCHARGE_NURSE";
+                dto.setPermissions(Arrays.asList("ICU_UNIT", "ICU_PATIENTS", "CRITICAL_VITALS", "ICU_ALERTS", "OWN_SCHEDULE", "NOTIFICATIONS", "SETTINGS"));
+            } else {
+                assignmentType = "ICU_NURSE";
+                dto.setPermissions(Arrays.asList("ICU_UNIT", "ICU_PATIENTS", "CRITICAL_VITALS", "ICU_ALERTS", "OWN_SCHEDULE", "NOTIFICATIONS", "SETTINGS"));
+            }
         } else if ("OT_NURSE".equalsIgnoreCase(category)) {
             assignmentType = "OT_NURSE";
             dto.setPermissions(Arrays.asList("OT_ROOM", "OT_SCHEDULE", "SURGERY_CASES", "OT_TASKS", "OWN_SCHEDULE", "NOTIFICATIONS", "SETTINGS"));

@@ -12,7 +12,7 @@ export default function HeadNurseDashboard() {
   const [loading, setLoading] = useState(true);
 
   // Detail View State
-  const [activeDetail, setActiveDetail] = useState(null); // 'staff', 'onduty', 'unassigned', 'without-incharge'
+  const [activeDetail, setActiveDetail] = useState(null); // 'staff', 'onduty', 'unassigned', 'without-incharge', 'requests'
   const [detailData, setDetailData] = useState([]);
   const [detailLoading, setDetailLoading] = useState(false);
 
@@ -57,6 +57,8 @@ export default function HeadNurseDashboard() {
       } else if (type === 'without-incharge') {
         const res = await getHeadNurseWardsWithoutIncharge(todayStr);
         setDetailData(res.data);
+      } else if (type === 'requests') {
+        setDetailData([]); // No doctor requests available
       }
     } catch (error) {
       toast.error("Failed to load details");
@@ -147,6 +149,17 @@ export default function HeadNurseDashboard() {
                 <div className="text-3xl font-black text-red-600 leading-none mt-2">{stats.wardsWithoutIncharge}</div>
               </div>
               <ShieldAlert className="w-8 h-8 text-gray-200" />
+            </div>
+
+            <div 
+              onClick={() => handleCardClick('requests')}
+              className="bg-white rounded-xl border border-gray-100 p-5 shadow-sm flex items-center justify-between cursor-pointer hover:border-blue-300 hover:shadow-md transition-all"
+            >
+              <div>
+                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Pending Doctor Requests</p>
+                <div className="text-3xl font-black text-blue-600 leading-none mt-2">0</div>
+              </div>
+              <ClipboardCheck className="w-8 h-8 text-gray-200" />
             </div>
           </div>
         ) : (

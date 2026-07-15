@@ -63,6 +63,11 @@ export const deleteBed = (id) => axios.delete(`${API_BASE}/beds/${id}`);
 export const assignBed = (id, data) => axios.post(`${API_BASE}/beds/${id}/assign`, data);
 export const getNextRoomNumber = (wardName) => axios.get(`${API_BASE}/beds/next-number/${encodeURIComponent(wardName)}`);
 
+// Department Room Endpoints
+export const getDepartmentRooms = (id) => axios.get(`${API_BASE}/settings/departments/${id}/rooms`);
+export const createDepartmentRoom = (id, data) => axios.post(`${API_BASE}/settings/departments/${id}/rooms`, data);
+export const getNextRoomNumberForDepartment = (id) => axios.get(`${API_BASE}/settings/departments/${id}/rooms/next-number`);
+
 // Doctor metadata endpoints
 export const getSpecializations = () => axios.get(`/api/doctors/specializations`);
 export const getAllDoctors = () => axios.get(`/api/doctors`);

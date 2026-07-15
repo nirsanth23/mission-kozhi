@@ -80,10 +80,10 @@ public class WardInchargeController {
         String nurseId = payload.get("nurseId");
         String assignedWard = validateAndGetAssignedWard(nurseId);
         
-        if (assignedWard == null) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Access Denied: You must be an active Ward In-charge to admit patients.");
-        }
-
+        // Removed direct admission. 
+        // Admission workflow is now handled strictly by HEAD_NURSE via doctor requests.
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Access Denied: Patient admission must be handled by Head Nurse via Doctor Request workflow.");
+        /*
         String name = payload.get("name");
         String nic = payload.get("nic");
         String ageStr = payload.get("age");
@@ -142,5 +142,6 @@ public class WardInchargeController {
             "patientId", savedRegistration.getPatientId(),
             "admissionId", savedAdmission.getId()
         ));
+        */
     }
 }

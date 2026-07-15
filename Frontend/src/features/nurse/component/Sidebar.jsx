@@ -55,6 +55,7 @@ const Sidebar = ({ variant = "full" }) => {
     { icon: Package, label: "Resources", path: "/nurse/inventory" },
     { icon: Package, label: "Supply Request", path: "/nurse/supply-request" },
     { icon: ClipboardCheck, label: "Service Charges", path: "/nurse/service-charges" },
+    { icon: ClipboardCheck, label: "Food Requests", path: "/nurse/food-requests" },
     { icon: Bell, label: "Notifications", path: "/nurse/notifications" },
     { icon: Settings, label: "Settings", path: "/nurse/settings" }
   ];
