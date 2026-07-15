@@ -137,4 +137,48 @@ public class DepartmentService {
         }
         return "inactive".equalsIgnoreCase(status) ? "inactive" : "active";
     }
+    @Transactional(readOnly = true)
+    public List<Bed> getRoomsForDepartment(Long departmentId) {
+        return bedRepository.findByDepartmentId(departmentId);
+    }
+
+    @Transactional(readOnly = true)
+    public int getNextRoomNumberForDepartment(Long departmentId) {
+        Department dept = findOrThrow(departmentId);
+        int floorNum = 1;
+        try {
+            String floorStr = dept.getFloor() != null ? dept.getFloor().replaceAll("[^0-9]", "") : "";
+            if (!floorStr.isEmpty()) {
+                floorNum = Integer.parseInt(floorStr);
+            }
+        } catch (Exception e) {}
+
+        int maxRoomNum = floorNum * 100;
+        List<Bed> deptRooms = bedRepository.findByDepartmentId(departmentId);
+        for (Bed bed : deptRooms) {
+            if (bed.getBedNumber() > maxRoomNum) {
+                maxRoomNum = bed.getBedNumber();
+            }
+        }
+        return maxRoomNum + 1;
+    }
+
+    @Transactional
+    public Bed createDepartmentRoom(Long departmentId, Bed payload) {
+        Department dept = findOrThrow(departmentId);
+        Bed room = new Bed();
+        room.setDepartmentId(dept.getId());
+        room.setWardUnit(dept.getName()); // Use department name as wardUnit for backwards compatibility
+        room.setStatus(payload.getStatus() != null ? payload.getStatus() : "Available");
+        room.setRoomCategory(payload.getRoomCategory() != null ? payload.getRoomCategory() : "Service");
+        room.setRoomType(payload.getRoomType() != null ? payload.getRoomType() : "General");
+        
+        int roomNum = payload.getBedNumber();
+        if (roomNum <= 0) {
+            roomNum = getNextRoomNumberForDepartment(departmentId);
+        }
+        room.setBedNumber(roomNum);
+        
+        return bedRepository.save(room);
+    }
 }

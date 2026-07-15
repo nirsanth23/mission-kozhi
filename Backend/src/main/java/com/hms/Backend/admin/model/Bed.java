@@ -45,6 +45,9 @@ public class Bed {
     @Column(name = "patient_id", length = 80)
     private String patientId;
 
+    @Column(name = "department_id")
+    private Long departmentId;
+
     // Constructors
     public Bed() {}
 
