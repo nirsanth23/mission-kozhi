@@ -1,13 +1,25 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
-import { Eye, Plus, Microscope, Clipboard, AlertTriangle, Stethoscope } from 'lucide-react';
+import { Eye, Plus, Microscope, Clipboard, AlertTriangle, Stethoscope, Bed, Pill, CheckCircle2, UserPlus, ArrowRight, Activity, ChevronRight, Clock } from 'lucide-react';
 import { getDoctorPatient, getDoctorPatients } from '../api/patientsApi';
-import { getPatientVisits } from '../api/patientVisitsApi';
+import { getPatientTimeline } from '../api/patientVisitsApi';
 import { getObservationsByPatient } from '../api/observationsApi';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { getDoctorsDirectory } from '../api/doctorReferralsApi';
 import { formatDoctorDisplayName } from '../utils/doctorName';
 import Swal from 'sweetalert2';
+
+const formatSafeDate = (value) => {
+  if (!value) return '-';
+  // Handle Java LocalDateTime serialized as array [year, month, day, hour, minute, second]
+  if (Array.isArray(value)) {
+    const [y, m, d, h = 0, min = 0, s = 0] = value;
+    return new Date(y, m - 1, d, h, min, s).toLocaleString();
+  }
+  // Handle ISO string
+  const parsed = new Date(value);
+  return isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleString();
+};
 
 const PatientDetails = () => {
   const { id } = useParams();
@@ -31,8 +43,8 @@ const PatientDetails = () => {
         
         // Fetch patient visits
         if (data?.patientCode) {
-          const visitsData = await getPatientVisits(data.patientCode);
-          setVisits(visitsData);
+          const timelineData = await getPatientTimeline(data.patientCode);
+          setVisits(timelineData);
         }
       } catch (loadError) {
         setPatient(null);
@@ -378,26 +390,94 @@ const PatientDetails = () => {
           {/* Medical History & Events Timeline */}
           <div className="bg-white rounded-[2rem] p-6 shadow-sm border border-gray-100">
             <h3 className="text-[16px] font-bold text-gray-900 mb-6 tracking-tight">Medical History & Events</h3>
-            <div className="relative pl-6 border-l-2 border-blue-100 flex flex-col gap-8 ml-3">
+            <div className="relative pl-8 flex flex-col gap-8 ml-3 before:absolute before:inset-0 before:ml-[11px] before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-gray-200 before:to-transparent">
               {visits.length === 0 ? (
-                <p className="text-gray-500 text-[13.5px] font-semibold italic">No previous visits or consultation logs found.</p>
+                <p className="text-gray-500 text-[13.5px] font-semibold italic">No previous history or events found.</p>
               ) : (
-                visits.map((v) => {
-                  const isConsultation = v.visitType === 'consultation' || v.visitType === 'appointment';
+                visits.map((event, index) => {
+                  const t = (event.eventType || '').toLowerCase();
+                  
+                  let Icon = Clipboard;
+                  let iconColor = 'text-gray-500';
+                  let iconBg = 'bg-white';
+                  let iconBorder = 'border-gray-200';
+                  
+                  if (t.includes('consultation') || t.includes('follow up')) {
+                    Icon = Stethoscope; iconColor = 'text-[#061E8A]'; iconBorder = 'border-[#061E8A]';
+                  } else if (t.includes('admitted')) {
+                    Icon = Bed; iconColor = 'text-indigo-600'; iconBorder = 'border-indigo-300';
+                  } else if (t.includes('checking in')) {
+                    Icon = Pill; iconColor = 'text-purple-600'; iconBorder = 'border-purple-300';
+                  } else if (t.includes('discharged')) {
+                    Icon = CheckCircle2; iconColor = 'text-green-600'; iconBorder = 'border-green-400';
+                  } else if (t.includes('referral') || t.includes('referal')) {
+                    Icon = UserPlus; iconColor = 'text-orange-600'; iconBorder = 'border-orange-300';
+                  } else if (t.includes('ward')) {
+                    Icon = Activity; iconColor = 'text-indigo-600'; iconBorder = 'border-indigo-300';
+                  }
+
+                  const isConsultation = t.includes('consultation') || t.includes('follow up');
+                  const isReferral = t.includes('referral') || t.includes('referal');
+                  const showViewBtn = isConsultation && event.referenceId;
+
+                  // Make ALL cards clickable — for consultations, navigate to the visit details page
+                  const handleCardClick = () => {
+                    if (showViewBtn) {
+                      navigate(`/doctor/patients/${patient.id}/visits/${event.referenceId}`, {
+                        state: {
+                          fromLabel: 'Patient Details',
+                          fromPath: location.pathname
+                        }
+                      });
+                    }
+                  };
+
                   return (
-                    <div key={v.visitId} className="relative">
-                      <div className="absolute -left-[31px] top-0.5 w-4 h-4 rounded-full bg-white border-4 border-[#53B4E4] flex items-center justify-center z-10 shadow-xs"></div>
+                    <div key={index} className="relative group">
+                      {/* Timeline Icon Marker */}
+                      <div className={`absolute -left-[43px] top-1 w-8 h-8 rounded-full ${iconBg} border-2 ${iconBorder} flex items-center justify-center z-10 shadow-sm transition-transform group-hover:scale-110`}>
+                        <Icon size={14} className={iconColor} strokeWidth={2.5} />
+                      </div>
                       
-                      <div>
-                        <h4 className="font-extrabold text-[14px] text-gray-800">
-                          {isConsultation ? 'Clinical Consultation' : 'Laboratory Results / Record Visit'}
-                        </h4>
-                        <p className="text-gray-400 text-[11.5px] mt-0.5 font-semibold">
-                          {v.visitDateDisplay} • {v.visitType.toUpperCase()} • Status: <span className="text-green-600 font-bold">{v.status}</span>
-                        </p>
-                        <div className="bg-[#F8FAFC] border border-gray-150 rounded-xl p-4 mt-3 text-[13px] text-gray-700 leading-relaxed font-medium">
-                          {v.notes || 'Routine general visit assessment performed. Vital logs updated and logged into record vault.'}
+                      {/* Event Card */}
+                      <div 
+                        onClick={handleCardClick}
+                        className={`bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-md transition-shadow ${showViewBtn ? 'cursor-pointer hover:border-blue-200 hover:bg-blue-50/10' : ''}`}
+                      >
+                        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2 mb-3">
+                          <div>
+                            <h4 className="font-extrabold text-[15px] text-gray-900 capitalize tracking-tight flex items-center gap-2">
+                              {event.eventType}
+                            </h4>
+                            <p className="text-gray-400 text-[12px] mt-1 font-semibold flex items-center gap-2">
+                              <span className="flex items-center gap-1.5"><Clock size={12} /> {formatSafeDate(event.timestamp)}</span>
+                            </p>
+                          </div>
+                          <div className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border ${
+                            event.status?.toLowerCase() === 'completed' || event.status?.toLowerCase() === 'discharged' ? 'bg-green-50 text-green-600 border-green-100' :
+                            event.status?.toLowerCase() === 'ongoing' || event.status?.toLowerCase() === 'pending' ? 'bg-orange-50 text-orange-600 border-orange-100' :
+                            'bg-blue-50 text-blue-600 border-blue-100'
+                          }`}>
+                            {event.status || 'Recorded'}
+                          </div>
                         </div>
+                        
+                        <div className="bg-[#F8FAFC] border border-gray-150 rounded-xl p-4 text-[13px] text-gray-700 leading-relaxed font-medium flex justify-between items-center">
+                          <p>{event.description || 'No specific description recorded for this event.'}</p>
+                          
+                          {showViewBtn && (
+                            <div className="text-[#061E8A] bg-[#EAF6FF] p-2 rounded-full hidden sm:block">
+                              <ArrowRight size={14} strokeWidth={2.5} />
+                            </div>
+                          )}
+                        </div>
+                        
+                        {/* Mobile indicator for viewable cards */}
+                        {showViewBtn && (
+                           <div className="mt-3 sm:hidden flex items-center gap-1.5 text-[#061E8A] text-[11px] font-bold">
+                             <Eye size={12} /> View Full Consultation
+                           </div>
+                        )}
                       </div>
                     </div>
                   );

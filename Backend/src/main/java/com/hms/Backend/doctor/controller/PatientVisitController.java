@@ -8,7 +8,9 @@ import com.hms.Backend.doctor.dto.DoctorVisitNoteDto;
 import com.hms.Backend.doctor.model.DoctorVisitNote;
 import com.hms.Backend.doctor.model.PatientVisit;
 import com.hms.Backend.doctor.service.PatientVisitService;
+import com.hms.Backend.doctor.service.PatientTimelineService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -21,6 +23,7 @@ import java.util.List;
 public class PatientVisitController {
 
     private final PatientVisitService patientVisitService;
+    private final PatientTimelineService patientTimelineService;
 
     // Retrieves the complete history of hospital visits for a specific patient
     @GetMapping("/patient/{patientCode}")
@@ -73,9 +76,22 @@ public class PatientVisitController {
         return noteDto;
     }
 
+    @PostMapping("/{visitId}/cancel")
+    @ResponseStatus(HttpStatus.OK)
+    public void cancelVisit(@PathVariable Long visitId) {
+        patientVisitService.cancelVisit(visitId);
+    }
+
     // Pulls up the complete breakdown of a specific visit, including all prescriptions, lab tests, and notes
     @GetMapping("/{visitId}/details")
     public DoctorVisitDetailsDto getVisitDetails(@PathVariable Long visitId) {
         return patientVisitService.getVisitDetails(visitId);
+    }
+
+    // Retrieves the unified medical history and events timeline for a patient
+    @GetMapping("/patient/{patientCode}/timeline")
+    public List<com.hms.Backend.doctor.dto.PatientTimelineDto> getPatientTimeline(
+            @PathVariable String patientCode) {
+        return patientTimelineService.getPatientTimeline(patientCode);
     }
 }

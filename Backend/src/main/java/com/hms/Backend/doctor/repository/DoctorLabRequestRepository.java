@@ -19,4 +19,6 @@ public interface DoctorLabRequestRepository extends JpaRepository<DoctorLabReque
     List<DoctorLabRequest> findByDoctorCodeOrderBySentToLabAtDesc(String doctorCode);
 
     List<DoctorLabRequest> findByVisitIdOrderBySentToLabAtDesc(Long visitId);
+
+    List<DoctorLabRequest> findByPatientCodeOrderBySentToLabAtDesc(String patientCode);
 }

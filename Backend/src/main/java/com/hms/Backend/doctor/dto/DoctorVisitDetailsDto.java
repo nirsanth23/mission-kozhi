@@ -17,6 +17,7 @@ public class DoctorVisitDetailsDto {
     private List<DoctorVisitPrescriptionSummaryDto> prescriptions = new ArrayList<>();
     private List<DoctorVisitLabRequestSummaryDto> requestedTests = new ArrayList<>();
     private List<DoctorReferralDto> referrals = new ArrayList<>();
+    private List<com.hms.Backend.doctor.model.InpatientHistory> inpatientHistory = new ArrayList<>();
 
 
 

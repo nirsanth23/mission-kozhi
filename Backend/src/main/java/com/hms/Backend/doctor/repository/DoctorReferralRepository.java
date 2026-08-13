@@ -13,4 +13,6 @@ public interface DoctorReferralRepository extends JpaRepository<DoctorReferral, 
     List<DoctorReferral> findByReferredByDoctorCodeOrderByCreatedAtDesc(String referredByDoctorCode);
 
     List<DoctorReferral> findByVisitIdOrderByCreatedAtDesc(Long visitId);
+
+    List<DoctorReferral> findByPatientCodeOrderByCreatedAtDesc(String patientCode);
 }

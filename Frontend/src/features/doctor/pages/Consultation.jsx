@@ -41,7 +41,9 @@ export default function Consultation() {
   const [loading, setLoading] = useState(true);
   const [doctor, setDoctor] = useState(null);
   const [elapsed, setElapsed] = useState(0);
-  const [visitId, setVisitId] = useState(null);
+  const [visitId, setVisitId] = useState(() => {
+    return location.state?.visitId || (isCurrentPatient ? storedOngoing.visitId : null) || null;
+  });
   const [sessionStartTime, setSessionStartTime] = useState(() => {
     try {
       const stored = localStorage.getItem('ongoingConsultation');
@@ -55,13 +57,13 @@ export default function Consultation() {
     return Date.now();
   });
 
-  // Consultation state
-  const [chiefComplaint, setChiefComplaint] = useState('');
-  const [symptoms, setSymptoms] = useState('');
-  const [diagnosis, setDiagnosis] = useState('');
-  const [treatmentPlan, setTreatmentPlan] = useState('');
-  const [notes, setNotes] = useState('');
-  const [vitals, setVitals] = useState({ bp: '', pulse: '', temp: '', spo2: '' });
+  const activity = location.state?.consultationActivity || {};
+  const [chiefComplaint, setChiefComplaint] = useState(activity.chiefComplaint || '');
+  const [symptoms, setSymptoms] = useState(activity.symptoms || '');
+  const [diagnosis, setDiagnosis] = useState(activity.diagnosis || '');
+  const [treatmentPlan, setTreatmentPlan] = useState(activity.treatmentPlan || '');
+  const [notes, setNotes] = useState(activity.notes || '');
+  const [vitals, setVitals] = useState(activity.vitals || { bp: '', pulse: '', temp: '', spo2: '' });
   const [saving, setSaving] = useState(false);
 
   // Activity tracking
@@ -79,6 +81,27 @@ export default function Consultation() {
     return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
   };
 
+  const handleDischarge = async () => {
+    const result = await Swal.fire({
+      title: 'Discharge Patient?',
+      text: 'Are you sure you want to discharge this inpatient? This will clear their bed and update their status.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#BA1A1A',
+      cancelButtonColor: '#6B7280',
+      confirmButtonText: 'Yes, Discharge'
+    });
+
+    if (result.isConfirmed) {
+      try {
+        await dischargePatient(id, visitId);
+        Swal.fire('Discharged', 'Patient has been successfully discharged.', 'success');
+        setPatient(prev => ({ ...prev, isInpatient: false }));
+      } catch (err) {
+        Swal.fire('Error', 'Failed to discharge patient. Please try again.', 'error');
+      }
+    }
+  };
 
   useEffect(() => {
     const fetchPatient = async () => {
@@ -121,18 +144,18 @@ export default function Consultation() {
         const newVisit = await createConsultationVisit(payload);
         if (newVisit?.visitId) {
           setVisitId(newVisit.visitId);
+          // Set ongoing consultation in local storage with visitId
+          localStorage.setItem('ongoingConsultation', JSON.stringify({
+            patientId: patient.patientCode || patient.id,
+            patientName: patient.name || patient.patientName || patient.fullName || 'Unknown Patient',
+            path: location.pathname,
+            startTime: sessionStartTime,
+            fromLabel,
+            fromPath,
+            appointmentId,
+            visitId: newVisit.visitId
+          }));
         }
-
-        // Set ongoing consultation in local storage
-        localStorage.setItem('ongoingConsultation', JSON.stringify({
-          patientId: patient.patientCode || patient.id,
-          patientName: patient.name || patient.patientName || patient.fullName || 'Unknown Patient',
-          path: location.pathname,
-          startTime: sessionStartTime,
-          fromLabel,
-          fromPath,
-          appointmentId
-        }));
         window.dispatchEvent(new Event('consultationStatusChanged'));
 
       } catch (err) {
@@ -248,7 +271,7 @@ export default function Consultation() {
         showConfirmButton: false,
       });
 
-      navigate(fromPath);
+      navigate('/doctor/patients');
     } catch (err) {
       console.error('Error ending session:', err);
       Swal.fire('Error', 'Failed to end session. Please try again.', 'error');
@@ -386,22 +409,35 @@ export default function Consultation() {
                 { label: 'Prescribe Medication', icon: Pill, path: `/doctor/patients/${id}/prescribe`, color: 'text-[#059669]' },
                 { label: 'Request Lab Test', icon: FlaskConical, path: `/doctor/patients/${id}/request-test`, color: 'text-[#D97706]' },
                 { label: 'View Patient Details', icon: User, path: `/doctor/patients/${id}`, color: 'text-[#7C3AED]' },
+                ...(patient?.isInpatient ? [
+                  { label: 'Move Ward', icon: CheckCircle, path: `/doctor/patients/${id}/admit`, color: 'text-[#EF4444]' },
+                  { label: 'Discharge Patient', icon: AlertTriangle, action: handleDischarge, color: 'text-[#BA1A1A]' }
+                ] : [
+                  { label: 'Admit to Ward', icon: CheckCircle, path: `/doctor/patients/${id}/admit`, color: 'text-[#EF4444]' }
+                ])
               ].map((action) => (
                 <button
                   key={action.label}
-                  onClick={() => navigate(action.path, {
-                    state: {
-                      fromLabel: 'Consultation',
-                      fromPath: `/doctor/patients/${id}/consultation`,
-                      breadcrumbs: [
-                        ...(location.state?.breadcrumbs || [{ label: fromLabel, path: fromPath }]),
-                        { label: 'Consultation', path: `/doctor/patients/${id}/consultation` }
-                      ],
-                      appointmentId,
-                      visitId,
-                      consultationActivity: { chiefComplaint, diagnosis }
+                  onClick={() => {
+                    if (action.action) {
+                      action.action();
+                    } else {
+                      navigate(action.path, {
+                        state: {
+                          fromLabel: 'Consultation',
+                          fromPath: `/doctor/patients/${id}/consultation`,
+                          breadcrumbs: [
+                            ...(location.state?.breadcrumbs || [{ label: fromLabel, path: fromPath }]),
+                            { label: 'Consultation', path: `/doctor/patients/${id}/consultation` }
+                          ],
+                          appointmentId,
+                          visitId,
+                          consultationActivity: { chiefComplaint, symptoms, diagnosis, treatmentPlan, notes, vitals },
+                          isInpatient: patient?.isInpatient
+                        }
+                      });
                     }
-                  })}
+                  }}
                   className="flex items-center justify-between w-full px-4 py-3 bg-gray-50 hover:bg-gray-100 rounded-xl transition-all group"
                 >
                   <div className="flex items-center gap-3">
@@ -474,13 +510,6 @@ export default function Consultation() {
                 <FileText size={16} className="text-[#061E8A]" />
                 Consultation Notes
               </h4>
-              <button
-                onClick={handleSaveNotes}
-                disabled={saving}
-                className="bg-[#061E8A] hover:opacity-90 text-white px-5 py-2 rounded-xl font-bold text-[12px] transition-all shadow-sm outline-none disabled:opacity-50"
-              >
-                {saving ? 'Saving...' : 'Save Notes'}
-              </button>
             </div>
 
             <div className="flex flex-col gap-5">

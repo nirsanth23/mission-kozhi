@@ -6,6 +6,7 @@ import { getDoctorProfile } from '../api/doctorProfileApi';
 import { createConsultationVisit, addVisitNote } from '../api/patientVisitsApi';
 import { getReferableDoctors, createDoctorReferral } from '../api/doctorReferralsApi';
 import { formatDoctorDisplayName } from '../utils/doctorName';
+import Swal from 'sweetalert2';
 
 const AddNotes = () => {
   const { id } = useParams();
@@ -171,19 +172,17 @@ const AddNotes = () => {
   const handleReferClick = async () => {
     if (!isSpecialistSelected) {
       if (specialistName.trim() === '') {
-        setReferErrorMessage("Please search and select a valid specialist.");
+        Swal.fire({ title: 'Select Specialist', text: 'Please search and select a valid specialist.', icon: 'warning', confirmButtonColor: '#061E8A' });
       } else {
-        setReferErrorMessage("This specialist doesn't exist in the system. Please select a valid option.");
+        Swal.fire({ title: 'Invalid Specialist', text: "This specialist doesn't exist in the system. Please select a valid option.", icon: 'error', confirmButtonColor: '#061E8A' });
       }
-      setShowReferErrorPopup(true);
       return;
     }
 
     const patientCode = patient?.patientCode || patient?.id;
     const patientName = patient?.fullName || patient?.name;
     if (!patientCode || !patientName || !selectedSpecialist?.doctorCode || !visitId) {
-      setReferErrorMessage('Missing patient or doctor details for referral. Please try again.');
-      setShowReferErrorPopup(true);
+      Swal.fire({ title: 'Missing Information', text: 'Missing patient or doctor details for referral. Please try again.', icon: 'error', confirmButtonColor: '#061E8A' });
       return;
     }
 
@@ -223,11 +222,21 @@ const AddNotes = () => {
         notes: noteText?.trim() || null,
         visitId,
       });
-      setShowReferSuccessPopup(true);
+      Swal.fire({
+        title: 'Success!',
+        html: 'Reference sent to<br/>the Specialist successfully',
+        icon: 'success',
+        confirmButtonColor: '#061E8A',
+        confirmButtonText: 'Done'
+      }).then(() => {
+        setSpecialistName('');
+        setIsSpecialistSelected(false);
+        setSelectedSpecialist(null);
+        navigate(`/doctor/patients/${id}/consultation`, { state: location.state });
+      });
     } catch (error) {
       const apiMessage = error?.response?.data?.message;
-      setReferErrorMessage(apiMessage || 'Failed to send referral. Please try again.');
-      setShowReferErrorPopup(true);
+      Swal.fire({ title: 'Failed!', text: apiMessage || 'Failed to send referral. Please try again.', icon: 'error', confirmButtonColor: '#061E8A' });
     } finally {
       setIsSubmittingReferral(false);
     }
@@ -480,81 +489,7 @@ const AddNotes = () => {
 
       </div>
 
-      {/* ================= MODALS ================= */}
-
-      {/* 1. Note Success Modal */}
-      {showNoteSuccessPopup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/30 backdrop-blur-[1px]">
-          <div className="bg-white rounded-[2rem] shadow-2xl flex flex-col items-center justify-center w-[450px] py-12 px-8 transform transition-all animate-in fade-in zoom-in duration-200">
-            <h2 className="text-[#00C853] text-[32px] font-extrabold tracking-tight mb-2">Success!</h2>
-            <p className="text-gray-500 text-[15px] mb-8">Note added successfully</p>
-            <button 
-              onClick={() => {
-                setShowNoteSuccessPopup(false);
-                setNoteText('');
-                setAttachments([]);
-                navigate(`/doctor/patients/${id}`, {
-                  state: location.state?.patientDetailsBreadcrumb || breadcrumbState
-                });
-              }} 
-              className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white w-[200px] py-3 rounded-xl font-bold text-[15px] transition-colors shadow-sm outline-none border-0 cursor-pointer"
-            >
-              Done
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* 2. Note Error Modal */}
-      {showNoteErrorPopup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/30 backdrop-blur-[1px]">
-          <div className="bg-white rounded-[2rem] shadow-2xl flex flex-col items-center justify-center w-[450px] py-12 px-8 transform transition-all animate-in fade-in zoom-in duration-200">
-            <h2 className="text-[#D84B4B] text-[32px] font-extrabold tracking-tight mb-2">Failed!</h2>
-            <p className="text-gray-500 text-[15px] mb-8 text-center px-4">{noteErrorMessage}</p>
-            <button onClick={() => setShowNoteErrorPopup(false)} className="bg-[#D84B4B] hover:bg-[#b83b3b] text-white w-[200px] py-3 rounded-xl font-bold text-[15px] transition-colors shadow-sm outline-none border-0 cursor-pointer">
-              Try Again
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* 3. Refer Success Modal */}
-      {showReferSuccessPopup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/30 backdrop-blur-[1px]">
-          <div className="bg-white rounded-[2rem] shadow-2xl flex flex-col items-center justify-center w-[450px] py-12 px-8 transform transition-all animate-in fade-in zoom-in duration-200">
-            <h2 className="text-[#00C853] text-[32px] font-extrabold tracking-tight mb-2">Success!</h2>
-            <p className="text-gray-500 text-[15px] mb-8 text-center leading-tight">
-              Reference sent to<br/>the Specialist successfully
-            </p>
-            <button 
-              onClick={() => {
-                setShowReferSuccessPopup(false);
-                setSpecialistName('');
-                setIsSpecialistSelected(false);
-                setSelectedSpecialist(null);
-              }} 
-              className="bg-[#53B4E4] hover:bg-[#53B4E4] text-white w-[200px] py-3 rounded-xl font-bold text-[15px] transition-colors shadow-sm outline-none border-0 cursor-pointer"
-            >
-              Done
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* 4. Refer Error Modal */}
-      {showReferErrorPopup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/30 backdrop-blur-[1px]">
-          <div className="bg-white rounded-[2rem] shadow-2xl flex flex-col items-center justify-center w-[450px] py-12 px-8 transform transition-all animate-in fade-in zoom-in duration-200">
-            <h2 className="text-[#D84B4B] text-[32px] font-extrabold tracking-tight mb-2">Failed!</h2>
-            <p className="text-gray-500 text-[15px] mb-8 text-center px-4">
-              {referErrorMessage}
-            </p>
-            <button onClick={() => setShowReferErrorPopup(false)} className="bg-[#D84B4B] hover:bg-[#b83b3b] text-white w-[200px] py-3 rounded-xl font-bold text-[15px] transition-colors shadow-sm outline-none border-0 cursor-pointer">
-              Try Again
-            </button>
-          </div>
-        </div>
-      )}
+      {/* MODALS REMOVED IN FAVOR OF SWAL */}
     </>
   );
 };

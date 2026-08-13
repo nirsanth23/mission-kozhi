@@ -140,6 +140,16 @@ export const getDoctorVisits = async (doctorCode) => {
   }
 };
 
+export const getPatientTimeline = async (patientCode) => {
+  try {
+    const response = await requestPatientVisitApi(`${API_PATH}/patient/${patientCode}/timeline`);
+    return Array.isArray(response.data) ? response.data : [];
+  } catch (error) {
+    console.error('Error fetching patient timeline:', error);
+    return [];
+  }
+};
+
 export const getPatientDoctorVisits = async (patientCode, doctorCode) => {
   try {
     const response = await requestPatientVisitApi(`${API_PATH}/patient/${patientCode}/doctor/${doctorCode}`);
@@ -168,4 +178,9 @@ export const addVisitNote = async (visitId, payload) => {
 export const getVisitDetails = async (visitId) => {
   const response = await requestPatientVisitApi(`${API_PATH}/${visitId}/details`);
   return response.data || null;
+};
+
+export const cancelConsultationVisit = async (visitId) => {
+  const response = await mutatePatientVisitApi('post', `${API_PATH}/${visitId}/cancel`, {});
+  return response.data;
 };

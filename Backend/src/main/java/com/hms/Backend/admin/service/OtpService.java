@@ -34,10 +34,9 @@ public class OtpService {
 
     try {
       mailSender.send(message);
-      System.out.println("📬 OTP sent successfully to " + email);
     } catch (Exception e) {
-      System.err.println("⚠️ Failed to send OTP email to " + email + ": " + e.getMessage());
-      System.out.println("🗝️ [DEVELOPMENT MODE] Generated OTP for " + email + " is: " + otp);
+      System.err.println("Failed to send OTP email to " + email + ". (SMTP may be down). The OTP is: " + otp);
+      e.printStackTrace();
     }
   }
   //Verify otp

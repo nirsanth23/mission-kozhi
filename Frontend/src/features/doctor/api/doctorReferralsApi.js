@@ -78,6 +78,15 @@ export const getIncomingReferrals = async () => {
   return Array.isArray(response.data) ? response.data : [];
 };
 
+export const markReferralSeen = async (id) => {
+  const response = await requestDoctorApi((base, headers) => axios.patch(buildUrl(base, `${REFERRALS_PATH}/${id}/seen`), {}, {
+    headers: { ...headers },
+    timeout: 5000
+  }));
+
+  return response.data;
+};
+
 export const getDoctorsDirectory = async () => {
   const [referableDoctors, allDoctors] = await Promise.all([
     requestDoctorApi((base, headers) => axios.get(buildUrl(base, REFERRAL_DOCTORS_PATH), {

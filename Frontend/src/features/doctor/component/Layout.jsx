@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronLeft, Accessibility, FolderHeart } from 'lucide-react';
+import { ChevronLeft, Accessibility, FolderHeart, Bell } from 'lucide-react';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { formatDoctorDisplayName } from '../utils/doctorName';
+import { getIncomingReferrals, markReferralSeen } from '../api/doctorReferralsApi';
 import healingNestLogo from '../../../assets/healing_nest_logo.png';
 import { useHospitalLogo } from '../../../hooks/useHospitalLogo';
 import Swal from 'sweetalert2';
@@ -221,6 +222,10 @@ const Layout = () => {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const profileMenuRef = useRef(null);
 
+  const [notifications, setNotifications] = useState([]);
+  const [showNotificationsDropdown, setShowNotificationsDropdown] = useState(false);
+  const notificationsRef = useRef(null);
+
   const loadDoctorProfile = async () => {
     try {
       setLoadingDoctor(true);
@@ -250,10 +255,43 @@ const Layout = () => {
       if (profileMenuRef.current && !profileMenuRef.current.contains(event.target)) {
         setShowProfileMenu(false);
       }
+      if (notificationsRef.current && !notificationsRef.current.contains(event.target)) {
+        setShowNotificationsDropdown(false);
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  const fetchNotifications = async () => {
+    try {
+      const data = await getIncomingReferrals();
+      setNotifications(data || []);
+    } catch (e) {
+      console.error('Failed to fetch notifications:', e);
+    }
+  };
+
+  useEffect(() => {
+    fetchNotifications();
+    const interval = setInterval(fetchNotifications, 60000); // Poll every minute
+    return () => clearInterval(interval);
+  }, []);
+
+  const handleNotificationClick = async (notification) => {
+    setShowNotificationsDropdown(false);
+    if (!notification.seenByReceiver) {
+      try {
+        await markReferralSeen(notification.id);
+        fetchNotifications();
+      } catch (e) {
+        console.error('Failed to mark referral as seen', e);
+      }
+    }
+    navigate(`/doctor/patients/${notification.patientCode}`);
+  };
+
+  const unseenCount = notifications.filter(n => !n.seenByReceiver).length;
 
   const [ongoingConsultation, setOngoingConsultation] = useState(null);
 
@@ -321,18 +359,75 @@ const Layout = () => {
           </div>
         </div>
 
-        {/* ONGOING CONSULTATION & EMERGENCY ALERT */}
-        <div className="flex items-center gap-3">
+        {/* ONGOING CONSULTATION, NOTIFICATIONS & EMERGENCY ALERT */}
+        <div className="flex items-center gap-4">
           {ongoingConsultation && (
             <button 
               onClick={() => navigate(ongoingConsultation.path || `/doctor/patients/${ongoingConsultation.patientId}/consultation`)}
-              className="bg-[#FFF4E5] hover:bg-[#FFE0B2] text-[#E65100] px-4 py-2.5 rounded-full font-bold text-[13px] transition-all shadow-sm outline-none flex items-center gap-2 border border-[#FFB74D] cursor-pointer"
+              className="bg-[#FFF4E5] hover:bg-[#FFE0B2] text-[#E65100] px-4 py-2.5 rounded-full font-bold text-[13px] transition-all shadow-sm outline-none flex items-center gap-2 border border-[#FFB74D] cursor-pointer shrink-0"
               title="Click to return to active consultation"
             >
               <div className="w-2 h-2 rounded-full bg-[#E65100] animate-pulse"></div>
               Ongoing Consultation
             </button>
           )}
+
+          <div className="relative" ref={notificationsRef}>
+            <button
+              onClick={() => { setShowNotificationsDropdown(!showNotificationsDropdown); fetchNotifications(); }}
+              className="relative p-2.5 rounded-full bg-gray-100 hover:bg-gray-200 text-[#061E8A] transition-colors outline-none cursor-pointer flex items-center justify-center shrink-0"
+            >
+              <Bell size={20} strokeWidth={2.5} />
+              {unseenCount > 0 && (
+                <span className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[9px] font-bold text-white shadow-sm ring-2 ring-white">
+                  {unseenCount}
+                </span>
+              )}
+            </button>
+
+            {showNotificationsDropdown && (
+              <div className="absolute right-0 mt-3 w-[360px] bg-white rounded-2xl shadow-[0_10px_40px_-10px_rgba(0,0,0,0.15)] border border-gray-100 z-50 overflow-hidden transform transition-all animate-in fade-in zoom-in-95 duration-200">
+                <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 bg-[#FAFAFA]">
+                  <h3 className="font-extrabold text-[#061E8A] text-[15px]">Notifications</h3>
+                  {unseenCount > 0 && (
+                    <span className="bg-blue-100 text-[#061E8A] text-xs font-bold px-2 py-0.5 rounded-full">
+                      {unseenCount} new
+                    </span>
+                  )}
+                </div>
+                <div className="max-h-[350px] overflow-y-auto">
+                  {notifications.length === 0 ? (
+                    <div className="px-5 py-8 text-center text-gray-500 text-sm font-medium">
+                      No notifications yet
+                    </div>
+                  ) : (
+                    <div className="flex flex-col">
+                      {notifications.map((notif) => (
+                        <button
+                          key={notif.id}
+                          onClick={() => handleNotificationClick(notif)}
+                          className={`w-full text-left px-5 py-4 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors cursor-pointer outline-none ${!notif.seenByReceiver ? 'bg-blue-50/50' : 'opacity-80'}`}
+                        >
+                          <div className="flex items-start gap-3">
+                            <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${!notif.seenByReceiver ? 'bg-blue-500' : 'bg-transparent'}`}></div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-semibold text-gray-900 leading-tight">
+                                Referral: {notif.patientName}
+                              </p>
+                              <p className="text-xs text-gray-500 mt-1 line-clamp-2">
+                                Referred by {notif.referredByDoctorName}
+                                {notif.notes && <span> - "{notif.notes}"</span>}
+                              </p>
+                            </div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
 
           <button 
             onClick={() => Swal.fire({
@@ -343,7 +438,7 @@ const Layout = () => {
               confirmButtonColor: '#BA1A1A',
               confirmButtonText: 'Yes, trigger alert'
             })}
-            className="bg-[#BA1A1A] hover:bg-[#A01212] text-white px-5 py-2.5 rounded-xl font-bold text-[13.5px] transition-all shadow-md cursor-pointer outline-none"
+            className="bg-[#BA1A1A] hover:bg-[#A01212] text-white px-5 py-2.5 rounded-xl font-bold text-[13.5px] transition-all shadow-md cursor-pointer outline-none shrink-0"
           >
             Emergency Alert
           </button>
@@ -392,7 +487,7 @@ const Layout = () => {
                   <div className="w-9 h-9 rounded-full overflow-hidden bg-white/10 border border-white/20">
                     <img
                       src={doctor.profilePicture
-                        ? (doctor.profilePicture.startsWith('http') ? doctor.profilePicture : `/uploads/${doctor.profilePicture}?t=${Date.now()}`)
+                        ? (doctor.profilePicture.startsWith('http') || doctor.profilePicture.startsWith('data:') ? doctor.profilePicture : `/uploads/${doctor.profilePicture}?t=${Date.now()}`)
                         : "https://randomuser.me/api/portraits/women/65.jpg"}
                       alt="Doctor"
                       className="w-full h-full object-cover"
