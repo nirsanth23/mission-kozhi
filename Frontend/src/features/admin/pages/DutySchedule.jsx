@@ -413,9 +413,9 @@ export default function DutySchedule() {
                 <div className="px-4 py-4 flex items-start justify-between gap-2 bg-slate-50/30">
                   <div>
                     <p className="text-[15px] font-semibold text-slate-700">{shift.label}</p>
-                    <p className="text-[12px] font-medium text-slate-400 mt-0.5">{shift.time}</p>
+                    {!(isLabTech || isNurseWithFixedShifts) && <p className="text-[12px] font-medium text-slate-400 mt-0.5">{shift.time}</p>}
                   </div>
-                  {editingSectionIndex === sectionIndex && (
+                  {editingSectionIndex === sectionIndex && !(isLabTech || isNurseWithFixedShifts) && (
                     <div className="mt-1 flex shrink-0 items-center gap-2">
                       <button
                         type="button"
@@ -512,7 +512,7 @@ export default function DutySchedule() {
           ))
       )}
 
-      {!isNurseDoctorOPD && !isDoctor && editingSectionIndex === sectionIndex && (
+      {!isNurseDoctorOPD && !isDoctor && !isLabTech && !isNurseWithFixedShifts && editingSectionIndex === sectionIndex && (
         <button
           type="button"
           onClick={() => {
@@ -696,7 +696,25 @@ export default function DutySchedule() {
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data.sections)) {
-            setSections(data.sections);
+            const isFixedShiftType = selectedStaff === "Lab Technicians" ||
+              (selectedStaff === "Nurses" && !(mainCategory === "OUTPATIENT_NURSE" || (mainCategory === "Outpatient (OPD)" && opdType === "Doctor Consultation")));
+            const DEFAULT_SHIFTS = [
+              { label: "Day Shift",   time: "", staffByDay: Array.from({ length: 7 }, () => []), activeDays: "1,2,3,4,5,6,0" },
+              { label: "Night Shift", time: "", staffByDay: Array.from({ length: 7 }, () => []), activeDays: "1,2,3,4,5,6,0" },
+            ];
+            const normalized = isFixedShiftType
+              ? data.sections.map(sec => {
+                  const hasDay   = (sec.shifts || []).some(s => s.label === "Day Shift");
+                  const hasNight = (sec.shifts || []).some(s => s.label === "Night Shift");
+                  const baseShifts = (sec.shifts || []).filter(s => s.label === "Day Shift" || s.label === "Night Shift");
+                  const shifts = [
+                    hasDay   ? baseShifts.find(s => s.label === "Day Shift")   : DEFAULT_SHIFTS[0],
+                    hasNight ? baseShifts.find(s => s.label === "Night Shift") : DEFAULT_SHIFTS[1],
+                  ];
+                  return { ...sec, shifts };
+                })
+              : data.sections;
+            setSections(normalized);
             setIsScheduleLoading(false);
             return;
           }
@@ -713,7 +731,25 @@ export default function DutySchedule() {
           if (seededRes.ok) {
             const seededData = await seededRes.json();
             if (Array.isArray(seededData.sections)) {
-              setSections(seededData.sections);
+              const isFixedShiftType = selectedStaff === "Lab Technicians" ||
+                (selectedStaff === "Nurses" && !(mainCategory === "OUTPATIENT_NURSE" || (mainCategory === "Outpatient (OPD)" && opdType === "Doctor Consultation")));
+              const DEFAULT_SHIFTS = [
+                { label: "Day Shift",   time: "", staffByDay: Array.from({ length: 7 }, () => []), activeDays: "1,2,3,4,5,6,0" },
+                { label: "Night Shift", time: "", staffByDay: Array.from({ length: 7 }, () => []), activeDays: "1,2,3,4,5,6,0" },
+              ];
+              const normalized = isFixedShiftType
+                ? seededData.sections.map(sec => {
+                    const hasDay   = (sec.shifts || []).some(s => s.label === "Day Shift");
+                    const hasNight = (sec.shifts || []).some(s => s.label === "Night Shift");
+                    const baseShifts = (sec.shifts || []).filter(s => s.label === "Day Shift" || s.label === "Night Shift");
+                    const shifts = [
+                      hasDay   ? baseShifts.find(s => s.label === "Day Shift")   : DEFAULT_SHIFTS[0],
+                      hasNight ? baseShifts.find(s => s.label === "Night Shift") : DEFAULT_SHIFTS[1],
+                    ];
+                    return { ...sec, shifts };
+                  })
+                : seededData.sections;
+              setSections(normalized);
               setIsScheduleLoading(false);
               return;
             }
@@ -871,6 +907,8 @@ export default function DutySchedule() {
   const isBlankNurseCategory = selectedStaff === "Nurses" && (mainCategory === "OT_NURSE" || mainCategory === "ICU_NURSE" || mainCategory === "DRESSING_NURSE");
   const isLabTech = selectedStaff === "Lab Technicians";
   const isDoctor = selectedStaff === "Doctors";
+  // Head Nurse, Staff Nurse, OT/ICU/Dressing Nurse — fixed Day+Night shifts (excludes Outpatient Nurse)
+  const isNurseWithFixedShifts = selectedStaff === "Nurses" && !isNurseDoctorOPD;
   const isDirectShiftView = isLabTech || isNurseIPD || isNurseDoctorOPD || isDoctor || isHeadNurse || isBlankNurseCategory;
 
   const dynamicSectionEntityLabel = isNurseDoctorOPD ? "Doctor" : (isBlankNurseCategory ? "Section" : (sectionEntityLabelByStaff[selectedStaff] || "Ward"));
@@ -1059,19 +1097,33 @@ export default function DutySchedule() {
           body: JSON.stringify({ title: fullTitle, badge: "Draft Mode", dotColor: "bg-amber-400" })
         });
         if (res.ok) {
-          setSections((prev) => [...prev, { title: fullTitle, badge: "Draft Mode", dotColor: "bg-amber-400", shifts: [] }]);
+          const isFixedShiftType = selectedStaff === "Lab Technicians" || (selectedStaff === "Nurses" && !isNurseDoctorOPD);
+          const defaultShifts = isFixedShiftType
+            ? [
+                { label: "Day Shift",   time: "", staffByDay: Array.from({ length: 7 }, () => []), activeDays: "1,2,3,4,5,6,0" },
+                { label: "Night Shift", time: "", staffByDay: Array.from({ length: 7 }, () => []), activeDays: "1,2,3,4,5,6,0" },
+              ]
+            : [];
+          setSections((prev) => [...prev, { title: fullTitle, badge: "Draft Mode", dotColor: "bg-amber-400", shifts: defaultShifts }]);
         }
       } catch (error) {
         console.error("Error adding section across weeks", error);
       }
     } else {
+      const isFixedShiftTypeLocal = selectedStaff === "Lab Technicians" || (selectedStaff === "Nurses" && !isNurseDoctorOPD);
+      const defaultShiftsLocal = isFixedShiftTypeLocal
+        ? [
+            { label: "Day Shift",   time: "", staffByDay: Array.from({ length: 7 }, () => []), activeDays: "1,2,3,4,5,6,0" },
+            { label: "Night Shift", time: "", staffByDay: Array.from({ length: 7 }, () => []), activeDays: "1,2,3,4,5,6,0" },
+          ]
+        : [];
       setSections((prev) => [
         ...prev,
         {
           title: fullTitle,
           badge: "Draft Mode",
           dotColor: "bg-amber-400",
-          shifts: [],
+          shifts: defaultShiftsLocal,
         },
       ]);
     }
