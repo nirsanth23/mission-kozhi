@@ -20,6 +20,6 @@ public interface PatientVisitRepository extends JpaRepository<PatientVisit, Long
     @Query("SELECT pv FROM PatientVisit pv WHERE pv.patientCode = :patientCode AND pv.doctorCode = :doctorCode ORDER BY pv.visitDate DESC")
     List<PatientVisit> findByPatientCodeAndDoctorCodeOrderByVisitDateDesc(@Param("patientCode") String patientCode, @Param("doctorCode") String doctorCode);
 
-    @Query("SELECT pv FROM PatientVisit pv WHERE pv.patientCode = :patientCode AND pv.doctorCode = :doctorCode AND pv.visitType = 'consultation' AND lower(pv.status) = 'pending' ORDER BY pv.createdAt DESC")
-    List<PatientVisit> findPendingConsultationVisits(@Param("patientCode") String patientCode, @Param("doctorCode") String doctorCode);
+    @Query("SELECT pv FROM PatientVisit pv WHERE pv.patientCode = :patientCode AND pv.doctorCode = :doctorCode AND pv.visitType = 'consultation' AND lower(pv.status) = 'ongoing' ORDER BY pv.createdAt DESC")
+    List<PatientVisit> findOngoingConsultationVisits(@Param("patientCode") String patientCode, @Param("doctorCode") String doctorCode);
 }

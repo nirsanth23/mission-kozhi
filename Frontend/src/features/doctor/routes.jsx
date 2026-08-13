@@ -15,6 +15,7 @@ import Surgeries from './pages/Surgeries';
 import Settings from './pages/Settings';
 import NotificationsPage from './pages/Notifications';
 import Consultation from './pages/Consultation';
+import AdmitToWard from './pages/AdmitToWard';
 import ActivePatientRoster from './pages/ActivePatientRoster';
 import PatientRosterDetail from './pages/PatientRosterDetail';
 import Telemedicine from './pages/Telemedicine';
@@ -64,6 +65,7 @@ function DoctorRoutes() {
 
         <Route path="patients/:id" element={<PatientDetails />} />
         <Route path="patients/:id/consultation" element={<Consultation />} />
+        <Route path="patients/:id/admit" element={<AdmitToWard />} />
         <Route path="patients/:id/add-notes" element={<AddNotes />} />
         <Route path="patients/:id/notes" element={<PatientNotesView />} />
         <Route path="patients/:id/visits/:visitId" element={<PatientNotesView />} />

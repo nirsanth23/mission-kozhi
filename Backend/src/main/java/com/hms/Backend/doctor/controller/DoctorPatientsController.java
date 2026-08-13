@@ -26,6 +26,9 @@ import com.hms.Backend.receptionist.repository.PatientRegistrationRepository;
 import com.hms.Backend.receptionist.repository.PatientAppointmentRepository;
 import com.hms.Backend.admin.repository.DoctorRepository;
 import com.hms.Backend.admin.model.Doctor;
+import com.hms.Backend.doctor.repository.DoctorReferralRepository;
+import com.hms.Backend.doctor.model.DoctorReferral;
+import com.hms.Backend.doctor.repository.DoctorInpatientRepository;
 
 @RestController
 @RequestMapping("/api/doctor/patients")
@@ -48,6 +51,12 @@ public class DoctorPatientsController {
 
     @Autowired
     private DoctorRepository doctorRepository;
+
+    @Autowired
+    private DoctorReferralRepository doctorReferralRepository;
+
+    @Autowired
+    private DoctorInpatientRepository doctorInpatientRepository;
 
     @GetMapping
     public ResponseEntity<List<Map<String, Object>>> getAllPatients(
@@ -76,8 +85,17 @@ public class DoctorPatientsController {
         List<String> patientIds = appointments.stream()
                 .map(PatientAppointment::getPatientId)
                 .filter(Objects::nonNull)
-                .distinct()
                 .collect(Collectors.toList());
+
+        List<DoctorReferral> incomingReferrals = doctorReferralRepository.findByReferredToDoctorCodeOrderByCreatedAtDesc(currentDoctorCode);
+        
+        List<String> referredPatientIds = incomingReferrals.stream()
+                .map(DoctorReferral::getPatientCode)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+
+        patientIds.addAll(referredPatientIds);
+        patientIds = patientIds.stream().distinct().collect(Collectors.toList());
 
         List<PatientRegistration> patients = java.util.Collections.emptyList();
         if (!patientIds.isEmpty()) {
@@ -120,8 +138,8 @@ public class DoctorPatientsController {
         map.put("address", patient.getAddress());
         map.put("emergencyContact", patient.getEmergencyContact());
         
-        // Check if patient is an inpatient
-        boolean isInpatient = inpatientRepository.existsByPatientId(patient.getPatientId());
+        // Check if patient is an inpatient in the doctor's inpatients table
+        boolean isInpatient = doctorInpatientRepository.findFirstByPatientIdAndStatusOrderByIdDesc(patient.getPatientId(), "In Ward").isPresent();
         map.put("isInpatient", isInpatient);
         
         // Get latest observations for this patient

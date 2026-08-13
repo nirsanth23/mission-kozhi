@@ -329,7 +329,9 @@ const Appointments = () => {
 
   const getBadgeStyle = (status) => {
     const s = normalizeStatus(status);
-    if (s.includes('confirm') || s.includes('complete') || s.includes('scheduled')) {
+    if (s === 'completed' || s === 'complete') {
+      return 'bg-gray-100 text-gray-500';
+    } else if (s.includes('confirm') || s.includes('scheduled')) {
       return 'bg-[#ECFDF5] text-[#059669]';
     } else if (s.includes('wait') || s.includes('pend') || s.includes('ongoing')) {
       return 'bg-gray-100 text-gray-600';
@@ -340,7 +342,9 @@ const Appointments = () => {
 
   const getStatusLabel = (status) => {
     const s = normalizeStatus(status);
-    if (s.includes('confirm') || s.includes('complete') || s.includes('scheduled')) {
+    if (s === 'completed' || s === 'complete') {
+      return 'COMPLETED';
+    } else if (s.includes('confirm') || s.includes('scheduled')) {
       return 'CONFIRMED';
     } else if (s.includes('wait') || s.includes('pend') || s.includes('ongoing')) {
       return 'WAITING';
@@ -497,6 +501,10 @@ const Appointments = () => {
                           normalizeStatus(app.type) === 'ongoing' || normalizeStatus(app.status) === 'ongoing' ? (
                             <span className="px-3 py-1.5 rounded-lg bg-[#FFF4E5] text-[#FF9800] font-bold text-[11px] uppercase tracking-wide">
                               Ongoing
+                            </span>
+                          ) : normalizeStatus(app.status) === 'completed' || normalizeStatus(app.type) === 'completed' ? (
+                            <span className="px-3 py-1.5 rounded-lg bg-gray-50 text-gray-500 font-bold text-[11px] uppercase tracking-wide">
+                              Completed
                             </span>
                           ) : (
                             <button 

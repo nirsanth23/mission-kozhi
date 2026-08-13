@@ -23,6 +23,12 @@ import com.hms.Backend.doctor.repository.DoctorReferralRepository;
 import com.hms.Backend.doctor.repository.DoctorVisitNoteRepository;
 import com.hms.Backend.doctor.repository.DoctorVisitNoteAttachmentRepository;
 import com.hms.Backend.doctor.repository.PatientVisitRepository;
+import com.hms.Backend.doctor.repository.InpatientHistoryRepository;
+import com.hms.Backend.doctor.model.DoctorInpatient;
+import com.hms.Backend.doctor.model.DischargedPatient;
+import com.hms.Backend.doctor.model.InpatientHistory;
+import com.hms.Backend.doctor.repository.DoctorInpatientRepository;
+import com.hms.Backend.doctor.repository.DischargedPatientRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -46,6 +52,9 @@ public class PatientVisitService {
     private final DoctorLabRequestRepository doctorLabRequestRepository;
     private final DoctorReferralRepository doctorReferralRepository;
     private final DoctorVisitNoteAttachmentRepository doctorVisitNoteAttachmentRepository;
+    private final InpatientHistoryRepository inpatientHistoryRepository;
+    private final DoctorInpatientRepository doctorInpatientRepository;
+    private final DischargedPatientRepository dischargedPatientRepository;
 
     // Creates a basic patient visit record (useful for generic or system-generated visits)
     @Transactional
@@ -62,7 +71,7 @@ public class PatientVisitService {
         String normalizedDoctorCode = normalizeRequired(doctorCode, "doctorCode is required");
 
         PatientVisit existingPendingVisit = patientVisitRepository
-            .findPendingConsultationVisits(normalizedPatientCode, normalizedDoctorCode)
+            .findOngoingConsultationVisits(normalizedPatientCode, normalizedDoctorCode)
             .stream()
             .findFirst()
             .orElse(null);
@@ -74,7 +83,7 @@ public class PatientVisitService {
         visit.setPatientCode(normalizedPatientCode);
         visit.setDoctorCode(normalizedDoctorCode);
         visit.setVisitType(visitType != null && !visitType.trim().isEmpty() ? visitType : "consultation");
-        visit.setStatus("pending");
+        visit.setStatus("ongoing");
         visit.setNotes(null);
 
         return patientVisitRepository.save(visit);
@@ -198,6 +207,8 @@ public class PatientVisitService {
             .toList();
         detailsDto.setReferrals(referrals);
 
+        detailsDto.setInpatientHistory(inpatientHistoryRepository.findByVisitId(visitId));
+
         return detailsDto;
     }
 
@@ -303,5 +314,82 @@ public class PatientVisitService {
         dto.setSeenAt(referral.getSeenAt());
         dto.setCreatedAt(referral.getCreatedAt());
         return dto;
+    }
+
+    @Transactional
+    public void cancelVisit(Long visitId) {
+        PatientVisit visit = patientVisitRepository.findById(visitId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Visit not found"));
+
+        if (!"ongoing".equalsIgnoreCase(visit.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only ongoing consultations can be cancelled");
+        }
+
+        // 1. Delete prescriptions linked to this visit
+        List<DoctorPrescription> prescriptions = doctorPrescriptionRepository.findByVisitIdOrderBySentToPharmacyAtDesc(visitId);
+        doctorPrescriptionRepository.deleteAll(prescriptions);
+
+        // 2. Delete lab requests linked to this visit
+        List<DoctorLabRequest> labRequests = doctorLabRequestRepository.findByVisitIdOrderBySentToLabAtDesc(visitId);
+        doctorLabRequestRepository.deleteAll(labRequests);
+
+        // 3. Delete referrals linked to this visit
+        List<DoctorReferral> referrals = doctorReferralRepository.findByVisitIdOrderByCreatedAtDesc(visitId);
+        doctorReferralRepository.deleteAll(referrals);
+
+        // 4. Revert InpatientHistory actions (ADMITTED, MOVED, DISCHARGED)
+        List<InpatientHistory> historyList = inpatientHistoryRepository.findByVisitId(visitId);
+        for (InpatientHistory h : historyList) {
+            String patientId = h.getPatientId();
+            if ("ADMITTED".equalsIgnoreCase(h.getActionType())) {
+                // If newly admitted, delete the active DoctorInpatient row
+                doctorInpatientRepository.findFirstByPatientIdAndStatusOrderByIdDesc(patientId, "In Ward")
+                    .ifPresent(doctorInpatientRepository::delete);
+            } else if ("MOVED".equalsIgnoreCase(h.getActionType())) {
+                // If moved, revert the ward/bed to previous values
+                doctorInpatientRepository.findFirstByPatientIdAndStatusOrderByIdDesc(patientId, "In Ward")
+                    .ifPresent(admission -> {
+                        admission.setWard(h.getPreviousWard());
+                        admission.setBed(h.getPreviousBed());
+                        doctorInpatientRepository.save(admission);
+                    });
+            } else if ("DISCHARGED".equalsIgnoreCase(h.getActionType())) {
+                // If discharged, move DischargedPatient back to DoctorInpatient and delete DischargedPatient
+                List<DischargedPatient> dischargedList = dischargedPatientRepository.findByPatientId(patientId);
+                if (!dischargedList.isEmpty()) {
+                    // Revert the latest discharge
+                    DischargedPatient dp = dischargedList.get(dischargedList.size() - 1);
+                    
+                    DoctorInpatient restInpatient = new DoctorInpatient();
+                    restInpatient.setPatientId(dp.getPatientId());
+                    restInpatient.setPatientName(dp.getPatientName());
+                    restInpatient.setWard(dp.getWard());
+                    restInpatient.setBed(dp.getBed());
+                    restInpatient.setDiagnosis(dp.getDiagnosis());
+                    restInpatient.setAdmissionDate(dp.getAdmissionDate());
+                    restInpatient.setDoctorId(dp.getDoctorId());
+                    restInpatient.setDoctorName(dp.getDoctorName());
+                    restInpatient.setStatus("In Ward");
+                    
+                    doctorInpatientRepository.save(restInpatient);
+                    dischargedPatientRepository.delete(dp);
+                }
+            }
+        }
+        inpatientHistoryRepository.deleteAll(historyList);
+
+        // 5. Delete notes and attachments
+        List<DoctorVisitNote> notes = doctorVisitNoteRepository.findByVisitIdOrderByCreatedAtDesc(visitId);
+        for (DoctorVisitNote note : notes) {
+            List<DoctorVisitNoteAttachment> attachments = doctorVisitNoteAttachmentRepository.findByNoteIdOrderByCreatedAtAsc(note.getId());
+            doctorVisitNoteAttachmentRepository.deleteAll(attachments);
+        }
+        doctorVisitNoteRepository.deleteAll(notes);
+
+        // 6. Delete doctor consultations
+        doctorConsultationRepository.findByVisitId(visitId).ifPresent(doctorConsultationRepository::delete);
+
+        // 7. Delete the PatientVisit record
+        patientVisitRepository.delete(visit);
     }
 }

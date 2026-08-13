@@ -9,6 +9,20 @@ const formatDateTime = (value) => {
     return '-';
   }
 
+  // Handle Java LocalDateTime serialized as array [year, month, day, hour, minute, second]
+  if (Array.isArray(value)) {
+    const [y, m, d, h = 0, min = 0, s = 0] = value;
+    const date = new Date(y, m - 1, d, h, min, s);
+    return date.toLocaleString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+  }
+
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) {
     return value;
@@ -97,6 +111,18 @@ const PatientNotesView = () => {
     : (Array.isArray(visitDetails.labRequests) ? visitDetails.labRequests : []);
   const referrals = Array.isArray(visitDetails.referrals) ? visitDetails.referrals : [];
 
+  const calculateDuration = (start, end) => {
+    if (!start || !end) return 'Unknown';
+    const startTime = new Date(start).getTime();
+    const endTime = new Date(end).getTime();
+    const diff = Math.max(0, endTime - startTime);
+    const minutes = Math.floor(diff / 60000);
+    const seconds = Math.floor((diff % 60000) / 1000);
+    if (minutes === 0 && seconds === 0) return 'Just now';
+    if (minutes === 0) return `${seconds} seconds`;
+    return `${minutes} mins ${seconds} secs`;
+  };
+
   return (
     <div className="flex flex-col gap-6 pb-10">
       <div className="flex items-start justify-between gap-4">
@@ -121,8 +147,11 @@ const PatientNotesView = () => {
         <h2 className="text-[26px] font-extrabold text-gray-900 leading-tight mb-2">
           {patient.patientCode}-{patient.name}
         </h2>
-        <p className="text-[14px] text-gray-500">Visit Type: {visitDetails.visit.visitType ? String(visitDetails.visit.visitType).replace('_', ' ') : '-'}</p>
-        <p className="text-[14px] text-gray-500">Date: {formatDateTime(visitDetails.visit.visitDate)}</p>
+        <div className="flex flex-col gap-1 mt-3">
+          <p className="text-[14px] text-gray-500"><span className="font-semibold text-gray-700">Visit Type:</span> {visitDetails.visit.visitType ? String(visitDetails.visit.visitType).replace('_', ' ') : '-'}</p>
+          <p className="text-[14px] text-gray-500"><span className="font-semibold text-gray-700">Date:</span> {formatDateTime(visitDetails.visit.visitDate)}</p>
+          <p className="text-[14px] text-gray-500"><span className="font-semibold text-gray-700">Duration:</span> {calculateDuration(visitDetails.visit.createdAt, visitDetails.visit.visitDate)}</p>
+        </div>
       </div>
 
       <div className="bg-white rounded-[2rem] p-6 shadow-[4px_0_20px_rgba(0,0,0,0.05)]">
@@ -269,6 +298,23 @@ const PatientNotesView = () => {
         )}
       </div>
 
+      {visitDetails.inpatientHistory && visitDetails.inpatientHistory.length > 0 && (
+        <div className="bg-white rounded-[2rem] p-6 shadow-[4px_0_20px_rgba(0,0,0,0.05)]">
+          <h2 className="text-[18px] font-bold text-gray-900 mb-4">Inpatient Actions</h2>
+          <div className="space-y-3">
+            {visitDetails.inpatientHistory.map((item) => (
+              <div key={item.id} className="rounded-xl border border-gray-100 bg-[#FCFCFD] p-4 flex justify-between items-start">
+                <div>
+                  <p className="text-[13px] font-bold text-indigo-700 capitalize">{item.actionType.toLowerCase()}</p>
+                  <p className="text-[14px] text-gray-700 whitespace-pre-wrap mt-1">{item.description}</p>
+                </div>
+                <div className="text-[11px] text-gray-400 font-semibold">{formatDateTime(item.actionDate)}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="bg-white rounded-[2rem] p-6 shadow-[4px_0_20px_rgba(0,0,0,0.05)]">
         <h2 className="text-[18px] font-bold text-gray-900 mb-4">Referrals</h2>
         {referrals.length === 0 ? (
@@ -278,6 +324,7 @@ const PatientNotesView = () => {
             {referrals.map((item) => (
               <div key={item.id} className="rounded-xl border border-gray-100 bg-[#FCFCFD] p-4">
                 <p className="text-[13px] font-semibold text-gray-800">To: {formatDoctorDisplayName(item.referredToDoctorName)} ({item.referredToDoctorCode})</p>
+                {item.notes && <p className="text-[13px] text-gray-600 whitespace-pre-wrap mt-1">Notes: {item.notes}</p>}
               </div>
             ))}
           </div>

@@ -32,7 +32,12 @@ public class OtpService {
     message.setText("Your Hospital Management System verification code is: " + otp
         + "\n\nPlease enter this code to complete registration.");
 
-    mailSender.send(message);
+    try {
+      mailSender.send(message);
+    } catch (Exception e) {
+      System.err.println("Failed to send OTP email to " + email + ". (SMTP may be down). The OTP is: " + otp);
+      e.printStackTrace();
+    }
   }
   //Verify otp
   public boolean verifyOtp(String email, String otp) {
