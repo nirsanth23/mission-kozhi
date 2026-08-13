@@ -36,6 +36,9 @@ public class DoctorLabTest {
     @Column(name = "result_type", nullable = false)
     private ResultType resultType;
 
+    @Column(name = "parameter_schema", columnDefinition = "TEXT")
+    private String parameterSchema;
+
     @Column(name = "active", nullable = false)
     private Boolean active = true;
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { 
   ArrowLeft, 
   Beaker, 
@@ -70,6 +70,11 @@ function SampleCollectionDetail() {
         getLabProfile().catch(() => null),
         getMyActiveTests().catch(() => [])
       ]);
+
+      if (testData.status === 'SAMPLE_COLLECTED' || testData.status === 'PROCESSING' || testData.status === 'COMPLETED') {
+        navigate(`/lab/requests/${itemId}`, { replace: true });
+        return;
+      }
 
       setTest(testData);
       setTechProfile(profileData);
@@ -236,7 +241,7 @@ function SampleCollectionDetail() {
         timer: 2000,
         showConfirmButton: false
       });
-      navigate('/lab/sample-collection');
+      navigate(`/lab/requests/${itemId}`);
     } catch (err) {
       Swal.fire({
         icon: 'error',
@@ -268,16 +273,21 @@ function SampleCollectionDetail() {
             {/* Breadcrumb and Back */}
             <div className="mb-6">
               <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-3">
-                <button onClick={() => navigate('/lab/dashboard')} className="hover:text-[#061E8A] transition-colors">Dashboard</button>
+                <Link to="/lab/dashboard" className="hover:text-[#061E8A] transition-colors">Dashboard</Link>
                 <span>›</span>
-                <button onClick={() => navigate('/lab/sample-collection')} className="hover:text-[#061E8A] transition-colors">Sample Collection</button>
+                <Link to="/lab/sample-collection" className="hover:text-[#061E8A] transition-colors">Sample Collection</Link>
                 <span>›</span>
                 <span className="text-gray-600 font-semibold">Collection Detail</span>
               </div>
-              <div className="flex items-start justify-between">
+              <div className="flex items-center justify-between">
                 <div>
-                  <h1 className="text-2xl font-bold text-[#0F2E6B] tracking-tight">Sample collection</h1>
-                  <p className="text-xs text-gray-500 font-semibold mt-0.5">Collect and register patient specimens accurately.</p>
+                  <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight flex items-center gap-2">
+                    <Beaker className="text-[#061E8A]" size={26} />
+                    Sample Collection Detail
+                  </h1>
+                  <p className="text-sm text-gray-400 font-medium mt-0.5">
+                    Review and complete sample collection for this test
+                  </p>
                 </div>
                 {test && (
                   <div className="flex items-center gap-2 shrink-0">

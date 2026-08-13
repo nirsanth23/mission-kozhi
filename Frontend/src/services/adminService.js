@@ -63,6 +63,11 @@ export const deleteBed = (id) => axios.delete(`${API_BASE}/beds/${id}`);
 export const assignBed = (id, data) => axios.post(`${API_BASE}/beds/${id}/assign`, data);
 export const getNextRoomNumber = (wardName) => axios.get(`${API_BASE}/beds/next-number/${encodeURIComponent(wardName)}`);
 
+// Department Room Endpoints
+export const getDepartmentRooms = (id) => axios.get(`${API_BASE}/settings/departments/${id}/rooms`);
+export const createDepartmentRoom = (id, data) => axios.post(`${API_BASE}/settings/departments/${id}/rooms`, data);
+export const getNextRoomNumberForDepartment = (id) => axios.get(`${API_BASE}/settings/departments/${id}/rooms/next-number`);
+
 // Doctor metadata endpoints
 export const getSpecializations = () => axios.get(`/api/doctors/specializations`);
 export const getAllDoctors = () => axios.get(`/api/doctors`);
@@ -107,6 +112,11 @@ export const getLabDashboardStats = async () => {
 
 export const getAllMedicines = async () => {
   const response = await axios.get(`/api/medicines`);
+  return response.data;
+};
+
+export const getAllMedicineGroups = async () => {
+  const response = await axios.get(`/api/medicine-groups`);
   return response.data;
 };
 
@@ -173,6 +183,42 @@ export const updateInventoryItem = async (id, data) => {
 
 export const deleteInventoryItem = async (id) => {
   const response = await axios.delete(`${API_BASE}/inventory/${id}`);
+  return response.data;
+};
+
+// Admin Inventory Medicine endpoints
+export const getAdminInventoryMedicines = async () => {
+  const response = await axios.get(`${API_BASE}/inventory-medicines`);
+  return response.data;
+};
+
+export const createAdminInventoryMedicine = async (data) => {
+  const response = await axios.post(`${API_BASE}/inventory-medicines`, data);
+  return response.data;
+};
+
+export const updateAdminInventoryMedicine = async (id, data) => {
+  const response = await axios.put(`${API_BASE}/inventory-medicines/${id}`, data);
+  return response.data;
+};
+
+export const deleteAdminInventoryMedicine = async (id) => {
+  const response = await axios.delete(`${API_BASE}/inventory-medicines/${id}`);
+  return response.data;
+};
+
+export const transferAdminInventoryMedicineToPharmacy = async (id, quantity) => {
+  const response = await axios.post(`${API_BASE}/inventory-medicines/${id}/transfer`, { quantity });
+  return response.data;
+};
+
+export const addAdminInventoryMedicineStockBatch = async (id, batchData) => {
+  const response = await axios.post(`${API_BASE}/inventory-medicines/${id}/batches`, batchData);
+  return response.data;
+};
+
+export const deleteAdminInventoryMedicineStockBatch = async (id, batchId) => {
+  const response = await axios.delete(`${API_BASE}/inventory-medicines/${id}/batches/${batchId}`);
   return response.data;
 };
 
@@ -303,3 +349,41 @@ export const sendUnitWeekNotification = async (staffType, unitName, weekStart, m
   });
   return response;
 };
+
+export const getStockMovements = async () => {
+  const response = await axios.get(`${API_BASE}/stock-movements`);
+  return response.data;
+};
+
+export const createStockMovement = async (payload) => {
+  const response = await axios.post(`${API_BASE}/stock-movements`, payload);
+  return response.data;
+};
+
+export const getPendingNurseSupplyRequests = async () => {
+  const response = await axios.get(`/api/nurse/supply-requests/pending`);
+  return response.data;
+};
+
+export const approveNurseSupplyRequest = async (id, approvedQty) => {
+  const response = await axios.put(`/api/nurse/supply-requests/${id}/approve`, null, {
+    params: { approvedQty }
+  });
+  return response.data;
+};
+
+export const rejectNurseSupplyRequest = async (id, remarks) => {
+  const response = await axios.put(`/api/nurse/supply-requests/${id}/reject`, null, {
+    params: { remarks }
+  });
+  return response.data;
+};
+
+export const createDirectTransfer = async (itemId, itemName, quantity, wardCode) => {
+  const response = await axios.post(`/api/nurse/supply-requests/direct-transfer`, null, {
+    params: { itemId, itemName, quantity, wardCode }
+  });
+  return response.data;
+};
+
+

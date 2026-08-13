@@ -1,153 +1,96 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import axios from "axios";
 import { 
   Plus, 
   Bed as BedIcon, 
   X,
   Calendar,
-  Clock
+  Clock,
+  Activity,
+  Layers,
+  Scissors
 } from "lucide-react";
 
-// Components
 import WardSidebar from "../components/ward/WardSidebar";
 import RoomCard from "../components/ward/RoomCard";
-import AssignmentModal from "../components/ward/AssignmentModal";
 
 // Services
 import { getAllBeds, getAllWards, createWard, createBed, deleteWard, getNextRoomNumber } from "../../../services/adminService";
 
-const roomCategories = [
-  { id: "Inpatient", name: "Inpatient Room", icon: <BedIcon size={16} /> },
-];
-
 const AdminWard = () => {
   const [wards, setWards] = useState([]);
   const [beds, setBeds] = useState([]);
-  const [nurses, setNurses] = useState([]);
-  const [doctors, setDoctors] = useState([]);
-  const [selectedWard, setSelectedWard] = useState(null);
+  const [departments, setDepartments] = useState([]);
+  const [selectedArea, setSelectedArea] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  // Tabs state
+  const [activeTab, setActiveTab] = useState("INPATIENT_WARD"); // INPATIENT_WARD, ICU_UNIT, SERVICE_ROOMS
+  const [activeServiceRoomTab, setActiveServiceRoomTab] = useState("OPERATION_THEATRE_ROOM"); // OPERATION_THEATRE_ROOM, DRESSING_ROOM, OPD_CONSULTATION_ROOM
 
   // Modals
   const [showAddWardModal, setShowAddWardModal] = useState(false);
   const [showAddBedModal, setShowAddBedModal] = useState(false);
-  const [showAssignModal, setShowAssignModal] = useState(null);
 
   // Forms
   const [newWardForm, setNewWardForm] = useState({
     name: "",
-    category: "General Ward",
+    departmentId: "",
+    category: "General",
     floor: "",
     capacity: 5,
-    description: ""
+    description: "",
+    clinicalAreaType: ""
   });
   const [newBedForm, setNewBedForm] = useState({ bedNumber: "", roomCategory: "Inpatient", roomType: "General" });
-  const [assignForm, setAssignForm] = useState({ 
-    nurseId: "", 
-    doctorId: "", 
-    workType: "General Care",
-    startDate: new Date().toISOString().split('T')[0],
-    endDate: "", 
-    shiftLabel: "Morning Shift"
-  });
-
+  
   const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
   const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
   const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-
-  const [allDoctors, setAllDoctors] = useState([]);
-  const getNurseName = (id) => nurses.find(n => n.nurseId === id)?.name || id;
-  const getDoctorName = (id) => allDoctors.find(d => d.doctorId === id)?.name || id;
 
   useEffect(() => {
     fetchInitialData();
   }, []);
 
-  // WHY: This effect re-fetches available staff whenever the Date or Shift changes in the Assignment Modal.
-  // This ensures we only assign nurses/doctors who are actually on duty that day.
-  useEffect(() => {
-    if (showAssignModal && assignForm.startDate) {
-      fetchAvailableNurses(assignForm.startDate, assignForm.shiftLabel, showAssignModal.wardCategory);
-      fetchAvailableDoctors(assignForm.startDate, assignForm.shiftLabel, showAssignModal.wardCategory);
-    }
-  }, [assignForm.startDate, assignForm.shiftLabel, showAssignModal]);
-
-  // WHY: Fetches nurses scheduled for a specific date, shift, and ward category (e.g. ICU or General).
-  const fetchAvailableNurses = async (date, shift, wardCategory) => {
-    try {
-      const response = await axios.get(`${API_BASE_URL}/api/admin/duty-schedule/nurses`, {
-        params: { date, shift, mainCategory: "Inpatient (IPD)", unitName: wardCategory },
-        headers
-      });
-      setNurses(response.data);
-    } catch (error) {
-      console.error("Error fetching nurses:", error);
-    }
-  };
-
-  const fetchAvailableDoctors = async (date, shift, wardCategory) => {
-    try {
-      const response = await axios.get(`${API_BASE_URL}/api/admin/duty-schedule/doctors`, {
-        params: { 
-          date, 
-          shift, 
-          mainCategory: "Inpatient (IPD)",
-          unitName: wardCategory 
-        },
-        headers
-      });
-      setDoctors(response.data);
-    } catch (error) {
-      console.error("Error fetching doctors:", error);
-    }
-  };
-
   const fetchInitialData = async () => {
     setLoading(true);
     try {
-      const today = new Date().toISOString().split('T')[0];
-      const [wardsRes, bedsRes, assignmentsRes, doctorAssignmentsRes, nursesRes, inpatientsRes, allDocsRes] = await Promise.all([
+      const [wardsRes, deptsRes, inpatientsRes] = await Promise.all([
         getAllWards(), 
-        getAllBeds(),
-        axios.get(`${API_BASE_URL}/api/admin/nurse-room-assignments?date=${today}`, { headers }),
-        axios.get(`${API_BASE_URL}/api/admin/doctor-room-assignments?date=${today}`, { headers }),
-        axios.get(`${API_BASE_URL}/api/admin/duty-schedule/nurses?date=${today}&mainCategory=Inpatient (IPD)`, { headers }),
-        axios.get(`${API_BASE_URL}/api/nurse/patients`, { headers }),
-        axios.get(`${API_BASE_URL}/api/doctors`, { headers })
+        axios.get(`${API_BASE_URL}/api/admin/settings/departments`, { headers }).catch(() => ({ data: [] })),
+        axios.get(`${API_BASE_URL}/api/nurse/patients`, { headers }).catch(() => ({ data: [] }))
       ]);
 
-      setWards(wardsRes.data);
-      setNurses(nursesRes.data);
-      setAllDoctors(allDocsRes.data);
+      const allWardsData = wardsRes.data || [];
+      // Normalize existing wards that have no clinicalAreaType to INPATIENT_WARD
+      const normalizedWards = allWardsData.map(w => ({
+        ...w,
+        clinicalAreaType: w.clinicalAreaType || "INPATIENT_WARD"
+      }));
 
-      const mergedBeds = bedsRes.data.map(bed => {
-        const roomAssignments = assignmentsRes.data.filter(a => 
-          a.roomNumber === String(bed.bedNumber) && 
-          a.wardUnit === bed.wardUnit && 
-          a.status === "Active"
-        );
-        
-        const roomDocAssignments = doctorAssignmentsRes.data.filter(a => 
-          a.roomNumber === String(bed.bedNumber) && 
-          a.wardUnit === bed.wardUnit && 
-          a.status === "Active"
-        );
-        
-        const ward = wardsRes.data.find(w => w.name === bed.wardUnit);
-        const patient = inpatientsRes.data.find(p => p.bed === String(bed.bedNumber) && p.room === bed.wardUnit);
+      setWards(normalizedWards);
+      setDepartments((deptsRes.data || []).filter(d => d.status === "Active"));
+      
+      let allRooms = [];
+      try {
+        const bedsRes = await getAllBeds();
+        allRooms = bedsRes.data || [];
+      } catch (err) {
+         console.warn("Could not fetch beds");
+      }
+
+      const mergedBeds = allRooms.map(bed => {
+        const ward = normalizedWards.find(w => w.name === bed.wardUnit || w.id === bed.wardId);
+        const patient = inpatientsRes.data?.find(p => p.bed === String(bed.bedNumber) && p.room === bed.wardUnit);
         
         return {
           ...bed,
           wardCategory: ward?.category,
-          activeAssignments: roomAssignments,
-          activeDoctorAssignments: roomDocAssignments,
           patientName: patient?.patientName,
           patientId: patient?.patientId
         };
       });
       setBeds(mergedBeds);
-
-      if (wardsRes.data.length > 0 && !selectedWard) setSelectedWard(wardsRes.data[0]);
     } catch (error) {
       console.error("Error fetching data:", error);
     } finally {
@@ -155,14 +98,102 @@ const AdminWard = () => {
     }
   };
 
+  // Derive current view context
+  const currentClinicalAreaType = activeTab === "SERVICE_ROOMS" ? activeServiceRoomTab : activeTab;
+  const isRoomBased = activeTab === "SERVICE_ROOMS";
+
+  const filteredWards = useMemo(() => {
+    return wards.filter(w => w.clinicalAreaType === currentClinicalAreaType);
+  }, [wards, currentClinicalAreaType]);
+
+  const getRequiredDepartmentType = () => {
+    switch (currentClinicalAreaType) {
+      case "INPATIENT_WARD": return "Clinical Department";
+      case "ICU_UNIT": return "Emergency & Critical Care";
+      case "OPERATION_THEATRE_ROOM": return "Surgical & Theatre Services";
+      case "DRESSING_ROOM": return "Dressing & Wound Care Services";
+      case "OPD_CONSULTATION_ROOM": return "Outpatient & Ambulatory Care";
+      default: return "Clinical Department";
+    }
+  };
+
+  const filteredDepartments = useMemo(() => {
+    const requiredType = getRequiredDepartmentType();
+    return departments.filter(d => d.type === requiredType);
+  }, [departments, currentClinicalAreaType]);
+
+  const displayAreas = useMemo(() => {
+    if (isRoomBased) {
+      return filteredDepartments.map(d => ({
+        id: `dept_${d.id}`,
+        realId: d.id,
+        name: d.name,
+        category: d.type,
+        floor: d.floor,
+        isDepartment: true
+      }));
+    } else {
+      return filteredWards.map(w => ({
+        id: w.id,
+        realId: w.id,
+        name: w.name,
+        category: w.category,
+        floor: w.floor,
+        isDepartment: false
+      }));
+    }
+  }, [isRoomBased, filteredDepartments, filteredWards]);
+
+  // Set selected area on tab change
+  useEffect(() => {
+    if (displayAreas.length > 0 && (!selectedArea || selectedArea.category !== getRequiredDepartmentType() && !isRoomBased || isRoomBased && selectedArea.category !== getRequiredDepartmentType())) {
+      setSelectedArea(displayAreas[0]);
+    } else if (displayAreas.length === 0) {
+      setSelectedArea(null);
+    }
+  }, [currentClinicalAreaType, displayAreas]);
+
+
+
+  const getEntityNames = () => {
+    switch (currentClinicalAreaType) {
+      case "INPATIENT_WARD": return { entity: "Ward", add: "Create Ward", room: "Room" };
+      case "ICU_UNIT": return { entity: "ICU Unit", add: "Create ICU Unit", room: "ICU Bed" };
+      case "OPERATION_THEATRE_ROOM": return { entity: "OT Department", add: "Add Room", room: "OT Room" };
+      case "DRESSING_ROOM": return { entity: "Dressing Dept", add: "Add Room", room: "Dressing Room" };
+      case "OPD_CONSULTATION_ROOM": return { entity: "OPD Dept", add: "Add Room", room: "OPD Room" };
+      default: return { entity: "Area", add: "Create Area", room: "Room" };
+    }
+  };
+
+  const { entity: entityName, add: addActionName, room: roomEntityName } = getEntityNames();
+
   const handleCreateWard = async (e) => {
     e.preventDefault();
+    if (!newWardForm.departmentId) {
+       alert("Please select a department");
+       return;
+    }
     try {
-      await createWard(newWardForm);
+      const payload = {
+        ...newWardForm,
+        clinicalAreaType: currentClinicalAreaType
+      };
+      await axios.post(`${API_BASE_URL}/api/admin/wards`, payload, { headers });
       await fetchInitialData();
       setShowAddWardModal(false);
+      setNewWardForm({
+        name: "", 
+        departmentId: "",
+        category: "General",
+        floor: "",
+        capacity: 5,
+        description: "",
+        clinicalAreaType: ""
+      });
     } catch (error) {
-      alert("Failed to create ward");
+      const errorMsg = error.response?.data?.message || error.message || "Unknown error";
+      alert(`Failed to create ${entityName}: ${errorMsg}`);
     }
   };
 
@@ -170,136 +201,75 @@ const AdminWard = () => {
     e.preventDefault();
     const roomNum = parseInt(newBedForm.bedNumber);
     if (!roomNum || roomNum <= 0) {
-      alert("Please enter a valid room number");
+      alert(`Please enter a valid ${roomEntityName} number`);
       return;
     }
     try {
       const payload = {
         ...newBedForm,
         bedNumber: roomNum,
-        wardUnit: selectedWard.name,
-        status: "Available"
+        wardId: selectedArea.isDepartment ? null : selectedArea.realId,
+        wardUnit: selectedArea.name,
+        status: "Available",
+        roomCategory: isRoomBased ? "Service" : "Inpatient",
       };
-      await createBed(payload);
+      
+      if (selectedArea.isDepartment) {
+        // Direct room in department
+        const { createDepartmentRoom } = await import('../../../services/adminService');
+        await createDepartmentRoom(selectedArea.realId, payload);
+      } else {
+        // Room in ward
+        await axios.post(`${API_BASE_URL}/api/admin/wards/${selectedArea.realId}/rooms`, payload, { headers });
+      }
+      
       await fetchInitialData();
       setShowAddBedModal(false);
       setNewBedForm({ bedNumber: "", roomCategory: "Inpatient", roomType: "General" });
     } catch (error) {
-      alert("Failed to create room");
+      alert(`Failed to create ${roomEntityName}`);
     }
-  };
-
-  const handleAssignStaff = async (e) => {
-    e.preventDefault();
-    if (!assignForm.nurseId && !assignForm.doctorId) {
-      alert("Please select at least one staff member!");
-      return;
-    }
-    try {
-      if (assignForm.nurseId) {
-        const existingNurse = showAssignModal.activeAssignments?.find(a => a.shiftLabel === assignForm.shiftLabel);
-        if (existingNurse && existingNurse.id) {
-          await axios.delete(`${API_BASE_URL}/api/admin/nurse-room-assignments/${existingNurse.id}`, { headers });
-        }
-        
-        const nursePayload = {
-          nurseId: assignForm.nurseId,
-          roomId: showAssignModal.id,
-          roomNumber: String(showAssignModal.bedNumber),
-          wardUnit: showAssignModal.wardUnit,
-          startDate: assignForm.startDate,
-          assignmentDate: assignForm.startDate,
-          shiftLabel: assignForm.shiftLabel,
-          assignmentCategory: showAssignModal.roomCategory,
-          workType: "General Care",
-          status: "Active"
-        };
-        await axios.post(`${API_BASE_URL}/api/admin/nurse-room-assignments`, nursePayload, { headers });
-      }
-
-      if (assignForm.doctorId) {
-        const existingDoc = showAssignModal.activeDoctorAssignments?.find(a => a.shiftLabel === assignForm.shiftLabel);
-        if (existingDoc && existingDoc.id) {
-          await axios.delete(`${API_BASE_URL}/api/admin/doctor-room-assignments/${existingDoc.id}`, { headers });
-        }
-        
-        const docPayload = {
-          doctorId: assignForm.doctorId,
-          roomId: showAssignModal.id,
-          roomNumber: String(showAssignModal.bedNumber),
-          wardUnit: showAssignModal.wardUnit,
-          assignmentDate: assignForm.startDate,
-          shiftLabel: assignForm.shiftLabel,
-          workType: "In-charge",
-          status: "Active"
-        };
-        await axios.post(`${API_BASE_URL}/api/admin/doctor-room-assignments`, docPayload, { headers });
-      }
-
-      alert("Assignments updated successfully!");
-      setShowAssignModal(null);
-      setAssignForm({ 
-        nurseId: "", 
-        doctorId: "", 
-        workType: "General Care",
-        startDate: new Date().toISOString().split('T')[0],
-        endDate: "", 
-        shiftLabel: "Morning Shift"
-      }); 
-      fetchInitialData();
-    } catch (error) {
-      console.error("Assignment error:", error);
-      alert("Failed to update assignments.");
-    }
-  };
-
-  const handleOpenAssignModal = (room, shift) => {
-    if (room.status !== 'Occupied') {
-      alert("Cannot assign staff to an empty room.");
-      return;
-    }
-    setAssignForm({ 
-      ...assignForm,
-      nurseId: "",
-      doctorId: "",
-      shiftLabel: shift || "Morning Shift",
-      startDate: new Date().toISOString().split('T')[0]
-    });
-    setShowAssignModal(room);
   };
 
   const handleDeleteWard = async (id, name) => {
     if (window.confirm(`Delete "${name}"?`)) {
       try {
         await deleteWard(id);
-        if (selectedWard?.id === id) setSelectedWard(null);
+        if (selectedArea?.realId === id) setSelectedArea(null);
         fetchInitialData();
       } catch (error) {
-        alert("Failed to delete ward.");
+        alert(`Failed to delete ${entityName}.`);
       }
     }
   };
 
   const handleOpenAddRoomModal = async () => {
-    if (!selectedWard) return alert("Select a ward first");
+    if (!selectedArea) return alert(`Select a ${entityName} first`);
     try {
-      const res = await getNextRoomNumber(selectedWard.name);
-      setNewBedForm({ ...newBedForm, bedNumber: res.data });
+      if (selectedArea.isDepartment) {
+        const { getNextRoomNumberForDepartment } = await import('../../../services/adminService');
+        const res = await getNextRoomNumberForDepartment(selectedArea.realId);
+        setNewBedForm({ ...newBedForm, bedNumber: res.data.nextNumber || res.data });
+      } else {
+        const res = await getNextRoomNumber(selectedArea.name);
+        setNewBedForm({ ...newBedForm, bedNumber: res.data });
+      }
       setShowAddBedModal(true);
     } catch (error) {
       setShowAddBedModal(true);
     }
   };
 
-  const filteredBeds = selectedWard ? beds.filter(b => b.wardUnit === selectedWard.name) : [];
+  const filteredBeds = selectedArea ? beds.filter(b => b.wardUnit === selectedArea.name || b.wardId === selectedArea.realId || b.departmentId === selectedArea.realId) : [];
 
-  // Derived metrics for summary cards
-  const totalWards = wards.length;
-  const totalRooms = beds.length;
-  const occupiedRooms = beds.filter(b => b.status === 'Occupied').length;
-  const availableRooms = beds.filter(b => b.status === 'Available').length;
+  // Derived metrics for summary cards based on the active tab context
+  const totalWards = displayAreas.length;
+  const currentAreaBeds = beds.filter(b => displayAreas.some(w => w.name === b.wardUnit || w.realId === b.wardId || w.realId === b.departmentId));
+  const totalRooms = currentAreaBeds.length;
+  const occupiedRooms = currentAreaBeds.filter(b => b.status === 'Occupied').length;
+  const availableRooms = currentAreaBeds.filter(b => b.status === 'Available').length;
 
-  if (loading) return <div className="p-8 text-center font-medium text-gray-500">Loading Ward Infrastructure...</div>;
+  if (loading) return <div className="p-8 text-center font-medium text-gray-500">Loading Clinical Areas...</div>;
 
   return (
     <div className="max-w-[1600px] mx-auto min-h-screen pb-12 font-sans bg-gray-50/30 p-2 flex flex-col gap-6">
@@ -307,41 +277,99 @@ const AdminWard = () => {
       {/* HEADER */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
         <div>
-          <h1 className="text-3xl font-bold text-[#0A1B44] tracking-tight">Ward Management</h1>
-          <p className="text-sm text-gray-500 mt-1">Manage wards, rooms, occupancy, and clinical staff assignments</p>
+          <h1 className="text-3xl font-bold text-[#0A1B44] tracking-tight">Clinical Area Management</h1>
+          <p className="text-sm text-gray-500 mt-1">Manage inpatient wards, ICU units, and clinical service rooms</p>
         </div>
         <div className="flex gap-4">
           <button 
             onClick={handleOpenAddRoomModal}
             className="px-6 py-3 bg-[#0A1B44] text-white rounded-lg font-bold text-sm hover:bg-[#061E8A] transition shadow-md flex items-center gap-2"
           >
-            <Plus size={16} /> Add Room
+            <Plus size={16} /> Add {roomEntityName}
           </button>
         </div>
       </div>
 
+      {/* TABS */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-2 flex gap-2">
+        <button
+          onClick={() => setActiveTab("INPATIENT_WARD")}
+          className={`flex-1 py-3 text-sm font-bold rounded-lg transition-all ${
+            activeTab === "INPATIENT_WARD" ? "bg-blue-50 text-blue-700" : "text-gray-500 hover:bg-gray-50"
+          }`}
+        >
+          Inpatient Wards
+        </button>
+        <button
+          onClick={() => setActiveTab("ICU_UNIT")}
+          className={`flex-1 py-3 text-sm font-bold rounded-lg transition-all ${
+            activeTab === "ICU_UNIT" ? "bg-red-50 text-red-700" : "text-gray-500 hover:bg-gray-50"
+          }`}
+        >
+          ICU Units
+        </button>
+        <button
+          onClick={() => setActiveTab("SERVICE_ROOMS")}
+          className={`flex-1 py-3 text-sm font-bold rounded-lg transition-all ${
+            activeTab === "SERVICE_ROOMS" ? "bg-purple-50 text-purple-700" : "text-gray-500 hover:bg-gray-50"
+          }`}
+        >
+          Service Rooms
+        </button>
+      </div>
+
+      {/* SUB-TABS FOR SERVICE ROOMS */}
+      {activeTab === "SERVICE_ROOMS" && (
+        <div className="flex gap-4 border-b border-gray-200 pb-2">
+          <button
+            onClick={() => setActiveServiceRoomTab("OPERATION_THEATRE_ROOM")}
+            className={`px-4 py-2 text-sm font-bold rounded-full transition-all ${
+              activeServiceRoomTab === "OPERATION_THEATRE_ROOM" ? "bg-purple-600 text-white shadow" : "bg-white text-gray-600 border border-gray-200"
+            }`}
+          >
+            Operation Theatre Rooms
+          </button>
+          <button
+            onClick={() => setActiveServiceRoomTab("DRESSING_ROOM")}
+            className={`px-4 py-2 text-sm font-bold rounded-full transition-all ${
+              activeServiceRoomTab === "DRESSING_ROOM" ? "bg-purple-600 text-white shadow" : "bg-white text-gray-600 border border-gray-200"
+            }`}
+          >
+            Dressing Rooms
+          </button>
+          <button
+            onClick={() => setActiveServiceRoomTab("OPD_CONSULTATION_ROOM")}
+            className={`px-4 py-2 text-sm font-bold rounded-full transition-all ${
+              activeServiceRoomTab === "OPD_CONSULTATION_ROOM" ? "bg-purple-600 text-white shadow" : "bg-white text-gray-600 border border-gray-200"
+            }`}
+          >
+            OPD / Consultation Rooms
+          </button>
+        </div>
+      )}
+
       {/* KPI SUMMARY CARDS */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 border-l-4 border-l-blue-500 hover:shadow-md transition-shadow group">
-          <div className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Total Wards</div>
+          <div className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Total {entityName}s</div>
           <div className="text-3xl font-black text-gray-900 flex justify-between items-center">
             {totalWards}
           </div>
         </div>
         <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 border-l-4 border-l-indigo-500 hover:shadow-md transition-shadow group">
-          <div className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Total Rooms</div>
+          <div className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Total {roomEntityName}s</div>
           <div className="text-3xl font-black text-gray-900 flex justify-between items-center">
             {totalRooms}
           </div>
         </div>
         <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 border-l-4 border-l-orange-500 hover:shadow-md transition-shadow group">
-          <div className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Occupied Rooms</div>
+          <div className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Occupied {roomEntityName}s</div>
           <div className="text-3xl font-black text-gray-900 flex justify-between items-center">
             {occupiedRooms}
           </div>
         </div>
         <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 border-l-4 border-l-green-500 hover:shadow-md transition-shadow group">
-          <div className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Available Rooms</div>
+          <div className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Available {roomEntityName}s</div>
           <div className="text-3xl font-black text-gray-900 flex justify-between items-center">
             {availableRooms}
           </div>
@@ -350,21 +378,24 @@ const AdminWard = () => {
 
       <div className="flex gap-6 h-[600px] flex-1">
         <WardSidebar 
-          wards={wards} 
+          wards={displayAreas} 
           beds={beds} 
-          selectedWard={selectedWard} 
-          setSelectedWard={setSelectedWard} 
+          selectedWard={selectedArea} 
+          setSelectedWard={setSelectedArea} 
           setShowAddWardModal={setShowAddWardModal} 
-          handleDeleteWard={handleDeleteWard} 
+          handleDeleteWard={handleDeleteWard}
+          titleOverride={isRoomBased ? "Departments" : `${entityName}s`}
+          addBtnOverride={isRoomBased ? addActionName : addActionName}
+          onAddClick={isRoomBased ? handleOpenAddRoomModal : null}
         />
 
         <div className="flex-1 bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col">
           <div className="p-6 border-b border-gray-50 flex items-center justify-between bg-gray-50/50">
             <div>
               <h2 className="text-xl font-bold text-[#0A1B44]">
-                {selectedWard?.name || "Select a Ward"}
+                {selectedArea?.name || `Select a ${entityName}`}
               </h2>
-              <p className="text-xs text-gray-500 font-medium mt-1">Room Management & Clinical Staff Assignment</p>
+              <p className="text-xs text-gray-500 font-medium mt-1">{roomEntityName} Management</p>
             </div>
           </div>
 
@@ -374,15 +405,12 @@ const AdminWard = () => {
                 <RoomCard 
                   key={room.id} 
                   room={room} 
-                  getNurseName={getNurseName} 
-                  getDoctorName={getDoctorName} 
-                  handleOpenAssignModal={handleOpenAssignModal} 
                 />
               ))}
             </div>
             {filteredBeds.length === 0 && (
               <div className="w-full text-center p-12 text-gray-400 font-medium">
-                No rooms configured for this ward yet.
+                No {roomEntityName.toLowerCase()}s configured for this {entityName.toLowerCase()} yet.
               </div>
             )}
           </div>
@@ -393,37 +421,37 @@ const AdminWard = () => {
       {showAddWardModal && (
         <div className="fixed inset-0 z-50 bg-gray-900/40 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl w-full max-w-lg p-10 shadow-2xl animate-in zoom-in-95 duration-200">
-            <h2 className="text-2xl font-black text-gray-900 mb-8">Create New Ward</h2>
+            <h2 className="text-2xl font-black text-gray-900 mb-8">{addActionName}</h2>
             <form onSubmit={handleCreateWard} className="space-y-6">
-              <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Ward Name</label>
-                <input 
-                  type="text" required
-                  className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold"
-                  value={newWardForm.name}
-                  onChange={e => setNewWardForm({...newWardForm, name: e.target.value})}
-                  placeholder="e.g. General Ward A"
-                />
-              </div>
               <div className="grid grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Category</label>
+                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Department</label>
                   <select 
                     className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold"
-                    value={newWardForm.category}
-                    onChange={e => setNewWardForm({...newWardForm, category: e.target.value})}
+                    value={newWardForm.departmentId}
+                    onChange={e => setNewWardForm({...newWardForm, departmentId: e.target.value})}
+                    required
                   >
-                    <option value="General Ward">General Ward</option>
-                    <option value="Intensive Care Unit (ICU)">Intensive Care Unit (ICU)</option>
-                    <option value="Pediatric Ward">Pediatric Ward</option>
-                    <option value="Maternity Ward">Maternity Ward</option>
-                    <option value="Surgical Ward">Surgical Ward</option>
-                    <option value="Emergency Observation">Emergency Observation</option>
-                    <option value="Cardiac Care Unit (CCU)">Cardiac Care Unit (CCU)</option>
-                    <option value="Neonatal ICU">Neonatal ICU</option>
-                    <option value="Operation Theater">Operation Theater</option>
+                    <option value="">-- Select --</option>
+                    {filteredDepartments.map(dept => (
+                      <option key={dept.id} value={dept.id}>
+                        {dept.name} - {dept.code}
+                      </option>
+                    ))}
                   </select>
                 </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">{entityName} Name (Optional)</label>
+                  <input 
+                    type="text"
+                    className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold"
+                    value={newWardForm.name}
+                    onChange={e => setNewWardForm({...newWardForm, name: e.target.value})}
+                    placeholder="Auto-generated if empty"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-6">
                 <div>
                   <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Floor Number</label>
                   <input 
@@ -434,15 +462,15 @@ const AdminWard = () => {
                     placeholder="1"
                   />
                 </div>
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Number of Rooms</label>
-                <input 
-                  type="number" required min="1" max="50"
-                  className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold"
-                  value={newWardForm.capacity}
-                  onChange={e => setNewWardForm({...newWardForm, capacity: parseInt(e.target.value) || 0})}
-                />
+                <div>
+                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Number of {roomEntityName}s</label>
+                  <input 
+                    type="number" required min="1" max="50"
+                    className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold"
+                    value={newWardForm.capacity}
+                    onChange={e => setNewWardForm({...newWardForm, capacity: parseInt(e.target.value) || 0})}
+                  />
+                </div>
               </div>
               <div className="flex gap-4 pt-4">
                 <button type="button" onClick={() => setShowAddWardModal(false)} className="flex-1 py-4 font-bold text-gray-400">Cancel</button>
@@ -456,11 +484,11 @@ const AdminWard = () => {
       {showAddBedModal && (
         <div className="fixed inset-0 z-50 bg-gray-900/40 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl w-full max-w-lg p-10 shadow-2xl animate-in zoom-in-95 duration-200">
-            <h2 className="text-2xl font-black text-gray-900 mb-8">Configure New Room</h2>
+            <h2 className="text-2xl font-black text-gray-900 mb-8">Create {roomEntityName}</h2>
             <form onSubmit={handleCreateBed} className="space-y-6">
               <div className="grid grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Room Number</label>
+                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">{roomEntityName} Number</label>
                   <input 
                     type="number"
                     className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold"
@@ -470,7 +498,7 @@ const AdminWard = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Room Type</label>
+                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Type</label>
                   <select 
                     className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold"
                     value={newBedForm.roomType}
@@ -484,23 +512,12 @@ const AdminWard = () => {
               </div>
               <div className="flex gap-4 pt-4">
                 <button type="button" onClick={() => setShowAddBedModal(false)} className="flex-1 py-4 font-bold text-gray-400">Cancel</button>
-                <button type="submit" className="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-bold shadow-lg shadow-blue-100">Create Room</button>
+                <button type="submit" className="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-bold shadow-lg shadow-blue-100">Create {roomEntityName}</button>
               </div>
             </form>
           </div>
         </div>
       )}
-
-      <AssignmentModal 
-        showAssignModal={showAssignModal}
-        setShowAssignModal={setShowAssignModal}
-        assignForm={assignForm}
-        setAssignForm={setAssignForm}
-        nurses={nurses}
-        doctors={doctors}
-        loading={loading}
-        handleAssignStaff={handleAssignStaff}
-      />
     </div>
   );
 };

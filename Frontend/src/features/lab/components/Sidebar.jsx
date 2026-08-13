@@ -2,9 +2,9 @@ import React, { useState, useEffect } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { 
   Home, 
-  ClipboardPlus, 
-  Droplet, 
-  TestTube, 
+  ClipboardList, 
+  Beaker, 
+  Cpu, 
   FileText, 
   FileStack, 
   Microscope, 
@@ -13,14 +13,16 @@ import {
   HelpCircle,
   LogOut,
   ChevronDown,
-  ShieldCheck
+  ShieldCheck,
+  MessageSquare
 } from "lucide-react";
-import { getLabProfile, getPendingValidation } from "../services/labService";
+import { getLabProfile, getPendingValidation, getUnreadMessageCount } from "../services/labService";
 
 const Sidebar = () => {
   const navigate = useNavigate();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
+  const [unreadMessages, setUnreadMessages] = useState(0);
   const [profile, setProfile] = useState({
     name: "Loading...",
     profilePic: null
@@ -44,24 +46,44 @@ const Sidebar = () => {
     }
   };
 
+  const fetchUnreadMessages = async () => {
+    try {
+      const data = await getUnreadMessageCount();
+      setUnreadMessages(data.count || 0);
+    } catch (error) {
+      console.error("Error fetching unread messages for sidebar:", error);
+      setUnreadMessages(0);
+    }
+  };
+
   useEffect(() => {
     fetchProfile();
     fetchPendingCount();
+    fetchUnreadMessages();
     window.addEventListener('labProfileUpdated', fetchProfile);
     window.addEventListener('labPendingValidationUpdated', fetchPendingCount);
+    window.addEventListener('labUnreadMessageCountUpdated', fetchUnreadMessages);
+
+    const interval = setInterval(() => {
+      fetchUnreadMessages();
+    }, 15000);
+
     return () => {
       window.removeEventListener('labProfileUpdated', fetchProfile);
       window.removeEventListener('labPendingValidationUpdated', fetchPendingCount);
+      window.removeEventListener('labUnreadMessageCountUpdated', fetchUnreadMessages);
+      clearInterval(interval);
     };
   }, []);
 
   const menuItems = [
     { icon: Home, label: "Dashboard", path: "/lab/dashboard" },
-    { icon: ClipboardPlus, label: "Test Orders", path: "/lab/tests" },
-    { icon: Droplet, label: "Sample Collection", path: "/lab/sample-collection" },
-    { icon: TestTube, label: "Test Processing", path: "/lab/test-processing" },
+    { icon: ClipboardList, label: "Test Orders", path: "/lab/tests" },
+    { icon: Beaker, label: "Sample Collection", path: "/lab/sample-collection" },
+    { icon: Cpu, label: "Test Processing", path: "/lab/test-processing" },
     { icon: FileText, label: "Report Entry", path: "/lab/upload" },
     { icon: ShieldCheck, label: "Validate & Release", path: "/lab/validate-release", badge: true },
+    { icon: MessageSquare, label: "Messages", path: "/lab/messages", messageBadge: true },
     { icon: FileStack, label: "Reports Archive", path: "/lab/reports-archive" },
     { icon: Microscope, label: "Lab Services", path: "/lab/availability" },
     { icon: Package, label: "Inventory", path: "/lab/inventory" },
@@ -87,20 +109,27 @@ const Sidebar = () => {
               <li key={item.label} className="pl-4">
                 <NavLink
                   to={item.path}
-                  className={({ isActive }) =>
-                    `flex items-center justify-between py-2.5 px-6 transition-all duration-300 rounded-l-[12px]
-                    ${isActive 
+                  className={({ isActive }) => {
+                    const isRequestDetail = item.path === "/lab/tests" && window.location.pathname.startsWith("/lab/requests/");
+                    const active = isActive || isRequestDetail;
+                    return `flex items-center justify-between py-2.5 px-6 transition-all duration-300 rounded-l-[12px]
+                    ${active 
                       ? "bg-white text-[#061E8A] font-bold shadow-lg" 
-                      : "text-white/80 hover:text-white hover:bg-white/10"}`
-                  }
+                      : "text-white/80 hover:text-white hover:bg-white/10"}`;
+                  }}
                 >
                   <div className="flex items-center gap-4">
                     <Icon size={20} />
-                    <span className="text-[14px]">{item.label}</span>
+                    <span className="text-[14px] whitespace-nowrap">{item.label}</span>
                   </div>
                   {item.badge && pendingCount > 0 && (
-                    <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 mr-4 animate-pulse">
+                    <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 mr-0 animate-pulse">
                       {pendingCount}
+                    </span>
+                  )}
+                  {item.messageBadge && unreadMessages > 0 && (
+                    <span className="bg-blue-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 mr-0">
+                      {unreadMessages > 9 ? '9+' : unreadMessages}
                     </span>
                   )}
                 </NavLink>

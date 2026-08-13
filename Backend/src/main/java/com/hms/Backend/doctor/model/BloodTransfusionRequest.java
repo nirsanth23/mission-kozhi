@@ -53,7 +53,7 @@ public class BloodTransfusionRequest {
             createdAt = LocalDateTime.now();
         }
         if (requestId == null) {
-            requestId = "BR-DOC-" + System.currentTimeMillis();
+            requestId = "TRX-" + (10000 + (int)(Math.random() * 90000));
         }
         if (status == null) {
             status = "Pending";

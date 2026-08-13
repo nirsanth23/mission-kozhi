@@ -41,6 +41,32 @@ const INITIAL_LOGS = [
   }
 ];
 
+const getCategoryCode = (categoryName) => {
+  if (!categoryName) return "GEN";
+  const cat = categoryName.trim().toLowerCase();
+  if (cat.includes("equipment")) return "EQU";
+  if (cat.includes("furniture")) return "FUR";
+  if (cat.includes("facility")) return "FAC";
+  if (cat.includes("it") || cat.includes("hardware")) return "ITH";
+  const clean = categoryName.replace(/[^a-zA-Z]/g, "").toUpperCase();
+  return clean.slice(0, 3) || "GEN";
+};
+
+const generateAssetId = (categoryName, currentAssets = []) => {
+  const code = getCategoryCode(categoryName);
+  const regex = new RegExp(`^AST-${code}-(\\d+)$`, "i");
+  let maxNum = 0;
+  (currentAssets || []).forEach((a) => {
+    const idStr = a.assetId || a.id || "";
+    const match = String(idStr).match(regex);
+    if (match) {
+      const num = parseInt(match[1], 10);
+      if (num > maxNum) maxNum = num;
+    }
+  });
+  return `AST-${code}-${maxNum + 1}`;
+};
+
 export default function Assets() {
   const [assets, setAssets] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -64,7 +90,7 @@ export default function Assets() {
   });
 
   const [search, setSearch] = useState("");
-  const [activeTab, setActiveTab] = useState("All"); // All, Equipment, Furniture
+  const [activeTab, setActiveTab] = useState("All"); // All, Clinical Equipment, Furniture, Facility Asset, IT Hardware
   const [categoryFilter, setCategoryFilter] = useState("All");
 
   // Pagination states
@@ -93,6 +119,7 @@ export default function Assets() {
     category: "Clinical Equipment",
     purchaseDate: "",
     purchaseValue: "",
+    currentValue: "",
     location: "",
     subLocation: ""
   });
@@ -122,12 +149,8 @@ export default function Assets() {
   // Handle open modal for adding asset
   const handleAddClick = () => {
     setEditingAsset(null);
-    const assetNumbers = assets.map((a) => {
-      const match = String(a.assetId || a.id).match(/^Asset-(\d+)$/i);
-      return match ? Number(match[1]) : 0;
-    });
-    const nextNumber = assetNumbers.length > 0 ? Math.max(...assetNumbers) + 1 : 1;
-    const generatedId = `Asset-${nextNumber}`;
+    const initialCategory = "Clinical Equipment";
+    const generatedId = generateAssetId(initialCategory, assets);
 
     setForm({
       id: generatedId,
@@ -135,13 +158,25 @@ export default function Assets() {
       badge: "STANDARD",
       badgeType: "standard",
       serialNumber: "",
-      category: "Clinical Equipment",
+      category: initialCategory,
       purchaseDate: new Date().toISOString().split("T")[0],
       purchaseValue: "",
+      currentValue: "",
       location: "",
       subLocation: ""
     });
     setIsModalOpen(true);
+  };
+
+  const handleCategoryChange = (newCategory) => {
+    setForm(prev => {
+      const newId = editingAsset ? prev.id : generateAssetId(newCategory, assets);
+      return {
+        ...prev,
+        category: newCategory,
+        id: newId
+      };
+    });
   };
 
   // Handle open modal for editing
@@ -156,6 +191,7 @@ export default function Assets() {
       category: asset.category,
       purchaseDate: asset.purchaseDate,
       purchaseValue: String(asset.purchaseValue),
+      currentValue: asset.currentValue !== undefined && asset.currentValue !== null ? String(asset.currentValue) : String(asset.purchaseValue),
       location: asset.location,
       subLocation: asset.subLocation || ""
     });
@@ -170,72 +206,126 @@ export default function Assets() {
   // Handle maintenance status toggle
   const handleMaintenanceClick = (asset) => {
     const isCurrentlyInMaintenance = asset.badge === "MAINTENANCE DUE";
-    const title = isCurrentlyInMaintenance
-      ? "Restore Asset to Service?"
-      : "Send Asset to Maintenance?";
-    const text = isCurrentlyInMaintenance
-      ? `Are you sure you want to restore ${asset.name} to operational status?`
-      : `Are you sure you want to send ${asset.name} to maintenance?`;
-    const confirmButtonText = isCurrentlyInMaintenance
-      ? "Yes, Restore to Service"
-      : "Yes, Send to Maintenance";
-    const confirmButtonColor = isCurrentlyInMaintenance ? "#10B981" : "#F59E0B";
 
-    Swal.fire({
-      title,
-      text,
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor,
-      cancelButtonColor: "#061E8A",
-      confirmButtonText,
-      cancelButtonText: "Cancel"
-    }).then(async (result) => {
-      if (result.isConfirmed) {
-        try {
-          const payload = {
-            ...asset,
-            assetId: asset.assetId || asset.id,
-            name: asset.name,
-            badge: isCurrentlyInMaintenance ? "STANDARD" : "MAINTENANCE DUE",
-            badgeType: isCurrentlyInMaintenance ? "standard" : "warning",
-            serialNumber: "",
-            category: asset.category,
-            purchaseDate: asset.purchaseDate,
-            purchaseValue: asset.purchaseValue,
-            location: asset.location,
-            subLocation: asset.subLocation
-          };
-
-          await updateAsset(asset.id, payload);
-
-          // Add entry to activity logs
-          const newLog = {
-            id: `LOG-${Math.floor(1000 + Math.random() * 9000)}-MNT`,
-            message: isCurrentlyInMaintenance
-              ? `Asset ${asset.name} was returned to active service by ${getAdminName()}.`
-              : `Asset ${asset.name} was checked in for maintenance by ${getAdminName()}.`,
-            time: "Just now"
-          };
-          setLogs((prev) => [newLog, ...prev.slice(0, 49)]);
-
-          Swal.fire({
-            toast: true,
-            position: "top-end",
-            icon: "success",
-            title: isCurrentlyInMaintenance
-              ? `${asset.name} is now Operational.`
-              : `${asset.name} sent to Maintenance.`,
-            showConfirmButton: false,
-            timer: 2000
-          });
-          fetchAssets();
-        } catch (err) {
-          console.error("Failed to update asset maintenance status:", err);
-          Swal.fire("Error", "Failed to update asset maintenance status.", "error");
+    if (isCurrentlyInMaintenance) {
+      Swal.fire({
+        title: "Restore Asset to Service",
+        text: `Enter the current product value for ${asset.name} (Original Purchase Value: $${asset.purchaseValue}):`,
+        input: "number",
+        inputAttributes: {
+          min: 0,
+          step: "0.01"
+        },
+        inputValue: asset.currentValue !== undefined && asset.currentValue !== null ? asset.currentValue : asset.purchaseValue,
+        showCancelButton: true,
+        confirmButtonColor: "#10B981",
+        cancelButtonColor: "#061E8A",
+        confirmButtonText: "Restore to Service",
+        cancelButtonText: "Cancel",
+        inputValidator: (value) => {
+          if (!value || isNaN(parseFloat(value)) || parseFloat(value) < 0) {
+            return "Please enter a valid positive number.";
+          }
         }
-      }
-    });
+      }).then(async (result) => {
+        if (result.isConfirmed) {
+          const newCurrentValue = parseFloat(result.value);
+          try {
+            const payload = {
+              ...asset,
+              assetId: asset.assetId || asset.id,
+              name: asset.name,
+              badge: "STANDARD",
+              badgeType: "standard",
+              serialNumber: "",
+              category: asset.category,
+              purchaseDate: asset.purchaseDate,
+              purchaseValue: asset.purchaseValue,
+              currentValue: newCurrentValue,
+              location: asset.location,
+              subLocation: asset.subLocation
+            };
+
+            await updateAsset(asset.id, payload);
+
+            // Add entry to activity logs
+            const newLog = {
+              id: `LOG-${Math.floor(1000 + Math.random() * 9000)}-MNT`,
+              message: `Asset ${asset.name} was returned to active service with a value of $${newCurrentValue} by ${getAdminName()}.`,
+              time: "Just now"
+            };
+            setLogs((prev) => [newLog, ...prev.slice(0, 49)]);
+
+            Swal.fire({
+              toast: true,
+              position: "top-end",
+              icon: "success",
+              title: `${asset.name} is now Operational.`,
+              showConfirmButton: false,
+              timer: 2000
+            });
+            fetchAssets();
+          } catch (err) {
+            console.error("Failed to update asset status:", err);
+            Swal.fire("Error", "Failed to restore asset to service.", "error");
+          }
+        }
+      });
+    } else {
+      // Send to maintenance
+      Swal.fire({
+        title: "Send Asset to Maintenance?",
+        text: `Are you sure you want to send ${asset.name} to maintenance?`,
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonColor: "#F59E0B",
+        cancelButtonColor: "#061E8A",
+        confirmButtonText: "Yes, Send to Maintenance",
+        cancelButtonText: "Cancel"
+      }).then(async (result) => {
+        if (result.isConfirmed) {
+          try {
+            const payload = {
+              ...asset,
+              assetId: asset.assetId || asset.id,
+              name: asset.name,
+              badge: "MAINTENANCE DUE",
+              badgeType: "warning",
+              serialNumber: "",
+              category: asset.category,
+              purchaseDate: asset.purchaseDate,
+              purchaseValue: asset.purchaseValue,
+              currentValue: asset.currentValue,
+              location: asset.location,
+              subLocation: asset.subLocation
+            };
+
+            await updateAsset(asset.id, payload);
+
+            // Add entry to activity logs
+            const newLog = {
+              id: `LOG-${Math.floor(1000 + Math.random() * 9000)}-MNT`,
+              message: `Asset ${asset.name} was checked in for maintenance by ${getAdminName()}.`,
+              time: "Just now"
+            };
+            setLogs((prev) => [newLog, ...prev.slice(0, 49)]);
+
+            Swal.fire({
+              toast: true,
+              position: "top-end",
+              icon: "success",
+              title: `${asset.name} sent to Maintenance.`,
+              showConfirmButton: false,
+              timer: 2000
+            });
+            fetchAssets();
+          } catch (err) {
+            console.error("Failed to send asset to maintenance:", err);
+            Swal.fire("Error", "Failed to update maintenance status.", "error");
+          }
+        }
+      });
+    }
   };
 
   // Handle Form Submit
@@ -255,6 +345,7 @@ export default function Assets() {
       category: form.category,
       purchaseDate: form.purchaseDate,
       purchaseValue: parseFloat(form.purchaseValue) || 0,
+      currentValue: form.currentValue ? parseFloat(form.currentValue) : (parseFloat(form.purchaseValue) || 0),
       location: form.location.trim(),
       subLocation: form.subLocation.trim()
     };
@@ -309,13 +400,14 @@ export default function Assets() {
 
   // CSV Export
   const handleExport = () => {
-    const headers = ["Asset ID", "Asset Name", "Category", "Purchase Date", "Purchase Value", "Location", "Sub-location", "Status/Badge"];
+    const headers = ["Asset ID", "Asset Name", "Category", "Purchase Date", "Purchase Value", "Current Value", "Location", "Sub-location", "Status/Badge"];
     const rows = assets.map((a) => [
       a.assetId || a.id,
       a.name,
       a.category,
       a.purchaseDate,
       `$${Number(a.purchaseValue).toFixed(2)}`,
+      `$${Number(a.currentValue !== undefined && a.currentValue !== null ? a.currentValue : a.purchaseValue).toFixed(2)}`,
       a.location,
       a.subLocation || "",
       a.badge || ""
@@ -343,12 +435,7 @@ export default function Assets() {
         asset.location.toLowerCase().includes(term);
 
       // Active Tab
-      let matchesTab = true;
-      if (activeTab === "Equipment") {
-        matchesTab = asset.category === "Clinical Equipment";
-      } else if (activeTab === "Furniture") {
-        matchesTab = asset.category === "Furniture";
-      }
+      const matchesTab = activeTab === "All" || asset.category === activeTab;
 
       // Category Dropdown
       const matchesCategory = categoryFilter === "All" || asset.category === categoryFilter;
@@ -426,6 +513,37 @@ export default function Assets() {
       return pDate >= startOfMonth && pDate <= now;
     }).length;
 
+    // Calculate average annualized depreciation rate dynamically
+    let totalDepreciationRateSum = 0;
+    let countWithRate = 0;
+
+    assets.forEach(a => {
+      const pVal = parseFloat(a.purchaseValue) || 0;
+      const cVal = parseFloat(a.currentValue !== undefined && a.currentValue !== null ? a.currentValue : a.purchaseValue) || 0;
+      if (pVal > 0) {
+        // Calculate total depreciation percentage
+        const totalDeprPercent = ((pVal - cVal) / pVal) * 100;
+
+        // Calculate years elapsed since purchase date
+        let yearsElapsed = 1; // default to 1 year minimum
+        if (a.purchaseDate) {
+          const pDate = new Date(a.purchaseDate);
+          const diffTime = Math.abs(new Date() - pDate);
+          const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+          yearsElapsed = diffDays / 365.25;
+          if (yearsElapsed < 0.1) yearsElapsed = 0.1; // avoid division by zero
+        }
+
+        const annualRate = totalDeprPercent / yearsElapsed;
+        // Cap the rate between 0% and 100% per year for sane displays
+        const boundedRate = Math.max(0, Math.min(100, annualRate));
+        totalDepreciationRateSum += boundedRate;
+        countWithRate++;
+      }
+    });
+
+    const averageDepreciation = countWithRate > 0 ? (totalDepreciationRateSum / countWithRate).toFixed(1) + "%" : "0.0%";
+
     return {
       total: totalCount,
       activeClinical: clinicalCount,
@@ -433,7 +551,7 @@ export default function Assets() {
       addedThisMonth,
       clinicalPercent,
       criticalInMaintenance,
-      depreciation: "14.2%"
+      depreciation: averageDepreciation
     };
   }, [assets]);
 
@@ -446,7 +564,7 @@ export default function Assets() {
     const total = clinicalCount + furnitureCount + facilityCount + itCount || 1;
 
     return [
-      { name: "Medical Equipment", value: Math.round((clinicalCount / total) * 100), color: "bg-[#061E8A]" },
+      { name: "Clinical Equipment", value: Math.round((clinicalCount / total) * 100), color: "bg-[#061E8A]" },
       { name: "IT Hardware", value: Math.round((itCount / total) * 100), color: "bg-sky-400" },
       { name: "Furniture", value: Math.round((furnitureCount / total) * 100), color: "bg-indigo-300" },
       { name: "Facility Assets", value: Math.round((facilityCount / total) * 100), color: "bg-emerald-500" }
@@ -559,13 +677,16 @@ export default function Assets() {
         <div className="flex flex-col md:flex-row items-center justify-between px-6 py-4 border-b border-slate-100 gap-4">
 
           {/* Tabs */}
-          <div className="flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl w-fit">
-            {["All", "Equipment", "Furniture"].map((tab) => {
+          <div className="flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl w-fit overflow-x-auto max-w-full">
+            {["All", "Clinical Equipment", "Furniture", "Facility Asset", "IT Hardware"].map((tab) => {
               const active = activeTab === tab;
               return (
                 <button
                   key={tab}
-                  onClick={() => setActiveTab(tab)}
+                  onClick={() => {
+                    setActiveTab(tab);
+                    setCategoryFilter(tab);
+                  }}
                   className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-[11px] font-extrabold transition-all cursor-pointer whitespace-nowrap ${active
                     ? "bg-white text-[#061E8A] shadow-sm shadow-slate-200"
                     : "text-slate-500 hover:text-slate-700"
@@ -578,20 +699,6 @@ export default function Assets() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-            {/* Category Filter */}
-            <div className="relative flex-grow md:flex-grow-0">
-              <select
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className="w-full md:w-auto border border-slate-200 rounded-lg px-3 py-1.5 text-[11px] font-semibold text-slate-700 outline-none focus:border-[#061E8A] bg-white cursor-pointer"
-              >
-                <option value="All">All Categories</option>
-                <option value="Clinical Equipment">Clinical Equipment</option>
-                <option value="Furniture">Furniture</option>
-                <option value="Facility Asset">Facility Asset</option>
-                <option value="IT Hardware">IT Hardware</option>
-              </select>
-            </div>
 
             {/* Search Input */}
             <div className="relative flex-grow md:flex-grow-0">
@@ -616,6 +723,7 @@ export default function Assets() {
                 <th className="py-4 px-6">Category</th>
                 <th className="py-4 px-6">Purchase Date</th>
                 <th className="py-4 px-6">Purchase Value</th>
+                <th className="py-4 px-6">Current Value</th>
                 <th className="py-4 px-6">Location</th>
                 <th className="py-4 px-6 text-center">Actions</th>
               </tr>
@@ -623,7 +731,7 @@ export default function Assets() {
             <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan="7" className="py-14 text-center text-slate-400 font-semibold">
+                  <td colSpan="8" className="py-14 text-center text-slate-400 font-semibold">
                     <div className="flex items-center justify-center gap-2">
                       <div className="w-4 h-4 rounded-full border-2 border-[#061E8A] border-t-transparent animate-spin" />
                       <span>Loading assets from database...</span>
@@ -632,7 +740,7 @@ export default function Assets() {
                 </tr>
               ) : filteredAssets.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="py-16 text-center text-slate-400 font-semibold">
+                  <td colSpan="8" className="py-16 text-center text-slate-400 font-semibold">
                     No assets matched your search filters.
                   </td>
                 </tr>
@@ -671,8 +779,13 @@ export default function Assets() {
                     </td>
 
                     {/* Purchase Value */}
-                    <td className="py-4 px-6 font-extrabold text-slate-800">
+                    <td className="py-4 px-6 font-semibold text-slate-500">
                       ${Number(row.purchaseValue).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </td>
+
+                    {/* Current Value */}
+                    <td className="py-4 px-6 font-extrabold text-slate-800">
+                      ${Number(row.currentValue !== undefined && row.currentValue !== null ? row.currentValue : row.purchaseValue).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
 
                     {/* Location */}
@@ -688,11 +801,10 @@ export default function Assets() {
                       <div className="flex items-center justify-center gap-1.5">
                         <button
                           onClick={() => handleMaintenanceClick(row)}
-                          className={`p-1.5 rounded-md transition-all cursor-pointer ${
-                            row.badge === "MAINTENANCE DUE"
-                              ? "text-emerald-600 hover:bg-emerald-50"
-                              : "text-amber-600 hover:bg-amber-50"
-                          }`}
+                          className={`p-1.5 rounded-md transition-all cursor-pointer ${row.badge === "MAINTENANCE DUE"
+                            ? "text-emerald-600 hover:bg-emerald-50"
+                            : "text-amber-600 hover:bg-amber-50"
+                            }`}
                           title={row.badge === "MAINTENANCE DUE" ? "Mark as Operational" : "Send to Maintenance"}
                         >
                           <Wrench size={13} />
@@ -769,11 +881,10 @@ export default function Assets() {
                 <button
                   key={pageNum}
                   onClick={() => setCurrentPage(pageNum)}
-                  className={`px-3 py-1 border rounded transition-all cursor-pointer ${
-                    isCurrent
-                      ? "bg-[#061E8A] text-white border-[#061E8A] shadow-sm shadow-[#061E8A]/10"
-                      : "border-slate-200 bg-white hover:bg-slate-50 text-slate-500"
-                  }`}
+                  className={`px-3 py-1 border rounded transition-all cursor-pointer ${isCurrent
+                    ? "bg-[#061E8A] text-white border-[#061E8A] shadow-sm shadow-[#061E8A]/10"
+                    : "border-slate-200 bg-white hover:bg-slate-50 text-slate-500"
+                    }`}
                 >
                   {pageNum}
                 </button>
@@ -828,24 +939,8 @@ export default function Assets() {
           </div>
         </div>
 
-        {/* Audit & Categories Column */}
+        {/*Categories Column */}
         <div className="space-y-6">
-
-          {/* Next Audit Card */}
-          <div className="bg-[#061E8A] text-white p-5 rounded-2xl shadow-md space-y-4 shadow-[#061E8A]/10">
-            <div className="text-[10px] font-black tracking-widest text-blue-200 uppercase">Next System Audit</div>
-            <div className="flex items-center gap-2.5">
-              <Calendar size={18} className="text-blue-300" />
-              <div className="text-lg font-black">Feb 14, 2024</div>
-            </div>
-
-            <button
-              onClick={() => setIsAuditModalOpen(true)}
-              className="w-full bg-white hover:bg-slate-50 text-[#061E8A] py-2 rounded-xl text-[11px] font-black transition-all active:scale-[0.98] cursor-pointer text-center block"
-            >
-              Review Checklist
-            </button>
-          </div>
 
           {/* Categories Share Card */}
           <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm space-y-4">
@@ -912,7 +1007,7 @@ export default function Assets() {
                   <label className={labelCls}>Category *</label>
                   <select
                     value={form.category}
-                    onChange={(e) => setForm(prev => ({ ...prev, category: e.target.value }))}
+                    onChange={(e) => handleCategoryChange(e.target.value)}
                     className={`${inputCls} bg-white cursor-pointer h-10`}
                   >
                     <option value="Clinical Equipment">Clinical Equipment</option>
@@ -942,7 +1037,14 @@ export default function Assets() {
                     min="0"
                     required
                     value={form.purchaseValue}
-                    onChange={(e) => setForm(prev => ({ ...prev, purchaseValue: e.target.value }))}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setForm(prev => ({
+                        ...prev,
+                        purchaseValue: val,
+                        currentValue: editingAsset ? prev.currentValue : val
+                      }));
+                    }}
                     className={inputCls}
                     placeholder="e.g. 15000"
                   />
@@ -950,6 +1052,18 @@ export default function Assets() {
               </div>
 
               <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className={labelCls}>Current Value ($)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={form.currentValue}
+                    onChange={(e) => setForm(prev => ({ ...prev, currentValue: e.target.value }))}
+                    className={inputCls}
+                    placeholder="Defaults to Purchase Value"
+                  />
+                </div>
                 <div>
                   <label className={labelCls}>Location *</label>
                   <input
@@ -961,16 +1075,17 @@ export default function Assets() {
                     placeholder="e.g. ICU Unit 2"
                   />
                 </div>
-                <div>
-                  <label className={labelCls}>Sub-location (Floor/Wing)</label>
-                  <input
-                    type="text"
-                    value={form.subLocation}
-                    onChange={(e) => setForm(prev => ({ ...prev, subLocation: e.target.value }))}
-                    className={inputCls}
-                    placeholder="e.g. Floor 2, South Wing"
-                  />
-                </div>
+              </div>
+
+              <div>
+                <label className={labelCls}>Sub-location (Floor/Wing)</label>
+                <input
+                  type="text"
+                  value={form.subLocation}
+                  onChange={(e) => setForm(prev => ({ ...prev, subLocation: e.target.value }))}
+                  className={inputCls}
+                  placeholder="e.g. Floor 2, South Wing"
+                />
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-50">

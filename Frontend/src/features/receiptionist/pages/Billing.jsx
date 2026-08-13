@@ -32,7 +32,9 @@ export default function Billing() {
     aetnaStatusText: "No pending claims"
   });
 
-  const [activeTab, setActiveTab] = useState("Consultation");
+  const [activeTab, setActiveTab] = useState(() => {
+    return sessionStorage.getItem("billingActiveTab") || "Consultation";
+  });
   const [transactions, setTransactions] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -89,6 +91,7 @@ export default function Billing() {
   }, []);
 
   useEffect(() => {
+    sessionStorage.setItem("billingActiveTab", activeTab);
     fetchTransactions();
   }, [activeTab]);
 
@@ -121,9 +124,6 @@ export default function Billing() {
               >
                 {tab}
               </button>
-              {index < arr.length - 1 && (
-                <span className="text-[#C5C5D4] font-medium mx-1 select-none">|</span>
-              )}
             </React.Fragment>
           ))}
         </div>

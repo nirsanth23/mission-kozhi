@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import {
   ArrowLeft,
@@ -81,7 +81,7 @@ function TestDetails() {
         icon: 'error',
         title: 'Error',
         text: 'Error: ' + (err.response?.data?.message || err.message),
-        confirmButtonColor: '#2aa7ff'
+        confirmButtonColor: '#061E8A'
       });
     }
   };
@@ -133,27 +133,42 @@ function TestDetails() {
         <div className="flex-1 overflow-auto">
           <div className="p-6 max-w-5xl mx-auto">
 
-            {/* Breadcrumb */}
-            <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-3">
-              <button onClick={() => navigate('/lab/dashboard')} className="hover:text-[#061E8A] transition-colors">Dashboard</button>
-              <span>›</span>
-              <button onClick={() => navigate(-1)} className="hover:text-[#061E8A] transition-colors">Test Requests</button>
-              <span>›</span>
-              <span className="text-gray-600 font-semibold">#{test.requestId}</span>
-            </div>
-
-            {/* Page navigation header */}
-            <div className="flex items-center justify-between mb-6">
+            {/* Breadcrumb and Back */}
+            <div className="mb-6 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-xs text-gray-400 font-medium">
+                <Link to="/lab/dashboard" className="hover:text-[#061E8A] transition-colors">Dashboard</Link>
+                <span>›</span>
+                <Link to="/lab/tests" className="hover:text-[#061E8A] transition-colors">Test Orders</Link>
+                <span>›</span>
+                <span className="text-gray-600 font-semibold">Test Request Details</span>
+              </div>
               <button
                 onClick={() => navigate(-1)}
-                className="flex items-center gap-2 text-gray-500 hover:text-[#061E8A] text-sm font-medium transition"
+                className="flex items-center gap-2 text-gray-500 hover:text-[#061E8A] text-xs font-bold uppercase tracking-widest transition"
               >
-                <ArrowLeft size={16} /> Back
+                <ArrowLeft size={14} /> Back
               </button>
+            </div>
+
+            {/* Page title and status header */}
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight flex items-center gap-2">
+                  <FileText className="text-[#061E8A]" size={26} />
+                  Test Request Details
+                </h1>
+                <p className="text-sm text-gray-400 font-medium mt-0.5">
+                  Full information for this diagnostic test request
+                </p>
+              </div>
               <div className="flex items-center gap-3">
-                <span className="text-xs bg-gray-100 text-gray-400 px-2 py-0.5 rounded font-bold uppercase tracking-wider">Order #{test.requestId}</span>
-                <span className="text-xs bg-gray-100 text-gray-500 px-2 py-0.5 rounded font-bold uppercase tracking-wider border border-gray-200">Priority: Normal</span>
-                <span className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-tight ${getStatusStyle(test.status)}`}>
+                <span className="text-xs font-bold bg-gray-100 text-gray-500 px-2.5 py-1 rounded-full border border-gray-200 uppercase tracking-wider">
+                  Order #{test.requestId}
+                </span>
+                <span className="text-xs font-bold bg-gray-100 text-gray-500 px-2.5 py-1 rounded-full border border-gray-200 uppercase tracking-wider">
+                  Priority: {test.priority || 'Normal'}
+                </span>
+                <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase ${getStatusStyle(test.status)}`}>
                   {test.status.replace(/_/g, ' ')}
                 </span>
               </div>
@@ -163,8 +178,8 @@ function TestDetails() {
 
               {/* Display workflow status timeline */}
               <div className="col-span-12 md:col-span-3">
-                <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
-                  <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-6 flex items-center gap-2">
+                <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm">
+                  <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-6 flex items-center gap-2">
                     <Clock size={14} /> Timeline
                   </h4>
                   <div className="relative pl-2">
@@ -182,7 +197,7 @@ function TestDetails() {
                             <div className={`w-3 h-3 rounded-full mt-1 z-10 border-2 transition-all ${done ? 'bg-[#061E8A] border-[#061E8A] scale-125' : 'bg-white border-gray-200'
                               }`}></div>
                             <div>
-                              <p className={`text-[11px] font-bold ${done ? 'text-gray-900' : 'text-gray-300'}`}>{step.label}</p>
+                              <p className={`text-[11px] font-semibold ${done ? 'text-gray-800' : 'text-gray-300'}`}>{step.label}</p>
                               {step.time && <p className="text-[11px] text-gray-400 font-medium mt-0.5">{step.time}</p>}
                             </div>
                           </div>
@@ -199,24 +214,24 @@ function TestDetails() {
                 {/* Cards for patient and doctor info */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                   {/* Patient information summary */}
-                  <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex gap-4 items-center">
-                    <div className="h-14 w-14 bg-gray-50 rounded-xl flex items-center justify-center text-gray-300">
-                      <User size={28} />
+                  <div className="bg-[#F4F7FE] p-6 rounded-3xl border border-[#E3EAFA] shadow-sm flex gap-4 items-center">
+                    <div className="h-14 w-14 bg-white rounded-2xl flex items-center justify-center text-[#061E8A] border border-[#D5E1FA] shadow-sm">
+                      <User size={26} />
                     </div>
                     <div className="flex-1 overflow-hidden">
-                      <p className="text-[11px] font-bold text-gray-400 uppercase leading-none mb-1">Patient Details</p>
-                      <h4 className="text-base font-bold text-gray-900 truncate">{test.patientName}</h4>
-                      <p className="text-[11px] text-[#061E8A] font-bold">{test.patientId}</p>
-                      <div className="flex gap-3 mt-2 text-xs text-gray-500 font-medium border-t border-gray-50 pt-2">
-                        <span className="flex items-center gap-1"><UserCheck size={10} /> {test.patientGender ?? 'N/A'}</span>
-                        <span className="flex items-center gap-1"><Phone size={10} /> {test.patientPhone ?? 'N/A'}</span>
+                      <p className="text-[10px] font-semibold text-[#8FA2C7] uppercase leading-none mb-1.5 tracking-wider">Patient Details</p>
+                      <h4 className="text-base font-bold text-[#061E8A] truncate">{test.patientName}</h4>
+                      <p className="text-[11px] text-[#00743E] font-semibold">{test.patientId}</p>
+                      <div className="flex gap-3 mt-2 text-xs text-gray-600 font-medium border-t border-[#E3EAFA] pt-2">
+                        <span className="flex items-center gap-1"><UserCheck size={11} className="text-[#061E8A]" /> {test.patientGender ?? 'N/A'}</span>
+                        <span className="flex items-center gap-1"><Phone size={11} className="text-[#061E8A]" /> {test.patientPhone ?? 'N/A'}</span>
                       </div>
                     </div>
                   </div>
 
                   {/* Requesting doctor details */}
-                  <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex gap-4 items-center">
-                    <div className="h-14 w-14 bg-blue-50 rounded-xl flex items-center justify-center overflow-hidden">
+                  <div className="bg-[#FAF8F5] p-6 rounded-3xl border border-[#F2EDE2] shadow-sm flex gap-4 items-center">
+                    <div className="h-14 w-14 bg-white rounded-2xl flex items-center justify-center overflow-hidden border border-[#EDE4D2] shadow-sm">
                       {test.doctorProfilePic ? (
                         <img
                           src={test.doctorProfilePic.startsWith('http') ? test.doctorProfilePic : `${test.doctorProfilePic.startsWith('/') ? '' : '/'}${test.doctorProfilePic}`}
@@ -224,26 +239,26 @@ function TestDetails() {
                           className="w-full h-full object-cover"
                           onError={(e) => {
                             e.target.style.display = 'none';
-                            e.target.parentElement.innerHTML = '<div class="text-[#061E8A] flex items-center justify-center w-full h-full"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-stethoscope"><path d="M4.8 2.3A.3.3 0 1 0 5 2a.3.3 0 1 0-.2.3Z"/><path d="M10 22v-2"/><path d="M16 18a4 4 0 0 0-8 0v2a4 4 0 0 0 8 0Z"/><path d="M12 2v2"/><path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/><path d="M4 11v3a8 8 0 0 0 16 0v-3"/><path d="M20 7h-4"/><path d="M8 7H4"/></svg></div>';
+                            e.target.parentElement.innerHTML = '<div class="text-[#8D6E3F] flex items-center justify-center w-full h-full"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-stethoscope"><path d="M4.8 2.3A.3.3 0 1 0 5 2a.3.3 0 1 0-.2.3Z"/><path d="M10 22v-2"/><path d="M16 18a4 4 0 0 0-8 0v2a4 4 0 0 0 8 0Z"/><path d="M12 2v2"/><path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/><path d="M4 11v3a8 8 0 0 0 16 0v-3"/><path d="M20 7h-4"/><path d="M8 7H4"/></svg></div>';
                           }}
                         />
                       ) : (
-                        <Stethoscope size={24} className="text-[#061E8A]" />
+                        <Stethoscope size={24} className="text-[#8D6E3F]" />
                       )}
                     </div>
                     <div className="flex-1 overflow-hidden">
-                      <p className="text-[11px] font-bold text-gray-400 uppercase leading-none mb-1">Doctor in charge</p>
-                      <h4 className="text-base font-bold text-gray-900 truncate">{test.doctorName}</h4>
-                      <div className="flex flex-col gap-0.5 mt-2 text-xs text-gray-500 font-medium border-t border-gray-50 pt-2">
-                        <span className="flex items-center gap-1"><Mail size={10} /> {test.doctorEmail ?? 'N/A'}</span>
-                        <span className="flex items-center gap-1"><Phone size={10} /> {test.doctorPhone ?? 'N/A'}</span>
+                      <p className="text-[10px] font-semibold text-[#AFA38E] uppercase leading-none mb-1.5 tracking-wider">Doctor in charge</p>
+                      <h4 className="text-base font-bold text-[#785E33] truncate">{test.doctorName}</h4>
+                      <div className="flex flex-col gap-1.5 mt-2 text-xs text-gray-600 font-medium border-t border-[#F2EDE2] pt-2">
+                        <span className="flex items-center gap-1.5"><Mail size={11} className="text-[#785E33]" /> {test.doctorEmail ?? 'N/A'}</span>
+                        <span className="flex items-center gap-1.5"><Phone size={11} className="text-[#785E33]" /> {test.doctorPhone ?? 'N/A'}</span>
                       </div>
                     </div>
                   </div>
                 </div>
 
                 {/* Basic test identification and status */}
-                <div className="bg-white p-6 rounded-3xl shadow-sm border border-gray-100 relative overflow-hidden">
+                <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm relative overflow-hidden">
                   <div className="flex items-center justify-between mb-6">
                     <div className="flex items-center gap-3">
                       <div className="p-3 bg-orange-50 text-orange-400 rounded-xl">
@@ -276,11 +291,11 @@ function TestDetails() {
                   </div>
 
                   {/* Clinical instructions or notes */}
-                  <div className="bg-[#FAFBFD] p-5 rounded-2xl mb-6 flex gap-4">
+                  <div className="bg-[#F0F5FD] border border-[#DEEAFE] p-5 rounded-2xl mb-6 flex gap-4">
                     <div className="text-[#061E8A] mt-1"><Tag size={16} /></div>
                     <div>
-                      <p className="text-[11px] font-bold text-gray-400 uppercase mb-1">Clinical Instruction</p>
-                      <p className="text-sm text-gray-700 font-medium italic">
+                      <p className="text-[10px] font-semibold text-[#7FA0D9] uppercase mb-1 tracking-wider">Clinical Instruction</p>
+                      <p className="text-sm text-[#0F2E6B] font-medium italic">
                         "{test.notes || "Follow standard laboratory safety and processing protocols."}"
                       </p>
                     </div>
@@ -288,21 +303,21 @@ function TestDetails() {
 
                   {/* Specific clinical and sample details */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
-                    <div className="p-3 bg-gray-50 rounded-xl text-center">
-                      <p className="text-[11px] font-bold text-gray-400 uppercase mb-1">Sample</p>
-                      <p className="text-xs font-bold text-gray-800">{test.sampleType ?? 'N/A'}</p>
+                    <div className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl text-center">
+                      <p className="text-[10px] font-semibold text-[#94A3B8] uppercase mb-1 tracking-wider">Sample</p>
+                      <p className="text-xs font-bold text-[#334155]">{test.sampleType ?? 'N/A'}</p>
                     </div>
-                    <div className="p-3 bg-gray-50 rounded-xl text-center">
-                      <p className="text-[11px] font-bold text-gray-400 uppercase mb-1">Format</p>
-                      <p className="text-xs font-bold text-gray-800">{test.resultType ?? 'N/A'}</p>
+                    <div className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl text-center">
+                      <p className="text-[10px] font-semibold text-[#94A3B8] uppercase mb-1 tracking-wider">Format</p>
+                      <p className="text-xs font-bold text-[#334155]">{test.resultType ?? 'N/A'}</p>
                     </div>
-                    <div className="p-3 bg-gray-50 rounded-xl text-center">
-                      <p className="text-[11px] font-bold text-gray-400 uppercase mb-1">Assigned</p>
-                      <p className="text-xs font-bold text-gray-800">{test.assignedToName ?? 'N/A'}</p>
+                    <div className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl text-center">
+                      <p className="text-[10px] font-semibold text-[#94A3B8] uppercase mb-1 tracking-wider">Assigned</p>
+                      <p className="text-xs font-bold text-[#334155]">{test.assignedToName ?? 'N/A'}</p>
                     </div>
-                    <div className="p-3 bg-gray-50 rounded-xl text-center">
-                      <p className="text-[11px] font-bold text-gray-400 uppercase mb-1">Admitted</p>
-                      <p className="text-xs font-bold text-gray-800">{test.patientAge ?? 'N/A'}y / {test.patientGender ?? 'N/A'}</p>
+                    <div className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl text-center">
+                      <p className="text-[10px] font-semibold text-[#94A3B8] uppercase mb-1 tracking-wider">Admitted</p>
+                      <p className="text-xs font-bold text-[#334155]">{test.patientAge ?? 'N/A'}y / {test.patientGender ?? 'N/A'}</p>
                     </div>
                   </div>
 
@@ -311,7 +326,7 @@ function TestDetails() {
                     {test.status === 'IN_PROGRESS' && (
                       <button
                         onClick={() => handleAction(collectSample)}
-                        className="w-full bg-[#061E8A] text-white py-3.5 rounded-xl font-bold text-sm tracking-wide shadow-lg shadow-blue-900/20 transition hover:bg-[#041357] active:scale-[0.98]"
+                        className="w-full bg-[#061E8A] text-white py-3.5 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all shadow-md hover:bg-[#041357] shadow-blue-100 active:scale-98"
                       >
                         Complete Sample Collection
                       </button>
@@ -319,7 +334,7 @@ function TestDetails() {
                     {test.status === 'SAMPLE_COLLECTED' && (
                       <button
                         onClick={() => handleAction(sendToMachine)}
-                        className="w-full bg-[#212121] text-white py-3.5 rounded-xl font-bold text-sm tracking-wide shadow-lg shadow-gray-200 transition hover:bg-black active:scale-[0.98]"
+                        className="w-full bg-[#061E8A] text-white py-3.5 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all shadow-md hover:bg-[#041357] shadow-blue-100 active:scale-98"
                       >
                         Initiate Machine Analysis
                       </button>
@@ -327,21 +342,21 @@ function TestDetails() {
                     {test.status === 'PROCESSING' && (
                       <button
                         onClick={() => navigate(`/lab/upload/${test.itemId}`)}
-                        className="w-full bg-[#061E8A] text-white py-3.5 rounded-xl font-bold text-sm tracking-wide shadow-lg shadow-blue-900/20 transition hover:bg-[#041357] active:scale-[0.98]"
+                        className="w-full bg-[#061E8A] text-white py-3.5 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all shadow-md hover:bg-[#041357] shadow-blue-100 active:scale-98"
                       >
                         Enter Final Results
                       </button>
                     )}
                     {(test.status === 'COMPLETED' || report) && (
                       <div className="space-y-4">
-                        <div className="w-full py-4 bg-green-50 text-green-600 rounded-xl font-bold text-sm text-center border border-green-100 flex items-center justify-center gap-2">
-                          <CheckCircle2 size={18} /> Verification Complete — Report Generated
+                        <div className="w-full py-4 bg-green-50 text-green-600 rounded-2xl font-bold text-xs uppercase tracking-widest text-center border border-green-100 flex items-center justify-center gap-2 shadow-sm">
+                          <CheckCircle2 size={16} /> Verification Complete — Report Generated
                         </div>
 
                         {report && (
-                          <div className="bg-white p-5 rounded-2xl border-2 border-dashed border-[#061E8A]/20 flex flex-col items-center gap-4">
+                          <div className="bg-white p-5 rounded-3xl border border-dashed border-[#061E8A]/20 flex flex-col items-center gap-4 shadow-sm">
                             <div className="flex items-center gap-3 w-full">
-                              <div className="p-3 bg-blue-50 text-[#061E8A] rounded-xl">
+                              <div className="p-3 bg-blue-50 text-[#061E8A] rounded-2xl border border-blue-100/50">
                                 <FileText size={24} />
                               </div>
                               <div className="flex-1">
@@ -353,13 +368,13 @@ function TestDetails() {
                             <div className="flex gap-3 w-full">
                               <button
                                 onClick={() => window.open(`/api/lab/reports/file/${report.pdfUrl.replace('/lab-reports/', '')}`, '_blank')}
-                                className="flex-1 flex items-center justify-center gap-2 bg-[#061E8A] text-white py-3 rounded-xl font-bold text-xs transition hover:bg-[#041357] shadow-md shadow-blue-900/20"
+                                className="flex-1 flex items-center justify-center gap-2 bg-[#061E8A] text-white py-3.5 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all shadow-md hover:bg-[#041357] shadow-blue-100 active:scale-98"
                               >
                                 <ExternalLink size={14} /> View PDF Report
                               </button>
                               <button
                                 onClick={() => window.open(`/api/lab/reports/file/${report.pdfUrl.replace('/lab-reports/', '')}`, '_blank')}
-                                className="flex-1 flex items-center justify-center gap-2 bg-gray-100 text-gray-600 py-3 rounded-xl font-bold text-xs transition hover:bg-gray-200"
+                                className="flex-1 flex items-center justify-center gap-2 bg-gray-100 text-gray-600 py-3.5 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all hover:bg-gray-200 active:scale-98"
                               >
                                 <Printer size={14} /> Print
                               </button>

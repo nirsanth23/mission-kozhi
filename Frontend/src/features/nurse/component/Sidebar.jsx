@@ -26,6 +26,8 @@ import {
 import { useNurseProfile } from "../context/NurseProfileContext";
 import { logout } from "../../auth/services/authService";
 
+import { getSidebarItemsForAssignment } from "../utils/nurseAccess";
+
 /**
  * Sidebar with 3 variants:
  *   "full"      — Standard grouped 14-item navigation (default)
@@ -35,18 +37,27 @@ import { logout } from "../../auth/services/authService";
 const Sidebar = ({ variant = "full" }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { profile, loading } = useNurseProfile();
+  const { profile, loading, assignmentType, hasReliableContext } = useNurseProfile();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
-  // Flat menu items for the full sidebar navigation
+  // Note: Added OT Schedule to default items for OT Nurses filtering
   const fullMenuItems = [
+    { isHeader: true, label: "Main Operations" },
     { icon: LayoutGrid, label: "Dashboard", path: "/nurse" },
-    { icon: Calendar, label: "Ward Overview", path: "/nurse/ot-schedule" },
-    { icon: UserPlus, label: "Patient Admissions", path: "/nurse/admissions" },
-    { icon: ClipboardCheck, label: "Patient Discharge", path: "/nurse/discharge-management" },
-    { icon: BedDouble, label: "Bed Management", path: "/nurse/beds" },
-    { icon: Clock, label: "Shift Assignments", path: "/nurse/physicians" },
-    { icon: Layers, label: "Ward Management", path: "/nurse/inventory" },
+    { icon: UserPlus, label: "Admissions", path: "/nurse/admissions" },
+    { icon: UserPlus, label: "Ward Admission", path: "/nurse/ward-admission" },
+    { icon: BedDouble, label: "Ward & Beds", path: "/nurse/beds" },
+    { icon: Scissors, label: "OT Schedule", path: "/nurse/ot-schedule" },
+    { icon: Users, label: "Patient Care", path: "/nurse/patients" },
+    { icon: FileText, label: "Daily Notes", path: "/nurse/daily-notes" },
+    { icon: Calendar, label: "Schedule & Staff", path: "/nurse/schedule" },
+    { icon: ClipboardCheck, label: "Ward In-charge Assignment", path: "/nurse/head-nurse/ward-incharge" },
+    { icon: Package, label: "Resources", path: "/nurse/inventory" },
+    { icon: Package, label: "Supply Request", path: "/nurse/supply-request" },
+    { icon: ClipboardCheck, label: "Service Charges", path: "/nurse/service-charges" },
+    { icon: ClipboardCheck, label: "Food Requests", path: "/nurse/food-requests" },
+    { icon: Bell, label: "Notifications", path: "/nurse/notifications" },
+    { icon: Settings, label: "Settings", path: "/nurse/settings" }
   ];
 
   // Alternate sidebar menu items — for Bed Transfer modal background
@@ -56,6 +67,7 @@ const Sidebar = ({ variant = "full" }) => {
     { icon: ClipboardCheck, label: "PATIENTS DISCHARGE", path: "/nurse/discharge-management" },
     { icon: Users, label: "PHYSICIANS", path: "/nurse/physicians" },
     { icon: Package, label: "INVENTORY", path: "/nurse/inventory" },
+    { icon: Package, label: "SUPPLY REQUEST", path: "/nurse/supply-request" },
   ];
 
   const handleLogout = () => {
@@ -63,7 +75,10 @@ const Sidebar = ({ variant = "full" }) => {
     navigate("/login", { replace: true });
   };
 
-  const menuItems = variant === "alternate" ? alternateMenuItems : fullMenuItems;
+  const rawMenuItems = variant === "alternate" ? alternateMenuItems : fullMenuItems;
+  
+  // Dynamic filtering based on assignment
+  const menuItems = getSidebarItemsForAssignment(assignmentType, hasReliableContext, rawMenuItems);
 
   return (
     <aside className="h-full w-64 bg-gradient-to-b from-[#061E8A] to-[#041B83] flex flex-col pt-8 pb-6 no-print overflow-hidden shadow-2xl font-['Poppins',sans-serif]">
@@ -72,7 +87,14 @@ const Sidebar = ({ variant = "full" }) => {
         {/* Only render menu items for "full" and "alternate" variants */}
         {variant !== "minimal" && (
           <ul className="space-y-1">
-            {menuItems.map((item) => {
+            {menuItems.map((item, index) => {
+              if (item.isHeader) {
+                return (
+                  <li key={`header-${index}`} className="px-6 py-2 mt-4 text-[10px] font-bold text-white/50 uppercase tracking-widest">
+                    {item.label}
+                  </li>
+                );
+              }
               const Icon = item.icon;
               // Check if path is active: active if path matches exactly or if it is a subpath (e.g. /nurse/vitals/add/1 matches /nurse/vitals)
               const isPathActive = location.pathname === item.path || (item.path !== "/nurse" && location.pathname.startsWith(item.path));

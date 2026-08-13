@@ -14,7 +14,7 @@ import {
   validateAndRelease,
   returnForCorrection,
   getTestDetails,
-  getLabDraft,
+  getResultForValidation,
   downloadFile
 } from '../services/labService';
 
@@ -70,12 +70,12 @@ function ValidateRelease() {
         try {
           setDetailLoading(true);
           // Fetch test details + the saved draft/submitted results
-          const [details, draft] = await Promise.all([
+          const [details, result] = await Promise.all([
             getTestDetails(itemId),
-            getLabDraft(itemId)
+            getResultForValidation(itemId).catch(() => null)
           ]);
           setTargetItem(details);
-          setResultDraft(draft);
+          setResultDraft(result);
         } catch (error) {
           console.error('Error fetching details:', error);
           Swal.fire({
@@ -315,8 +315,13 @@ function ValidateRelease() {
             <ChevronLeft size={20} />
           </button>
           <div>
-            <h1 className="text-[22px] font-bold text-gray-800">Verify & Authorize Report</h1>
-            <p className="text-xs text-gray-400 mt-0.5">Order ID: {targetItem.barcode || `REQ-${targetItem.requestId}`}</p>
+            <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight flex items-center gap-2">
+              <ShieldCheck className="text-[#061E8A]" size={26} />
+              Verify & Release Report
+            </h1>
+            <p className="text-sm text-gray-400 font-medium mt-0.5">
+              Review results, authorize and release the final lab report
+            </p>
           </div>
         </div>
 
@@ -761,7 +766,17 @@ function ValidateRelease() {
           <span className="text-gray-600 font-semibold">Validate & Release</span>
         </div>
 
-        <h1 className="text-[22px] font-bold text-black mb-6">Peer Validation Queue</h1>
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight flex items-center gap-2">
+              <ShieldCheck className="text-[#061E8A]" size={26} />
+              Verify & Release Report
+            </h1>
+            <p className="text-sm text-gray-400 font-medium mt-0.5">
+              Review results, authorize and release the final lab report
+            </p>
+          </div>
+        </div>
 
         {/* Search bar */}
         <div className="flex flex-nowrap items-center gap-3 mb-6 bg-white p-3 rounded-2xl border border-gray-100 shadow-sm">

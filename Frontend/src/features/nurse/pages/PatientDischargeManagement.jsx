@@ -4,7 +4,7 @@ import {
   User, FileText, ClipboardList, Paperclip, CheckCircle2, Circle, 
   ChevronRight, Settings, Clock
 } from "lucide-react";
-import axios from "axios";
+import nurseService from "../../../services/nurseService";
 import toast from "react-hot-toast";
 import NurseLayout from "../component/layout/NurseLayout";
 
@@ -38,18 +38,15 @@ export default function PatientDischargeManagement() {
     dischargeDate: ""
   });
 
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
-    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    return { API_BASE_URL, headers, session };
+  const getSession = () => {
+    return JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
   };
 
   const fetchInpatients = async () => {
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
       // Fetch all admitted patients from receptionist inpatient endpoint to get doctorName/dates
-      const res = await axios.get(`${API_BASE_URL}/api/inpatient`, { headers });
+      const res = await nurseService.get(`${API_BASE_URL}/api/inpatient`, { baseURL: '' });
       // Filter out discharged ones
       const activeInpatients = res.data.filter(p => p.status !== "DISCHARGED");
       setInpatients(activeInpatients);
@@ -63,8 +60,7 @@ export default function PatientDischargeManagement() {
   const fetchChecklist = async (patientId) => {
     if (!patientId) return;
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      const res = await axios.get(`${API_BASE_URL}/api/nurse/discharge-checklist/${patientId}`, { headers });
+      const res = await nurseService.get(`/discharge-checklist/${patientId}`);
       if (res.data) {
         setChecklist({
           patientId: res.data.patientId || patientId,
@@ -134,7 +130,7 @@ export default function PatientDischargeManagement() {
   const handleToggleChecklist = (field) => {
     const currentVal = !!checklist[field];
     const newVal = !currentVal;
-    const { session } = getApiConfig();
+    const session = getSession();
     const username = session.username || "Nurse";
     const now = new Date().toISOString().substring(0, 19);
 
@@ -162,7 +158,7 @@ export default function PatientDischargeManagement() {
       return;
     }
 
-    const { API_BASE_URL, headers, session } = getApiConfig();
+    const session = getSession();
     const username = session.username || "Nurse";
     const now = new Date().toISOString().substring(0, 19);
 
@@ -178,7 +174,7 @@ export default function PatientDischargeManagement() {
     }
 
     try {
-      await axios.post(`${API_BASE_URL}/api/nurse/discharge-checklist`, toSend, { headers });
+      await nurseService.post(`/discharge-checklist`, toSend);
       toast.success(isFinal ? "Discharge finalized successfully!" : "Draft saved successfully!");
       if (isFinal) {
         navigate("/nurse/beds");

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
-import axios from "axios";
+import nurseService, { getDailyNotes, createDailyNote } from "../../../services/nurseService";
 import NurseLayout from "../component/layout/NurseLayout";
 import Modal from "../component/common/Modal";
 import { useNurseProfile } from "../context/NurseProfileContext";
@@ -22,12 +22,7 @@ export default function NurseDailyNotes() {
   const [history, setHistory] = useState([]);
   const [viewModal, setViewModal] = useState({ open: false, content: "" });
 
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
-    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    return { API_BASE_URL, headers };
-  };
+
 
   useEffect(() => {
     fetchNotes();
@@ -38,8 +33,8 @@ export default function NurseDailyNotes() {
 
   const fetchPatientWardBed = async (pId) => {
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      const res = await axios.get(`${API_BASE_URL}/api/inpatient`, { headers });
+      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+      const res = await nurseService.get(`${API_BASE_URL}/api/inpatient`, { baseURL: '' });
       const found = res.data.find(p => p.patientId === pId);
       if (found) {
         setWardBed(`${found.room}/${found.bed}`);
@@ -51,8 +46,7 @@ export default function NurseDailyNotes() {
 
   const fetchNotes = async () => {
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      const res = await axios.get(`${API_BASE_URL}/api/nurse/daily-notes`, { headers });
+      const res = await getDailyNotes();
       const mapped = res.data.map(n => ({
         id: n.id,
         date: n.createdAt ? new Date(n.createdAt).toLocaleString() : "N/A",
@@ -98,7 +92,6 @@ export default function NurseDailyNotes() {
       return;
     }
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
       const payload = {
         patientId: patientId || "N/A",
         wardBed: wardBed || "N/A",
@@ -107,7 +100,7 @@ export default function NurseDailyNotes() {
         shift: shift,
         noteContent: htmlContent,
       };
-      await axios.post(`${API_BASE_URL}/api/nurse/daily-notes`, payload, { headers });
+      await createDailyNote(payload);
       editorRef.current.innerHTML = "";
       setPatientId("");
       setWardBed("");

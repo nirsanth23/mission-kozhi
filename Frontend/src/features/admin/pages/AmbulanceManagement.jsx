@@ -23,6 +23,13 @@ const validateAndFormatPhone = (phone) => {
   return "+94" + match[1];
 };
 
+const getLocalYYYYMMDD = (d = new Date()) => {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const date = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${date}`;
+};
+
 export default function AmbulanceManagement() {
   const [activeTab, setActiveTab] = useState("bookings");
 
@@ -31,9 +38,6 @@ export default function AmbulanceManagement() {
   const [vehicles, setVehicles] = useState([]);
   const [drivers, setDrivers] = useState([]);
   const [shifts, setShifts] = useState([]);
-  const [hasRealBookings, setHasRealBookings] = useState(false);
-  const [hasRealVehicles, setHasRealVehicles] = useState(false);
-  const [hasRealDrivers, setHasRealDrivers] = useState(false);
 
   const [loading, setLoading] = useState(false);
 
@@ -59,6 +63,7 @@ export default function AmbulanceManagement() {
   const [isNewVehicleModalOpen, setIsNewVehicleModalOpen] = useState(false);
   const [isNewDriverModalOpen, setIsNewDriverModalOpen] = useState(false);
   const [isNewShiftModalOpen, setIsNewShiftModalOpen] = useState(false);
+  const [isQuickShift, setIsQuickShift] = useState(false);
 
   // Edit Vehicle States
   const [isEditVehicleModalOpen, setIsEditVehicleModalOpen] = useState(false);
@@ -86,7 +91,7 @@ export default function AmbulanceManagement() {
   }, []);
 
   const todayDateStr = useMemo(() => {
-    return new Date().toISOString().split("T")[0];
+    return getLocalYYYYMMDD(new Date());
   }, []);
 
   const [bookingCountryCode, setBookingCountryCode] = useState("+94");
@@ -174,23 +179,10 @@ export default function AmbulanceManagement() {
     setLoading(true);
     try {
       const res = await getBookings(bookingFilterStatus, bookingFilterDate);
-      if (res.data && res.data.length > 0) {
-        setBookings(res.data);
-        setHasRealBookings(true);
-      } else {
-        if (hasRealBookings) {
-          setBookings([]);
-        } else {
-          setBookings(MOCK_BOOKINGS.filter(b => !bookingFilterStatus || b.status === bookingFilterStatus));
-        }
-      }
+      setBookings(res.data || []);
     } catch (err) {
       console.error(err);
-      if (hasRealBookings) {
-        setBookings([]);
-      } else {
-        setBookings(MOCK_BOOKINGS.filter(b => !bookingFilterStatus || b.status === bookingFilterStatus));
-      }
+      setBookings([]);
     } finally {
       setLoading(false);
     }
@@ -199,46 +191,20 @@ export default function AmbulanceManagement() {
   const fetchVehicles = async () => {
     try {
       const res = await getVehicles(vehicleFilterStatus);
-      if (res.data && res.data.length > 0) {
-        setVehicles(res.data);
-        setHasRealVehicles(true);
-      } else {
-        if (hasRealVehicles) {
-          setVehicles([]);
-        } else {
-          setVehicles(MOCK_VEHICLES.filter(v => !vehicleFilterStatus || v.status === vehicleFilterStatus));
-        }
-      }
+      setVehicles(res.data || []);
     } catch (err) {
       console.error(err);
-      if (hasRealVehicles) {
-        setVehicles([]);
-      } else {
-        setVehicles(MOCK_VEHICLES.filter(v => !vehicleFilterStatus || v.status === vehicleFilterStatus));
-      }
+      setVehicles([]);
     }
   };
 
   const fetchDrivers = async () => {
     try {
       const res = await getDrivers(driverFilterStatus);
-      if (res.data && res.data.length > 0) {
-        setDrivers(res.data);
-        setHasRealDrivers(true);
-      } else {
-        if (hasRealDrivers) {
-          setDrivers([]);
-        } else {
-          setDrivers(MOCK_DRIVERS.filter(d => !driverFilterStatus || d.status === driverFilterStatus));
-        }
-      }
+      setDrivers(res.data || []);
     } catch (err) {
       console.error(err);
-      if (hasRealDrivers) {
-        setDrivers([]);
-      } else {
-        setDrivers(MOCK_DRIVERS.filter(d => !driverFilterStatus || d.status === driverFilterStatus));
-      }
+      setDrivers([]);
     }
   };
 
@@ -259,7 +225,7 @@ export default function AmbulanceManagement() {
       d.setDate(startOfWeek.getDate() + i);
       days.push({
         name: dayNames[i],
-        dateString: d.toISOString().split("T")[0],
+        dateString: getLocalYYYYMMDD(d),
         dateLabel: d.getDate(),
         fullDate: d
       });
@@ -271,22 +237,16 @@ export default function AmbulanceManagement() {
     try {
       // Gather shifts for all days in current view
       const allShifts = [];
-      let hasRealShifts = false;
       for (const day of weekDays) {
         const res = await getShiftsForDate(day.dateString);
         if (res.data && res.data.length > 0) {
           allShifts.push(...res.data);
-          hasRealShifts = true;
         }
       }
-      if (hasRealShifts) {
-        setShifts(allShifts);
-      } else {
-        setShifts(getMockShifts(weekDays, drivers.length > 0 ? drivers : MOCK_DRIVERS));
-      }
+      setShifts(allShifts);
     } catch (err) {
       console.error(err);
-      setShifts(getMockShifts(weekDays, drivers.length > 0 ? drivers : MOCK_DRIVERS));
+      setShifts([]);
     }
   };
 
@@ -302,7 +262,7 @@ export default function AmbulanceManagement() {
     // Determine booking date/time parameters for available searches
     const bTime = booking.scheduledTime || booking.bookingTime;
     const dateObj = new Date(bTime);
-    const date = dateObj.toISOString().split("T")[0];
+    const date = getLocalYYYYMMDD(dateObj);
     const pad = (num) => String(num).padStart(2, "0");
     const startTime = `${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`;
     
@@ -315,36 +275,12 @@ export default function AmbulanceManagement() {
         getAvailableVehicles(date, startTime, endTime),
         getAvailableDrivers(date, startTime, endTime)
       ]);
-      if (vehiclesRes.data && vehiclesRes.data.length > 0) {
-        setAvailableVehicles(vehiclesRes.data);
-      } else {
-        if (hasRealVehicles) {
-          setAvailableVehicles(vehicles.filter(v => v.status === "Active"));
-        } else {
-          setAvailableVehicles(MOCK_VEHICLES.filter(v => v.status === "Active"));
-        }
-      }
-      if (driversRes.data && driversRes.data.length > 0) {
-        setAvailableDrivers(driversRes.data);
-      } else {
-        if (hasRealDrivers) {
-          setAvailableDrivers(drivers.filter(d => d.status === "Active"));
-        } else {
-          setAvailableDrivers(MOCK_DRIVERS.filter(d => d.status === "Active"));
-        }
-      }
+      setAvailableVehicles(vehiclesRes.data && vehiclesRes.data.length > 0 ? vehiclesRes.data : vehicles.filter(v => v.status === "Active"));
+      setAvailableDrivers(driversRes.data && driversRes.data.length > 0 ? driversRes.data : drivers.filter(d => d.status === "Active"));
     } catch (err) {
       console.error(err);
-      if (hasRealVehicles) {
-        setAvailableVehicles(vehicles.filter(v => v.status === "Active"));
-      } else {
-        setAvailableVehicles(MOCK_VEHICLES.filter(v => v.status === "Active"));
-      }
-      if (hasRealDrivers) {
-        setAvailableDrivers(drivers.filter(d => d.status === "Active"));
-      } else {
-        setAvailableDrivers(MOCK_DRIVERS.filter(d => d.status === "Active"));
-      }
+      setAvailableVehicles(vehicles.filter(v => v.status === "Active"));
+      setAvailableDrivers(drivers.filter(d => d.status === "Active"));
     }
   };
 
@@ -407,7 +343,14 @@ export default function AmbulanceManagement() {
         data.scheduledTime = null;
       } else {
         // format to ISO local date time
-        data.scheduledTime = new Date(data.scheduledTime).toISOString().substring(0, 19);
+        const dObj = new Date(data.scheduledTime);
+        const year = dObj.getFullYear();
+        const month = String(dObj.getMonth() + 1).padStart(2, "0");
+        const dayVal = String(dObj.getDate()).padStart(2, "0");
+        const hours = String(dObj.getHours()).padStart(2, "0");
+        const minutes = String(dObj.getMinutes()).padStart(2, "0");
+        const seconds = String(dObj.getSeconds()).padStart(2, "0");
+        data.scheduledTime = `${year}-${month}-${dayVal}T${hours}:${minutes}:${seconds}`;
       }
       await createBooking(data);
       Swal.fire("Created!", "Ambulance request booked successfully.", "success");
@@ -480,7 +423,7 @@ export default function AmbulanceManagement() {
     }
 
     // Validate license expiry date (future dates only)
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = getLocalYYYYMMDD(new Date());
     if (newDriverData.licenseExpiry < todayStr) {
       Swal.fire("Validation Error", "License expiry date cannot be in the past.", "error");
       return;
@@ -516,7 +459,7 @@ export default function AmbulanceManagement() {
       return;
     }
 
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = getLocalYYYYMMDD(new Date());
     if (newShiftData.shiftDate < todayStr) {
       Swal.fire("Validation Error", "Shift date cannot be in the past.", "error");
       return;
@@ -577,18 +520,14 @@ export default function AmbulanceManagement() {
     try {
       // Fetch shifts
       const shiftsRes = await getDriverShifts(driver.id);
-      if (shiftsRes.data && shiftsRes.data.length > 0) {
-        setDriverDetailShifts(shiftsRes.data);
-      } else {
-        setDriverDetailShifts(getMockShifts(weekDays, [driver]));
-      }
+      setDriverDetailShifts(shiftsRes.data || []);
 
       // Filter bookings for this driver
       const bookingsForDriver = bookings.filter(b => b.driverId === driver.id);
       setDriverDetailBookings(bookingsForDriver);
     } catch (err) {
       console.error(err);
-      setDriverDetailShifts(getMockShifts(weekDays, [driver]));
+      setDriverDetailShifts([]);
       setDriverDetailBookings(bookings.filter(b => b.driverId === driver.id));
     }
   };
@@ -668,7 +607,7 @@ export default function AmbulanceManagement() {
       const updated = { ...vehicle, status: targetStatus };
       // Stamp last service date to today's date when reactivating from Maintenance
       if (vehicle.status === "Under Maintenance" && targetStatus === "Active") {
-        updated.lastServiceDate = new Date().toISOString().split("T")[0];
+        updated.lastServiceDate = getLocalYYYYMMDD(new Date());
       }
       await updateVehicle(vehicle.id, updated);
       Swal.fire("Success", `Vehicle status set to ${targetStatus}`, "success");
@@ -877,7 +816,16 @@ export default function AmbulanceManagement() {
           )}
           {activeTab === "shifts" && (
             <button 
-              onClick={() => setIsNewShiftModalOpen(true)}
+              onClick={() => {
+                setNewShiftData({
+                  driverId: "",
+                  shiftDate: "",
+                  startTime: "08:00",
+                  endTime: "16:00"
+                });
+                setIsQuickShift(false);
+                setIsNewShiftModalOpen(true);
+              }}
               className="bg-[#0A1B44] hover:bg-[#152a5a] text-white font-bold text-xs py-2 px-4 rounded-xl flex items-center gap-1.5 shadow-sm transition-all"
             >
               <Plus size={14} /> Schedule Shift
@@ -1635,20 +1583,30 @@ export default function AmbulanceManagement() {
                             ))}
 
                             {/* Add quick shift link */}
-                            <button
-                              onClick={() => {
-                                setNewShiftData({
-                                  driverId: String(driver.id),
-                                  shiftDate: day.dateString,
-                                  startTime: "08:00",
-                                  endTime: "16:00"
-                                });
-                                setIsNewShiftModalOpen(true);
-                              }}
-                              className="mt-auto w-full border border-dashed border-slate-200 hover:border-[#0055ff]/40 text-slate-400 hover:text-[#0055ff] py-1 rounded-lg flex items-center justify-center transition-all cursor-pointer"
-                            >
-                              <Plus size={10} />
-                            </button>
+                            {day.dateString >= todayDateStr ? (
+                              <button
+                                onClick={() => {
+                                  setNewShiftData({
+                                    driverId: String(driver.id),
+                                    shiftDate: day.dateString,
+                                    startTime: "08:00",
+                                    endTime: "16:00"
+                                  });
+                                  setIsQuickShift(true);
+                                  setIsNewShiftModalOpen(true);
+                                }}
+                                className="mt-auto w-full border border-dashed border-slate-200 hover:border-[#0055ff]/40 text-slate-400 hover:text-[#0055ff] py-1 rounded-lg flex items-center justify-center transition-all cursor-pointer"
+                              >
+                                <Plus size={10} />
+                              </button>
+                            ) : (
+                              <button
+                                disabled
+                                className="mt-auto w-full border border-dashed border-slate-150 text-slate-300 py-1 rounded-lg flex items-center justify-center cursor-not-allowed opacity-50"
+                              >
+                                <Plus size={10} />
+                              </button>
+                            )}
                           </div>
                         </td>
                       );
@@ -2221,33 +2179,50 @@ export default function AmbulanceManagement() {
               Schedule Driver Duty Shift
             </h3>
 
-            <form onSubmit={handleCreateShift} className="space-y-4 text-xs font-semibold">
-              <div>
-                <label className="block text-slate-500 mb-1.5 font-extrabold">Ambulance Driver</label>
-                <select
-                  value={newShiftData.driverId}
-                  onChange={(e) => setNewShiftData(prev => ({ ...prev, driverId: e.target.value }))}
-                  required
-                  className="w-full border border-slate-200 rounded-xl p-3 focus:outline-none cursor-pointer"
-                >
-                  <option value="">-- Choose Driver --</option>
-                  {drivers.map(d => (
-                    <option key={d.id} value={d.id}>{d.fullName} ({d.status})</option>
-                  ))}
-                </select>
+            {isQuickShift && (
+              <div className="bg-blue-50/50 border border-blue-100 rounded-2xl p-3 mb-4 flex items-center justify-between text-xs text-[#0A1B44]">
+                <div>
+                  <span className="text-slate-400 block font-bold uppercase text-[9px] tracking-wider">Driver</span>
+                  <span className="font-black text-sm">{drivers.find(d => String(d.id) === newShiftData.driverId)?.fullName || "Driver"}</span>
+                </div>
+                <div className="text-right">
+                  <span className="text-slate-400 block font-bold uppercase text-[9px] tracking-wider">Date</span>
+                  <span className="font-black text-sm">{newShiftData.shiftDate}</span>
+                </div>
               </div>
+            )}
 
-              <div>
-                <label className="block text-slate-500 mb-1.5 font-extrabold">Shift Date</label>
-                <input
-                  type="date"
-                  required
-                  min={todayDateStr}
-                  value={newShiftData.shiftDate}
-                  onChange={(e) => setNewShiftData(prev => ({ ...prev, shiftDate: e.target.value }))}
-                  className="w-full border border-slate-200 rounded-xl p-3 focus:outline-none cursor-pointer"
-                />
-              </div>
+            <form onSubmit={handleCreateShift} className="space-y-4 text-xs font-semibold">
+              {!isQuickShift && (
+                <>
+                  <div>
+                    <label className="block text-slate-500 mb-1.5 font-extrabold">Ambulance Driver</label>
+                    <select
+                      value={newShiftData.driverId}
+                      onChange={(e) => setNewShiftData(prev => ({ ...prev, driverId: e.target.value }))}
+                      required
+                      className="w-full border border-slate-200 rounded-xl p-3 focus:outline-none cursor-pointer"
+                    >
+                      <option value="">-- Choose Driver --</option>
+                      {drivers.map(d => (
+                        <option key={d.id} value={d.id}>{d.fullName} ({d.status})</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-500 mb-1.5 font-extrabold">Shift Date</label>
+                    <input
+                      type="date"
+                      required
+                      min={todayDateStr}
+                      value={newShiftData.shiftDate}
+                      onChange={(e) => setNewShiftData(prev => ({ ...prev, shiftDate: e.target.value }))}
+                      className="w-full border border-slate-200 rounded-xl p-3 focus:outline-none cursor-pointer"
+                    />
+                  </div>
+                </>
+              )}
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -2535,184 +2510,3 @@ export default function AmbulanceManagement() {
     </div>
   );
 }
-
-// --- MOCK DATA FOR UI TESTING & DEGRADED FALLBACKS ---
-
-const MOCK_VEHICLES = [
-  {
-    id: 1,
-    plateNumber: "WP-CAD-4902",
-    vehicleType: "Advanced Life Support (ALS)",
-    model: "Toyota HiAce 2024",
-    capacity: 2,
-    imageUrl: null,
-    status: "Active",
-    fitnessCertExpiry: "2026-08-20",
-    insuranceExpiry: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString().split("T")[0], // within 30 days
-    lastServiceDate: "2026-05-10"
-  },
-  {
-    id: 2,
-    plateNumber: "WP-PX-8821",
-    vehicleType: "Basic Life Support (BLS)",
-    model: "Mercedes Sprinter",
-    capacity: 1,
-    imageUrl: null,
-    status: "Active",
-    fitnessCertExpiry: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString().split("T")[0], // expired
-    insuranceExpiry: "2027-01-10",
-    lastServiceDate: "2026-03-01"
-  },
-  {
-    id: 3,
-    plateNumber: "WP-GA-3392",
-    vehicleType: "Patient Transport",
-    model: "Ford Transit",
-    capacity: 4,
-    imageUrl: null,
-    status: "Under Maintenance",
-    fitnessCertExpiry: "2026-11-30",
-    insuranceExpiry: "2026-12-05",
-    lastServiceDate: "2026-06-25"
-  }
-];
-
-const MOCK_DRIVERS = [
-  {
-    id: 1,
-    fullName: "Michael Scott",
-    contactNumber: "+94 77 123 4567",
-    licenseNumber: "DL-9901-X",
-    licenseExpiry: "2027-05-14",
-    licenseDocUrl: null,
-    profileImageUrl: null,
-    status: "Active"
-  },
-  {
-    id: 2,
-    fullName: "Dwight Schrute",
-    contactNumber: "+94 77 987 6543",
-    licenseNumber: "DL-1234-Y",
-    licenseExpiry: new Date(Date.now() + 20 * 24 * 60 * 60 * 1000).toISOString().split("T")[0], // within 30 days
-    licenseDocUrl: null,
-    profileImageUrl: null,
-    status: "Active"
-  },
-  {
-    id: 3,
-    fullName: "Jim Halpert",
-    contactNumber: "+94 71 555 8899",
-    licenseNumber: "DL-5588-Z",
-    licenseExpiry: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString().split("T")[0], // expired
-    licenseDocUrl: null,
-    profileImageUrl: null,
-    status: "Active"
-  }
-];
-
-const MOCK_BOOKINGS = [
-  {
-    id: 1,
-    patientName: "John Miller",
-    patientId: "HMS-PAT-8821",
-    contactNumber: "+94 77 111 2222",
-    pickupLocation: "45 Galle Road, Colombo 03 (Patient Home)",
-    destination: "Healing Nest Emergency A&E Center",
-    emergencyLevel: "Critical",
-    requestedBy: "Emergency (A&E)",
-    bookingTime: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
-    scheduledTime: null,
-    vehicleId: 1,
-    driverId: 1,
-    vehicle: MOCK_VEHICLES[0],
-    driver: MOCK_DRIVERS[0],
-    status: "On the Way",
-    cancellationReason: null
-  },
-  {
-    id: 2,
-    patientName: "Sarah Connor",
-    patientId: "HMS-PAT-1049",
-    contactNumber: "+94 77 333 4444",
-    pickupLocation: "Highway Interchange, Kottawa (Accident Site)",
-    destination: "Healing Nest Intensive Care Unit (ICU)",
-    emergencyLevel: "Urgent",
-    requestedBy: "Receptionist",
-    bookingTime: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
-    scheduledTime: null,
-    vehicleId: 2,
-    driverId: 2,
-    vehicle: MOCK_VEHICLES[1],
-    driver: MOCK_DRIVERS[1],
-    status: "Assigned",
-    cancellationReason: null
-  },
-  {
-    id: 3,
-    patientName: "Robert Downey",
-    patientId: null,
-    contactNumber: "+94 71 888 9999",
-    pickupLocation: "Healing Nest Ward 4B (Discharge Transfer)",
-    destination: "12 Park Lane, Rajagiriya (Patient Residence)",
-    emergencyLevel: "Normal",
-    requestedBy: "Admin",
-    bookingTime: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
-    scheduledTime: null,
-    vehicleId: 1,
-    driverId: 1,
-    vehicle: MOCK_VEHICLES[0],
-    driver: MOCK_DRIVERS[0],
-    status: "Completed",
-    cancellationReason: null
-  },
-  {
-    id: 4,
-    patientName: "Emily Watson",
-    patientId: "HMS-PAT-3209",
-    contactNumber: "+94 77 555 6666",
-    pickupLocation: "88 Orchid Path, Battaramulla (Patient Home)",
-    destination: "Healing Nest OPD Clinic Complex",
-    emergencyLevel: "Normal",
-    requestedBy: "Receptionist",
-    bookingTime: new Date().toISOString(),
-    scheduledTime: null,
-    vehicleId: null,
-    driverId: null,
-    vehicle: null,
-    driver: null,
-    status: "Requested",
-    cancellationReason: null
-  }
-];
-
-const getMockShifts = (days, drivers) => {
-  if (drivers.length === 0) return [];
-  const mockShifts = [];
-  const times = [
-    { start: "08:00:00", end: "16:00:00" },
-    { start: "16:00:00", end: "00:00:00" }
-  ];
-  days.forEach((day, index) => {
-    if (index % 2 === 0) {
-      mockShifts.push({
-        id: 100 + index,
-        driverId: drivers[0].id,
-        shiftDate: day.dateString,
-        startTime: times[0].start,
-        endTime: times[0].end,
-        status: "Scheduled"
-      });
-    }
-    if (index % 3 === 0 && drivers[1]) {
-      mockShifts.push({
-        id: 200 + index,
-        driverId: drivers[1].id,
-        shiftDate: day.dateString,
-        startTime: times[1].start,
-        endTime: times[1].end,
-        status: "Scheduled"
-      });
-    }
-  });
-  return mockShifts;
-};

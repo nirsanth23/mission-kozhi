@@ -10,6 +10,8 @@ export default function AddNewSupplier() {
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
+  const [typedCategory, setTypedCategory] = useState("");
+  const [isInputFocused, setIsInputFocused] = useState(false);
 
   const previousCategories = useMemo(() => {
     const cats = new Set();
@@ -38,10 +40,20 @@ export default function AddNewSupplier() {
     email: "",
     phone: "",
     address: "",
-    category: "Pharmaceuticals",
+    category: "",
     status: "Active",
     notes: ""
   });
+
+  const selectedCategories = useMemo(() => {
+    return form.category
+      ? form.category.split(",").map(c => c.trim()).filter(Boolean)
+      : [];
+  }, [form.category]);
+
+  const setCategoriesList = (newCats) => {
+    setForm(p => ({ ...p, category: newCats.join(", ") }));
+  };
 
   const update = (key) => (e) => {
     setError("");
@@ -71,7 +83,21 @@ export default function AddNewSupplier() {
       return;
     }
 
-    if (!form.category.trim()) {
+    // Auto-commit any trailing text in the category input
+    let finalCategory = form.category;
+    const pendingCat = typedCategory.trim();
+    if (pendingCat) {
+      const currentCats = form.category
+        ? form.category.split(",").map(c => c.trim()).filter(Boolean)
+        : [];
+      if (!currentCats.includes(pendingCat)) {
+        currentCats.push(pendingCat);
+      }
+      finalCategory = currentCats.join(", ");
+      form.category = finalCategory;
+    }
+
+    if (!finalCategory.trim()) {
       setError("Categories Supplied is required.");
       return;
     }
@@ -177,48 +203,93 @@ export default function AddNewSupplier() {
               <div>
                 <label className={labelCls}>Categories Supplied <span className="text-red-500">*</span></label>
                 <div className="relative">
-                  <Tag size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    placeholder="e.g. Pharmaceuticals, Vaccines"
-                    className={`${inputCls} pl-10`}
-                    value={form.category}
-                    onChange={(e) => {
-                      update("category")(e);
-                      setShowCategoryDropdown(true);
-                    }}
-                    onFocus={() => setShowCategoryDropdown(true)}
-                    onBlur={() => {
-                      setTimeout(() => setShowCategoryDropdown(false), 200);
-                    }}
-                    required
-                  />
-                  {showCategoryDropdown && previousCategories.length > 0 && (
-                    <div className="absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg z-50 py-1.5 animate-in fade-in slide-in-from-top-1 duration-200">
-                      {previousCategories.map((cat, idx) => (
+                  <div
+                    className={`flex flex-wrap gap-1.5 items-center w-full rounded-lg border bg-slate-50 px-3 py-1.5 text-sm outline-none transition-all min-h-[42px] ${
+                      isInputFocused ? "border-[#061E8A] bg-white ring-2 ring-[#061E8A]/10" : "border-slate-200"
+                    }`}
+                  >
+                    <Tag size={16} className="text-slate-400 shrink-0" />
+                    
+                    {/* Selected category chips */}
+                    {selectedCategories.map((cat, idx) => (
+                      <span
+                        key={idx}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 text-[#061E8A] border border-blue-100 text-xs font-bold"
+                      >
+                        <span>{cat}</span>
                         <button
-                          key={idx}
                           type="button"
                           onClick={() => {
-                            const currentVal = form.category;
-                            const lastCommaIndex = currentVal.lastIndexOf(",");
-                            if (lastCommaIndex !== -1) {
-                              const prefix = currentVal.substring(0, lastCommaIndex + 1);
-                              setForm((p) => ({ ...p, category: prefix + " " + cat }));
-                            } else {
-                              setForm((p) => ({ ...p, category: cat }));
-                            }
-                            setError("");
+                            const updated = selectedCategories.filter((_, i) => i !== idx);
+                            setCategoriesList(updated);
                           }}
-                          className="w-full text-left px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                          className="text-[#061E8A] hover:text-[#04155f] cursor-pointer outline-none"
                         >
-                          {cat}
+                          <X size={12} />
                         </button>
-                      ))}
+                      </span>
+                    ))}
+
+                    {/* Text input to type new tags */}
+                    <input
+                      type="text"
+                      placeholder={selectedCategories.length === 0 ? "Type category & press Enter or comma..." : "Add category..."}
+                      className="bg-transparent border-none outline-none flex-1 min-w-[120px] font-semibold text-slate-700 text-sm h-7"
+                      value={typedCategory}
+                      onChange={(e) => {
+                        setTypedCategory(e.target.value);
+                        setShowCategoryDropdown(true);
+                      }}
+                      onFocus={() => {
+                        setIsInputFocused(true);
+                        setShowCategoryDropdown(true);
+                      }}
+                      onBlur={() => {
+                        setIsInputFocused(false);
+                        setTimeout(() => setShowCategoryDropdown(false), 200);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === ",") {
+                          e.preventDefault();
+                          const val = typedCategory.trim();
+                          if (val && !selectedCategories.includes(val)) {
+                            const updated = [...selectedCategories, val];
+                            setCategoriesList(updated);
+                          }
+                          setTypedCategory("");
+                        } else if (e.key === "Backspace" && !typedCategory && selectedCategories.length > 0) {
+                          const updated = selectedCategories.slice(0, -1);
+                          setCategoriesList(updated);
+                        }
+                      }}
+                    />
+                  </div>
+
+                  {/* Dropdown list of categories not currently selected */}
+                  {showCategoryDropdown && previousCategories.filter(cat => !selectedCategories.includes(cat)).length > 0 && (
+                    <div className="absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg z-50 py-1.5 animate-in fade-in slide-in-from-top-1 duration-200">
+                      {previousCategories
+                        .filter(cat => !selectedCategories.includes(cat))
+                        .map((cat, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => {
+                              const updated = [...selectedCategories, cat];
+                              setCategoriesList(updated);
+                              setTypedCategory("");
+                              setError("");
+                            }}
+                            className="w-full text-left px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                          >
+                            {cat}
+                          </button>
+                        ))}
                     </div>
                   )}
                 </div>
                 <span className="text-[10px] text-gray-400 mt-1 block select-none font-semibold">
-                  Separate multiple categories with commas
+                  Type custom categories and press Enter, or select from the dropdown options.
                 </span>
               </div>
             </div>

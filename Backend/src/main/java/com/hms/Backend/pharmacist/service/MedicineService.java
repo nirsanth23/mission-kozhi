@@ -24,6 +24,12 @@ import com.hms.Backend.pharmacist.repository.PrescriptionRepository;
 import java.time.format.DateTimeFormatter;
 import com.hms.Backend.admin.model.DisposalRecord;
 import com.hms.Backend.admin.repository.DisposalRecordRepository;
+import com.hms.Backend.admin.repository.AdminInventoryMedicineRepository;
+import com.hms.Backend.admin.repository.InventoryItemRepository;
+import com.hms.Backend.admin.model.AdminInventoryMedicine;
+import com.hms.Backend.admin.model.InventoryItem;
+import com.hms.Backend.admin.model.AdminNotification;
+import com.hms.Backend.admin.repository.AdminNotificationRepository;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 @Service
@@ -41,6 +47,15 @@ public class MedicineService {
 
     @Autowired
     private PrescriptionRepository prescriptionRepository;
+
+    @Autowired
+    private AdminInventoryMedicineRepository adminMedRepository;
+
+    @Autowired
+    private InventoryItemRepository adminItemRepository;
+
+    @Autowired
+    private AdminNotificationRepository adminNotificationRepository;
 
     // Compute inventory totals server-side so every client sees identical stock and expiry calculations.
     public MedicineDto toDto(Medicine m) {
@@ -174,6 +189,49 @@ public class MedicineService {
             saved.setStockBatches(new ArrayList<>());
         }
         saved.getStockBatches().add(savedBatch);
+
+        // Auto-sync new medicine into Admin Inventory catalog with 0 stock (marked out of stock in admin)
+        try {
+            if (adminMedRepository.findBySku(saved.getSku()).isEmpty()) {
+                AdminInventoryMedicine adminMed = new AdminInventoryMedicine();
+                adminMed.setName(saved.getName());
+                adminMed.setSku(saved.getSku());
+                adminMed.setGroup(saved.getGroup());
+                adminMed.setManufacturer(saved.getManufacturer());
+                adminMed.setDosageForm(saved.getDosageForm());
+                adminMed.setStrength(saved.getStrength());
+                adminMed.setPrice(saved.getPrice());
+                adminMed.setContractPrice(saved.getContractPrice());
+                adminMed.setStock(0); // Marked out of stock in admin inventory
+                adminMed.setUnit("Units");
+                adminMed.setBatchId(saved.getSku() + "-B1");
+                adminMed.setStorageLocation("Pharmacy Warehouse");
+                if (payload.getExpiryDate() != null && !payload.getExpiryDate().isBlank()) {
+                    try {
+                        adminMed.setExpirationDate(LocalDate.parse(payload.getExpiryDate()));
+                    } catch (Exception ignored) {}
+                }
+                adminMed.setSupplier(saved.getManufacturer());
+                adminMed.setRefrigerated(saved.getRefrigerated());
+                adminMed.setControlled(saved.getControlled());
+                adminMed.setFlammable(saved.getFlammable());
+                adminMed.setHowToUse(saved.getHowToUse());
+                adminMed.setSideEffects(saved.getSideEffects());
+                adminMed.setDeleted(false);
+                adminMedRepository.save(adminMed);
+            }
+
+            // Create notification alert for Admin
+            AdminNotification notif = new AdminNotification();
+            notif.setTitle("New Medicine Registered in Pharmacy");
+            notif.setMessage("Pharmacist added new medicine '" + saved.getName() + "' (" + saved.getSku() + "). Added to Admin Inventory catalog with 0 stock (Out of Stock).");
+            notif.setType("WARNING");
+            notif.setRead(false);
+            notif.setCreatedAt(LocalDateTime.now());
+            adminNotificationRepository.save(notif);
+        } catch (Exception e) {
+            System.err.println("Failed to sync new medicine to admin inventory or send notification: " + e.getMessage());
+        }
 
         return toDto(saved);
     }
@@ -349,9 +407,13 @@ public class MedicineService {
     }
 
     private String generateNextSku() {
-        List<Medicine> all = medicineRepository.findAll();
+        List<Medicine> allPharmacy = medicineRepository.findAll();
+        List<AdminInventoryMedicine> allAdminMeds = adminMedRepository.findAll();
+        List<InventoryItem> allAdminItems = adminItemRepository.findAll();
+
         long maxNum = 0;
-        for (Medicine m : all) {
+
+        for (Medicine m : allPharmacy) {
             if (m.getSku() != null) {
                 String s = m.getSku();
                 int idx = s.lastIndexOf('-');
@@ -363,12 +425,39 @@ public class MedicineService {
                 }
             }
         }
-        long nextNumber = maxNum + 1;
-        String sku = "SKU-" + nextNumber;
 
-        while (medicineRepository.findBySku(sku).isPresent()) {
+        for (AdminInventoryMedicine m : allAdminMeds) {
+            if (m.getSku() != null) {
+                String s = m.getSku();
+                int idx = s.lastIndexOf('-');
+                if (idx != -1) {
+                    try {
+                        long n = Long.parseLong(s.substring(idx + 1));
+                        if (n > maxNum) maxNum = n;
+                    } catch (Exception e) {}
+                }
+            }
+        }
+
+        for (InventoryItem i : allAdminItems) {
+            if (i.getSku() != null) {
+                String s = i.getSku();
+                int idx = s.lastIndexOf('-');
+                if (idx != -1) {
+                    try {
+                        long n = Long.parseLong(s.substring(idx + 1));
+                        if (n > maxNum) maxNum = n;
+                    } catch (Exception e) {}
+                }
+            }
+        }
+
+        long nextNumber = maxNum + 1;
+        String sku = "SKU-MED-" + nextNumber;
+
+        while (medicineRepository.findBySku(sku).isPresent() || adminMedRepository.findBySku(sku).isPresent()) {
             nextNumber++;
-            sku = "SKU-" + nextNumber;
+            sku = "SKU-MED-" + nextNumber;
         }
 
         return sku;

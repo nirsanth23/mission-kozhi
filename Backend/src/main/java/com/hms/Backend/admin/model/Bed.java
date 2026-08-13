@@ -39,6 +39,15 @@ public class Bed {
     @Column(name = "room_category", length = 50)
     private String roomCategory = "Inpatient"; // Inpatient, OPD, Dressing, Injection, Consultant
 
+    @Column(name = "ward_id")
+    private Long wardId;
+
+    @Column(name = "patient_id", length = 80)
+    private String patientId;
+
+    @Column(name = "department_id")
+    private Long departmentId;
+
     // Constructors
     public Bed() {}
 

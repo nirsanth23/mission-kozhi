@@ -1,11 +1,15 @@
 import React, { useEffect, useState, useMemo } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import axios from "axios";
+import { useLocation, useNavigate, Link } from "react-router-dom";
+import { Users, HeartPulse, FileText } from "lucide-react";
+import nurseService from "../../../services/nurseService";
 import NurseLayout from "../component/layout/NurseLayout";
+import { useNurseProfile } from "../context/NurseProfileContext";
+import { getWardContextPatients } from "../../../services/nurseService";
 
 export default function NursePatientList() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { assignmentType, hasReliableContext } = useNurseProfile();
   const [patients, setPatients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -15,24 +19,22 @@ export default function NursePatientList() {
   const assignedTo = query.get("assignedTo") || undefined;
   const filter = query.get("filter") || undefined;
 
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").trim();
-    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || "{}");
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    return { API_BASE_URL, headers };
-  };
-
   const fetchPatients = async () => {
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      // Build query string manually — new URL() crashes when API_BASE_URL is empty
-      const params = new URLSearchParams();
-      if (assignedTo) params.append("assignedTo", assignedTo);
-      if (filter) params.append("filter", filter);
-      const qs = params.toString();
-      const url = `${API_BASE_URL}/api/nurse/patients${qs ? '?' + qs : ''}`;
-      const response = await axios.get(url, { headers });
-      setPatients(response.data);
+      setLoading(true);
+      
+      if (hasReliableContext && (assignmentType === 'WARD_NURSE' || assignmentType === 'STAFF_NURSE' || assignmentType === 'WARD_INCHARGE_NURSE') && !assignedTo && !filter) {
+        const response = await getWardContextPatients();
+        setPatients(response.data);
+      } else {
+        const params = new URLSearchParams();
+        if (assignedTo) params.append("assignedTo", assignedTo);
+        if (filter) params.append("filter", filter);
+        const qs = params.toString();
+        const url = `/patients${qs ? '?' + qs : ''}`;
+        const response = await nurseService.get(url);
+        setPatients(response.data);
+      }
     } catch (e) {
       console.error("Failed to fetch patients", e);
       setError("Unable to load patient data.");
@@ -54,7 +56,20 @@ export default function NursePatientList() {
   return (
     <NurseLayout>
       <div className="px-4 py-6">
-        <h1 className="text-2xl font-black text-[#061E8A] mb-4">Patient List</h1>
+        <h1 className="text-2xl font-black text-[#061E8A] mb-2">Patient Care Hub</h1>
+        
+        {/* ─── Top Navigation ─── */}
+        <div className="flex gap-3 mb-6 pb-3 border-b border-gray-100">
+          <Link to="/nurse/patients" className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-lg font-bold text-sm">
+            <Users size={16} /> Patient List
+          </Link>
+          <Link to="/nurse/vitals" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
+            <HeartPulse size={16} /> Vitals
+          </Link>
+          <Link to="/nurse/daily-notes" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
+            <FileText size={16} /> Daily Notes
+          </Link>
+        </div>
         {loading && <p className="text-gray-500">Loading patients…</p>}
         {error && <p className="text-red-600">{error}</p>}
         {!loading && !error && (

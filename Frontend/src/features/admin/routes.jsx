@@ -21,6 +21,7 @@ import RoleManagement from "./pages/RoleManagement";
 import DutySchedule from "./pages/DutySchedule";
 import DoctorDutyFee from "./pages/DoctorDutyFee";
 import ServicesLabPricing from "./pages/ServicesLabPricing";
+import LabTestManagement from "./pages/LabTestManagement";
 import NotificationsPage from "./pages/Notifications";
 import PlaceholderPage from "./pages/PlaceholderPage";
 import UserProfile from "./pages/UserProfile";
@@ -42,6 +43,7 @@ import AmbulanceManagement from "./pages/AmbulanceManagement";
 import BillingAnalytics from "./pages/BillingAnalytics";
 import InsuranceClaims from "./pages/InsuranceClaims";
 import WasteManagement from "./pages/WasteManagement";
+import DisposalDispatchManagement from "./pages/DisposalDispatchManagement";
 import { MedicineProvider } from "../pharmacist/context/MedicineContext.jsx";
 
 
@@ -59,32 +61,20 @@ function RequireAdminAuth({ children }) {
     }
   }
 
+  // Explicit dev flag to allow a mock admin session for local development only
+  const isDevMockEnabled = false; // Disabled since mock tokens are removed from backend
+
   console.log("RequireAdminAuth guard check:", {
     path: window.location.pathname,
     hasSession: !!session,
     role: session?.role,
-    token: session?.token
+    token: session?.token,
+    isDevMockEnabled
   });
-
-  // Explicit dev flag to allow a mock admin session for local development only
-  const isDevMockEnabled =
-    import.meta.env.DEV ||
-    import.meta.env.VITE_ENABLE_ADMIN_MOCK === "true" ||
-    (typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"));
 
   // If there is no valid session
   if (!session || typeof session !== "object") {
-    if (isDevMockEnabled) {
-      const mockSession = {
-        token: "mock-admin-token",
-        username: "admin",
-        role: "ADMIN",
-        fullName: "System Administrator",
-      };
-      sessionStorage.setItem("hms_session", JSON.stringify(mockSession));
-      return children;
-    }
-
+    console.log("RequireAdminAuth: Redirecting to login because session is missing.");
     // No session and no mock allowed: redirect to login
     return <Navigate to="/login" replace />;
   }
@@ -92,20 +82,12 @@ function RequireAdminAuth({ children }) {
   // Deny access when a non-admin session is present
   const userRole = session.role ? session.role.toUpperCase() : "";
   if (!userRole.includes("ADMIN") || !session.token) {
-    if (isDevMockEnabled) {
-      const mockSession = {
-        token: "mock-admin-token",
-        username: "admin",
-        role: "ADMIN",
-        fullName: "System Administrator",
-      };
-      sessionStorage.setItem("hms_session", JSON.stringify(mockSession));
-      localStorage.setItem("hms_session", JSON.stringify(mockSession));
-      return children;
-    }
+    console.log("RequireAdminAuth: Role is not ADMIN or token is missing.", { userRole, hasToken: !!session.token });
+    console.log("RequireAdminAuth: Redirecting to login due to unauthorized role/token.");
     return <Navigate to="/login" replace />;
   }
 
+  console.log("RequireAdminAuth: Access granted to admin route.");
   return children;
 }
 
@@ -158,9 +140,9 @@ export default function AdminRoutes() {
       <Route path="blood-bank/add" element={<AddBloodUnit />} />
       <Route path="blood-bank/edit/:id" element={<AddBloodUnit />} />
       <Route path="assets" element={<Assets />} />
-      <Route path="disposal-dispatch" element={<PlaceholderPage title="Disposal & Dispatch Management" />} />
-      <Route path="hr" element={<PlaceholderPage title="Human Resources Management" />} />
-      <Route path="kitchen" element={<PlaceholderPage title="Kitchen & Dietary" />} />
+      <Route path="disposal-dispatch" element={<DisposalDispatchManagement />} />
+
+      <Route path="kitchen" element={<KitchenDietary />} />
       <Route path="laundry" element={<LinenLaundry />} />
       <Route path="laundry/add" element={<AddInventoryStock fixedCategory="Laundry" hideBatchAndExpiry={true} />} />
       <Route path="waste" element={<WasteManagement />} />
@@ -176,6 +158,7 @@ export default function AdminRoutes() {
       <Route path="settings/doctordutyfee" element={<DoctorDutyFee />} />
       <Route path="settings/dutyschedule" element={<DutySchedule />} />
       <Route path="settings/servicelabpricing" element={<ServicesLabPricing />} />
+      <Route path="settings/lab-tests" element={<LabTestManagement />} />
       <Route path="settings/security" element={<SecuritySettings />} />
     </Route>
   );

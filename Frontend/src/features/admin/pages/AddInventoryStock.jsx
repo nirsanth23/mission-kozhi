@@ -113,11 +113,12 @@ export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry })
     });
 
     const skuNumber = String(categoryCount + 1).padStart(3, "0");
+    const skuCode = `SKU-${catPrefix}-${skuNumber}`;
     const batchNumber = String(maxBatchNum + 1);
 
     return {
-      sku: `SKU-${catPrefix}-${skuNumber}`,
-      batchId: `BAT-${batchNumber}`
+      sku: skuCode,
+      batchId: `${skuCode}-B${batchNumber}`
     };
   };
 
@@ -169,6 +170,11 @@ export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry })
     if (!form.batchId.trim()) newErrors.batchId = "Batch ID is required.";
     if (form.stock === "" || Number(form.stock) < 0) newErrors.stock = "Stock must be a positive number.";
     if (form.cost === "" || Number(form.cost) < 0) newErrors.cost = "Unit cost must be a positive number.";
+
+    const today = new Date().toISOString().split("T")[0];
+    if (form.expirationDate && form.expirationDate < today) {
+      newErrors.expirationDate = "Expiration date cannot be in the past.";
+    }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -222,7 +228,7 @@ export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry })
   };
 
   const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
-  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-800";
+  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-800 h-[42px]";
   const inputErrorCls = "w-full rounded-lg border border-red-500 bg-red-50 px-4 py-2.5 text-sm outline-none focus:ring-1 focus:ring-red-200 transition-all font-semibold text-red-950";
 
   return (
@@ -285,20 +291,17 @@ export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry })
                 </div>
               )}
 
-              {!hideBatchAndExpiry && (
-                <div>
-                  <label className={labelCls}>Batch / Lot ID</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. BATCH-2024-X"
-                    value={form.batchId}
-                    onChange={update("batchId")}
-                    className={inputCls}
-                  />
-                </div>
-              )}
-
               <div>
+                <label className={labelCls}>SKU Catalog Code *</label>
+                <input
+                  type="text"
+                  value={loadingCodes ? "Generating..." : form.sku}
+                  readOnly
+                  className={`${inputCls} bg-slate-100 text-slate-500 font-semibold cursor-not-allowed`}
+                />
+              </div>
+
+              <div className={fixedCategory ? "md:col-span-2" : ""}>
                 <label className={labelCls}>Storage Shelf / Location</label>
                 <input
                   type="text"
@@ -371,7 +374,7 @@ export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry })
             </div>
           </div>
 
-          {/* Section 3: SKU & Batch IDs */}
+          {/* Section 3: Batch & Code Tracking */}
           <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-5">
             <div className="flex items-center justify-between border-b border-slate-50 pb-3">
               <div className="flex items-center gap-3">
@@ -380,26 +383,32 @@ export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry })
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div>
-                <label className={labelCls}>SKU Catalog Code *</label>
-                <input
-                  type="text"
-                  value={loadingCodes ? "Generating..." : form.sku}
-                  readOnly
-                  className={`${inputCls} bg-slate-100 text-slate-500 font-semibold cursor-not-allowed`}
-                />
-              </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {!hideBatchAndExpiry && (
+                <div>
+                  <label className={labelCls}>Batch / Lot ID *</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. BATCH-2024-X"
+                    value={form.batchId}
+                    onChange={update("batchId")}
+                    className={errors.batchId ? inputErrorCls : inputCls}
+                  />
+                  {errors.batchId && <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.batchId}</p>}
+                </div>
+              )}
 
               {!hideBatchAndExpiry && (
                 <div>
                   <label className={labelCls}>Expiration Date</label>
                   <input
                     type="date"
+                    min={new Date().toISOString().split("T")[0]}
                     value={form.expirationDate}
                     onChange={update("expirationDate")}
-                    className={inputCls}
+                    className={errors?.expirationDate ? inputErrorCls : inputCls}
                   />
+                  {errors?.expirationDate && <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.expirationDate}</p>}
                 </div>
               )}
             </div>
@@ -415,14 +424,14 @@ export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry })
               <Truck size={16} className="text-[#061E8A]" />
               <h3 className="font-extrabold text-sm text-[#061E8A]">Supplier Information</h3>
             </div>
-            
+
             <div className="space-y-4">
               <div>
                 <label className={labelCls}>Preferred Vendor</label>
                 <div className="relative">
-                  <select 
-                    className={`${inputCls} pr-10 h-[42px] appearance-none cursor-pointer bg-white`} 
-                    value={form.supplier || ""} 
+                  <select
+                    className={`${inputCls} pr-10 h-[42px] appearance-none cursor-pointer bg-white`}
+                    value={form.supplier || ""}
                     onChange={update("supplier")}
                   >
                     <option value="">Select Supplier</option>
@@ -438,8 +447,8 @@ export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry })
                 </div>
               </div>
 
-              <button 
-                type="button" 
+              <button
+                type="button"
                 onClick={() => {
                   sessionStorage.setItem("addInventoryStockFormDraft", JSON.stringify(form));
                   navigate("/admin/inventory-control/suppliers");

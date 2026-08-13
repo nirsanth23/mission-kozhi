@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Search, Filter, Loader2, ArrowRight, Beaker, CheckCircle2 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Search, Filter, Loader2, ArrowRight, Beaker, CheckCircle2, ClipboardList } from 'lucide-react';
+import { useNavigate, Link } from 'react-router-dom';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import Swal from 'sweetalert2';
 import Navbar from '../components/Navbar';
@@ -60,7 +60,7 @@ const LabTests = () => {
         html: `
           <div class="flex flex-col items-center p-2">
             <div class="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mb-6">
-              <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#2aa7ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#061E8A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
             </div>
             
             <h2 class="text-2xl font-black text-gray-800 mb-2">Test Assigned!</h2>
@@ -80,7 +80,7 @@ const LabTests = () => {
 
                <div class="py-4 bg-white rounded-2xl border border-dashed border-gray-200 mb-4">
                   <p class="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-2 text-center">Unique Barcode ID</p>
-                  <p class="text-2xl font-black text-[#2aa7ff] font-mono tracking-[0.2em] text-center">${result.barcode}</p>
+                  <p class="text-2xl font-black text-[#061E8A] font-mono tracking-[0.2em] text-center">${result.barcode}</p>
                </div>
 
                <p class="text-[9px] font-black text-gray-400 italic text-center uppercase tracking-widest">Test: ${result.testName}</p>
@@ -90,13 +90,13 @@ const LabTests = () => {
         showCancelButton: true,
         confirmButtonText: 'Continue',
         cancelButtonText: 'Print Barcode',
-        confirmButtonColor: '#2aa7ff',
+        confirmButtonColor: '#061E8A',
         cancelButtonColor: '#111827',
         reverseButtons: true,
         customClass: {
           container: 'rounded-[3rem]',
           popup: 'rounded-[2.5rem] p-8',
-          confirmButton: 'rounded-2xl px-12 py-4 font-black text-xs uppercase tracking-widest shadow-xl shadow-blue-100',
+          confirmButton: 'rounded-2xl px-12 py-4 font-black text-xs uppercase tracking-widest shadow-xl shadow-blue-100/50',
           cancelButton: 'rounded-2xl px-12 py-4 font-black text-xs uppercase tracking-widest'
         }
       }).then((swalResult) => {
@@ -111,7 +111,7 @@ const LabTests = () => {
         icon: 'error',
         title: 'Error',
         text: msg,
-        confirmButtonColor: '#2aa7ff'
+        confirmButtonColor: '#061E8A'
       });
       fetchTests();
     } finally {
@@ -167,7 +167,7 @@ const LabTests = () => {
             .barcode-id {
               font-size: 28px;
               font-weight: 900;
-              color: #2aa7ff;
+              color: #061E8A;
               letter-spacing: 5px;
               margin: 10px 0;
               font-family: monospace;
@@ -356,9 +356,23 @@ const LabTests = () => {
         <Sidebar />
         <div className="flex-1 overflow-auto">
           <div className="px-8 py-6">
-            <div className="mb-6">
-              <h1 className="text-2xl font-bold text-[#061E8A]">Test orders</h1>
-              <p className="text-sm text-gray-500 mt-1">View, filter, and manage incoming laboratory test requests.</p>
+            {/* Breadcrumb */}
+            <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-3">
+              <Link to="/lab/dashboard" className="hover:text-[#061E8A] transition-colors">Dashboard</Link>
+              <span>›</span>
+              <span className="text-gray-600 font-semibold">Test Orders</span>
+            </div>
+
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight flex items-center gap-2">
+                  <ClipboardList className="text-[#061E8A]" size={26} />
+                  Test Orders
+                </h1>
+                <p className="text-sm text-gray-400 font-medium mt-0.5">
+                  View and manage all incoming lab test requests
+                </p>
+              </div>
             </div>
 
             {/* Main content grid */}
@@ -378,7 +392,7 @@ const LabTests = () => {
                         <input
                           type="text"
                           placeholder="Search by Order ID, Patient or Test..."
-                          className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#2aa7ff] focus:border-transparent transition"
+                          className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#061E8A] focus:border-transparent transition"
                           value={searchQuery}
                           onChange={(e) => {
                             setSearchQuery(e.target.value);
@@ -393,7 +407,7 @@ const LabTests = () => {
                       <label className="block text-[11px] font-black text-gray-400 uppercase tracking-wider mb-2">Status</label>
                       <div className="relative">
                         <select
-                          className="w-full bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#2aa7ff] focus:border-transparent transition cursor-pointer appearance-none"
+                          className="w-full bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#061E8A] focus:border-transparent transition cursor-pointer appearance-none"
                           value={statusFilter}
                           onChange={(e) => {
                             setStatusFilter(e.target.value);
@@ -418,7 +432,7 @@ const LabTests = () => {
                   <div className="flex flex-wrap items-end justify-between gap-4">
                     <div>
                       <label className="block text-[11px] font-black text-gray-400 uppercase tracking-wider mb-2">Date Range</label>
-                      <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-xl p-1 focus-within:ring-2 focus-within:ring-[#2aa7ff] focus-within:border-transparent transition">
+                      <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-xl p-1 focus-within:ring-2 focus-within:ring-[#061E8A] focus-within:border-transparent transition">
                         <input
                           type="date"
                           className="pl-3 pr-2 py-1.5 bg-transparent text-sm font-medium text-gray-700 focus:outline-none w-32"
@@ -474,7 +488,7 @@ const LabTests = () => {
                       <div className="py-2 max-h-[600px] overflow-y-auto">
                         {loading ? (
                           <div className="py-20 text-center text-gray-500 flex flex-col items-center gap-2">
-                            <Loader2 className="animate-spin text-[#2aa7ff]" />
+                            <Loader2 className="animate-spin text-[#061E8A]" />
                             <p className="font-bold text-gray-400 uppercase tracking-widest text-xs">Syncing with Lab...</p>
                           </div>
                         ) : visibleRows.length > 0 ? (
@@ -513,7 +527,7 @@ const LabTests = () => {
                                   <button
                                     onClick={() => handleTakeTest(test.itemId)}
                                     disabled={processingId === test.itemId}
-                                    className="bg-[#2aa7ff] text-white px-5 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest hover:bg-blue-600 transition shadow-lg shadow-blue-100 disabled:opacity-50"
+                                    className="bg-[#061E8A] text-white px-5 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest hover:bg-[#041357] transition shadow-lg shadow-blue-100/50 disabled:opacity-50"
                                   >
                                     {processingId === test.itemId ? <Loader2 size={14} className="animate-spin mx-auto" /> : "Take Test"}
                                   </button>
@@ -573,7 +587,7 @@ const LabTests = () => {
                                 key={page}
                                 onClick={() => setCurrentPage(page)}
                                 className={`w-10 h-10 flex items-center justify-center rounded-xl text-sm font-bold transition-all ${currentPage === page
-                                  ? 'bg-[#2aa7ff] text-white shadow-lg shadow-blue-100'
+                                  ? 'bg-[#061E8A] text-white shadow-lg shadow-blue-100/50'
                                   : 'border border-gray-200 text-gray-600 hover:bg-gray-50'
                                   }`}
                               >

@@ -15,19 +15,27 @@ import com.hms.Backend.admin.model.AdminServiceLabNursePricingSection;
 import com.hms.Backend.admin.model.enums.PricingCategory;
 import com.hms.Backend.admin.repository.AdminServiceLabPricingRepository;
 import com.hms.Backend.admin.repository.AdminServiceLabNursePricingSectionRepository;
+import com.hms.Backend.doctor.model.DoctorLabTest;
+import com.hms.Backend.doctor.repository.DoctorLabTestRepository;
+import com.hms.Backend.lab.model.enums.LabCategory;
+import com.hms.Backend.lab.model.enums.SampleType;
+import com.hms.Backend.lab.model.enums.ResultType;
 
 @Service
 public class AdminServiceLabPricingService {
 
     private final AdminServiceLabPricingRepository pricingRepository;
     private final AdminServiceLabNursePricingSectionRepository sectionRepository;
+    private final DoctorLabTestRepository doctorLabTestRepository;
 
     public AdminServiceLabPricingService(
         AdminServiceLabPricingRepository pricingRepository,
-        AdminServiceLabNursePricingSectionRepository sectionRepository
+        AdminServiceLabNursePricingSectionRepository sectionRepository,
+        DoctorLabTestRepository doctorLabTestRepository
     ) {
         this.pricingRepository = pricingRepository;
         this.sectionRepository = sectionRepository;
+        this.doctorLabTestRepository = doctorLabTestRepository;
     }
 
     /**
@@ -130,6 +138,10 @@ public class AdminServiceLabPricingService {
             row.setItemName(itemName);
             row.setTestCode(item.getTestCode());
             row.setCharge(item.getCharge() == null ? BigDecimal.ZERO : item.getCharge());
+            row.setLabCategory(item.getLabCategory() != null ? item.getLabCategory() : deriveLabCategoryFromSectionKey(normalizedSectionKey));
+            row.setSampleType(item.getSampleType());
+            row.setResultType(item.getResultType());
+            row.setParameterSchema(item.getParameterSchema());
             
             String lookupKey = (item.getTestCode() != null && !item.getTestCode().isEmpty()) ? item.getTestCode() : itemName;
             row.setStatus(existingStatuses.getOrDefault(lookupKey, "Active"));
@@ -138,6 +150,7 @@ public class AdminServiceLabPricingService {
         }
 
         List<AdminServiceLabPricing> saved = pricingRepository.saveAll(toSave);
+        saved.forEach(this::syncToDoctorLabTest);
 
         Map<String, Object> section = createSectionResponse(normalizedSectionKey, finalTitle, PricingCategory.LAB);
         @SuppressWarnings("unchecked")
@@ -168,7 +181,7 @@ public class AdminServiceLabPricingService {
      * Adds a single new item (test or service) to a specific section.
      */
     @Transactional
-    public Map<String, Object> createItem(String sectionKey, String sectionTitle, String itemName, String testCode, BigDecimal charge, String status, Integer displayOrder) {
+    public Map<String, Object> createItem(String sectionKey, String sectionTitle, String itemName, String testCode, BigDecimal charge, String status, Integer displayOrder, LabCategory labCategory, SampleType sampleType, ResultType resultType, String parameterSchema) {
         AdminServiceLabNursePricingSection sectionRef = upsertSection(normalizeSectionKey(sectionKey), sectionTitle);
         AdminServiceLabPricing row = new AdminServiceLabPricing();
         row.setSection(sectionRef);
@@ -177,11 +190,18 @@ public class AdminServiceLabPricingService {
         row.setCharge(charge);
         row.setStatus(normalizeStatus(status));
         row.setDisplayOrder(displayOrder == null ? 0 : displayOrder);
-        return toItemMap(pricingRepository.save(row));
+        row.setLabCategory(labCategory != null ? labCategory : deriveLabCategoryFromSectionKey(sectionKey));
+        row.setSampleType(sampleType);
+        row.setResultType(resultType);
+        row.setParameterSchema(parameterSchema);
+        
+        AdminServiceLabPricing saved = pricingRepository.save(row);
+        syncToDoctorLabTest(saved);
+        return toItemMap(saved);
     }
 
     @Transactional
-    public Map<String, Object> updateItem(Long id, String sectionKey, String sectionTitle, String itemName, String testCode, BigDecimal charge, String status, Integer displayOrder) {
+    public Map<String, Object> updateItem(Long id, String sectionKey, String sectionTitle, String itemName, String testCode, BigDecimal charge, String status, Integer displayOrder, LabCategory labCategory, SampleType sampleType, ResultType resultType, String parameterSchema) {
         Optional<AdminServiceLabPricing> existingOpt = pricingRepository.findById(id);
         if (existingOpt.isEmpty()) return null;
 
@@ -193,7 +213,14 @@ public class AdminServiceLabPricingService {
         row.setCharge(charge);
         row.setStatus(normalizeStatus(status));
         row.setDisplayOrder(displayOrder == null ? 0 : displayOrder);
-        return toItemMap(pricingRepository.save(row));
+        row.setLabCategory(labCategory != null ? labCategory : deriveLabCategoryFromSectionKey(sectionKey));
+        row.setSampleType(sampleType);
+        row.setResultType(resultType);
+        row.setParameterSchema(parameterSchema);
+        
+        AdminServiceLabPricing saved = pricingRepository.save(row);
+        syncToDoctorLabTest(saved);
+        return toItemMap(saved);
     }
 
     @Transactional
@@ -234,6 +261,10 @@ public class AdminServiceLabPricingService {
         item.put("charge", row.getCharge());
         item.put("status", row.getStatus());
         item.put("displayOrder", row.getDisplayOrder());
+        item.put("labCategory", row.getLabCategory() != null ? row.getLabCategory().name() : null);
+        item.put("sampleType", row.getSampleType() != null ? row.getSampleType().name() : null);
+        item.put("resultType", row.getResultType() != null ? row.getResultType().name() : null);
+        item.put("parameterSchema", row.getParameterSchema());
         return item;
     }
 
@@ -261,11 +292,45 @@ public class AdminServiceLabPricingService {
         return title.toString();
     }
 
+    private LabCategory deriveLabCategoryFromSectionKey(String sectionKey) {
+        if (sectionKey == null) return LabCategory.BIOCHEMISTRY;
+        String key = sectionKey.toLowerCase();
+        if (key.contains("hematology")) return LabCategory.HEMATOLOGY;
+        if (key.contains("biochemistry")) return LabCategory.BIOCHEMISTRY;
+        if (key.contains("microbiology")) return LabCategory.MICROBIOLOGY;
+        if (key.contains("immunology")) return LabCategory.IMMUNOLOGY;
+        if (key.contains("pathology")) return LabCategory.PATHOLOGY;
+        return LabCategory.BIOCHEMISTRY;
+    }
+
+    private void syncToDoctorLabTest(AdminServiceLabPricing pricing) {
+        if (pricing.getTestCode() == null || pricing.getTestCode().trim().isEmpty()) {
+            return;
+        }
+        
+        DoctorLabTest clinicalTest = doctorLabTestRepository.findByTestCodeIgnoreCase(pricing.getTestCode().trim())
+                .orElse(new DoctorLabTest());
+        
+        clinicalTest.setTestCode(pricing.getTestCode().trim());
+        clinicalTest.setTestName(pricing.getItemName());
+        clinicalTest.setLabCategory(pricing.getLabCategory() != null ? pricing.getLabCategory() : deriveLabCategoryFromSectionKey(pricing.getSection().getSectionKey()));
+        clinicalTest.setSampleType(pricing.getSampleType() != null ? pricing.getSampleType() : SampleType.BLOOD);
+        clinicalTest.setResultType(pricing.getResultType() != null ? pricing.getResultType() : ResultType.NUMERIC);
+        clinicalTest.setActive("Active".equalsIgnoreCase(pricing.getStatus()));
+        clinicalTest.setParameterSchema(pricing.getParameterSchema());
+        
+        doctorLabTestRepository.save(clinicalTest);
+    }
+
     public static class PricingItemRequest {
         private String name;
         private String testCode;
         private BigDecimal charge;
         private String status;
+        private LabCategory labCategory;
+        private SampleType sampleType;
+        private ResultType resultType;
+        private String parameterSchema;
 
         public String getName() { return name; }
         public void setName(String name) { this.name = name; }
@@ -275,5 +340,13 @@ public class AdminServiceLabPricingService {
         public void setCharge(BigDecimal charge) { this.charge = charge; }
         public String getStatus() { return status; }
         public void setStatus(String status) { this.status = status; }
+        public LabCategory getLabCategory() { return labCategory; }
+        public void setLabCategory(LabCategory labCategory) { this.labCategory = labCategory; }
+        public SampleType getSampleType() { return sampleType; }
+        public void setSampleType(SampleType sampleType) { this.sampleType = sampleType; }
+        public ResultType getResultType() { return resultType; }
+        public void setResultType(ResultType resultType) { this.resultType = resultType; }
+        public String getParameterSchema() { return parameterSchema; }
+        public void setParameterSchema(String parameterSchema) { this.parameterSchema = parameterSchema; }
     }
 }

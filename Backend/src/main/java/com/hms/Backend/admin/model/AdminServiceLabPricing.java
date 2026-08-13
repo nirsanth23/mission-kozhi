@@ -54,6 +54,9 @@ public class AdminServiceLabPricing {
     @Column(name = "result_type")
     private ResultType resultType;
 
+    @Column(name = "parameter_schema", columnDefinition = "TEXT")
+    private String parameterSchema;
+
     @Column(name = "display_order", nullable = false)
     private Integer displayOrder;
 

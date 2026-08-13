@@ -83,7 +83,7 @@ public class LabPortalService {
 
         List<DoctorLabRequestItem> items;
         if (statusStr == null || "All".equalsIgnoreCase(statusStr)) {
-            items = itemRepository.findByLabCategory(category);
+            items = itemRepository.findByLabCategoryExcludingPending(category);
         } else {
             items = itemRepository.findByLabCategoryAndStatus(category, statusStr.toUpperCase());
         }
@@ -611,6 +611,26 @@ public class LabPortalService {
             }
         }
         return result;
+    }
+
+    public Map<String, Object> getResultByItemId(Long itemId) {
+        return resultRepository.findByRequestItemId(itemId)
+            .map(result -> {
+                Map<String, Object> map = new java.util.LinkedHashMap<>();
+                map.put("resultStatus", result.getResultStatus());
+                map.put("submittedBy", result.getSubmittedBy());
+                map.put("submittedAt", result.getSubmittedAt());
+                map.put("validatedBy", result.getValidatedBy());
+                map.put("validatedAt", result.getValidatedAt());
+                map.put("overallComments", result.getOverallComments());
+                map.put("valueNumber", result.getValueNumber());
+                map.put("valueText", result.getValueText());
+                map.put("resultData", result.getResultData());
+                map.put("referenceFlags", result.getReferenceFlags());
+                map.put("fileUrl", result.getFileUrl());
+                return map;
+            })
+            .orElse(null);
     }
 
     public List<LabRequestItemDto> getTestsPendingValidation() {
@@ -1174,6 +1194,7 @@ public class LabPortalService {
         dto.setStatus(item.getStatus());
         dto.setOrderedAt(item.getRequest().getSentToLabAt());
         dto.setBarcode(item.getBarcode());
+        dto.setBarcodeNumber(item.getBarcode());
         dto.setTestName(item.getTestName());
         dto.setTestCode(item.getTestCode());
 

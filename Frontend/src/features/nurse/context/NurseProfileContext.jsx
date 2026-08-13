@@ -21,6 +21,15 @@ export const NurseProfileProvider = ({ children }) => {
     wardNumber: 'N/A'
   });
   const [loading, setLoading] = useState(true);
+  
+  // Phase 3 Context State
+  const [nurseContext, setNurseContext] = useState(null);
+  const [assignmentType, setAssignmentType] = useState(null);
+  const [permissions, setPermissions] = useState([]);
+  const [features, setFeatures] = useState([]);
+  const [contextLoading, setContextLoading] = useState(true);
+  const [contextError, setContextError] = useState(null);
+  const [hasReliableContext, setHasReliableContext] = useState(false);
 
   // Load profile from backend and fall back to session data so the UI remains useful offline.
   useEffect(() => {
@@ -55,7 +64,28 @@ export const NurseProfileProvider = ({ children }) => {
       }
     };
 
+    const fetchContext = async () => {
+      try {
+        const { getNurseContext } = await import('../../../services/nurseService');
+        const res = await getNurseContext();
+        if (res.data) {
+          setNurseContext(res.data);
+          setAssignmentType(res.data.assignmentType || 'GENERAL_NURSE');
+          setPermissions(res.data.permissions || []);
+          setFeatures(res.data.features || []);
+          setHasReliableContext(true);
+        }
+      } catch (error) {
+        console.warn('Failed to fetch backend nurse context. Using fallback mode.', error);
+        setContextError(error);
+        setHasReliableContext(false);
+      } finally {
+        setContextLoading(false);
+      }
+    };
+
     fetchProfile();
+    fetchContext();
   }, []);
 
   // Allow local profile updates so UI can reflect edits before persisting externally.
@@ -64,7 +94,36 @@ export const NurseProfileProvider = ({ children }) => {
   };
 
   return (
-    <NurseProfileContext.Provider value={{ profile, updateProfile, loading }}>
+    <NurseProfileContext.Provider value={{ 
+      profile, 
+      updateProfile, 
+      loading,
+      nurseContext,
+      assignmentType,
+      permissions,
+      features,
+      contextLoading,
+      contextError,
+      hasReliableContext,
+      nurseCategory: nurseContext?.nurseCategory,
+      departmentType: nurseContext?.departmentType,
+      departmentId: nurseContext?.departmentId,
+      departmentName: nurseContext?.departmentName,
+      clinicalAreaType: nurseContext?.clinicalAreaType,
+      targetType: nurseContext?.targetType,
+      targetId: nurseContext?.targetId,
+      targetName: nurseContext?.targetName,
+      wardCode: nurseContext?.wardCode,
+      assignedWardId: nurseContext?.assignedWardId,
+      assignedWardCode: nurseContext?.assignedWardCode,
+      isIncharge: nurseContext?.isIncharge,
+      workType: nurseContext?.workType,
+      shiftId: nurseContext?.shiftId,
+      shiftLabel: nurseContext?.shiftLabel,
+      shiftStart: nurseContext?.shiftStart,
+      shiftEnd: nurseContext?.shiftEnd,
+      shiftDate: nurseContext?.shiftDate
+    }}>
       {children}
     </NurseProfileContext.Provider>
   );

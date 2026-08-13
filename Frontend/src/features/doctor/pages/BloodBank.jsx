@@ -34,6 +34,7 @@ const BloodBank = () => {
   const [requests, setRequests] = useState([]);
 
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
   // Auto-complete suggestion states
@@ -223,7 +224,10 @@ const BloodBank = () => {
     }
 
 
+    if (submitting) return;
+
     try {
+      setSubmitting(true);
       const payload = {
         patientId: formPatientId.trim(),
         bloodGroup: formBloodGroup,
@@ -252,6 +256,7 @@ const BloodBank = () => {
       setFormUrgency('Urgent');
       setFormBloodGroup('A+');
       setFormQuantity('1');
+      fetchInventory();
     } catch (err) {
       console.error('Failed to submit transfusion request:', err);
       Swal.fire({
@@ -260,6 +265,8 @@ const BloodBank = () => {
         icon: 'error',
         confirmButtonColor: '#BA1A1A'
       });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -463,10 +470,11 @@ const BloodBank = () => {
 
             <button
               type="submit"
-              className="w-full h-[42px] bg-white hover:bg-white/95 text-[#061E8A] hover:text-[#0A2BA8] rounded-xl font-bold text-[13px] transition-all cursor-pointer shadow-md flex items-center justify-center gap-2 mt-4 outline-none border border-transparent"
+              disabled={submitting}
+              className="w-full h-[42px] bg-white hover:bg-white/95 text-[#061E8A] hover:text-[#0A2BA8] rounded-xl font-bold text-[13px] transition-all cursor-pointer shadow-md flex items-center justify-center gap-2 mt-4 outline-none border border-transparent disabled:opacity-60"
             >
               <Send size={13.5} className="fill-current" />
-              Submit Critical Request
+              {submitting ? "Submitting Request..." : "Submit Critical Request"}
             </button>
           </form>
         </div>

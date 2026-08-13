@@ -1,12 +1,21 @@
 import { useState, useRef } from "react";
 import { User, Edit2, Camera, CheckCircle } from "lucide-react";
-import axios from "axios";
+import nurseService from "../../../services/nurseService";
 import NurseLayout from "../component/layout/NurseLayout";
 import { useNurseProfile } from "../context/NurseProfileContext";
+import HeadNurseSettings from "./HeadNurseSettings";
 
 export default function NurseSettings() {
-  const { profile, updateProfile } = useNurseProfile();
+  const { profile, updateProfile, assignmentType } = useNurseProfile();
 
+  if (assignmentType === "HEAD_NURSE") {
+    return <HeadNurseSettings />;
+  }
+
+  return <NurseSettingsInternal profile={profile} updateProfile={updateProfile} />;
+}
+
+function NurseSettingsInternal({ profile, updateProfile }) {
   const [formData, setFormData] = useState({ ...profile });
   const [saved, setSaved] = useState(false);
   const [errors, setErrors] = useState({});
@@ -48,17 +57,13 @@ export default function NurseSettings() {
     if (!validate()) return;
 
     try {
-      const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
-      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-      const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-
-      await axios.put(`${API_BASE_URL}/api/nurse/profile`, {
+      await nurseService.put(`/profile`, {
         nurseId: formData.id,
         name: formData.name,
         phone: formData.phone,
         email: formData.email,
         wardNumber: formData.department,
-      }, { headers });
+      });
 
       updateProfile(formData);
       setSaved(true);

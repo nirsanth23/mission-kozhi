@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
+import { Link } from 'react-router-dom';
 import {
   getInventoryItems,
   getInventoryAlerts,
@@ -448,10 +449,22 @@ export default function LabInventory() {
           <div className="p-6 max-w-7xl mx-auto space-y-6">
 
             {/* Page header and navigation tabs */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            {/* Breadcrumb */}
+            <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-3">
+              <Link to="/lab/dashboard" className="hover:text-[#061E8A] transition-colors">Dashboard</Link>
+              <span>›</span>
+              <span className="text-gray-600 font-semibold">Lab Inventory</span>
+            </div>
+
+            <div className="flex items-center justify-between mb-6">
               <div>
-                <h1 className="text-2xl font-black text-gray-900 tracking-tight">Lab Inventory</h1>
-                <p className="text-sm text-gray-500 font-medium">Manage reagents, supplies, and stock levels</p>
+                <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight flex items-center gap-2">
+                  <Package className="text-[#061E8A]" size={26} />
+                  Lab Inventory
+                </h1>
+                <p className="text-sm text-gray-400 font-medium mt-0.5">
+                  Monitor reagents, supplies and equipment stock levels
+                </p>
               </div>
               <div className="flex bg-white rounded-2xl shadow-sm border border-gray-100 p-1">
                 {['Stock Overview', 'Alerts', 'Reagent Config', 'Reports'].map(tab => (
@@ -472,10 +485,10 @@ export default function LabInventory() {
               <div className="space-y-6 animate-in fade-in duration-300">
                 {/* Stock statistics summary cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                  <StatCard icon={Package} label="Total Items" value={stats.total} color="bg-blue-50 text-[#061E8A]" />
-                  <StatCard icon={AlertTriangle} label="Low Stock" value={stats.low} color="bg-orange-50 text-orange-500" />
-                  <StatCard icon={XCircle} label="Critical" value={stats.critical} color="bg-red-50 text-red-500" />
-                  <StatCard icon={Clock} label="Expiring Soon" value={stats.expiring} color="bg-purple-50 text-purple-500" />
+                  <StatCard icon={Package} label="Total Items" value={stats.total} borderClass="border-blue-300" iconBgClass="bg-blue-50" iconColorClass="text-[#061E8A]" />
+                  <StatCard icon={AlertTriangle} label="Low Stock" value={stats.low} borderClass="border-orange-300" iconBgClass="bg-orange-50" iconColorClass="text-orange-500" />
+                  <StatCard icon={XCircle} label="Critical" value={stats.critical} borderClass="border-red-300" iconBgClass="bg-red-50" iconColorClass="text-red-500" />
+                  <StatCard icon={Clock} label="Expiring Soon" value={stats.expiring} borderClass="border-purple-300" iconBgClass="bg-purple-50" iconColorClass="text-purple-500" />
                 </div>
 
                 <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
@@ -1191,9 +1204,9 @@ export default function LabInventory() {
   );
 }
 
-const StatCard = ({ icon: Icon, label, value, color }) => (
-  <div className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100 flex items-center gap-5">
-    <div className={`p-4 rounded-2xl ${color}`}>
+const StatCard = ({ icon: Icon, label, value, borderClass, iconBgClass, iconColorClass }) => (
+  <div className={`bg-white p-5 rounded-3xl shadow-sm border ${borderClass} flex items-center gap-5`}>
+    <div className={`p-4 rounded-2xl ${iconBgClass} ${iconColorClass}`}>
       <Icon size={24} />
     </div>
     <div>

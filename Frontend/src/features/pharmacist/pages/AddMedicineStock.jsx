@@ -5,6 +5,7 @@ import { Layers, Send, Package, Clock, ShieldAlert, X, Info, AlertCircle } from 
 import Swal from "sweetalert2";
 import { isValidStockInput, parseValidatedStock } from "../utils/medicineStockValidation.js";
 import { usePendingRequests, findPendingRequestForMedicine, notifyRequestsUpdated } from "../utils/pendingRequestsHelper.js";
+import { createNotification as createAdminNotification } from "../../admin/services/adminNotificationService.js";
 
 export default function AddMedicineStock() {
     const { medicineId } = useParams();
@@ -124,6 +125,19 @@ export default function AddMedicineStock() {
 
             localStorage.setItem("hms_pending_requests", JSON.stringify(requestsList));
             notifyRequestsUpdated();
+
+            // Create persistent Admin Notification in database for Admin Portal
+            try {
+                await createAdminNotification({
+                    title: "New Stock Request from Pharmacy",
+                    message: `Pharmacist requested ${quantityResult.value} units of "${medicine.name}" (Req #${reqId}).`,
+                    type: "STOCK_REQUEST",
+                    isRead: false
+                });
+                window.dispatchEvent(new Event("admin_notifications_updated"));
+            } catch (notifErr) {
+                console.error("Failed to push admin notification:", notifErr);
+            }
 
             await Swal.fire({
                 title: "Stock Request Sent to Admin!",

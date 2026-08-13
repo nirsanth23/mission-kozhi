@@ -8,7 +8,8 @@ import {
   Zap,
   RefreshCcw,
   CheckCircle2,
-  Package
+  Package,
+  Home
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
@@ -111,12 +112,16 @@ function LabDashboard() {
         <Sidebar />
 
         <main className="flex-1 overflow-auto p-8">
-          {/* Header Section */}
-          <div className="mb-8">
-            <h1 className="text-3xl font-black text-[#061E8A] tracking-tight">Lab Dashboard</h1>
-            <p className="text-gray-500 mt-1 font-medium">
-              Current session: <span className="text-[#061E8A] font-bold">08:00 AM - 04:00 PM</span> • {formattedDate}
-            </p>
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight flex items-center gap-2">
+                <Home className="text-[#061E8A]" size={26} />
+                Lab Dashboard
+              </h1>
+              <p className="text-sm text-gray-400 font-medium mt-0.5">
+                Overview of all lab tests, results and daily statistics
+              </p>
+            </div>
           </div>
 
           {/* Stats Cards Row */}

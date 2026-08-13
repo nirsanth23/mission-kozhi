@@ -45,20 +45,78 @@ function formatCharge(charge) {
   return n.toFixed(2);
 }
 
+function generateTestCode(name, pricingData) {
+  if (!name || name.trim().length < 2) return "";
+  
+  // Extract 3-letter prefix
+  const words = name.toUpperCase().replace(/[^A-Z ]/g, '').split(' ').filter(Boolean);
+  let prefix = "";
+  if (words.length >= 3) {
+    prefix = words[0][0] + words[1][0] + words[2][0];
+  } else if (words.length === 2) {
+    prefix = words[0][0] + words[0][Math.min(1, words[0].length - 1)] + words[1][0];
+  } else if (words.length === 1) {
+    prefix = words[0].substring(0, 3);
+  }
+  
+  if (prefix.length < 3) {
+    prefix = (prefix + "XXX").substring(0, 3);
+  }
+  
+  // Parse all existing test codes to find the maximum 3-digit suffix
+  let maxSuffix = 20; // default start sequence
+  if (Array.isArray(pricingData)) {
+    pricingData.forEach((section) => {
+      if (Array.isArray(section.items)) {
+        section.items.forEach((item) => {
+          if (item.testCode) {
+            const numPart = item.testCode.replace(/[^0-9]/g, '');
+            if (numPart) {
+              const num = parseInt(numPart, 10);
+              if (!isNaN(num) && num > maxSuffix) {
+                maxSuffix = num;
+              }
+            }
+          }
+        });
+      }
+    });
+  }
+  
+  const nextNum = maxSuffix + 1;
+  const suffix = String(nextNum).padStart(3, '0');
+  
+  return `${prefix}${suffix}`;
+}
+
 function mapApiSectionToUi(section) {
   return {
     sectionKey: section.sectionKey || toSectionKey(section.title),
     title: section.title,
     category: section.category,
     icon: getSectionIcon(section.title),
-    items: (section.items || []).map((item) => ({
-      id: item.id,
-      name: item.name,
-      testCode: item.testCode, // Added testCode support
-      charge: formatCharge(item.charge),
-      status: item.status || "Active",
-      displayOrder: item.displayOrder,
-    })),
+    items: (section.items || []).map((item) => {
+      let parsedParams = [];
+      if (item.parameterSchema) {
+        try {
+          parsedParams = JSON.parse(item.parameterSchema);
+        } catch (e) {
+          parsedParams = [];
+        }
+      }
+      return {
+        id: item.id,
+        name: item.name,
+        testCode: item.testCode,
+        charge: formatCharge(item.charge),
+        status: item.status || "Active",
+        displayOrder: item.displayOrder,
+        sampleType: item.sampleType || "BLOOD",
+        resultType: item.resultType || "NUMERIC",
+        parameterSchema: item.parameterSchema || "",
+        parameters: parsedParams,
+      };
+    }),
   };
 }
 
@@ -67,9 +125,12 @@ function buildSectionPayload(sectionTitle, items) {
     sectionTitle,
     items: items.map((item) => ({
       name: item.name,
-      testCode: item.testCode, // Added testCode support
+      testCode: item.testCode,
       charge: Number(item.charge),
       status: item.status,
+      sampleType: item.sampleType,
+      resultType: item.resultType,
+      parameterSchema: item.parameters ? JSON.stringify(item.parameters) : "",
     })),
   };
 }
@@ -86,9 +147,114 @@ function StatusBadge({ status }) {
   );
 }
 
+/* ── parameter builder sub-component ── */
+function ParameterBuilder({ params, setParams, testName }) {
+  const addRow = () => {
+    setParams((prev) => [...prev, { name: "", unit: "unit", refLow: 0, refHigh: 100 }]);
+  };
+
+  const removeRow = (idx) => {
+    setParams((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const updateRow = (idx, field, val) => {
+    setParams((prev) =>
+      prev.map((row, i) => {
+        if (i === idx) {
+          let parsedVal = val;
+          if (field === 'refLow' || field === 'refHigh') {
+            parsedVal = val === '' ? '' : parseFloat(val);
+          }
+          return { ...row, [field]: parsedVal };
+        }
+        return row;
+      })
+    );
+  };
+
+  // Auto-populate first row if empty and a testName exists
+  useEffect(() => {
+    if (params.length === 0 && testName && testName.trim()) {
+      setParams([{ name: testName.trim(), unit: "unit", refLow: 0, refHigh: 100 }]);
+    }
+  }, [testName]);
+
+  return (
+    <div className="border border-slate-100 rounded-xl p-4 bg-slate-50/50 mb-4 max-h-[220px] overflow-y-auto">
+      <div className="flex items-center justify-between mb-3">
+        <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Test Parameters ({params.length})</label>
+        <button
+          type="button"
+          onClick={addRow}
+          className="text-xs font-bold text-[#061E8A] bg-white border border-[#061E8A]/20 hover:bg-blue-50/30 rounded-md px-2 py-1 flex items-center gap-1 cursor-pointer transition-colors"
+        >
+          <Plus size={12} /> Add Field
+        </button>
+      </div>
+
+      <div className="space-y-2">
+        <div className="grid grid-cols-[2fr_1fr_1fr_1fr_30px] gap-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest px-1">
+          <span>Name</span>
+          <span>Unit</span>
+          <span>Low</span>
+          <span>High</span>
+          <span></span>
+        </div>
+
+        {params.map((row, idx) => (
+          <div key={`param-row-${idx}`} className="grid grid-cols-[2fr_1fr_1fr_1fr_30px] gap-2 items-center">
+            <input
+              type="text"
+              placeholder="e.g. WBC"
+              value={row.name}
+              onChange={(e) => updateRow(idx, "name", e.target.value)}
+              className="px-2 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400 font-semibold"
+            />
+            <input
+              type="text"
+              placeholder="unit"
+              value={row.unit}
+              onChange={(e) => updateRow(idx, "unit", e.target.value)}
+              className="px-2 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400"
+            />
+            <input
+              type="number"
+              step="any"
+              placeholder="Low"
+              value={row.refLow}
+              onChange={(e) => updateRow(idx, "refLow", e.target.value)}
+              className="px-2 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400 text-center font-semibold"
+            />
+            <input
+              type="number"
+              step="any"
+              placeholder="High"
+              value={row.refHigh}
+              onChange={(e) => updateRow(idx, "refHigh", e.target.value)}
+              className="px-2 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400 text-center font-semibold"
+            />
+            <button
+              type="button"
+              onClick={() => removeRow(idx)}
+              className="text-red-500 hover:text-red-700 p-1 flex justify-center cursor-pointer"
+            >
+              <Trash2 size={13} />
+            </button>
+          </div>
+        ))}
+
+        {params.length === 0 && (
+          <p className="text-center text-[11px] text-slate-400 py-2 italic bg-white rounded border border-dashed border-gray-200">
+            No parameters defined yet. Add at least one row.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /* ── summary card shown on the overview ── */
 function PricingCard({ title, items, activeTab, onArrowClick, onEditHeading, onDeleteSection }) {
-  // Only show first 3 items as preview
   const previewItems = items.slice(0, 3);
   const remainingCount = items.length > 3 ? items.length - 3 : 0;
 
@@ -175,12 +341,14 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
   const [editTestCode, setEditTestCode] = useState("");
   const [editCharge, setEditCharge] = useState("");
   const [editStatus, setEditStatus] = useState("Active");
+  const [isManualEditTestCode, setIsManualEditTestCode] = useState(false);
 
   const [addItemModal, setAddItemModal] = useState(false);
   const [addName, setAddName] = useState("");
   const [addTestCode, setAddTestCode] = useState("");
   const [addCharge, setAddCharge] = useState("");
   const [addStatus, setAddStatus] = useState("Active");
+  const [isManualTestCode, setIsManualTestCode] = useState(false);
 
   /* delete confirm */
   const [deleteIndex, setDeleteIndex] = useState(null);
@@ -191,7 +359,22 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
     setEditTestCode(items[idx].testCode || "");
     setEditCharge(items[idx].charge);
     setEditStatus(items[idx].status);
+    setIsManualEditTestCode(true);
     setEditModal({ itemIndex: idx });
+  };
+
+  const handleEditNameChange = (e) => {
+    const val = e.target.value;
+    setEditName(val);
+    if (!isManualEditTestCode || val.trim().length === 0) {
+      setEditTestCode(generateTestCode(val, pricingData));
+      setIsManualEditTestCode(false);
+    }
+  };
+
+  const handleEditTestCodeChange = (e) => {
+    setEditTestCode(e.target.value.toUpperCase());
+    setIsManualEditTestCode(true);
   };
 
   const handleSaveEdit = () => {
@@ -202,7 +385,13 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
     setItems((prev) =>
       prev.map((item, i) =>
         i === editModal.itemIndex
-          ? { ...item, name: trimmedName, testCode: editTestCode.trim(), charge: numericCharge.toFixed(2), status: editStatus }
+          ? { 
+              ...item, 
+              name: trimmedName, 
+              testCode: editTestCode.trim(), 
+              charge: numericCharge.toFixed(2), 
+              status: editStatus,
+            }
           : item
       )
     );
@@ -214,6 +403,20 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
     setDeleteIndex(null);
   };
 
+  const handleAddNameChange = (e) => {
+    const val = e.target.value;
+    setAddName(val);
+    if (!isManualTestCode || val.trim().length === 0) {
+      setAddTestCode(generateTestCode(val, pricingData));
+      setIsManualTestCode(false);
+    }
+  };
+
+  const handleAddTestCodeChange = (e) => {
+    setAddTestCode(e.target.value.toUpperCase());
+    setIsManualTestCode(true);
+  };
+
   const handleAddItem = () => {
     const trimmedName = addName.trim();
     const numericCharge = Number(addCharge);
@@ -221,13 +424,20 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
 
     setItems((prev) => [
       ...prev,
-      { name: trimmedName, testCode: addTestCode.trim(), charge: numericCharge.toFixed(2), status: addStatus },
+      { 
+        name: trimmedName, 
+        testCode: addTestCode.trim(), 
+        charge: numericCharge.toFixed(2), 
+        status: addStatus,
+      },
     ]);
 
     setAddItemModal(false);
     setAddName("");
+    setAddTestCode("");
     setAddCharge("");
     setAddStatus("Active");
+    setIsManualTestCode(false);
   };
 
   const handleApply = async () => {
@@ -241,35 +451,50 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
-      <div className="bg-white rounded-[28px] shadow-2xl border border-slate-100 w-[90%] max-w-[680px] max-h-[88vh] flex flex-col overflow-hidden">
+      <div className="bg-white rounded-[28px] shadow-2xl border border-slate-100 w-[94%] max-w-[840px] max-h-[88vh] flex flex-col overflow-hidden">
 
         {/* header */}
         <div className="flex items-center justify-between px-7 pt-6 pb-4 shrink-0">
-          <h2 className="text-[17px] font-bold text-[#1E1E1E]">{section.title}</h2>
+          <div>
+            <h2 className="text-[17px] font-bold text-[#1E1E1E]">{section.title}</h2>
+            {activeTab === "lab" && (
+              <p className="text-xs text-[#64748B] mt-0.5 font-medium">
+                To manage test items, parameter fields, or sample types, use the <Link to="/admin/settings/lab-tests" className="text-[#061E8A] font-bold hover:underline">Lab Test Management</Link> settings.
+              </p>
+            )}
+          </div>
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              aria-label="Add charge"
-              onClick={() => {
-                setAddName("");
-                setAddCharge("");
-                setAddStatus("Active");
-                setAddItemModal(true);
-              }}
-              className="inline-flex items-center justify-center mr-1 h-8 w-8 text-[#061E8A] cursor-pointer hover:opacity-80 "
-            >
-              <Plus size={20} />
-            </button>
+            {activeTab !== "lab" && (
+              <button
+                type="button"
+                aria-label="Add charge"
+                onClick={() => {
+                  setAddName("");
+                  setAddTestCode("");
+                  setAddCharge("");
+                  setAddStatus("Active");
+                  setIsManualTestCode(false);
+                  setAddItemModal(true);
+                }}
+                className="inline-flex items-center justify-center mr-1 h-8 w-8 text-[#061E8A] cursor-pointer hover:opacity-80 "
+              >
+                <Plus size={20} />
+              </button>
+            )}
           </div>
         </div>
 
         {/* table */}
         <div className="overflow-y-auto flex-1 px-7 pb-2">
           {/* column headings */}
-          <div className={`grid ${activeTab === "lab" ? "grid-cols-[1.5fr_1fr_1fr_1.3fr_auto]" : "grid-cols-[1.5fr_1fr_1.3fr_auto]"} bg-[#F4F6F8] rounded-xl px-4 py-3 mb-3 text-[13px] font-semibold text-[#1E1E1E] gap-4`}>
+          <div className={`grid ${activeTab === "lab" ? "grid-cols-[1.5fr_0.8fr_0.9fr_0.9fr_auto]" : "grid-cols-[1.5fr_1fr_1.3fr_auto]"} bg-[#F4F6F8] rounded-xl px-4 py-3 mb-3 text-[13px] font-semibold text-[#1E1E1E] gap-4`}>
             <span>Test Name</span>
-            {activeTab === "lab" && <span>Test Code</span>}
-            <span>Price(LKR)</span>
+            {activeTab === "lab" && (
+              <>
+                <span>Code</span>
+              </>
+            )}
+            <span>Price (LKR)</span>
             <span className="text-center">Status</span>
             <span className="text-center pr-2">Action</span>
           </div>
@@ -281,13 +506,15 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
           {items.map((item, idx) => (
             <div
               key={`detail-${idx}`}
-              className={`grid ${activeTab === "lab" ? "grid-cols-[1.5fr_1fr_1fr_1.3fr_auto]" : "grid-cols-[1.5fr_1fr_1.3fr_auto]"} items-center px-4 py-3 gap-4 border-b border-slate-50 last:border-0`}
+              className={`grid ${activeTab === "lab" ? "grid-cols-[1.5fr_0.8fr_0.9fr_0.9fr_auto]" : "grid-cols-[1.5fr_1fr_1.3fr_auto]"} items-center px-4 py-3 gap-4 border-b border-slate-50 last:border-0`}
             >
-              <span className="text-[14px] text-[#2B3442]">{item.name}</span>
+              <span className="text-[14px] text-[#2B3442] truncate font-semibold" title={item.name}>{item.name}</span>
               {activeTab === "lab" && (
-                <span className="text-[14px] text-gray-500 italic">{item.testCode || "-"}</span>
+                <>
+                  <span className="text-[13px] text-gray-600 font-mono font-bold">{item.testCode || "-"}</span>
+                </>
               )}
-              <span className="text-[14px] text-[#2B3442]">{item.charge}</span>
+              <span className="text-[14px] text-[#2B3442] tabular-nums">{item.charge}</span>
               <div className="flex justify-center">
                 <StatusBadge status={item.status} />
               </div>
@@ -300,14 +527,16 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
                 >
                   <Pencil size={16} color="#E89929" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setDeleteIndex(idx)}
-                  className="cursor-pointer hover:opacity-75 transition-opacity"
-                  aria-label="Delete"
-                >
-                  <Trash2 size={16} color="#C40E0E" />
-                </button>
+                {activeTab !== "lab" && (
+                  <button
+                    type="button"
+                    onClick={() => setDeleteIndex(idx)}
+                    className="cursor-pointer hover:opacity-75 transition-opacity"
+                    aria-label="Delete"
+                  >
+                    <Trash2 size={16} color="#C40E0E" />
+                  </button>
+                )}
               </div>
             </div>
           ))}
@@ -319,7 +548,7 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
             type="button"
             onClick={onClose}
             disabled={isSaving}
-            className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer text-sm"
+            className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer text-sm font-semibold"
           >
             Cancel
           </button>
@@ -327,7 +556,7 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
             type="button"
             onClick={handleApply}
             disabled={isSaving}
-            className="px-5 py-2 rounded-md text-white text-sm font-semibold cursor-pointer bg-[#061E8A] hover:bg-[#04155f] transition-all"
+            className="px-5 py-2 rounded-md text-white text-sm font-bold cursor-pointer bg-[#061E8A] hover:bg-[#04155f] transition-all"
           >
             {isSaving ? "Saving..." : "Save Changes"}
           </button>
@@ -337,46 +566,50 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
       {/* ── Edit item modal ── */}
       {editModal && (
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
-          <div className="bg-white rounded-2xl shadow-2xl p-6 w-[80%] max-w-[420px] border border-slate-200">
-            <h3 className="text-[16px] font-semibold text-gray-900 mb-4">Edit Charge Item</h3>
+          <div className="bg-white rounded-2xl shadow-2xl p-6 w-[85%] max-w-[460px] max-h-[92vh] overflow-y-auto border border-slate-200">
+            <h3 className="text-[16px] font-bold text-gray-900 mb-4">Edit Charge Item</h3>
 
             <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Test / Service Name</label>
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Test / Service Name</label>
               <input
                 type="text"
+                disabled={activeTab === "lab"}
                 value={editName}
-                onChange={(e) => setEditName(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
+                onChange={handleEditNameChange}
+                className={`w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm font-medium ${activeTab === "lab" ? "bg-gray-100 text-gray-400 cursor-not-allowed" : ""}`}
               />
             </div>
 
             {activeTab === "lab" && (
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-1">Test Code (Optional)</label>
-                <input
-                  type="text"
-                  value={editTestCode}
-                  onChange={(e) => setEditTestCode(e.target.value)}
-                  placeholder="e.code CBC001"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
-                />
-              </div>
+              <>
+                <div className="mb-4">
+                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Test Code</label>
+                  <input
+                    type="text"
+                    disabled={activeTab === "lab"}
+                    value={editTestCode}
+                    onChange={handleEditTestCodeChange}
+                    placeholder="e.g. CBC001"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm font-mono bg-gray-100 text-gray-400 cursor-not-allowed"
+                  />
+                </div>
+              </>
             )}
 
             <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Price (LKR)</label>
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Price (LKR)</label>
               <input
                 type="text"
                 inputMode="decimal"
                 value={editCharge}
                 onChange={(e) => setEditCharge(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm font-semibold"
               />
             </div>
 
             {activeTab !== "lab" && (
               <div className="mb-6">
-                <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Status</label>
                 <select
                   value={editStatus}
                   onChange={(e) => setEditStatus(e.target.value)}
@@ -388,18 +621,18 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
               </div>
             )}
 
-            <div className="flex gap-3 justify-end">
+            <div className="flex gap-3 justify-end pt-2">
               <button
                 type="button"
                 onClick={() => setEditModal(null)}
-                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer text-sm"
+                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer text-sm font-semibold"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleSaveEdit}
-                className="px-4 py-2 text-white rounded-md cursor-pointer text-sm font-semibold bg-[#061E8A] hover:bg-[#04155f] transition-all"
+                className="px-4 py-2 text-white rounded-md cursor-pointer text-sm font-bold bg-[#061E8A] hover:bg-[#04155f] transition-all"
               >
                 Save
               </button>
@@ -411,46 +644,50 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
       {/* ── Add item modal ── */}
       {addItemModal && (
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
-          <div className="bg-white rounded-2xl shadow-2xl p-6 w-[80%] max-w-[420px] border border-slate-200">
-            <h3 className="text-[16px] font-semibold text-gray-900 mb-4">Add Charge Item</h3>
+          <div className="bg-white rounded-2xl shadow-2xl p-6 w-[85%] max-w-[460px] max-h-[92vh] overflow-y-auto border border-slate-200">
+            <h3 className="text-[16px] font-bold text-gray-900 mb-4">Add Charge Item</h3>
 
             <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Test / Service Name</label>
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Test / Service Name</label>
               <input
                 type="text"
                 value={addName}
-                onChange={(e) => setAddName(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
+                onChange={handleAddNameChange}
+                placeholder="e.g. HbA1c test"
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm font-medium"
               />
             </div>
 
             {activeTab === "lab" && (
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-1">Test Code (Optional)</label>
-                <input
-                  type="text"
-                  value={addTestCode}
-                  onChange={(e) => setAddTestCode(e.target.value)}
-                  placeholder="e.code CBC001"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
-                />
-              </div>
+              <>
+                <div className="mb-4">
+                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Test Code</label>
+                  <input
+                    type="text"
+                    value={addTestCode}
+                    onChange={handleAddTestCodeChange}
+                    placeholder="Auto-generated e.g. HBA021"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm font-mono"
+                  />
+                </div>
+              </>
             )}
 
             <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Price (LKR)</label>
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Price (LKR)</label>
               <input
                 type="text"
                 inputMode="decimal"
                 value={addCharge}
                 onChange={(e) => setAddCharge(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
+                placeholder="0.00"
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm font-semibold"
               />
             </div>
 
             {activeTab !== "lab" && (
               <div className="mb-6">
-                <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Status</label>
                 <select
                   value={addStatus}
                   onChange={(e) => setAddStatus(e.target.value)}
@@ -462,18 +699,18 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
               </div>
             )}
 
-            <div className="flex gap-3 justify-end">
+            <div className="flex gap-3 justify-end pt-2">
               <button
                 type="button"
                 onClick={() => setAddItemModal(false)}
-                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer text-sm"
+                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer text-sm font-semibold"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleAddItem}
-                className="px-4 py-2 text-white rounded-md cursor-pointer text-sm font-semibold bg-[#061E8A] hover:bg-[#04155f] transition-all"
+                className="px-4 py-2 text-white rounded-md cursor-pointer text-sm font-bold bg-[#061E8A] hover:bg-[#04155f] transition-all"
               >
                 Add charge
               </button>
@@ -486,7 +723,7 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
       {deleteIndex !== null && (
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
           <div className="bg-white rounded-2xl shadow-2xl p-6 w-[80%] max-w-[400px] border border-slate-200">
-            <h3 className="text-[16px] font-semibold text-gray-900 mb-2">Confirm Delete</h3>
+            <h3 className="text-[16px] font-bold text-gray-900 mb-2">Confirm Delete</h3>
             <p className="text-sm text-gray-600 mb-6">
               Remove &ldquo;{items[deleteIndex]?.name}&rdquo; from {section.title}?
             </p>
@@ -494,14 +731,14 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
               <button
                 type="button"
                 onClick={() => setDeleteIndex(null)}
-                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer text-sm"
+                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer text-sm font-semibold"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleDelete}
-                className="px-4 py-2 text-white rounded-md cursor-pointer text-sm font-semibold"
+                className="px-4 py-2 text-white rounded-md cursor-pointer text-sm font-bold"
                 style={{ backgroundColor: "#C40E0E" }}
               >
                 Delete
@@ -551,15 +788,12 @@ export default function ServiceLabPricing() {
         if (sections.length === 0) {
           const seedResponse = await fetch(`${currentApiUrl}/seed-defaults`, { method: "POST", headers: getAuthHeader() });
           if (!seedResponse.ok) {
-            // Some controllers might not have seed-defaults yet, or it's empty
             console.warn("Seed defaults failed or not available for this tab.");
           }
           sections = await fetchSections();
         }
 
         let filteredSections = sections;
-        // The backend now filters sections by category, so we don't strictly need to filter here,
-        // but we'll keep the logic if we want to be extra sure or handle legacy data.
         if (activeTab === "nurse") {
           filteredSections = sections.filter(s => s.sectionKey === "nursing-services" || s.sectionKey === "nursing_services" || s.category === "NURSE");
         } else if (activeTab === "lab") {
@@ -869,14 +1103,14 @@ export default function ServiceLabPricing() {
                   setEditSectionIndex(null);
                   setEditSectionTitle("");
                 }}
-                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer text-sm"
+                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer text-sm font-semibold"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleEditSectionTitle}
-                className="px-4 py-2 text-white rounded-md cursor-pointer text-sm font-semibold bg-[#061E8A] hover:bg-[#04155f] transition-all"
+                className="px-4 py-2 text-white rounded-md cursor-pointer text-sm font-bold bg-[#061E8A] hover:bg-[#04155f] transition-all"
               >
                 Save
               </button>
@@ -898,14 +1132,14 @@ export default function ServiceLabPricing() {
               <button
                 type="button"
                 onClick={() => setDeleteSectionIndex(null)}
-                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer text-sm"
+                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer text-sm font-semibold"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleDeleteSection}
-                className="px-4 py-2 text-white rounded-md cursor-pointer text-sm font-semibold"
+                className="px-4 py-2 text-white rounded-md cursor-pointer text-sm font-bold"
                 style={{ backgroundColor: "#C40E0E" }}
               >
                 Delete
@@ -946,7 +1180,7 @@ export default function ServiceLabPricing() {
               <button
                 type="button"
                 onClick={() => { setAddChargeModal(false); setNewChargeType(""); }}
-                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer"
+                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 cursor-pointer font-semibold"
               >
                 Cancel
               </button>

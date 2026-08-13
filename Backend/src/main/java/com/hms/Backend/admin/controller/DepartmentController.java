@@ -62,5 +62,20 @@ public class DepartmentController {
     public void deleteDepartment(@PathVariable Long id) {
         departmentService.deleteDepartment(id);
     }
+
+    @GetMapping("/{id}/rooms")
+    public List<com.hms.Backend.admin.model.Bed> getDepartmentRooms(@PathVariable Long id) {
+        return departmentService.getRoomsForDepartment(id);
+    }
+
+    @PostMapping("/{id}/rooms")
+    public com.hms.Backend.admin.model.Bed createDepartmentRoom(@PathVariable Long id, @RequestBody com.hms.Backend.admin.model.Bed payload) {
+        return departmentService.createDepartmentRoom(id, payload);
+    }
+
+    @GetMapping("/{id}/rooms/next-number")
+    public Map<String, Integer> getNextRoomNumber(@PathVariable Long id) {
+        return Map.of("nextNumber", departmentService.getNextRoomNumberForDepartment(id));
+    }
 }
 

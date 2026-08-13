@@ -42,8 +42,16 @@ const AdminNavbar = () => {
 
   useEffect(() => {
     fetchNotifications();
-    const interval = setInterval(fetchNotifications, 30000); // Poll every 30s
-    return () => clearInterval(interval);
+    const interval = setInterval(fetchNotifications, 10000); // Poll every 10s
+
+    window.addEventListener("storage", fetchNotifications);
+    window.addEventListener("admin_notifications_updated", fetchNotifications);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("storage", fetchNotifications);
+      window.removeEventListener("admin_notifications_updated", fetchNotifications);
+    };
   }, []);
 
   useEffect(() => {
@@ -140,7 +148,18 @@ const AdminNavbar = () => {
                     <div 
                       key={n.id} 
                       className={`p-4 transition-colors flex gap-3 cursor-pointer ${!n.read ? "bg-[#061E8A]/5 hover:bg-[#061E8A]/10" : "hover:bg-slate-50"}`}
-                      onClick={() => !n.read && handleMarkRead(n.id)}
+                      onClick={async () => {
+                        if (!n.read) await handleMarkRead(n.id);
+                        setShowNotifDropdown(false);
+                        const titleLower = (n.title || "").toLowerCase();
+                        const msgLower = (n.message || "").toLowerCase();
+                        const isStockRequest = n.type === "STOCK_REQUEST" || titleLower.includes("request") || msgLower.includes("request");
+                        if (isStockRequest) {
+                          navigate("/admin/inventory-control/pending-requests");
+                        } else if (titleLower.includes("medicine") || msgLower.includes("medicine")) {
+                          navigate("/admin/inventory-control/reports-analytics");
+                        }
+                      }}
                     >
                       <div className="mt-1">
                         {n.type === "FIRST_LOGIN" ? <CheckCircle className="text-green-500" size={15} /> : <Info className="text-[#061E8A]" size={15} />}

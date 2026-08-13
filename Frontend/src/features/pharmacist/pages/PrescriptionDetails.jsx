@@ -429,7 +429,7 @@ export default function PrescriptionDetails() {
     }
 
     // Save File
-const fileName = `prescription-receipt-RX-${data.dbId || data.pid || "unknown"}.pdf`;
+    const fileName = `prescription-receipt-RX-${data.dbId || data.pid || "unknown"}.pdf`;
     doc.save(fileName);
   };
 
@@ -443,7 +443,7 @@ const fileName = `prescription-receipt-RX-${data.dbId || data.pid || "unknown"}.
   return (
     <div className="bg-[#F2F4F7] min-h-screen p-6 font-sans">
       <div className="max-w-7xl mx-auto space-y-6 animate-fade-in">
-        
+
         {/* TOP BREADCRUMB / GO BACK ROW */}
         <div className="flex justify-between items-center bg-white border border-slate-100 rounded-2xl p-4 shadow-sm">
           <Link
@@ -723,46 +723,6 @@ const fileName = `prescription-receipt-RX-${data.dbId || data.pid || "unknown"}.
             </div>
 
           </div>
-
-          {/* FULL-WIDTH MEDICINE ITEMS DATA TABLE */}
-          <div className="col-span-12 mt-6">
-            <div className="bg-white rounded-2xl border border-slate-100 shadow-[0_4px_20px_-4px_rgba(15,46,107,0.04)] overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
-                <h3 className="text-xs font-black text-[#061E8A] uppercase tracking-wider flex items-center gap-1.5">
-                  <FileText size={14} className="text-blue-600" /> Prescribed Medications
-                </h3>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-slate-50/30 text-slate-400 font-bold uppercase tracking-wider border-b border-slate-100 text-[10px]">
-                    <tr>
-                      <th className="px-6 py-4 text-[11px]">Medicine</th>
-                      <th className="px-4 py-4 text-[11px]">Expiry Date</th>
-                      <th className="px-4 py-4 text-[11px]">Form</th>
-                      <th className="px-4 py-4 text-[11px]">Qty</th>
-                      <th className="px-4 py-4 text-[11px]">Schedule Code</th>
-                      <th className="px-4 py-4 text-[11px]">Special Instructions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-slate-600 font-semibold">
-                    {bill.lineItems.map((item, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50/50 hover:translate-x-0.5 transition-all duration-150">
-                        <td className="px-6 py-4 font-bold text-slate-900 text-sm">{item.medicine}</td>
-                        <td className="px-4 py-4 text-slate-500 font-medium text-xs">{item.expiryDate || "-"}</td>
-                        <td className="px-4 py-4 text-slate-500 font-medium text-xs">{item.dosageForm || "-"}</td>
-                        <td className="px-4 py-4 font-bold text-slate-900">
-                          <span className="bg-slate-100 px-2.5 py-1 rounded text-xs">{item.qty}</span>
-                        </td>
-                        <td className="px-4 py-4 text-slate-500 font-mono text-xs">{item.duration || "-"}</td>
-                        <td className="px-4 py-4 text-slate-500 font-medium text-xs">{item.specialInstructions || "-"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
         </div>
 
         {/* BOTTOM GLOBAL FORM DISPATCH FOOTER ROW */}

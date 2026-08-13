@@ -300,6 +300,10 @@ export default function AddDepartment() {
                   <option value="Rehabilitation">Rehabilitation</option>
                   <option value="Support Services">Support Services</option>
                   <option value="Administrative Department">Administrative Department</option>
+                  <option value="Nursing Administration">Nursing Administration</option>
+                  <option value="Surgical & Theatre Services">Surgical & Theatre Services</option>
+                  <option value="Dressing & Wound Care Services">Dressing & Wound Care Services</option>
+                  <option value="Outpatient & Ambulatory Care">Outpatient & Ambulatory Care</option>
                 </select>
               </div>
               <div className="md:col-span-2">

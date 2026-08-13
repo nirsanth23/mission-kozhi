@@ -10,10 +10,12 @@ import {
   Printer, 
   ChevronLeft, 
   ChevronRight, 
-  TruckElectric
+  TruckElectric,
+  FileStack
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
+import { Link } from 'react-router-dom';
 import { getMyReports } from '../services/labService';
 
 const LabReports = () => {
@@ -132,16 +134,29 @@ const LabReports = () => {
         <Sidebar />
         <div className="flex-1 overflow-auto bg-[#F8F9FB] p-6">
           
-          {/* Page title and description */}
-          <div className="mb-8">
-            <h1 className="text-2xl font-bold text-gray-900">Reports Archive</h1>
-            <p className="text-gray-500">View and print all submitted lab reports</p>
+          {/* Breadcrumb */}
+          <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-3">
+            <Link to="/lab/dashboard" className="hover:text-[#061E8A] transition-colors">Dashboard</Link>
+            <span>›</span>
+            <span className="text-gray-600 font-semibold">Reports Archive</span>
+          </div>
+
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight flex items-center gap-2">
+                <FileStack className="text-[#061E8A]" size={26} />
+                Reports Archive
+              </h1>
+              <p className="text-sm text-gray-400 font-medium mt-0.5">
+                Browse and download all completed lab test reports
+              </p>
+            </div>
           </div>
 
           {/* Summary statistics cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
             {/* Total reports summary */}
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 flex items-center gap-4">
+            <div className="bg-white rounded-2xl shadow-sm border border-blue-300 p-5 flex items-center gap-4">
               <div className="p-3 bg-blue-50 rounded-xl text-[#061E8A]">
                 <FileText size={24} />
               </div>
@@ -151,7 +166,7 @@ const LabReports = () => {
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 flex items-center gap-4">
+            <div className="bg-white rounded-2xl shadow-sm border border-green-300 p-5 flex items-center gap-4">
               <div className="p-3 bg-green-50 rounded-xl text-[#16a34a]">
                 <History size={24} />
               </div>
@@ -161,7 +176,7 @@ const LabReports = () => {
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 flex items-center gap-4">
+            <div className="bg-white rounded-2xl shadow-sm border border-orange-300 p-5 flex items-center gap-4">
               <div className="p-3 bg-orange-50 rounded-xl text-[#f59e0b]">
                 <Calendar size={24} />
               </div>
@@ -237,7 +252,7 @@ const LabReports = () => {
           {/* Display generated reports table */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <table className="w-full text-center border-collapse">
-              <thead className="bg-gray-100 text-gray-600 text-xs font-semibold uppercase tracking-wide">
+              <thead className="bg-[#061E8A] text-white text-xs font-semibold uppercase tracking-wide">
                 <tr>
                   <th className="px-6 py-4">Report No</th>
                   <th className="px-6 py-4">Patient Name</th>

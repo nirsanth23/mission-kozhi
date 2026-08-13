@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/admin/wards")
@@ -32,6 +33,11 @@ public class WardController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    @GetMapping("/department/{departmentId}")
+    public ResponseEntity<List<Ward>> getWardsByDepartment(@PathVariable Long departmentId) {
+        return ResponseEntity.ok(wardRepository.findByDepartmentId(departmentId));
+    }
+
     @PostMapping
     public Ward createWard(@RequestBody Ward ward) {
         // The 'capacity' field in the request will represent the number of rooms to create
@@ -47,6 +53,9 @@ public class WardController {
                     ward.setFloor(wardDetails.getFloor());
                     ward.setCapacity(wardDetails.getCapacity());
                     ward.setDescription(wardDetails.getDescription());
+                    if(wardDetails.getClinicalAreaType() != null) {
+                        ward.setClinicalAreaType(wardDetails.getClinicalAreaType());
+                    }
                     return ResponseEntity.ok(wardRepository.save(ward));
                 })
                 .orElse(ResponseEntity.notFound().build());
@@ -55,17 +64,95 @@ public class WardController {
     @Autowired
     private com.hms.Backend.admin.repository.BedRepository bedRepository;
 
+    @Autowired
+    private com.hms.Backend.admin.repository.DepartmentRepository departmentRepository;
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteWard(@PathVariable Long id) {
         return wardRepository.findById(id)
                 .map(ward -> {
+                    // Remove ward from department to satisfy foreign key constraint
+                    if (ward.getDepartmentId() != null) {
+                        departmentRepository.findById(ward.getDepartmentId()).ifPresent(dept -> {
+                            dept.getWards().removeIf(w -> w.getId().equals(ward.getId()));
+                            departmentRepository.save(dept);
+                        });
+                    }
+
                     // Delete all beds associated with this ward name
-                    List<com.hms.Backend.admin.model.Bed> beds = bedRepository.findByWardUnit(ward.getName());
+                    List<com.hms.Backend.admin.model.Bed> beds = new java.util.ArrayList<>(bedRepository.findByWardUnit(ward.getName()));
+                    if (ward.getId() != null) {
+                        beds.addAll(bedRepository.findByWardId(ward.getId()));
+                    }
                     bedRepository.deleteAll(beds);
                     
                     // Delete the ward
                     wardRepository.delete(ward);
                     return ResponseEntity.ok().<Void>build();
+                })
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/{wardId}/rooms")
+    public ResponseEntity<List<com.hms.Backend.admin.model.Bed>> getRoomsByWard(@PathVariable Long wardId) {
+        Optional<Ward> wardOpt = wardRepository.findById(wardId);
+        if (wardOpt.isPresent()) {
+            List<com.hms.Backend.admin.model.Bed> beds = bedRepository.findByWardId(wardId);
+            // Fallback for legacy
+            if (beds.isEmpty()) {
+                beds = bedRepository.findByWardUnit(wardOpt.get().getName());
+            }
+            return ResponseEntity.ok(beds);
+        }
+        return ResponseEntity.notFound().build();
+    }
+
+    @PostMapping("/{wardId}/rooms")
+    public ResponseEntity<com.hms.Backend.admin.model.Bed> createRoomInWard(@PathVariable Long wardId, @RequestBody com.hms.Backend.admin.model.Bed room) {
+        Optional<Ward> wardOpt = wardRepository.findById(wardId);
+        if (wardOpt.isPresent()) {
+            Ward ward = wardOpt.get();
+            room.setWardId(ward.getId());
+            room.setWardUnit(ward.getName());
+            if (room.getStatus() == null) room.setStatus("Available");
+            if (room.getRoomCategory() == null) room.setRoomCategory("Inpatient");
+            if (room.getRoomType() == null) room.setRoomType("General");
+            
+            // Auto increment bed number if not provided
+            if (room.getBedNumber() <= 0) {
+                room.setBedNumber(wardService.getNextRoomNumberForWard(ward.getName()));
+            }
+            
+            com.hms.Backend.admin.model.Bed savedBed = bedRepository.save(room);
+            
+            // Update capacity
+            ward.setCapacity(ward.getCapacity() + 1);
+            wardRepository.save(ward);
+            
+            return ResponseEntity.ok(savedBed);
+        }
+        return ResponseEntity.notFound().build();
+    }
+
+    @PutMapping("/{wardId}/rooms/{roomId}")
+    public ResponseEntity<com.hms.Backend.admin.model.Bed> updateRoom(@PathVariable Long wardId, @PathVariable Long roomId, @RequestBody com.hms.Backend.admin.model.Bed roomDetails) {
+        return bedRepository.findById(roomId)
+                .map(room -> {
+                    room.setBedNumber(roomDetails.getBedNumber());
+                    room.setRoomCategory(roomDetails.getRoomCategory());
+                    room.setRoomType(roomDetails.getRoomType());
+                    room.setStatus(roomDetails.getStatus());
+                    return ResponseEntity.ok(bedRepository.save(room));
+                })
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @PatchMapping("/{wardId}/rooms/{roomId}/status")
+    public ResponseEntity<com.hms.Backend.admin.model.Bed> updateRoomStatus(@PathVariable Long wardId, @PathVariable Long roomId, @RequestBody java.util.Map<String, String> payload) {
+        return bedRepository.findById(roomId)
+                .map(room -> {
+                    room.setStatus(payload.get("status"));
+                    return ResponseEntity.ok(bedRepository.save(room));
                 })
                 .orElse(ResponseEntity.notFound().build());
     }

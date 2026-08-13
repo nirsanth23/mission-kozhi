@@ -1,50 +1,42 @@
 import React, { useState, useEffect } from "react";
-import { Search, ListFilter, MoreVertical, Edit, Trash2, X, CreditCard } from "lucide-react";
+import { Search, ListFilter, Eye, X } from "lucide-react";
 import Swal from "sweetalert2";
 import { getAuthHeaders } from "../services/receptionistService";
 
 export default function LabExtraServicesBilling({ onUpdate }) {
+  const [activeTab, setActiveTab] = useState("Lab Test"); // "Lab Test" or "Nurse Services"
   const [transactions, setTransactions] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [dateFilter, setDateFilter] = useState("");
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
-  const [actionMenuOpenId, setActionMenuOpenId] = useState(null);
 
-  // Edit modal states
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [editForm, setEditForm] = useState({
-    id: null,
-    patientName: "",
-    testService: "",
-    date: "",
-    amount: "",
-    method: "Credit Card",
-    status: "Paid"
-  });
+  // View modal states
+  const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+  const [selectedTx, setSelectedTx] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState("Card");
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  // Process payment modal states
-  const [isProcessModalOpen, setIsProcessModalOpen] = useState(false);
-  const [processForm, setProcessForm] = useState({
-    patientName: "",
-    testService: "",
-    date: "",
-    amount: "",
-    method: "Credit Card",
-    status: "Paid"
-  });
 
   const fetchTransactions = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch("/api/receptionist/lab-billing");
+      const endpoint = activeTab === "Lab Test" 
+        ? "/api/receptionist/lab-test-payments" 
+        : "/api/receptionist/nurse-service-payments";
+        
+      const res = await fetch(endpoint, {
+        headers: getAuthHeaders()
+      });
       if (res.ok) {
         const data = await res.json();
         setTransactions(data);
+      } else {
+        setTransactions([]);
       }
     } catch (err) {
       console.error(err);
+      setTransactions([]);
     } finally {
       setIsLoading(false);
     }
@@ -52,164 +44,49 @@ export default function LabExtraServicesBilling({ onUpdate }) {
 
   useEffect(() => {
     fetchTransactions();
-  }, []);
+    setSearchQuery("");
+    setStatusFilter("All");
+    setDateFilter("");
+  }, [activeTab]);
 
-  useEffect(() => {
-    const handleClickOutside = () => setActionMenuOpenId(null);
-    if (actionMenuOpenId !== null) {
-      document.addEventListener("click", handleClickOutside);
-      return () => document.removeEventListener("click", handleClickOutside);
-    }
-  }, [actionMenuOpenId]);
-
-  const handleDeleteTransaction = async (id) => {
-    const result = await Swal.fire({
-      title: "Delete Transaction?",
-      text: "This action cannot be undone.",
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#DC2626",
-      cancelButtonColor: "#64748B",
-      confirmButtonText: "Delete"
-    });
-    if (result.isConfirmed) {
-      try {
-        const res = await fetch(`/api/receptionist/lab-billing/${id}`, {
-          method: "DELETE",
-          headers: getAuthHeaders()
-        });
-        if (res.ok) {
-          Swal.fire({ title: "Deleted", icon: "success", timer: 1200, showConfirmButton: false });
-          fetchTransactions();
-          if (onUpdate) onUpdate();
-        } else {
-          throw new Error("Delete failed");
-        }
-      } catch (err) {
-        console.error(err);
-        Swal.fire({ title: "Error", text: "Could not delete transaction.", icon: "error", confirmButtonColor: "#001261" });
-      }
-    }
+  const openViewModal = (tx) => {
+    setSelectedTx(tx);
+    setPaymentMethod("Card");
+    setIsViewModalOpen(true);
   };
 
-  const openEditModal = (tx) => {
-    setEditForm({
-      id: tx.id,
-      patientName: tx.patientName,
-      testService: tx.testService || "",
-      date: tx.date ? new Date(tx.date).toISOString().split('T')[0] : "",
-      amount: tx.amount,
-      method: tx.method,
-      status: tx.status
-    });
-    setIsEditModalOpen(true);
-    setActionMenuOpenId(null);
-  };
-
-  const handleEditInputChange = (e) => {
-    const { name, value } = e.target;
-    setEditForm(prev => ({ ...prev, [name]: value }));
-  };
-
-  const handleEditSubmit = async (e) => {
-    e.preventDefault();
+  const handleMarkAsPaid = async () => {
+    if (!selectedTx) return;
     setIsSubmitting(true);
     try {
-      const res = await fetch(`/api/receptionist/lab-billing/${editForm.id}`, {
+      const endpoint = activeTab === "Lab Test" 
+        ? `/api/receptionist/lab-test-payments/${selectedTx.id}` 
+        : `/api/receptionist/nurse-service-payments/${selectedTx.id}`;
+
+      const res = await fetch(endpoint, {
         method: "PUT",
-        headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
-        body: JSON.stringify({
-          patientName: editForm.patientName?.trim() || "",
-          testService: editForm.testService?.trim() || "",
-          date: editForm.date || null,
-          amount: parseFloat(editForm.amount),
-          method: editForm.method,
-          status: editForm.status
-        })
-      });
-      if (res.ok) {
-        Swal.fire({ title: "Updated", icon: "success", timer: 1200, showConfirmButton: false });
-        setIsEditModalOpen(false);
-        fetchTransactions();
-        if (onUpdate) onUpdate();
-      } else {
-        throw new Error("Update failed");
-      }
-    } catch (err) {
-      console.error(err);
-      Swal.fire({ title: "Error", text: "Could not update transaction.", icon: "error", confirmButtonColor: "#001261" });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleProcessInputChange = (e) => {
-    const { name, value } = e.target;
-    setProcessForm(prev => ({ ...prev, [name]: value }));
-  };
-
-  const handleProcessPaymentSubmit = async (e) => {
-    e.preventDefault();
-    if (!processForm.patientName.trim() || !processForm.amount || !processForm.testService.trim()) {
-      Swal.fire({
-        title: "Validation Error",
-        text: "Please fill in all required fields.",
-        icon: "warning",
-        confirmButtonColor: "#001261"
-      });
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      const payload = {
-        patientName: processForm.patientName.trim(),
-        testService: processForm.testService.trim(),
-        date: processForm.date || null,
-        amount: parseFloat(processForm.amount),
-        method: processForm.method,
-        status: processForm.status
-      };
-
-      const res = await fetch("/api/receptionist/lab-billing", {
-        method: "POST",
         headers: {
           ...getAuthHeaders(),
           "Content-Type": "application/json"
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({
+          ...selectedTx,
+          status: "Paid",
+          method: paymentMethod
+        })
       });
 
       if (res.ok) {
-        Swal.fire({
-          title: "Payment Processed",
-          text: "The billing record has been saved successfully.",
-          icon: "success",
-          timer: 1500,
-          showConfirmButton: false
-        });
-        setIsProcessModalOpen(false);
-        setProcessForm({
-          patientName: "",
-          testService: "",
-          date: "",
-          amount: "",
-          method: "Credit Card",
-          status: "Paid"
-        });
+        Swal.fire({ title: "Payment Saved", icon: "success", timer: 1500, showConfirmButton: false });
+        setIsViewModalOpen(false);
         fetchTransactions();
         if (onUpdate) onUpdate();
       } else {
-        throw new Error("Failed to process payment");
+        throw new Error("Failed to save payment");
       }
     } catch (err) {
       console.error(err);
-      Swal.fire({
-        title: "Error",
-        text: "Could not save billing details.",
-        icon: "error",
-        confirmButtonColor: "#001261"
-      });
+      Swal.fire({ title: "Error", text: "Could not save payment.", icon: "error", confirmButtonColor: "#001261" });
     } finally {
       setIsSubmitting(false);
     }
@@ -217,25 +94,55 @@ export default function LabExtraServicesBilling({ onUpdate }) {
 
   const filteredTransactions = transactions.filter(tx => {
     const matchesSearch = (tx.patientName?.toLowerCase() || "").includes(searchQuery.toLowerCase()) ||
-                          (tx.testService?.toLowerCase() || "").includes(searchQuery.toLowerCase());
+                          (tx.invoiceId?.toLowerCase() || "").includes(searchQuery.toLowerCase()) ||
+                          ((activeTab === "Lab Test" ? tx.testName : tx.serviceType)?.toLowerCase() || "").includes(searchQuery.toLowerCase());
     const matchesStatus = statusFilter === "All" || tx.status.toLowerCase() === statusFilter.toLowerCase();
-    return matchesSearch && matchesStatus;
+    
+    // dateFilter is YYYY-MM-DD
+    const matchesDate = !dateFilter || (tx.date && tx.date.startsWith(dateFilter));
+    
+    return matchesSearch && matchesStatus && matchesDate;
   });
 
   return (
     <div className="lg:col-span-12 bg-white border border-[#C5C5D4] rounded-[12px] shadow-[0_4px_6px_rgba(0,0,0,0.05)] flex flex-col">
       <div className="p-6 border-b border-[#C5C5D4] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h2 className="text-[20px] font-semibold text-[#0B1C30] leading-[28px] font-['Inter',sans-serif]">Lab & Extra Services</h2>
+        
+        <div className="flex flex-col gap-4">
+          <h2 className="text-[20px] font-semibold text-[#0B1C30] leading-[28px] font-['Inter',sans-serif]">
+            {activeTab === "Lab Test" ? "Lab Test Payments" : "Nurse Service Payments"}
+          </h2>
+          <div className="flex bg-gray-100 rounded-[8px] p-1 border border-[#C5C5D4] w-max">
+            <button
+              onClick={() => setActiveTab("Lab Test")}
+              className={`px-4 py-1.5 text-[13px] font-bold rounded-[6px] transition-colors ${
+                activeTab === "Lab Test"
+                  ? "bg-white text-[#001261] shadow-sm"
+                  : "text-[#64748B] hover:text-[#0B1C30]"
+              }`}
+            >
+              Lab Test
+            </button>
+            <button
+              onClick={() => setActiveTab("Nurse Services")}
+              className={`px-4 py-1.5 text-[13px] font-bold rounded-[6px] transition-colors ${
+                activeTab === "Nurse Services"
+                  ? "bg-white text-[#001261] shadow-sm"
+                  : "text-[#64748B] hover:text-[#0B1C30]"
+              }`}
+            >
+              Nurse Services
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-3 w-full sm:w-auto">
+        <div className="flex items-center gap-3 w-full sm:w-auto self-end sm:self-auto">
           {/* Search Bar */}
           <div className="relative flex-1 sm:flex-initial">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={13.5} />
             <input
               type="text"
-              placeholder="Search transactions..."
+              placeholder="Search patients, tests..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-9 pr-4 h-[34px] w-full sm:w-[220px] text-[12px] font-medium border border-[#C5C5D4] rounded-[8px] outline-none focus:border-[#061E8A] transition bg-white text-[#0B1C30]"
@@ -246,30 +153,56 @@ export default function LabExtraServicesBilling({ onUpdate }) {
           <div className="relative">
             <button
               onClick={() => setIsFilterDropdownOpen(!isFilterDropdownOpen)}
-              className="flex items-center justify-center border border-[#C5C5D4] rounded-[8px] bg-white h-[34px] w-[34px] text-[#0B1C30] hover:bg-gray-50 transition cursor-pointer"
+              className="flex items-center justify-center border border-[#C5C5D4] rounded-[8px] bg-white h-[34px] px-3 gap-2 text-[#0B1C30] hover:bg-gray-50 transition cursor-pointer"
               title="Filters"
             >
               <ListFilter size={15} className="text-[#0B1C30]" />
+              <span className="text-[12px] font-medium">Filters</span>
             </button>
 
             {isFilterDropdownOpen && (
-              <div className="absolute right-0 mt-2 w-48 bg-white border border-gray-200 rounded-lg shadow-lg py-1 z-50">
-                <button onClick={() => { setStatusFilter("All"); setIsFilterDropdownOpen(false); }} className={`w-full text-left px-4 py-2 text-xs font-semibold ${statusFilter === "All" ? "bg-gray-100 text-[#061E8A]" : "text-gray-700 hover:bg-gray-50"}`}>All Statuses</button>
-                <button onClick={() => { setStatusFilter("Paid"); setIsFilterDropdownOpen(false); }} className={`w-full text-left px-4 py-2 text-xs font-semibold ${statusFilter === "Paid" ? "bg-gray-100 text-emerald-600" : "text-gray-700 hover:bg-gray-50"}`}>Paid</button>
-                <button onClick={() => { setStatusFilter("Pending"); setIsFilterDropdownOpen(false); }} className={`w-full text-left px-4 py-2 text-xs font-semibold ${statusFilter === "Pending" ? "bg-gray-100 text-amber-600" : "text-gray-700 hover:bg-gray-50"}`}>Pending</button>
-                <button onClick={() => { setStatusFilter("Declined"); setIsFilterDropdownOpen(false); }} className={`w-full text-left px-4 py-2 text-xs font-semibold ${statusFilter === "Declined" ? "bg-gray-100 text-rose-600" : "text-gray-700 hover:bg-gray-50"}`}>Declined</button>
+              <div className="absolute right-0 mt-2 w-56 bg-white border border-gray-200 rounded-lg shadow-lg p-3 z-50">
+                <div className="mb-3">
+                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">Status</p>
+                  <select 
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="w-full text-[12px] font-medium border border-[#C5C5D4] rounded px-2 py-1.5 outline-none focus:border-[#061E8A] bg-white"
+                  >
+                    <option value="All">All Statuses</option>
+                    <option value="Paid">Paid</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Declined">Declined</option>
+                  </select>
+                </div>
+                {activeTab === "Lab Test" && (
+                  <div>
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">Date</p>
+                    <input 
+                      type="date"
+                      value={dateFilter}
+                      onChange={(e) => setDateFilter(e.target.value)}
+                      className="w-full text-[12px] font-medium border border-[#C5C5D4] rounded px-2 py-1.5 outline-none focus:border-[#061E8A] bg-white"
+                    />
+                  </div>
+                )}
+                <div className="mt-3 flex items-center justify-between">
+                  <button 
+                    onClick={() => { setStatusFilter("All"); setDateFilter(""); setIsFilterDropdownOpen(false); }}
+                    className="text-[11px] font-semibold text-gray-500 hover:text-gray-800 transition cursor-pointer"
+                  >
+                    Clear All
+                  </button>
+                  <button 
+                    onClick={() => setIsFilterDropdownOpen(false)}
+                    className="bg-[#001261] text-white text-[11px] font-bold px-3 py-1.5 rounded hover:opacity-90 transition cursor-pointer"
+                  >
+                    Apply
+                  </button>
+                </div>
               </div>
             )}
           </div>
-
-          {/* Process Payment */}
-          <button
-            onClick={() => setIsProcessModalOpen(true)}
-            className="flex items-center justify-center gap-2 w-[160px] h-[34px] px-4 rounded-[8px] bg-[#001261] hover:opacity-95 text-white font-bold transition-all shadow-[0_1px_2px_rgba(0,0,0,0.05)] shrink-0 text-[12px]"
-          >
-            <CreditCard size={14} />
-            <span>Process Payment</span>
-          </button>
         </div>
       </div>
 
@@ -277,11 +210,24 @@ export default function LabExtraServicesBilling({ onUpdate }) {
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-[#001261] text-white">
+              <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Invoice ID</th>
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Patient Name</th>
-              <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Lab Test/ Services</th>
+              
+              {activeTab === "Lab Test" ? (
+                <>
+                  <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Doctor Name</th>
+                  <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Test Name</th>
+                </>
+              ) : (
+                <>
+                  <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Nurse Name</th>
+                  <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Service Type</th>
+                </>
+              )}
+
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Date</th>
-              <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Amount</th>
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Method</th>
+              <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Amount</th>
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Status</th>
               <th className="px-3 py-4 text-[12px] font-semibold tracking-wider text-center">Action</th>
             </tr>
@@ -289,36 +235,51 @@ export default function LabExtraServicesBilling({ onUpdate }) {
           <tbody className="divide-y divide-gray-100 bg-white">
             {isLoading ? (
               <tr>
-                <td colSpan="6" className="px-6 py-8 text-center text-sm text-gray-500">
+                <td colSpan="9" className="px-6 py-8 text-center text-sm text-gray-500">
                   <div className="flex justify-center items-center gap-2">
-                    <div className="w-4 h-4 rounded-full border-2 border-primary border-t-transparent animate-spin"></div>
+                    <div className="w-4 h-4 rounded-full border-2 border-[#061E8A] border-t-transparent animate-spin"></div>
                     Loading transactions...
                   </div>
                 </td>
               </tr>
             ) : filteredTransactions.length === 0 ? (
               <tr>
-                <td colSpan="6" className="px-6 py-8 text-center text-sm text-gray-500 font-medium">
+                <td colSpan="9" className="px-6 py-8 text-center text-sm text-gray-500 font-medium">
                   No transactions found matching criteria.
                 </td>
               </tr>
             ) : (
               filteredTransactions.map(tx => (
                 <tr key={tx.id} className="hover:bg-slate-50 transition-colors text-[14px]">
+                  <td className="px-6 py-4 text-[#454652] font-semibold">{tx.invoiceId || "-"}</td>
                   <td className="px-6 py-4">
                     <span className="font-semibold text-[#0B1C30] leading-tight">{tx.patientName}</span>
                   </td>
-                  <td className="px-6 py-4 text-[#454652]">{tx.testService}</td>
-                  <td className="px-6 py-4 text-[#454652]">
+                  
+                  {activeTab === "Lab Test" ? (
+                    <>
+                      <td className="px-6 py-4 text-[#454652]">
+                        {tx.doctorName ? (tx.doctorName.startsWith("Dr.") ? tx.doctorName : `Dr. ${tx.doctorName}`) : "N/A"}
+                      </td>
+                      <td className="px-6 py-4 text-[#454652]">{tx.testName}</td>
+                    </>
+                  ) : (
+                    <>
+                      <td className="px-6 py-4 text-[#454652]">{tx.nurseName || "N/A"}</td>
+                      <td className="px-6 py-4 text-[#454652]">{tx.serviceType}</td>
+                    </>
+                  )}
+
+                  <td className="px-6 py-4 text-[#454652] text-[12px] whitespace-nowrap">
                     {tx.date ? new Date(tx.date).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "N/A"}
                   </td>
-                  <td className="px-6 py-4 font-semibold text-[#0B1C30] w-[160px]">
+                  <td className="px-6 py-4 text-[#454652]">{tx.method}</td>
+                  <td className="px-6 py-4 font-semibold text-[#0B1C30] text-[13px] whitespace-nowrap">
                     Rs. {tx.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </td>
-                  <td className="px-6 py-4 text-[#454652]">{tx.method}</td>
                   <td className="px-6 py-4">
                     <span
-                      className={`inline-flex items-center justify-center w-[64px] h-[19px] rounded-full text-[10px] font-bold uppercase tracking-wide ${
+                      className={`inline-flex items-center justify-center px-2 h-[22px] rounded-full text-[10px] font-bold uppercase tracking-wide ${
                         tx.status.toLowerCase() === "paid" || tx.status.toLowerCase() === "completed"
                           ? "bg-[#DCFCE7] text-[#15803D]"
                           : tx.status.toLowerCase() === "pending"
@@ -329,29 +290,14 @@ export default function LabExtraServicesBilling({ onUpdate }) {
                       {tx.status}
                     </span>
                   </td>
-                  <td className="px-3 py-4 text-center w-[60px] relative">
+                  <td className="px-3 py-4 text-center">
                     <button
-                      onClick={(e) => { e.stopPropagation(); setActionMenuOpenId(actionMenuOpenId === tx.id ? null : tx.id); }}
-                      className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-gray-100 transition cursor-pointer"
+                      onClick={() => openViewModal(tx)}
+                      className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-gray-100 transition cursor-pointer mx-auto"
+                      title="View Details"
                     >
-                      <MoreVertical size={16} className="text-[#64748B]" />
+                      <Eye size={16} className="text-[#2563EB]" />
                     </button>
-                    {actionMenuOpenId === tx.id && (
-                      <div className="absolute right-4 top-12 w-36 bg-white border border-gray-200 rounded-lg shadow-lg py-1 z-50" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          onClick={() => openEditModal(tx)}
-                          className="w-full text-left px-4 py-2.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 flex items-center gap-2 cursor-pointer"
-                        >
-                          <Edit size={13} className="text-[#2563EB]" /> Edit
-                        </button>
-                        <button
-                          onClick={() => { setActionMenuOpenId(null); handleDeleteTransaction(tx.id); }}
-                          className="w-full text-left px-4 py-2.5 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2 cursor-pointer"
-                        >
-                          <Trash2 size={13} /> Delete
-                        </button>
-                      </div>
-                    )}
                   </td>
                 </tr>
               ))
@@ -360,202 +306,160 @@ export default function LabExtraServicesBilling({ onUpdate }) {
         </table>
       </div>
 
-      {/* Edit Transaction Modal */}
-      {isEditModalOpen && (
+      {/* View Details Modal */}
+      {isViewModalOpen && selectedTx && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white border border-gray-200 rounded-[16px] shadow-2xl w-full max-w-[500px] overflow-hidden relative">
             <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-[#F8FAFC]">
               <div className="flex items-center gap-2 text-[#061E8A]">
-                <Edit size={20} />
-                <h3 className="text-[16px] font-bold text-[#0F172A]">Edit Transaction</h3>
+                <Eye size={20} />
+                <h3 className="text-[16px] font-bold text-[#0F172A]">Transaction Details</h3>
               </div>
-              <button onClick={() => setIsEditModalOpen(false)} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-gray-100 transition text-[#64748B]">
+              <button onClick={() => setIsViewModalOpen(false)} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-gray-100 transition text-[#64748B]">
                 <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleEditSubmit} className="p-6 space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">Patient Name *</label>
-                <input type="text" name="patientName" value={editForm.patientName} onChange={handleEditInputChange}
-                  className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A]" required />
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">Lab Test / Services *</label>
-                <input type="text" name="testService" value={editForm.testService} onChange={handleEditInputChange}
-                  placeholder="E.g. Blood Test, X-Ray" className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A]" required />
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">Date</label>
-                <input type="date" name="date" value={editForm.date} onChange={handleEditInputChange}
-                  className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A]" />
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">Amount (Rs.) *</label>
-                <input type="number" step="0.01" name="amount" value={editForm.amount} onChange={handleEditInputChange}
-                  className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A]" required />
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">Payment Method</label>
-                <select name="method" value={editForm.method} onChange={handleEditInputChange}
-                  className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A] cursor-pointer">
-                  <option value="Credit Card">Credit Card</option>
-                  <option value="Insurance (Aetna)">Insurance (Aetna)</option>
-                  <option value="Insurance (Medicare)">Insurance (Medicare)</option>
-                  <option value="Cash Deposit">Cash Deposit</option>
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">Status</label>
-                <select name="status" value={editForm.status} onChange={handleEditInputChange}
-                  className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A] cursor-pointer">
-                  <option value="Paid">Paid</option>
-                  <option value="Pending">Pending</option>
-                  <option value="Declined">Declined</option>
-                </select>
-              </div>
-              <div className="pt-4 border-t border-gray-100 flex justify-end gap-3">
-                <button type="button" onClick={() => setIsEditModalOpen(false)}
-                  className="px-5 py-2.5 bg-white border border-[#CBD5E1] rounded-lg text-sm font-bold text-[#334155] hover:bg-slate-50 transition cursor-pointer">
-                  Cancel
-                </button>
-                <button type="submit" disabled={isSubmitting}
-                  className="px-5 py-2.5 bg-[#001261] hover:opacity-90 disabled:bg-slate-400 rounded-lg text-sm font-bold text-white transition shadow-md cursor-pointer flex items-center gap-1.5">
-                  {isSubmitting ? "Saving..." : "Save Changes"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            <div className="p-6 space-y-4">
+              <div className="grid grid-cols-2 gap-y-4 gap-x-6">
+                <div className="col-span-2 flex justify-between border-b border-gray-100 pb-3 mb-1">
+                  <div>
+                    <p className="text-[11px] font-semibold text-gray-400 uppercase">Invoice ID</p>
+                    <p className="text-[14px] font-bold text-[#0F172A] mt-0.5">{selectedTx.invoiceId || "N/A"}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[11px] font-semibold text-gray-400 uppercase">Status</p>
+                    <p className={`text-[13px] font-bold mt-0.5 ${
+                      selectedTx.status.toLowerCase() === "paid" ? "text-[#15803D]" : 
+                      selectedTx.status.toLowerCase() === "pending" ? "text-[#B45309]" : "text-[#BA1A1A]"
+                    }`}>
+                      {selectedTx.status}
+                    </p>
+                  </div>
+                </div>
 
-      {/* Process Payment Modal */}
-      {isProcessModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-gray-200 rounded-[16px] shadow-2xl w-full max-w-[500px] overflow-hidden relative">
-            <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-[#F8FAFC]">
-              <div className="flex items-center gap-2 text-[#061E8A]">
-                <CreditCard size={20} />
-                <h3 className="text-[16px] font-bold text-[#0F172A]">Process Payment</h3>
+                <div>
+                  <p className="text-[11px] font-semibold text-gray-400 uppercase">Patient Name</p>
+                  <p className="text-[15px] font-bold text-[#0F172A] mt-0.5">{selectedTx.patientName}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-semibold text-gray-400 uppercase">Patient ID</p>
+                  <p className="text-[15px] font-bold text-[#0F172A] mt-0.5">{selectedTx.patientCode || "-"}</p>
+                </div>
+
+                {activeTab === "Lab Test" ? (
+                  <>
+                    <div>
+                      <p className="text-[11px] font-semibold text-gray-400 uppercase">Doctor Name</p>
+                      <p className="text-[14px] font-medium text-[#0F172A] mt-0.5">
+                        {selectedTx.doctorName ? (selectedTx.doctorName.startsWith("Dr.") ? selectedTx.doctorName : `Dr. ${selectedTx.doctorName}`) : "N/A"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-semibold text-gray-400 uppercase">Date</p>
+                      <p className="text-[14px] font-medium text-[#0F172A] mt-0.5">
+                        {selectedTx.date ? new Date(selectedTx.date).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "N/A"}
+                      </p>
+                    </div>
+                    
+                    <div className="col-span-2 mt-1 border border-gray-100 rounded-lg overflow-hidden">
+                      {selectedTx.items && selectedTx.items.length > 0 ? (
+                        <table className="w-full text-left">
+                          <thead className="bg-[#F8FAFC]">
+                            <tr>
+                              <th className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase">Test Name</th>
+                              <th className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase">Test Code</th>
+                              <th className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase text-right">Amount</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-gray-100">
+                            {selectedTx.items.map((item, idx) => (
+                              <tr key={idx} className="bg-white">
+                                <td className="px-3 py-2.5 text-[13px] font-medium text-[#0F172A]">{item.testName}</td>
+                                <td className="px-3 py-2.5 text-[13px] text-gray-500">{item.testCode || "-"}</td>
+                                <td className="px-3 py-2.5 text-[13px] font-bold text-[#0F172A] text-right">
+                                  Rs. {item.amount?.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-4 p-3 bg-white">
+                          <div>
+                            <p className="text-[11px] font-semibold text-gray-400 uppercase">Test Name</p>
+                            <p className="text-[14px] font-medium text-[#0F172A] mt-0.5">{selectedTx.testName}</p>
+                          </div>
+                          <div>
+                            <p className="text-[11px] font-semibold text-gray-400 uppercase">Test Code</p>
+                            <p className="text-[14px] font-medium text-[#0F172A] mt-0.5">{selectedTx.testCode || "-"}</p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <p className="text-[11px] font-semibold text-gray-400 uppercase">Nurse Name</p>
+                      <p className="text-[14px] font-medium text-[#0F172A] mt-0.5">{selectedTx.nurseName || "N/A"}</p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-semibold text-gray-400 uppercase">Date</p>
+                      <p className="text-[14px] font-medium text-[#0F172A] mt-0.5">
+                        {selectedTx.date ? new Date(selectedTx.date).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "N/A"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-semibold text-gray-400 uppercase">Service Type</p>
+                      <p className="text-[14px] font-medium text-[#0F172A] mt-0.5">{selectedTx.serviceType}</p>
+                    </div>
+                    <div></div>
+                  </>
+                )}
+
+                <div className="col-span-2 border-t border-gray-100 pt-4 mt-2 flex justify-between items-center">
+                  <div>
+                    <p className="text-[11px] font-semibold text-gray-400 uppercase">Payment Method</p>
+                    {selectedTx.status.toLowerCase() === "pending" ? (
+                      <select 
+                        value={paymentMethod}
+                        onChange={(e) => setPaymentMethod(e.target.value)}
+                        className="mt-1 h-8 px-2 border border-[#E2E8F0] rounded text-[13px] bg-white outline-none focus:border-[#061E8A] transition-colors text-[#0F172A]"
+                      >
+                        <option value="Card">Card</option>
+                        <option value="Cash">Cash</option>
+                      </select>
+                    ) : (
+                      <p className="text-[14px] font-medium text-[#0F172A] mt-0.5">{selectedTx.method}</p>
+                    )}
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[11px] font-semibold text-gray-400 uppercase">Total Amount</p>
+                    <p className="text-[20px] font-bold text-[#001261] mt-0.5">
+                      Rs. {selectedTx.amount?.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </p>
+                  </div>
+                </div>
               </div>
-              <button
-                onClick={() => setIsProcessModalOpen(false)}
-                className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-gray-100 transition text-[#64748B]"
+            </div>
+            <div className="bg-gray-50 border-t border-gray-100 p-4 flex justify-end gap-3">
+              <button 
+                onClick={() => setIsViewModalOpen(false)}
+                className="px-5 py-2 bg-white border border-gray-300 rounded-lg text-sm font-bold text-gray-700 hover:bg-gray-50 transition cursor-pointer"
               >
-                <X size={18} />
+                Close
               </button>
-            </div>
-
-            <form onSubmit={handleProcessPaymentSubmit} className="p-6 space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">
-                  Patient Name *
-                </label>
-                <input
-                  type="text"
-                  name="patientName"
-                  value={processForm.patientName}
-                  onChange={handleProcessInputChange}
-                  placeholder="Enter patient's full name"
-                  className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A]"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">
-                  Lab Test / Services *
-                </label>
-                <input
-                  type="text"
-                  name="testService"
-                  value={processForm.testService}
-                  onChange={handleProcessInputChange}
-                  placeholder="E.g. Blood Test, X-Ray"
-                  className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A]"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">
-                  Date
-                </label>
-                <input
-                  type="date"
-                  name="date"
-                  value={processForm.date}
-                  onChange={handleProcessInputChange}
-                  className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A]"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">
-                  Amount (Rs.) *
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  name="amount"
-                  value={processForm.amount}
-                  onChange={handleProcessInputChange}
-                  placeholder="0.00"
-                  className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A]"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">
-                  Payment Method
-                </label>
-                <select
-                  name="method"
-                  value={processForm.method}
-                  onChange={handleProcessInputChange}
-                  className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A] cursor-pointer"
-                >
-                  <option value="Credit Card">Credit Card</option>
-                  <option value="Insurance (Aetna)">Insurance (Aetna)</option>
-                  <option value="Insurance (Medicare)">Insurance (Medicare)</option>
-                  <option value="Cash Deposit">Cash Deposit</option>
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">
-                  Status
-                </label>
-                <select
-                  name="status"
-                  value={processForm.status}
-                  onChange={handleProcessInputChange}
-                  className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A] cursor-pointer"
-                >
-                  <option value="Paid">Paid</option>
-                  <option value="Pending">Pending</option>
-                  <option value="Declined">Declined</option>
-                </select>
-              </div>
-
-              <div className="pt-4 border-t border-gray-100 flex justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setIsProcessModalOpen(false)}
-                  className="px-5 py-2.5 bg-white border border-[#CBD5E1] rounded-lg text-sm font-bold text-[#334155] hover:bg-slate-50 transition cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
+              {selectedTx.status.toLowerCase() === "pending" && (
+                <button 
+                  onClick={handleMarkAsPaid}
                   disabled={isSubmitting}
-                  className="px-5 py-2.5 bg-[#001261] hover:opacity-90 disabled:bg-slate-400 rounded-lg text-sm font-bold text-white transition shadow-md cursor-pointer flex items-center gap-1.5"
+                  className="px-5 py-2 bg-[#001261] rounded-lg text-sm font-bold text-white hover:opacity-90 transition disabled:bg-slate-400 cursor-pointer flex items-center gap-2"
                 >
-                  {isSubmitting ? "Processing..." : "Confirm Payment"}
+                  {isSubmitting ? "Processing..." : "Save Payment"}
                 </button>
-              </div>
-            </form>
+              )}
+            </div>
           </div>
         </div>
       )}

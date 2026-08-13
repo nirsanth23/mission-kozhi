@@ -25,10 +25,28 @@ public class Ward {
     private String floor;
 
     @Column(name = "capacity")
-    private int capacity = 0;
+    private Integer capacity = 0;
 
     @Column(name = "description", length = 500)
     private String description;
+
+    @Column(name = "department_id")
+    private Long departmentId;
+
+    @Column(name = "department_name", length = 150)
+    private String departmentName;
+
+    @Column(name = "department_code", length = 50)
+    private String departmentCode;
+
+    @Column(name = "ward_code", unique = true, length = 100)
+    private String wardCode;
+
+    @Column(name = "status", length = 20)
+    private String status = "Active";
+
+    @Column(name = "clinical_area_type", length = 50)
+    private String clinicalAreaType = "INPATIENT_WARD";
 
     public Ward() {}
 

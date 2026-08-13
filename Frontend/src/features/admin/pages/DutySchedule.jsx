@@ -44,8 +44,12 @@ const getInitialSelectedStaff = () => {
 };
 
 const getInitialMainCategory = () => {
-  if (typeof window === "undefined") return "Inpatient (IPD)";
-  return window.localStorage.getItem(MAIN_CATEGORY_STORAGE_KEY) || "Inpatient (IPD)";
+  if (typeof window === "undefined") return "HEAD_NURSE";
+  const stored = window.localStorage.getItem(MAIN_CATEGORY_STORAGE_KEY);
+  if (stored === "Head Nurse") return "HEAD_NURSE";
+  if (stored === "Inpatient (IPD)") return "STAFF_NURSE";
+  if (stored === "Outpatient (OPD)") return "OUTPATIENT_NURSE";
+  return stored || "HEAD_NURSE";
 };
 
 const getInitialOpdType = () => {
@@ -202,6 +206,8 @@ export default function DutySchedule() {
   const [multipleStaffInput, setMultipleStaffInput] = useState("");
   const [overrides, setOverrides] = useState({});
   
+  const isHeadNurse = selectedStaff === "Nurses" && (mainCategory === "HEAD_NURSE" || mainCategory === "Head Nurse");
+
   const getFilteredStaffForSection = (sectionIndex) => {
     const staffList = staffByType[selectedStaff] || [];
     const currentSectionTitle = sections[sectionIndex]?.title || "";
@@ -211,12 +217,27 @@ export default function DutySchedule() {
       if (selectedStaff === "Lab Technicians") {
         return staff.assignment === currentSectionTitle;
       }
-      if (selectedStaff === "Nurses" && mainCategory === "Inpatient (IPD)") {
-        const wardFound = currentSectionTitle?.match(/Ward|ICU|Emergency|Unit|Observation/i) ? currentSectionTitle : "";
-        // Extract base ward name from section title (e.g. "General Ward (Ward 1)" -> "General Ward")
-        // But actually the section title in IPD is exactly "General Ward" or "Intensive Care Unit (ICU)"
-        const baseTitle = currentSectionTitle.split(' (')[0];
-        return staff.assignment === currentSectionTitle || staff.assignment === baseTitle || (staff.assignment === "ICU" && currentSectionTitle.includes("ICU"));
+      if (selectedStaff === "Nurses") {
+        const cat = staff.nurseCategory || staff.nurseType || "";
+        if (mainCategory === "HEAD_NURSE" || mainCategory === "Head Nurse") {
+          return cat === "HEAD_NURSE" || cat === "Head Nurse";
+        }
+        if (mainCategory === "STAFF_NURSE" || mainCategory === "Inpatient (IPD)") {
+          return cat === "STAFF_NURSE" || cat === "Normal Nurse" || cat === "Inpatient";
+        }
+        if (mainCategory === "OUTPATIENT_NURSE" || (mainCategory === "Outpatient (OPD)" && opdType === "Doctor Consultation")) {
+          return cat === "OUTPATIENT_NURSE" || cat === "Doctor Consultation";
+        }
+        if (mainCategory === "OT_NURSE") {
+          return cat === "OT_NURSE";
+        }
+        if (mainCategory === "ICU_NURSE") {
+          return cat === "ICU_NURSE";
+        }
+        if (mainCategory === "DRESSING_NURSE") {
+          return cat === "DRESSING_NURSE";
+        }
+        return true;
       }
       return true;
     });
@@ -236,8 +257,7 @@ export default function DutySchedule() {
 
   const isNurseDoctorOPD = useMemo(() => 
     selectedStaff === "Nurses" && 
-    mainCategory === "Outpatient (OPD)" && 
-    opdType === "Doctor Consultation",
+    (mainCategory === "OUTPATIENT_NURSE" || (mainCategory === "Outpatient (OPD)" && opdType === "Doctor Consultation")),
     [selectedStaff, mainCategory, opdType]
   );
 
@@ -276,16 +296,17 @@ export default function DutySchedule() {
     });
   }, [isNurseDoctorOPD, selectedDoctor, sections]);
 
+
   const renderScheduleContent = (section, sectionIndex) => (
     <div className="animate-in fade-in slide-in-from-top-1 duration-300">
       {/* Table Header */}
-      <div className={`grid ${(isNurseDoctorOPD || isDoctor) ? 'grid-cols-7' : (isDirectShiftView ? 'grid-cols-[240px_repeat(7,minmax(0,1fr))]' : 'grid-cols-[240px_repeat(7,minmax(0,1fr))]')} border-b border-slate-200 bg-slate-50/50`}>
+      <div className={`grid ${(isNurseDoctorOPD || isDoctor) ? 'grid-cols-7' : (isDirectShiftView ? (isHeadNurse ? 'grid-cols-[240px_repeat(2,minmax(0,1fr))]' : 'grid-cols-[240px_repeat(7,minmax(0,1fr))]') : 'grid-cols-[240px_repeat(7,minmax(0,1fr))]')} border-b border-slate-200 bg-slate-50/50`}>
         {!(isNurseDoctorOPD || isDoctor) && (
           <div className="px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center">
             Time Slot
           </div>
         )}
-        {visibleDays.map((day) => {
+        {columnsToRender.map((day) => {
           const dayIndex = day.logicalIndex;
           return (
             <div key={day.date} className={`px-2 py-2 text-center text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center justify-center gap-1.5 ${isDirectShiftView ? 'border-l border-slate-200' : ''}`}>
@@ -316,8 +337,8 @@ export default function DutySchedule() {
       </div>
 
       {isNurseDoctorOPD ? (
-        <div className="grid grid-cols-7 border-b border-slate-100 last:border-b-0 divide-x divide-slate-100">
-          {visibleDays.map((day) => {
+        <div className={`grid ${(isNurseDoctorOPD || isDoctor) ? 'grid-cols-7' : (isHeadNurse ? 'grid-cols-[240px_repeat(2,minmax(0,1fr))]' : 'grid-cols-[240px_repeat(7,minmax(0,1fr))]')} border-b border-slate-100 last:border-b-0 divide-x divide-slate-100`}>
+          {columnsToRender.map((day) => {
             const dayIndex = day.logicalIndex;
             const activeShifts = (section.shifts || [])
               .map((s, i) => ({ ...s, originalIndex: i }))
@@ -386,7 +407,7 @@ export default function DutySchedule() {
           .map((shift) => (
             <div
               key={`${section.title}-${shift.originalIndex}`}
-              className={`grid ${(isNurseDoctorOPD || isDoctor) ? 'grid-cols-7' : 'grid-cols-[240px_repeat(7,minmax(0,1fr))]'} border-b border-slate-200 last:border-b-0`}
+              className={`grid ${(isNurseDoctorOPD || isDoctor) ? 'grid-cols-7' : (isHeadNurse ? 'grid-cols-[240px_repeat(2,minmax(0,1fr))]' : 'grid-cols-[240px_repeat(7,minmax(0,1fr))]')} border-b border-slate-200 last:border-b-0`}
             >
               {!(isNurseDoctorOPD || isDoctor) && (
                 <div className="px-4 py-4 flex items-start justify-between gap-2 bg-slate-50/30">
@@ -419,7 +440,7 @@ export default function DutySchedule() {
                 </div>
               )}
 
-              {visibleDays.map((day, i) => {
+              {columnsToRender.map((day, i) => {
                 const dayIndex = day.logicalIndex;
                 const isDayActive = !shift.activeDays || shift.activeDays.split(',').includes(String(dayIndex));
                 let isOffByOverride = false;
@@ -497,7 +518,8 @@ export default function DutySchedule() {
           onClick={() => {
             setAddShiftModal({ sectionIndex });
             setNewShiftLabel("");
-            setNewShiftTime("");
+            setNewShiftFrom("09:00");
+            setNewShiftTo("17:00");
           }}
           className="w-full py-3 text-center text-sm font-semibold text-[#061E8A] hover:bg-blue-50 transition-colors cursor-pointer border-t border-slate-100"
         >
@@ -616,9 +638,13 @@ export default function DutySchedule() {
         cleanUnitName, 
         weekStartKey, 
         mainCategory,
-        mainCategory === "Outpatient (OPD)" ? opdType : ""
+        (mainCategory === "Outpatient (OPD)" || mainCategory === "OUTPATIENT_NURSE") ? (opdType || "Doctor Consultation") : ""
       );
-      toast.success(`Weekly schedule notifications sent successfully to all staff assigned in ${cleanUnitName}!`);
+      if (isHeadNurse) {
+        toast.success(`Schedule notifications sent successfully to all staffs assigned in ${cleanUnitName}!`);
+      } else {
+        toast.success(`Weekly schedule notifications sent successfully to all staff assigned in ${cleanUnitName}!`);
+      }
     } catch (err) {
       console.error("Error sending notifications", err);
       toast.error("Failed to send notifications. Make sure you saved the schedule first.");
@@ -713,6 +739,37 @@ export default function DutySchedule() {
   const days = useMemo(() => getWeekDays(weekOffset), [weekOffset]);
   const visibleDays = useMemo(() => days, [days]);
 
+  const columnsToRender = useMemo(() => {
+    if (isHeadNurse && visibleDays.length > 0) {
+      const baseDate = visibleDays[0].fullDate;
+      const year = baseDate.getFullYear();
+      const month = baseDate.getMonth();
+      
+      const day1 = new Date(year, month, 1);
+      const day15 = new Date(year, month, 15);
+      const day16 = new Date(year, month, 16);
+      const dayLast = new Date(year, month + 1, 0);
+
+      const getDayName = (d) => d.toLocaleString("en-US", { weekday: "short" });
+      
+      return [
+        { 
+          day: `${getDayName(day1)} 1`, 
+          date: `- ${getDayName(day15)} 15`, 
+          fullDate: visibleDays[0]?.fullDate, 
+          logicalIndex: 0 
+        },
+        { 
+          day: `${getDayName(day16)} 16`, 
+          date: `- ${getDayName(dayLast)} ${dayLast.getDate()}`, 
+          fullDate: visibleDays[1]?.fullDate, 
+          logicalIndex: 1 
+        }
+      ];
+    }
+    return visibleDays;
+  }, [visibleDays, isHeadNurse]);
+
   useEffect(() => {
     if (!isNurseDoctorOPD || !selectedDoctor.name || !selectedDoctor.specialization) {
       setOverrides({});
@@ -780,10 +837,21 @@ export default function DutySchedule() {
     const end = visibleDays[visibleDays.length - 1]?.fullDate;
     if (!start || !end) return "";
 
+    if (isHeadNurse) {
+      // Use Thursday's month (index 3 in Mon-Sun array) — ISO standard for week ownership.
+      // Week Jun 29 - Jul 5: Thursday = Jul 2 → shows "Jul 1 - Jul 31" (July ✓)
+      const thursday = visibleDays[3]?.fullDate || start;
+      const monthStart = new Date(thursday.getFullYear(), thursday.getMonth(), 1);
+      const monthEnd = new Date(thursday.getFullYear(), thursday.getMonth() + 1, 0);
+      const startMonth = monthStart.toLocaleString("en-US", { month: "short" });
+      const endMonth = monthEnd.toLocaleString("en-US", { month: "short" });
+      return `${startMonth} 1 - ${endMonth} ${monthEnd.getDate()}, ${monthEnd.getFullYear()}`;
+    }
+
     const startMonth = start.toLocaleString("en-US", { month: "short" });
     const endMonth = end.toLocaleString("en-US", { month: "short" });
     return `${startMonth} ${start.getDate()} - ${endMonth} ${end.getDate()}, ${end.getFullYear()}`;
-  }, [visibleDays]);
+  }, [visibleDays, selectedStaff, mainCategory]);
 
   const sectionEntityLabelByStaff = {
     "Lab Technicians": "Lab",
@@ -798,14 +866,15 @@ export default function DutySchedule() {
     "Doctors": "New Ward",
   };
 
-  const isNurseServiceOPD = selectedStaff === "Nurses" && mainCategory === "Outpatient (OPD)" && opdType === "Nurse Service";
-  const isNurseIPD = selectedStaff === "Nurses" && mainCategory === "Inpatient (IPD)";
+  const isNurseServiceOPD = false;
+  const isNurseIPD = selectedStaff === "Nurses" && (mainCategory === "STAFF_NURSE" || mainCategory === "Inpatient (IPD)");
+  const isBlankNurseCategory = selectedStaff === "Nurses" && (mainCategory === "OT_NURSE" || mainCategory === "ICU_NURSE" || mainCategory === "DRESSING_NURSE");
   const isLabTech = selectedStaff === "Lab Technicians";
   const isDoctor = selectedStaff === "Doctors";
-  const isDirectShiftView = isNurseServiceOPD || isLabTech || isNurseIPD || isNurseDoctorOPD || isDoctor;
+  const isDirectShiftView = isLabTech || isNurseIPD || isNurseDoctorOPD || isDoctor || isHeadNurse || isBlankNurseCategory;
 
-  const dynamicSectionEntityLabel = isNurseDoctorOPD ? "Doctor" : (isNurseServiceOPD ? "Section" : (sectionEntityLabelByStaff[selectedStaff] || "Ward"));
-  const dynamicSectionNameLabel = isNurseDoctorOPD ? "Doctor Name" : (isNurseServiceOPD ? "Section Name" : (sectionNameLabelByStaff[selectedStaff] || "Ward Name"));
+  const dynamicSectionEntityLabel = isNurseDoctorOPD ? "Doctor" : (isBlankNurseCategory ? "Section" : (sectionEntityLabelByStaff[selectedStaff] || "Ward"));
+  const dynamicSectionNameLabel = isNurseDoctorOPD ? "Doctor Name" : (isBlankNurseCategory ? "Section Name" : (sectionNameLabelByStaff[selectedStaff] || "Ward Name"));
 
   const handleDeleteSection = (sectionIndex) => {
     const sectionTitle = sections[sectionIndex].title;
@@ -1291,22 +1360,6 @@ export default function DutySchedule() {
 
             {/* Actions Group: Add Ward, Category, Support Staff */}
             <div className="flex items-end gap-3 -mt-8">
-              {!isNurseDoctorOPD && !isNurseIPD && !isLabTech && !isDoctor && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAddWardModal(true);
-                    setNewWardName("");
-                    setNewWardNumber("");
-                  }}
-                  className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors  cursor-pointer mb-0.5 bg-[#061E8A] hover:bg-[#04155f] transition-all"
-                >
-                  <Plus size={16} />
-                  {`Add ${dynamicSectionEntityLabel}`}
-                </button>
-              )}
-
-
               {selectedStaff === "Nurses" && (
                 <div className="relative w-[240px]">
                   <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 ml-1">Category</span>
@@ -1319,49 +1372,45 @@ export default function DutySchedule() {
                     className="flex items-center gap-2 border border-gray-300 rounded-md bg-[#E6EDF5] px-3 py-2 cursor-pointer"
                   >
                     <Check size={14} className="flex-shrink-0" />
-                    <span className="truncate">
-                      {mainCategory === "Outpatient (OPD)" ? `OPD - ${opdType}` : mainCategory}
+                    <span className="truncate font-medium text-slate-700">
+                      {[
+                        { id: "HEAD_NURSE", label: "HEAD_NURSE" },
+                        { id: "STAFF_NURSE", label: "STAFF_NURSE" },
+                        { id: "OUTPATIENT_NURSE", label: "OUTPATIENT_NURSE" },
+                        { id: "OT_NURSE", label: "OT_NURSE" },
+                        { id: "ICU_NURSE", label: "ICU_NURSE" },
+                        { id: "DRESSING_NURSE", label: "DRESSING_NURSE" }
+                      ].find(c => c.id === mainCategory || (mainCategory === "Head Nurse" && c.id === "HEAD_NURSE") || (mainCategory === "Inpatient (IPD)" && c.id === "STAFF_NURSE") || ((mainCategory === "Outpatient (OPD)" || mainCategory === "Doctor Consultation") && c.id === "OUTPATIENT_NURSE"))?.label || mainCategory}
                     </span>
                   </div>
                   
                   {openMainCategoryDropdown && (
                     <div className="absolute z-30 w-full mt-1 bg-[#E6EDF5] border border-gray-300 rounded-md shadow-lg overflow-hidden">
-                      <div
-                        onClick={() => handleCategoryChange("Inpatient (IPD)")}
-                        className={`flex items-center gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer ${mainCategory === "Inpatient (IPD)" ? 'bg-blue-50 text-blue-600 font-semibold' : ''}`}
-                      >
-                        {mainCategory === "Inpatient (IPD)" ? <Check size={14} /> : <span className="w-[14px]" />}
-                        Inpatient (IPD)
-                      </div>
-                      
-                      <div
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setShowOpdSubMenu(!showOpdSubMenu);
-                        }}
-                        className={`flex items-center justify-between gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer ${mainCategory === "Outpatient (OPD)" ? 'bg-blue-50 text-blue-600 font-semibold' : ''}`}
-                      >
-                        <div className="flex items-center gap-2">
-                          {mainCategory === "Outpatient (OPD)" ? <Check size={14} /> : <span className="w-[14px]" />}
-                          Outpatient (OPD)
-                        </div>
-                        <ChevronRight size={14} className={`transition-transform ${showOpdSubMenu ? 'rotate-90' : ''}`} />
-                      </div>
-                      
-                      {showOpdSubMenu && (
-                        <div className="bg-white/50 border-t border-gray-200">
-                          {["Doctor Consultation", "Nurse Service"].map((type) => (
-                            <div
-                              key={type}
-                              onClick={() => handleOpdChange(type)}
-                              className={`flex items-center gap-2 px-3 py-2 pl-9 hover:bg-gray-200 cursor-pointer text-sm ${opdType === type && mainCategory === "Outpatient (OPD)" ? 'font-semibold text-blue-600' : ''}`}
-                            >
-                              {opdType === type && mainCategory === "Outpatient (OPD)" ? <Check size={12} /> : <span className="w-[12px]" />}
-                              {type}
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                      {[
+                        { id: "HEAD_NURSE", label: "HEAD_NURSE" },
+                        { id: "STAFF_NURSE", label: "STAFF_NURSE" },
+                        { id: "OUTPATIENT_NURSE", label: "OUTPATIENT_NURSE" },
+                        { id: "OT_NURSE", label: "OT_NURSE" },
+                        { id: "ICU_NURSE", label: "ICU_NURSE" },
+                        { id: "DRESSING_NURSE", label: "DRESSING_NURSE" }
+                      ].map((cat) => {
+                        const isSelected = mainCategory === cat.id || (mainCategory === "Head Nurse" && cat.id === "HEAD_NURSE") || (mainCategory === "Inpatient (IPD)" && cat.id === "STAFF_NURSE") || ((mainCategory === "Outpatient (OPD)" || mainCategory === "Doctor Consultation") && cat.id === "OUTPATIENT_NURSE");
+                        return (
+                          <div
+                            key={cat.id}
+                            onClick={() => {
+                              handleCategoryChange(cat.id);
+                              if (cat.id === "OUTPATIENT_NURSE") {
+                                setOpdType("Doctor Consultation");
+                              }
+                            }}
+                            className={`flex items-center gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer ${isSelected ? 'bg-blue-50 text-blue-600 font-semibold' : ''}`}
+                          >
+                            {isSelected ? <Check size={14} /> : <span className="w-[14px]" />}
+                            {cat.label}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -1553,9 +1602,11 @@ export default function DutySchedule() {
                     <header className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50/40">
                       <div className="flex items-center gap-3">
                         <h3 className="text-[17px] font-semibold text-slate-800">
-                          {dynamicSectionEntityLabel === "Section" 
-                            ? section.title.replace(/\s*\(Section\s*\d+\)$/i, "") 
-                            : section.title.replace(/\s*\}\}$/, "")}
+                          {isHeadNurse && visibleDays.length > 0
+                            ? `Schedule for the month : ${visibleDays[0].fullDate.toLocaleString("en-US", { month: "long" })}`
+                            : (dynamicSectionEntityLabel === "Section" 
+                              ? section.title.replace(/\s*\(Section\s*\d+\)$/i, "") 
+                              : section.title.replace(/\s*\}\}$/, ""))}
                         </h3>
                         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
                           {`${getScheduledStaffCount(section)} Staff Assigned`}
@@ -1586,17 +1637,7 @@ export default function DutySchedule() {
                             <Pencil size={18} />
                           )}
                         </button>
-                        {(!isNurseDoctorOPD && !isNurseIPD && !isDoctor && !isLabTech) && (
-                          <button 
-                            type="button" 
-                            onClick={() => handleDeleteSection(sectionIndex)}
-                            className="cursor-pointer"
-                            style={{ color: '#C40E0E' }}
-                            aria-label={`Delete ${section.title}`}
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        )}
+
                       </div>
                     </header>
                     <div className="overflow-x-auto">

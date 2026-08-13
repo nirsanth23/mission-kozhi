@@ -289,7 +289,8 @@ const UserProfile = () => {
         profilePic: profilePicUrl,
         assignedLab: editForm.assignedLab,
         department: editForm.department,
-        wardNumber: editForm.wardNumber
+        wardNumber: editForm.wardNumber,
+        nurseType: editForm.nurseType
       };
 
       // 3. Call update API
@@ -506,8 +507,14 @@ const UserProfile = () => {
                     {role === "Lab Technician" && (
                       <InfoCard icon={<Building2 size={14} />} label="Assigned Lab" value={user?.assignedLab || user?.lab} editableKey="assignedLab" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
                     )}
-                    {(role === "Nurse" || role === "Receptionist") && (
+                    {role === "Receptionist" && (
                       <InfoCard icon={<Building2 size={14} />} label="Department" value={user?.department || "General"} editableKey="department" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
+                    )}
+                    {role === "Nurse" && (
+                      <>
+                        <InfoCard icon={<Building2 size={14} />} label="Assigned Ward" value={user?.wardNumber || "General Ward"} editableKey="wardNumber" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
+                        <InfoCard icon={<User size={14} />} label="Nurse Type" value={user?.nurseType || "Normal Nurse"} editableKey="nurseType" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
+                      </>
                     )}
 
                     {/* Document/License Display */}

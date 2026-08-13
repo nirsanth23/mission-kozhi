@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Bell, Search, MessageSquare } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { getLabProfile, getLabRequests, getInventoryAlerts, getMyNotifications, markNotificationRead } from "../services/labService";
+import { getLabProfile, getLabRequests, getInventoryAlerts, getMyNotifications, markNotificationRead, getUnreadMessageCount } from "../services/labService";
 import { useHospitalLogo } from "../../../hooks/useHospitalLogo";
 
 const Navbar = () => {
@@ -13,6 +13,17 @@ const Navbar = () => {
   });
   const [notifications, setNotifications] = useState([]);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [unreadMessages, setUnreadMessages] = useState(0);
+
+  const fetchUnreadMessages = async () => {
+    try {
+      const data = await getUnreadMessageCount();
+      setUnreadMessages(data.count || 0);
+    } catch (e) {
+      // Silently ignore — messaging may not be set up yet
+      setUnreadMessages(0);
+    }
+  };
 
   const fetchProfile = async () => {
     try {
@@ -91,8 +102,12 @@ const Navbar = () => {
   useEffect(() => {
     fetchProfile();
     fetchNotifications();
+    fetchUnreadMessages();
 
-    const interval = setInterval(fetchNotifications, 30000);
+    const interval = setInterval(() => {
+      fetchNotifications();
+      fetchUnreadMessages();
+    }, 15000);
     window.addEventListener('labProfileUpdated', fetchProfile);
     window.addEventListener('labDataUpdated', fetchNotifications);
 
@@ -232,11 +247,16 @@ const Navbar = () => {
             </div>
 
             {/* Message Square (Placeholder for now) */}
-            <button className="relative p-2.5 hover:bg-gray-100 rounded-full transition-colors group">
+            <button
+              onClick={() => navigate('/lab/messages')}
+              className="relative p-2.5 hover:bg-gray-100 rounded-full transition-colors group"
+            >
               <MessageSquare size={20} className="group-hover:text-[#061E8A]" />
-              <span className="absolute top-1.5 right-1.5 bg-red-500 text-white text-[9px] font-black rounded-full w-4 h-4 flex items-center justify-center border-2 border-white">
-                3
-              </span>
+              {unreadMessages > 0 && (
+                <span className="absolute top-1.5 right-1.5 bg-red-500 text-white text-[9px] font-black rounded-full w-4 h-4 flex items-center justify-center border-2 border-white animate-pulse">
+                  {unreadMessages > 9 ? '9+' : unreadMessages}
+                </span>
+              )}
             </button>
           </div>
 

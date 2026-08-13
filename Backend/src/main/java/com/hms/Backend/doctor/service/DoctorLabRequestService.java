@@ -12,6 +12,10 @@ import com.hms.Backend.doctor.model.PatientVisit;
 import com.hms.Backend.doctor.repository.DoctorLabRequestRepository;
 import com.hms.Backend.doctor.repository.DoctorLabTestRepository;
 import com.hms.Backend.receptionist.repository.PatientRegistrationRepository;
+import com.hms.Backend.admin.model.AdminServiceLabPricing;
+import com.hms.Backend.admin.repository.AdminServiceLabPricingRepository;
+import com.hms.Backend.receptionist.model.LabTestPayment;
+import com.hms.Backend.receptionist.service.LabTestPaymentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -32,6 +36,8 @@ public class DoctorLabRequestService {
     private final DoctorLabTestRepository testRepository;
     private final PatientRegistrationRepository patientRepository;
     private final PatientVisitService patientVisitService;
+    private final AdminServiceLabPricingRepository pricingRepository;
+    private final LabTestPaymentService labTestPaymentService;
 
     @Transactional
     // Sets up and registers a brand new lab request into the database
@@ -46,7 +52,7 @@ public class DoctorLabRequestService {
         request.setDoctorName(dto.getDoctorName());
         request.setPatientCode(dto.getPatientCode());
         request.setPatientName(dto.getPatientName());
-        request.setStatus("SENT_TO_LAB");
+        request.setStatus("PENDING");
         request.setSentToLabAt(LocalDateTime.now());
         request.setUpdatedAt(LocalDateTime.now());
         request.setVisitId(resolveVisitId(dto));
@@ -59,6 +65,45 @@ public class DoctorLabRequestService {
         items.forEach(item -> item.setRequest(request));
 
         DoctorLabRequest savedRequest = requestRepository.save(request);
+
+        // Auto-generate single payment for the request
+        LabTestPayment payment = new LabTestPayment();
+        payment.setRequestId(savedRequest.getId());
+        payment.setPatientName(dto.getPatientName());
+        payment.setPatientCode(dto.getPatientCode());
+        payment.setDoctorName(dto.getDoctorName());
+        payment.setDate(java.time.LocalDate.now());
+        payment.setStatus("Pending");
+        payment.setMethod("-");
+
+        double totalAmount = 0.0;
+
+        for (DoctorLabRequestItem item : savedRequest.getItems()) {
+            com.hms.Backend.receptionist.model.LabTestPaymentItem paymentItem = new com.hms.Backend.receptionist.model.LabTestPaymentItem();
+            paymentItem.setTestName(item.getTestName());
+            paymentItem.setTestCode(item.getTestCode());
+
+            AdminServiceLabPricing pricing = pricingRepository.findByTestCodeIgnoreCase(item.getTestCode()).orElse(null);
+            double amount = 0.0;
+            if (pricing != null && pricing.getCharge() != null) {
+                amount = pricing.getCharge().doubleValue();
+            }
+            paymentItem.setAmount(amount);
+            totalAmount += amount;
+
+            payment.getItems().add(paymentItem);
+        }
+
+        if (!savedRequest.getItems().isEmpty()) {
+            payment.setTestName(savedRequest.getItems().get(0).getTestName() + (savedRequest.getItems().size() > 1 ? " + " + (savedRequest.getItems().size() - 1) + " more" : ""));
+            payment.setTestCode(savedRequest.getItems().get(0).getTestCode());
+        } else {
+            payment.setTestName("Unknown Test");
+            payment.setTestCode("UNK");
+        }
+        payment.setAmount(totalAmount);
+
+        labTestPaymentService.createPayment(payment);
         
         return toDto(savedRequest);
     }
@@ -88,7 +133,7 @@ public class DoctorLabRequestService {
         item.setRequestedBefore(itemRequest.getRequestedBefore());
         item.setSpecification(itemRequest.getSpecification());
         item.setEmergency(Boolean.TRUE.equals(itemRequest.getEmergency()));
-        item.setStatus("SENT_TO_LAB");
+        item.setStatus("PENDING");
         return item;
     }
 

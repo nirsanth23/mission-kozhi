@@ -58,6 +58,11 @@ const AddUserRole = () => {
     licenseNumber: "",
     lab: "Hematology Lab",
     ward: "General Ward",
+    nurseType: "Normal Nurse",
+    nurseCategory: "",
+    departmentType: "",
+    departmentId: "",
+    departmentName: "",
   });
 
   const [errors, setErrors] = useState({});
@@ -79,6 +84,7 @@ const AddUserRole = () => {
   ]);
 
   const [specializations, setSpecializations] = useState([]);
+  const [departments, setDepartments] = useState([]);
   
   React.useEffect(() => {
     const fetchMetadata = async () => {
@@ -107,6 +113,17 @@ const AddUserRole = () => {
       } catch (err) {
         console.error("Failed to fetch labs", err);
       }
+
+      try {
+        const resDepts = await adminService.getDepartments();
+        if (resDepts && Array.isArray(resDepts)) {
+          setDepartments(resDepts);
+        } else if (resDepts && resDepts.data && Array.isArray(resDepts.data)) {
+          setDepartments(resDepts.data);
+        }
+      } catch (err) {
+        console.error("Failed to fetch departments", err);
+      }
     };
     fetchMetadata();
   }, []);
@@ -127,9 +144,49 @@ const AddUserRole = () => {
     if (name === "phone") {
       const numbersOnly = value.replace(/\D/g, '').slice(0, 9);
       setFormData((prev) => ({ ...prev, [name]: numbersOnly }));
-    } else {
-      setFormData((prev) => ({ ...prev, [name]: value }));
+      if (errors[name]) setErrors((prev) => ({ ...prev, [name]: null }));
+      return;
     }
+
+    if (name === "nurseCategory") {
+      const nurseCategoryToDeptType = {
+        HEAD_NURSE: "Nursing Administration",
+        STAFF_NURSE: "Clinical Department",
+        OT_NURSE: "Surgical & Theatre Services",
+        ICU_NURSE: "Emergency & Critical Care",
+        DRESSING_NURSE: "Dressing & Wound Care Services",
+        OUTPATIENT_NURSE: "Outpatient & Ambulatory Care",
+      };
+      const deptType = nurseCategoryToDeptType[value] || "";
+      setFormData((prev) => ({
+        ...prev,
+        nurseCategory: value,
+        nurseType: value,
+        departmentType: deptType,
+        departmentId: "",
+        departmentName: "",
+        ward: "",
+      }));
+      setErrors((prev) => ({
+        ...prev,
+        nurseCategory: null,
+        departmentId: null,
+      }));
+      return;
+    }
+
+    if (name === "departmentId") {
+      const selectedDept = departments.find(d => String(d.id) === String(value));
+      setFormData((prev) => ({
+        ...prev,
+        departmentId: value,
+        departmentName: selectedDept ? selectedDept.name : "",
+      }));
+      if (errors.departmentId) setErrors((prev) => ({ ...prev, departmentId: null }));
+      return;
+    }
+
+    setFormData((prev) => ({ ...prev, [name]: value }));
 
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: null }));
@@ -189,6 +246,15 @@ const AddUserRole = () => {
       maxDate.setFullYear(maxDate.getFullYear() - 18);
       if (dobDate > maxDate) {
         newErrors.dob = "Staff member must be at least 18 years old";
+      }
+    }
+
+    if (role === "Nurse") {
+      if (!formData.nurseCategory) {
+        newErrors.nurseCategory = "Nurse Category is required";
+      }
+      if (!formData.departmentId) {
+        newErrors.departmentId = "Department is required";
       }
     }
 
@@ -274,6 +340,11 @@ const AddUserRole = () => {
     setLoading(true);
     try {
       const payload = { role, ...formData };
+      if (role === "Nurse") {
+        payload.ward = null;
+        payload.wardNumber = null;
+        payload.wardCode = null;
+      }
       const response = await adminService.registerUser(payload);
 
       HospitalAlert.fire({
@@ -331,7 +402,20 @@ const AddUserRole = () => {
               <button
                 key={r}
                 type="button"
-                onClick={() => setRole(r)}
+                onClick={() => {
+                  setRole(r);
+                  if (r === "Nurse") {
+                    setFormData(prev => ({
+                      ...prev,
+                      nurseCategory: "HEAD_NURSE",
+                      nurseType: "HEAD_NURSE",
+                      departmentType: "Nursing Administration",
+                      departmentId: "",
+                      departmentName: "",
+                      ward: "",
+                    }));
+                  }
+                }}
                 className={`px-5 py-2.5 rounded-full text-[13px] font-semibold transition-all cursor-pointer ${role === r
                   ? "bg-[#061E8A] text-white shadow-md shadow-[#061E8A]/15 border-transparent"
                   : "bg-gray-50 text-gray-600 border border-gray-200 hover:bg-gray-100"
@@ -650,22 +734,66 @@ const AddUserRole = () => {
                 <h2 className="text-[15px] font-bold text-[#061E8A] border-b border-gray-100 pb-2 mt-8 pt-4">Professional Details</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   <div>
-                    <label className="block text-[13px] font-semibold text-gray-700 mb-1">Assigned Ward *</label>
+                    <label className="block text-[13px] font-semibold text-gray-700 mb-1">Nurse Category *</label>
                     <div className="relative">
                       <select
-                        name="ward"
-                        value={formData.ward}
+                        name="nurseCategory"
+                        value={formData.nurseCategory || ""}
                         onChange={handleInputChange}
-                        className="w-full px-4 py-2.5 border border-gray-300 rounded-[10px] text-[14px] appearance-none focus:outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] bg-white"
+                        className={`w-full px-4 py-2.5 border rounded-[10px] text-[14px] appearance-none focus:outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] bg-white ${
+                          errors.nurseCategory ? "border-red-500" : "border-gray-300"
+                        }`}
                       >
-                        {wards.map(w => (
-                          <option key={w} value={w}>{w}</option>
-                        ))}
+                        <option value="">-- Select Nurse Category --</option>
+                        <option value="HEAD_NURSE">HEAD_NURSE</option>
+                        <option value="STAFF_NURSE">STAFF_NURSE</option>
+                        <option value="OT_NURSE">OT_NURSE</option>
+                        <option value="ICU_NURSE">ICU_NURSE</option>
+                        <option value="DRESSING_NURSE">DRESSING_NURSE</option>
+                        <option value="OUTPATIENT_NURSE">OUTPATIENT_NURSE</option>
                       </select>
                       <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-gray-500">
                         <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" /></svg>
                       </div>
                     </div>
+                    {errors.nurseCategory && <p className="text-red-500 text-[12px] mt-1">{errors.nurseCategory}</p>}
+                  </div>
+
+                  <div>
+                    <label className="block text-[13px] font-semibold text-gray-700 mb-1">Department Type</label>
+                    <input
+                      type="text"
+                      name="departmentType"
+                      value={formData.departmentType || ""}
+                      readOnly
+                      placeholder="Auto-mapped from Category"
+                      className="w-full px-4 py-2.5 border border-gray-200 bg-gray-50 rounded-[10px] text-[14px] text-gray-500 font-semibold outline-none cursor-not-allowed"
+                    />
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <label className="block text-[13px] font-semibold text-gray-700 mb-1">Department *</label>
+                    <div className="relative">
+                      <select
+                        name="departmentId"
+                        value={formData.departmentId || ""}
+                        onChange={handleInputChange}
+                        className={`w-full px-4 py-2.5 border rounded-[10px] text-[14px] appearance-none focus:outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] bg-white ${
+                          errors.departmentId ? "border-red-500" : "border-gray-300"
+                        }`}
+                      >
+                        <option value="">-- Select Department --</option>
+                        {departments
+                          .filter(dept => dept.type === formData.departmentType)
+                          .map(dept => (
+                            <option key={dept.id} value={dept.id}>{dept.name} ({dept.code})</option>
+                          ))}
+                      </select>
+                      <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-gray-500">
+                        <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" /></svg>
+                      </div>
+                    </div>
+                    {errors.departmentId && <p className="text-red-500 text-[12px] mt-1">{errors.departmentId}</p>}
                   </div>
                 </div>
               </>

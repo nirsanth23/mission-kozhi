@@ -382,4 +382,68 @@ public class NursePatientService {
     public NurseVitals saveVitals(NurseVitals vitals) {
         return nurseVitalsRepository.save(vitals);
     }
+
+    // --- Service Charge Specific Scope Methods ---
+    
+    public List<NursePatientResponseDto> getServiceChargePatientsForNurse(String nurseId, com.hms.Backend.nurse.dto.NurseContextDto context) {
+        String role = context.getAssignmentType() != null ? context.getAssignmentType().toUpperCase() : "STAFF_NURSE";
+        
+        if ("HEAD_NURSE".equals(role)) {
+            return java.util.Collections.emptyList();
+        }
+        
+        if ("OUTPATIENT_NURSE".equals(role)) {
+            return getOutpatientsForNurse(nurseId);
+        }
+        
+        if ("OT_NURSE".equals(role) || "DRESSING_NURSE".equals(role)) {
+            // If explicit support is missing, do not fake broad access. Return empty.
+            return java.util.Collections.emptyList();
+        }
+        
+        // STAFF_NURSE, WARD_INCHARGE_NURSE, ICU_NURSE
+        java.time.LocalDate today = java.time.LocalDate.now();
+        List<com.hms.Backend.admin.model.NurseRoomAssignment> assignments = nurseRoomAssignmentRepository.findByNurseIdOnDate(nurseId, today);
+        
+        if (assignments.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        
+        // Extract wards/units instead of just exact rooms/beds
+        List<String> assignedWards = assignments.stream()
+                .map(com.hms.Backend.admin.model.NurseRoomAssignment::getWardUnit)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+                
+        List<Inpatient> inpatients = inpatientRepository.findByStatusNot(AppConstants.STATUS_DISCHARGED).stream()
+                .filter(i -> assignedWards.contains(i.getWard()))
+                .collect(Collectors.toList());
+                
+        return mapToDtoList(inpatients);
+    }
+
+    public boolean validateServiceChargePatientScope(String patientId, String patientType, String nurseId, com.hms.Backend.nurse.dto.NurseContextDto context) {
+        String role = context.getAssignmentType() != null ? context.getAssignmentType().toUpperCase() : "STAFF_NURSE";
+        
+        if ("HEAD_NURSE".equals(role)) return false;
+        
+        if ("OUTPATIENT".equalsIgnoreCase(patientType)) {
+            if ("OUTPATIENT_NURSE".equals(role)) {
+                return getOutpatientsForNurse(nurseId).stream().anyMatch(p -> p.getPatientId().equals(patientId));
+            }
+            return false;
+        }
+        
+        if ("INPATIENT".equalsIgnoreCase(patientType)) {
+            if ("OT_NURSE".equals(role) || "DRESSING_NURSE".equals(role) || "OUTPATIENT_NURSE".equals(role)) {
+                return false;
+            }
+            // For Ward/Staff/ICU nurses, check if patient belongs to their assigned ward
+            List<NursePatientResponseDto> scopedPatients = getServiceChargePatientsForNurse(nurseId, context);
+            return scopedPatients.stream().anyMatch(p -> p.getPatientId().equals(patientId));
+        }
+        
+        return false;
+    }
 }

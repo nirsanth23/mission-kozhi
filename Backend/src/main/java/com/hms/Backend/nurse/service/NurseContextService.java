@@ -1,0 +1,180 @@
+package com.hms.Backend.nurse.service;
+
+import com.hms.Backend.admin.model.Nurse;
+import com.hms.Backend.admin.model.Ward;
+import com.hms.Backend.admin.model.Department;
+import com.hms.Backend.admin.repository.NurseRepository;
+import com.hms.Backend.admin.repository.WardRepository;
+import com.hms.Backend.admin.repository.DepartmentRepository;
+import com.hms.Backend.admin.repository.NurseRoomAssignmentRepository;
+import com.hms.Backend.admin.model.NurseRoomAssignment;
+import com.hms.Backend.nurse.dto.NurseContextDto;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.time.LocalDate;
+
+@Service
+public class NurseContextService {
+
+    private static final java.time.ZoneId HOSPITAL_ZONE = java.time.ZoneId.of("Asia/Colombo");
+
+    private LocalDate hospitalToday() {
+        return LocalDate.now(HOSPITAL_ZONE);
+    }
+
+    @Autowired
+    private NurseRepository nurseRepository;
+
+    @Autowired
+    private WardRepository wardRepository;
+
+    @Autowired
+    private DepartmentRepository departmentRepository;
+
+    @Autowired
+    private NurseRoomAssignmentRepository nurseRoomAssignmentRepository;
+
+    @Autowired
+    private HeadNurseService headNurseService;
+
+    public NurseContextDto getContextForNurse(String nurseId) {
+        if (nurseId == null || nurseId.trim().isEmpty()) {
+            throw new RuntimeException("Nurse ID is required to fetch context.");
+        }
+
+
+
+        Nurse nurse = nurseRepository.findByNurseId(nurseId)
+                .orElseThrow(() -> new RuntimeException("Nurse not found for ID: " + nurseId));
+
+        NurseContextDto dto = new NurseContextDto();
+        dto.setNurseId(nurse.getNurseId());
+        dto.setNurseName(nurse.getName());
+        dto.setEmail(nurse.getEmail());
+        dto.setRole("NURSE"); // Explicit default
+        dto.setNurseType(nurse.getNurseType() != null ? nurse.getNurseType() : "Normal Nurse");
+        dto.setNurseCategory(nurse.getNurseCategory());
+        dto.setDepartmentId(nurse.getDepartmentId());
+        dto.setDepartmentType(nurse.getDepartmentType());
+        dto.setDepartmentName(nurse.getDepartmentName());
+        dto.setWardNumber(nurse.getWardNumber());
+
+        // Resolve Ward
+        if (nurse.getWardNumber() != null && !nurse.getWardNumber().isEmpty()) {
+            Optional<Ward> wardOpt = wardRepository.findByWardCode(nurse.getWardNumber());
+            if (wardOpt.isPresent()) {
+                Ward ward = wardOpt.get();
+                dto.setAssignedWardId(ward.getId());
+                dto.setAssignedWardCode(ward.getWardCode());
+                if (ward.getDepartmentId() != null) {
+                    dto.setAssignedDepartmentId(ward.getDepartmentId());
+                    dto.setAssignedDepartmentName(ward.getDepartmentName());
+                    dto.setAssignedDepartmentCode(ward.getDepartmentCode());
+                }
+            }
+        }
+
+        com.hms.Backend.admin.model.AdminDutyScheduleShift activeShift = headNurseService.resolveCurrentActiveShift(hospitalToday());
+
+        // Fetch today's shift assignments
+        List<NurseRoomAssignment> assignments = nurseRoomAssignmentRepository.findActiveAssignmentsOnDate(hospitalToday());
+        List<String> activeShifts = new ArrayList<>();
+        
+        NurseRoomAssignment currentShift = null;
+
+        for (NurseRoomAssignment a : assignments) {
+            if (nurseId.equals(a.getNurseId())) {
+                activeShifts.add(a.getShiftLabel() + " - " + a.getRoomNumber());
+                if (activeShift != null && activeShift.getId().equals(a.getShiftId())) {
+                    if (currentShift == null) {
+                        currentShift = a;
+                    } else if ("In-charge".equalsIgnoreCase(a.getWorkType()) || "Ward In-charge".equalsIgnoreCase(a.getWorkType()) || "WARD_INCHARGE".equalsIgnoreCase(a.getWorkType())) {
+                        currentShift = a; // Prefer In-charge if multiple found
+                    }
+                }
+            }
+        }
+        dto.setShiftAssignments(activeShifts);
+
+        String category = nurse.getNurseCategory() != null ? nurse.getNurseCategory() : nurse.getNurseType();
+        String assignmentType = category != null ? category : "STAFF_NURSE";
+        
+        if (currentShift != null) {
+            dto.setShiftId(currentShift.getShiftId());
+            dto.setShiftLabel(currentShift.getShiftLabel());
+            dto.setShiftDate(currentShift.getAssignmentDate() != null ? currentShift.getAssignmentDate().toString() : null);
+            dto.setWorkType(currentShift.getWorkType());
+            dto.setTargetName(currentShift.getRoomNumber());
+            dto.setAssignedWardCode(currentShift.getWardUnit()); // fallback target string
+
+            if (currentShift.getWorkType() != null && currentShift.getWorkType().equalsIgnoreCase("In-charge")) {
+                dto.setIsIncharge(true);
+            }
+
+            // Attempt to resolve target/clinicalAreaType from WardRepository
+            if (currentShift.getRoomNumber() != null) {
+                Optional<Ward> targetWardOpt = wardRepository.findByWardCode(currentShift.getRoomNumber());
+                if (targetWardOpt.isPresent()) {
+                    Ward targetWard = targetWardOpt.get();
+                    dto.setTargetId(targetWard.getId());
+                    dto.setTargetType("WARD");
+                    dto.setClinicalAreaType(targetWard.getClinicalAreaType());
+                    dto.setWardCode(targetWard.getWardCode());
+                } else {
+                    // Fallback string matching if not found in DB
+                    String room = currentShift.getRoomNumber().toUpperCase();
+                    if (room.contains("OT") || room.contains("OPERATING")) dto.setClinicalAreaType("OPERATION_THEATRE_ROOM");
+                    else if (room.contains("DRESSING")) dto.setClinicalAreaType("DRESSING_ROOM");
+                    else if (room.contains("OPD") || room.contains("OUTPATIENT")) dto.setClinicalAreaType("OPD_CONSULTATION_ROOM");
+                    else if (room.contains("ICU")) dto.setClinicalAreaType("ICU_UNIT");
+                    else dto.setClinicalAreaType("INPATIENT_WARD");
+                }
+            }
+        }
+
+        // Final Assignment Type Calculation
+        if ("HEAD_NURSE".equalsIgnoreCase(category)) {
+            assignmentType = "HEAD_NURSE";
+            dto.setPermissions(Arrays.asList("GLOBAL_NURSING_OVERVIEW", "NURSE_COVERAGE", "CLINICAL_AREA_COVERAGE", "SHIFT_COVERAGE", "NOTIFICATIONS", "SETTINGS"));
+        } else if ("STAFF_NURSE".equalsIgnoreCase(category)) {
+            if (dto.getIsIncharge() && "INPATIENT_WARD".equals(dto.getClinicalAreaType())) {
+                assignmentType = "WARD_INCHARGE_NURSE";
+                dto.setPermissions(Arrays.asList("WARD_OVERVIEW", "WARD_PATIENTS", "WARD_ROOMS", "WARD_NURSE_COVERAGE", "VITALS", "DAILY_NOTES", "TRANSFER_COORDINATION", "DISCHARGE_COORDINATION", "NOTIFICATIONS", "SETTINGS"));
+            } else {
+                assignmentType = "STAFF_NURSE";
+                dto.setPermissions(Arrays.asList("ASSIGNED_WARD", "WARD_PATIENTS", "VITALS", "DAILY_NOTES", "OWN_SCHEDULE", "NOTIFICATIONS", "SETTINGS"));
+            }
+        } else if ("ICU_NURSE".equalsIgnoreCase(category)) {
+            if (dto.getIsIncharge()) {
+                assignmentType = "ICU_INCHARGE_NURSE";
+                dto.setPermissions(Arrays.asList("ICU_UNIT", "ICU_PATIENTS", "CRITICAL_VITALS", "ICU_ALERTS", "OWN_SCHEDULE", "NOTIFICATIONS", "SETTINGS"));
+            } else {
+                assignmentType = "ICU_NURSE";
+                dto.setPermissions(Arrays.asList("ICU_UNIT", "ICU_PATIENTS", "CRITICAL_VITALS", "ICU_ALERTS", "OWN_SCHEDULE", "NOTIFICATIONS", "SETTINGS"));
+            }
+        } else if ("OT_NURSE".equalsIgnoreCase(category)) {
+            assignmentType = "OT_NURSE";
+            dto.setPermissions(Arrays.asList("OT_ROOM", "OT_SCHEDULE", "SURGERY_CASES", "OT_TASKS", "OWN_SCHEDULE", "NOTIFICATIONS", "SETTINGS"));
+        } else if ("DRESSING_NURSE".equalsIgnoreCase(category)) {
+            assignmentType = "DRESSING_NURSE";
+            dto.setPermissions(Arrays.asList("DRESSING_ROOM", "DRESSING_TASKS", "WOUND_NOTES", "OWN_SCHEDULE", "NOTIFICATIONS", "SETTINGS"));
+        } else if ("OUTPATIENT_NURSE".equalsIgnoreCase(category)) {
+            assignmentType = "OUTPATIENT_NURSE";
+            dto.setPermissions(Arrays.asList("OPD_ROOM", "OPD_QUEUE", "PRE_CONSULTATION", "OWN_SCHEDULE", "NOTIFICATIONS", "SETTINGS"));
+        } else {
+            // Safe fallback
+            assignmentType = "STAFF_NURSE";
+            dto.setPermissions(Arrays.asList("ASSIGNED_WARD", "WARD_PATIENTS", "VITALS", "DAILY_NOTES", "OWN_SCHEDULE", "NOTIFICATIONS", "SETTINGS"));
+        }
+
+        dto.setAssignmentType(assignmentType);
+        dto.setFeatures(dto.getPermissions());
+
+        return dto;
+    }
+}

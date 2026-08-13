@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Activity, Eye, Plus, ChevronDown, RefreshCw } from "lucide-react";
-import axios from "axios";
+import { getNursePatients, updatePatientVitalsStatus } from "../../../services/nurseService";
 import toast from "react-hot-toast";
 import NurseLayout from "../component/layout/NurseLayout";
 
@@ -10,13 +10,11 @@ export default function NurseVitals() {
   const [rows, setRows] = useState([]);
   const [openDropdownId, setOpenDropdownId] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState("all");
 
-  const getApiConfig = () => {
-    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+  const getNurseId = () => {
     const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-    const nurseId = session?.username || '';
-    return { API_BASE_URL, headers, nurseId };
+    return session?.username || '';
   };
 
   useEffect(() => { fetchVitals(); }, []);
@@ -24,8 +22,8 @@ export default function NurseVitals() {
   const fetchVitals = async () => {
     setLoading(true);
     try {
-      const { API_BASE_URL, headers, nurseId } = getApiConfig();
-      const response = await axios.get(`${API_BASE_URL}/api/nurse/patients?nurseId=${nurseId}`, { headers });
+      const nurseId = getNurseId();
+      const response = await getNursePatients(nurseId);
       const mappedData = response.data.map(p => {
         let mappedStatus = "normal";
         if (p.status?.toLowerCase() === "critical") mappedStatus = "critical";
@@ -49,8 +47,7 @@ export default function NurseVitals() {
 
   async function changeStatus(id, newStatus) {
     try {
-      const { API_BASE_URL, headers } = getApiConfig();
-      await axios.patch(`${API_BASE_URL}/api/nurse/vitals/patient/${id}/status`, { status: newStatus }, { headers });
+      await updatePatientVitalsStatus(id, { status: newStatus });
       setRows(prev => prev.map(r => (r.id === id ? { ...r, status: newStatus } : r)));
     } catch (error) {
       console.error("Error updating patient status:", error);
@@ -92,16 +89,20 @@ export default function NurseVitals() {
         {/* Summary Cards */}
         <div className="grid grid-cols-3 gap-4">
           {[
-            { label: "Total Patients", value: rows.length, color: "text-[#061E8A]", bg: "bg-[#E8EDFF]" },
-            { label: "Critical", value: rows.filter(r => r.status === "critical").length, color: "text-red-600", bg: "bg-red-50" },
-            { label: "Missed Vitals", value: rows.filter(r => r.status === "missed").length, color: "text-amber-600", bg: "bg-amber-50" }
+            { label: "Total Patients", filter: "all", value: rows.length, color: "text-[#061E8A]", bg: "bg-[#E8EDFF]" },
+            { label: "Critical", filter: "critical", value: rows.filter(r => r.status === "critical").length, color: "text-red-600", bg: "bg-red-50" },
+            { label: "Missed Vitals", filter: "missed", value: rows.filter(r => r.status === "missed").length, color: "text-amber-600", bg: "bg-amber-50" }
           ].map(card => (
-            <div key={card.label} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
+            <button 
+              key={card.label} 
+              onClick={() => setFilter(card.filter)}
+              className={`bg-white rounded-2xl border ${filter === card.filter ? 'border-[#061E8A] ring-1 ring-[#061E8A] shadow-md' : 'border-gray-100 shadow-sm'} p-5 flex items-center gap-4 hover:shadow-md transition text-left w-full`}
+            >
               <div className={`w-12 h-12 rounded-xl ${card.bg} ${card.color} flex items-center justify-center text-xl font-bold`}>
                 {card.value}
               </div>
               <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">{card.label}</p>
-            </div>
+            </button>
           ))}
         </div>
 
@@ -130,7 +131,11 @@ export default function NurseVitals() {
             </div>
           ) : (
             <div>
-              {rows.map((r) => (
+              {rows.filter(r => filter === "all" || r.status === filter).length === 0 ? (
+                <div className="py-16 text-center text-gray-400 font-semibold text-sm">
+                  No patients match the selected filter.
+                </div>
+              ) : rows.filter(r => filter === "all" || r.status === filter).map((r) => (
                 <div
                   key={r.id}
                   className="px-6 py-4 grid grid-cols-[100px_1fr_140px_120px_170px_100px_140px] gap-4 items-center border-b border-gray-50 last:border-0 hover:bg-[#FAFBFF] transition-colors text-sm relative"

@@ -40,4 +40,14 @@ public class InpatientBillingController {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
     }
+
+    @PostMapping("/{invoiceId}/use-insurance")
+    public ResponseEntity<?> useInsuranceForBilling(@PathVariable String invoiceId) {
+        try {
+            InpatientBilling saved = service.useInsuranceForBilling(invoiceId);
+            return ResponseEntity.ok(saved);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
 }

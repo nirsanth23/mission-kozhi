@@ -18,7 +18,8 @@ import {
   Network,
   User,
   Contact,
-  PhoneCall
+  PhoneCall,
+  Calendar
 } from "lucide-react";
 import Swal from "sweetalert2";
 
@@ -459,17 +460,33 @@ export default function PatientRegistration() {
                   <label className="text-[12px] font-bold leading-[16px] text-[#191C1E] block">
                     Date of Birth <span className="text-red-500">*</span>
                   </label>
-                  <input
-                    type="text"
-                    name="dob"
-                    value={form.dob}
-                    onChange={handleInputChange}
-                    placeholder="31/12/1980"
-                    maxLength={10}
-                    className={`w-full h-11 px-4 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#001261]/10 focus:border-[#001261] transition-all font-normal text-[#0B1C30] placeholder-[#6B7280] ${
-                      errors.dob ? "border-red-400 focus:ring-red-100" : "border-[#C5C5D4]"
-                    }`}
-                  />
+                  <div className="relative">
+                    <input
+                      type="text"
+                      name="dob"
+                      value={form.dob}
+                      onChange={handleInputChange}
+                      placeholder="DD/MM/YYYY"
+                      maxLength={10}
+                      className={`w-full h-11 px-4 pr-10 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#001261]/10 focus:border-[#001261] transition-all font-normal text-[#0B1C30] placeholder-[#6B7280] ${
+                        errors.dob ? "border-red-400 focus:ring-red-100" : "border-[#C5C5D4]"
+                      }`}
+                    />
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center w-5 h-5 cursor-pointer hover:opacity-80 transition-opacity">
+                      <Calendar size={18} className="text-slate-400" />
+                      <input 
+                        type="date" 
+                        className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                        onChange={(e) => {
+                          const val = e.target.value; // YYYY-MM-DD
+                          if (val) {
+                            const [y, m, d] = val.split('-');
+                            handleInputChange({ target: { name: 'dob', value: `${d}/${m}/${y}` }});
+                          }
+                        }}
+                      />
+                    </div>
+                  </div>
                   <div className="flex justify-end items-center mt-1">
                     {form.dob.length === 10 && !errors.dob && (
                       <span className="text-[10px] text-emerald-600 font-bold">Age: {calculateAge(form.dob)} Years</span>

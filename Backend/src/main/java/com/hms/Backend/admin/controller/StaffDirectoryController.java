@@ -58,7 +58,10 @@ public class StaffDirectoryController {
                 .map(n -> {
                     Map<String, String> m = new LinkedHashMap<>();
                     m.put("id", n.getNurseId());
-                    m.put("assignment", n.getWardNumber());
+                    String dept = n.getDepartmentName();
+                    m.put("assignment", (dept != null && !dept.isBlank()) ? dept : (n.getWardNumber() != null ? "Ward " + n.getWardNumber() : null));
+                    m.put("nurseType", n.getNurseType());
+                    m.put("nurseCategory", n.getNurseCategory());
                     return m;
                 })
                 .sorted((a, b) -> a.get("id").compareTo(b.get("id")))
@@ -153,8 +156,10 @@ public class StaffDirectoryController {
                 m.put("phone", (n.getPhoneCode() != null ? n.getPhoneCode() + " " : "") + n.getPhone());
                 m.put("email", n.getEmail());
                 m.put("profilePic", n.getProfilePic());
-                m.put("department", n.getWardNumber());
+                String dept = n.getDepartmentName();
+                m.put("department", (dept != null && !dept.isBlank()) ? dept : (n.getWardNumber() != null ? "Ward " + n.getWardNumber() : "—"));
                 m.put("role", "Nurse");
+                m.put("nurseType", n.getNurseType());
 
                 User u = userMap.get(n.getNurseId());
                 m.put("lastLogin", u != null ? u.getLastLoginAt() : null);

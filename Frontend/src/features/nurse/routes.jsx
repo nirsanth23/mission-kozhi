@@ -12,6 +12,11 @@ import PatientDischargeManagement from "./pages/PatientDischargeManagement";
 import NursePatientList from "./pages/NursePatientList";
 import NursePhysicians from "./pages/NursePhysicians";
 import NurseInventory from "./pages/NurseInventory";
+import HeadNurseWardIncharge from "./pages/HeadNurseWardIncharge";
+import WardInchargeInpatientRegistration from "./pages/WardInchargeInpatientRegistration";
+import NurseSupplyRequest from "./pages/NurseSupplyRequest";
+import NurseServiceCharges from "./pages/NurseServiceCharges";
+import NurseFoodRequest from "./pages/NurseFoodRequest";
 
 // Restored legacy pages
 import NurseVitals from "./pages/NurseVitals";
@@ -37,13 +42,20 @@ export default function NurseRoutes() {
       <Route index element={<NurseDashboard />} />
       <Route path="ot-schedule" element={<OTSchedule />} />
       <Route path="admissions" element={<PatientAdmissionIntake />} />
+      <Route path="ward-admission" element={<WardInchargeInpatientRegistration />} />
       <Route path="beds" element={<NurseBedWard />} />
       <Route path="physicians" element={<NursePhysicians />} />
       <Route path="inventory" element={<NurseInventory />} />
+      <Route path="supply-request" element={<NurseSupplyRequest />} />
+      <Route path="service-charges" element={<NurseServiceCharges />} />
+      <Route path="food-requests" element={<NurseFoodRequest />} />
       <Route path="discharge-management" element={<PatientDischargeManagement />} />
       <Route path="settings" element={<NurseSettings />} />
       <Route path="patients" element={<NursePatientList />} />
       
+      {/* Head Nurse Routes */}
+      <Route path="head-nurse/ward-incharge" element={<HeadNurseWardIncharge />} />
+
       {/* Restored legacy routes */}
       <Route path="vitals" element={<NurseVitals />} />
       <Route path="vitals/add/:id" element={<NurseAddVitals />} />

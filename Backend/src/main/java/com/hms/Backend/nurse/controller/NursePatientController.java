@@ -435,7 +435,7 @@ public class NursePatientController {
 
     @GetMapping("/inventory/supply-requests")
     public ResponseEntity<List<NurseSupplyRequest>> getSupplyRequests() {
-        return ResponseEntity.ok(nurseSupplyRequestRepository.findAllByOrderByCreatedAtDesc());
+        return ResponseEntity.ok(nurseSupplyRequestRepository.findAllByOrderByRequestedAtDesc());
     }
 
     // ======= PHYSICIANS ENDPOINTS (Connected to Database) =======
@@ -523,6 +523,11 @@ public class NursePatientController {
     @PostMapping("/admissions/complete")
     @jakarta.transaction.Transactional
     public ResponseEntity<?> completeAdmission(@RequestBody Map<String, Object> payload) {
+        // Direct admission blocked. 
+        // Must be handled via Doctor Request workflow by Head Nurse.
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+            .body("Access Denied: Patient admission is handled by Head Nurse after doctor request.");
+        /*
         try {
             String patientId = (String) payload.get("patientId");
             String fullName = (String) payload.get("fullName");
@@ -603,11 +608,12 @@ public class NursePatientController {
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(e.getMessage());
         }
+        */
     }
 
     @PostMapping("/admissions/save-draft")
     public ResponseEntity<?> saveAdmissionDraft(@RequestBody Map<String, Object> payload) {
-        return ResponseEntity.ok(Map.of("message", "Draft saved successfully"));
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Access Denied: Patient admission is handled by Head Nurse.");
     }
 
     // ======= NURSE TASKS ENDPOINTS =======

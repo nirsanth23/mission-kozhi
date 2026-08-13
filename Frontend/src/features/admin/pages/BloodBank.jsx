@@ -408,14 +408,14 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
 
   const handleAcceptTransfer = async (row) => {
     const rawGroup = row.rawBloodGroup;
-    const reqQty = row.rawQuantity || 1;
+    const reqQty = Number(row.rawQuantity) || 1;
 
     // Find available matching units in inventory
     const matchingAvailableUnits = (samples || []).filter(
-      (s) => s.bloodGroup === rawGroup && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred"
+      (s) => s.bloodGroup === rawGroup && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred" && (Number(s.quantity) || 1) > 0
     );
 
-    const availableUnits = matchingAvailableUnits.length;
+    const availableUnits = matchingAvailableUnits.reduce((acc, curr) => acc + (Number(curr.quantity) || 1), 0);
 
     if (availableUnits < reqQty) {
       Swal.fire({
@@ -439,10 +439,19 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
     try {
       await updateBloodRequestStatus(row.dbId, "Approved");
 
-      // Deduct corresponding blood units from inventory by marking them Transferred
-      const unitsToDeduct = matchingAvailableUnits.slice(0, reqQty);
-      for (const u of unitsToDeduct) {
-        await updateBloodUnit(u.id, { ...u, status: "Transferred" });
+      // Deduct corresponding unit quantity across matching inventory samples
+      let remainingToDeduct = reqQty;
+      for (const u of matchingAvailableUnits) {
+        if (remainingToDeduct <= 0) break;
+        const currentQty = Number(u.quantity) || 1;
+        if (currentQty <= remainingToDeduct) {
+          remainingToDeduct -= currentQty;
+          await updateBloodUnit(u.id, { ...u, quantity: 0, status: "Transferred" });
+        } else {
+          const newQty = currentQty - remainingToDeduct;
+          remainingToDeduct = 0;
+          await updateBloodUnit(u.id, { ...u, quantity: newQty });
+        }
       }
 
       if (fetchSamples) {
@@ -455,7 +464,7 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
       Swal.fire({
         icon: "success",
         title: "Transfer Accepted",
-        text: `Blood unit transfer for ${row.patient} (${rawGroup}) accepted and inventory updated.`,
+        text: `Blood unit transfer for ${row.patient} (${rawGroup}, ${reqQty} Unit${reqQty > 1 ? 's' : ''}) accepted and inventory updated.`,
         timer: 1600,
         showConfirmButton: false,
       });
@@ -1189,11 +1198,11 @@ function DonorManagementTab() {
 function BloodComponentsTab({ samples = [], loading }) {
   const dynamicComponents = useMemo(() => {
     return [
-      { name: "Whole Blood", icon: Droplet, units: samples.filter(s => s.componentType === "Whole Blood" && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").length, threshold: 30, color: "text-red-500", bg: "bg-red-50", bar: "bg-red-400" },
-      { name: "Packed RBC", icon: Layers, units: samples.filter(s => s.componentType === "Packed RBC" && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").length, threshold: 30, color: "text-rose-500", bg: "bg-rose-50", bar: "bg-rose-400" },
-      { name: "Platelets", icon: Beaker, units: samples.filter(s => s.componentType === "Platelets" && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").length, threshold: 30, color: "text-amber-500", bg: "bg-amber-50", bar: "bg-amber-400" },
-      { name: "Fresh Plasma", icon: FlaskConical, units: samples.filter(s => s.componentType === "Fresh Plasma" && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").length, threshold: 30, color: "text-blue-500", bg: "bg-blue-50", bar: "bg-blue-400" },
-      { name: "Cryoprecipitate", icon: HeartPulse, units: samples.filter(s => s.componentType === "Cryoprecipitate" && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").length, threshold: 30, color: "text-purple-500", bg: "bg-purple-50", bar: "bg-purple-400" },
+      { name: "Whole Blood", icon: Droplet, units: samples.filter(s => s.componentType === "Whole Blood" && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").reduce((acc, curr) => acc + (Number(curr.quantity) || 1), 0), threshold: 30, color: "text-red-500", bg: "bg-red-50", bar: "bg-red-400" },
+      { name: "Packed RBC", icon: Layers, units: samples.filter(s => s.componentType === "Packed RBC" && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").reduce((acc, curr) => acc + (Number(curr.quantity) || 1), 0), threshold: 30, color: "text-rose-500", bg: "bg-rose-50", bar: "bg-rose-400" },
+      { name: "Platelets", icon: Beaker, units: samples.filter(s => s.componentType === "Platelets" && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").reduce((acc, curr) => acc + (Number(curr.quantity) || 1), 0), threshold: 30, color: "text-amber-500", bg: "bg-amber-50", bar: "bg-amber-400" },
+      { name: "Fresh Plasma", icon: FlaskConical, units: samples.filter(s => s.componentType === "Fresh Plasma" && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").reduce((acc, curr) => acc + (Number(curr.quantity) || 1), 0), threshold: 30, color: "text-blue-500", bg: "bg-blue-50", bar: "bg-blue-400" },
+      { name: "Cryoprecipitate", icon: HeartPulse, units: samples.filter(s => s.componentType === "Cryoprecipitate" && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").reduce((acc, curr) => acc + (Number(curr.quantity) || 1), 0), threshold: 30, color: "text-purple-500", bg: "bg-purple-50", bar: "bg-purple-400" },
     ];
   }, [samples]);
 
@@ -1202,7 +1211,7 @@ function BloodComponentsTab({ samples = [], loading }) {
     const componentNames = ["Whole Blood", "Packed RBC", "Platelets", "Fresh Plasma", "Cryoprecipitate"];
     return componentNames.map(name => {
       const vals = groups.map(g => {
-        return samples.filter(s => s.componentType === name && s.bloodGroup === g && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").length;
+        return samples.filter(s => s.componentType === name && s.bloodGroup === g && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").reduce((acc, curr) => acc + (Number(curr.quantity) || 1), 0);
       });
       return { name, vals };
     });
@@ -1280,6 +1289,10 @@ function TransfusionHistoryTab() {
   const [transfusionsList, setTransfusionsList] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // Pagination states
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5;
+
   useEffect(() => {
     const fetchTransfusions = async () => {
       try {
@@ -1335,12 +1348,22 @@ function TransfusionHistoryTab() {
     fetchTransfusions();
   }, []);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search]);
+
   const filtered = transfusionsList.filter(
     (p) =>
       p.patient.toLowerCase().includes(search.toLowerCase()) ||
       p.pid.toLowerCase().includes(search.toLowerCase()) ||
       p.bloodGroup.toLowerCase().includes(search.toLowerCase())
   );
+
+  const totalPages = Math.ceil(filtered.length / itemsPerPage) || 1;
+  const paginatedList = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return filtered.slice(start, start + itemsPerPage);
+  }, [filtered, currentPage, itemsPerPage]);
 
   return (
     <div className="space-y-5">
@@ -1374,7 +1397,7 @@ function TransfusionHistoryTab() {
             No transfusion records found. Processed blood unit transfers from doctor requests will appear here.
           </div>
         ) : (
-          filtered.map((patient) => (
+          paginatedList.map((patient) => (
             <div key={patient.pid} className="bg-white border border-slate-200/80 hover:border-slate-300 rounded-2xl shadow-xs hover:shadow-sm transition-all overflow-hidden">
               {/* Patient Header */}
               <div
@@ -1476,6 +1499,48 @@ function TransfusionHistoryTab() {
           ))
         )}
       </div>
+
+      {/* Pagination Bar */}
+      {!loading && filtered.length > 0 && (
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-200/80 text-xs text-slate-500 font-semibold px-1">
+          <div>
+            Showing <span className="font-extrabold text-slate-800">{Math.min(filtered.length, (currentPage - 1) * itemsPerPage + 1)}</span> to{" "}
+            <span className="font-extrabold text-slate-800">{Math.min(filtered.length, currentPage * itemsPerPage)}</span> of{" "}
+            <span className="font-extrabold text-slate-800">{filtered.length}</span> patient records
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+              disabled={currentPage === 1}
+              className="p-1.5 border border-slate-200 rounded-lg bg-white hover:bg-slate-50 text-slate-600 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-2xs"
+              title="Previous Page"
+            >
+              <ChevronLeft size={15} />
+            </button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+              <button
+                key={page}
+                onClick={() => setCurrentPage(page)}
+                className={`px-3 py-1 border rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
+                  currentPage === page
+                    ? "bg-[#061E8A] border-[#061E8A] text-white shadow-xs"
+                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {page}
+              </button>
+            ))}
+            <button
+              onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+              disabled={currentPage === totalPages}
+              className="p-1.5 border border-slate-200 rounded-lg bg-white hover:bg-slate-50 text-slate-600 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-2xs"
+              title="Next Page"
+            >
+              <ChevronRight size={15} />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

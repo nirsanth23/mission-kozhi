@@ -25,3 +25,10 @@ export const markAsRead = async (id) => {
     });
 };
 
+export const createNotification = async (notification) => {
+    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+    const res = await axios.post(API_URL, notification, {
+        headers: { Authorization: `Bearer ${session?.token}` }
+    });
+    return res.data;
+};
