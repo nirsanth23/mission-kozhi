@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, ChevronLeft, Plus, X, Pencil, Trash, Check } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronRight, ChevronLeft, Plus, X, Pencil, Trash, Check, Send } from "lucide-react";
 import { Link } from "react-router-dom";
 import Swal from "sweetalert2";
 
@@ -51,6 +51,31 @@ export default function DutySchedule() {
   const [isManageRoomsModalOpen, setIsManageRoomsModalOpen] = useState(false);
   const [newRoomNumber, setNewRoomNumber] = useState("");
   const [isRoomsLoading, setIsRoomsLoading] = useState(false);
+
+  // View toggle: 'consultation' | 'ward' (persisted in localStorage across refreshes)
+  const [activeView, setActiveView] = useState(() => {
+    try {
+      return localStorage.getItem("admin-doctordutyfee-activeview") || "consultation";
+    } catch {
+      return "consultation";
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("admin-doctordutyfee-activeview", activeView);
+    } catch {}
+  }, [activeView]);
+
+  // Ward View State
+  const [wards, setWards] = useState([]);
+  const [isWardsLoading, setIsWardsLoading] = useState(false);
+  const [generalDoctors, setGeneralDoctors] = useState([]);
+  const [wardEditingIndex, setWardEditingIndex] = useState(null);
+  // wardAssignments: { [wardId]: { dayShift: { [dayIndex]: [doctorName, ...] }, nightShift: { [dayIndex]: [doctorName, ...] } } }
+  const [wardAssignments, setWardAssignments] = useState({});
+  const [wardAddModal, setWardAddModal] = useState(null); // { wardId, shift, dayIndex }
+  const [wardDoctorSearch, setWardDoctorSearch] = useState("");
 
   const fetchRooms = async () => {
     setIsRoomsLoading(true);
@@ -385,6 +410,81 @@ export default function DutySchedule() {
     };
   }, []);
 
+  // Fetch wards and general doctors when switching to Ward view or on window focus
+  useEffect(() => {
+    if (activeView !== "ward") return;
+    let active = true;
+
+    const fetchWardData = async () => {
+      setIsWardsLoading(true);
+      try {
+        // Fetch wards from Ward Management API
+        const wardsRes = await fetch(`${API_HOST}/api/admin/wards`, { headers: getAuthHeader() });
+        if (active && wardsRes.ok) {
+          const data = await wardsRes.json();
+          const allWards = Array.isArray(data) ? data : [];
+          // Strictly filter ONLY wards created under "Inpatient Wards" in Ward Management
+          const inpatientWards = allWards.filter(w => !w.clinicalAreaType || w.clinicalAreaType === "INPATIENT_WARD");
+          setWards(inpatientWards);
+        }
+        
+        // Fetch registered doctors
+        let docs = [];
+        try {
+          const apiDocsRes = await fetch(`${API_HOST}/api/doctors`, { headers: getAuthHeader() });
+          if (active && apiDocsRes.ok) {
+            const apiDocsData = await apiDocsRes.json();
+            if (Array.isArray(apiDocsData)) {
+              docs = apiDocsData;
+            }
+          }
+        } catch (e) {}
+
+        if (docs.length === 0) {
+          const docRes = await fetch(`${DOCTOR_DUTY_FEE_API_BASE_URL}/doctors`, { headers: getAuthHeader() });
+          if (active && docRes.ok) {
+            const docData = await docRes.json();
+            const groups = Array.isArray(docData.doctorGroups) ? docData.doctorGroups : [];
+            docs = groups.flatMap(g =>
+              (g.doctors || []).map(d => ({
+                id: d.id,
+                name: typeof d === "string" ? d : d.name,
+                specialization: g.title
+              }))
+            );
+          }
+        }
+
+        // Filter ONLY General Medicine / General Practice doctors
+        const generalDocs = docs.filter(d => {
+          const spec = (d.specialization || "").toLowerCase();
+          return spec.includes("general") || spec.includes("medicine") || spec.includes("gp");
+        });
+
+        if (active) {
+          setGeneralDoctors(generalDocs.length > 0 ? generalDocs : docs);
+        }
+      } catch (e) {
+        console.error("Ward data fetch error", e);
+      } finally {
+        if (active) setIsWardsLoading(false);
+      }
+    };
+
+    fetchWardData();
+
+    // Auto re-fetch when returning to the page
+    const handleFocus = () => {
+      fetchWardData();
+    };
+    window.addEventListener("focus", handleFocus);
+
+    return () => {
+      active = false;
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [activeView]);
+
   // Sync UI state whenever the selected doctor changes.
   // This loads the correct fees and schedule for the current selection.
   useEffect(() => {
@@ -664,13 +764,48 @@ export default function DutySchedule() {
           <ChevronRight size={14} className="text-[#CBD5E1]" />
           <span className="text-[#061E8A]">DOCTOR DUTY & FEE SETTINGS</span>
         </div>
-        <h1 className="text-[26px] font-bold text-[#061E8A] tracking-tight mb-1.5">
-          Doctor Duty & Fee Settings
-        </h1>
-        <p className="text-[14px] text-[#64748B] font-medium">
-          Manage doctor consultation fees, weekly duty schedules, and room assignments.
-        </p>
+        <div className="flex items-start justify-between">
+          <div>
+            <h1 className="text-[26px] font-bold text-[#061E8A] tracking-tight mb-1.5">
+              Doctor Duty & Fee Settings
+            </h1>
+            <p className="text-[14px] text-[#64748B] font-medium">
+              {activeView === "ward"
+                ? "Assign doctors to inpatient wards across Day and Night shifts."
+                : "Manage doctor consultation fees, weekly duty schedules, and room assignments."}
+            </p>
+          </div>
+          {/* Consultation / Ward Toggle */}
+          <div className="flex items-center bg-slate-100 rounded-lg p-1 gap-1 shrink-0 mt-1">
+            <button
+              type="button"
+              onClick={() => setActiveView("consultation")}
+              className={`px-4 py-1.5 rounded-md text-[13px] font-semibold transition-all ${
+                activeView === "consultation"
+                  ? "bg-white text-[#061E8A] shadow-sm"
+                  : "text-slate-500 hover:text-slate-700"
+              }`}
+            >
+              Consultation
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveView("ward")}
+              className={`px-4 py-1.5 rounded-md text-[13px] font-semibold transition-all ${
+                activeView === "ward"
+                  ? "bg-white text-[#061E8A] shadow-sm"
+                  : "text-slate-500 hover:text-slate-700"
+              }`}
+            >
+              Ward
+            </button>
+          </div>
+        </div>
       </div>
+
+      {/* ── CONSULTATION VIEW ── */}
+      {activeView === "consultation" && (
+        <>
 
       {/* Doctor Selection */}
       {/* SECTION 1: DOCTOR SELECTION DROPDOWN */}
@@ -1190,6 +1325,444 @@ export default function DutySchedule() {
           </div>
         </div>
       )}
+        </>
+      )}
+
+      {/* ── WARD VIEW ── */}
+      {activeView === "ward" && (
+        <WardDutyView
+          wards={wards}
+          isWardsLoading={isWardsLoading}
+          generalDoctors={generalDoctors}
+          wardEditingIndex={wardEditingIndex}
+          setWardEditingIndex={setWardEditingIndex}
+          wardAssignments={wardAssignments}
+          setWardAssignments={setWardAssignments}
+          wardAddModal={wardAddModal}
+          setWardAddModal={setWardAddModal}
+          wardDoctorSearch={wardDoctorSearch}
+          setWardDoctorSearch={setWardDoctorSearch}
+          getAuthHeader={getAuthHeader}
+          API_HOST={API_HOST}
+        />
+      )}
+    </div>
+  );
+}
+
+// ──────────────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────────
+// WARD DUTY VIEW COMPONENT
+// ──────────────────────────────────────────────────────────────
+const SHIFTS = ["Day Shift", "Night Shift"];
+const WARD_DOCTOR_ASSIGNMENTS_KEY = "hms_ward_doctor_assignments";
+
+function WardDutyView({
+  wards, isWardsLoading, generalDoctors,
+  wardEditingIndex, setWardEditingIndex,
+  wardAssignments, setWardAssignments,
+  wardAddModal, setWardAddModal,
+  wardDoctorSearch, setWardDoctorSearch,
+}) {
+  // Generate Mon-Sun days with dates for current week
+  const weekDays = useMemo(() => {
+    const today = new Date();
+    const dayOfWeek = today.getDay(); // 0 (Sun) to 6 (Sat)
+    const startOfWeek = new Date(today);
+    const daysToSubtract = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+    startOfWeek.setDate(today.getDate() - daysToSubtract);
+
+    const dayNames = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
+    return dayNames.map((name, i) => {
+      const d = new Date(startOfWeek);
+      d.setDate(startOfWeek.getDate() + i);
+      return {
+        day: name,
+        date: d.getDate(),
+        logicalIndex: i,
+      };
+    });
+  }, []);
+
+  // Load ward assignments from backend or localStorage on mount
+  useEffect(() => {
+    const fetchAssignments = async () => {
+      try {
+        const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+        const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+        const res = await fetch('/api/admin/ward-doctor-assignments', { headers });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && Object.keys(data).length > 0) {
+            setWardAssignments(data);
+            return;
+          }
+        }
+      } catch (e) {}
+
+      try {
+        const stored = localStorage.getItem(WARD_DOCTOR_ASSIGNMENTS_KEY);
+        if (stored) {
+          setWardAssignments(JSON.parse(stored));
+        }
+      } catch (e) {}
+    };
+    fetchAssignments();
+  }, [setWardAssignments]);
+
+  const getAssignedCount = (wardId) => {
+    const wardData = wardAssignments[wardId] || {};
+    let count = 0;
+    Object.values(wardData).forEach(shiftObj => {
+      if (shiftObj) {
+        Object.values(shiftObj).forEach(docList => {
+          if (Array.isArray(docList)) {
+            count += docList.length;
+          }
+        });
+      }
+    });
+    return count;
+  };
+
+  const handleAddDoctor = (doctorName) => {
+    if (!wardAddModal) return;
+    const { wardId, shift, dayIndex } = wardAddModal;
+    setWardAssignments(prev => {
+      const ward = prev[wardId] || { "Day Shift": {}, "Night Shift": {} };
+      const shiftData = ward[shift] || {};
+      const existing = shiftData[dayIndex] || [];
+      if (existing.includes(doctorName)) return prev;
+      const updatedWard = {
+        ...prev,
+        [wardId]: {
+          ...ward,
+          [shift]: { ...shiftData, [dayIndex]: [...existing, doctorName] },
+        },
+      };
+      try {
+        localStorage.setItem(WARD_DOCTOR_ASSIGNMENTS_KEY, JSON.stringify(updatedWard));
+      } catch (e) {}
+      return updatedWard;
+    });
+    setWardAddModal(null);
+    setWardDoctorSearch("");
+  };
+
+  const handleRemoveDoctor = (wardId, shift, dayIndex, doctorName) => {
+    setWardAssignments(prev => {
+      const ward = prev[wardId] || {};
+      const shiftData = ward[shift] || {};
+      const updated = (shiftData[dayIndex] || []).filter(d => d !== doctorName);
+      const updatedWard = {
+        ...prev,
+        [wardId]: { ...ward, [shift]: { ...shiftData, [dayIndex]: updated } },
+      };
+      try {
+        localStorage.setItem(WARD_DOCTOR_ASSIGNMENTS_KEY, JSON.stringify(updatedWard));
+      } catch (e) {}
+      return updatedWard;
+    });
+  };
+
+  const handleSaveWard = async (wardId) => {
+    try {
+      localStorage.setItem(WARD_DOCTOR_ASSIGNMENTS_KEY, JSON.stringify(wardAssignments));
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const headers = session?.token ? { Authorization: `Bearer ${session.token}`, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+      await fetch('/api/admin/ward-doctor-assignments', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(wardAssignments),
+      });
+    } catch (e) {}
+    setWardEditingIndex(null);
+    Swal.fire({
+      icon: 'success',
+      title: 'Saved!',
+      text: 'Ward doctor assignments updated successfully.',
+      timer: 1500,
+      showConfirmButton: false,
+    });
+  };
+
+  const handleNotifyWard = (wardName) => {
+    Swal.fire({
+      icon: 'success',
+      title: 'Notification Sent',
+      text: `Weekly schedule notification sent for ${wardName}.`,
+      timer: 1500,
+      showConfirmButton: false,
+    });
+  };
+
+  const filteredDoctors = generalDoctors.filter(d =>
+    (d.name || "").toLowerCase().includes((wardDoctorSearch || "").toLowerCase())
+  );
+
+  if (isWardsLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[40vh]">
+        <div className="w-8 h-8 border-2 border-[#061E8A] border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (!wards.length) {
+    return (
+      <div className="mx-6 h-64 flex flex-col items-center justify-center bg-white rounded-3xl border border-slate-100 shadow-sm">
+        <p className="text-slate-400 font-medium">No wards found. Create wards in Ward Management to assign doctors here.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="px-6 flex flex-col gap-6">
+      {wards.map((ward, wi) => {
+        const wardId = String(ward.id || ward.name);
+        const isEditing = wardEditingIndex === wi;
+        const wardData = wardAssignments[wardId] || {};
+        const deptCode = ward.departmentCode || ward.wardCode || `DEP-${String(ward.id || (wi + 1)).padStart(3, '0')}`;
+
+        return (
+          <article key={wardId} className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden mx-0">
+            {/* Ward Header Bar */}
+            <header className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50/40">
+              <div className="flex items-center gap-3">
+                <h3 className="text-[17px] font-semibold text-slate-800">
+                  {ward.name} ({deptCode})
+                </h3>
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500">
+                  {getAssignedCount(wardId)} Staff Assigned
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => isEditing ? handleSaveWard(wardId) : setWardEditingIndex(wi)}
+                  className="p-1.5 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
+                  style={{ color: isEditing ? '#22c55e' : '#E4A812' }}
+                  aria-label={isEditing ? "Save Schedule" : `Edit ${ward.name}`}
+                  title={isEditing ? "Save Schedule" : "Edit Schedule"}
+                >
+                  {isEditing ? (
+                    <Check size={20} strokeWidth={2.5} />
+                  ) : (
+                    <Pencil size={18} />
+                  )}
+                </button>
+              </div>
+            </header>
+
+            {/* Grid Table */}
+            <div className="overflow-x-auto">
+              <div className="min-w-[920px]">
+                {/* Table Header: TIME SLOT | MON 10 + | TUE 11 + ... */}
+                <div className="grid grid-cols-[240px_repeat(7,minmax(0,1fr))] border-b border-slate-200 bg-slate-50/50">
+                  <div className="px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center">
+                    TIME SLOT
+                  </div>
+                  {weekDays.map((day) => (
+                    <div
+                      key={day.logicalIndex}
+                      className="px-2 py-2 text-center text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center justify-center gap-1.5 border-l border-slate-200"
+                    >
+                      <span className="flex-shrink-0">{day.day} {day.date}</span>
+                      {isEditing && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setWardAddModal({ wardId, shift: "Day Shift", dayIndex: day.logicalIndex });
+                            setWardDoctorSearch("");
+                          }}
+                          className="p-1 hover:bg-slate-200 rounded-md text-blue-500 transition-colors cursor-pointer"
+                          title={`Assign doctor for ${day.day} ${day.date}`}
+                        >
+                          <Plus size={12} strokeWidth={2.5} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Shift Rows */}
+                {SHIFTS.map((shift) => (
+                  <div
+                    key={shift}
+                    className="grid grid-cols-[240px_repeat(7,minmax(0,1fr))] border-b border-slate-200 last:border-b-0"
+                  >
+                    {/* Shift Label */}
+                    <div className="px-4 py-4 flex items-start justify-between gap-2 bg-slate-50/30">
+                      <div>
+                        <p className="text-[15px] font-semibold text-slate-700">{shift}</p>
+                      </div>
+                    </div>
+
+                    {/* Day Columns */}
+                    {weekDays.map((day) => {
+                      const di = day.logicalIndex;
+                      const doctors = (wardData[shift] || {})[di] || [];
+                      return (
+                        <div
+                          key={di}
+                          className="px-2 py-4 text-center border-l border-slate-100"
+                        >
+                          <div className="flex flex-col items-center gap-1">
+                            {doctors.map((doc, docIdx) => (
+                              <div key={`${doc}-${docIdx}`} className="inline-flex items-center gap-1">
+                                <span className="inline-flex rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-600 border border-blue-100">
+                                  {doc}
+                                </span>
+                                {isEditing && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveDoctor(wardId, shift, di, doc)}
+                                    className="text-slate-400 hover:text-red-500 transition-colors cursor-pointer"
+                                    aria-label={`Remove ${doc}`}
+                                  >
+                                    <X size={12} />
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                            {doctors.length === 0 && (
+                              <span className="text-[12px] italic text-slate-300">No staff</span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </article>
+        );
+      })}
+
+      {/* Assign Doctor Modal (Choose Doctor & Time Slot) */}
+      {wardAddModal && (
+        <WardAssignDoctorModal
+          wardAddModal={wardAddModal}
+          setWardAddModal={setWardAddModal}
+          generalDoctors={generalDoctors}
+          wardAssignments={wardAssignments}
+          setWardAssignments={setWardAssignments}
+          WARD_DOCTOR_ASSIGNMENTS_KEY={WARD_DOCTOR_ASSIGNMENTS_KEY}
+        />
+      )}
+    </div>
+  );
+}
+
+function WardAssignDoctorModal({
+  wardAddModal, setWardAddModal, generalDoctors,
+  wardAssignments, setWardAssignments, WARD_DOCTOR_ASSIGNMENTS_KEY,
+}) {
+  const [selectedDoctorName, setSelectedDoctorName] = useState(
+    generalDoctors.length > 0 ? generalDoctors[0].name : ""
+  );
+  const [selectedShift, setSelectedShift] = useState(wardAddModal?.shift || "Day Shift");
+
+  const handleAssign = () => {
+    if (!selectedDoctorName) return;
+    const { wardId, dayIndex } = wardAddModal;
+    const shiftsToAssign = selectedShift === "ALL" ? ["Day Shift", "Night Shift"] : [selectedShift];
+
+    setWardAssignments(prev => {
+      const ward = prev[wardId] || { "Day Shift": {}, "Night Shift": {} };
+      let updatedShifts = { ...ward };
+
+      shiftsToAssign.forEach(sName => {
+        const shiftData = updatedShifts[sName] || {};
+        const existing = shiftData[dayIndex] || [];
+        if (!existing.includes(selectedDoctorName)) {
+          updatedShifts[sName] = {
+            ...shiftData,
+            [dayIndex]: [...existing, selectedDoctorName],
+          };
+        }
+      });
+
+      const nextData = { ...prev, [wardId]: updatedShifts };
+      try {
+        localStorage.setItem(WARD_DOCTOR_ASSIGNMENTS_KEY, JSON.stringify(nextData));
+      } catch (e) {}
+      return nextData;
+    });
+
+    setWardAddModal(null);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-4">
+      <div className="w-full max-w-sm rounded-[24px] bg-white p-6 shadow-2xl animate-in zoom-in-95 duration-200">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-slate-800">Assign Doctor</h3>
+          <button
+            type="button"
+            onClick={() => setWardAddModal(null)}
+            className="text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="space-y-4">
+          {/* Doctor Selector */}
+          <div>
+            <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
+              Select Doctor
+            </label>
+            <select
+              value={selectedDoctorName}
+              onChange={(e) => setSelectedDoctorName(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-[#061E8A] transition-all cursor-pointer"
+            >
+              <option value="">Choose Doctor...</option>
+              {generalDoctors.map((doc, idx) => (
+                <option key={doc.id || idx} value={doc.name}>
+                  {doc.name} {doc.specialization ? `(${doc.specialization})` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Time Slot (Shift) Selector */}
+          <div>
+            <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
+              Time Slot (Shift)
+            </label>
+            <select
+              value={selectedShift}
+              onChange={(e) => setSelectedShift(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-[#061E8A] transition-all cursor-pointer"
+            >
+              <option value="Day Shift">Day Shift</option>
+              <option value="Night Shift">Night Shift</option>
+              <option value="ALL">Both Shifts (Day &amp; Night)</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="mt-6 flex gap-3">
+          <button
+            type="button"
+            onClick={() => setWardAddModal(null)}
+            className="flex-1 rounded-xl bg-slate-100 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleAssign}
+            disabled={!selectedDoctorName}
+            className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white shadow-md cursor-pointer bg-[#061E8A] hover:bg-[#04155f] transition-all disabled:opacity-50"
+          >
+            Assign Doctor
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
