@@ -31,6 +31,12 @@ const Settings = () => {
   const [sessionTimeout, setSessionTimeout] = useState("30");
   const [twoFactor, setTwoFactor] = useState(true);
 
+  const resolvePhotoUrl = (pic, fallback) => {
+    if (!pic) return fallback;
+    if (pic.startsWith('data:') || pic.startsWith('http') || pic.startsWith('/') || pic.startsWith('/uploads/')) return pic;
+    return `/uploads/${pic}?t=${Date.now()}`;
+  };
+
   // Load doctor profile on mount
   useEffect(() => {
     const loadDoctorProfile = async () => {
@@ -43,7 +49,7 @@ const Settings = () => {
         setEmailAddress(data.emailAddress || '');
         setSpecialization(data.specialization || '');
         if (data.profilePicture) {
-          setProfilePic(data.profilePicture);
+          setProfilePic(resolvePhotoUrl(data.profilePicture, "https://randomuser.me/api/portraits/men/32.jpg"));
         }
       } catch (error) {
         console.error('Failed to load doctor profile:', error);

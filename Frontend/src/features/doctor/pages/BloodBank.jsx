@@ -44,6 +44,15 @@ const BloodBank = () => {
   const [showIdDropdown, setShowIdDropdown] = useState(false);
   const [showNameDropdown, setShowNameDropdown] = useState(false);
 
+  const fetchInventory = async () => {
+    try {
+      const inv = await getBloodInventory();
+      setInventory(inv);
+    } catch (err) {
+      console.error('Failed to fetch blood inventory:', err);
+    }
+  };
+
   // Fetch pending requests and all registered patients on mount
   useEffect(() => {
     const fetchRequests = async () => {
@@ -66,15 +75,6 @@ const BloodBank = () => {
         setAllRegisteredPatients(patients);
       } catch (err) {
         console.error('Failed to fetch registered patients:', err);
-      }
-    };
-
-    const fetchInventory = async () => {
-      try {
-        const inv = await getBloodInventory();
-        setInventory(inv);
-      } catch (err) {
-        console.error('Failed to fetch blood inventory:', err);
       }
     };
 

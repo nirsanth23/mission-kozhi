@@ -485,7 +485,7 @@ const Layout = () => {
                   <div className="w-9 h-9 rounded-full overflow-hidden bg-white/10 border border-white/20">
                     <img
                       src={doctor.profilePicture
-                        ? (doctor.profilePicture.startsWith('http') || doctor.profilePicture.startsWith('data:') ? doctor.profilePicture : `/uploads/${doctor.profilePicture}?t=${Date.now()}`)
+                        ? (doctor.profilePicture.startsWith('http') || doctor.profilePicture.startsWith('data:') || doctor.profilePicture.startsWith('/') || doctor.profilePicture.startsWith('/uploads/') ? doctor.profilePicture : `/uploads/${doctor.profilePicture}?t=${Date.now()}`)
                         : "https://randomuser.me/api/portraits/women/65.jpg"}
                       alt="Doctor"
                       className="w-full h-full object-cover"
