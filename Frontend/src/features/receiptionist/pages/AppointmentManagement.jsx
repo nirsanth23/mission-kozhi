@@ -2,7 +2,8 @@ import React, { useState, useEffect, useMemo } from "react";
 import {
   Calendar, Plus, RefreshCw, Search, ChevronDown, MoreVertical,
   User, CheckCircle, Clock, AlertTriangle, Info, ArrowRight,
-  Activity, ChevronLeft, ChevronRight, Wifi, WifiOff, ListFilter, TrendingUp
+  Activity, ChevronLeft, ChevronRight, Wifi, WifiOff, ListFilter, TrendingUp,
+  X, Loader2, UserPlus
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { getAuthHeaders } from "../services/receptionistService";
@@ -199,6 +200,166 @@ export default function AppointmentManagement() {
   const [departments, setDepartments] = useState(["All Departments"]);
   const [actionMenuOpen, setActionMenuOpen] = useState(null);
   const [doctorSchedules, setDoctorSchedules] = useState([]);
+
+  // OPD Appointments List & Creation Modal State
+  const [opdListModalOpen, setOpdListModalOpen] = useState(false);
+  const [opdAppointmentsList, setOpdAppointmentsList] = useState([]);
+  const [opdSearchQuery, setOpdSearchQuery] = useState("");
+  const [patientsList, setPatientsList] = useState([]);
+  const [doctorsList, setDoctorsList] = useState([]);
+
+  const [opdCreateModalOpen, setOpdCreateModalOpen] = useState(false);
+  const [isSavingOpd, setIsSavingOpd] = useState(false);
+  const [opdApptSeq, setOpdApptSeq] = useState(1);
+  const [opdForm, setOpdForm] = useState({
+    patientId: "",
+    patientName: "",
+    doctorName: "",
+    appointmentNo: "",
+    roomNo: "",
+    purpose: "",
+    totalAmount: "500.00",
+    paymentStatus: "Pending"
+  });
+
+  const handleOpenOpdList = async () => {
+    setOpdListModalOpen(true);
+    fetchOpdAppointments();
+    fetchPatientsAndDoctors();
+  };
+
+  const fetchOpdAppointments = async () => {
+    try {
+      const res = await fetch("/api/receptionist/opd-appointments", { headers: getAuthHeaders() });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          setOpdAppointmentsList(data);
+          return;
+        }
+      }
+    } catch (e) {}
+
+    try {
+      const res = await fetch("/api/appointments/all", { headers: getAuthHeaders() });
+      if (res.ok) {
+        const data = await res.json();
+        const opdOnly = (data || []).filter(a =>
+          a.department === "OPD" ||
+          (a.consultationType && a.consultationType.toLowerCase().includes("opd")) ||
+          (a.notes && a.notes.toLowerCase().includes("opd"))
+        ).sort((a, b) => {
+          const timeA = a.createdAt ? new Date(a.createdAt).getTime() : (a.id || 0);
+          const timeB = b.createdAt ? new Date(b.createdAt).getTime() : (b.id || 0);
+          return timeB - timeA;
+        });
+        setOpdAppointmentsList(opdOnly);
+      }
+    } catch (e) {}
+  };
+
+  const fetchPatientsAndDoctors = async () => {
+    try {
+      const pRes = await fetch("/api/patients/all", { headers: getAuthHeaders() });
+      if (pRes.ok) setPatientsList(await pRes.json());
+
+      const dRes = await fetch("/api/doctors", { headers: getAuthHeaders() });
+      if (dRes.ok) setDoctorsList(await dRes.json());
+    } catch (e) {}
+  };
+
+  const handleDoctorSelectInOpdCreate = (selectedDocName) => {
+    setOpdForm(prev => {
+      if (!selectedDocName) {
+        return {
+          ...prev,
+          doctorName: "",
+          appointmentNo: "",
+          roomNo: ""
+        };
+      }
+      return {
+        ...prev,
+        doctorName: selectedDocName,
+        appointmentNo: opdApptSeq,
+        roomNo: prev.roomNo || "OPD Room 1"
+      };
+    });
+  };
+
+  const handleOpenCreateForPatient = (patient) => {
+    setOpdForm({
+      patientId: patient.patientId || patient.id || "",
+      patientName: patient.patientName || patient.name || "",
+      doctorName: "",
+      appointmentNo: "",
+      roomNo: "",
+      purpose: "",
+      totalAmount: "500.00",
+      paymentStatus: "Pending"
+    });
+    setOpdCreateModalOpen(true);
+  };
+
+  const handleSaveOpdAppointmentInMgmt = async (e) => {
+    if (e) e.preventDefault();
+    setIsSavingOpd(true);
+    try {
+      const todayStr = new Date().toISOString().split("T")[0];
+      const payload = {
+        patientId: opdForm.patientId || "HMS-PAT-001",
+        patientName: opdForm.patientName,
+        doctorName: opdForm.doctorName,
+        date: todayStr,
+        appointmentNo: String(opdForm.appointmentNo || "1"),
+        purposeOfVisit: opdForm.purpose ? opdForm.purpose.trim() : "",
+        roomNo: opdForm.roomNo || "OPD Room 1",
+        totalPayment: parseFloat(opdForm.totalAmount) || 500.00,
+        paymentStatus: opdForm.paymentStatus || "Pending"
+      };
+
+      // Save directly to opd_appointments database table
+      const res = await fetch("/api/receptionist/opd-appointments", {
+        method: "POST",
+        headers: {
+          ...getAuthHeaders(),
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload)
+      });
+
+
+
+      if (res.ok) {
+        const newRecord = await res.json();
+        // Insert newly created OPD appointment at top of list
+        setOpdAppointmentsList(prev => [newRecord, ...prev]);
+        setOpdApptSeq(prev => prev + 1);
+        setOpdCreateModalOpen(false);
+        fetchDashboard();
+
+        Swal.fire({
+          title: "OPD Appointment Saved!",
+          text: `OPD Appointment #${opdForm.appointmentNo} saved to database for ${opdForm.patientName}.`,
+          icon: "success",
+          timer: 2000,
+          showConfirmButton: false
+        });
+      } else {
+        throw new Error("Failed to save OPD appointment");
+      }
+    } catch (err) {
+      console.error(err);
+      Swal.fire({
+        title: "Error",
+        text: "Could not save OPD appointment. Please try again.",
+        icon: "error",
+        confirmButtonColor: "#001261"
+      });
+    } finally {
+      setIsSavingOpd(false);
+    }
+  };
 
   const fetchDashboard = async () => {
     setIsLoading(true);
@@ -430,6 +591,18 @@ export default function AppointmentManagement() {
 
   const timelineHours = ["06:00", "07:00", "08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00"];
   const roomKeys = Object.keys(timelineRooms).slice(0, 6);
+
+  const filteredOpdAppointments = useMemo(() => {
+    if (!opdSearchQuery.trim()) return opdAppointmentsList;
+    const q = opdSearchQuery.toLowerCase().trim();
+    return opdAppointmentsList.filter(item => {
+      const pId = (item.patientId || item.patient_id || item.patient?.patientId || "").toLowerCase();
+      const pName = (item.patientName || item.patient_name || item.patient?.name || "").toLowerCase();
+      const dName = (item.doctorName || item.doctor_name || "").toLowerCase();
+      const date = (item.date || item.appointmentDate || "").toLowerCase();
+      return pId.includes(q) || pName.includes(q) || dName.includes(q) || date.includes(q);
+    });
+  }, [opdAppointmentsList, opdSearchQuery]);
 
   const formatDisplayDate = (dateStr) => {
     if (!dateStr) return "";
@@ -867,6 +1040,297 @@ export default function AppointmentManagement() {
           </div>
         </div>
       </div>
+
+      {/* ── OPD APPOINTMENTS LIST MODAL ── */}
+      {opdListModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-5xl rounded-2xl p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200 max-h-[90vh] flex flex-col">
+            
+            {/* Modal Header */}
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#061E8A] flex items-center justify-center font-bold">
+                  <Calendar size={20} />
+                </div>
+                <div>
+                  <h3 className="text-[20px] font-bold text-slate-900">OPD Appointments</h3>
+                  <p className="text-xs text-slate-500 font-medium">List of all OPD patient appointments</p>
+                </div>
+              </div>
+
+              {/* Search Bar (Search by Patient Name, ID, or Date) */}
+              <div className="relative min-w-[300px]">
+                <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <input
+                  type="text"
+                  value={opdSearchQuery}
+                  onChange={(e) => setOpdSearchQuery(e.target.value)}
+                  placeholder="Search by Patient Name, ID, Date..."
+                  className="w-full h-10 pl-9 pr-8 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#061E8A]/20 focus:border-[#061E8A] transition-all"
+                />
+                {opdSearchQuery && (
+                  <button
+                    onClick={() => setOpdSearchQuery("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* OPD Appointments Table (Newest First) */}
+            <div className="overflow-y-auto flex-1 my-4 border border-slate-200 rounded-xl">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider sticky top-0 bg-slate-50 z-10">
+                  <tr>
+                    <th className="py-3 px-4">Patient ID</th>
+                    <th className="py-3 px-4">Patient Name</th>
+                    <th className="py-3 px-4">Doctor Name</th>
+                    <th className="py-3 px-4">Date</th>
+                    <th className="py-3 px-4">Purpose of Visit</th>
+                    <th className="py-3 px-4 text-center">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
+                  {filteredOpdAppointments.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-slate-400 font-medium">
+                        No matching OPD appointments found.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredOpdAppointments.map((item, idx) => {
+                      const pId = item.patientId || item.patient?.patientId || `HMS-PAT-${item.id || idx+1}`;
+                      const pName = item.patientName || item.patient?.name || "Patient";
+                      const dName = item.doctorName ? (item.doctorName.startsWith("Dr.") ? item.doctorName : `Dr. ${item.doctorName}`) : "—";
+                      const appDate = item.appointmentDate || item.date || getTodayString();
+                      
+                      let purpose = item.purposeOfVisit || item.purpose || "";
+                      if (!purpose && item.notes) {
+                        const parts = item.notes.split("- ");
+                        purpose = parts.length > 1 ? parts[1] : item.notes;
+                      }
+
+                      return (
+                        <tr key={item.id || item.appointmentId || idx} className="hover:bg-blue-50/30 transition-colors">
+                          <td className="py-3 px-4 font-bold text-[#061E8A]">{pId}</td>
+                          <td className="py-3 px-4 font-semibold text-slate-900">{pName}</td>
+                          <td className="py-3 px-4 font-medium text-slate-700">{dName}</td>
+                          <td className="py-3 px-4 text-slate-600">{appDate}</td>
+                          <td className="py-3 px-4 text-slate-600 max-w-[200px] truncate">{purpose}</td>
+                          <td className="py-3 px-4 text-center">
+                            <button
+                              title="Create New OPD Appointment for this Patient"
+                              onClick={() => handleOpenCreateForPatient({ patientId: pId, patientName: pName })}
+                              className="w-8 h-8 rounded-lg bg-blue-50 text-[#061E8A] hover:bg-[#061E8A] hover:text-white transition-colors inline-flex items-center justify-center font-bold"
+                            >
+                              <Plus size={16} />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="flex items-center justify-end pt-3 border-t border-slate-100 shrink-0">
+              <button
+                onClick={() => setOpdListModalOpen(false)}
+                className="px-6 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-lg transition"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── OPD APPOINTMENT CREATION MODAL ── */}
+      {opdCreateModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-lg rounded-2xl p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200">
+            <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#061E8A] flex items-center justify-center font-bold">
+                  <Calendar size={20} />
+                </div>
+                <div>
+                  <h3 className="text-[18px] font-bold text-slate-900">OPD Appointment Details</h3>
+                  <p className="text-xs text-slate-500 font-medium">Create an OPD appointment for the patient</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpdCreateModalOpen(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveOpdAppointmentInMgmt} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                {/* 1. Patient Name */}
+                <div className="space-y-1 col-span-2">
+                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                    Patient Name <span className="text-red-500">*</span>
+                  </label>
+                  {patientsList.length > 0 && !opdForm.patientId ? (
+                    <select
+                      value={opdForm.patientName}
+                      onChange={(e) => {
+                        const selectedP = patientsList.find(p => p.name === e.target.value);
+                        setOpdForm(prev => ({
+                          ...prev,
+                          patientName: e.target.value,
+                          patientId: selectedP?.patientId || prev.patientId
+                        }));
+                      }}
+                      className="w-full h-10 px-3 border border-slate-300 rounded-lg text-sm font-medium text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                    >
+                      <option value="">Select Patient</option>
+                      {patientsList.map(p => (
+                        <option key={p.id || p.patientId} value={p.name}>
+                          {p.name} ({p.patientId || p.nic})
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      value={opdForm.patientName}
+                      onChange={(e) => setOpdForm(prev => ({ ...prev, patientName: e.target.value }))}
+                      placeholder="Enter Patient Name"
+                      className="w-full h-10 px-3.5 border border-slate-300 rounded-lg text-sm font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                    />
+                  )}
+                </div>
+
+                {/* 2. Doctor Name (Directly below Patient Name) */}
+                <div className="space-y-1 col-span-2">
+                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                    Doctor Name <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={opdForm.doctorName}
+                    onChange={(e) => handleDoctorSelectInOpdCreate(e.target.value)}
+                    className="w-full h-10 px-3 border border-slate-300 rounded-lg text-sm font-medium text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                  >
+                    <option value="">Select Doctor</option>
+                    {doctorsList.map(doc => {
+                      const docDisplayName = doc.name ? (doc.name.startsWith("Dr.") ? doc.name : `Dr. ${doc.name}`) : `Doctor #${doc.id}`;
+                      return (
+                        <option key={doc.id} value={docDisplayName}>
+                          {docDisplayName} {doc.specialization ? `(${doc.specialization})` : ""}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                {/* 3. Appointment Number (Blank until Doctor selected) */}
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                    Appointment Number
+                  </label>
+                  <input
+                    type="text"
+                    readOnly
+                    value={opdForm.appointmentNo ? `#${opdForm.appointmentNo}` : ""}
+                    placeholder="Select doctor first"
+                    className="w-full h-10 px-3.5 bg-blue-50/60 border border-blue-200 rounded-lg text-sm font-bold text-[#061E8A] cursor-not-allowed placeholder-slate-400 font-normal"
+                  />
+                </div>
+
+                {/* 4. Room No (Single input display, blank until Doctor selected) */}
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                    Room No <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    readOnly
+                    value={opdForm.roomNo || (opdForm.doctorName ? "OPD Room 1" : "")}
+                    placeholder="Select doctor first"
+                    className="w-full h-10 px-3.5 bg-slate-100 border border-slate-200 rounded-lg text-sm font-semibold text-slate-800 cursor-not-allowed placeholder-slate-400 font-normal"
+                  />
+                </div>
+
+                {/* 5. Purpose of Visit (Blank by default) */}
+                <div className="space-y-1 col-span-2">
+                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                    Purpose of Visit <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={opdForm.purpose}
+                    onChange={(e) => setOpdForm(prev => ({ ...prev, purpose: e.target.value }))}
+                    placeholder="Enter purpose of visit (e.g. General OPD Checkup, Fever)"
+                    className="w-full h-10 px-3.5 border border-slate-300 rounded-lg text-sm font-medium text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                  />
+                </div>
+
+                {/* 6. Total Amount */}
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                    Total Amount (LKR)
+                  </label>
+                  <input
+                    type="number"
+                    value={opdForm.totalAmount}
+                    onChange={(e) => setOpdForm(prev => ({ ...prev, totalAmount: e.target.value }))}
+                    className="w-full h-10 px-3.5 border border-slate-300 rounded-lg text-sm font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                  />
+                </div>
+
+                {/* 7. Payment Status */}
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                    Payment Status
+                  </label>
+                  <select
+                    value={opdForm.paymentStatus}
+                    onChange={(e) => setOpdForm(prev => ({ ...prev, paymentStatus: e.target.value }))}
+                    className="w-full h-10 px-3 border border-slate-300 rounded-lg text-sm font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                  >
+                    <option value="Pending">Pending</option>
+                    <option value="Paid">Paid</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 mt-6">
+                <button
+                  type="button"
+                  onClick={() => setOpdCreateModalOpen(false)}
+                  className="px-5 py-2.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 text-sm font-bold transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingOpd || !opdForm.doctorName || !opdForm.purpose || !opdForm.roomNo || !opdForm.patientName}
+                  className="px-6 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white text-sm font-bold rounded-lg shadow-md transition-all flex items-center gap-2 disabled:opacity-50"
+                >
+                  {isSavingOpd ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin" />
+                      <span>Saving...</span>
+                    </>
+                  ) : (
+                    <span>Save OPD Appointment</span>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

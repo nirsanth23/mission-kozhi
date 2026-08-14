@@ -189,7 +189,13 @@ export default function DoctorSchedule() {
   useEffect(() => {
     fetch(`${API_HOST}/api/doctors/specializations`, { headers: getAuthHeaders() })
       .then(r => r.ok ? r.json() : [])
-      .then(data => setDepartments(["ALL DEPARTMENTS", ...data]))
+      .then(data => {
+        const filteredDepts = (data || []).filter(d => {
+          const s = (d || "").toLowerCase();
+          return !s.includes("general medicine") && !s.includes("general surgeon") && !s.includes("general surgery");
+        });
+        setDepartments(["ALL DEPARTMENTS", ...filteredDepts]);
+      })
       .catch(() => {});
   }, []);
 
@@ -243,12 +249,15 @@ export default function DoctorSchedule() {
     if (entry?.stats) setStats(entry.stats);
   }, [cache, activeDateStr]);
 
-  // ── compute doctors to show per day
+  // ── compute doctors to show per day (excluding General Medicine & General Surgeon)
   const doctorsByDay = useMemo(() => {
-    const STATUS_FILTERS = ["ALL", "Available", "Fully Booked", "On Leave", "Unavailable"];
     const apply = (doctors = []) => {
-      if (statusFilter === "ALL") return doctors;
-      return doctors.filter(d => d.status === statusFilter);
+      const filtered = doctors.filter(d => {
+        const spec = (d.specialization || d.department || "").toLowerCase();
+        return !spec.includes("general medicine") && !spec.includes("general surgeon") && !spec.includes("general surgery");
+      });
+      if (statusFilter === "ALL") return filtered;
+      return filtered.filter(d => d.status === statusFilter);
     };
 
     if (viewMode === "daily") {
