@@ -30,54 +30,92 @@ public class NursePatientService {
     private NurseVitalsRepository nurseVitalsRepository;
 
     @Autowired
+    private com.hms.Backend.doctor.repository.DoctorInpatientRepository doctorInpatientRepository;
+
+    private List<NursePatientResponseDto> mapDoctorInpatientsToDtoList(List<com.hms.Backend.doctor.model.DoctorInpatient> inpatients) {
+        return inpatients.stream().map(inpatient -> {
+            NursePatientResponseDto dto = new NursePatientResponseDto();
+            dto.setId(inpatient.getId() != null ? String.valueOf(inpatient.getId()) : "");
+            dto.setPatientId(inpatient.getPatientId() != null ? inpatient.getPatientId() : "");
+            dto.setPatientName(inpatient.getPatientName());
+            dto.setDiagnosis(inpatient.getDiagnosis());
+            dto.setRoom(inpatient.getWard());
+            dto.setBed(inpatient.getBed());
+            dto.setStatus(inpatient.getStatus());
+            
+            // Get last vitals time from NurseVitals
+            List<NurseVitals> vitalsList = nurseVitalsRepository.findByPatientIdOrderByRecordedAtDesc(inpatient.getPatientId());
+            if (!vitalsList.isEmpty()) {
+                NurseVitals vitals = vitalsList.get(0);
+                if (vitals.getStatus() != null && !vitals.getStatus().isEmpty()) {
+                    dto.setStatus(vitals.getStatus());
+                }
+                dto.setLastVitalsTime(vitals.getRecordedAt() != null ? vitals.getRecordedAt().toString() : null);
+            }
+
+            // Fill age/gender from PatientRegistration if missing in Inpatient
+            if (dto.getAge() == null || dto.getGender() == null) {
+                Optional<PatientRegistration> regOpt = patientRegistrationRepository.findByPatientId(inpatient.getPatientId());
+                if (regOpt.isPresent()) {
+                    PatientRegistration reg = regOpt.get();
+                    dto.setAge(String.valueOf(reg.getAge()));
+                    dto.setGender(reg.getGender());
+                }
+            }
+
+            return dto;
+        }).collect(Collectors.toList());
+    }
+
+    @Autowired
     private com.hms.Backend.admin.repository.NurseRoomAssignmentRepository nurseRoomAssignmentRepository;
 
     @Autowired
     private com.hms.Backend.receptionist.service.PatientCleanupService patientCleanupService;
 
+    @Autowired
+    private NurseContextService nurseContextService;
+
     public List<NursePatientResponseDto> getPatientsForNurse(String nurseId) {
         // Run cleanup before fetching to ensure data integrity
         patientCleanupService.autoDischargeExpiredAdmissions();
         
-        List<Inpatient> inpatients;
+        List<com.hms.Backend.doctor.model.DoctorInpatient> inpatients;
         
-        if (nurseId == null || nurseId.isEmpty() || AppConstants.STAFF_TYPE_ADMIN.equalsIgnoreCase(nurseId)) {
-            inpatients = inpatientRepository.findByStatusNot(AppConstants.STATUS_DISCHARGED);
+        if (nurseId == null || nurseId.isEmpty()) {
+            return java.util.Collections.emptyList();
+        } else if (AppConstants.STAFF_TYPE_ADMIN.equalsIgnoreCase(nurseId)) {
+            // Only admin can see all
+            inpatients = doctorInpatientRepository.findActive();
         } else {
-            java.time.LocalDate today = java.time.LocalDate.now();
-            List<com.hms.Backend.admin.model.NurseRoomAssignment> assignments = 
-                    nurseRoomAssignmentRepository.findByNurseIdOnDate(nurseId, today);
-            
-            if (assignments.isEmpty()) {
+            try {
+                com.hms.Backend.nurse.dto.NurseContextDto context = nurseContextService.getContextForNurse(nurseId);
+                String assignedWardCode = context.getAssignedWardCode();
+                
+                if (assignedWardCode == null || assignedWardCode.isEmpty()) {
+                    return java.util.Collections.emptyList();
+                }
+                
+                inpatients = doctorInpatientRepository.findActiveByWard(assignedWardCode);
+            } catch (Exception e) {
+                System.err.println("CRITICAL: Error getting context for nurse " + nurseId + ": " + e.getMessage());
                 return java.util.Collections.emptyList();
             }
-            
-            List<String> assignedRooms = assignments.stream()
-                    .map(com.hms.Backend.admin.model.NurseRoomAssignment::getRoomNumber)
-                    .collect(Collectors.toList());
-            
-            inpatients = inpatientRepository.findByStatusNot(AppConstants.STATUS_DISCHARGED).stream()
-                    .filter(i -> assignedRooms.contains(i.getRoom()))
-                    .collect(Collectors.toList());
         }
         
-        List<NursePatientResponseDto> dtoList = mapToDtoList(inpatients);
+        List<NursePatientResponseDto> dtoList = mapDoctorInpatientsToDtoList(inpatients);
 
         if (nurseId != null && !AppConstants.STAFF_TYPE_ADMIN.equalsIgnoreCase(nurseId)) {
-            java.time.LocalDate today = java.time.LocalDate.now();
-            List<com.hms.Backend.admin.model.NurseRoomAssignment> assignments = 
-                    nurseRoomAssignmentRepository.findByNurseIdOnDate(nurseId, today);
-                    
-            Map<String, String> roomShiftMap = assignments.stream()
-                    .collect(Collectors.toMap(com.hms.Backend.admin.model.NurseRoomAssignment::getRoomNumber, 
-                                            a -> a.getShiftLabel() != null ? a.getShiftLabel() : "General Duty",
-                                            (s1, s2) -> s1));
-
-            dtoList.forEach(dto -> {
-                if (roomShiftMap.containsKey(dto.getBed())) {
-                    dto.setShiftLabel(roomShiftMap.get(dto.getBed()));
-                }
-            });
+            try {
+                com.hms.Backend.nurse.dto.NurseContextDto context = nurseContextService.getContextForNurse(nurseId);
+                String shiftLabel = context.getShiftLabel() != null ? context.getShiftLabel() : "General Duty";
+                
+                dtoList.forEach(dto -> {
+                    dto.setShiftLabel(shiftLabel);
+                });
+            } catch (Exception e) {
+                // Ignore context errors here, fallback to defaults
+            }
         }
 
         return dtoList;

@@ -31,7 +31,7 @@ public class PatientTimelineService {
         // 1. Visits (Consultations / Follow ups)
         List<PatientVisit> visits = visitRepository.findByPatientCodeOrderByVisitDateDesc(patientCode);
         for (PatientVisit v : visits) {
-            if (v.getStatus() != null && "pending".equalsIgnoreCase(v.getStatus().trim())) {
+            if (v.getStatus() != null && ("pending".equalsIgnoreCase(v.getStatus().trim()) || "ongoing".equalsIgnoreCase(v.getStatus().trim()))) {
                 continue;
             }
             PatientTimelineDto dto = new PatientTimelineDto();

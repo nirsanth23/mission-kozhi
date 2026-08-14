@@ -262,8 +262,8 @@ export default function NurseInpatientServices() {
             <h1 className="text-[28px] font-bold text-[#061E8A]">Patient Services</h1>
             <p className="text-sm text-gray-500 mt-1">Manage inpatient visits, extra services, billing, discharge, and re-admission.</p>
           </div>
-          <button 
-            onClick={() => navigate("/nurse/beds")} 
+          <button
+            onClick={() => navigate("/nurse/beds")}
             className="px-4 py-2 rounded-xl border border-gray-250 text-gray-750 text-xs font-bold hover:bg-gray-50 transition"
           >
             ← Back to Bed Management
@@ -283,9 +283,8 @@ export default function NurseInpatientServices() {
             <button
               key={tab.key}
               onClick={() => setActiveTab(tab.key)}
-              className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-bold transition-all ${
-                activeTab === tab.key ? "bg-[#061E8A] text-white shadow-lg" : "text-gray-400 hover:text-gray-600 hover:bg-gray-50"
-              }`}
+              className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-bold transition-all ${activeTab === tab.key ? "bg-[#061E8A] text-white shadow-lg" : "text-gray-400 hover:text-gray-600 hover:bg-gray-50"
+                }`}
             >
               <span>{tab.icon}</span> {tab.label}
             </button>
@@ -303,9 +302,8 @@ export default function NurseInpatientServices() {
                   <div className="flex bg-gray-100 rounded-xl p-1">
                     {["INPATIENT", "OUTPATIENT"].map(t => (
                       <button key={t} onClick={() => { setPatientTypeTab(t); setSelectedPatient(null); }}
-                        className={`px-4 py-2 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all ${
-                          patientTypeTab === t ? "bg-[#061E8A] text-white shadow" : "text-gray-500 hover:text-gray-700"
-                        }`}
+                        className={`px-4 py-2 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all ${patientTypeTab === t ? "bg-[#061E8A] text-white shadow" : "text-gray-500 hover:text-gray-700"
+                          }`}
                       >{t}</button>
                     ))}
                   </div>
@@ -333,14 +331,12 @@ export default function NurseInpatientServices() {
                         <div
                           key={p.patientId || p.id}
                           onClick={() => selectPatient(p, patientTypeTab)}
-                          className={`px-5 py-4 flex items-center justify-between cursor-pointer transition-all ${
-                            isSelected ? "bg-[#F0F3FF] border-l-4 border-l-[#061E8A]" : "hover:bg-[#FAFBFF]"
-                          }`}
+                          className={`px-5 py-4 flex items-center justify-between cursor-pointer transition-all ${isSelected ? "bg-[#F0F3FF] border-l-4 border-l-[#061E8A]" : "hover:bg-[#FAFBFF]"
+                            }`}
                         >
                           <div className="flex items-center gap-4">
-                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-xs ${
-                              isSelected ? "bg-[#061E8A]" : "bg-gray-400"
-                            }`}>
+                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-xs ${isSelected ? "bg-[#061E8A]" : "bg-gray-400"
+                              }`}>
                               {(p.patientName || "U").charAt(0)}
                             </div>
                             <div>
@@ -358,9 +354,8 @@ export default function NurseInpatientServices() {
                                 <div className="relative">
                                   <button
                                     onClick={(e) => { e.stopPropagation(); setOpenStatusMenu(openStatusMenu === p.id ? null : p.id); }}
-                                    className={`px-2.5 py-1 rounded-full text-[9px] font-bold text-white ${
-                                      p.status === "DISCHARGED" ? "bg-gray-400" : p.status === "CRITICAL" ? "bg-red-500" : "bg-emerald-500"
-                                    }`}
+                                    className={`px-2.5 py-1 rounded-full text-[9px] font-bold text-white ${p.status === "DISCHARGED" ? "bg-gray-400" : p.status === "CRITICAL" ? "bg-red-500" : "bg-emerald-500"
+                                      }`}
                                   >
                                     {p.status || "ADMITTED"} ▾
                                   </button>
@@ -465,9 +460,8 @@ export default function NurseInpatientServices() {
                 <div className="flex bg-gray-100 rounded-xl p-1 w-fit">
                   {["INPATIENT", "OUTPATIENT"].map(t => (
                     <button key={t} onClick={() => setServiceForm(prev => ({ ...prev, patientType: t, patientId: "" }))}
-                      className={`px-4 py-2 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all ${
-                        serviceForm.patientType === t ? "bg-[#061E8A] text-white shadow" : "text-gray-500"
-                      }`}
+                      className={`px-4 py-2 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all ${serviceForm.patientType === t ? "bg-[#061E8A] text-white shadow" : "text-gray-500"
+                        }`}
                     >{t}</button>
                   ))}
                 </div>
@@ -508,9 +502,8 @@ export default function NurseInpatientServices() {
                               return { ...prev, selectedServices: newSelected };
                             });
                           }}
-                          className={`px-3 py-2.5 rounded-lg text-[10px] font-bold text-left border transition-all flex justify-between items-center ${
-                            isSelected ? "bg-[#F0F3FF] border-[#061E8A] text-[#061E8A]" : "bg-white border-gray-100 text-gray-600 hover:border-gray-200"
-                          }`}
+                          className={`px-3 py-2.5 rounded-lg text-[10px] font-bold text-left border transition-all flex justify-between items-center ${isSelected ? "bg-[#F0F3FF] border-[#061E8A] text-[#061E8A]" : "bg-white border-gray-100 text-gray-600 hover:border-gray-200"
+                            }`}
                         >
                           <span>{svc.itemName}</span>
                           <span className="text-[9px] font-bold">Rs. {Number(svc.charge || 0).toFixed(0)}</span>

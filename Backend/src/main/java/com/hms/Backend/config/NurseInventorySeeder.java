@@ -119,8 +119,9 @@ public class NurseInventorySeeder implements CommandLineRunner {
         // 4. Seed Beds
         if (bedRepository.count() == 0) {
             System.out.println("Seeding Beds...");
-            // The fake/demo beds for Cardiology, ICU, General Surgery, and Ward 4C have been removed
-            // to ensure no fake beds appear in production/testing.
+            seedBed(101, null, "Available", "Dressing Department", "General", "Dressing Room");
+            seedBed(102, null, "Available", "Dressing Department", "General", "Dressing Room");
+            seedBed(103, null, "Available", "Dressing Department", "General", "Dressing Room");
             System.out.println("Beds seeded successfully!");
         }
 

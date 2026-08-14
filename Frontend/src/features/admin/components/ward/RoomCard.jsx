@@ -23,7 +23,7 @@ const RoomCard = ({ room }) => {
 
       <h4 className="text-lg font-black text-gray-900 mb-1">Room {room.bedNumber}</h4>
       <div className="flex flex-col gap-2 mt-4">
-        <p className="text-xs text-gray-400 font-bold uppercase tracking-widest">{room.roomCategory} Unit | {room.roomType}</p>
+        <p className="text-xs text-gray-400 font-bold uppercase tracking-widest">{room.roomCategory} Unit</p>
         
         {room.status === 'Occupied' ? (
           <div className="p-3 bg-blue-50/50 rounded-xl border border-blue-100">

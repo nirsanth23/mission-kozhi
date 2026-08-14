@@ -27,6 +27,10 @@ public class NurseContextService {
         return LocalDate.now(HOSPITAL_ZONE);
     }
 
+    private java.time.LocalTime hospitalNowTime() {
+        return java.time.LocalTime.now(HOSPITAL_ZONE);
+    }
+
     @Autowired
     private NurseRepository nurseRepository;
 
@@ -38,6 +42,9 @@ public class NurseContextService {
 
     @Autowired
     private NurseRoomAssignmentRepository nurseRoomAssignmentRepository;
+
+    @Autowired
+    private com.hms.Backend.admin.repository.AdminDutyShiftAssignmentRepository dutyShiftAssignmentRepository;
 
     @Autowired
     private HeadNurseService headNurseService;
@@ -79,60 +86,90 @@ public class NurseContextService {
             }
         }
 
-        com.hms.Backend.admin.model.AdminDutyScheduleShift activeShift = headNurseService.resolveCurrentActiveShift(hospitalToday());
+        String category = nurse.getNurseCategory() != null ? nurse.getNurseCategory() : nurse.getNurseType();
+        String assignmentType = category != null ? category : "STAFF_NURSE";
+        dto.setAssignmentType(assignmentType);
 
-        // Fetch today's shift assignments
-        List<NurseRoomAssignment> assignments = nurseRoomAssignmentRepository.findActiveAssignmentsOnDate(hospitalToday());
+        // Fetch today's duty shift assignments for this specific nurse
+        List<com.hms.Backend.admin.model.AdminDutyShiftAssignment> todayAssignments = dutyShiftAssignmentRepository.findByDutyDate(hospitalToday());
+        com.hms.Backend.admin.model.AdminDutyShiftAssignment currentAssignment = null;
+        java.time.LocalTime now = hospitalNowTime();
+        java.time.format.DateTimeFormatter TIME_FORMATTER = java.time.format.DateTimeFormatter.ofPattern("hh:mm a");
+
         List<String> activeShifts = new ArrayList<>();
-        
-        NurseRoomAssignment currentShift = null;
 
-        for (NurseRoomAssignment a : assignments) {
-            if (nurseId.equals(a.getNurseId())) {
-                activeShifts.add(a.getShiftLabel() + " - " + a.getRoomNumber());
-                if (activeShift != null && activeShift.getId().equals(a.getShiftId())) {
-                    if (currentShift == null) {
-                        currentShift = a;
-                    } else if ("In-charge".equalsIgnoreCase(a.getWorkType()) || "Ward In-charge".equalsIgnoreCase(a.getWorkType()) || "WARD_INCHARGE".equalsIgnoreCase(a.getWorkType())) {
-                        currentShift = a; // Prefer In-charge if multiple found
+        for (com.hms.Backend.admin.model.AdminDutyShiftAssignment a : todayAssignments) {
+            if (nurseId.equals(a.getStaffId())) {
+                com.hms.Backend.admin.model.AdminDutyScheduleShift shift = a.getShift();
+                if (shift != null) {
+                    String label = shift.getShiftLabel() + (shift.getUnit() != null ? " - " + shift.getUnit().getUnitName() : "");
+                    activeShifts.add(label);
+
+                    if (shift.getStartTime() != null && shift.getEndTime() != null) {
+                        try {
+                            java.time.LocalTime start = java.time.LocalTime.parse(shift.getStartTime().trim(), TIME_FORMATTER);
+                            java.time.LocalTime end = java.time.LocalTime.parse(shift.getEndTime().trim(), TIME_FORMATTER);
+                            boolean isActive = false;
+                            
+                            if (start.isAfter(end)) {
+                                if (now.equals(start) || now.isAfter(start) || now.equals(end) || now.isBefore(end)) {
+                                    isActive = true;
+                                }
+                            } else {
+                                if ((now.equals(start) || now.isAfter(start)) && (now.equals(end) || now.isBefore(end))) {
+                                    isActive = true;
+                                }
+                            }
+
+                            if (isActive) {
+                                currentAssignment = a;
+                            }
+                        } catch (Exception e) {}
                     }
                 }
             }
         }
+        
+        // Fallback: If no shift is actively matching the current exact time, pick the first one for today
+        if (currentAssignment == null && todayAssignments.stream().anyMatch(a -> nurseId.equals(a.getStaffId()))) {
+            currentAssignment = todayAssignments.stream()
+                .filter(a -> nurseId.equals(a.getStaffId()))
+                .findFirst().orElse(null);
+        }
+        
         dto.setShiftAssignments(activeShifts);
 
-        String category = nurse.getNurseCategory() != null ? nurse.getNurseCategory() : nurse.getNurseType();
-        String assignmentType = category != null ? category : "STAFF_NURSE";
-        
-        if (currentShift != null) {
-            dto.setShiftId(currentShift.getShiftId());
-            dto.setShiftLabel(currentShift.getShiftLabel());
-            dto.setShiftDate(currentShift.getAssignmentDate() != null ? currentShift.getAssignmentDate().toString() : null);
-            dto.setWorkType(currentShift.getWorkType());
-            dto.setTargetName(currentShift.getRoomNumber());
-            dto.setAssignedWardCode(currentShift.getWardUnit()); // fallback target string
+        if (currentAssignment != null && currentAssignment.getShift() != null) {
+            com.hms.Backend.admin.model.AdminDutyScheduleShift shift = currentAssignment.getShift();
+            dto.setShiftId(shift.getId());
+            dto.setShiftLabel(shift.getShiftLabel());
+            dto.setShiftDate(currentAssignment.getDutyDate() != null ? currentAssignment.getDutyDate().toString() : null);
+            dto.setWorkType("WARD_INCHARGE"); // Adjust based on requirement or keep default
+            
+            if (shift.getUnit() != null) {
+                String unitName = shift.getUnit().getUnitName(); // "CardiologyTest-DEP-002-B (DEP-002)"
+                dto.setTargetName(unitName);
+                
+                // Extract ward code (everything before space)
+                String wardCode = unitName;
+                if (wardCode.contains(" ")) {
+                    wardCode = wardCode.substring(0, wardCode.indexOf(" "));
+                }
+                dto.setAssignedWardCode(wardCode);
+                dto.setWardCode(wardCode);
 
-            if (currentShift.getWorkType() != null && currentShift.getWorkType().equalsIgnoreCase("In-charge")) {
-                dto.setIsIncharge(true);
-            }
-
-            // Attempt to resolve target/clinicalAreaType from WardRepository
-            if (currentShift.getRoomNumber() != null) {
-                Optional<Ward> targetWardOpt = wardRepository.findByWardCode(currentShift.getRoomNumber());
+                Optional<Ward> targetWardOpt = wardRepository.findByWardCode(wardCode);
                 if (targetWardOpt.isPresent()) {
                     Ward targetWard = targetWardOpt.get();
                     dto.setTargetId(targetWard.getId());
                     dto.setTargetType("WARD");
                     dto.setClinicalAreaType(targetWard.getClinicalAreaType());
-                    dto.setWardCode(targetWard.getWardCode());
-                } else {
-                    // Fallback string matching if not found in DB
-                    String room = currentShift.getRoomNumber().toUpperCase();
-                    if (room.contains("OT") || room.contains("OPERATING")) dto.setClinicalAreaType("OPERATION_THEATRE_ROOM");
-                    else if (room.contains("DRESSING")) dto.setClinicalAreaType("DRESSING_ROOM");
-                    else if (room.contains("OPD") || room.contains("OUTPATIENT")) dto.setClinicalAreaType("OPD_CONSULTATION_ROOM");
-                    else if (room.contains("ICU")) dto.setClinicalAreaType("ICU_UNIT");
-                    else dto.setClinicalAreaType("INPATIENT_WARD");
+                    
+                    if (targetWard.getDepartmentId() != null) {
+                        dto.setAssignedDepartmentId(targetWard.getDepartmentId());
+                        dto.setAssignedDepartmentName(targetWard.getDepartmentName());
+                        dto.setAssignedDepartmentCode(targetWard.getDepartmentCode());
+                    }
                 }
             }
         }

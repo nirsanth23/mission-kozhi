@@ -38,6 +38,14 @@ public class WardService {
                 long wardCount = wardRepository.countByDepartmentId(dept.getId());
                 String suffix = getSuffixFromCount(wardCount);
                 String wardCode = dept.getName().replaceAll("\\s+", "") + "-" + dept.getCode() + "-" + suffix;
+                
+                // Ensure the generated ward code and name are unique
+                while (wardRepository.findByWardCode(wardCode).isPresent() || wardRepository.findByNameIgnoreCase(wardCode).isPresent()) {
+                    wardCount++;
+                    suffix = getSuffixFromCount(wardCount);
+                    wardCode = dept.getName().replaceAll("\\s+", "") + "-" + dept.getCode() + "-" + suffix;
+                }
+
                 ward.setWardCode(wardCode);
                 
                 // If name is not provided, use ward code as name
@@ -55,6 +63,11 @@ public class WardService {
 
         if (ward.getClinicalAreaType() == null || ward.getClinicalAreaType().trim().isEmpty()) {
             ward.setClinicalAreaType("INPATIENT_WARD");
+        }
+
+        // Check for duplicate name
+        if (wardRepository.findByNameIgnoreCase(ward.getName()).isPresent()) {
+            throw new IllegalArgumentException("Ward with name '" + ward.getName() + "' already exists.");
         }
 
         // 1. Save the Ward first

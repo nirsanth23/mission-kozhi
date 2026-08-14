@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Activity, Eye, Plus, ChevronDown, RefreshCw } from "lucide-react";
-import { getNursePatients, updatePatientVitalsStatus } from "../../../services/nurseService";
+import { getWardContextPatients, updatePatientVitalsStatus } from "../../../services/nurseService";
 import toast from "react-hot-toast";
 import NurseLayout from "../component/layout/NurseLayout";
 
@@ -22,8 +22,7 @@ export default function NurseVitals() {
   const fetchVitals = async () => {
     setLoading(true);
     try {
-      const nurseId = getNurseId();
-      const response = await getNursePatients(nurseId);
+      const response = await getWardContextPatients();
       const mappedData = response.data.map(p => {
         let mappedStatus = "normal";
         if (p.status?.toLowerCase() === "critical") mappedStatus = "critical";

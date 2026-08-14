@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Loader2, PlayCircle, MonitorStop, RefreshCcw, Cpu } from 'lucide-react';
+import { Search, Loader2, PlayCircle, MonitorStop, RefreshCcw, Cpu, FileText } from 'lucide-react';
 import Swal from 'sweetalert2';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
@@ -185,9 +185,15 @@ function TestProcessing() {
 
                         <div className="flex justify-center">
                           {test.status === 'PROCESSING' ? (
-                            <span className="flex items-center gap-1 text-orange-700 font-bold text-xs bg-orange-100 px-2 py-0.5 rounded-full uppercase">
-                              <MonitorStop size={12} /> Processing
-                            </span>
+                            test.resultStatus === 'DRAFT' ? (
+                              <span className="flex items-center gap-1 text-teal-700 font-bold text-xs bg-teal-100 px-2 py-0.5 rounded-full uppercase">
+                                <FileText size={12} /> Draft Saved
+                              </span>
+                            ) : (
+                              <span className="flex items-center gap-1 text-orange-700 font-bold text-xs bg-orange-100 px-2 py-0.5 rounded-full uppercase">
+                                <MonitorStop size={12} /> Processing
+                              </span>
+                            )
                           ) : (
                             <span className="text-purple-700 font-bold text-xs bg-purple-100 px-2 py-0.5 rounded-full uppercase">Awaiting Machine</span>
                           )}
@@ -202,12 +208,20 @@ function TestProcessing() {
                             >
                               {processingId === test.itemId ? <Loader2 size={13} className="animate-spin" /> : <><PlayCircle size={13} /> Send to Machine</>}
                             </button>
+                          ) : test.resultStatus === 'PENDING_VALIDATION' ? (
+                            <span className="text-amber-700 font-bold text-[11px] bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg inline-flex items-center justify-center whitespace-nowrap uppercase tracking-wider">
+                              Validation
+                            </span>
                           ) : (
                             <Link
                               to={`/lab/upload/${test.itemId}`}
-                              className="text-[#061E8A] border border-[#061E8A] px-3 py-1.5 rounded-lg text-[11px] font-bold hover:bg-blue-50 inline-flex items-center justify-center whitespace-nowrap"
+                              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center justify-center whitespace-nowrap ${
+                                test.resultStatus === 'DRAFT'
+                                  ? 'text-teal-600 border border-teal-500 hover:bg-teal-50'
+                                  : 'text-[#061E8A] border border-[#061E8A] hover:bg-blue-50'
+                              }`}
                             >
-                              Enter Results
+                              {test.resultStatus === 'DRAFT' ? 'Continue Draft' : 'Enter Results'}
                             </Link>
                           )}
                         </div>

@@ -492,32 +492,6 @@ const BloodBank = () => {
             </span>
             <h2 className="text-base font-bold text-gray-900 tracking-tight">Pending Transfusion Requests</h2>
           </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={() => Swal.fire({
-                title: 'Export Requests Log',
-                text: 'Preparing requests report in Excel format...',
-                icon: 'info',
-                confirmButtonColor: '#061E8A'
-              })}
-              className="flex items-center gap-1.5 px-6 py-2.5 border border-gray-250 bg-white hover:bg-gray-50 text-gray-750 font-bold text-[13.5px] rounded-lg transition-colors shadow-sm cursor-pointer outline-none shrink-0"
-            >
-              <Download size={13} />
-              Export Log
-            </button>
-            <button
-              onClick={() => Swal.fire({
-                title: 'All Transfusions List',
-                text: 'Loading historic and current transfusion queue...',
-                icon: 'info',
-                confirmButtonColor: '#061E8A'
-              })}
-              className="flex items-center gap-1.5 px-6 py-2.5 bg-[#061E8A] hover:bg-[#0A2BA8] text-white rounded-lg text-[13.5px] font-bold transition-colors shadow-sm cursor-pointer outline-none shrink-0"
-            >
-              View All
-            </button>
-          </div>
         </div>
 
         {/* Requests Table */}

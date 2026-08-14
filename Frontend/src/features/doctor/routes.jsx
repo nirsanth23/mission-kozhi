@@ -8,6 +8,8 @@ import AddNotes from './pages/AddNotes';
 import PatientNotesView from './pages/PatientNotesView';
 import Prescribe from './pages/Prescribe';
 import RequestTest from './pages/RequestTest';
+import ScheduleSurgery from './pages/ScheduleSurgery';
+import RequestDressing from './pages/RequestDressing';
 
 import Ward from './pages/Ward';
 import Appointments from './pages/Appointments';
@@ -23,10 +25,9 @@ import MedicalReports from './pages/MedicalReports';
 import MedicalRecords from './pages/MedicalRecords';
 import ReportDetails from './pages/ReportDetails';
 import BloodBank from './pages/BloodBank';
-import Dietary from './pages/Dietary';
-import PatientDietaryDetail from './pages/PatientDietaryDetail';
 import DoctorProfile from './pages/DoctorProfile';
 import Prescriptions from './pages/Prescriptions';
+import OTManagement from './pages/OTManagement';
 
 const PlaceholderPage = ({ title }) => (
   <div className="p-8 bg-white rounded-3xl border border-gray-200 shadow-sm">
@@ -54,12 +55,10 @@ function DoctorRoutes() {
         {/* New Navigation Routes */}
         <Route path="reports" element={<MedicalReports />} />
         <Route path="reports/:reportId" element={<ReportDetails />} />
-        <Route path="ot" element={<PlaceholderPage title="Operation Theatre" />} />
+        <Route path="ot" element={<OTManagement />} />
         <Route path="records" element={<MedicalRecords />} />
         <Route path="records/:reportId" element={<ReportDetails />} />
         <Route path="blood-bank" element={<BloodBank />} />
-        <Route path="dietary" element={<Dietary />} />
-        <Route path="dietary/:patientId" element={<PatientDietaryDetail />} />
         <Route path="prescriptions" element={<Prescriptions />} />
         <Route path="profile" element={<DoctorProfile />} />
 
@@ -71,6 +70,8 @@ function DoctorRoutes() {
         <Route path="patients/:id/visits/:visitId" element={<PatientNotesView />} />
         <Route path="patients/:id/prescribe" element={<Prescribe />} />
         <Route path="patients/:id/request-test" element={<RequestTest />} />
+        <Route path="patients/:id/schedule-surgery" element={<ScheduleSurgery />} />
+        <Route path="patients/:id/request-dressing" element={<RequestDressing />} />
         <Route path="*" element={<Navigate to="/doctor" replace />} />
       </Route>
     </>

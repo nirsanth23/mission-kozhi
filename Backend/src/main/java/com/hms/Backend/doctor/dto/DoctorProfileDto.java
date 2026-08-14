@@ -16,6 +16,7 @@ public class DoctorProfileDto {
     private String profilePicture;
     private Boolean active;
     private String wardNumber;
+    private String consultationRoom;
 
     public DoctorProfileDto() {}
 
