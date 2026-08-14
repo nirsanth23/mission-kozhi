@@ -1623,7 +1623,7 @@ export default function AmbulanceManagement() {
 
       {/* Assignment Modal */}
       {isAssignModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40  p-4">
           <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-md shadow-2xl p-6 relative">
             <button 
               onClick={() => setIsAssignModalOpen(false)}
@@ -1709,7 +1709,7 @@ export default function AmbulanceManagement() {
 
       {/* New Booking Request Modal */}
       {isNewBookingModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40  p-4">
           <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-lg shadow-2xl p-6 relative max-h-[90vh] overflow-y-auto">
             <button 
               onClick={() => setIsNewBookingModalOpen(false)}
@@ -1867,7 +1867,7 @@ export default function AmbulanceManagement() {
 
       {/* New Vehicle Modal */}
       {isNewVehicleModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40  p-4">
           <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-lg shadow-2xl p-6 relative max-h-[90vh] overflow-y-auto">
             <button 
               onClick={() => setIsNewVehicleModalOpen(false)}
@@ -2007,7 +2007,7 @@ export default function AmbulanceManagement() {
 
       {/* New Driver Modal */}
       {isNewDriverModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40  p-4">
           <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-lg shadow-2xl p-6 relative max-h-[90vh] overflow-y-auto">
             <button 
               onClick={() => setIsNewDriverModalOpen(false)}
@@ -2165,7 +2165,7 @@ export default function AmbulanceManagement() {
 
       {/* New Shift Modal */}
       {isNewShiftModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40  p-4">
           <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-md shadow-2xl p-6 relative">
             <button 
               onClick={() => setIsNewShiftModalOpen(false)}
@@ -2269,7 +2269,7 @@ export default function AmbulanceManagement() {
 
       {/* Edit Vehicle Modal */}
       {isEditVehicleModalOpen && currentVehicleForEdit && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40  p-4">
           <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-lg shadow-2xl p-6 relative max-h-[90vh] overflow-y-auto">
             <button 
               onClick={() => setIsEditVehicleModalOpen(false)}
@@ -2383,7 +2383,7 @@ export default function AmbulanceManagement() {
 
       {/* Driver Detail Profile Modal */}
       {isDriverDetailModalOpen && currentDriverForDetail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40  p-4">
           <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-2xl shadow-2xl p-6 relative max-h-[90vh] overflow-y-auto">
             <button 
               onClick={() => setIsDriverDetailModalOpen(false)}

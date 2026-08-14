@@ -41,7 +41,7 @@ const INITIAL_LOGS = [
   }
 ];
 
-const getCategoryCode = (categoryName) => {
+export const getCategoryCode = (categoryName) => {
   if (!categoryName) return "GEN";
   const cat = categoryName.trim().toLowerCase();
   if (cat.includes("equipment")) return "EQU";
@@ -52,7 +52,7 @@ const getCategoryCode = (categoryName) => {
   return clean.slice(0, 3) || "GEN";
 };
 
-const generateAssetId = (categoryName, currentAssets = []) => {
+export const generateAssetId = (categoryName, currentAssets = []) => {
   const code = getCategoryCode(categoryName);
   const regex = new RegExp(`^AST-${code}-(\\d+)$`, "i");
   let maxNum = 0;
@@ -328,12 +328,25 @@ export default function Assets() {
     }
   };
 
-  // Handle Form Submit
   const handleFormSubmit = async (e) => {
     e.preventDefault();
     if (!form.name.trim() || !form.location.trim() || !form.purchaseValue) {
       Swal.fire("Error", "Please fill out all required fields.", "error");
       return;
+    }
+
+    const purchaseVal = parseFloat(form.purchaseValue);
+    if (isNaN(purchaseVal) || purchaseVal < 0) {
+      Swal.fire("Error", "Purchase value cannot be negative.", "error");
+      return;
+    }
+
+    if (form.currentValue) {
+      const currentVal = parseFloat(form.currentValue);
+      if (isNaN(currentVal) || currentVal < 0) {
+        Swal.fire("Error", "Current value cannot be negative.", "error");
+        return;
+      }
     }
 
     const payload = {
@@ -967,7 +980,7 @@ export default function Assets() {
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           {/* Backdrop */}
-          <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={() => setIsModalOpen(false)} />
+          <div className="absolute inset-0 bg-slate-900/50 " onClick={() => setIsModalOpen(false)} />
 
           {/* Modal Content */}
           <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-100 overflow-hidden z-10 animate-in zoom-in-95 duration-200">
@@ -1112,7 +1125,7 @@ export default function Assets() {
       {/* MODAL 2: Audit Checklist Modal */}
       {isAuditModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={() => setIsAuditModalOpen(false)} />
+          <div className="absolute inset-0 bg-slate-900/50 " onClick={() => setIsAuditModalOpen(false)} />
 
           <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-100 overflow-hidden z-10 animate-in zoom-in-95 duration-200">
             <div className="bg-[#061E8A] text-white px-6 py-4 flex items-center justify-between">
@@ -1170,7 +1183,7 @@ export default function Assets() {
       {/* MODAL 3: Activity Log Modal */}
       {isActivityModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={() => setIsActivityModalOpen(false)} />
+          <div className="absolute inset-0 bg-slate-900/50 " onClick={() => setIsActivityModalOpen(false)} />
 
           <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-100 overflow-hidden z-10 animate-in zoom-in-95 duration-200">
             <div className="bg-[#061E8A] text-white px-6 py-4 flex items-center justify-between">

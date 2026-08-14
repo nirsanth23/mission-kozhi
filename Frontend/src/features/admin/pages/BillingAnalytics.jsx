@@ -431,7 +431,7 @@ export default function BillingAnalytics() {
 
       {/* CREATE INVOICE MODAL */}
       {activeModal === 'createInvoice' && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm print:hidden">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4  print:hidden">
           <div className="bg-white rounded-2xl w-full max-w-3xl shadow-2xl flex flex-col max-h-[90vh]">
             <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-[#0A1B44] text-white rounded-t-2xl">
               <h2 className="text-xl font-bold flex items-center gap-2"><FileText/> Create New Invoice</h2>
@@ -498,7 +498,7 @@ export default function BillingAnalytics() {
 
       {/* INVOICE DETAIL / REVIEW DRAWER */}
       {activeModal === 'invoiceDetail' && selectedInvoice && (
-        <div className="fixed inset-0 z-[60] flex justify-end bg-black/60 backdrop-blur-sm print:hidden">
+        <div className="fixed inset-0 z-[60] flex justify-end bg-black/60  print:hidden">
           <div className="w-full max-w-2xl bg-white h-full shadow-2xl flex flex-col animate-slide-in-right">
             <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-[#0A1B44] text-white">
               <div>
@@ -616,7 +616,7 @@ export default function BillingAnalytics() {
 
       {/* RECEIVE PAYMENT MODAL */}
       {activeModal === 'payment' && selectedInvoice && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm print:hidden">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4  print:hidden">
           <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl p-6">
             <h3 className="font-bold text-xl mb-4 text-[#0A1B44] flex items-center gap-2"><DollarSign/> Process Payment</h3>
             <div className="bg-blue-50 p-3 rounded-lg mb-4 text-center border border-blue-100">
@@ -662,7 +662,7 @@ export default function BillingAnalytics() {
 
       {/* PROCESS REFUND MODAL */}
       {activeModal === 'refund' && selectedInvoice && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm print:hidden">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4  print:hidden">
           <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl p-6">
             <h3 className="font-bold text-xl mb-4 text-red-600 flex items-center gap-2"><FileDown/> Process Refund</h3>
             <p className="text-sm text-gray-600 mb-4">Processing refund for Invoice <strong>{selectedInvoice.invoiceNumber}</strong>. Total paid was ${(selectedInvoice.amountPaid || 0).toFixed(2)}.</p>
@@ -709,7 +709,7 @@ export default function BillingAnalytics() {
 
       {/* RECEIPT VIEW MODAL */}
       {activeModal === 'receipt' && selectedTxn && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm print:hidden">
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4  print:hidden">
           <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col">
             <div className="bg-gray-100 p-4 border-b flex justify-between items-center">
               <h3 className="font-bold text-gray-700">Transaction Receipt</h3>

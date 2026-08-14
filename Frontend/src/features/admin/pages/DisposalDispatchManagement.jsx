@@ -564,7 +564,7 @@ export default function DisposalDispatchManagement() {
 
       {/* Details Side-Drawer/Modal */}
       {selectedRecord && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex justify-end animate-in fade-in duration-200">
+        <div className="fixed inset-0 bg-black/40  z-[100] flex justify-end animate-in fade-in duration-200">
           <div className="w-full max-w-lg bg-white h-full shadow-2xl flex flex-col animate-in slide-in-from-right duration-300">
 
             {/* Drawer Header */}

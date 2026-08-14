@@ -7,11 +7,13 @@ import {
   Search,
   Filter,
   AlertCircle,
-  TrendingUp
+  TrendingUp,
+  Download
 } from "lucide-react";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import { getPrescriptionRows } from "../utils/prescriptionViewModels.js";
+import Swal from "sweetalert2";
 
 function normalizeStatus(value) {
   if (!value || typeof value !== "string") return "";
@@ -41,7 +43,7 @@ function getRowDate(row) {
 }
 
 export default function Prescriptions() {
-  const { pendingPrescriptions, patientHistory } = usePrescription();
+  const { pendingPrescriptions, patientHistory, cancelPrescription } = usePrescription();
   const { medicines } = useMedicines();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -64,6 +66,44 @@ export default function Prescriptions() {
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
 
+  const overduePrescriptions = useMemo(() => {
+    const now = new Date();
+    return pendingPrescriptions.filter(p => {
+      if (!p.queuedAt) return false;
+      const timeDiff = now - new Date(p.queuedAt);
+      return timeDiff > 24 * 60 * 60 * 1000;
+    });
+  }, [pendingPrescriptions]);
+
+  const handleCancelOverdue = (p) => {
+    Swal.fire({
+      title: "Cancel Overdue Prescription?",
+      text: `Are you sure you want to cancel the pending prescription for ${p.patientName || p.pid || "this patient"}?`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#d33",
+      cancelButtonColor: "#3085d6",
+      confirmButtonText: "Yes, cancel it!",
+      cancelButtonText: "No, keep pending"
+    }).then(async (result) => {
+      if (result.isConfirmed) {
+        try {
+          await cancelPrescription(p.dbId, "Cancelled due to being overdue for more than 24 hours");
+          Swal.fire({
+            title: "Cancelled!",
+            text: "Prescription has been cancelled and soft-deleted.",
+            icon: "success",
+            timer: 1800,
+            showConfirmButton: false
+          });
+        } catch (err) {
+          console.error(err);
+          Swal.fire("Error", "Failed to cancel the prescription.", "error");
+        }
+      }
+    });
+  };
+
   // Status Tab selection configuration
   const activeTab = searchParams.get("tab") || "pending";
 
@@ -80,7 +120,13 @@ export default function Prescriptions() {
   const allPendingRows = useMemo(
     () => {
       const rows = getPrescriptionRows("pending", pendingPrescriptions, patientHistory, medicines);
-      return rows.slice().sort((a, b) => getRowDate(b) - getRowDate(a));
+      return rows.slice().sort((a, b) => {
+        const priorityOrder = { CRITICAL: 1, URGENT: 2, ROUTINE: 3 };
+        const pA = priorityOrder[a.priority] || 3;
+        const pB = priorityOrder[b.priority] || 3;
+        if (pA !== pB) return pA - pB;
+        return getRowDate(b) - getRowDate(a);
+      });
     },
     [pendingPrescriptions, patientHistory, medicines]
   );
@@ -211,7 +257,35 @@ export default function Prescriptions() {
             Overview for {formatOverviewDate()} • <span className="text-slate-400">Shift: {shiftLabel} (Inpatient)</span>
           </p>
         </div>
+        <div>
+          <button className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2 rounded-lg font-bold text-slate-700 text-xs shadow-sm hover:bg-slate-50 transition-colors cursor-pointer">
+            <Download size={16} /> Export Metrics
+          </button>
+        </div>
       </div>
+
+      {/* OVERDUE PRESCRIPTIONS WARNING BANNERS */}
+      {overduePrescriptions.map((p) => (
+        <div key={p.dbId || p.pid} className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl flex items-center justify-between shadow-sm animate-in fade-in slide-in-from-top-2 duration-300">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-red-100 text-red-600 rounded-lg shrink-0">
+              <AlertCircle size={18} />
+            </div>
+            <div>
+              <p className="text-xs font-black text-red-800 uppercase tracking-wide">Pending Action Required</p>
+              <p className="text-sm font-semibold text-red-700 mt-0.5">
+                Prescription for <span className="font-extrabold">{p.patientName || p.pid || "Unknown Patient"}</span> has been pending for over 24 hours (Received: {new Date(p.queuedAt).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}).
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => handleCancelOverdue(p)}
+            className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold shadow-md shadow-red-900/10 transition-colors shrink-0 cursor-pointer"
+          >
+            Cancel Prescription
+          </button>
+        </div>
+      ))}
 
       {/* TOP STAT CARDS */}
       <div className="grid grid-cols-4 gap-6 mb-8">
@@ -540,28 +614,11 @@ export default function Prescriptions() {
           </div>
         )}
       </div>
-
-      {/* FOOTER INFORMATIONAL SAFETY BANNER */}
-      <div className="mt-6 bg-[#FFFFFF] rounded-xl border border-slate-100 p-4 flex flex-col sm:flex-row justify-between items-center gap-4 shadow-sm">
-        <div className="flex items-center gap-3">
-          <div className="h-5 w-5 bg-blue-50 border border-blue-200 rounded-full flex items-center justify-center text-blue-600 font-bold text-xs">✓</div>
-          <p className="text-[11px] font-semibold text-slate-500 leading-relaxed">
-            Ensure accuracy in dispensing and always verify the prescription. Patient safety is our priority.
-          </p>
-        </div>
-        <div className="flex items-center gap-4">
-          <div className="text-right">
-            <p className="text-[11px] font-extrabold text-slate-800">Need Help?</p>
-            <p className="text-[10px] text-slate-400 font-medium">Contact support for any assistance</p>
-          </div>
-          <button type="button" className="border border-slate-200 bg-white text-slate-700 font-bold text-xs px-4 py-2 rounded-lg hover:bg-slate-50 transition-colors">
-            Contact Support
-          </button>
-        </div>
-      </div>
     </div>
   );
 }
+
+
 
 // Cleaned and horizontally leveled FilterTab subcomponent
 function FilterTab({ label, count, active, onClick }) {
