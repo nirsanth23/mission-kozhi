@@ -23,6 +23,7 @@ import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import HeadNurseDashboard from "./HeadNurseDashboard";
+import NurseConfirmModal from "../component/common/NurseConfirmModal";
 
 export default function NurseDashboard() {
   const navigate = useNavigate();
@@ -50,6 +51,7 @@ export default function NurseDashboard() {
   const [activeTaskMenu, setActiveTaskMenu] = useState(null);
   const [showTaskModal, setShowTaskModal] = useState(false);
   const [newTask, setNewTask] = useState({ time: "", title: "", subtitle: "" });
+  const [deleteTaskTarget, setDeleteTaskTarget] = useState(null);
 
   const getNurseId = () => {
     const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
@@ -154,18 +156,20 @@ export default function NurseDashboard() {
     }
   };
 
-  const handleDeleteTask = async (id) => {
-    const confirmed = await modal.confirm({
-      title: "Delete Task",
-      message: "Are you sure you want to delete this task?",
-      confirmText: "Delete",
-      cancelText: "Cancel"
-    });
-    if (!confirmed) return;
+  const handleDeleteTask = (id) => {
+    setDeleteTaskTarget(id);
+  };
+
+  const confirmDeleteTaskAction = async () => {
+    if (!deleteTaskTarget) return;
+    const id = deleteTaskTarget;
+    setDeleteTaskTarget(null);
+
     try {
       await deleteNurseTask(id);
       setActiveTaskMenu(null);
       fetchTasks();
+      toast.success("Task deleted successfully.");
     } catch (error) {
       console.error("Error deleting task:", error);
       toast.error("Failed to delete task.");
@@ -555,6 +559,26 @@ export default function NurseDashboard() {
           </div>
         </div>
       )}
+      <NurseConfirmModal
+        open={!!deleteTaskTarget}
+        title="Delete Schedule Task"
+        message="Are you sure you want to permanently delete this schedule task? This action cannot be undone."
+        confirmText="Confirm Delete"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        showReason={true}
+        reasonPlaceholder="-- Select Reason for Deletion --"
+        reasons={[
+          { value: "Completed Early", label: "Task completed early" },
+          { value: "Patient Discharged", label: "Patient discharged / transfer" },
+          { value: "Assigned to Another Nurse", label: "Assigned to another nurse" },
+          { value: "Incorrect Entry", label: "Incorrect Entry" },
+          { value: "Other", label: "Other (Specify...)" }
+        ]}
+        onConfirm={confirmDeleteTaskAction}
+        onCancel={() => setDeleteTaskTarget(null)}
+      />
     </NurseLayout>
   );
 }
