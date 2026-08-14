@@ -20,6 +20,9 @@ public class InpatientHistory {
     @Column(name = "patient_id", nullable = false)
     private String patientId;
 
+    @Column(name = "patient_name")
+    private String patientName;
+
     @Column(name = "action_type", nullable = false)
     private String actionType; // ADMITTED, MOVED, DISCHARGED
 
@@ -38,4 +41,16 @@ public class InpatientHistory {
 
     @Column(name = "previous_bed")
     private String previousBed;
+
+    @Column(name = "admit_doctor_id")
+    private String admitDoctorId;
+
+    @Column(name = "admit_doctor_name")
+    private String admitDoctorName;
+
+    @Column(name = "discharge_doctor_id")
+    private String dischargeDoctorId;
+
+    @Column(name = "discharge_doctor_name")
+    private String dischargeDoctorName;
 }

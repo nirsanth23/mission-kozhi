@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronRight, ChevronLeft, Sparkles, TrendingUp, Users, Clock, ArrowRight } from 'lucide-react';
+import { ChevronRight, ChevronLeft, Sparkles, TrendingUp, Users, Clock, ArrowRight, User } from 'lucide-react';
 import { getDoctorPatients, getDoctorEmergencyPatients } from '../api/patientsApi';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { getDoctorAppointments, getTodaysRemainingAppointments, getTodaysAppointments } from '../api/appointmentsApi';
@@ -344,21 +344,6 @@ const Dashboard = () => {
           <h1 className="text-[26px] font-extrabold text-[#061E8A] tracking-tight leading-tight">Clinical Dashboard</h1>
           <p className="text-[13px] text-gray-500 font-medium mt-1">Daily overview and operational insights for Oct 24, 2023.</p>
         </div>
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            onClick={handleGenerateReport}
-            className="px-5 py-2.5 rounded-lg border border-[#061E8A] text-[#061E8A] bg-white font-bold text-[13px] hover:bg-blue-50/40 transition-all shadow-sm cursor-pointer outline-none"
-          >
-            Generate Report
-          </button>
-          <button
-            onClick={handleUrgentCallout}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#061E8A] text-white font-bold text-[13px] hover:bg-[#0A2BA8] transition-colors shadow-md cursor-pointer outline-none"
-          >
-            <StarOfLifeIcon />
-            Urgent Call-out
-          </button>
-        </div>
       </div>
 
       {/* ================= STATISTICS CARDS ================= */}
@@ -378,13 +363,16 @@ const Dashboard = () => {
           </div>
         </div>
 
-        {/* Avg. Wait Time */}
+        {/* Ward Duty / Consultation Room */}
         <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow duration-300">
           <div>
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Avg. Wait Time</h3>
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+              {doctor?.consultationRoom ? 'Consultation Room' : 'Ward Duty'}
+            </h3>
             <div className="flex items-baseline gap-1.5 mt-2">
-              <span className="text-[28px] font-extrabold text-[#061E8A] leading-none">{avgWaitTimeStr}</span>
-              <span className="text-[12px] font-bold text-red-500">-2 min</span>
+              <span className="text-[28px] font-extrabold text-[#061E8A] leading-none">
+                {doctor?.consultationRoom || doctor?.wardNumber || 'Unassigned'}
+              </span>
             </div>
           </div>
           <div className="w-11 h-11 bg-[#EAF6FF] text-[#061E8A] rounded-full flex items-center justify-center shrink-0">
@@ -450,37 +438,43 @@ const Dashboard = () => {
             </div>
 
             {/* Schedule Items List */}
-            <div className="flex flex-col gap-3">
-              {displayAppointments.map((appt) => {
-                const isConfirmed = appt.status === 'CONFIRMED' || appt.status === 'COMPLETED';
-                return (
-                  <div
-                    key={appt.id}
-                    className={`flex flex-col sm:flex-row sm:items-center justify-between p-4 border-l-4 rounded-r-2xl border border-gray-100/80 transition-all ${
-                      isConfirmed 
-                        ? 'border-l-[#061E8A] bg-[#F4F9FF]/80 hover:bg-[#F4F9FF]' 
-                        : 'border-l-gray-300 bg-gray-50/30 hover:bg-gray-50/70'
-                    }`}
-                  >
-                    <div className="flex items-start gap-4">
-                      <span className="text-[13.5px] font-bold text-gray-600 w-20 pt-0.5 shrink-0">{appt.time}</span>
-                      <div>
-                        <h4 className="font-bold text-[14px] text-[#061E8A] leading-tight">
-                          {appt.type}: {appt.name}
-                        </h4>
-                        <p className="text-xs text-gray-400 font-medium mt-1">{appt.notes}</p>
+            <div className="flex flex-col gap-3 max-h-[352px] overflow-y-auto pr-1">
+              {displayAppointments.length === 0 ? (
+                <div className="flex items-center justify-center h-[352px] text-gray-400 text-sm font-medium">
+                  No appointments scheduled.
+                </div>
+              ) : (
+                displayAppointments.map((appt) => {
+                  const isConfirmed = appt.status === 'CONFIRMED' || appt.status === 'COMPLETED';
+                  return (
+                    <div
+                      key={appt.id}
+                      className={`flex flex-col sm:flex-row sm:items-center justify-between p-4 border-l-4 rounded-r-2xl border border-gray-100/80 transition-all ${
+                        isConfirmed 
+                          ? 'border-l-[#061E8A] bg-[#F4F9FF]/80 hover:bg-[#F4F9FF]' 
+                          : 'border-l-gray-300 bg-gray-50/30 hover:bg-gray-50/70'
+                      }`}
+                    >
+                      <div className="flex items-start gap-4">
+                        <span className="text-[13.5px] font-bold text-gray-600 w-20 pt-0.5 shrink-0">{appt.time}</span>
+                        <div>
+                          <h4 className="font-bold text-[14px] text-[#061E8A] leading-tight">
+                            {appt.type}: {appt.name}
+                          </h4>
+                          <p className="text-xs text-gray-400 font-medium mt-1">{appt.notes}</p>
+                        </div>
                       </div>
+                      <span className={`text-[9.5px] font-bold uppercase px-3 py-1.5 rounded-lg tracking-wider mt-3 sm:mt-0 w-fit ${
+                        isConfirmed
+                          ? 'bg-blue-100 text-[#061E8A]'
+                          : 'bg-gray-100 text-gray-500'
+                      }`}>
+                        {appt.status}
+                      </span>
                     </div>
-                    <span className={`text-[9.5px] font-bold uppercase px-3 py-1.5 rounded-lg tracking-wider mt-3 sm:mt-0 w-fit ${
-                      isConfirmed
-                        ? 'bg-blue-100 text-[#061E8A]'
-                        : 'bg-gray-100 text-gray-500'
-                    }`}>
-                      {appt.status}
-                    </span>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
           </div>
 
@@ -564,11 +558,9 @@ const Dashboard = () => {
                 </span>
                 
                 <div className="bg-[#EAF6FF]/65 border border-[#EAF6FF] rounded-xl p-4 flex items-center gap-3.5 shadow-sm">
-                  <img
-                    src={currentlyTreating.avatar}
-                    alt={currentlyTreating.name}
-                    className="w-11 h-11 rounded-full object-cover border-2 border-white shadow-sm shrink-0"
-                  />
+                  <div className="w-11 h-11 rounded-full bg-blue-50/50 flex items-center justify-center border-2 border-white shadow-sm shrink-0">
+                    <User className="text-[#061E8A] w-6 h-6" />
+                  </div>
                   <div>
                     <h4 className="font-extrabold text-[14px] text-[#061E8A] leading-tight">
                       {currentlyTreating.name}

@@ -35,6 +35,8 @@ public class ConsultationRoomController {
             Map<String, Object> roomData = new LinkedHashMap<>();
             roomData.put("id", room.getId());
             roomData.put("roomNumber", room.getRoomNumber());
+            roomData.put("doctorId", room.getDoctorId());
+            roomData.put("doctorName", room.getDoctorName() != null ? room.getDoctorName() : "Unassigned");
 
             // Check if this room is assigned to any doctor
             String assignedDoctor = null;
@@ -45,9 +47,13 @@ public class ConsultationRoomController {
                 }
             }
 
-            if (assignedDoctor != null) {
+            if (room.getDoctorId() != null || assignedDoctor != null) {
                 roomData.put("status", "Occupied");
-                roomData.put("assignedDoctor", assignedDoctor);
+                if (room.getDoctorId() == null && assignedDoctor != null) {
+                    roomData.put("assignedDoctor", assignedDoctor);
+                } else {
+                    roomData.put("assignedDoctor", room.getDoctorName());
+                }
             } else {
                 roomData.put("status", "Available");
                 roomData.put("assignedDoctor", null);
@@ -76,6 +82,25 @@ public class ConsultationRoomController {
         return ResponseEntity.ok(Map.of("message", "Room created successfully", "room", room));
     }
 
+    @PutMapping("/{id}/assign-doctor")
+    public ResponseEntity<?> assignDoctor(@PathVariable Long id, @RequestBody Map<String, String> payload) {
+        return roomRepository.findById(id).map(room -> {
+            String doctorId = payload.get("doctorId");
+            String doctorName = payload.get("doctorName");
+
+            if (doctorId != null && !doctorId.trim().isEmpty()) {
+                room.setDoctorId(doctorId.trim());
+                room.setDoctorName(doctorName != null && !doctorName.trim().isEmpty() ? doctorName.trim() : "Assigned");
+            } else {
+                // Unassign
+                room.setDoctorId(null);
+                room.setDoctorName("Unassigned");
+            }
+            roomRepository.save(room);
+            return ResponseEntity.ok(Map.of("message", "Doctor assignment updated", "room", room));
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteRoom(@PathVariable Long id) {
         return roomRepository.findById(id).map(room -> {
@@ -83,7 +108,7 @@ public class ConsultationRoomController {
             List<AdminDoctorFeeConfig> configs = feeConfigRepository.findAll();
             boolean isOccupied = configs.stream().anyMatch(c -> room.getRoomNumber().equals(c.getRoomNumber()));
             
-            if (isOccupied) {
+            if (isOccupied || room.getDoctorId() != null) {
                 return ResponseEntity.badRequest().body(Map.of("message", "Cannot delete an occupied room"));
             }
 
