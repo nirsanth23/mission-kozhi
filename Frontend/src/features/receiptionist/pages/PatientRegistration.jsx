@@ -19,7 +19,13 @@ import {
   User,
   Contact,
   PhoneCall,
-  Calendar
+  Calendar,
+  Users,
+  Search,
+  Plus,
+  Eye,
+  FileText,
+  ClipboardList
 } from "lucide-react";
 import Swal from "sweetalert2";
 
@@ -28,6 +34,135 @@ export default function PatientRegistration() {
 
   // Next Patient ID fetched from backend in background
   const [nextPatientId, setNextPatientId] = useState("Loading...");
+
+  // Registered Patients List Modal State
+  const [registeredPatientsModalOpen, setRegisteredPatientsModalOpen] = useState(false);
+  const [registeredPatientsList, setRegisteredPatientsList] = useState([]);
+  const [regSearchQuery, setRegSearchQuery] = useState("");
+
+  const fetchNextOpdAppointmentNo = async () => {
+    try {
+      const todayStr = new Date().toISOString().split("T")[0];
+      const res = await fetch(`/api/receptionist/opd-appointments/next-number?date=${todayStr}`, { headers: getAuthHeaders() });
+      if (res.ok) {
+        const data = await res.json();
+        return data.nextAppointmentNo || 1;
+      }
+    } catch (e) {}
+    return 1;
+  };
+
+  // View Patient Full Registration Details Modal State
+  const [viewPatientModalOpen, setViewPatientModalOpen] = useState(false);
+  const [selectedPatientForView, setSelectedPatientForView] = useState(null);
+
+  // Patient Past History Modal State
+  const [historyModalOpen, setHistoryModalOpen] = useState(false);
+  const [selectedPatientForHistory, setSelectedPatientForHistory] = useState(null);
+  const [patientHistoryList, setPatientHistoryList] = useState([]);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+
+  // Plus menu popover toggle
+  const [plusMenuPatientId, setPlusMenuPatientId] = useState(null);
+
+  useEffect(() => {
+    const handler = () => setPlusMenuPatientId(null);
+    document.addEventListener("click", handler);
+    return () => document.removeEventListener("click", handler);
+  }, []);
+
+  const handleOpenRegisteredPatientsModal = async () => {
+    setRegisteredPatientsModalOpen(true);
+    try {
+      const res = await fetch("/api/patients/all", { headers: getAuthHeaders() });
+      if (res.ok) {
+        const data = await res.json();
+        const sorted = (data || []).sort((a, b) => {
+          const idA = parseInt((a.patientId || "").replace(/\D/g, "")) || a.id || 0;
+          const idB = parseInt((b.patientId || "").replace(/\D/g, "")) || b.id || 0;
+          return idB - idA;
+        });
+        setRegisteredPatientsList(sorted);
+      }
+    } catch (e) {
+      console.error("Error fetching registered patients:", e);
+    }
+  };
+
+  const handleViewPatientDetails = (patient) => {
+    setSelectedPatientForView(patient);
+    setViewPatientModalOpen(true);
+  };
+
+  const handleViewPatientHistory = async (patient) => {
+    setSelectedPatientForHistory(patient);
+    setHistoryModalOpen(true);
+    setIsLoadingHistory(true);
+    try {
+      const pId = patient.patientId || patient.nic;
+      const pName = patient.name;
+
+      // 1. Standard Consultation Appointments
+      const apptRes = await fetch("/api/appointments/all", { headers: getAuthHeaders() });
+      let standardAppts = [];
+      if (apptRes.ok) {
+        const allAppts = await apptRes.json();
+        standardAppts = (allAppts || []).filter(a =>
+          (a.patientId && a.patientId === pId) ||
+          (a.patientName && a.patientName.toLowerCase() === pName?.toLowerCase())
+        ).map(a => ({
+          id: a.id || a.appointmentId,
+          type: "Consultation",
+          doctorName: a.doctorName || a.doctor?.name || "—",
+          date: a.appointmentDate || "—",
+          timeOrRoom: a.appointmentTime || "—",
+          purpose: a.notes || "Consultation",
+          amount: a.amount ? `LKR ${parseFloat(a.amount).toFixed(2)}` : "—",
+          status: a.status || "Confirmed"
+        }));
+      }
+
+      // 2. OPD Appointments
+      const opdRes = await fetch("/api/receptionist/opd-appointments", { headers: getAuthHeaders() });
+      let opdAppts = [];
+      if (opdRes.ok) {
+        const allOpd = await opdRes.json();
+        opdAppts = (allOpd || []).filter(a =>
+          (a.patientId && a.patientId === pId) ||
+          (a.patientName && a.patientName.toLowerCase() === pName?.toLowerCase())
+        ).map(a => ({
+          id: a.id,
+          type: "OPD",
+          doctorName: a.doctorName || "—",
+          date: a.date || "—",
+          timeOrRoom: a.roomNo || "OPD Room 1",
+          purpose: a.purposeOfVisit || "General Checkup",
+          amount: a.totalPayment ? `LKR ${parseFloat(a.totalPayment).toFixed(2)}` : "LKR 500.00",
+          status: a.paymentStatus || "Pending"
+        }));
+      }
+
+      const combined = [...standardAppts, ...opdAppts].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+      setPatientHistoryList(combined);
+    } catch (e) {
+      console.error("Error fetching patient history:", e);
+    } finally {
+      setIsLoadingHistory(false);
+    }
+  };
+
+  const filteredRegisteredPatients = useMemo(() => {
+    if (!regSearchQuery.trim()) return registeredPatientsList;
+    const q = regSearchQuery.toLowerCase().trim();
+    return registeredPatientsList.filter(p => {
+      const pId = (p.patientId || p.nic || "").toLowerCase();
+      const name = (p.name || "").toLowerCase();
+      const phone = (p.mobileNumber || p.emergencyContact || "").toLowerCase();
+      const email = (p.email || "").toLowerCase();
+      const date = p.createdAt ? new Date(p.createdAt).toISOString().split("T")[0] : "";
+      return pId.includes(q) || name.includes(q) || phone.includes(q) || email.includes(q) || date.includes(q);
+    });
+  }, [registeredPatientsList, regSearchQuery]);
 
 
 
@@ -327,19 +462,20 @@ export default function PatientRegistration() {
     }
 
     // If OPD is selected, do NOT register patient immediately.
-    // Open OPD Appointment Details modal first. Patient will be registered only when Save OPD Appointment is clicked!
+    // Open OPD Appointment Details modal first with auto-generated daily sequence number!
     if (registrationCategory === "OPD") {
-      setOpdAppointmentForm({
-        patientId: nextPatientId,
-        patientName: form.fullName.trim(),
-        appointmentNo: "",
-        doctorName: "",
-        roomNo: "",
-        purpose: "",
-        totalAmount: "500.00",
-        paymentStatus: "Pending"
+      fetchNextOpdAppointmentNo().then(nextNo => {
+        setOpdAppointmentForm({
+          patientId: nextPatientId,
+          patientName: form.fullName.trim(),
+          appointmentNo: String(nextNo),
+          purpose: "",
+          totalAmount: "2000.00",
+          paymentStatus: "Paid",
+          paymentMethod: "Cash"
+        });
+        setOpdModalOpen(true);
       });
-      setOpdModalOpen(true);
       return;
     }
 
@@ -362,6 +498,7 @@ export default function PatientRegistration() {
         emergencyRelationship: form.emergencyRelationship,
         insuranceProvider: form.insuranceProvider.trim(),
         insurancePolicyNumber: form.insurancePolicyNumber.trim(),
+        category: registrationCategory,
       };
 
       const response = await fetch("/api/patients/register", {
@@ -462,6 +599,7 @@ export default function PatientRegistration() {
         emergencyRelationship: form.emergencyRelationship,
         insuranceProvider: form.insuranceProvider.trim(),
         insurancePolicyNumber: form.insurancePolicyNumber.trim(),
+        category: registrationCategory,
       };
 
       const regRes = await fetch("/api/patients/register", {
@@ -492,13 +630,14 @@ export default function PatientRegistration() {
       const payload = {
         patientId: savedPatient.patientId || nextPatientId,
         patientName: savedPatient.name || form.fullName.trim(),
-        doctorName: opdAppointmentForm.doctorName,
+        doctorName: opdAppointmentForm.doctorName || "OPD Doctor",
         date: todayStr,
         appointmentNo: String(opdAppointmentForm.appointmentNo || "1"),
         purposeOfVisit: opdAppointmentForm.purpose ? opdAppointmentForm.purpose.trim() : "",
         roomNo: opdAppointmentForm.roomNo || "OPD Room 1",
-        totalPayment: parseFloat(opdAppointmentForm.totalAmount) || 500.00,
-        paymentStatus: opdAppointmentForm.paymentStatus || "Pending"
+        totalPayment: parseFloat(opdAppointmentForm.totalAmount) || 2000.00,
+        paymentStatus: opdAppointmentForm.paymentStatus || "Paid",
+        paymentMethod: opdAppointmentForm.paymentMethod || "Cash"
       };
 
       const res = await fetch("/api/receptionist/opd-appointments", {
@@ -509,6 +648,30 @@ export default function PatientRegistration() {
         },
         body: JSON.stringify(payload)
       });
+
+      // 3. Post transaction to Consultation Billing (billing page -> consultation -> consultation transactions)
+      const billingPayload = {
+        patientName: savedPatient.name || form.fullName.trim(),
+        doctorName: "OPD",
+        appointmentId: savedPatient.patientId || nextPatientId,
+        date: todayStr,
+        amount: parseFloat(opdAppointmentForm.totalAmount) || 2000.00,
+        method: opdAppointmentForm.paymentMethod || "Cash",
+        status: "Paid"
+      };
+
+      try {
+        await fetch("/api/receptionist/consultation-billing", {
+          method: "POST",
+          headers: {
+            ...getAuthHeaders(),
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(billingPayload)
+        });
+      } catch (billingErr) {
+        console.error("Error saving consultation billing transaction for OPD:", billingErr);
+      }
 
 
 
@@ -577,6 +740,14 @@ export default function PatientRegistration() {
           <p className="text-[#6B7280] text-[14px] font-normal leading-[20px] font-['Inter',sans-serif]">Complete all mandatory sections to generate a unique patient record.</p>
         </div>
 
+        <button
+          type="button"
+          onClick={handleOpenRegisteredPatientsModal}
+          className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white text-sm font-bold rounded-lg shadow-md transition-all font-['Inter',sans-serif]"
+        >
+          <Users size={18} />
+          <span>Registered Patients</span>
+        </button>
       </div>
 
       {/* Main Flex Content */}
@@ -1206,57 +1377,20 @@ export default function PatientRegistration() {
                   />
                 </div>
 
-                {/* 2. Doctor Name (Directly below Patient Name) */}
+                {/* 2. Appointment Number (Auto-generated Daily Sequence) */}
                 <div className="space-y-1 col-span-2">
-                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
-                    Doctor Name <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    value={opdAppointmentForm.doctorName}
-                    onChange={(e) => handleDoctorSelect(e.target.value)}
-                    className="w-full h-10 px-3 border border-slate-300 rounded-lg text-sm font-medium text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
-                  >
-                    <option value="">Select Doctor</option>
-                    {doctors.map(doc => {
-                      const docDisplayName = doc.name ? (doc.name.startsWith("Dr.") ? doc.name : `Dr. ${doc.name}`) : `Doctor #${doc.id}`;
-                      return (
-                        <option key={doc.id} value={docDisplayName}>
-                          {docDisplayName} {doc.specialization ? `(${doc.specialization})` : ""}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-
-                {/* 3. Appointment Number (Blank until Doctor selected) */}
-                <div className="space-y-1">
                   <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
                     Appointment Number
                   </label>
                   <input
                     type="text"
                     readOnly
-                    value={opdAppointmentForm.appointmentNo ? `#${opdAppointmentForm.appointmentNo}` : ""}
-                    placeholder="Select doctor first"
-                    className="w-full h-10 px-3.5 bg-blue-50/60 border border-blue-200 rounded-lg text-sm font-bold text-[#061E8A] cursor-not-allowed placeholder-slate-400 font-normal"
+                    value={opdAppointmentForm.appointmentNo ? `#${opdAppointmentForm.appointmentNo}` : "#1"}
+                    className="w-full h-10 px-3.5 bg-blue-50/60 border border-blue-200 rounded-lg text-sm font-bold text-[#061E8A] cursor-not-allowed"
                   />
                 </div>
 
-                {/* 4. Room No (Single input display, blank until Doctor selected) */}
-                <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
-                    Room No <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    readOnly
-                    value={opdAppointmentForm.roomNo || (opdAppointmentForm.doctorName ? "OPD Room 1" : "")}
-                    placeholder="Select doctor first"
-                    className="w-full h-10 px-3.5 bg-slate-100 border border-slate-200 rounded-lg text-sm font-semibold text-slate-800 cursor-not-allowed placeholder-slate-400 font-normal"
-                  />
-                </div>
-
-                {/* 5. Purpose of Visit (Blank by default) */}
+                {/* 3. Purpose of Visit */}
                 <div className="space-y-1 col-span-2">
                   <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
                     Purpose of Visit <span className="text-red-500">*</span>
@@ -1270,7 +1404,7 @@ export default function PatientRegistration() {
                   />
                 </div>
 
-                {/* 6. Total Amount */}
+                {/* 4. Total Amount */}
                 <div className="space-y-1">
                   <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
                     Total Amount (LKR)
@@ -1279,22 +1413,39 @@ export default function PatientRegistration() {
                     type="number"
                     value={opdAppointmentForm.totalAmount}
                     onChange={(e) => setOpdAppointmentForm(prev => ({ ...prev, totalAmount: e.target.value }))}
-                    className="w-full h-10 px-3.5 border border-slate-300 rounded-lg text-sm font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                    className="w-full h-10 px-3.5 border border-slate-300 rounded-lg text-sm font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   />
                 </div>
 
-                {/* 7. Payment Status */}
+                {/* 5. Payment Method */}
                 <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                    Payment Method
+                  </label>
+                  <select
+                    value={opdAppointmentForm.paymentMethod || "Cash"}
+                    onChange={(e) => setOpdAppointmentForm(prev => ({ ...prev, paymentMethod: e.target.value }))}
+                    className="w-full h-10 px-3 border border-slate-300 rounded-lg text-sm font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                  >
+                    <option value="Cash">Cash</option>
+                    <option value="Card">Card</option>
+                    <option value="Online">Online</option>
+                    <option value="Insurance">Insurance</option>
+                  </select>
+                </div>
+
+                {/* 6. Payment Status */}
+                <div className="space-y-1 col-span-2">
                   <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
                     Payment Status
                   </label>
                   <select
-                    value={opdAppointmentForm.paymentStatus}
+                    value={opdAppointmentForm.paymentStatus || "Paid"}
                     onChange={(e) => setOpdAppointmentForm(prev => ({ ...prev, paymentStatus: e.target.value }))}
                     className="w-full h-10 px-3 border border-slate-300 rounded-lg text-sm font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                   >
-                    <option value="Pending">Pending</option>
                     <option value="Paid">Paid</option>
+                    <option value="Pending">Pending</option>
                   </select>
                 </div>
               </div>
@@ -1310,7 +1461,7 @@ export default function PatientRegistration() {
                 </button>
                 <button
                   type="submit"
-                  disabled={isSavingOpdAppt || !opdAppointmentForm.doctorName || !opdAppointmentForm.purpose || !opdAppointmentForm.roomNo}
+                  disabled={isSavingOpdAppt || !opdAppointmentForm.purpose}
                   className="px-6 py-2.5 bg-[#061E8A] hover:bg-[#000a3a] text-white text-sm font-bold rounded-lg shadow-md transition-all flex items-center gap-2 disabled:opacity-50"
                 >
                   {isSavingOpdAppt ? (
@@ -1328,6 +1479,368 @@ export default function PatientRegistration() {
         </div>
       )}
 
+      {/* ── REGISTERED PATIENTS LIST MODAL ── */}
+      {registeredPatientsModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-5xl rounded-2xl p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200 max-h-[90vh] flex flex-col">
+            
+            {/* Modal Header */}
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#061E8A] flex items-center justify-center font-bold">
+                  <Users size={20} />
+                </div>
+                <div>
+                  <h3 className="text-[20px] font-bold text-slate-900">Registered Patients</h3>
+                  <p className="text-xs text-slate-500 font-medium">List of all registered patients in the system</p>
+                </div>
+              </div>
+
+              {/* Search Bar */}
+              <div className="relative min-w-[300px]">
+                <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <input
+                  type="text"
+                  value={regSearchQuery}
+                  onChange={(e) => setRegSearchQuery(e.target.value)}
+                  placeholder="Search by Patient Name, ID, Phone..."
+                  className="w-full h-10 pl-9 pr-8 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#061E8A]/20 focus:border-[#061E8A] transition-all"
+                />
+                {regSearchQuery && (
+                  <button
+                    onClick={() => setRegSearchQuery("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Registered Patients Table */}
+            <div className="overflow-y-auto flex-1 my-4 border border-slate-200 rounded-xl">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider sticky top-0 bg-slate-50 z-10">
+                  <tr>
+                    <th className="py-3 px-4">Patient ID</th>
+                    <th className="py-3 px-4">Patient Name</th>
+                    <th className="py-3 px-4">Contact Number</th>
+                    <th className="py-3 px-4">Email Address</th>
+                    <th className="py-3 px-4">Registered Date</th>
+                    <th className="py-3 px-4 text-center">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
+                  {filteredRegisteredPatients.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-slate-400 font-medium">
+                        No registered patients found.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredRegisteredPatients.map((patient, idx) => {
+                      const pId = patient.patientId || patient.nic || `HMS-PAT-${patient.id || idx+1}`;
+                      const pName = patient.name || "—";
+                      const contact = patient.mobileNumber || patient.phoneNumber || patient.emergencyContact || "—";
+                      const email = patient.email || "—";
+                      const regDate = patient.createdAt ? new Date(patient.createdAt).toISOString().split("T")[0] : (patient.registeredDate || new Date().toISOString().split("T")[0]);
+
+                      return (
+                        <tr key={patient.id || patient.patientId || idx} className="hover:bg-blue-50/30 transition-colors">
+                          <td className="py-3 px-4 font-bold text-[#061E8A]">{pId}</td>
+                          <td className="py-3 px-4 font-semibold text-slate-900">{pName}</td>
+                          <td className="py-3 px-4 font-medium text-slate-700">{contact}</td>
+                          <td className="py-3 px-4 font-medium text-slate-600 truncate max-w-[180px]">{email}</td>
+                          <td className="py-3 px-4 font-medium text-slate-600">{regDate}</td>
+                          <td className="py-3 px-4 text-center">
+                            <div className="flex items-center justify-center gap-1.5 relative">
+                              {/* 1. Eye Icon: View Full Registration Details */}
+                              <button
+                                title="View Full Registration Details"
+                                onClick={() => handleViewPatientDetails(patient)}
+                                className="p-1.5 text-[#061E8A] hover:text-blue-600 transition-colors flex items-center justify-center"
+                              >
+                                <Eye size={18} />
+                              </button>
+
+                              {/* 2. Logbook Icon: Past Consultation & OPD History */}
+                              <button
+                                title="View Patient Appointment & OPD History"
+                                onClick={() => handleViewPatientHistory(patient)}
+                                className="p-1.5 text-purple-700 hover:text-purple-900 transition-colors flex items-center justify-center"
+                              >
+                                <FileText size={18} />
+                              </button>
+
+                              {/* 3. Plus Icon: Consultation or OPD Choice */}
+                              <div className="relative">
+                                <button
+                                  title="Book Appointment (Consultation or OPD)"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setPlusMenuPatientId(plusMenuPatientId === pId ? null : pId);
+                                  }}
+                                  className="p-1.5 text-emerald-600 hover:text-emerald-800 transition-colors flex items-center justify-center"
+                                >
+                                  <Plus size={18} />
+                                </button>
+
+                                {/* Popover options for Consultation & OPD */}
+                                {plusMenuPatientId === pId && (
+                                  <div 
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="absolute right-0 top-9 z-50 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 min-w-[150px] animate-in fade-in zoom-in duration-150 text-left"
+                                  >
+                                    <button
+                                      onClick={() => {
+                                        setPlusMenuPatientId(null);
+                                        setRegisteredPatientsModalOpen(false);
+                                        navigate("/receptionist/appointments/new", {
+                                          state: { prefillId: pId, prefillName: pName }
+                                        });
+                                      }}
+                                      className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-blue-50 hover:text-[#061E8A] rounded-lg transition-colors"
+                                    >
+                                      <span className="w-2 h-2 rounded-full bg-[#061E8A]"></span>
+                                      <span>Consultation</span>
+                                    </button>
+                                    <button
+                                      onClick={() => {
+                                        setPlusMenuPatientId(null);
+                                        setRegisteredPatientsModalOpen(false);
+                                        fetchNextOpdAppointmentNo().then(nextNo => {
+                                          setOpdAppointmentForm({
+                                            patientId: pId,
+                                            patientName: pName,
+                                            appointmentNo: String(nextNo),
+                                            purpose: "",
+                                            totalAmount: "2000.00",
+                                            paymentStatus: "Paid",
+                                            paymentMethod: "Cash"
+                                          });
+                                          setOpdModalOpen(true);
+                                        });
+                                      }}
+                                      className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-amber-50 hover:text-amber-700 rounded-lg transition-colors"
+                                    >
+                                      <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                                      <span>OPD</span>
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="flex items-center justify-end pt-3 border-t border-slate-100 shrink-0">
+              <button
+                onClick={() => setRegisteredPatientsModalOpen(false)}
+                className="px-6 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-lg transition"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── VIEW PATIENT FULL DETAILS MODAL (EYE ICON) ── */}
+      {viewPatientModalOpen && selectedPatientForView && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-2xl rounded-2xl p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#061E8A] flex items-center justify-center font-bold">
+                  <User size={20} />
+                </div>
+                <div>
+                  <h3 className="text-[18px] font-bold text-slate-900">{selectedPatientForView.name}</h3>
+                  <p className="text-xs text-slate-500 font-medium">Patient ID: <span className="font-bold text-[#061E8A]">{selectedPatientForView.patientId || selectedPatientForView.nic}</span></p>
+                </div>
+              </div>
+              <button
+                onClick={() => setViewPatientModalOpen(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="py-4 space-y-6">
+              {/* Basic Information */}
+              <div>
+                <h4 className="text-xs font-bold text-[#061E8A] uppercase tracking-wider mb-3">Basic Information</h4>
+                <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl text-xs">
+                  <div>
+                    <span className="text-slate-400 font-bold block mb-0.5">FULL NAME</span>
+                    <span className="text-slate-800 font-bold text-sm">{selectedPatientForView.name || "—"}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 font-bold block mb-0.5">NATIONAL ID (NIC)</span>
+                    <span className="text-slate-800 font-semibold">{selectedPatientForView.nic || "—"}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 font-bold block mb-0.5">DATE OF BIRTH</span>
+                    <span className="text-slate-800 font-semibold">{selectedPatientForView.dob || "—"}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 font-bold block mb-0.5">GENDER / AGE</span>
+                    <span className="text-slate-800 font-semibold">{selectedPatientForView.gender || "—"} ({selectedPatientForView.age || "—"} yrs)</span>
+                  </div>
+
+                </div>
+              </div>
+
+              {/* Contact Details */}
+              <div>
+                <h4 className="text-xs font-bold text-[#061E8A] uppercase tracking-wider mb-3">Contact Details</h4>
+                <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl text-xs">
+                  <div>
+                    <span className="text-slate-400 font-bold block mb-0.5">PRIMARY PHONE</span>
+                    <span className="text-slate-800 font-semibold">{selectedPatientForView.mobileNumber || selectedPatientForView.phoneNumber || "—"}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 font-bold block mb-0.5">EMAIL ADDRESS</span>
+                    <span className="text-slate-800 font-semibold">{selectedPatientForView.email || "—"}</span>
+                  </div>
+                  <div className="col-span-2">
+                    <span className="text-slate-400 font-bold block mb-0.5">RESIDENTIAL ADDRESS</span>
+                    <span className="text-slate-800 font-semibold">{selectedPatientForView.address || "—"}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Emergency Contact */}
+              <div>
+                <h4 className="text-xs font-bold text-[#061E8A] uppercase tracking-wider mb-3">Emergency Contact</h4>
+                <div className="grid grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl text-xs">
+                  <div>
+                    <span className="text-slate-400 font-bold block mb-0.5">CONTACT NAME</span>
+                    <span className="text-slate-800 font-semibold">{selectedPatientForView.emergencyName || "—"}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 font-bold block mb-0.5">RELATIONSHIP</span>
+                    <span className="text-slate-800 font-semibold">{selectedPatientForView.emergencyRelationship || "—"}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 font-bold block mb-0.5">PHONE NUMBER</span>
+                    <span className="text-slate-800 font-semibold">{selectedPatientForView.emergencyContact || "—"}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Insurance Details */}
+              <div>
+                <h4 className="text-xs font-bold text-[#061E8A] uppercase tracking-wider mb-3">Insurance Details</h4>
+                <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl text-xs">
+                  <div>
+                    <span className="text-slate-400 font-bold block mb-0.5">PROVIDER NAME</span>
+                    <span className="text-slate-800 font-semibold">{selectedPatientForView.insuranceProvider || "None"}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 font-bold block mb-0.5">POLICY NUMBER</span>
+                    <span className="text-slate-800 font-semibold">{selectedPatientForView.insurancePolicyNumber || "—"}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-3 border-t border-slate-100">
+              <button
+                onClick={() => setViewPatientModalOpen(false)}
+                className="px-6 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-lg transition"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── PATIENT APPOINTMENT & OPD HISTORY MODAL (LOGBOOK ICON) ── */}
+      {historyModalOpen && selectedPatientForHistory && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-4xl rounded-2xl p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200 max-h-[90vh] flex flex-col">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center font-bold">
+                  <FileText size={20} />
+                </div>
+                <div>
+                  <h3 className="text-[18px] font-bold text-slate-900">{selectedPatientForHistory.name} - History Records</h3>
+                  <p className="text-xs text-slate-500 font-medium">All past Consultation and OPD appointments for this patient</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setHistoryModalOpen(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto flex-1 my-4 border border-slate-200 rounded-xl">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider sticky top-0 z-10">
+                  <tr>
+                    <th className="py-3 px-4">Type</th>
+                    <th className="py-3 px-4">Date</th>
+                    <th className="py-3 px-4">Purpose / Notes</th>
+                    <th className="py-3 px-4">Fee Amount</th>
+                    <th className="py-3 px-4 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
+                  {isLoadingHistory ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-slate-400 font-medium">
+                        <Loader2 size={24} className="animate-spin mx-auto mb-2 text-[#061E8A]" />
+                        <span>Loading patient history records...</span>
+                      </td>
+                    </tr>
+                  ) : patientHistoryList.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-slate-400 font-medium">
+                        No past appointment or OPD history records found for this patient.
+                      </td>
+                    </tr>
+                  ) : (
+                    patientHistoryList.map((item, idx) => (
+                      <tr key={item.id || idx} className="hover:bg-slate-50/50 transition-colors">
+                        <td className="py-3 px-4">
+                          <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ${
+                            item.type === "OPD"
+                              ? "bg-amber-50 text-amber-700 border border-amber-200"
+                              : "bg-blue-50 text-[#061E8A] border border-blue-200"
+                          }`}>
+                            {item.type}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-slate-600">{item.date}</td>
+                        <td className="py-3 px-4 text-slate-600 max-w-[200px] truncate">{item.purpose}</td>
+                        <td className="py-3 px-4 font-bold text-slate-800">{item.amount}</td>
+                        <td className="py-3 px-4 text-center">
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                            {item.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

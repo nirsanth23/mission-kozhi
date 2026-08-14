@@ -22,8 +22,8 @@ public class OpdAppointment {
     @Column(name = "patient_name", nullable = false, length = 150)
     private String patientName;
 
-    @Column(name = "doctor_name", nullable = false, length = 150)
-    private String doctorName;
+    @Column(name = "doctor_name", length = 150)
+    private String doctorName = "OPD Doctor";
 
     @Column(name = "date", nullable = false, length = 50)
     private String date;
@@ -42,6 +42,9 @@ public class OpdAppointment {
 
     @Column(name = "payment_status", length = 50)
     private String paymentStatus = "Pending";
+
+    @Column(name = "payment_method", length = 50)
+    private String paymentMethod = "Cash";
 
     @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now();
