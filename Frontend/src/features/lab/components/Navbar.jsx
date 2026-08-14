@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from "react";
-import { Bell, Search, MessageSquare } from "lucide-react";
+import React, { useState, useEffect, useRef } from "react";
+import { Bell, Search, MessageSquare, X, Package, Activity, Compass } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { getLabProfile, getLabRequests, getInventoryAlerts, getMyNotifications, markNotificationRead, getUnreadMessageCount } from "../services/labService";
+import { getLabProfile, getLabRequests, getInventoryAlerts, getMyNotifications, markNotificationRead, getUnreadMessageCount, getInventoryItems } from "../services/labService";
 import { useHospitalLogo } from "../../../hooks/useHospitalLogo";
 
 const Navbar = () => {
@@ -14,6 +14,41 @@ const Navbar = () => {
   const [notifications, setNotifications] = useState([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const [unreadMessages, setUnreadMessages] = useState(0);
+
+  // Search suggestions states
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showDropdown, setShowDropdown] = useState(false);
+  const [allRequests, setAllRequests] = useState([]);
+  const [allInventory, setAllInventory] = useState([]);
+  const [filteredSuggestions, setFilteredSuggestions] = useState({ requests: [], inventory: [], routes: [] });
+  const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
+  const searchRef = useRef(null);
+
+  const staticRoutes = [
+    { label: "Dashboard", path: "/lab/dashboard", description: "View key statistics and activity log" },
+    { label: "Test Orders Queue", path: "/lab/tests", description: "Manage pending, processing, and completed tests" },
+    { label: "Sample Collection Queue", path: "/lab/sample-collection", description: "Record barcode label and collect specimens" },
+    { label: "Test Processing Queue", path: "/lab/test-processing", description: "Send sample to machine and track status" },
+    { label: "Report Entry (Upload)", path: "/lab/upload", description: "Enter numerical results or upload documentation" },
+    { label: "Reports Archive", path: "/lab/reports-archive", description: "Search released historical lab reports" },
+    { label: "Lab Services / Availability", path: "/lab/availability", description: "Toggle test active status" },
+    { label: "Inventory Management", path: "/lab/inventory", description: "Manage reagents, log wastage, check low stock alerts" },
+    { label: "Messages / Inbox", path: "/lab/messages", description: "Communicate with doctors and colleagues" },
+    { label: "Account Settings", path: "/lab/settings", description: "Manage profile, passwords, signature" }
+  ];
+
+  const prefetchSearchData = async () => {
+    try {
+      const [requestsData, inventoryRes] = await Promise.all([
+        getLabRequests().catch(() => []),
+        getInventoryItems().catch(() => ({ data: [] }))
+      ]);
+      setAllRequests(Array.isArray(requestsData) ? requestsData : []);
+      setAllInventory(Array.isArray(inventoryRes.data) ? inventoryRes.data : []);
+    } catch (e) {
+      console.error("Error prefetching search data:", e);
+    }
+  };
 
   const fetchUnreadMessages = async () => {
     try {
@@ -103,6 +138,7 @@ const Navbar = () => {
     fetchProfile();
     fetchNotifications();
     fetchUnreadMessages();
+    prefetchSearchData();
 
     const interval = setInterval(() => {
       fetchNotifications();
@@ -117,6 +153,120 @@ const Navbar = () => {
       window.removeEventListener('labDataUpdated', fetchNotifications);
     };
   }, []);
+
+  // Update suggestions on search input change
+  useEffect(() => {
+    const q = searchQuery.toLowerCase().trim();
+    if (!q) {
+      setFilteredSuggestions({ requests: [], inventory: [], routes: [] });
+      setActiveSuggestionIndex(-1);
+      return;
+    }
+
+    const reqMatches = allRequests.filter(req => 
+      (req.patientName && req.patientName.toLowerCase().includes(q)) ||
+      (req.patientId && req.patientId.toLowerCase().includes(q)) ||
+      (req.testName && req.testName.toLowerCase().includes(q)) ||
+      (req.testCode && req.testCode.toLowerCase().includes(q)) ||
+      (req.barcode && req.barcode.toLowerCase().includes(q))
+    ).slice(0, 4);
+
+    const invMatches = allInventory.filter(item => 
+      (item.itemName && item.itemName.toLowerCase().includes(q)) ||
+      (item.itemCode && item.itemCode.toLowerCase().includes(q)) ||
+      (item.barcode && item.barcode.toLowerCase().includes(q))
+    ).slice(0, 4);
+
+    const routeMatches = staticRoutes.filter(route => 
+      route.label.toLowerCase().includes(q) ||
+      route.description.toLowerCase().includes(q)
+    ).slice(0, 4);
+
+    setFilteredSuggestions({
+      requests: reqMatches,
+      inventory: invMatches,
+      routes: routeMatches
+    });
+    setActiveSuggestionIndex(-1);
+  }, [searchQuery, allRequests, allInventory]);
+
+  // Click outside to close dropdown
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (searchRef.current && !searchRef.current.contains(event.target)) {
+        setShowDropdown(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  // Flattened structure for linear keyboard navigation
+  const getFlatSuggestions = () => {
+    const flat = [];
+    filteredSuggestions.routes.forEach(item => {
+      flat.push({ type: 'route', ...item });
+    });
+    filteredSuggestions.requests.forEach(item => {
+      flat.push({ type: 'request', ...item });
+    });
+    filteredSuggestions.inventory.forEach(item => {
+      flat.push({ type: 'inventory', ...item });
+    });
+    return flat;
+  };
+
+  const getAbsoluteIndex = (type, itemIndex) => {
+    if (type === 'route') return itemIndex;
+    if (type === 'request') return filteredSuggestions.routes.length + itemIndex;
+    if (type === 'inventory') return filteredSuggestions.routes.length + filteredSuggestions.requests.length + itemIndex;
+    return -1;
+  };
+
+  const handleSelectSuggestion = (item) => {
+    setShowDropdown(false);
+    setSearchQuery("");
+    setActiveSuggestionIndex(-1);
+    
+    if (item.type === 'route') {
+      navigate(item.path);
+    } else if (item.type === 'request') {
+      if (item.status === 'SENT_TO_LAB') {
+        navigate(`/lab/sample-collection/${item.itemId}`);
+      } else if (item.status === 'PROCESSING') {
+        navigate(`/lab/upload/${item.itemId}`);
+      } else {
+        navigate(`/lab/requests/${item.itemId}`);
+      }
+    } else if (item.type === 'inventory') {
+      navigate('/lab/inventory');
+    }
+  };
+
+  const handleKeyDown = (e) => {
+    const flat = getFlatSuggestions();
+    if (!flat.length) return;
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setShowDropdown(true);
+      setActiveSuggestionIndex(prev => (prev + 1) % flat.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setShowDropdown(true);
+      setActiveSuggestionIndex(prev => (prev - 1 + flat.length) % flat.length);
+    } else if (e.key === "Enter") {
+      if (activeSuggestionIndex >= 0 && activeSuggestionIndex < flat.length) {
+        e.preventDefault();
+        handleSelectSuggestion(flat[activeSuggestionIndex]);
+      }
+    } else if (e.key === "Escape") {
+      setShowDropdown(false);
+      setActiveSuggestionIndex(-1);
+    }
+  };
 
   const formatTimeAgo = (date) => {
     const seconds = Math.floor((new Date() - date) / 1000);
@@ -164,7 +314,7 @@ const Navbar = () => {
         </div>
 
         {/* Search Bar */}
-        <div className="flex-1 max-w-xl mx-12">
+        <div className="flex-1 max-w-xl mx-12 relative" ref={searchRef}>
           <div className="relative group">
             <Search
               className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#061E8A] transition-colors"
@@ -172,10 +322,152 @@ const Navbar = () => {
             />
             <input
               type="text"
-              placeholder="Search patients, appointments, doctors..."
-              className="w-full bg-[#F3F7FA] border-none rounded-full py-2.5 pl-12 pr-4 text-sm focus:ring-2 focus:ring-[#061E8A]/10 transition-all outline-none text-gray-700"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setShowDropdown(true);
+              }}
+              onFocus={() => {
+                prefetchSearchData();
+                setShowDropdown(true);
+              }}
+              onKeyDown={handleKeyDown}
+              placeholder="Search patients, tests, inventory, barcode..."
+              className="w-full bg-[#F3F7FA] border-none rounded-full py-2.5 pl-12 pr-10 text-sm focus:ring-2 focus:ring-[#061E8A]/10 transition-all outline-none text-gray-700 font-medium"
             />
+            {searchQuery && (
+              <button
+                onClick={() => {
+                  setSearchQuery("");
+                  setShowDropdown(false);
+                }}
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+              >
+                <X size={16} />
+              </button>
+            )}
           </div>
+
+          {/* Search Suggestions Dropdown */}
+          {showDropdown && (searchQuery.trim().length > 0 || staticRoutes.length > 0) && (
+            <div className="absolute top-full left-0 right-0 mt-2 bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-gray-100 overflow-hidden z-[100] max-h-[480px] overflow-y-auto divide-y divide-gray-100 animate-in fade-in slide-in-from-top-2 duration-200">
+              
+              {/* Shortcuts (Shown initially or matching search) */}
+              {((searchQuery.trim() === "" ? staticRoutes : filteredSuggestions.routes).length > 0) && (
+                <div className="p-3">
+                  <div className="px-3 py-1.5 text-[10px] font-black text-[#061E8A] uppercase tracking-wider flex items-center gap-1.5">
+                    <Compass size={12} />
+                    <span>Quick Shortcuts</span>
+                  </div>
+                  <div className="space-y-0.5 mt-1">
+                    {(searchQuery.trim() === "" ? staticRoutes : filteredSuggestions.routes).map((route, i) => {
+                      const isSelected = searchQuery.trim() !== "" && activeSuggestionIndex === getAbsoluteIndex('route', i);
+                      return (
+                        <button
+                          key={route.path}
+                          onClick={() => handleSelectSuggestion({ type: 'route', ...route })}
+                          className={`w-full text-left px-3 py-2 rounded-xl transition-all flex items-center justify-between group ${
+                            isSelected ? "bg-blue-50/80 text-[#061E8A]" : "hover:bg-gray-50 text-gray-700"
+                          }`}
+                        >
+                          <div>
+                            <p className="text-xs font-bold leading-snug">{route.label}</p>
+                            <p className="text-[10px] text-gray-400 mt-0.5">{route.description}</p>
+                          </div>
+                          <span className="text-[10px] font-medium text-gray-300 opacity-0 group-hover:opacity-100 transition-opacity">Jump ↵</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Requests (Only if searching) */}
+              {searchQuery.trim() !== "" && filteredSuggestions.requests.length > 0 && (
+                <div className="p-3">
+                  <div className="px-3 py-1.5 text-[10px] font-black text-[#061E8A] uppercase tracking-wider flex items-center gap-1.5">
+                    <Activity size={12} />
+                    <span>Matching Test Requests</span>
+                  </div>
+                  <div className="space-y-0.5 mt-1">
+                    {filteredSuggestions.requests.map((req, i) => {
+                      const isSelected = activeSuggestionIndex === getAbsoluteIndex('request', i);
+                      return (
+                        <button
+                          key={req.itemId}
+                          onClick={() => handleSelectSuggestion({ type: 'request', ...req })}
+                          className={`w-full text-left px-3 py-2 rounded-xl transition-all flex items-center justify-between group ${
+                            isSelected ? "bg-blue-50/80 text-[#061E8A]" : "hover:bg-gray-50 text-gray-700"
+                          }`}
+                        >
+                          <div>
+                            <p className="text-xs font-bold leading-snug">
+                              {req.patientName} <span className="text-gray-400 font-normal">({req.testName})</span>
+                            </p>
+                            <p className="text-[10px] text-gray-400 mt-0.5 flex gap-2 items-center">
+                              <span>ID: {req.patientId}</span>
+                              <span>•</span>
+                              <span>Barcode: {req.barcode || "N/A"}</span>
+                            </p>
+                          </div>
+                          <span className="text-[9px] font-black px-2 py-0.5 rounded bg-blue-50 text-[#061E8A] uppercase tracking-wider">
+                            {req.status.replace(/_/g, " ")}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Inventory (Only if searching) */}
+              {searchQuery.trim() !== "" && filteredSuggestions.inventory.length > 0 && (
+                <div className="p-3">
+                  <div className="px-3 py-1.5 text-[10px] font-black text-[#061E8A] uppercase tracking-wider flex items-center gap-1.5">
+                    <Package size={12} />
+                    <span>Matching Inventory</span>
+                  </div>
+                  <div className="space-y-0.5 mt-1">
+                    {filteredSuggestions.inventory.map((item, i) => {
+                      const isSelected = activeSuggestionIndex === getAbsoluteIndex('inventory', i);
+                      const isLowStock = item.quantity <= (item.minStockLevel || 10);
+                      return (
+                        <button
+                          key={item.id}
+                          onClick={() => handleSelectSuggestion({ type: 'inventory', ...item })}
+                          className={`w-full text-left px-3 py-2 rounded-xl transition-all flex items-center justify-between group ${
+                            isSelected ? "bg-blue-50/80 text-[#061E8A]" : "hover:bg-gray-50 text-gray-700"
+                          }`}
+                        >
+                          <div>
+                            <p className="text-xs font-bold leading-snug">{item.itemName}</p>
+                            <p className="text-[10px] text-gray-400 mt-0.5">
+                              Catalog No: {item.catalogNumber || "N/A"}
+                            </p>
+                          </div>
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                            isLowStock ? "bg-red-50 text-red-600 border border-red-100" : "bg-gray-50 text-gray-500"
+                          }`}>
+                            {item.quantity} {item.unit || "units"}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Empty State */}
+              {searchQuery.trim() !== "" && 
+               filteredSuggestions.routes.length === 0 && 
+               filteredSuggestions.requests.length === 0 && 
+               filteredSuggestions.inventory.length === 0 && (
+                <div className="py-8 text-center text-gray-400 text-xs font-medium">
+                  No matching patients, requests, or items found
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Right Section */}
