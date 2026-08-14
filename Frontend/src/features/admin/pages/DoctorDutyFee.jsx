@@ -1026,7 +1026,7 @@ export default function DutySchedule() {
       </div>
 
       {addSlotModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 ">
           <div className="bg-white rounded-2xl shadow-2xl p-6 w-[80%] max-w-[400px] border border-slate-200">
             <h3 className="text-lg font-semibold text-gray-900 mb-4">
               {addSlotModal.slotIndex !== undefined ? "Edit" : "Add"} Time Slot ({schedule[addSlotModal.dayIndex].day})
@@ -1097,7 +1097,7 @@ export default function DutySchedule() {
       
       {/* Manage Rooms Modal */}
       {isManageRoomsModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[100] bg-black/50  flex items-center justify-center p-4">
           <div className="bg-white border border-gray-200 rounded-[16px] shadow-2xl w-full max-w-[950px] max-h-[85vh] overflow-hidden flex flex-col relative">
             <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-[#F8FAFC]">
               <div className="flex items-center gap-2 text-[#061E8A]">

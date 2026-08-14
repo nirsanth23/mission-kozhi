@@ -419,7 +419,7 @@ const AdminWard = () => {
 
       {/* MODALS */}
       {showAddWardModal && (
-        <div className="fixed inset-0 z-50 bg-gray-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[100] bg-black/40  flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl w-full max-w-lg p-10 shadow-2xl animate-in zoom-in-95 duration-200">
             <h2 className="text-2xl font-black text-gray-900 mb-8">{addActionName}</h2>
             <form onSubmit={handleCreateWard} className="space-y-6">
@@ -482,7 +482,7 @@ const AdminWard = () => {
       )}
 
       {showAddBedModal && (
-        <div className="fixed inset-0 z-50 bg-gray-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[100] bg-black/40  flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl w-full max-w-lg p-10 shadow-2xl animate-in zoom-in-95 duration-200">
             <h2 className="text-2xl font-black text-gray-900 mb-8">Create {roomEntityName}</h2>
             <form onSubmit={handleCreateBed} className="space-y-6">

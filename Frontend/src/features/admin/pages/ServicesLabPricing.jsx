@@ -450,7 +450,7 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 ">
       <div className="bg-white rounded-[28px] shadow-2xl border border-slate-100 w-[94%] max-w-[840px] max-h-[88vh] flex flex-col overflow-hidden">
 
         {/* header */}
@@ -565,7 +565,7 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
 
       {/* ── Edit item modal ── */}
       {editModal && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
+        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/40 ">
           <div className="bg-white rounded-2xl shadow-2xl p-6 w-[85%] max-w-[460px] max-h-[92vh] overflow-y-auto border border-slate-200">
             <h3 className="text-[16px] font-bold text-gray-900 mb-4">Edit Charge Item</h3>
 
@@ -643,7 +643,7 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
 
       {/* ── Add item modal ── */}
       {addItemModal && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
+        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/40 ">
           <div className="bg-white rounded-2xl shadow-2xl p-6 w-[85%] max-w-[460px] max-h-[92vh] overflow-y-auto border border-slate-200">
             <h3 className="text-[16px] font-bold text-gray-900 mb-4">Add Charge Item</h3>
 
@@ -721,7 +721,7 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
 
       {/* ── Delete confirm modal ── */}
       {deleteIndex !== null && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
+        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/40 ">
           <div className="bg-white rounded-2xl shadow-2xl p-6 w-[80%] max-w-[400px] border border-slate-200">
             <h3 className="text-[16px] font-bold text-gray-900 mb-2">Confirm Delete</h3>
             <p className="text-sm text-gray-600 mb-6">
@@ -1082,7 +1082,7 @@ export default function ServiceLabPricing() {
 
       {/* Edit section modal */}
       {editSectionIndex !== null && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 ">
           <div className="bg-white rounded-2xl shadow-2xl p-6 w-[80%] max-w-[420px] border border-slate-200">
             <h3 className="text-[16px] font-semibold text-gray-900 mb-4">Edit Section</h3>
 
@@ -1121,7 +1121,7 @@ export default function ServiceLabPricing() {
 
       {/* Delete section modal */}
       {deleteSectionIndex !== null && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 ">
           <div className="bg-white rounded-2xl shadow-2xl p-6 w-[80%] max-w-[420px] border border-slate-200">
             <h3 className="text-[16px] font-semibold text-gray-900 mb-2">Delete Section</h3>
             <p className="text-sm text-gray-600 mb-6">
@@ -1162,7 +1162,7 @@ export default function ServiceLabPricing() {
 
       {/* Add charge type modal */}
       {addChargeModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 ">
           <div className="bg-white rounded-2xl shadow-2xl p-6 w-[80%] max-w-[430px] border border-slate-200">
             <h3 className="text-lg font-semibold text-gray-900 mb-4">Add New Charge</h3>
 

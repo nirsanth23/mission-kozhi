@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from "react";
 
 import Swal from "sweetalert2";
 import axios from "axios";
-import { getAllInventoryItems, transferAdminInventoryMedicineToPharmacy, createStockMovement, getPendingNurseSupplyRequests, approveNurseSupplyRequest, rejectNurseSupplyRequest } from "../../../services/adminService";
+import { getAllInventoryItems, getAdminInventoryMedicines, transferAdminInventoryMedicineToPharmacy, createStockMovement, getPendingNurseSupplyRequests, approveNurseSupplyRequest, rejectNurseSupplyRequest } from "../../../services/adminService";
 
 import {
   ClipboardList,
@@ -33,11 +33,25 @@ export default function PendingRequests() {
 
   const loadRequests = async () => {
     try {
-      const dbRequests = await getPendingNurseSupplyRequests();
-      const adminMeds = await getAllInventoryItems();
+      const [dbRequests, items, meds] = await Promise.all([
+        getPendingNurseSupplyRequests().catch(() => []),
+        getAllInventoryItems().catch(() => []),
+        getAdminInventoryMedicines().catch(() => [])
+      ]);
+
+      const mappedMeds = (meds || []).map(med => ({
+        ...med,
+        rawId: med.id,
+        cost: med.price ? Number(med.price) : 0,
+        isAdminMed: true
+      }));
+      const adminMeds = [...items, ...mappedMeds];
       
       const mappedDbRequests = (dbRequests || []).map((req) => {
-        const med = adminMeds.find(m => String(m.id) === String(req.itemId));
+        const med = adminMeds.find(m => 
+          String(m.id) === String(req.itemId) || 
+          (m.rawId && String(m.rawId) === String(req.itemId))
+        );
         const price = med ? (med.cost || 0) : 10;
         
         return {
@@ -70,7 +84,11 @@ export default function PendingRequests() {
         try {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) {
-            localRequests = parsed.filter(r => !r.id || !String(r.id).startsWith("PR-9"));
+            // Keep only local pharmacist requests (which do not have isDbRequest)
+            // and filter out the mock requests (PR-9023, PR-9024)
+            localRequests = parsed.filter(
+              (r) => !r.isDbRequest && r.id !== "PR-9023" && r.id !== "PR-9024"
+            );
           }
         } catch (e) {}
       }
@@ -98,6 +116,15 @@ export default function PendingRequests() {
 
   useEffect(() => {
     loadRequests();
+    
+    // Auto-update list when a new request is added from another tab
+    window.addEventListener("storage", loadRequests);
+    window.addEventListener("hms_request_updated", loadRequests);
+    
+    return () => {
+      window.removeEventListener("storage", loadRequests);
+      window.removeEventListener("hms_request_updated", loadRequests);
+    };
   }, []);
 
   // Keep selected request in sync if list updates
@@ -108,7 +135,11 @@ export default function PendingRequests() {
 
   const updateRequestsState = (nextRequests) => {
     setRequests(nextRequests);
-    localStorage.setItem("hms_pending_requests", JSON.stringify(nextRequests));
+    
+    // Save only local pharmacist requests back to localStorage to avoid contaminating it with DB requests
+    const onlyLocal = nextRequests.filter((r) => !r.isDbRequest);
+    localStorage.setItem("hms_pending_requests", JSON.stringify(onlyLocal));
+    
     window.dispatchEvent(new Event("storage"));
     window.dispatchEvent(new Event("hms_request_updated"));
     if (nextRequests.length > 0) {
@@ -187,13 +218,59 @@ export default function PendingRequests() {
 
     let adminMed = null;
     try {
-      const adminMeds = await getAllInventoryItems();
+      const [items, meds] = await Promise.all([
+        getAllInventoryItems().catch(() => []),
+        getAdminInventoryMedicines().catch(() => [])
+      ]);
+      const mappedMeds = (meds || []).map(med => ({
+        ...med,
+        rawId: med.id,
+        cost: med.price ? Number(med.price) : 0,
+        isAdminMed: true
+      }));
+      const adminMeds = [...items, ...mappedMeds];
+
       if (Array.isArray(adminMeds)) {
-        adminMed = adminMeds.find(m => 
-          (request.medicineId && String(m.id) === String(request.medicineId)) ||
-          (m.name && medName && m.name.toLowerCase().includes(medName.toLowerCase())) ||
-          (medName && m.name && medName.toLowerCase().includes(m.name.toLowerCase()))
-        );
+        adminMed = adminMeds.find(m => {
+          // If it's a DB request (Nurse supply request), match by database ID
+          if (request.isDbRequest) {
+            return (
+              String(m.id) === String(request.medicineId) ||
+              (m.rawId && String(m.rawId) === String(request.medicineId))
+            );
+          }
+
+          // If it's a local pharmacist request, match by SKU or exact Name
+          let targetSku = request.medicineSku || "";
+          if (!targetSku && request.items && request.items[0]?.name) {
+            const match = request.items[0].name.match(/\(([^)]+)\)/);
+            if (match) {
+              targetSku = match[1];
+            }
+          }
+
+          const mSku = (m.sku || "").toLowerCase().trim();
+          const reqSku = targetSku.toLowerCase().trim();
+
+          if (reqSku && mSku && mSku === reqSku) {
+            return true;
+          }
+
+          // Match by name if SKU is not available or doesn't match
+          const mName = (m.name || "").toLowerCase().trim();
+          const reqName = (medName || "").toLowerCase().trim();
+          
+          if (mName && reqName) {
+            // Strip out any trailing SKU parenthetical from reqName if it exists
+            const cleanReqName = reqName.replace(/\s*\([^)]*\)\s*$/, "").trim();
+            const cleanMName = mName.replace(/\s*\([^)]*\)\s*$/, "").trim();
+            if (cleanMName === cleanReqName || cleanMName.includes(cleanReqName) || cleanReqName.includes(cleanMName)) {
+              return true;
+            }
+          }
+
+          return false;
+        });
       }
     } catch (e) {
       console.error("Failed to fetch admin inventory for stock check:", e);
@@ -247,7 +324,8 @@ export default function PendingRequests() {
           }
         } else {
           try {
-            await transferAdminInventoryMedicineToPharmacy(adminMed.id, requestedQty);
+            const transferId = adminMed.rawId || adminMed.id;
+            await transferAdminInventoryMedicineToPharmacy(transferId, requestedQty);
           } catch (err) {
             console.warn("Error transferring admin stock to pharmacy:", err);
           }

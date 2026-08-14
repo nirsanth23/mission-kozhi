@@ -73,6 +73,7 @@ export default function AddMedicineStock() {
                 value: totalVal,
                 medicineId: medicine.id,
                 medicineName: medicine.name,
+                medicineSku: medicine.sku || "",
                 requestedQty: quantityResult.value,
                 items: [
                     {
