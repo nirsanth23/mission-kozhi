@@ -315,16 +315,14 @@ const Layout = () => {
 
   const navItems = [
     { name: 'Dashboard', icon: DashboardIcon, path: '/doctor' },
-    { name: 'Active Patient Roster', icon: RosterIcon, path: '/doctor/roster' },
+    { name: 'Active Patients', icon: RosterIcon, path: '/doctor/roster' },
+    { name: 'Appointments', icon: CalendarIcon, path: '/doctor/appointments' },
     { name: 'Medical Reports', icon: ReportsIcon, path: '/doctor/reports' },
     { name: 'Operation Theatre', icon: OTIcon, path: '/doctor/ot' },
     { name: 'Medical Records', icon: FolderHeart, path: '/doctor/records' },
     { name: 'Blood Bank', icon: BloodIcon, path: '/doctor/blood-bank' },
-    { name: 'Telemedicine', icon: VideoIcon, path: '/doctor/telemedicine' },
-    { name: 'Dietary', icon: DietIcon, path: '/doctor/dietary' },
     { name: 'Prescriptions', icon: RxIcon, path: '/doctor/prescriptions' },
     { name: 'My Patients', icon: PatientsIcon, path: '/doctor/patients' },
-    { name: 'Appointment scheduling', icon: CalendarIcon, path: '/doctor/appointments' },
     { name: 'Doctor profile', icon: ProfileIcon, path: '/doctor/profile' },
   ];
 

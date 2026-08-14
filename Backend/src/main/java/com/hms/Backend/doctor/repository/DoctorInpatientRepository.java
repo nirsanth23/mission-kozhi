@@ -9,4 +9,5 @@ import java.util.Optional;
 @Repository
 public interface DoctorInpatientRepository extends JpaRepository<DoctorInpatient, Long> {
     Optional<DoctorInpatient> findFirstByPatientIdAndStatusOrderByIdDesc(String patientId, String status);
+    java.util.List<DoctorInpatient> findByDoctorId(String doctorId);
 }

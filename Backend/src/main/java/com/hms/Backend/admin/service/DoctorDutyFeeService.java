@@ -25,7 +25,9 @@ import com.hms.Backend.admin.model.AdminDoctorSlotOverride;
 import com.hms.Backend.admin.model.Doctor;
 import com.hms.Backend.admin.repository.AdminDoctorFeeConfigRepository;
 import com.hms.Backend.admin.repository.AdminDoctorSlotOverrideRepository;
+import com.hms.Backend.admin.repository.ConsultationRoomRepository;
 import com.hms.Backend.admin.repository.DoctorRepository;
+import com.hms.Backend.admin.model.ConsultationRoom;
 
 @Service
 public class DoctorDutyFeeService {
@@ -33,6 +35,7 @@ public class DoctorDutyFeeService {
     private final AdminDoctorFeeConfigRepository configRepository;
     private final DoctorRepository doctorRepository;
     private final AdminDoctorSlotOverrideRepository overrideRepository;
+    private final ConsultationRoomRepository consultationRoomRepository;
     private final ObjectMapper objectMapper;
     private static final Logger log = LoggerFactory.getLogger(DoctorDutyFeeService.class);
 
@@ -43,10 +46,12 @@ public class DoctorDutyFeeService {
     public DoctorDutyFeeService(AdminDoctorFeeConfigRepository configRepository, 
                                 DoctorRepository doctorRepository, 
                                 AdminDoctorSlotOverrideRepository overrideRepository,
+                                ConsultationRoomRepository consultationRoomRepository,
                                 ObjectMapper objectMapper) {
         this.configRepository = configRepository;
         this.doctorRepository = doctorRepository;
         this.overrideRepository = overrideRepository;
+        this.consultationRoomRepository = consultationRoomRepository;
         this.objectMapper = objectMapper;
     }
 
@@ -157,15 +162,71 @@ public class DoctorDutyFeeService {
         applyScheduleJson(config, schedule);
 
         AdminDoctorFeeConfig saved = configRepository.save(config);
+
+        // Sync consultation_rooms table with assigned doctor details
+        syncConsultationRoomDoctor(saved);
+
         Map<String, Object> resp = toResponse(saved);
-        doctorRepository.findByNameContainingIgnoreCaseOrDoctorIdContainingIgnoreCase(saved.getDoctorName(), "")
-            .stream().findFirst().ifPresent(d -> resp.put("doctorEntityId", d.getId()));
+        doctorRepository.findByNameIgnoreCase(saved.getDoctorName())
+            .ifPresent(d -> resp.put("doctorEntityId", d.getId()));
         return resp;
     }
 
     @Transactional
     public void resetDefaults() {
+        // Clear doctor assignments from consultation_rooms before deleting fee configs
+        List<AdminDoctorFeeConfig> allConfigs = configRepository.findAll();
+        for (AdminDoctorFeeConfig cfg : allConfigs) {
+            if (cfg.getRoomNumber() != null && !cfg.getRoomNumber().isBlank()) {
+                consultationRoomRepository.findByRoomNumber(cfg.getRoomNumber()).ifPresent(room -> {
+                    room.setDoctorId(null);
+                    room.setDoctorName("Unassigned");
+                    consultationRoomRepository.save(room);
+                });
+            }
+        }
         configRepository.deleteAllInBatch();
+    }
+
+    /**
+     * Syncs the consultation_rooms table with doctor details from the fee config.
+     * When a doctor is assigned to a room, the room's doctor_id and doctor_name are updated.
+     * When a doctor is unassigned or moved to a different room, the old room is cleared.
+     */
+    private void syncConsultationRoomDoctor(AdminDoctorFeeConfig config) {
+        String doctorName = config.getDoctorName();
+        String roomNumber = config.getRoomNumber();
+
+        // Find the doctor's actual ID from the doctors table using exact name match
+        String doctorId = null;
+        String verifiedDoctorName = null;
+        Optional<Doctor> doctorOpt = doctorRepository.findByNameIgnoreCase(doctorName);
+        if (doctorOpt.isPresent()) {
+            Doctor doctor = doctorOpt.get();
+            doctorId = doctor.getDoctorId();
+            verifiedDoctorName = doctor.getName();
+        }
+
+        // Clear this doctor from any previously assigned rooms
+        List<ConsultationRoom> allRooms = consultationRoomRepository.findAll();
+        for (ConsultationRoom room : allRooms) {
+            if (doctorName != null && doctorName.equalsIgnoreCase(room.getDoctorName())) {
+                room.setDoctorId(null);
+                room.setDoctorName("Unassigned");
+                consultationRoomRepository.save(room);
+            }
+        }
+
+        // Assign doctor to the new room
+        if (roomNumber != null && !roomNumber.isBlank()) {
+            Optional<ConsultationRoom> roomOpt = consultationRoomRepository.findByRoomNumber(roomNumber);
+            if (roomOpt.isPresent()) {
+                ConsultationRoom room = roomOpt.get();
+                room.setDoctorId(doctorId);
+                room.setDoctorName(verifiedDoctorName != null ? verifiedDoctorName : doctorName);
+                consultationRoomRepository.save(room);
+            }
+        }
     }
 
     @Transactional
@@ -177,7 +238,16 @@ public class DoctorDutyFeeService {
             .findByDoctorNameIgnoreCaseAndSpecializationIgnoreCase(normalizedDoctorName, normalizedSpecialization);
 
         if (existing.isPresent()) {
-            configRepository.delete(existing.get());
+            AdminDoctorFeeConfig config = existing.get();
+            // Clear room assignment before deleting
+            if (config.getRoomNumber() != null && !config.getRoomNumber().isBlank()) {
+                consultationRoomRepository.findByRoomNumber(config.getRoomNumber()).ifPresent(room -> {
+                    room.setDoctorId(null);
+                    room.setDoctorName("Unassigned");
+                    consultationRoomRepository.save(room);
+                });
+            }
+            configRepository.delete(config);
             return true;
         }
         return false;

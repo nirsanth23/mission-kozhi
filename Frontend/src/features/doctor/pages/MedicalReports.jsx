@@ -325,24 +325,6 @@ const MedicalReports = () => {
             Diagnostic results and AI-powered pathology screening
           </p>
         </div>
-        
-        <div className="flex items-center gap-3 shrink-0">
-          <button 
-            onClick={handleAdvancedFilters}
-            className="flex items-center gap-1.5 px-4.5 py-2.5 bg-white border border-gray-250 rounded-lg text-[13px] font-bold text-[#061E8A] shadow-sm hover:bg-gray-55 transition-colors cursor-pointer outline-none"
-          >
-            <SlidersHorizontal size={15} className="text-[#061E8A]" />
-            Advanced Filters
-          </button>
-          
-          <button 
-            onClick={handleExportData}
-            className="flex items-center gap-1.5 px-4.5 py-2.5 bg-white border border-gray-250 rounded-lg text-[13px] font-bold text-[#061E8A] shadow-sm hover:bg-gray-55 transition-colors cursor-pointer outline-none"
-          >
-            <Download size={15} className="text-[#061E8A]" />
-            Export Data
-          </button>
-        </div>
       </div>
 
       {/* ================= METRICS ROW ================= */}

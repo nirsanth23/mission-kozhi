@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   ClipboardList, Pill, FlaskConical, Stethoscope, Clock,
@@ -8,6 +8,7 @@ import {
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { updateDoctorAppointment, getDoctorAppointments, getTodaysRemainingAppointments } from '../api/appointmentsApi';
 import { createConsultationVisit, saveVisitConsultation, addVisitNote } from '../api/patientVisitsApi';
+import { dischargePatient } from '../api/inpatientApi';
 import Swal from 'sweetalert2';
 
 const getAuthHeader = () => {
@@ -56,6 +57,8 @@ export default function Consultation() {
     } catch (e) {}
     return Date.now();
   });
+
+  const initializingRef = useRef(false);
 
   const activity = location.state?.consultationActivity || {};
   const [chiefComplaint, setChiefComplaint] = useState(activity.chiefComplaint || '');
@@ -131,8 +134,9 @@ export default function Consultation() {
 
   // Create consultation visit in backend
   useEffect(() => {
-    if (!patient || !doctor || visitId) return;
+    if (!patient || !doctor || visitId || initializingRef.current) return;
 
+    initializingRef.current = true;
     const initVisit = async () => {
       try {
         const payload = {
@@ -160,6 +164,7 @@ export default function Consultation() {
 
       } catch (err) {
         console.error('Failed to initialize consultation visit:', err);
+        initializingRef.current = false;
       }
     };
 
@@ -562,20 +567,6 @@ export default function Consultation() {
               Back to {fromLabel}
             </button>
             <div className="flex items-center gap-3">
-              <button
-                onClick={handleCancelSession}
-                disabled={saving}
-                className="bg-white hover:bg-gray-50 border border-red-200 text-red-600 px-5 py-2.5 rounded-xl font-bold text-[12px] transition-all outline-none disabled:opacity-50"
-              >
-                Cancel Session
-              </button>
-              <button
-                onClick={handleSaveNotes}
-                disabled={saving}
-                className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-5 py-2.5 rounded-xl font-bold text-[12px] transition-all outline-none disabled:opacity-50"
-              >
-                Save Draft
-              </button>
               <button
                 onClick={handleEndSession}
                 disabled={saving}

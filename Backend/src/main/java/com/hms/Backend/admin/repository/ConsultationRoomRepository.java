@@ -10,4 +10,5 @@ import java.util.Optional;
 public interface ConsultationRoomRepository extends JpaRepository<ConsultationRoom, Long> {
     Optional<ConsultationRoom> findByRoomNumber(String roomNumber);
     boolean existsByRoomNumber(String roomNumber);
+    Optional<ConsultationRoom> findByDoctorId(String doctorId);
 }

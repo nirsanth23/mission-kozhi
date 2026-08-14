@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Plus, 
@@ -14,76 +14,30 @@ import {
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import dietaryKitchenImg from '../../../assets/dietary_guidelines.png';
+import { getDoctorProfile } from '../api/doctorProfileApi';
+import { getDoctorRoster } from '../api/inpatientApi';
+import { getDoctorDietPlans, saveDietPlan } from '../api/dietaryApi';
 
 const Dietary = () => {
   const navigate = useNavigate();
 
   // Kitchen Overview Metrics State
   const [metrics, setMetrics] = useState({
-    totalDiets: 43,
-    diabetic: 13,
-    highRisk: 8,
-    standard: 22
+    totalDiets: 0,
+    diabetic: 0,
+    highRisk: 0,
+    standard: 0
   });
 
   // Recent Plan History State
-  const [plans, setPlans] = useState([
-    {
-      id: 4,
-      patientName: 'Meera Joshi',
-      patientId: 'ID: 10102345',
-      ward: 'Ward 3',
-      initials: 'MJ',
-      avatarBg: 'bg-[#FFEBEB] text-[#BA1A1A]',
-      dietType: 'Diabetic Diet',
-      status: 'Active',
-      statusClass: 'bg-[#EFF6FF] text-[#3182CE] border-[#BEE3F8]',
-      snippet: 'Monitor blood sugar levels daily, avoid citrus fruits',
-      duration: '30 Days'
-    },
-    {
-      id: 1,
-      patientName: 'John Doe',
-      patientId: 'ID: 4421-B',
-      ward: 'Ward 4',
-      initials: 'JD',
-      avatarBg: 'bg-[#EAF6FF] text-[#061E8A]',
-      dietType: 'Diabetic (Standard)',
-      status: 'Active',
-      statusClass: 'bg-[#EFF6FF] text-[#3182CE] border-[#BEE3F8]',
-      snippet: 'No processed sugar, glycemic stabilization control',
-      duration: '14 Days'
-    },
-    {
-      id: 2,
-      patientName: 'Sarah Miller',
-      patientId: 'ID: 5590-A',
-      ward: 'Ward 2',
-      initials: 'SM',
-      avatarBg: 'bg-gray-100 text-gray-650',
-      dietType: 'Low-Sodium',
-      status: 'Completed',
-      statusClass: 'bg-gray-100 text-gray-500 border-gray-200',
-      snippet: 'Reduce salt to <2g daily, strict hydration log',
-      duration: '7 Days'
-    },
-    {
-      id: 3,
-      patientName: 'Robert White',
-      patientId: 'ID: 1022-C',
-      ward: 'ICU',
-      initials: 'RW',
-      avatarBg: 'bg-[#FFF5F5] text-[#E53E3E]',
-      dietType: 'Clear Liquid',
-      status: 'High Priority',
-      statusClass: 'bg-[#FFF5F5] text-[#E53E3E] border-[#FED7D7]',
-      snippet: 'Strict clear liquid diet, monitor gastric residual',
-      duration: '3 Days'
-    }
-  ]);
+  const [plans, setPlans] = useState([]);
+  const [activePatients, setActivePatients] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [doctor, setDoctor] = useState(null);
 
   // Form Inputs State
   const [patientName, setPatientName] = useState('');
+  const [selectedPatientId, setSelectedPatientId] = useState('');
   const [dietType, setDietType] = useState('Low-Sodium');
   const [duration, setDuration] = useState('7');
   const [effectiveDate, setEffectiveDate] = useState(() => {
@@ -92,6 +46,49 @@ const Dietary = () => {
   });
   const [instructions, setInstructions] = useState('');
   const [allergies, setAllergies] = useState(['Peanuts', 'Shellfish']);
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      const profile = await getDoctorProfile();
+      setDoctor(profile);
+      const doctorCode = profile?.doctorCode || `D${String(profile?.id || '001').padStart(3, '0')}`;
+      
+      // Get roster active patients
+      const roster = await getDoctorRoster(doctorCode);
+      setActivePatients(roster?.active || []);
+      
+      // Get assigned diet plans
+      const dietPlans = await getDoctorDietPlans(doctorCode);
+      setPlans(dietPlans || []);
+      
+      // Calculate metrics based on real loaded plans
+      let diabeticCount = 0;
+      let highRiskCount = 0;
+      let standardCount = 0;
+      (dietPlans || []).forEach(plan => {
+        const isDiabetic = plan.dietType === 'Diabetic (Standard)';
+        const isHighRisk = plan.allergies?.split(',').length >= 3 || plan.dietType === 'Clear Liquid' || plan.status === 'High Priority';
+        if (isDiabetic) diabeticCount++;
+        else if (isHighRisk) highRiskCount++;
+        else standardCount++;
+      });
+      setMetrics({
+        totalDiets: dietPlans.length,
+        diabetic: diabeticCount,
+        highRisk: highRiskCount,
+        standard: standardCount
+      });
+    } catch (err) {
+      console.error('Failed to load dietary data:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
 
   // Remove Allergy Tag Handler
   const handleRemoveAllergy = (allergyToRemove) => {
@@ -126,7 +123,7 @@ const Dietary = () => {
   };
 
   // Form Submission Handler
-  const handleAssignPlan = (e) => {
+  const handleAssignPlan = async (e) => {
     e.preventDefault();
 
     if (!patientName) {
@@ -150,64 +147,48 @@ const Dietary = () => {
       return;
     }
 
-    const patientMap = {
-      'Elena Martinez': { id: 'ID: 4412-M', ward: 'Ward 2', initials: 'EM', avatarBg: 'bg-[#EFF6FF] text-[#3182CE]' },
-      'Priya Sharma': { id: 'ID: 7412-S', ward: 'Ward 1', initials: 'PS', avatarBg: 'bg-[#FFFAF0] text-[#DD6B20]' },
-      'John Doe': { id: 'ID: 4421-B', ward: 'Ward 4', initials: 'JD', avatarBg: 'bg-[#EAF6FF] text-[#061E8A]' },
-      'Sarah Miller': { id: 'ID: 5590-A', ward: 'Ward 2', initials: 'SM', avatarBg: 'bg-gray-100 text-gray-650' },
-      'Robert White': { id: 'ID: 1022-C', ward: 'ICU', initials: 'RW', avatarBg: 'bg-[#FFF5F5] text-[#E53E3E]' }
-    };
+    const matchedPatient = activePatients.find(p => p.patientName === patientName);
+    const patientIdVal = matchedPatient ? matchedPatient.patientId : selectedPatientId;
 
-    const details = patientMap[patientName] || { 
-      id: `ID: ${Math.floor(1000 + Math.random() * 9000)}-P`, 
-      ward: 'Ward 3', 
-      initials: patientName.substring(0, 2).toUpperCase(), 
-      avatarBg: 'bg-[#EAF6FF] text-[#061E8A]' 
-    };
+    try {
+      const payload = {
+        patientId: patientIdVal,
+        patientName: patientName,
+        dietType: dietType,
+        duration: `${durationDays} Days`,
+        effectiveDate: effectiveDate,
+        instructions: instructions.trim() || `Specialized ${dietType} diet plan assigned`,
+        allergies: allergies.join(', ')
+      };
 
-    const isDiabetic = dietType === 'Diabetic (Standard)';
-    const isHighRisk = allergies.length >= 3 || dietType === 'Clear Liquid';
+      await saveDietPlan(payload);
 
-    const newPlan = {
-      id: Date.now(),
-      patientName: patientName,
-      patientId: details.id,
-      ward: details.ward,
-      initials: details.initials,
-      avatarBg: details.avatarBg,
-      dietType: dietType,
-      status: isHighRisk ? 'High Priority' : 'Active',
-      statusClass: isHighRisk 
-        ? 'bg-[#FFF5F5] text-[#E53E3E] border-[#FED7D7]' 
-        : 'bg-[#EFF6FF] text-[#3182CE] border-[#BEE3F8]',
-      snippet: instructions.trim() || `Specialized ${dietType} diet plan assigned`,
-      duration: `${durationDays} Days`
-    };
+      Swal.fire({
+        title: 'Diet Plan Assigned',
+        text: `${dietType} plan successfully assigned to ${patientName}.`,
+        icon: 'success',
+        confirmButtonColor: '#061E8A'
+      });
 
-    // Update state lists
-    setPlans(prev => [newPlan, ...prev]);
+      // Reset Form fields
+      setPatientName('');
+      setSelectedPatientId('');
+      setDietType('Low-Sodium');
+      setDuration('7');
+      setInstructions('');
+      setAllergies(['Peanuts', 'Shellfish']);
 
-    // Update Kitchen Overview counts
-    setMetrics(prev => ({
-      totalDiets: prev.totalDiets + 1,
-      diabetic: isDiabetic ? prev.diabetic + 1 : prev.diabetic,
-      highRisk: isHighRisk ? prev.highRisk + 1 : prev.highRisk,
-      standard: !isDiabetic && !isHighRisk ? prev.standard + 1 : prev.standard
-    }));
-
-    Swal.fire({
-      title: 'Diet Plan Assigned',
-      text: `${dietType} plan successfully assigned to ${patientName}.`,
-      icon: 'success',
-      confirmButtonColor: '#061E8A'
-    });
-
-    // Reset Form fields
-    setPatientName('');
-    setDietType('Low-Sodium');
-    setDuration('7');
-    setInstructions('');
-    setAllergies(['Peanuts', 'Shellfish']);
+      // Reload list and metrics
+      loadData();
+    } catch (err) {
+      console.error(err);
+      Swal.fire({
+        title: 'Assignment Failed',
+        text: 'Could not assign diet plan. Please try again.',
+        icon: 'error',
+        confirmButtonColor: '#0A2BA8'
+      });
+    }
   };
 
   // View Details Handler (Navigates to detailed patient dietary view)
@@ -278,16 +259,20 @@ const Dietary = () => {
                 </label>
                 <select 
                   value={patientName}
-                  onChange={(e) => setPatientName(e.target.value)}
+                  onChange={(e) => {
+                    const selectedName = e.target.value;
+                    setPatientName(selectedName);
+                    const matched = activePatients.find(p => p.patientName === selectedName);
+                    setSelectedPatientId(matched ? matched.patientId : '');
+                  }}
                   className="w-full h-[40px] rounded-xl border border-gray-200 px-3.5 text-[13px] text-gray-800 outline-none focus:ring-1 focus:ring-[#061E8A]/30 focus:border-[#061E8A]/30 cursor-pointer font-medium"
                 >
                   <option value="">Search for patient...</option>
-                  <option value="Meera Joshi">Meera Joshi (Ward 3)</option>
-                  <option value="Elena Martinez">Elena Martinez (Ward 2)</option>
-                  <option value="Priya Sharma">Priya Sharma (Ward 1)</option>
-                  <option value="John Doe">John Doe (Ward 4)</option>
-                  <option value="Sarah Miller">Sarah Miller (Ward 2)</option>
-                  <option value="Robert White">Robert White (ICU)</option>
+                  {activePatients.map(p => (
+                    <option key={p.id} value={p.patientName}>
+                      {p.patientName} (ID: {p.patientId} • {p.ward})
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -522,53 +507,71 @@ const Dietary = () => {
             </thead>
             
             <tbody className="divide-y divide-gray-100">
-              {plans.map((plan) => (
-                <tr 
-                  key={plan.id} 
-                  className="text-[13px] text-gray-600 hover:bg-gray-50/40 transition-colors"
-                >
-                  {/* Patient Details */}
-                  <td className="py-4 px-6">
-                    <div className="flex items-center gap-3">
-                      <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-[12px] shrink-0 shadow-xs border border-gray-100 ${plan.avatarBg}`}>
-                        {plan.initials}
-                      </div>
-                      <div>
-                        <div className="font-extrabold text-gray-950 text-[13.5px] tracking-tight">{plan.patientName}</div>
-                        <div className="text-[11px] text-gray-400 font-bold mt-0.5">{plan.patientId} • {plan.ward}</div>
-                      </div>
-                    </div>
-                  </td>
+              {plans.length > 0 ? (
+                plans.map((plan) => {
+                  const initials = plan.patientName ? plan.patientName.split(' ').map(n => n[0]).join('').toUpperCase() : '??';
+                  const isHighRisk = plan.allergies?.split(',').length >= 3 || plan.dietType === 'Clear Liquid' || plan.status === 'High Priority';
+                  const statusClass = isHighRisk 
+                    ? 'bg-[#FFF5F5] text-[#E53E3E] border-[#FED7D7]' 
+                    : 'bg-[#EFF6FF] text-[#3182CE] border-[#BEE3F8]';
+                  const matchedPatient = activePatients.find(p => p.patientId === plan.patientId);
+                  const ward = matchedPatient ? matchedPatient.ward : 'Admitted';
 
-                  {/* Diet Type */}
-                  <td className="py-4 px-6 font-bold text-gray-900">{plan.dietType}</td>
-
-                  {/* Status Badge */}
-                  <td className="py-4 px-6">
-                    <span className={`px-2.5 py-1 text-[10px] font-extrabold rounded-full tracking-wide inline-flex items-center uppercase ${plan.statusClass}`}>
-                      {plan.status}
-                    </span>
-                  </td>
-
-                  {/* Instructions Snippet */}
-                  <td className="py-4 px-6 font-medium text-gray-700 max-w-[240px] truncate">
-                    {plan.snippet}
-                  </td>
-
-                  {/* Duration */}
-                  <td className="py-4 px-6 font-bold text-gray-900">{plan.duration}</td>
-
-                  {/* Actions Link */}
-                  <td className="py-4 px-6">
-                    <button 
-                      onClick={() => handleViewDetails(plan)}
-                      className="text-[#061E8A] hover:text-[#0A2BA8] font-black text-[12.5px] hover:underline cursor-pointer outline-none bg-transparent border-none"
+                  return (
+                    <tr 
+                      key={plan.id} 
+                      className="text-[13px] text-gray-600 hover:bg-gray-50/40 transition-colors"
                     >
-                      View Details
-                    </button>
+                      {/* Patient Details */}
+                      <td className="py-4 px-6">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-full flex items-center justify-center font-bold text-[12px] shrink-0 shadow-xs border border-gray-100 bg-[#EAF6FF] text-[#061E8A]">
+                            {initials}
+                          </div>
+                          <div>
+                            <div className="font-extrabold text-gray-950 text-[13.5px] tracking-tight">{plan.patientName}</div>
+                            <div className="text-[11px] text-gray-400 font-bold mt-0.5">ID: #{plan.patientId} • {ward}</div>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Diet Type */}
+                      <td className="py-4 px-6 font-bold text-gray-900">{plan.dietType}</td>
+
+                      {/* Status Badge */}
+                      <td className="py-4 px-6">
+                        <span className={`px-2.5 py-1 text-[10px] font-extrabold rounded-full tracking-wide inline-flex items-center uppercase ${statusClass}`}>
+                          {plan.status || 'Active'}
+                        </span>
+                      </td>
+
+                      {/* Instructions Snippet */}
+                      <td className="py-4 px-6 font-medium text-gray-700 max-w-[240px] truncate">
+                        {plan.instructions}
+                      </td>
+
+                      {/* Duration */}
+                      <td className="py-4 px-6 font-bold text-gray-900">{plan.duration}</td>
+
+                      {/* Actions Link */}
+                      <td className="py-4 px-6">
+                        <button 
+                          onClick={() => handleViewDetails(plan)}
+                          className="text-[#061E8A] hover:text-[#0A2BA8] font-black text-[12.5px] hover:underline cursor-pointer outline-none bg-transparent border-none"
+                        >
+                          View Details
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              ) : (
+                <tr>
+                  <td colSpan="6" className="text-center py-12 text-gray-400 italic">
+                    No assigned diet plans found.
                   </td>
                 </tr>
-              ))}
+              )}
             </tbody>
           </table>
         </div>

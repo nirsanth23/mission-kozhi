@@ -374,8 +374,9 @@ const Appointments = () => {
           </div>
 
           {/* ================= TAB BAR & DATE SWITCHER ================= */}
-          <div className="flex items-center justify-between bg-white rounded-[1.25rem] p-3 shadow-sm border border-gray-100">
-            <div className="flex bg-gray-100 p-1 rounded-xl">
+          <div className="grid grid-cols-1 md:grid-cols-3 items-center justify-between bg-white rounded-[1.25rem] p-3 shadow-sm border border-gray-100 gap-4">
+            {/* Left Col: Tabs */}
+            <div className="flex bg-gray-100 p-1 rounded-xl w-fit">
               {['Day', 'Week', 'Month'].map((tab) => (
                 <button
                   key={tab}
@@ -389,29 +390,29 @@ const Appointments = () => {
               ))}
             </div>
 
-            <div className="flex items-center gap-3">
+            {/* Middle Col: Centered Date Switcher with fixed width for arrows */}
+            <div className="flex items-center justify-center gap-1 mx-auto">
               <button 
                 onClick={handlePrevDate} 
-                className="text-gray-400 hover:text-gray-600 outline-none bg-transparent p-1"
+                className="text-gray-400 hover:text-gray-600 outline-none bg-transparent p-1 shrink-0"
                 aria-label="Previous day"
               >
                 <ChevronLeft size={20} strokeWidth={2.5} />
               </button>
-              <span className="font-bold text-gray-800 text-[14px]">
+              <span className="font-bold text-gray-800 text-[14px] w-64 text-center select-none truncate">
                 {selectedDate.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}
               </span>
               <button 
                 onClick={handleNextDate} 
-                className="text-gray-400 hover:text-gray-600 outline-none bg-transparent p-1"
+                className="text-gray-400 hover:text-gray-600 outline-none bg-transparent p-1 shrink-0"
                 aria-label="Next day"
               >
                 <ChevronRight size={20} strokeWidth={2.5} />
               </button>
             </div>
 
-            <button className="bg-[#061E8A] hover:opacity-95 text-white px-5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 shadow-sm outline-none transition-all">
-              <span>+</span> New Appointment
-            </button>
+            {/* Right Col: Empty Spacer to balance grid centering */}
+            <div className="hidden md:block"></div>
           </div>
 
           {/* ================= SCHEDULE LIST CARD ================= */}
@@ -559,86 +560,8 @@ const Appointments = () => {
             )}
           </div>
 
-          {/* ================= TIME SLOT MANAGEMENT ================= */}
-          <div className="bg-white rounded-[1.5rem] p-6 shadow border border-gray-100">
-            <div className="flex items-center justify-between mb-5 border-b border-gray-100 pb-3">
-              <div className="flex items-center gap-2">
-                <Clock className="text-[#061E8A] w-5 h-5" />
-                <h4 className="text-[15px] font-bold text-gray-800">Time Slot Management</h4>
-              </div>
-              <button 
-                type="button" 
-                onClick={() => {
-                  setConsultationDuration('30 Minutes');
-                  setGapBetweenSlots('5 Minutes');
-                  setMaxDailyLimit(24);
-                }}
-                className="text-xs text-[#061E8A] font-bold hover:underline bg-transparent outline-none border-none cursor-pointer"
-              >
-                Reset Defaults
-              </button>
-            </div>
-
-            <form onSubmit={handleApplyChanges} className="flex flex-col gap-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="duration-select" className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Consultation Duration</label>
-                  <select 
-                    id="duration-select"
-                    value={consultationDuration}
-                    onChange={(e) => setConsultationDuration(e.target.value)}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-[13px] text-gray-700 font-medium focus:outline-none focus:ring-1 focus:ring-[#061E8A]"
-                  >
-                    <option>15 Minutes</option>
-                    <option>30 Minutes</option>
-                    <option>45 Minutes</option>
-                    <option>60 Minutes</option>
-                  </select>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="gap-select" className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Gap Between slots</label>
-                  <select 
-                    id="gap-select"
-                    value={gapBetweenSlots}
-                    onChange={(e) => setGapBetweenSlots(e.target.value)}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-[13px] text-gray-700 font-medium focus:outline-none focus:ring-1 focus:ring-[#061E8A]"
-                  >
-                    <option>5 Minutes</option>
-                    <option>10 Minutes</option>
-                    <option>15 Minutes</option>
-                    <option>20 Minutes</option>
-                  </select>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="limit-input" className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Max Daily Limit</label>
-                  <input 
-                    id="limit-input"
-                    type="number"
-                    value={maxDailyLimit}
-                    onChange={(e) => setMaxDailyLimit(Number(e.target.value))}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-[13px] text-gray-700 font-medium focus:outline-none focus:ring-1 focus:ring-[#061E8A]"
-                  />
-                </div>
-              </div>
-
-              {showFormAlert && (
-                <div className="text-xs bg-[#ECFDF5] text-[#059669] font-bold p-3 rounded-lg">
-                  Settings updated successfully!
-                </div>
-              )}
-
-              <div className="flex justify-end mt-2">
-                <button 
-                  type="submit"
-                  className="bg-[#061E8A] hover:opacity-90 text-white px-6 py-2.5 rounded-xl font-bold text-xs transition-all shadow-sm outline-none"
-                >
-                  Apply Changes
-                </button>
-              </div>
-            </form>
-          </div>
         </div>
-
+ 
         {/* ================= RIGHT COLUMN (SIDEBAR) ================= */}
         <div className="lg:col-span-4 flex flex-col gap-4">
           
@@ -646,53 +569,7 @@ const Appointments = () => {
           <div className="h-[320px]">
             <CalendarWidget selectedDate={selectedDate} setSelectedDate={setSelectedDate} />
           </div>
-
-          {/* Availability */}
-          <div className="bg-[#061E8A] text-white rounded-[1.5rem] p-6 shadow flex flex-col gap-4">
-            <div>
-              <h4 className="font-bold text-[16px]">Doctor Availability</h4>
-              <p className="text-[12px] text-gray-300 mt-1 leading-relaxed">
-                Adjust your personal consultation windows and recurring breaks.
-              </p>
-            </div>
-            
-            <button 
-              type="button"
-              className="w-full bg-white hover:bg-gray-50 text-[#061E8A] py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-sm border-none outline-none"
-            >
-              <CalendarIcon size={16} />
-              <span>Manage Schedule</span>
-            </button>
-
-            <div className="border-t border-white/10 pt-3 flex items-center justify-center">
-              <span className="text-[10px] uppercase font-bold tracking-widest text-gray-300 flex items-center gap-1.5">
-                Status: <span className="text-white">ON DUTY</span>
-                <span className="w-2 h-2 rounded-full bg-[#10B981] inline-block animate-pulse"></span>
-              </span>
-            </div>
-          </div>
-
-          {/* Upcoming Next */}
-          <div className="bg-white rounded-[1.5rem] p-5 shadow border border-gray-100 flex flex-col gap-3">
-            <h4 className="text-[12px] font-bold text-gray-900 uppercase tracking-wider mb-2">Upcoming Next</h4>
-            <div className="flex flex-col gap-3">
-              <div className="flex gap-3">
-                <div className="w-2 h-2 rounded-full bg-[#061E8A] mt-1.5 shrink-0"></div>
-                <div>
-                  <h5 className="font-semibold text-gray-800 text-[13px]">Maternity Ward Meeting</h5>
-                  <p className="text-[10px] text-gray-400 mt-0.5">02:30 PM • Conference Room B</p>
-                </div>
-              </div>
-              <div className="flex gap-3">
-                <div className="w-2 h-2 rounded-full bg-gray-300 mt-1.5 shrink-0"></div>
-                <div>
-                  <h5 className="font-semibold text-gray-800 text-[13px]">System Maintenance</h5>
-                  <p className="text-[10px] text-gray-400 mt-0.5">05:00 PM • Cloud Infrastructure</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
+ 
         </div>
       </div>
     </>
