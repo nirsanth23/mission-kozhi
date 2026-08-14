@@ -91,21 +91,34 @@ function TestDetails() {
     return new Date(dateStr).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
-  const getStatusStyle = (status) => {
-    switch (status) {
+  const getStatusTextAndStyle = (testItem) => {
+    if (testItem.status === 'PROCESSING' && testItem.resultStatus === 'PENDING_VALIDATION') {
+      return {
+        text: 'Pending Validation',
+        className: 'bg-amber-100 text-amber-700'
+      };
+    }
+    if (testItem.status === 'PROCESSING' && testItem.resultStatus === 'DRAFT') {
+      return {
+        text: 'Draft Saved',
+        className: 'bg-teal-100 text-teal-700'
+      };
+    }
+    const text = testItem.status.replace(/_/g, ' ');
+    switch (testItem.status) {
       case 'SENT_TO_LAB':
       case 'PENDING':
-        return 'bg-blue-100 text-blue-700';
+        return { text, className: 'bg-blue-100 text-blue-700' };
       case 'IN_PROGRESS':
-        return 'bg-yellow-100 text-yellow-700';
+        return { text, className: 'bg-yellow-100 text-yellow-700' };
       case 'SAMPLE_COLLECTED':
-        return 'bg-purple-100 text-purple-700';
+        return { text, className: 'bg-purple-100 text-purple-700' };
       case 'PROCESSING':
-        return 'bg-orange-100 text-orange-700';
+        return { text, className: 'bg-orange-100 text-orange-700' };
       case 'COMPLETED':
-        return 'bg-green-100 text-green-700';
+        return { text, className: 'bg-green-100 text-green-700' };
       default:
-        return 'bg-gray-100 text-gray-600';
+        return { text, className: 'bg-gray-100 text-gray-600' };
     }
   };
 
@@ -168,8 +181,8 @@ function TestDetails() {
                 <span className="text-xs font-bold bg-gray-100 text-gray-500 px-2.5 py-1 rounded-full border border-gray-200 uppercase tracking-wider">
                   Priority: {test.priority || 'Normal'}
                 </span>
-                <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase ${getStatusStyle(test.status)}`}>
-                  {test.status.replace(/_/g, ' ')}
+                <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase ${getStatusTextAndStyle(test).className}`}>
+                  {getStatusTextAndStyle(test).text}
                 </span>
               </div>
             </div>
@@ -325,7 +338,7 @@ function TestDetails() {
                   <div className="pt-4 border-t border-gray-50">
                     {test.status === 'IN_PROGRESS' && (
                       <button
-                        onClick={() => handleAction(collectSample)}
+                        onClick={() => navigate(`/lab/sample-collection/${test.itemId}`)}
                         className="w-full bg-[#061E8A] text-white py-3.5 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all shadow-md hover:bg-[#041357] shadow-blue-100 active:scale-98"
                       >
                         Complete Sample Collection
@@ -340,12 +353,22 @@ function TestDetails() {
                       </button>
                     )}
                     {test.status === 'PROCESSING' && (
-                      <button
-                        onClick={() => navigate(`/lab/upload/${test.itemId}`)}
-                        className="w-full bg-[#061E8A] text-white py-3.5 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all shadow-md hover:bg-[#041357] shadow-blue-100 active:scale-98"
-                      >
-                        Enter Final Results
-                      </button>
+                      test.resultStatus === 'PENDING_VALIDATION' ? (
+                        <div className="w-full py-4 bg-amber-50 text-amber-700 rounded-2xl font-bold text-xs uppercase tracking-widest text-center border border-amber-100 flex items-center justify-center gap-2 shadow-sm">
+                          Submitted for Validation
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => navigate(`/lab/upload/${test.itemId}`)}
+                          className={`w-full py-3.5 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all shadow-md active:scale-98 ${
+                            test.resultStatus === 'DRAFT'
+                              ? 'bg-teal-600 hover:bg-teal-700 text-white shadow-teal-100'
+                              : 'bg-[#061E8A] hover:bg-[#041357] text-white shadow-blue-100'
+                          }`}
+                        >
+                          {test.resultStatus === 'DRAFT' ? 'Continue Draft' : 'Enter Final Results'}
+                        </button>
+                      )
                     )}
                     {(test.status === 'COMPLETED' || report) && (
                       <div className="space-y-4">

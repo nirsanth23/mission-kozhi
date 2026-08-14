@@ -262,9 +262,15 @@ public class LabPdfGeneratorService {
                 document.add(new Paragraph("Ct Value: " + data.getCtValue()).setFontSize(10).setMarginTop(5));
             }
         } else if (type.equals("SENSITIVITY_TABLE")) {
-            document.add(new Paragraph().add(new Text("Organism: ").setBold()).add(data.getOrganism() != null ? data.getOrganism() : "No Growth"));
-            if (data.getOrganism() != null && !data.getOrganism().isEmpty()) {
-                document.add(new Paragraph().add(new Text("Colony Count: ").setBold()).add(data.getColonyCount() + " CFU/mL"));
+            boolean hasOrganism = data.getOrganism() != null && !data.getOrganism().trim().isEmpty();
+            boolean hasRows = data.getResultRows() != null && !data.getResultRows().isEmpty();
+
+            document.add(new Paragraph().add(new Text("Organism: ").setBold()).add(hasOrganism ? data.getOrganism() : "No Growth"));
+
+            if (hasOrganism || hasRows) {
+                if (data.getColonyCount() != null && !data.getColonyCount().trim().isEmpty()) {
+                    document.add(new Paragraph().add(new Text("Colony Count: ").setBold()).add(data.getColonyCount() + " CFU/mL"));
+                }
                 
                 Table table = new Table(UnitValue.createPercentArray(new float[]{4, 2, 2, 2})).useAllAvailableWidth();
                 table.setFontSize(10).setMarginTop(10);
@@ -293,7 +299,9 @@ public class LabPdfGeneratorService {
                     }
                 }
                 document.add(table);
-                document.add(new Paragraph().add(new Text("Interpretation: ").setBold()).add(data.getInterpretation()).setMarginTop(10).setFontSize(10));
+                if (data.getInterpretation() != null && !data.getInterpretation().trim().isEmpty()) {
+                    document.add(new Paragraph().add(new Text("Interpretation: ").setBold()).add(data.getInterpretation()).setMarginTop(10).setFontSize(10));
+                }
             }
         } else if (type.equals("STRUCTURED_TEXT")) {
             if (data.getTestCode() != null && data.getTestCode().equals("STC012")) { // Stool test

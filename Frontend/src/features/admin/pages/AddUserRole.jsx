@@ -98,7 +98,7 @@ const AddUserRole = () => {
         console.error("Failed to fetch specializations", err);
         setSpecializations([
           "General Medicine", "Cardiology", "Neurology", "Pediatrics",
-          "Orthopedics", "Dermatology", "Oncology", "Psychiatry"
+          "Orthopedics", "Dermatology", "Oncology", "Psychiatry", "General Surgeon"
         ]);
       }
 

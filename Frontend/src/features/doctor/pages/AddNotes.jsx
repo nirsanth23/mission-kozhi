@@ -302,12 +302,7 @@ const AddNotes = () => {
         <div className="bg-white rounded-2xl border border-gray-255 shadow-sm p-4 flex justify-between items-center gap-4 shrink-0 border-gray-200">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full overflow-hidden bg-[#061E8A]/10 flex items-center justify-center shrink-0 border border-gray-200">
-              <img 
-                src={`https://randomuser.me/api/portraits/${patient.sex === 'Male' ? 'men' : 'women'}/${String(patient.id).replace(/\D/g, '') % 90}.jpg`} 
-                alt={patient.name} 
-                className="w-full h-full object-cover"
-                onError={(e) => { e.target.style.display = 'none'; }}
-              />
+              <User className="w-full h-full p-2 text-[#061E8A] bg-blue-50/50" />
             </div>
             <div>
               <p className="text-[14.5px] font-extrabold text-gray-900 leading-tight">{patient.name}</p>

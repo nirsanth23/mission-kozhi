@@ -36,17 +36,17 @@ public class AuditLogService {
         return repository.save(log);
     }
 
-    public Page<AuditLog> getAuditLogs(String username, String action, String module, LocalDate fromDate, LocalDate toDate, int page, int size) {
+    public Page<AuditLog> getAuditLogs(String username, String action, String module, String userRole, String status, LocalDate fromDate, LocalDate toDate, int page, int size) {
         LocalDateTime startDateTime = fromDate != null ? fromDate.atStartOfDay() : null;
         LocalDateTime endDateTime = toDate != null ? toDate.atTime(LocalTime.MAX) : null;
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "timestamp"));
-        return repository.findFilteredLogs(username, action, module, startDateTime, endDateTime, pageable);
+        return repository.findFilteredLogs(username, action, module, userRole, status, startDateTime, endDateTime, pageable);
     }
 
-    public List<AuditLog> getAuditLogsList(String username, String action, String module, LocalDate fromDate, LocalDate toDate) {
+    public List<AuditLog> getAuditLogsList(String username, String action, String module, String userRole, String status, LocalDate fromDate, LocalDate toDate) {
         LocalDateTime startDateTime = fromDate != null ? fromDate.atStartOfDay() : null;
         LocalDateTime endDateTime = toDate != null ? toDate.atTime(LocalTime.MAX) : null;
-        return repository.findFilteredLogsList(username, action, module, startDateTime, endDateTime);
+        return repository.findFilteredLogsList(username, action, module, userRole, status, startDateTime, endDateTime);
     }
 
     public AuditStatsDto getAuditStats() {

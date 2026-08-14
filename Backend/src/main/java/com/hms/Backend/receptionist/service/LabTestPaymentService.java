@@ -8,11 +8,13 @@ import com.hms.Backend.doctor.model.DoctorLabRequestItem;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
 
 @Service
+@Transactional
 public class LabTestPaymentService {
 
     @Autowired
@@ -58,9 +60,12 @@ public class LabTestPaymentService {
 
         if ("Paid".equalsIgnoreCase(paymentDetails.getStatus()) && payment.getRequestId() != null) {
             DoctorLabRequest request = requestRepository.findById(payment.getRequestId()).orElse(null);
-            if (request != null && request.getItems() != null) {
-                for (DoctorLabRequestItem item : request.getItems()) {
-                    item.setStatus("SENT_TO_LAB");
+            if (request != null) {
+                request.setStatus("SENT_TO_LAB");
+                if (request.getItems() != null) {
+                    for (DoctorLabRequestItem item : request.getItems()) {
+                        item.setStatus("SENT_TO_LAB");
+                    }
                 }
                 requestRepository.save(request);
             }

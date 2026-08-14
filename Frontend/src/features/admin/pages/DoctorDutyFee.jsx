@@ -67,11 +67,29 @@ export default function DutySchedule() {
     } catch {}
   }, [activeView]);
 
-  // Ward View State
+  const [openCategoryDropdown, setOpenCategoryDropdown] = useState(false);
+  const categoryDropdownRef = useRef(null);
+
+  useEffect(() => {
+    const handleOutsideClick = (event) => {
+      if (
+        categoryDropdownRef.current &&
+        !categoryDropdownRef.current.contains(event.target)
+      ) {
+        setOpenCategoryDropdown(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, []);
+
+  // Ward View & ICU View State
   const [wards, setWards] = useState([]);
+  const [icuUnits, setIcuUnits] = useState([]);
   const [isWardsLoading, setIsWardsLoading] = useState(false);
   const [generalDoctors, setGeneralDoctors] = useState([]);
   const [wardEditingIndex, setWardEditingIndex] = useState(null);
+  const [icuEditingIndex, setIcuEditingIndex] = useState(null);
   // wardAssignments: { [wardId]: { dayShift: { [dayIndex]: [doctorName, ...] }, nightShift: { [dayIndex]: [doctorName, ...] } } }
   const [wardAssignments, setWardAssignments] = useState({});
   const [wardAddModal, setWardAddModal] = useState(null); // { wardId, shift, dayIndex }
@@ -367,13 +385,22 @@ export default function DutySchedule() {
 
         const data = await res.json();
         const groups = Array.isArray(data.doctorGroups) ? data.doctorGroups : [];
-        if (!isActive || groups.length === 0) {
+        
+        // Remove General Medicine / General category doctors from Consultation view
+        const filteredGroups = groups.filter((group) => {
+          const title = (group.title || "").toLowerCase();
+          return !title.includes("general");
+        });
+
+        const targetGroups = filteredGroups.length > 0 ? filteredGroups : groups;
+
+        if (!isActive || targetGroups.length === 0) {
           return;
         }
 
-        setDoctorGroups(groups);
+        setDoctorGroups(targetGroups);
         setSelectedDoctor((prev) => {
-          const hasSelectedDoctor = groups.some(
+          const hasSelectedDoctor = targetGroups.some(
             (group) =>
               group.title === prev.specialization &&
               Array.isArray(group.doctors) &&
@@ -384,11 +411,11 @@ export default function DutySchedule() {
             return prev;
           }
 
-          const firstDoctor = groups[0].doctors[0];
+          const firstDoctor = targetGroups[0].doctors[0];
           return {
             id: firstDoctor.id,
             name: firstDoctor.name,
-            specialization: groups[0].title,
+            specialization: targetGroups[0].title,
           };
         });
       } catch {
@@ -410,9 +437,9 @@ export default function DutySchedule() {
     };
   }, []);
 
-  // Fetch wards and general doctors when switching to Ward view or on window focus
+  // Fetch wards/ICU units and general doctors when switching to Ward/ICU view or on window focus
   useEffect(() => {
-    if (activeView !== "ward") return;
+    if (activeView !== "ward" && activeView !== "icu") return;
     let active = true;
 
     const fetchWardData = async () => {
@@ -426,6 +453,10 @@ export default function DutySchedule() {
           // Strictly filter ONLY wards created under "Inpatient Wards" in Ward Management
           const inpatientWards = allWards.filter(w => !w.clinicalAreaType || w.clinicalAreaType === "INPATIENT_WARD");
           setWards(inpatientWards);
+
+          // Strictly filter ONLY ICU units created under "ICU Units" in Ward Management
+          const icuWards = allWards.filter(w => w.clinicalAreaType === "ICU_UNIT");
+          setIcuUnits(icuWards);
         }
         
         // Fetch registered doctors
@@ -772,33 +803,62 @@ export default function DutySchedule() {
             <p className="text-[14px] text-[#64748B] font-medium">
               {activeView === "ward"
                 ? "Assign doctors to inpatient wards across Day and Night shifts."
+                : activeView === "opd"
+                ? "Manage Outpatient Department (OPD) doctor duty schedules."
+                : activeView === "icu"
+                ? "Manage Intensive Care Unit (ICU) doctor duty schedules."
+                : activeView === "ot"
+                ? "Manage Operation Theater (OT) doctor duty schedules."
                 : "Manage doctor consultation fees, weekly duty schedules, and room assignments."}
             </p>
           </div>
-          {/* Consultation / Ward Toggle */}
-          <div className="flex items-center bg-slate-100 rounded-lg p-1 gap-1 shrink-0 mt-1">
-            <button
-              type="button"
-              onClick={() => setActiveView("consultation")}
-              className={`px-4 py-1.5 rounded-md text-[13px] font-semibold transition-all ${
-                activeView === "consultation"
-                  ? "bg-white text-[#061E8A] shadow-sm"
-                  : "text-slate-500 hover:text-slate-700"
-              }`}
+          {/* CATEGORY Dropdown (Consultation, Ward, OPD, ICU, Operation Theater) */}
+          <div className="relative w-[200px] shrink-0 mt-1" ref={categoryDropdownRef}>
+            <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 ml-1">CATEGORY</span>
+            <div
+              onClick={() => setOpenCategoryDropdown(!openCategoryDropdown)}
+              className="flex items-center gap-2 border border-gray-300 rounded-md bg-[#E6EDF5] px-3 py-2 cursor-pointer shadow-xs hover:bg-[#dbe4f0] transition-colors"
             >
-              Consultation
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView("ward")}
-              className={`px-4 py-1.5 rounded-md text-[13px] font-semibold transition-all ${
-                activeView === "ward"
-                  ? "bg-white text-[#061E8A] shadow-sm"
-                  : "text-slate-500 hover:text-slate-700"
-              }`}
-            >
-              Ward
-            </button>
+              <Check size={14} className="flex-shrink-0 text-slate-600" />
+              <span className="truncate font-medium text-slate-700 text-sm">
+                {[
+                  { id: "consultation", label: "Consultation" },
+                  { id: "ward", label: "Ward" },
+                  { id: "opd", label: "OPD" },
+                  { id: "icu", label: "ICU" },
+                  { id: "ot", label: "Operation Theater" },
+                ].find((c) => c.id === activeView)?.label || "Consultation"}
+              </span>
+            </div>
+
+            {openCategoryDropdown && (
+              <div className="absolute z-30 w-full mt-1 bg-[#E6EDF5] border border-gray-300 rounded-md shadow-lg overflow-hidden">
+                {[
+                  { id: "consultation", label: "Consultation" },
+                  { id: "ward", label: "Ward" },
+                  { id: "opd", label: "OPD" },
+                  { id: "icu", label: "ICU" },
+                  { id: "ot", label: "Operation Theater" },
+                ].map((cat) => {
+                  const isSelected = activeView === cat.id;
+                  return (
+                    <div
+                      key={cat.id}
+                      onClick={() => {
+                        setActiveView(cat.id);
+                        setOpenCategoryDropdown(false);
+                      }}
+                      className={`flex items-center gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer text-sm ${
+                        isSelected ? "bg-blue-50 text-blue-600 font-semibold" : "text-slate-700"
+                      }`}
+                    >
+                      {isSelected ? <Check size={14} /> : <span className="w-[14px]" />}
+                      {cat.label}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -1346,6 +1406,52 @@ export default function DutySchedule() {
           API_HOST={API_HOST}
         />
       )}
+
+      {/* ── OPD VIEW (BLANK PLACEHOLDER) ── */}
+      {activeView === "opd" && (
+        <div className="flex flex-col items-center justify-center min-h-[50vh] text-center px-6">
+          <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mb-4">
+            <svg width="32" height="32" fill="none" viewBox="0 0 24 24" stroke="#94a3b8" strokeWidth="1.5">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+            </svg>
+          </div>
+          <h3 className="text-[18px] font-bold text-slate-700 mb-2">OPD View</h3>
+          <p className="text-[14px] text-slate-400 font-medium">Coming soon — OPD doctor duty management will be available here.</p>
+        </div>
+      )}
+
+      {/* ── ICU VIEW ── */}
+      {activeView === "icu" && (
+        <WardDutyView
+          wards={icuUnits}
+          isWardsLoading={isWardsLoading}
+          generalDoctors={generalDoctors}
+          wardEditingIndex={icuEditingIndex}
+          setWardEditingIndex={setIcuEditingIndex}
+          wardAssignments={wardAssignments}
+          setWardAssignments={setWardAssignments}
+          wardAddModal={wardAddModal}
+          setWardAddModal={setWardAddModal}
+          wardDoctorSearch={wardDoctorSearch}
+          setWardDoctorSearch={setWardDoctorSearch}
+          getAuthHeader={getAuthHeader}
+          API_HOST={API_HOST}
+          unitType="ICU"
+        />
+      )}
+
+      {/* ── OPERATION THEATER VIEW (BLANK PLACEHOLDER) ── */}
+      {activeView === "ot" && (
+        <div className="flex flex-col items-center justify-center min-h-[50vh] text-center px-6">
+          <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mb-4">
+            <svg width="32" height="32" fill="none" viewBox="0 0 24 24" stroke="#94a3b8" strokeWidth="1.5">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M14.25 9.75 16.5 12l-2.25 2.25m-4.5 0L7.5 12l2.25-2.25M6 20.25h12A2.25 2.25 0 0 0 20.25 18V6A2.25 2.25 0 0 0 18 3.75H6A2.25 2.25 0 0 0 3.75 6v12A2.25 2.25 0 0 0 6 20.25Z" />
+            </svg>
+          </div>
+          <h3 className="text-[18px] font-bold text-slate-700 mb-2">Operation Theater View</h3>
+          <p className="text-[14px] text-slate-400 font-medium">Coming soon — Operation Theater doctor duty management will be available here.</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -1363,6 +1469,7 @@ function WardDutyView({
   wardAssignments, setWardAssignments,
   wardAddModal, setWardAddModal,
   wardDoctorSearch, setWardDoctorSearch,
+  unitType = "Ward",
 }) {
   // Generate Mon-Sun days with dates for current week
   const weekDays = useMemo(() => {
@@ -1511,7 +1618,11 @@ function WardDutyView({
   if (!wards.length) {
     return (
       <div className="mx-6 h-64 flex flex-col items-center justify-center bg-white rounded-3xl border border-slate-100 shadow-sm">
-        <p className="text-slate-400 font-medium">No wards found. Create wards in Ward Management to assign doctors here.</p>
+        <p className="text-slate-400 font-medium">
+          {unitType === "ICU"
+            ? "No ICU units found. Create ICU units in Ward Management to assign doctors here."
+            : "No wards found. Create wards in Ward Management to assign doctors here."}
+        </p>
       </div>
     );
   }

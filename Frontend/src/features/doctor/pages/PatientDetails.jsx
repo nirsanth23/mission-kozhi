@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
-import { Eye, Plus, Microscope, Clipboard, AlertTriangle, Stethoscope, Bed, Pill, CheckCircle2, UserPlus, ArrowRight, Activity, ChevronRight, Clock } from 'lucide-react';
+import { Eye, Plus, Microscope, Clipboard, AlertTriangle, Stethoscope, Bed, Pill, CheckCircle2, UserPlus, ArrowRight, Activity, ChevronRight, Clock, User } from 'lucide-react';
 import { getDoctorPatient, getDoctorPatients } from '../api/patientsApi';
 import { getPatientTimeline } from '../api/patientVisitsApi';
 import { getObservationsByPatient } from '../api/observationsApi';
@@ -196,11 +196,7 @@ const PatientDetails = () => {
               <div className="flex items-start gap-5">
                 <div className="flex flex-col items-center shrink-0">
                   <div className="w-[84px] h-[84px] rounded-full overflow-hidden bg-gray-100 border border-gray-200 shadow-xs">
-                    <img 
-                      src={`https://randomuser.me/api/portraits/${patient.sex === 'Male' ? 'men' : 'women'}/${String(patient.id).replace(/\D/g, '') % 90}.jpg`} 
-                      alt="Patient" 
-                      className="w-full h-full object-cover"
-                    />
+                    <User className="w-full h-full p-4 text-[#061E8A] bg-blue-50/50" />
                   </div>
                   <span className={`mt-2.5 px-3 py-1 rounded-full text-[10.5px] font-black uppercase tracking-wider border text-center
                     ${patient.isInpatient 
@@ -583,13 +579,7 @@ const PatientDetails = () => {
                   >
                     <div className="flex items-center gap-3">
                       <div className="w-9 h-9 rounded-full overflow-hidden bg-gray-100 flex items-center justify-center font-bold text-gray-500 text-xs shrink-0 shadow-xs border border-gray-200">
-                        <img 
-                          src={`https://randomuser.me/api/portraits/${p.sex === 'Male' ? 'men' : 'women'}/${String(p.id).replace(/\D/g, '') % 90}.jpg`} 
-                          alt="" 
-                          className="w-full h-full object-cover"
-                          onError={(e) => { e.target.style.display = 'none'; }}
-                        />
-                        <span className="fallback-initials">{initials}</span>
+                        <User className="w-full h-full p-1.5 text-[#061E8A] bg-blue-50/50" />
                       </div>
                       <div>
                         <p className="font-bold text-[13px] text-gray-800 leading-tight">{p.name}</p>

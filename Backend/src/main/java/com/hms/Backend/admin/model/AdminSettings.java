@@ -21,6 +21,13 @@ public class AdminSettings {
     private String supportPhone;
     private String timezone;
 
+    @jakarta.persistence.Column(name = "daily_revenue_target", nullable = true)
+    private Double dailyRevenueTarget = 40000.0;
+
+    public Double getDailyRevenueTarget() {
+        return dailyRevenueTarget != null ? dailyRevenueTarget : 40000.0;
+    }
+
     public AdminSettings() {
     }
 

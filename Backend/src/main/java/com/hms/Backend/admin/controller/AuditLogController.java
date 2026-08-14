@@ -30,12 +30,14 @@ public class AuditLogController {
             @RequestParam(required = false) String username,
             @RequestParam(required = false) String action,
             @RequestParam(required = false) String module,
+            @RequestParam(required = false) String userRole,
+            @RequestParam(required = false) String status,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        return ResponseEntity.ok(auditLogService.getAuditLogs(username, action, module, fromDate, toDate, page, size));
+        return ResponseEntity.ok(auditLogService.getAuditLogs(username, action, module, userRole, status, fromDate, toDate, page, size));
     }
 
     @GetMapping("/stats")
@@ -43,11 +45,14 @@ public class AuditLogController {
         return ResponseEntity.ok(auditLogService.getAuditStats());
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/export/csv")
     public void exportCSV(
             @RequestParam(required = false) String username,
             @RequestParam(required = false) String action,
             @RequestParam(required = false) String module,
+            @RequestParam(required = false) String userRole,
+            @RequestParam(required = false) String status,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
             HttpServletResponse response
@@ -55,7 +60,7 @@ public class AuditLogController {
         response.setContentType("text/csv");
         response.setHeader("Content-Disposition", "attachment; filename=\"audit-logs.csv\"");
 
-        List<AuditLog> logs = auditLogService.getAuditLogsList(username, action, module, fromDate, toDate);
+        List<AuditLog> logs = auditLogService.getAuditLogsList(username, action, module, userRole, status, fromDate, toDate);
 
         try (CSVPrinter csvPrinter = new CSVPrinter(response.getWriter(), CSVFormat.DEFAULT.withHeader(
                 "ID", "Username", "Role", "Action", "Module", "Description", "IP Address", "Timestamp", "Status"

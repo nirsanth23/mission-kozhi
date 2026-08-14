@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Activity,
@@ -10,6 +10,8 @@ import {
   TrendingUp
 } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { getDoctorProfile } from '../api/doctorProfileApi';
+import { getDoctorRoster } from '../api/inpatientApi';
 
 // 9 Patients Mock Dataset to match Page 1, Page 2 and Page 3 pagination
 const MOCK_ROSTER_PATIENTS = [
@@ -179,23 +181,84 @@ const MOCK_ROSTER_PATIENTS = [
 
 const ActivePatientRoster = () => {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('All Patients (128)');
+  const [activeTab, setActiveTab] = useState('All Patients');
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 3;
+  const itemsPerPage = 5;
+
+  const [patients, setPatients] = useState([]);
+  const [dischargedPatients, setDischargedPatients] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [doctor, setDoctor] = useState(null);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const profile = await getDoctorProfile();
+        setDoctor(profile);
+        const doctorCode = profile?.doctorCode || `D${String(profile?.id || '001').padStart(3, '0')}`;
+        const data = await getDoctorRoster(doctorCode);
+        setPatients(data?.active || []);
+        setDischargedPatients(data?.discharged || []);
+      } catch (err) {
+        console.error('Failed to load roster:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, []);
+
+  const getInitials = (name) => {
+    if (!name) return '??';
+    const parts = name.trim().split(/\s+/);
+    if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  };
 
   // Filter datasets based on active tab
   const filteredPatients = useMemo(() => {
-    return MOCK_ROSTER_PATIENTS.filter(patient => {
-      if (activeTab.startsWith('Critical Care')) {
-        return patient.triageStatus === 'Critical';
+    if (activeTab === 'Discharged') {
+      return dischargedPatients.map(p => ({
+        ...p,
+        isDischarged: true,
+        triageStatus: 'Discharged',
+        primaryCondition: p.diagnosis || 'General Observation',
+        primaryConditionSub: `Discharged on ${p.dischargeDate || ''}`,
+        lastInteraction: p.lastConsultationTime && p.lastConsultationTime !== 'N/A' ? p.lastConsultationTime : (p.dischargeDate || 'Recently'),
+        lastInteractionSub: p.lastConsultationDesc || 'Discharge Completed'
+      }));
+    }
+    
+    const active = patients.map(p => {
+      // Determine triage category based on ward
+      let triage = 'Stable';
+      if (p.ward?.toLowerCase().includes('icu') || p.ward?.toLowerCase().includes('critical')) {
+        triage = 'Critical';
+      } else if (p.ward?.toLowerCase().includes('emergency') || p.ward?.toLowerCase().includes('hdu')) {
+        triage = 'Observation';
       }
-      if (activeTab.startsWith('Post-Op')) {
-        return patient.primaryCondition.toLowerCase().includes('post-op') || 
-               patient.primaryConditionSub.toLowerCase().includes('post-op');
-      }
-      return true;
+      return {
+        ...p,
+        triageStatus: triage,
+        primaryCondition: p.diagnosis || 'General Observation',
+        primaryConditionSub: `Ward: ${p.ward || ''} • Bed: ${p.bed || 'Unassigned'}`,
+        lastInteraction: p.lastConsultationTime && p.lastConsultationTime !== 'N/A' ? p.lastConsultationTime : (p.admissionDate || 'Recently'),
+        lastInteractionSub: p.lastConsultationDesc || 'Admitted to Ward'
+      };
     });
-  }, [activeTab]);
+
+    if (activeTab === 'Critical Care') {
+      return active.filter(p => p.triageStatus === 'Critical');
+    }
+    if (activeTab === 'Post-Op') {
+      return active.filter(p => 
+        p.diagnosis?.toLowerCase().includes('post-op') || 
+        p.diagnosis?.toLowerCase().includes('surgery') ||
+        p.diagnosis?.toLowerCase().includes('postoperative')
+      );
+    }
+    return active;
+  }, [activeTab, patients, dischargedPatients]);
 
   // Paginate filtered patients
   const paginatedPatients = useMemo(() => {
@@ -235,6 +298,13 @@ const ActivePatientRoster = () => {
           Observation
         </span>
       );
+    } else if (s === 'discharged') {
+      return (
+        <span className="bg-gray-100 text-gray-600 border border-gray-200 text-[10px] font-black px-2.5 py-1 rounded-full tracking-wide inline-flex items-center gap-1.5 uppercase">
+          <span className="w-1.5 h-1.5 rounded-full bg-gray-500" />
+          Discharged
+        </span>
+      );
     } else {
       return (
         <span className="bg-green-50 text-green-600 border border-green-150 text-[10px] font-black px-2.5 py-1 rounded-full tracking-wide inline-flex items-center gap-1.5 uppercase">
@@ -243,6 +313,15 @@ const ActivePatientRoster = () => {
         </span>
       );
     }
+  };
+
+  const renderLastInteraction = (lastInteraction) => {
+    if (!lastInteraction) return { date: 'Recently', time: '' };
+    const parts = lastInteraction.split(' ');
+    if (parts.length >= 2) {
+      return { date: parts[0], time: parts[1] };
+    }
+    return { date: lastInteraction, time: '' };
   };
 
   // PDF Export Trigger
@@ -281,26 +360,8 @@ const ActivePatientRoster = () => {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-[26px] font-extrabold text-[#061E8A] tracking-tight leading-tight">
-            Active Patient Roster
+            Active Patients
           </h1>
-        </div>
-        
-        <div className="flex items-center gap-3 shrink-0">
-          <button 
-            onClick={handleExportPDF}
-            className="flex items-center gap-1.5 px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-[13px] font-bold text-gray-700 shadow-sm hover:bg-gray-50 transition-colors cursor-pointer outline-none"
-          >
-            <Download size={15} className="text-gray-500" />
-            Export to PDF
-          </button>
-          
-          <button 
-            onClick={handleViewAnalytics}
-            className="flex items-center gap-1.5 px-4 py-2.5 bg-[#061E8A] hover:bg-[#0A2BA8] text-white rounded-lg text-[13px] font-bold transition-colors shadow-md cursor-pointer outline-none"
-          >
-            <TrendingUp size={15} />
-            View Analytics
-          </button>
         </div>
       </div>
 
@@ -311,15 +372,15 @@ const ActivePatientRoster = () => {
         <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow duration-300">
           <div className="flex justify-between items-start">
             <div className="flex flex-col">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Average Stability</span>
-              <span className="text-[28px] font-extrabold text-gray-900 mt-1 leading-none">92.8%</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Total Active</span>
+              <span className="text-[28px] font-extrabold text-gray-900 mt-1 leading-none">{patients.length}</span>
             </div>
             <div className="w-10 h-10 bg-[#EAF6FF] text-[#061E8A] rounded-lg flex items-center justify-center shrink-0 border border-blue-100">
               <Activity size={18} />
             </div>
           </div>
           <div className="w-full bg-gray-100 h-1.5 rounded-full overflow-hidden mt-4">
-            <div className="bg-[#061E8A] h-full" style={{ width: '92.8%' }} />
+            <div className="bg-[#061E8A] h-full" style={{ width: patients.length > 0 ? '100%' : '0%' }} />
           </div>
         </div>
 
@@ -327,18 +388,15 @@ const ActivePatientRoster = () => {
         <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow duration-300">
           <div className="flex justify-between items-start">
             <div className="flex flex-col">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Action Items</span>
-              <span className="text-[28px] font-extrabold text-gray-900 mt-1 leading-none">24</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Discharged Patients</span>
+              <span className="text-[28px] font-extrabold text-gray-900 mt-1 leading-none">{dischargedPatients.length}</span>
             </div>
-            <div className="w-10 h-10 bg-red-50 text-red-500 rounded-lg flex items-center justify-center shrink-0 border border-red-100 text-lg font-bold">
-              !
+            <div className="w-10 h-10 bg-green-50 text-green-500 rounded-lg flex items-center justify-center shrink-0 border border-green-100 text-lg font-bold">
+              ✓
             </div>
           </div>
-          <div className="flex items-center -space-x-1.5 overflow-hidden mt-3 pl-0.5">
-            <img className="inline-block h-6 w-6 rounded-full ring-2 ring-white object-cover" src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80" alt="Avatar" />
-            <img className="inline-block h-6 w-6 rounded-full ring-2 ring-white object-cover" src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80" alt="Avatar" />
-            <img className="inline-block h-6 w-6 rounded-full ring-2 ring-white object-cover" src="https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80" alt="Avatar" />
-            <div className="flex items-center justify-center text-[9px] font-bold text-[#061E8A] bg-[#EAF6FF] border border-blue-100 w-6 h-6 rounded-full ring-2 ring-white shadow-sm">+5</div>
+          <div className="w-full bg-gray-100 h-1.5 rounded-full overflow-hidden mt-4">
+            <div className="bg-green-500 h-full" style={{ width: dischargedPatients.length > 0 ? '100%' : '0%' }} />
           </div>
         </div>
 
@@ -346,16 +404,15 @@ const ActivePatientRoster = () => {
         <div className="bg-[#061E8A] rounded-2xl p-5 text-white shadow-md hover:shadow-lg transition-shadow duration-300">
           <div className="flex justify-between items-start">
             <div className="flex flex-col">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-white/60">Upcoming Rounds</span>
-              <span className="text-[18px] font-extrabold text-white mt-1.5 leading-tight">Ward 4B - Neurology</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-white/60">Responsibility</span>
+              <span className="text-[18px] font-extrabold text-white mt-1.5 leading-tight">{doctor?.name || doctor?.fullName || 'Admitting Doctor'}</span>
             </div>
             <div className="w-10 h-10 bg-white/10 text-white rounded-lg flex items-center justify-center shrink-0">
               <Clock size={18} />
             </div>
           </div>
           <div className="flex items-center gap-1.5 text-white/80 text-[11px] font-medium mt-3.5">
-            <Clock size={13} className="text-white/60" />
-            <span>Starts in 14 minutes</span>
+            <span>Specialization: {doctor?.specialization || 'General'}</span>
           </div>
         </div>
       </div>
@@ -363,8 +420,14 @@ const ActivePatientRoster = () => {
       {/* ================= FILTER & TABS BAR ================= */}
       <div className="bg-white rounded-2xl border border-gray-200 p-3 shadow-xs flex items-center justify-between gap-4">
         <div className="flex items-center gap-1 bg-gray-50 border border-gray-150 rounded-xl p-1 shrink-0">
-          {['All Patients (128)', 'Critical Care (14)', 'Post-Op (32)'].map((tab) => {
+          {['All Patients', 'Critical Care', 'Post-Op', 'Discharged'].map((tab) => {
             const isActive = activeTab === tab;
+            let count = 0;
+            if (tab === 'All Patients') count = patients.length;
+            else if (tab === 'Critical Care') count = patients.filter(p => p.ward?.toLowerCase().includes('icu') || p.ward?.toLowerCase().includes('critical')).length;
+            else if (tab === 'Post-Op') count = patients.filter(p => p.diagnosis?.toLowerCase().includes('post-op') || p.diagnosis?.toLowerCase().includes('surgery')).length;
+            else if (tab === 'Discharged') count = dischargedPatients.length;
+
             return (
               <button
                 key={tab}
@@ -375,7 +438,7 @@ const ActivePatientRoster = () => {
                     : 'text-gray-400 hover:text-gray-600 border border-transparent'
                 }`}
               >
-                {tab}
+                {tab} ({count})
               </button>
             );
           })}
@@ -388,83 +451,90 @@ const ActivePatientRoster = () => {
       {/* ================= ROSTER TABLE ================= */}
       <div className="bg-white rounded-[1.25rem] border border-gray-200 shadow-sm overflow-hidden flex flex-col">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-[#061E8A] text-white text-[11px] font-bold uppercase tracking-wider">
-                <th className="py-4 px-6 font-semibold">Patient Identity</th>
-                <th className="py-4 px-6 font-semibold">Triage Status</th>
-                <th className="py-4 px-6 font-semibold">Primary Condition</th>
-                <th className="py-4 px-6 font-semibold">Last Interaction</th>
-                <th className="py-4 px-6 font-semibold">Clinical Team</th>
-              </tr>
-            </thead>
-            
-            <tbody className="divide-y divide-gray-100">
-              {paginatedPatients.length > 0 ? (
-                paginatedPatients.map((patient) => (
-                  <tr 
-                    key={patient.id} 
-                    onClick={() => navigate(`/doctor/roster/${patient.id}`, { state: { patient } })}
-                    className="text-[13px] text-gray-600 hover:bg-gray-50/50 transition-colors cursor-pointer"
-                  >
-                    {/* Patient Details */}
-                    <td className="py-4 px-6">
-                      <div className="flex items-center gap-3">
-                        <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-[12.5px] shrink-0 ${patient.avatarBg}`}>
-                          {patient.avatarInitials}
+          {loading ? (
+            <div className="text-center py-12 text-gray-400 italic">
+              Loading active patients list...
+            </div>
+          ) : (
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-[#061E8A] text-white text-[11px] font-bold uppercase tracking-wider">
+                  <th className="py-4 px-6 font-semibold">Patient Identity</th>
+                  <th className="py-4 px-6 font-semibold">Status</th>
+                  <th className="py-4 px-6 font-semibold">Primary Condition</th>
+                  <th className="py-4 px-6 font-semibold">Last Interaction</th>
+                  <th className="py-4 px-6 font-semibold">Doctor Incharge</th>
+                </tr>
+              </thead>
+              
+              <tbody className="divide-y divide-gray-100">
+                {paginatedPatients.length > 0 ? (
+                  paginatedPatients.map((patient) => (
+                    <tr 
+                      key={patient.id} 
+                      onClick={() => navigate(`/doctor/patients/${patient.patientId}`)}
+                      className="text-[13px] text-gray-600 hover:bg-gray-50/50 transition-colors cursor-pointer"
+                    >
+                      {/* Patient Details */}
+                      <td className="py-4 px-6">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-full flex items-center justify-center font-bold text-[12.5px] shrink-0 bg-[#EAF6FF] text-[#061E8A]">
+                            {getInitials(patient.patientName)}
+                          </div>
+                          <div>
+                            <div className="font-extrabold text-gray-900 text-[13.5px] leading-tight">{patient.patientName}</div>
+                            <div className="text-[11px] text-gray-400 font-medium mt-0.5">ID: #{patient.patientId}</div>
+                          </div>
                         </div>
-                        <div>
-                          <div className="font-extrabold text-gray-900 text-[13.5px] leading-tight">{patient.name}</div>
-                          <div className="text-[11px] text-gray-400 font-medium mt-0.5">ID: #{patient.patientCode} • {patient.age}Y, {patient.gender}</div>
+                      </td>
+
+                      {/* Triage Badge */}
+                      <td className="py-4 px-6">
+                        {renderTriageBadge(patient.triageStatus)}
+                      </td>
+
+                      {/* Primary Condition */}
+                      <td className="py-4 px-6">
+                        <div className="font-bold text-gray-900 text-[13.5px] leading-tight">{patient.primaryCondition}</div>
+                        <div className="text-[11px] text-gray-400 font-medium mt-0.5">{patient.primaryConditionSub}</div>
+                      </td>
+
+                      {/* Last Interaction */}
+                      <td className="py-4 px-6">
+                        <div className="font-bold text-gray-900 text-[13px] leading-tight">
+                          {renderLastInteraction(patient.lastInteraction).date}
                         </div>
-                      </div>
-                    </td>
+                        {renderLastInteraction(patient.lastInteraction).time && (
+                          <div className="text-gray-500 text-[11.5px] mt-0.5 font-semibold">
+                            {renderLastInteraction(patient.lastInteraction).time}
+                          </div>
+                        )}
+                      </td>
 
-                    {/* Triage Badge */}
-                    <td className="py-4 px-6">
-                      {renderTriageBadge(patient.triageStatus)}
-                    </td>
-
-                    {/* Primary Condition */}
-                    <td className="py-4 px-6">
-                      <div className="font-bold text-gray-900 text-[13.5px] leading-tight">{patient.primaryCondition}</div>
-                      <div className="text-[11px] text-gray-400 font-medium mt-0.5">{patient.primaryConditionSub}</div>
-                    </td>
-
-                    {/* Last Interaction */}
-                    <td className="py-4 px-6">
-                      <div className="font-bold text-gray-900 text-[13px] leading-tight">{patient.lastInteraction}</div>
-                      <div className="text-[11px] text-gray-400 font-medium mt-0.5">{patient.lastInteractionSub}</div>
-                    </td>
-
-                    {/* Assigned Team / Doctor */}
-                    <td className="py-4 px-6">
-                      <div className="flex items-center gap-2.5">
-                        <img 
-                          src={patient.doctorAvatar} 
-                          alt={patient.doctorName} 
-                          className="w-6 h-6 rounded-full object-cover shrink-0"
-                        />
-                        <span className="font-medium text-gray-700 text-[13px]">{patient.doctorName}</span>
-                      </div>
+                      {/* Assigned Team / Doctor */}
+                      <td className="py-4 px-6">
+                        <div className="flex items-center gap-2.5">
+                          <span className="font-medium text-gray-700 text-[13px]">{patient.doctorName || doctor?.fullName || 'Admitting Doctor'}</span>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan="5" className="text-center py-12 text-gray-400 italic">
+                      No patients match the selected filters.
                     </td>
                   </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="5" className="text-center py-12 text-gray-400 italic">
-                    No active patients match the selected filters.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                )}
+              </tbody>
+            </table>
+          )}
         </div>
 
         {/* ================= TABLE FOOTER & PAGINATION ================= */}
         <div className="p-4 border-t border-gray-150 bg-[#FCFCFD] flex items-center justify-between">
           <div className="text-[12.5px] text-gray-400 font-bold">
-            Showing {currentPage * itemsPerPage - 2} of {activeTab.includes('128') ? '128' : filteredPatients.length} active patients
+            Showing {filteredPatients.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} to {Math.min(currentPage * itemsPerPage, filteredPatients.length)} of {filteredPatients.length} patients
           </div>
 
           <div className="flex items-center gap-1.5">
