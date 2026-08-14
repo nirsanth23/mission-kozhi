@@ -185,7 +185,126 @@ assert(validateDonorNationalId("981234567V") === null, "Valid 9 numbers + V NIC 
 assert(validateDonorNationalId("9812345678V") === "National ID must contain 12 numbers or 9 numbers ending with 'V'.", "10 numbers + V NIC should fail");
 assert(validateDonorNationalId("981234567") === "National ID must contain 12 numbers or 9 numbers ending with 'V'.", "NIC without V ending and not 12-digits should fail");
 
-console.log("✅ Blood Bank donor evaluation, quantity, and profile format tests completed.");
+// 6. Additional Admin Modules Tests
+console.log("\n--- 6. Additional Admin Portal Validation & Calculation Tests ---");
+
+// 6.1 Asset depreciation calculator
+function calculateDepreciatedValue(purchaseValue, yearsElapsed, annualRate) {
+  const pVal = parseFloat(purchaseValue);
+  const years = parseFloat(yearsElapsed);
+  const rate = parseFloat(annualRate);
+  if (isNaN(pVal) || isNaN(years) || isNaN(rate) || pVal < 0 || years < 0 || rate < 0) {
+    return 0;
+  }
+  const factor = Math.max(0, 1 - (rate * years));
+  return Number((pVal * factor).toFixed(2));
+}
+
+assert(calculateDepreciatedValue(1000, 2, 0.1) === 800, "Depreciating 1000 by 10% annually for 2 years should yield 800");
+assert(calculateDepreciatedValue(1000, 12, 0.1) === 0, "Depreciating 1000 by 10% annually for 12 years should yield 0, not negative");
+
+// 6.2 Next maintenance scheduler validation
+function validateMaintenanceSchedule(lastDateStr, nextDateStr) {
+  if (!lastDateStr || !nextDateStr) return "Dates are required.";
+  const last = new Date(lastDateStr);
+  const next = new Date(nextDateStr);
+  if (isNaN(last.getTime()) || isNaN(next.getTime())) return "Invalid date format.";
+  if (next <= last) return "Next maintenance date must be chronologically after last maintenance date.";
+  return null;
+}
+
+assert(validateMaintenanceSchedule("2026-08-01", "2026-09-01") === null, "Valid maintenance sequence should pass");
+assert(validateMaintenanceSchedule("2026-08-01", "2026-08-01") === "Next maintenance date must be chronologically after last maintenance date.", "Same dates should fail");
+assert(validateMaintenanceSchedule("2026-08-01", "2026-07-01") === "Next maintenance date must be chronologically after last maintenance date.", "Past next date should fail");
+
+// 6.3 Ambulance booking validator
+function validateAmbulanceBookingDates(startStr, endStr) {
+  if (!startStr || !endStr) return "Booking times are required.";
+  const start = new Date(startStr);
+  const end = new Date(endStr);
+  if (isNaN(start.getTime()) || isNaN(end.getTime())) return "Invalid booking date format.";
+  if (end <= start) return "Booking end time must be after start time.";
+  return null;
+}
+
+assert(validateAmbulanceBookingDates("2026-08-15T08:00:00", "2026-08-15T12:00:00") === null, "Valid booking range should pass");
+assert(validateAmbulanceBookingDates("2026-08-15T12:00:00", "2026-08-15T08:00:00") === "Booking end time must be after start time.", "End time before start time should fail");
+
+// 6.4 Driver shift overlap checker
+function checkDriverShiftOverlap(shiftA, shiftB) {
+  const startA = new Date(shiftA.start).getTime();
+  const endA = new Date(shiftA.end).getTime();
+  const startB = new Date(shiftB.start).getTime();
+  const endB = new Date(shiftB.end).getTime();
+  return startA < endB && startB < endA;
+}
+
+const shift1 = { start: "2026-08-15T08:00:00", end: "2026-08-15T16:00:00" };
+const shift2 = { start: "2026-08-15T14:00:00", end: "2026-08-15T22:00:00" };
+const shift3 = { start: "2026-08-15T16:00:00", end: "2026-08-15T23:59:00" };
+
+assert(checkDriverShiftOverlap(shift1, shift2) === true, "Overlapping driver shifts should return true");
+assert(checkDriverShiftOverlap(shift1, shift3) === false, "Consecutive non-overlapping driver shifts should return false");
+
+// 6.5 Supplier registration format validations
+function validateSupplierRegistrationInput(email, website) {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(email)) return "Invalid email address format.";
+  if (website) {
+    const webRegex = /^(https?:\/\/)?(www\.)?[a-zA-Z0-9-]+(\.[a-zA-Z]{2,})+$/;
+    if (!webRegex.test(website)) return "Invalid website URL format.";
+  }
+  return null;
+}
+
+assert(validateSupplierRegistrationInput("supplier@test.com", "https://supplier.com") === null, "Valid supplier email and website should pass");
+assert(validateSupplierRegistrationInput("invalid-email", "supplier.com") === "Invalid email address format.", "Invalid email format should fail");
+assert(validateSupplierRegistrationInput("supplier@test.com", "invalid_web_format") === "Invalid website URL format.", "Invalid website format should fail");
+
+// 6.6 Blood unit expiry calculation
+function getBloodUnitExpiryStatus(collectionDateStr, lifespandays) {
+  const collectionDate = new Date(collectionDateStr);
+  if (isNaN(collectionDate.getTime())) return "Unknown";
+  const expiryDate = new Date(collectionDate);
+  expiryDate.setDate(expiryDate.getDate() + lifespandays);
+  const now = new Date();
+  if (now > expiryDate) return "Expired";
+  const diffDays = Math.ceil((expiryDate - now) / (1000 * 60 * 60 * 24));
+  if (diffDays <= 5) return "Expiring Soon";
+  return "Safe";
+}
+
+const formatOffsetDate = (offsetDays) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return d.toISOString().split("T")[0];
+};
+
+assert(getBloodUnitExpiryStatus(formatOffsetDate(-45), 35) === "Expired", "Whole blood collected 45 days ago should be Expired");
+assert(getBloodUnitExpiryStatus(formatOffsetDate(-2), 5) === "Expiring Soon", "Platelets collected 2 days ago with 5 days lifespan should be Expiring Soon (3 days left)");
+assert(getBloodUnitExpiryStatus(formatOffsetDate(0), 42) === "Safe", "Fresh blood should be Safe");
+
+// 6.7 Blood group compatibility mapping
+function checkBloodCompatibility(donorGroup, recipientGroup) {
+  const matrix = {
+    "O-": ["O-", "O+", "A-", "A+", "B-", "B+", "AB-", "AB+"],
+    "O+": ["O+", "A+", "B+", "AB+"],
+    "A-": ["A-", "A+", "AB-", "AB+"],
+    "A+": ["A+", "AB+"],
+    "B-": ["B-", "B+", "AB-", "AB+"],
+    "B+": ["B+", "AB+"],
+    "AB-": ["AB-", "AB+"],
+    "AB+": ["AB+"]
+  };
+  const list = matrix[donorGroup] || [];
+  return list.includes(recipientGroup);
+}
+
+assert(checkBloodCompatibility("O-", "AB+") === true, "O- is compatible with AB+");
+assert(checkBloodCompatibility("A+", "O-") === false, "A+ is incompatible with O-");
+assert(checkBloodCompatibility("AB+", "AB+") === true, "AB+ is compatible with AB+");
+
+console.log("✅ Additional Admin Portal validations and compatibility checks completed.");
 
 console.log(`\nTests Completed: ${passed} passed, ${failed} failed.`);
 if (failed > 0) {

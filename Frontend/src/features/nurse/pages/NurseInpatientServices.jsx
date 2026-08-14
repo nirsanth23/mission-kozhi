@@ -10,6 +10,7 @@ import { nurseInpatientService } from "../api/nurseInpatientService";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
+import NurseConfirmModal from "../component/common/NurseConfirmModal";
 
 const VISIT_TYPES = ["Routine Round", "Emergency", "Post-Op Check", "Medication"];
 
@@ -30,6 +31,7 @@ export default function NurseInpatientServices() {
   const [statusMsg, setStatusMsg] = useState("");
   const [openStatusMenu, setOpenStatusMenu] = useState(null);
   const [confirmDischarge, setConfirmDischarge] = useState(null);
+  const [readmitTarget, setReadmitTarget] = useState(null);
   const [editingDischargeDate, setEditingDischargeDate] = useState(null);
   const [tempDischargeDate, setTempDischargeDate] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -181,21 +183,23 @@ export default function NurseInpatientServices() {
     }
   };
 
-  const onDischarge = async (ip) => {
-    if (!confirmDischarge || confirmDischarge.id !== ip.id) {
-      setConfirmDischarge(ip);
-      return;
-    }
+  const onDischarge = (ip) => {
+    setConfirmDischarge(ip);
+  };
+
+  const confirmDischargeAction = async (reason) => {
+    if (!confirmDischarge) return;
+    const ip = confirmDischarge;
+    setConfirmDischarge(null);
+
     try {
       await nurseInpatientService.dischargeInpatient(ip.id);
       setStatusMsg("✅ Patient discharged successfully!");
-      setConfirmDischarge(null);
       loadData();
       setTimeout(() => setStatusMsg(""), 3000);
     } catch (error) {
       console.error("Error discharging:", error);
       toast.error("Failed to discharge patient.");
-      setConfirmDischarge(null);
     }
   };
 
@@ -212,13 +216,15 @@ export default function NurseInpatientServices() {
     }
   };
 
-  const onReAdmit = async (ip) => {
-    const confirmed = await modal.confirm({
-      title: "Re-admit Patient",
-      message: `Are you sure you want to re-admit ${ip.patientName}?`,
-      confirmText: "Re-admit",
-    });
-    if (!confirmed) return;
+  const onReAdmit = (ip) => {
+    setReadmitTarget(ip);
+  };
+
+  const confirmReAdmitAction = async () => {
+    if (!readmitTarget) return;
+    const ip = readmitTarget;
+    setReadmitTarget(null);
+
     try {
       await nurseInpatientService.reAdmitInpatient(ip.id);
       setStatusMsg("✅ Patient re-admitted successfully!");
@@ -659,29 +665,37 @@ export default function NurseInpatientServices() {
           </div>
         </div>
 
-        {/* Discharge Confirmation Modal */}
-        {confirmDischarge && (
-          <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/50 backdrop-blur-sm">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8 border border-gray-100">
-              <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <span className="text-3xl">⚠️</span>
-              </div>
-              <h3 className="text-lg font-bold text-center text-gray-800 mb-2">Confirm Discharge</h3>
-              <p className="text-gray-500 text-center mb-8 text-xs">
-                Are you sure you want to discharge <span className="font-bold text-gray-800">{confirmDischarge.patientName}</span>?
-                This will free up the ward space and finalise nursing records.
-              </p>
-              <div className="flex gap-3">
-                <button onClick={() => setConfirmDischarge(null)} className="flex-1 px-6 py-3 rounded-xl border border-gray-200 text-gray-600 font-bold hover:bg-gray-50 transition text-sm">
-                  Cancel
-                </button>
-                <button onClick={() => onDischarge(confirmDischarge)} className="flex-1 px-6 py-3 rounded-xl bg-red-500 text-white font-bold hover:bg-red-600 shadow-lg transition text-sm">
-                  Confirm Discharge
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+      <NurseConfirmModal
+        open={!!confirmDischarge}
+        title="Confirm Discharge"
+        message={`Are you sure you want to discharge ${confirmDischarge?.patientName}? This will free up the ward space and finalise nursing records.`}
+        confirmText="Confirm Discharge"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        showReason={true}
+        reasonPlaceholder="-- Select Reason for Discharge --"
+        reasons={[
+          { value: "Treatment Completed", label: "Treatment Completed / Recovered" },
+          { value: "Transferred", label: "Transferred to another facility" },
+          { value: "Discharge Against Medical Advice", label: "Discharge Against Medical Advice (DAMA)" },
+          { value: "Other", label: "Other (Specify...)" }
+        ]}
+        onConfirm={confirmDischargeAction}
+        onCancel={() => setConfirmDischarge(null)}
+      />
+
+      <NurseConfirmModal
+        open={!!readmitTarget}
+        title="Re-admit Patient"
+        message={`Are you sure you want to re-admit ${readmitTarget?.patientName} to the inpatient ward?`}
+        confirmText="Re-admit Patient"
+        cancelText="Cancel"
+        confirmColor="bg-[#10B981] hover:bg-[#059669] focus:ring-emerald-500/20"
+        iconType="success"
+        onConfirm={confirmReAdmitAction}
+        onCancel={() => setReadmitTarget(null)}
+      />
       </div>
     </NurseLayout>
   );

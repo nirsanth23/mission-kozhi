@@ -98,12 +98,10 @@ export const getPendingTransfusionRequests = async () => {
 };
 
 export const createTransfusionRequest = async (payload) => {
-  const headers = getAuthHeader();
-  const url = buildUrl(API_BASE_CANDIDATES[0] || '', API_PATH);
-  const response = await axios.post(url, payload, {
+  const response = await requestDoctorApi((base, headers) => axios.post(buildUrl(base, API_PATH), payload, {
     headers: { ...headers },
     timeout: 8000
-  });
+  }));
   return mapTransfusionRequest(response.data);
 };
 

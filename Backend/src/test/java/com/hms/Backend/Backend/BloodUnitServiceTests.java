@@ -51,4 +51,27 @@ class BloodUnitServiceTests {
         assertEquals(7, donor.getTotalDonations()); // 5 + 2 = 7
         verify(bloodDonorRepository, times(1)).save(donor);
     }
+
+    @Test
+    void testCreateBloodUnitUpdatesDonorLastDonatedDate() {
+        BloodUnit unit = new BloodUnit();
+        unit.setDonorId("D-100");
+        unit.setDonorName("John Doe");
+        unit.setQuantity(1);
+        unit.setCollectionDate(LocalDate.of(2026, 8, 15));
+
+        BloodDonor donor = new BloodDonor();
+        donor.setDonorId("D-100");
+        donor.setTotalDonations(1);
+        donor.setLastDonated("Jan 01, 2026");
+
+        when(bloodDonorRepository.findByDonorId("D-100")).thenReturn(Optional.of(donor));
+        when(bloodUnitRepository.save(any(BloodUnit.class))).thenReturn(unit);
+
+        BloodUnit result = service.createBloodUnit(unit);
+
+        assertNotNull(result);
+        assertEquals("Aug 15, 2026", donor.getLastDonated());
+        verify(bloodDonorRepository, times(1)).save(donor);
+    }
 }

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ChevronDown, ChevronRight, ChevronLeft, Plus, X, Pencil, Trash, Check, Send } from "lucide-react";
 import { Link } from "react-router-dom";
 import Swal from "sweetalert2";
+import AdminConfirmModal from "../components/AdminConfirmModal";
 
 const API_HOST = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 const DOCTOR_DUTY_FEE_API_BASE_URL = `${API_HOST}/api/admin/doctor-duty-fee`;
@@ -51,6 +52,9 @@ export default function DutySchedule() {
   const [isManageRoomsModalOpen, setIsManageRoomsModalOpen] = useState(false);
   const [newRoomNumber, setNewRoomNumber] = useState("");
   const [isRoomsLoading, setIsRoomsLoading] = useState(false);
+  const [deleteRoomTarget, setDeleteRoomTarget] = useState(null);
+  const [unassignRoomTarget, setUnassignRoomTarget] = useState(null);
+  const [deleteSlotTarget, setDeleteSlotTarget] = useState(null);
 
   // View toggle: 'consultation' | 'ward' (persisted in localStorage across refreshes)
   const [activeView, setActiveView] = useState(() => {
@@ -132,49 +136,38 @@ export default function DutySchedule() {
   };
 
   const handleDeleteRoom = (roomId) => {
-    Swal.fire({
-      title: "Delete Room?",
-      text: "Are you sure you want to delete this room?",
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#DC2626",
-      cancelButtonColor: "#64748B",
-      confirmButtonText: "Yes, Delete",
-    }).then(async (result) => {
-      if (result.isConfirmed) {
-        try {
-          const res = await fetch(`${API_HOST}/api/admin/consultation-rooms/${roomId}`, {
-            method: "DELETE",
-            headers: getAuthHeader()
-          });
-          if (res.ok) {
-            fetchRooms();
-            Swal.fire({ title: "Deleted", text: "Room deleted", icon: "success", timer: 1200, showConfirmButton: false });
-          } else {
-            const err = await res.json();
-            Swal.fire({ title: "Error", text: err.message || "Failed to delete room", icon: "error" });
-          }
-        } catch (err) {
-          console.error(err);
-        }
+    setDeleteRoomTarget(roomId);
+  };
+
+  const executeDeleteRoom = async () => {
+    if (!deleteRoomTarget) return;
+    const roomId = deleteRoomTarget;
+    setDeleteRoomTarget(null);
+
+    try {
+      const res = await fetch(`${API_HOST}/api/admin/consultation-rooms/${roomId}`, {
+        method: "DELETE",
+        headers: getAuthHeader()
+      });
+      if (res.ok) {
+        fetchRooms();
+        Swal.fire({ title: "Deleted", text: "Room deleted", icon: "success", timer: 1200, showConfirmButton: false });
+      } else {
+        const err = await res.json();
+        Swal.fire({ title: "Error", text: err.message || "Failed to delete room", icon: "error" });
       }
-    });
+    } catch (err) {
+      console.error(err);
+    }
   };
 
   const handleUnassignRoom = () => {
-    Swal.fire({
-      title: "Unassign Room?",
-      text: "Are you sure you want to remove the doctor from this room?",
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#DC2626",
-      cancelButtonColor: "#64748B",
-      confirmButtonText: "Yes, Unassign",
-    }).then((result) => {
-      if (result.isConfirmed) {
-        handleShiftRoom(null);
-      }
-    });
+    setUnassignRoomTarget(true);
+  };
+
+  const executeUnassignRoom = () => {
+    setUnassignRoomTarget(null);
+    handleShiftRoom(null);
   };
 
   const handleShiftRoom = async (roomNumber) => {
@@ -692,19 +685,14 @@ export default function DutySchedule() {
   };
 
   const confirmRemoveSlot = (dayIndex, slotIndex) => {
-    Swal.fire({
-      title: "Are you sure?",
-      text: "Do you really want to delete this time slot?",
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#d33",
-      cancelButtonColor: "#808080",
-      confirmButtonText: "Yes, delete it!"
-    }).then((result) => {
-      if (result.isConfirmed) {
-        handleRemoveSlot(dayIndex, slotIndex);
-      }
-    });
+    setDeleteSlotTarget({ dayIndex, slotIndex });
+  };
+
+  const executeRemoveSlot = () => {
+    if (!deleteSlotTarget) return;
+    const { dayIndex, slotIndex } = deleteSlotTarget;
+    setDeleteSlotTarget(null);
+    handleRemoveSlot(dayIndex, slotIndex);
   };
 
   const handleFeeInputChange = (field, value) => {

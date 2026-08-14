@@ -261,7 +261,7 @@ const BloodBank = () => {
       console.error('Failed to submit transfusion request:', err);
       Swal.fire({
         title: 'Submission Failed',
-        text: err?.response?.data?.message || 'Could not save the transfusion request to the database. Please try again.',
+        text: err?.response?.data?.message || err?.message || 'Could not save the transfusion request to the database. Please try again.',
         icon: 'error',
         confirmButtonColor: '#BA1A1A'
       });
