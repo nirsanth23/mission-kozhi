@@ -1668,18 +1668,31 @@ function WardDutyView({
   };
 
   const handleRemoveDoctor = (wardId, shift, dayIndex, doctorName) => {
-    setWardAssignments(prev => {
-      const ward = prev[wardId] || {};
-      const shiftData = ward[shift] || {};
-      const updated = (shiftData[dayIndex] || []).filter(d => d !== doctorName);
-      const updatedWard = {
-        ...prev,
-        [wardId]: { ...ward, [shift]: { ...shiftData, [dayIndex]: updated } },
-      };
-      try {
-        localStorage.setItem(WARD_DOCTOR_ASSIGNMENTS_KEY, JSON.stringify(updatedWard));
-      } catch (e) {}
-      return updatedWard;
+    Swal.fire({
+      icon: "warning",
+      title: "Remove Doctor Assignment",
+      text: `Are you sure you want to remove ${doctorName} from this shift assignment?`,
+      showCancelButton: true,
+      confirmButtonText: "Yes, Remove",
+      cancelButtonText: "Cancel",
+      confirmButtonColor: "#dc2626",
+      cancelButtonColor: "#64748b",
+    }).then((result) => {
+      if (result.isConfirmed) {
+        setWardAssignments(prev => {
+          const ward = prev[wardId] || {};
+          const shiftData = ward[shift] || {};
+          const updated = (shiftData[dayIndex] || []).filter(d => d !== doctorName);
+          const updatedWard = {
+            ...prev,
+            [wardId]: { ...ward, [shift]: { ...shiftData, [dayIndex]: updated } },
+          };
+          try {
+            localStorage.setItem(WARD_DOCTOR_ASSIGNMENTS_KEY, JSON.stringify(updatedWard));
+          } catch (e) {}
+          return updatedWard;
+        });
+      }
     });
   };
 
@@ -1956,39 +1969,56 @@ function WardAssignDoctorModal({
       });
     });
 
+    const executeAssign = () => {
+      setWardAssignments(prev => {
+        const ward = prev[wardId] || { "Day Shift": {}, "Night Shift": {} };
+        let updatedShifts = { ...ward };
+
+        shiftsToAssign.forEach(sName => {
+          const shiftData = updatedShifts[sName] || {};
+          const existing = shiftData[dayIndex] || [];
+          if (!existing.includes(selectedDoctorName)) {
+            updatedShifts[sName] = {
+              ...shiftData,
+              [dayIndex]: [...existing, selectedDoctorName],
+            };
+          }
+        });
+
+        const nextData = { ...prev, [wardId]: updatedShifts };
+        try {
+          localStorage.setItem(WARD_DOCTOR_ASSIGNMENTS_KEY, JSON.stringify(nextData));
+        } catch (e) {}
+        return nextData;
+      });
+
+      setWardAddModal(null);
+    };
+
     if (conflictFound) {
       Swal.fire({
-        icon: "error",
-        title: "Doctor Already Assigned!",
-        text: `Doctor ${selectedDoctorName} is already assigned to ${conflictingRoomName} (${conflictingShift}) on this day. A doctor can only be assigned to one shift per day.`,
+        icon: "warning",
+        title: "Schedule Conflict Warning",
+        html: `
+          <div class="text-left text-slate-600 text-sm space-y-2 mt-2">
+            <p>Doctor <strong class="text-slate-800">${selectedDoctorName}</strong> is currently assigned to <strong class="text-slate-800">${conflictingRoomName}</strong> for the <strong>${conflictingShift}</strong> on this date.</p>
+            <p class="pt-2 font-medium text-slate-700">Would you still like to proceed with this assignment?</p>
+          </div>
+        `,
+        showCancelButton: true,
+        confirmButtonText: "Yes, Assign anyway",
+        cancelButtonText: "Cancel",
         confirmButtonColor: "#061E8A",
+        cancelButtonColor: "#64748b",
+      }).then((result) => {
+        if (result.isConfirmed) {
+          executeAssign();
+        }
       });
       return;
     }
 
-    setWardAssignments(prev => {
-      const ward = prev[wardId] || { "Day Shift": {}, "Night Shift": {} };
-      let updatedShifts = { ...ward };
-
-      shiftsToAssign.forEach(sName => {
-        const shiftData = updatedShifts[sName] || {};
-        const existing = shiftData[dayIndex] || [];
-        if (!existing.includes(selectedDoctorName)) {
-          updatedShifts[sName] = {
-            ...shiftData,
-            [dayIndex]: [...existing, selectedDoctorName],
-          };
-        }
-      });
-
-      const nextData = { ...prev, [wardId]: updatedShifts };
-      try {
-        localStorage.setItem(WARD_DOCTOR_ASSIGNMENTS_KEY, JSON.stringify(nextData));
-      } catch (e) {}
-      return nextData;
-    });
-
-    setWardAddModal(null);
+    executeAssign();
   };
 
   return (

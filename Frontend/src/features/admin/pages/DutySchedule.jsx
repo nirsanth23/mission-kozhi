@@ -1117,7 +1117,7 @@ export default function DutySchedule() {
 
           if (isAssigned) {
             conflictFound = true;
-            conflictingSectionTitle = `${sec.title || `Section ${secIdx + 1}`} (${oppositeCategoryLabel})`;
+            conflictingSectionTitle = `${sec.title || `Section ${secIdx + 1}`} - ${oppositeCategoryLabel}`;
             conflictingShiftLabel = sh.label || "Shift";
           }
         });
@@ -1126,16 +1126,30 @@ export default function DutySchedule() {
 
     if (conflictFound) {
       const nurseDisplay = (typeof targetStaffId === "object" ? targetStaffId.id || targetStaffId.name : targetStaffId) || "Nurse";
-      Swal.fire({
-        icon: "error",
-        title: "Nurse Already Assigned!",
-        text: `Nurse ${nurseDisplay} is already assigned to ${conflictingSectionTitle} (${conflictingShiftLabel}) on this day. A nurse can only be assigned to one shift per day.`,
-        confirmButtonColor: "#061E8A",
+      const formattedShift = conflictingShiftLabel.includes("Shift") ? conflictingShiftLabel : `${conflictingShiftLabel} shift`;
+
+      return new Promise((resolve) => {
+        Swal.fire({
+          icon: "warning",
+          title: "Schedule Conflict Warning",
+          html: `
+            <div class="text-left text-slate-600 text-sm space-y-2 mt-2">
+              <p>Nurse <strong class="text-slate-800">${nurseDisplay}</strong> is currently assigned to <strong class="text-slate-800">${conflictingSectionTitle}</strong> for the <strong>${formattedShift}</strong> on this date.</p>
+              <p class="pt-2 font-medium text-slate-700">Would you still like to proceed with this assignment?</p>
+            </div>
+          `,
+          showCancelButton: true,
+          confirmButtonText: "Yes, Assign anyway",
+          cancelButtonText: "Cancel",
+          confirmButtonColor: "#061E8A",
+          cancelButtonColor: "#64748b",
+        }).then((result) => {
+          resolve(!result.isConfirmed); // true if cancelled (blocks save), false if confirmed (allows save)
+        });
       });
-      return true;
     }
 
-    return false;
+    return Promise.resolve(false);
   };
 
   const handleSaveStaff = async () => {
@@ -1154,7 +1168,8 @@ export default function DutySchedule() {
     if (shiftIndex !== -1) {
       const staffIdUpper = newStaffId.trim().toUpperCase();
       
-      if (checkNurseDutyConflict(sectionIndex, dayIndex, staffIdUpper, selectedShift)) {
+      const isBlocked = await checkNurseDutyConflict(sectionIndex, dayIndex, staffIdUpper, selectedShift);
+      if (isBlocked) {
         return;
       }
       
@@ -1405,15 +1420,31 @@ export default function DutySchedule() {
   };
 
   const handleRemoveStaff = (sectionIndex, shiftIndex, dayIndex, staffIndex) => {
-    setSections((prev) => {
-      const updated = [...prev];
-      const currentStaff = updated[sectionIndex].shifts[shiftIndex].staffByDay[dayIndex];
-      if (Array.isArray(currentStaff)) {
-        updated[sectionIndex].shifts[shiftIndex].staffByDay[dayIndex] = currentStaff.filter(
-          (_, idx) => idx !== staffIndex
-        );
+    const staffToRemove = sections[sectionIndex]?.shifts[shiftIndex]?.staffByDay[dayIndex]?.[staffIndex] || "Staff";
+    const staffDisplay = typeof staffToRemove === "object" ? staffToRemove.id || staffToRemove.name : staffToRemove;
+
+    Swal.fire({
+      icon: "warning",
+      title: "Remove Staff Assignment",
+      text: `Are you sure you want to remove ${staffDisplay} from this shift assignment?`,
+      showCancelButton: true,
+      confirmButtonText: "Yes, Remove",
+      cancelButtonText: "Cancel",
+      confirmButtonColor: "#dc2626",
+      cancelButtonColor: "#64748b",
+    }).then((result) => {
+      if (result.isConfirmed) {
+        setSections((prev) => {
+          const updated = [...prev];
+          const currentStaff = updated[sectionIndex].shifts[shiftIndex].staffByDay[dayIndex];
+          if (Array.isArray(currentStaff)) {
+            updated[sectionIndex].shifts[shiftIndex].staffByDay[dayIndex] = currentStaff.filter(
+              (_, idx) => idx !== staffIndex
+            );
+          }
+          return updated;
+        });
       }
-      return updated;
     });
   };
   
@@ -1422,7 +1453,8 @@ export default function DutySchedule() {
       const { sectionIndex, dayIndex } = assignMultipleModal;
       const tidiedStaffId = staffId.trim().toUpperCase();
       
-      if (checkNurseDutyConflict(sectionIndex, dayIndex, tidiedStaffId, selectedShiftForAssign)) {
+      const isBlocked = await checkNurseDutyConflict(sectionIndex, dayIndex, tidiedStaffId, selectedShiftForAssign);
+      if (isBlocked) {
         return;
       }
       
