@@ -24,4 +24,5 @@ public interface DoctorInpatientRepository extends JpaRepository<DoctorInpatient
         ORDER BY i.admissionDate DESC
     """)
     java.util.List<DoctorInpatient> findActive();
+    java.util.List<DoctorInpatient> findByDoctorId(String doctorId);
 }
