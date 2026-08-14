@@ -46,6 +46,12 @@ public class VisitorInquiry {
     @Column(name = "pass_number")
     private String passNumber;
 
+    @Column(name = "ward_no")
+    private String wardNo;
+
+    @Column(name = "bed_no")
+    private String bedNo;
+
     @Column(name = "status")
     private String status; // Pending, Approved, Rejected, Completed
 
