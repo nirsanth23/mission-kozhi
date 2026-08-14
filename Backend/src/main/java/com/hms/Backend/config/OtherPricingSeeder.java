@@ -29,8 +29,14 @@ public class OtherPricingSeeder implements CommandLineRunner {
     public void run(String... args) {
         System.out.println("Seeding Other Services pricing...");
 
-        seedSection("hospital-related-fee", "Hospital related Fee", Arrays.asList(
-                new ItemSeed("Hospital Fee", "500.00")
+        // Remove legacy duplicate section if present
+        sectionRepository.findBySectionKeyIgnoreCase("hospital-related-fee").ifPresent(sec -> {
+            pricingRepository.deleteBySectionSectionKeyIgnoreCase("hospital-related-fee");
+            sectionRepository.deleteBySectionKeyIgnoreCase("hospital-related-fee");
+        });
+
+        seedSection("hospital-fee", "Hospital Fee", Arrays.asList(
+                new ItemSeed("Hospital Fee", "550.00")
         ));
 
         seedSection("ward-room-charges", "Ward Room Charges", Arrays.asList(
