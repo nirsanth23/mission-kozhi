@@ -18,7 +18,7 @@ public class DoctorService {
 
   private static final List<String> DEFAULT_SPECIALIZATIONS = List.of(
       "General Medicine", "Cardiology", "Neurology", "Pediatrics",
-      "Orthopedics", "Dermatology", "Oncology", "Psychiatry"
+      "Orthopedics", "Dermatology", "Oncology", "Psychiatry", "General Surgeon"
   );
 
   public List<String> getSpecializations() {

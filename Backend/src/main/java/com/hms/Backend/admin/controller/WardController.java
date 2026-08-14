@@ -39,9 +39,16 @@ public class WardController {
     }
 
     @PostMapping
-    public Ward createWard(@RequestBody Ward ward) {
-        // The 'capacity' field in the request will represent the number of rooms to create
-        return wardService.createWardWithRooms(ward, ward.getCapacity());
+    public ResponseEntity<?> createWard(@RequestBody Ward ward) {
+        try {
+            // The 'capacity' field in the request will represent the number of rooms to create
+            Ward createdWard = wardService.createWardWithRooms(ward, ward.getCapacity());
+            return ResponseEntity.ok(createdWard);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(java.util.Map.of("message", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(java.util.Map.of("message", "Failed to create Ward: " + e.getMessage()));
+        }
     }
 
     @PutMapping("/{id}")

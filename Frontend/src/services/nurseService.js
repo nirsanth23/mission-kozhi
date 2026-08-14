@@ -34,7 +34,7 @@ nurseService.interceptors.response.use(
       // Clear invalid session on 401
       localStorage.removeItem('hms_session');
       sessionStorage.removeItem('hms_session');
-      // Optional: window.location.href = '/login' if we want hard redirect
+      window.location.href = '/login';
     }
     return Promise.reject(error);
   }

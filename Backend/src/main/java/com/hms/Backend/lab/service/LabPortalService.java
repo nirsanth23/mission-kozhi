@@ -131,9 +131,11 @@ public class LabPortalService {
         return toItemDto(item);
     }
 
-    private void populateWeeklyVolume(LabDashboardResponseDto.LabDashboardResponseDtoBuilder builder, LabCategory category) {
+    private void populateWeeklyVolume(LabDashboardResponseDto.LabDashboardResponseDtoBuilder builder,
+            LabCategory category) {
         LocalDate today = LocalDate.now();
-        LocalDate startOfCurrentWeek = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
+        LocalDate startOfCurrentWeek = today
+                .with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
         LocalDateTime startOfWeekTime = startOfCurrentWeek.atStartOfDay();
 
         LocalDate startOfLastWeek = startOfCurrentWeek.minusWeeks(1);
@@ -146,11 +148,14 @@ public class LabPortalService {
         if (category == null) {
             // Admin role, global stats
             currentWeekCompletions = itemRepository.findCompletedAtByCompletedAtAfter(startOfWeekTime);
-            lastWeekCompletions = itemRepository.findCompletedAtByCompletedAtBetween(startOfLastWeekTime, endOfLastWeekTime);
+            lastWeekCompletions = itemRepository.findCompletedAtByCompletedAtBetween(startOfLastWeekTime,
+                    endOfLastWeekTime);
         } else {
             // Technician role, category specific stats
-            currentWeekCompletions = itemRepository.findCompletedAtByLabCategoryAndCompletedAtAfter(category, startOfWeekTime);
-            lastWeekCompletions = itemRepository.findCompletedAtByLabCategoryAndCompletedAtBetween(category, startOfLastWeekTime, endOfLastWeekTime);
+            currentWeekCompletions = itemRepository.findCompletedAtByLabCategoryAndCompletedAtAfter(category,
+                    startOfWeekTime);
+            lastWeekCompletions = itemRepository.findCompletedAtByLabCategoryAndCompletedAtBetween(category,
+                    startOfLastWeekTime, endOfLastWeekTime);
         }
 
         // Initialize maps or lists for days
@@ -185,7 +190,7 @@ public class LabPortalService {
         List<DailyVolumeDto> dailyVolumes = new ArrayList<>();
         java.time.DayOfWeek todayDayOfWeek = today.getDayOfWeek();
 
-        String[] labels = {"M", "T", "W", "T", "F", "S", "S"};
+        String[] labels = { "M", "T", "W", "T", "F", "S", "S" };
         java.time.DayOfWeek[] dayOfWeeks = java.time.DayOfWeek.values(); // Monday, Tuesday, ... Sunday
 
         for (int i = 0; i < 7; i++) {
@@ -193,7 +198,8 @@ public class LabPortalService {
             long count = counts[i];
             double percentage = 0.0;
             if (maxCount > 0) {
-                percentage = count == 0 ? 5.0 : ((double) count / maxCount) * 90.0 + 10.0; // scale between 10% and 100% for beautiful UI scaling
+                percentage = count == 0 ? 5.0 : ((double) count / maxCount) * 90.0 + 10.0; // scale between 10% and 100%
+                                                                                           // for beautiful UI scaling
             } else {
                 percentage = 5.0; // default empty state height
             }
@@ -208,8 +214,8 @@ public class LabPortalService {
         }
 
         builder.weeklyCompletedTests(currentTotal)
-               .weeklyChangePercentage(percentChange)
-               .dailyVolumes(dailyVolumes);
+                .weeklyChangePercentage(percentChange)
+                .dailyVolumes(dailyVolumes);
     }
 
     public LabDashboardResponseDto getDashboardStats() {
@@ -217,7 +223,7 @@ public class LabPortalService {
         String username = authentication.getName();
         boolean isAdmin = authentication.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
-        
+
         // Handle Admin role (global stats)
         if (isAdmin || "admin".equalsIgnoreCase(username)) {
             var builder = LabDashboardResponseDto.builder()
@@ -255,7 +261,6 @@ public class LabPortalService {
             return builder.build();
         }
     }
-
 
     @Transactional
     public LabRequestItemDto collectSample(Long itemId) {
@@ -357,7 +362,6 @@ public class LabPortalService {
             return builder.build();
         }).collect(Collectors.toList());
     }
-
 
     @Transactional
     public LabResultSubmissionResponseDto submitResult(Long itemId, LabResultSubmissionDto submission,
@@ -489,10 +493,12 @@ public class LabPortalService {
     }
 
     /**
-     * Save a partial result as DRAFT without affecting item status or generating PDF.
+     * Save a partial result as DRAFT without affecting item status or generating
+     * PDF.
      */
     @Transactional
-    public LabResultSubmissionResponseDto saveDraft(Long itemId, LabResultSubmissionDto submission, MultipartFile file) {
+    public LabResultSubmissionResponseDto saveDraft(Long itemId, LabResultSubmissionDto submission,
+            MultipartFile file) {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         DoctorLabRequestItem item = itemRepository.findById(itemId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Test not found"));
@@ -517,10 +523,14 @@ public class LabPortalService {
         result.setResultStatus(LabResultStatus.DRAFT);
 
         if (submission != null) {
-            if (submission.getValueNumber() != null) result.setValueNumber(submission.getValueNumber());
-            if (submission.getUnit() != null) result.setUnit(submission.getUnit());
-            if (submission.getValueText() != null) result.setValueText(submission.getValueText());
-            if (submission.getOverallComments() != null) result.setOverallComments(submission.getOverallComments());
+            if (submission.getValueNumber() != null)
+                result.setValueNumber(submission.getValueNumber());
+            if (submission.getUnit() != null)
+                result.setUnit(submission.getUnit());
+            if (submission.getValueText() != null)
+                result.setValueText(submission.getValueText());
+            if (submission.getOverallComments() != null)
+                result.setOverallComments(submission.getOverallComments());
 
             try {
                 Map<String, Object> complexData = new HashMap<>();
@@ -571,7 +581,8 @@ public class LabPortalService {
     }
 
     /**
-     * Returns the existing LabResult (Draft, Pending Validation, or Released) mapped to LabResultSubmissionDto
+     * Returns the existing LabResult (Draft, Pending Validation, or Released)
+     * mapped to LabResultSubmissionDto
      * for verification or pre-population.
      */
     public Map<String, Object> getDraft(Long itemId) {
@@ -604,7 +615,8 @@ public class LabPortalService {
         if (draft.getResultData() != null) {
             try {
                 Map<String, Object> complexData = objectMapper.readValue(
-                        draft.getResultData(), new TypeReference<>() {});
+                        draft.getResultData(), new TypeReference<>() {
+                        });
                 result.putAll(complexData);
             } catch (Exception e) {
                 log.debug("Could not parse draft result data: {}", e.getMessage());
@@ -615,22 +627,43 @@ public class LabPortalService {
 
     public Map<String, Object> getResultByItemId(Long itemId) {
         return resultRepository.findByRequestItemId(itemId)
-            .map(result -> {
-                Map<String, Object> map = new java.util.LinkedHashMap<>();
-                map.put("resultStatus", result.getResultStatus());
-                map.put("submittedBy", result.getSubmittedBy());
-                map.put("submittedAt", result.getSubmittedAt());
-                map.put("validatedBy", result.getValidatedBy());
-                map.put("validatedAt", result.getValidatedAt());
-                map.put("overallComments", result.getOverallComments());
-                map.put("valueNumber", result.getValueNumber());
-                map.put("valueText", result.getValueText());
-                map.put("resultData", result.getResultData());
-                map.put("referenceFlags", result.getReferenceFlags());
-                map.put("fileUrl", result.getFileUrl());
-                return map;
-            })
-            .orElse(null);
+                .map(result -> {
+                    Map<String, Object> map = new java.util.LinkedHashMap<>();
+                    map.put("resultStatus", result.getResultStatus());
+                    map.put("submittedBy", result.getSubmittedBy());
+                    map.put("submittedAt", result.getSubmittedAt());
+                    map.put("validatedBy", result.getValidatedBy());
+                    map.put("validatedAt", result.getValidatedAt());
+                    map.put("overallComments", result.getOverallComments());
+                    map.put("valueNumber", result.getValueNumber());
+                    map.put("valueText", result.getValueText());
+                    map.put("resultData", result.getResultData());
+                    map.put("referenceFlags", result.getReferenceFlags());
+                    map.put("fileUrl", result.getFileUrl());
+
+                    // Fetch submitter's name and signature image path
+                    if (result.getSubmittedBy() != null) {
+                        labTechnicianRepository.findByLabTechId(result.getSubmittedBy()).ifPresentOrElse(tech -> {
+                            map.put("submittedByName", tech.getName());
+                            map.put("submittedBySignature", tech.getSignatureImage());
+                        }, () -> {
+                            map.put("submittedByName", result.getSubmittedBy());
+                        });
+                    }
+
+                    // Unpack resultData JSON keys directly into map
+                    if (result.getResultData() != null) {
+                        try {
+                            Map<String, Object> complexData = objectMapper.readValue(
+                                    result.getResultData(), new TypeReference<>() {});
+                            map.putAll(complexData);
+                        } catch (Exception e) {
+                            log.debug("Could not parse result data: {}", e.getMessage());
+                        }
+                    }
+                    return map;
+                })
+                .orElse(null);
     }
 
     public List<LabRequestItemDto> getTestsPendingValidation() {
@@ -730,7 +763,8 @@ public class LabPortalService {
 
             // Build absolute path for email attachment
             String relPath = pdfUrl.startsWith("/") ? pdfUrl.substring(1) : pdfUrl;
-            absolutePdfPath = Paths.get("uploads").resolve(relPath.replace("lab-reports/", "lab-reports/")).toAbsolutePath().toString();
+            absolutePdfPath = Paths.get("uploads").resolve(relPath.replace("lab-reports/", "lab-reports/"))
+                    .toAbsolutePath().toString();
             // Simpler: resolve from baseUploadDir via the relativeUrlPath structure
             absolutePdfPath = Paths.get("uploads").resolve(relPath).toAbsolutePath().toString();
 
@@ -765,8 +799,7 @@ public class LabPortalService {
                         patientEmail,
                         item.getRequest().getPatientName(),
                         item.getTestName(),
-                        absolutePdfPath
-                );
+                        absolutePdfPath);
             }
         } catch (Exception e) {
             log.warn("Email dispatch failed for item {}: {}", itemId, e.getMessage());
@@ -807,10 +840,11 @@ public class LabPortalService {
                 LabTechnicianNotification notification = new LabTechnicianNotification();
                 notification.setLabTechId(technician);
                 notification.setTitle("Result Returned for Correction");
-                notification.setMessage(String.format("Test '%s' for Patient %s was returned for correction. Reason: %s",
-                        item.getTestName(),
-                        item.getRequest().getPatientName(),
-                        remarks != null && !remarks.trim().isEmpty() ? remarks : "Review required"));
+                notification
+                        .setMessage(String.format("Test '%s' for Patient %s was returned for correction. Reason: %s",
+                                item.getTestName(),
+                                item.getRequest().getPatientName(),
+                                remarks != null && !remarks.trim().isEmpty() ? remarks : "Review required"));
                 notification.setType("correction");
                 notification.setUnitName("Lab");
                 notification.setWeekStartDate(LocalDate.now());
@@ -872,7 +906,8 @@ public class LabPortalService {
      * Returns null if not found or no signature set.
      */
     private String resolveTechnicianSignaturePath(String username) {
-        if (username == null) return null;
+        if (username == null)
+            return null;
         return labTechnicianRepository.findByLabTechId(username)
                 .map(LabTechnician::getSignatureImage)
                 .orElse(null);
@@ -907,17 +942,27 @@ public class LabPortalService {
         if (result.getResultData() != null) {
             try {
                 Map<String, Object> data = objectMapper.readValue(
-                        result.getResultData(), new TypeReference<>() {});
-                if (data.containsKey("panelResults"))
-                    dto.setPanelResultsJson(String.valueOf(data.get("panelResults")));
-                if (data.containsKey("sensitivity"))
-                    dto.setSensitivityJson(String.valueOf(data.get("sensitivity")));
-                if (data.containsKey("structuredFindings"))
-                    dto.setStructuredFindingsJson(String.valueOf(data.get("structuredFindings")));
+                        result.getResultData(), new TypeReference<>() {
+                        });
+                if (data.containsKey("panelResults")) {
+                    Object val = data.get("panelResults");
+                    dto.setPanelResultsJson(val instanceof String ? (String) val : objectMapper.writeValueAsString(val));
+                }
+                if (data.containsKey("sensitivity")) {
+                    Object val = data.get("sensitivity");
+                    dto.setSensitivityJson(val instanceof String ? (String) val : objectMapper.writeValueAsString(val));
+                }
+                if (data.containsKey("structuredFindings")) {
+                    Object val = data.get("structuredFindings");
+                    dto.setStructuredFindingsJson(val instanceof String ? (String) val : objectMapper.writeValueAsString(val));
+                }
                 if (data.containsKey("organism"))
                     dto.setOrganism(String.valueOf(data.get("organism")));
                 if (data.containsKey("colonyCount")) {
-                    try { dto.setColonyCount(Integer.parseInt(String.valueOf(data.get("colonyCount")))); } catch (Exception ignored) {}
+                    try {
+                        dto.setColonyCount(Integer.parseInt(String.valueOf(data.get("colonyCount"))));
+                    } catch (Exception ignored) {
+                    }
                 }
                 if (data.containsKey("interpretation"))
                     dto.setInterpretation(String.valueOf(data.get("interpretation")));
@@ -926,7 +971,10 @@ public class LabPortalService {
                 if (data.containsKey("resultValue"))
                     dto.setResultValue(String.valueOf(data.get("resultValue")));
                 if (data.containsKey("ctValue")) {
-                    try { dto.setCtValue(Double.parseDouble(String.valueOf(data.get("ctValue")))); } catch (Exception ignored) {}
+                    try {
+                        dto.setCtValue(Double.parseDouble(String.valueOf(data.get("ctValue"))));
+                    } catch (Exception ignored) {
+                    }
                 }
             } catch (Exception e) {
                 log.debug("Could not reconstruct submission DTO from result data: {}", e.getMessage());
@@ -936,7 +984,8 @@ public class LabPortalService {
     }
 
     private String getExtension(String filename) {
-        if (filename == null) return ".png";
+        if (filename == null)
+            return ".png";
         int dot = filename.lastIndexOf('.');
         return dot >= 0 ? filename.substring(dot) : ".png";
     }
@@ -1217,6 +1266,13 @@ public class LabPortalService {
             dto.setCollectedAt(s.getCollectedAt());
         });
 
+        // Fetch result status if result exists
+        resultRepository.findByRequestItemId(item.getId()).ifPresent(r -> {
+            if (r.getResultStatus() != null) {
+                dto.setResultStatus(r.getResultStatus().name());
+            }
+        });
+
         return dto;
     }
 
@@ -1392,21 +1448,20 @@ public class LabPortalService {
                 if (r.getValueNumber() != null) {
                     // NUMERIC
                     builder.valueNumber(r.getValueNumber())
-                           .unit(r.getUnit());
+                            .unit(r.getUnit());
                 } else if (r.getResultData() != null) {
-                    Map<String, Object> data = objectMapper.readValue(r.getResultData(), new TypeReference<>() {});
+                    Map<String, Object> data = objectMapper.readValue(r.getResultData(), new TypeReference<>() {
+                    });
                     // MULTIPLE_NUMERIC
                     if (data.containsKey("panelResults")) {
                         String panelJson = String.valueOf(data.get("panelResults"));
                         List<LabPdfReportData.ResultRowData> rows = parsePanelResults(panelJson);
-                        builder.parameters(rows.stream().map(row ->
-                            LabTestHistoryDto.HistoryParameterRow.builder()
+                        builder.parameters(rows.stream().map(row -> LabTestHistoryDto.HistoryParameterRow.builder()
                                 .parameter(row.getParameterName())
                                 .value(row.getValue())
                                 .unit(row.getUnit())
                                 .flag(row.getFlag())
-                                .build()
-                        ).collect(Collectors.toList()));
+                                .build()).collect(Collectors.toList()));
                     }
                     // POSITIVE_NEGATIVE and others
                     if (data.containsKey("resultValue")) {
@@ -1433,4 +1488,3 @@ public class LabPortalService {
         }).collect(Collectors.toList());
     }
 }
-

@@ -18,12 +18,16 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
            "(cast(:username as text) IS NULL OR cast(:username as text) = '' OR LOWER(a.username) LIKE LOWER(CONCAT('%', LOWER(cast(:username as text)), '%'))) AND " +
            "(cast(:action as text) IS NULL OR cast(:action as text) = '' OR a.action = cast(:action as text)) AND " +
            "(cast(:module as text) IS NULL OR cast(:module as text) = '' OR a.module = cast(:module as text)) AND " +
+           "(cast(:userRole as text) IS NULL OR cast(:userRole as text) = '' OR a.userRole = cast(:userRole as text)) AND " +
+           "(cast(:status as text) IS NULL OR cast(:status as text) = '' OR a.status = cast(:status as text)) AND " +
            "(cast(:fromDate as timestamp) IS NULL OR a.timestamp >= :fromDate) AND " +
            "(cast(:toDate as timestamp) IS NULL OR a.timestamp <= :toDate)")
     Page<AuditLog> findFilteredLogs(
         @Param("username") String username,
         @Param("action") String action,
         @Param("module") String module,
+        @Param("userRole") String userRole,
+        @Param("status") String status,
         @Param("fromDate") LocalDateTime fromDate,
         @Param("toDate") LocalDateTime toDate,
         Pageable pageable
@@ -33,6 +37,8 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
            "(cast(:username as text) IS NULL OR cast(:username as text) = '' OR LOWER(a.username) LIKE LOWER(CONCAT('%', LOWER(cast(:username as text)), '%'))) AND " +
            "(cast(:action as text) IS NULL OR cast(:action as text) = '' OR a.action = cast(:action as text)) AND " +
            "(cast(:module as text) IS NULL OR cast(:module as text) = '' OR a.module = cast(:module as text)) AND " +
+           "(cast(:userRole as text) IS NULL OR cast(:userRole as text) = '' OR a.userRole = cast(:userRole as text)) AND " +
+           "(cast(:status as text) IS NULL OR cast(:status as text) = '' OR a.status = cast(:status as text)) AND " +
            "(cast(:fromDate as timestamp) IS NULL OR a.timestamp >= :fromDate) AND " +
            "(cast(:toDate as timestamp) IS NULL OR a.timestamp <= :toDate) " +
            "ORDER BY a.timestamp DESC")
@@ -40,6 +46,8 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
         @Param("username") String username,
         @Param("action") String action,
         @Param("module") String module,
+        @Param("userRole") String userRole,
+        @Param("status") String status,
         @Param("fromDate") LocalDateTime fromDate,
         @Param("toDate") LocalDateTime toDate
     );

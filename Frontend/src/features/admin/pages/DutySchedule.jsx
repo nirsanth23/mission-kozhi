@@ -48,7 +48,7 @@ const getInitialMainCategory = () => {
   const stored = window.localStorage.getItem(MAIN_CATEGORY_STORAGE_KEY);
   if (stored === "Head Nurse") return "HEAD_NURSE";
   if (stored === "Inpatient (IPD)") return "STAFF_NURSE";
-  if (stored === "Outpatient (OPD)") return "OUTPATIENT_NURSE";
+  if (stored === "Outpatient (OPD)" || stored === "OUTPATIENT_NURSE") return "CONSULTATION_NURSE";
   return stored || "HEAD_NURSE";
 };
 
@@ -225,8 +225,11 @@ export default function DutySchedule() {
         if (mainCategory === "STAFF_NURSE" || mainCategory === "Inpatient (IPD)") {
           return cat === "STAFF_NURSE" || cat === "Normal Nurse" || cat === "Inpatient";
         }
-        if (mainCategory === "OUTPATIENT_NURSE" || (mainCategory === "Outpatient (OPD)" && opdType === "Doctor Consultation")) {
-          return cat === "OUTPATIENT_NURSE" || cat === "Doctor Consultation";
+        if (mainCategory === "CONSULTATION_NURSE" || (mainCategory === "Outpatient (OPD)" && opdType === "Doctor Consultation")) {
+          return cat === "CONSULTATION_NURSE" || cat === "OUTPATIENT_NURSE" || cat === "Doctor Consultation";
+        }
+        if (mainCategory === "OUTPATIENT_NURSE") {
+          return cat === "OUTPATIENT_NURSE";
         }
         if (mainCategory === "OT_NURSE") {
           return cat === "OT_NURSE";
@@ -257,7 +260,7 @@ export default function DutySchedule() {
 
   const isNurseDoctorOPD = useMemo(() => 
     selectedStaff === "Nurses" && 
-    (mainCategory === "OUTPATIENT_NURSE" || (mainCategory === "Outpatient (OPD)" && opdType === "Doctor Consultation")),
+    (mainCategory === "CONSULTATION_NURSE" || (mainCategory === "Outpatient (OPD)" && opdType === "Doctor Consultation")),
     [selectedStaff, mainCategory, opdType]
   );
 
@@ -270,6 +273,9 @@ export default function DutySchedule() {
       let spec = section.badge || "Other";
       const match = section.title.match(/\(([^)]+)\)/);
       if (match) spec = match[1];
+
+      // Remove General Medicine doctors from CONSULTATION_NURSE doctor list
+      if (spec.toLowerCase().includes("general")) return;
       
       if (!groups[spec]) groups[spec] = [];
       const rawName = section.title.split(' (')[0];
@@ -413,9 +419,9 @@ export default function DutySchedule() {
                 <div className="px-4 py-4 flex items-start justify-between gap-2 bg-slate-50/30">
                   <div>
                     <p className="text-[15px] font-semibold text-slate-700">{shift.label}</p>
-                    <p className="text-[12px] font-medium text-slate-400 mt-0.5">{shift.time}</p>
+                    {!(isLabTech || isNurseWithFixedShifts) && <p className="text-[12px] font-medium text-slate-400 mt-0.5">{shift.time}</p>}
                   </div>
-                  {editingSectionIndex === sectionIndex && (
+                  {editingSectionIndex === sectionIndex && !(isLabTech || isNurseWithFixedShifts) && (
                     <div className="mt-1 flex shrink-0 items-center gap-2">
                       <button
                         type="button"
@@ -512,7 +518,7 @@ export default function DutySchedule() {
           ))
       )}
 
-      {!isNurseDoctorOPD && !isDoctor && editingSectionIndex === sectionIndex && (
+      {!isNurseDoctorOPD && !isDoctor && !isLabTech && !isNurseWithFixedShifts && editingSectionIndex === sectionIndex && (
         <button
           type="button"
           onClick={() => {
@@ -546,13 +552,19 @@ export default function DutySchedule() {
   }, []);
 
   useEffect(() => {
-    if (isNurseDoctorOPD && !selectedDoctor.name && doctorGroups.length > 0) {
-      const firstGroup = doctorGroups[0];
-      if (firstGroup.doctors.length > 0) {
-        setSelectedDoctor({
-          name: firstGroup.doctors[0],
-          specialization: firstGroup.title
-        });
+    if (isNurseDoctorOPD && doctorGroups.length > 0) {
+      const isCurrentValid = doctorGroups.some((g) =>
+        g.doctors.includes(selectedDoctor.name)
+      );
+
+      if (!isCurrentValid) {
+        const firstGroup = doctorGroups[0];
+        if (firstGroup.doctors.length > 0) {
+          setSelectedDoctor({
+            name: firstGroup.doctors[0],
+            specialization: firstGroup.title,
+          });
+        }
       }
     }
   }, [isNurseDoctorOPD, doctorGroups, selectedDoctor.name]);
@@ -610,9 +622,15 @@ export default function DutySchedule() {
   
   const getCategoryParams = () => {
     if (selectedStaff !== "Nurses") return "";
-    let params = `&mainCategory=${encodeURIComponent(mainCategory)}`;
-    if (mainCategory === "Outpatient (OPD)") {
-      params += `&opdType=${encodeURIComponent(opdType)}`;
+    let catToPass = mainCategory;
+    let typeToPass = opdType;
+    if (mainCategory === "CONSULTATION_NURSE") {
+      catToPass = "Outpatient (OPD)";
+      typeToPass = "Doctor Consultation";
+    }
+    let params = `&mainCategory=${encodeURIComponent(catToPass)}`;
+    if (catToPass === "Outpatient (OPD)") {
+      params += `&opdType=${encodeURIComponent(typeToPass || "Doctor Consultation")}`;
     }
     return params;
   };
@@ -637,8 +655,8 @@ export default function DutySchedule() {
         selectedStaff,
         cleanUnitName, 
         weekStartKey, 
-        mainCategory,
-        (mainCategory === "Outpatient (OPD)" || mainCategory === "OUTPATIENT_NURSE") ? (opdType || "Doctor Consultation") : ""
+        mainCategory === "CONSULTATION_NURSE" ? "Outpatient (OPD)" : mainCategory,
+        (mainCategory === "Outpatient (OPD)" || mainCategory === "CONSULTATION_NURSE") ? "Doctor Consultation" : ""
       );
       if (isHeadNurse) {
         toast.success(`Schedule notifications sent successfully to all staffs assigned in ${cleanUnitName}!`);
@@ -696,7 +714,25 @@ export default function DutySchedule() {
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data.sections)) {
-            setSections(data.sections);
+            const isFixedShiftType = selectedStaff === "Lab Technicians" ||
+              (selectedStaff === "Nurses" && !(mainCategory === "CONSULTATION_NURSE" || (mainCategory === "Outpatient (OPD)" && opdType === "Doctor Consultation")));
+            const DEFAULT_SHIFTS = [
+              { label: "Day Shift",   time: "", staffByDay: Array.from({ length: 7 }, () => []), activeDays: "1,2,3,4,5,6,0" },
+              { label: "Night Shift", time: "", staffByDay: Array.from({ length: 7 }, () => []), activeDays: "1,2,3,4,5,6,0" },
+            ];
+            const normalized = isFixedShiftType
+              ? data.sections.map(sec => {
+                  const hasDay   = (sec.shifts || []).some(s => s.label === "Day Shift");
+                  const hasNight = (sec.shifts || []).some(s => s.label === "Night Shift");
+                  const baseShifts = (sec.shifts || []).filter(s => s.label === "Day Shift" || s.label === "Night Shift");
+                  const shifts = [
+                    hasDay   ? baseShifts.find(s => s.label === "Day Shift")   : DEFAULT_SHIFTS[0],
+                    hasNight ? baseShifts.find(s => s.label === "Night Shift") : DEFAULT_SHIFTS[1],
+                  ];
+                  return { ...sec, shifts };
+                })
+              : data.sections;
+            setSections(normalized);
             setIsScheduleLoading(false);
             return;
           }
@@ -713,7 +749,25 @@ export default function DutySchedule() {
           if (seededRes.ok) {
             const seededData = await seededRes.json();
             if (Array.isArray(seededData.sections)) {
-              setSections(seededData.sections);
+              const isFixedShiftType = selectedStaff === "Lab Technicians" ||
+                (selectedStaff === "Nurses" && !(mainCategory === "CONSULTATION_NURSE" || (mainCategory === "Outpatient (OPD)" && opdType === "Doctor Consultation")));
+              const DEFAULT_SHIFTS = [
+                { label: "Day Shift",   time: "", staffByDay: Array.from({ length: 7 }, () => []), activeDays: "1,2,3,4,5,6,0" },
+                { label: "Night Shift", time: "", staffByDay: Array.from({ length: 7 }, () => []), activeDays: "1,2,3,4,5,6,0" },
+              ];
+              const normalized = isFixedShiftType
+                ? seededData.sections.map(sec => {
+                    const hasDay   = (sec.shifts || []).some(s => s.label === "Day Shift");
+                    const hasNight = (sec.shifts || []).some(s => s.label === "Night Shift");
+                    const baseShifts = (sec.shifts || []).filter(s => s.label === "Day Shift" || s.label === "Night Shift");
+                    const shifts = [
+                      hasDay   ? baseShifts.find(s => s.label === "Day Shift")   : DEFAULT_SHIFTS[0],
+                      hasNight ? baseShifts.find(s => s.label === "Night Shift") : DEFAULT_SHIFTS[1],
+                    ];
+                    return { ...sec, shifts };
+                  })
+                : seededData.sections;
+              setSections(normalized);
               setIsScheduleLoading(false);
               return;
             }
@@ -871,6 +925,8 @@ export default function DutySchedule() {
   const isBlankNurseCategory = selectedStaff === "Nurses" && (mainCategory === "OT_NURSE" || mainCategory === "ICU_NURSE" || mainCategory === "DRESSING_NURSE");
   const isLabTech = selectedStaff === "Lab Technicians";
   const isDoctor = selectedStaff === "Doctors";
+  // Head Nurse, Staff Nurse, OT/ICU/Dressing Nurse — fixed Day+Night shifts (excludes Outpatient Nurse)
+  const isNurseWithFixedShifts = selectedStaff === "Nurses" && !isNurseDoctorOPD;
   const isDirectShiftView = isLabTech || isNurseIPD || isNurseDoctorOPD || isDoctor || isHeadNurse || isBlankNurseCategory;
 
   const dynamicSectionEntityLabel = isNurseDoctorOPD ? "Doctor" : (isBlankNurseCategory ? "Section" : (sectionEntityLabelByStaff[selectedStaff] || "Ward"));
@@ -1059,19 +1115,33 @@ export default function DutySchedule() {
           body: JSON.stringify({ title: fullTitle, badge: "Draft Mode", dotColor: "bg-amber-400" })
         });
         if (res.ok) {
-          setSections((prev) => [...prev, { title: fullTitle, badge: "Draft Mode", dotColor: "bg-amber-400", shifts: [] }]);
+          const isFixedShiftType = selectedStaff === "Lab Technicians" || (selectedStaff === "Nurses" && !isNurseDoctorOPD);
+          const defaultShifts = isFixedShiftType
+            ? [
+                { label: "Day Shift",   time: "", staffByDay: Array.from({ length: 7 }, () => []), activeDays: "1,2,3,4,5,6,0" },
+                { label: "Night Shift", time: "", staffByDay: Array.from({ length: 7 }, () => []), activeDays: "1,2,3,4,5,6,0" },
+              ]
+            : [];
+          setSections((prev) => [...prev, { title: fullTitle, badge: "Draft Mode", dotColor: "bg-amber-400", shifts: defaultShifts }]);
         }
       } catch (error) {
         console.error("Error adding section across weeks", error);
       }
     } else {
+      const isFixedShiftTypeLocal = selectedStaff === "Lab Technicians" || (selectedStaff === "Nurses" && !isNurseDoctorOPD);
+      const defaultShiftsLocal = isFixedShiftTypeLocal
+        ? [
+            { label: "Day Shift",   time: "", staffByDay: Array.from({ length: 7 }, () => []), activeDays: "1,2,3,4,5,6,0" },
+            { label: "Night Shift", time: "", staffByDay: Array.from({ length: 7 }, () => []), activeDays: "1,2,3,4,5,6,0" },
+          ]
+        : [];
       setSections((prev) => [
         ...prev,
         {
           title: fullTitle,
           badge: "Draft Mode",
           dotColor: "bg-amber-400",
-          shifts: [],
+          shifts: defaultShiftsLocal,
         },
       ]);
     }
@@ -1376,11 +1446,12 @@ export default function DutySchedule() {
                       {[
                         { id: "HEAD_NURSE", label: "HEAD_NURSE" },
                         { id: "STAFF_NURSE", label: "STAFF_NURSE" },
+                        { id: "CONSULTATION_NURSE", label: "CONSULTATION_NURSE" },
                         { id: "OUTPATIENT_NURSE", label: "OUTPATIENT_NURSE" },
                         { id: "OT_NURSE", label: "OT_NURSE" },
                         { id: "ICU_NURSE", label: "ICU_NURSE" },
                         { id: "DRESSING_NURSE", label: "DRESSING_NURSE" }
-                      ].find(c => c.id === mainCategory || (mainCategory === "Head Nurse" && c.id === "HEAD_NURSE") || (mainCategory === "Inpatient (IPD)" && c.id === "STAFF_NURSE") || ((mainCategory === "Outpatient (OPD)" || mainCategory === "Doctor Consultation") && c.id === "OUTPATIENT_NURSE"))?.label || mainCategory}
+                      ].find(c => c.id === mainCategory || (mainCategory === "Head Nurse" && c.id === "HEAD_NURSE") || (mainCategory === "Inpatient (IPD)" && c.id === "STAFF_NURSE") || ((mainCategory === "Outpatient (OPD)" || mainCategory === "Doctor Consultation") && c.id === "CONSULTATION_NURSE"))?.label || mainCategory}
                     </span>
                   </div>
                   
@@ -1389,18 +1460,19 @@ export default function DutySchedule() {
                       {[
                         { id: "HEAD_NURSE", label: "HEAD_NURSE" },
                         { id: "STAFF_NURSE", label: "STAFF_NURSE" },
+                        { id: "CONSULTATION_NURSE", label: "CONSULTATION_NURSE" },
                         { id: "OUTPATIENT_NURSE", label: "OUTPATIENT_NURSE" },
                         { id: "OT_NURSE", label: "OT_NURSE" },
                         { id: "ICU_NURSE", label: "ICU_NURSE" },
                         { id: "DRESSING_NURSE", label: "DRESSING_NURSE" }
                       ].map((cat) => {
-                        const isSelected = mainCategory === cat.id || (mainCategory === "Head Nurse" && cat.id === "HEAD_NURSE") || (mainCategory === "Inpatient (IPD)" && cat.id === "STAFF_NURSE") || ((mainCategory === "Outpatient (OPD)" || mainCategory === "Doctor Consultation") && cat.id === "OUTPATIENT_NURSE");
+                        const isSelected = mainCategory === cat.id || (mainCategory === "Head Nurse" && cat.id === "HEAD_NURSE") || (mainCategory === "Inpatient (IPD)" && cat.id === "STAFF_NURSE") || ((mainCategory === "Outpatient (OPD)" || mainCategory === "Doctor Consultation") && cat.id === "CONSULTATION_NURSE");
                         return (
                           <div
                             key={cat.id}
                             onClick={() => {
                               handleCategoryChange(cat.id);
-                              if (cat.id === "OUTPATIENT_NURSE") {
+                              if (cat.id === "CONSULTATION_NURSE") {
                                 setOpdType("Doctor Consultation");
                               }
                             }}
@@ -1460,6 +1532,10 @@ export default function DutySchedule() {
         {isDirectoryLoading ? (
           <div className="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center text-sm font-medium text-slate-500 shadow-sm mx-6">
             Loading staff directory...
+          </div>
+        ) : selectedStaff === "Nurses" && mainCategory === "OUTPATIENT_NURSE" ? (
+          <div className="mx-6 h-64 flex flex-col items-center justify-center bg-white rounded-3xl border border-slate-100 shadow-sm">
+            <p className="text-slate-400 font-medium">Outpatient Nurse Schedule — Coming Soon</p>
           </div>
         ) : isNurseDoctorOPD ? (
           /* UNIFIED BOX FOR OPD DOCTOR CONSULTATION */
@@ -1653,31 +1729,7 @@ export default function DutySchedule() {
         )}
       </div>
 
-      {/* Save Status Floating Indicator */}
-      {_saveStatus && (
-        <div className="fixed bottom-8 right-8 z-[100] flex items-center gap-2 rounded-full bg-white px-4 py-2 shadow-2xl border border-slate-100 animate-in slide-in-from-bottom-4 fade-in duration-300">
-          {_saveStatus === 'saving' ? (
-            <>
-              <div className="h-4 w-4 animate-spin rounded-full border-2 border-slate-200 border-t-blue-500" />
-              <span className="text-sm font-semibold text-slate-600">Auto-saving...</span>
-            </>
-          ) : _saveStatus === 'saved' ? (
-            <>
-              <div className="flex h-5 w-5 items-center justify-center rounded-full bg-green-500 text-white">
-                <Check size={12} strokeWidth={3} />
-              </div>
-              <span className="text-sm font-semibold text-slate-600">Changes saved</span>
-            </>
-          ) : (
-             <>
-              <div className="flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-white">
-                <X size={12} strokeWidth={3} />
-              </div>
-              <span className="text-sm font-semibold text-slate-600">Save failed</span>
-            </>
-          )}
-        </div>
-      )}
+
 
 
       {/* Modal Overlay */}

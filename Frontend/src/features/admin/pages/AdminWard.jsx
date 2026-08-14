@@ -343,7 +343,7 @@ const AdminWard = () => {
               activeServiceRoomTab === "OPD_CONSULTATION_ROOM" ? "bg-purple-600 text-white shadow" : "bg-white text-gray-600 border border-gray-200"
             }`}
           >
-            OPD / Consultation Rooms
+            OPD Rooms
           </button>
         </div>
       )}
