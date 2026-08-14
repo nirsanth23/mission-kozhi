@@ -28,11 +28,11 @@ public class HeadNurseService {
     private static final java.time.ZoneId HOSPITAL_ZONE = java.time.ZoneId.of("Asia/Colombo");
     private static final java.time.format.DateTimeFormatter TIME_FORMATTER = java.time.format.DateTimeFormatter.ofPattern("hh:mm a", java.util.Locale.ENGLISH);
 
-    private LocalDate hospitalToday() {
+    LocalDate hospitalToday() {
         return LocalDate.now(HOSPITAL_ZONE);
     }
 
-    private java.time.LocalTime hospitalNowTime() {
+    java.time.LocalTime hospitalNowTime() {
         return java.time.LocalTime.now(HOSPITAL_ZONE);
     }
 
@@ -231,11 +231,17 @@ public class HeadNurseService {
             java.util.Optional<AdminDutyScheduleShift> shiftOpt = dutyShiftAssignmentRepository.findShiftsByWardAndDate(request.getWardCode(), date)
                 .stream().filter(s -> s.getId().equals(request.getShiftId())).findFirst();
             if (shiftOpt.isPresent() && shiftOpt.get().getEndTime() != null && !shiftOpt.get().getEndTime().trim().isEmpty()) {
+                java.time.LocalTime start = null;
+                java.time.LocalTime end = null;
                 try {
-                    java.time.LocalTime start = java.time.LocalTime.parse(shiftOpt.get().getStartTime().trim(), TIME_FORMATTER);
-                    java.time.LocalTime end = java.time.LocalTime.parse(shiftOpt.get().getEndTime().trim(), TIME_FORMATTER);
+                    start = java.time.LocalTime.parse(shiftOpt.get().getStartTime().trim(), TIME_FORMATTER);
+                    end = java.time.LocalTime.parse(shiftOpt.get().getEndTime().trim(), TIME_FORMATTER);
+                } catch (Exception e) {
+                    // Fallback safely if parse error
+                }
+
+                if (start != null && end != null) {
                     java.time.LocalTime now = hospitalNowTime();
-                    
                     if (start.isAfter(end)) {
                         // overnight shift starting today and ending tomorrow
                         // cannot be past today
@@ -244,8 +250,6 @@ public class HeadNurseService {
                             throw new RuntimeException("Cannot modify past shift assignments.");
                         }
                     }
-                } catch (Exception e) {
-                    // Fallback safely if parse error
                 }
             }
         }

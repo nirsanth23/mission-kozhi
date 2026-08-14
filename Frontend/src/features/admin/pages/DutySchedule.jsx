@@ -228,8 +228,8 @@ export default function DutySchedule() {
         if (mainCategory === "CONSULTATION_NURSE" || (mainCategory === "Outpatient (OPD)" && opdType === "Doctor Consultation")) {
           return cat === "CONSULTATION_NURSE" || cat === "OUTPATIENT_NURSE" || cat === "Doctor Consultation";
         }
-        if (mainCategory === "OUTPATIENT_NURSE") {
-          return cat === "OUTPATIENT_NURSE";
+        if (mainCategory === "OUTPATIENT_NURSE" || mainCategory === "Outpatient Nurse") {
+          return cat === "OUTPATIENT_NURSE" || cat === "Outpatient Nurse" || cat === "Outpatient" || cat.toLowerCase().includes("outpatient");
         }
         if (mainCategory === "OT_NURSE") {
           return cat === "OT_NURSE";
@@ -922,7 +922,7 @@ export default function DutySchedule() {
 
   const isNurseServiceOPD = false;
   const isNurseIPD = selectedStaff === "Nurses" && (mainCategory === "STAFF_NURSE" || mainCategory === "Inpatient (IPD)");
-  const isBlankNurseCategory = selectedStaff === "Nurses" && (mainCategory === "OT_NURSE" || mainCategory === "ICU_NURSE" || mainCategory === "DRESSING_NURSE");
+  const isBlankNurseCategory = selectedStaff === "Nurses" && (mainCategory === "OT_NURSE" || mainCategory === "ICU_NURSE" || mainCategory === "DRESSING_NURSE" || mainCategory === "OUTPATIENT_NURSE" || mainCategory === "Outpatient Nurse");
   const isLabTech = selectedStaff === "Lab Technicians";
   const isDoctor = selectedStaff === "Doctors";
   // Head Nurse, Staff Nurse, OT/ICU/Dressing Nurse — fixed Day+Night shifts (excludes Outpatient Nurse)
@@ -1532,10 +1532,6 @@ export default function DutySchedule() {
         {isDirectoryLoading ? (
           <div className="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center text-sm font-medium text-slate-500 shadow-sm mx-6">
             Loading staff directory...
-          </div>
-        ) : selectedStaff === "Nurses" && mainCategory === "OUTPATIENT_NURSE" ? (
-          <div className="mx-6 h-64 flex flex-col items-center justify-center bg-white rounded-3xl border border-slate-100 shadow-sm">
-            <p className="text-slate-400 font-medium">Outpatient Nurse Schedule — Coming Soon</p>
           </div>
         ) : isNurseDoctorOPD ? (
           /* UNIFIED BOX FOR OPD DOCTOR CONSULTATION */

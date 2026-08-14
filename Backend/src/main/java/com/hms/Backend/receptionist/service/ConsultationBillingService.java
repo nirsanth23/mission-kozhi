@@ -22,23 +22,32 @@ public class ConsultationBillingService {
     private PatientAppointmentRepository appointmentRepository;
 
     public List<ConsultationBilling> getAllTransactions() {
-        List<ConsultationBilling> allBillings = repository.findAllByOrderByIdDesc();
-        List<PatientAppointment> allAppointments = appointmentRepository.findAll();
-        
-        return allBillings.stream().filter(billing -> {
-            if (billing.getAppointmentId() != null) {
-                return allAppointments.stream().anyMatch(a -> a.getAppointmentId() != null && a.getAppointmentId().equals(billing.getAppointmentId()));
-            } else {
-                return allAppointments.stream().anyMatch(a -> a.getPatientName() != null && a.getPatientName().equalsIgnoreCase(billing.getPatientName()));
+        return repository.findAllByOrderByIdDesc();
+    }
+
+    private synchronized String generateNextInvoiceId() {
+        List<ConsultationBilling> list = repository.findAll();
+        int maxNo = 0;
+        for (ConsultationBilling b : list) {
+            if (b.getInvoiceId() != null) {
+                String digitsOnly = b.getInvoiceId().replaceAll("[^0-9]", "");
+                if (!digitsOnly.isEmpty()) {
+                    try {
+                        int num = Integer.parseInt(digitsOnly);
+                        if (num < 100000 && num > maxNo) {
+                            maxNo = num;
+                        }
+                    } catch (NumberFormatException ignored) {}
+                }
             }
-        }).collect(Collectors.toList());
+        }
+        return "INV" + (maxNo + 1);
     }
 
     @Transactional
-    public ConsultationBilling processPayment(ConsultationBilling billing) {
-        if (billing.getInvoiceId() == null || billing.getInvoiceId().isEmpty()) {
-            int randomNum = (int) (Math.random() * 900000) + 100000;
-            billing.setInvoiceId("INV-" + randomNum);
+    public synchronized ConsultationBilling processPayment(ConsultationBilling billing) {
+        if (billing.getInvoiceId() == null || billing.getInvoiceId().isEmpty() || billing.getInvoiceId().startsWith("INV-")) {
+            billing.setInvoiceId(generateNextInvoiceId());
         }
         if (billing.getDate() == null) {
             billing.setDate(java.time.LocalDate.now());
