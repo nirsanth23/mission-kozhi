@@ -34,7 +34,9 @@ import {
   Trash2,
 } from "lucide-react";
 import Swal from "sweetalert2";
+import { validatePhoneNumber, COUNTRY_PHONE_CONFIG } from "../../pharmacist/utils/phoneValidation.js";
 import { getAllBloodUnits, updateBloodUnit, deleteBloodUnit, getAllDonors, registerDonor, updateDonor, deleteDonor, getAllBloodRequests, updateBloodRequestStatus } from "../../../services/adminService";
+import AdminConfirmModal from "../components/AdminConfirmModal";
 
 // ─── Static Data ─────────────────────────────────────────────────────────────
 
@@ -171,6 +173,8 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
   // Loaded blood requests state
   const [bloodRequests, setBloodRequests] = useState([]);
   const [loadingRequests, setLoadingRequests] = useState(true);
+  const [approveRequestTarget, setApproveRequestTarget] = useState(null);
+  const [rejectRequestTarget, setRejectRequestTarget] = useState(null);
 
   useEffect(() => {
     const fetchRequests = async () => {
@@ -364,45 +368,34 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
       });
   }, [bloodRequests]);
 
-  const handleRejectTransfer = async (row, defaultReason = "") => {
-    const { value: reason, isConfirmed } = await Swal.fire({
-      title: "Reject Blood Transfer",
-      html: `Rejecting transfer request for patient <b>${row.patient}</b> (Blood Group: <b>${row.rawBloodGroup}</b>).`,
-      input: "textarea",
-      inputValue: defaultReason,
-      inputLabel: "Please enter the reason for rejection:",
-      inputPlaceholder: "e.g., Insufficient stock in storage refrigerator...",
-      showCancelButton: true,
-      confirmButtonColor: "#dc2626",
-      confirmButtonText: "Confirm Rejection",
-      inputValidator: (value) => {
-        if (!value || !value.trim()) {
-          return "You must provide a reason for rejection!";
-        }
-      }
-    });
+  const handleRejectTransfer = (row) => {
+    setRejectRequestTarget(row);
+  };
 
-    if (isConfirmed && reason) {
-      try {
-        await updateBloodRequestStatus(row.dbId, "Rejected", reason.trim());
-        setBloodRequests((prev) =>
-          prev.map((req) => (req.id === row.dbId ? { ...req, status: "Rejected" } : req))
-        );
-        Swal.fire({
-          icon: "success",
-          title: "Transfer Rejected",
-          text: "Blood transfer request rejected successfully.",
-          timer: 1600,
-          showConfirmButton: false,
-        });
-      } catch (err) {
-        console.error("Failed to reject request:", err);
-        Swal.fire({
-          icon: "error",
-          title: "Error",
-          text: "Failed to record rejection.",
-        });
-      }
+  const confirmRejectTransferAction = async (reason) => {
+    if (!rejectRequestTarget) return;
+    const row = rejectRequestTarget;
+    setRejectRequestTarget(null);
+
+    try {
+      await updateBloodRequestStatus(row.dbId, "Rejected", reason.trim());
+      setBloodRequests((prev) =>
+        prev.map((req) => (req.id === row.dbId ? { ...req, status: "Rejected" } : req))
+      );
+      Swal.fire({
+        icon: "success",
+        title: "Transfer Rejected",
+        text: "Blood transfer request rejected successfully.",
+        timer: 1600,
+        showConfirmButton: false,
+      });
+    } catch (err) {
+      console.error("Failed to reject request:", err);
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: "Failed to record rejection.",
+      });
     }
   };
 
@@ -430,11 +423,19 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
         confirmButtonColor: "#dc2626",
       }).then((result) => {
         if (result.isConfirmed) {
-          handleRejectTransfer(row, `Insufficient stock in inventory`);
+          handleRejectTransfer(row);
         }
       });
       return;
     }
+
+    setApproveRequestTarget({ row, matchingAvailableUnits, reqQty });
+  };
+
+  const executeAcceptTransfer = async () => {
+    if (!approveRequestTarget) return;
+    const { row, matchingAvailableUnits, reqQty } = approveRequestTarget;
+    setApproveRequestTarget(null);
 
     try {
       await updateBloodRequestStatus(row.dbId, "Approved");
@@ -464,7 +465,7 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
       Swal.fire({
         icon: "success",
         title: "Transfer Accepted",
-        text: `Blood unit transfer for ${row.patient} (${rawGroup}, ${reqQty} Unit${reqQty > 1 ? 's' : ''}) accepted and inventory updated.`,
+        text: `Blood unit transfer for ${row.patient} (${row.rawBloodGroup}, ${reqQty} Unit${reqQty > 1 ? 's' : ''}) accepted and inventory updated.`,
         timer: 1600,
         showConfirmButton: false,
       });
@@ -627,6 +628,39 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
           </div>
         </div>
       </div>
+
+      <AdminConfirmModal
+        open={!!approveRequestTarget}
+        title="Confirm Blood Transfer"
+        message={`Are you sure you want to approve and dispense ${approveRequestTarget?.reqQty} Unit(s) of ${approveRequestTarget?.row?.rawBloodGroup} blood for patient ${approveRequestTarget?.row?.patient}?`}
+        confirmText="Yes, Approve"
+        cancelText="Cancel"
+        confirmColor="bg-[#10B981] hover:bg-[#059669] focus:ring-emerald-500/20"
+        iconType="success"
+        onConfirm={executeAcceptTransfer}
+        onCancel={() => setApproveRequestTarget(null)}
+      />
+
+      <AdminConfirmModal
+        open={!!rejectRequestTarget}
+        title="Reject Blood Transfer"
+        message={`Are you sure you want to reject the transfer request for patient ${rejectRequestTarget?.patient}?`}
+        confirmText="Confirm Rejection"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        showReason={true}
+        reasonPlaceholder="-- Select Reason for Rejection --"
+        reasons={[
+          { value: "Insufficient stock in inventory", label: "Insufficient stock in inventory" },
+          { value: "Expired Stock", label: "Expired Stock" },
+          { value: "Transport Issues", label: "Transport / Logistical Issues" },
+          { value: "Patient Revised", label: "Patient Treatment Revised" },
+          { value: "Other", label: "Other (Specify...)" }
+        ]}
+        onConfirm={confirmRejectTransferAction}
+        onCancel={() => setRejectRequestTarget(null)}
+      />
     </div>
   );
 }
@@ -636,6 +670,7 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
 function BloodSamplesTab({ samples = [], loading, fetchSamples }) {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
+  const [deleteUnitTarget, setDeleteUnitTarget] = useState(null);
   const [bloodGroupFilter, setBloodGroupFilter] = useState("All");
   const filtered = samples.filter((s) => {
     const matchesSearch =
@@ -663,34 +698,29 @@ function BloodSamplesTab({ samples = [], loading, fetchSamples }) {
   };
 
   const handleDelete = (id, unitId) => {
-    Swal.fire({
-      title: "Delete Blood Unit?",
-      text: `Are you sure you want to permanently delete unit ${unitId}?`,
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#EF4444",
-      cancelButtonColor: "#061E8A",
-      confirmButtonText: "Yes, Delete",
-      cancelButtonText: "Cancel"
-    }).then(async (result) => {
-      if (result.isConfirmed) {
-        try {
-          await deleteBloodUnit(id);
-          Swal.fire({
-            toast: true,
-            position: "top-end",
-            icon: "success",
-            title: `Unit ${unitId} deleted successfully.`,
-            showConfirmButton: false,
-            timer: 2000
-          });
-          if (fetchSamples) fetchSamples();
-        } catch (err) {
-          console.error(err);
-          Swal.fire("Error", "Failed to delete blood unit.", "error");
-        }
-      }
-    });
+    setDeleteUnitTarget({ id, unitId });
+  };
+
+  const confirmDeleteUnitAction = async (reason) => {
+    if (!deleteUnitTarget) return;
+    const { id, unitId } = deleteUnitTarget;
+    setDeleteUnitTarget(null);
+
+    try {
+      await deleteBloodUnit(id);
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "success",
+        title: `Unit ${unitId} deleted successfully.`,
+        showConfirmButton: false,
+        timer: 2000
+      });
+      if (fetchSamples) fetchSamples();
+    } catch (err) {
+      console.error(err);
+      Swal.fire("Error", "Failed to delete blood unit.", "error");
+    }
   };
 
   return (
@@ -801,6 +831,26 @@ function BloodSamplesTab({ samples = [], loading, fetchSamples }) {
           </table>
         </div>
       </div>
+      <AdminConfirmModal
+        open={!!deleteUnitTarget}
+        title="Delete Blood Unit"
+        message={`Are you sure you want to permanently delete unit ${deleteUnitTarget?.unitId}? This action cannot be undone.`}
+        confirmText="Confirm Delete"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        showReason={true}
+        reasonPlaceholder="-- Select Reason for Disposal --"
+        reasons={[
+          { value: "Expired", label: "Expired Stock" },
+          { value: "Contaminated", label: "Contaminated / Infection Detected" },
+          { value: "Hemolysis", label: "Hemolysis / Storage Damage" },
+          { value: "Incorrect Entry", label: "Incorrect Entry" },
+          { value: "Other", label: "Other (Specify...)" }
+        ]}
+        onConfirm={confirmDeleteUnitAction}
+        onCancel={() => setDeleteUnitTarget(null)}
+      />
     </div>
   );
 }
@@ -811,10 +861,134 @@ function DonorManagementTab() {
   const [donors, setDonors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [deleteDonorTarget, setDeleteDonorTarget] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [errors, setErrors] = useState({});
   const [isSaving, setIsSaving] = useState(false);
   const [editingDonorId, setEditingDonorId] = useState(null);
+
+  const parsePhoneField = (phoneStr) => {
+    if (!phoneStr) return { countryCode: "+94", local: "" };
+    const cleanStr = phoneStr.trim();
+    const sortedCodes = Object.keys(COUNTRY_PHONE_CONFIG)
+      .map(c => `+${c}`)
+      .sort((a, b) => b.length - a.length);
+
+    for (const cc of sortedCodes) {
+      if (cleanStr.startsWith(cc)) {
+        let localPart = cleanStr.substring(cc.length).trim();
+        return { countryCode: cc, local: localPart };
+      }
+    }
+    if (cleanStr.startsWith("+")) {
+      const parts = cleanStr.split(" ");
+      if (parts.length > 1) {
+        return { countryCode: parts[0], local: parts.slice(1).join(" ") };
+      }
+    }
+    return { countryCode: "+94", local: cleanStr };
+  };
+
+  const [selectedCountryCode, setSelectedCountryCode] = useState("+94");
+  const [localPhone, setLocalPhone] = useState("");
+
+  const sortedCountries = useMemo(() => {
+    return Object.entries(COUNTRY_PHONE_CONFIG)
+      .map(([code, details]) => ({
+        code: `+${code}`,
+        name: details.name,
+        length: details.length
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, []);
+
+  const getPhonePlaceholder = () => {
+    const cleanCC = selectedCountryCode.replace("+", "");
+    const config = COUNTRY_PHONE_CONFIG[cleanCC];
+    if (config) {
+      return `e.g. ${config.length} digits number`;
+    }
+    return "e.g. 9 digits number";
+  };
+
+  const handleCountryCodeChange = (code) => {
+    setErrors(prev => ({ ...prev, phone: null }));
+    setSelectedCountryCode(code);
+    
+    const cleanCC = code.replace("+", "");
+    const config = COUNTRY_PHONE_CONFIG[cleanCC];
+    const maxLength = config ? config.length : (15 - cleanCC.length);
+    
+    const digitsOnly = localPhone.replace(/\D/g, "");
+    if (digitsOnly.length > maxLength) {
+      const countryName = config ? config.name : "this country code";
+      setErrors(prev => ({
+        ...prev,
+        phone: `For ${countryName} (+${cleanCC}), the phone number cannot exceed ${maxLength} digits.`
+      }));
+      
+      let keptDigits = 0;
+      let truncated = "";
+      for (let i = 0; i < localPhone.length; i++) {
+        const char = localPhone[i];
+        if (/\d/.test(char)) {
+          if (keptDigits < maxLength) {
+            keptDigits++;
+            truncated += char;
+          }
+        } else {
+          truncated += char;
+        }
+      }
+      setLocalPhone(truncated);
+      const combined = truncated.trim() ? (code + " " + truncated.trim()) : "";
+      setForm(p => ({ ...p, phone: combined }));
+      return;
+    }
+
+    const combined = localPhone.trim() ? (code + " " + localPhone.trim()) : "";
+    setForm(p => ({ ...p, phone: combined }));
+  };
+
+  const handleLocalPhoneChange = (val) => {
+    setErrors(prev => ({ ...prev, phone: null }));
+    const sanitized = val.replace(/[^\d\s\-()]/g, "");
+    const digitsOnly = sanitized.replace(/\D/g, "");
+
+    const cleanCC = selectedCountryCode.replace("+", "");
+    const config = COUNTRY_PHONE_CONFIG[cleanCC];
+    const maxLength = config ? config.length : (15 - cleanCC.length);
+
+    if (digitsOnly.length > maxLength) {
+      const countryName = config ? config.name : "this country code";
+      setErrors(prev => ({
+        ...prev,
+        phone: `For ${countryName} (+${cleanCC}), the phone number cannot exceed ${maxLength} digits.`
+      }));
+      
+      let keptDigits = 0;
+      let truncated = "";
+      for (let i = 0; i < sanitized.length; i++) {
+        const char = sanitized[i];
+        if (/\d/.test(char)) {
+          if (keptDigits < maxLength) {
+            keptDigits++;
+            truncated += char;
+          }
+        } else {
+          truncated += char;
+        }
+      }
+      setLocalPhone(truncated);
+      const combined = truncated.trim() ? (selectedCountryCode + " " + truncated.trim()) : "";
+      setForm(p => ({ ...p, phone: combined }));
+      return;
+    }
+
+    setLocalPhone(sanitized);
+    const combined = sanitized.trim() ? (selectedCountryCode + " " + sanitized.trim()) : "";
+    setForm(p => ({ ...p, phone: combined }));
+  };
 
   const [form, setForm] = useState({
     name: "",
@@ -852,16 +1026,47 @@ function DonorManagementTab() {
   );
 
   const handleInputChange = (key) => (e) => {
+    const val = e.target.value;
     setErrors((prev) => ({ ...prev, [key]: null }));
-    setForm((prev) => ({ ...prev, [key]: e.target.value }));
+
+    if (key === "nationalId") {
+      const sanitized = val.replace(/[^0-9Vv]/g, "");
+      if (sanitized.length > 12) {
+        setErrors((prev) => ({ ...prev, nationalId: "National ID must contain 12 numbers or 9 numbers ending with 'V'." }));
+        return;
+      }
+      setForm((prev) => ({ ...prev, nationalId: sanitized }));
+      return;
+    }
+
+    setForm((prev) => ({ ...prev, [key]: val }));
   };
 
   const validate = () => {
     const newErrors = {};
     if (!form.name.trim()) newErrors.name = "Full Name is required.";
-    if (!form.nationalId.trim()) newErrors.nationalId = "National ID is required.";
+
+    if (!form.nationalId.trim()) {
+      newErrors.nationalId = "National ID is required.";
+    } else {
+      const nic = form.nationalId.trim();
+      const isValidNic = /^(\d{12}|\d{9}[Vv])$/.test(nic);
+      if (!isValidNic) {
+        newErrors.nationalId = "National ID must contain 12 numbers or 9 numbers ending with 'V'.";
+      }
+    }
+
     if (!form.dateOfBirth) newErrors.dateOfBirth = "Date of Birth is required.";
-    if (!form.phone.trim()) newErrors.phone = "Contact number is required.";
+
+    if (!form.phone.trim()) {
+      newErrors.phone = "Contact number is required.";
+    } else {
+      const valRes = validatePhoneNumber(form.phone);
+      if (!valRes.valid) {
+        newErrors.phone = valRes.message;
+      }
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -898,7 +1103,29 @@ function DonorManagementTab() {
     }
   };
 
+  const handleOpenAddModal = () => {
+    setErrors({});
+    setSelectedCountryCode("+94");
+    setLocalPhone("");
+    setForm({
+      name: "",
+      nationalId: "",
+      dateOfBirth: "",
+      phone: "",
+      bloodGroup: "A+",
+      donorType: "Voluntary",
+      status: "Eligible",
+      totalDonations: 0,
+      lastDonated: ""
+    });
+    setEditingDonorId(null);
+    setShowModal(true);
+  };
+
   const handleEdit = (donor) => {
+    const parsed = parsePhoneField(donor.phone);
+    setSelectedCountryCode(parsed.countryCode);
+    setLocalPhone(parsed.local);
     setForm({
       name: donor.name || "",
       nationalId: donor.nationalId || "",
@@ -915,34 +1142,29 @@ function DonorManagementTab() {
   };
 
   const handleDelete = (id, name) => {
-    Swal.fire({
-      title: "Delete Blood Donor?",
-      text: `Are you sure you want to permanently delete donor ${name}?`,
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#EF4444",
-      cancelButtonColor: "#061E8A",
-      confirmButtonText: "Yes, Delete",
-      cancelButtonText: "Cancel"
-    }).then(async (result) => {
-      if (result.isConfirmed) {
-        try {
-          await deleteDonor(id);
-          Swal.fire({
-            toast: true,
-            position: "top-end",
-            icon: "success",
-            title: `Donor ${name} deleted successfully.`,
-            showConfirmButton: false,
-            timer: 2000
-          });
-          fetchDonors();
-        } catch (err) {
-          console.error(err);
-          Swal.fire("Error", "Failed to delete donor.", "error");
-        }
-      }
-    });
+    setDeleteDonorTarget({ id, name });
+  };
+
+  const confirmDeleteDonorAction = async (reason) => {
+    if (!deleteDonorTarget) return;
+    const { id, name } = deleteDonorTarget;
+    setDeleteDonorTarget(null);
+
+    try {
+      await deleteDonor(id);
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "success",
+        title: `Donor ${name} deleted successfully.`,
+        showConfirmButton: false,
+        timer: 2000
+      });
+      fetchDonors();
+    } catch (err) {
+      console.error(err);
+      Swal.fire("Error", "Failed to delete donor.", "error");
+    }
   };
 
   const handleCloseModal = () => {
@@ -957,6 +1179,8 @@ function DonorManagementTab() {
       totalDonations: 0,
       lastDonated: ""
     });
+    setSelectedCountryCode("+94");
+    setLocalPhone("");
     setEditingDonorId(null);
     setErrors({});
     setShowModal(false);
@@ -998,7 +1222,7 @@ function DonorManagementTab() {
               />
             </div>
             <button
-              onClick={() => setShowModal(true)}
+              onClick={handleOpenAddModal}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-[#061E8A] hover:bg-[#04155f] text-white rounded-lg text-[11px] font-extrabold transition-all cursor-pointer"
             >
               <Plus size={12} /> Register Donor
@@ -1098,7 +1322,7 @@ function DonorManagementTab() {
 
       {/* Register/Edit Donor Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-black/30  z-[100] flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg border border-slate-100">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
               <div className="flex items-center gap-2">
@@ -1145,19 +1369,6 @@ function DonorManagementTab() {
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wide block mb-1">Contact</label>
-                    <input
-                      value={form.phone}
-                      onChange={handleInputChange("phone")}
-                      placeholder="07X-XXX-XXXX"
-                      className={`w-full border ${errors.phone ? 'border-red-500 bg-red-50' : 'border-slate-200'} rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#061E8A] transition-all h-[38px]`}
-                    />
-                    {errors.phone && <p className="text-red-500 text-[9px] mt-0.5 font-bold">{errors.phone}</p>}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
                     <label className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wide block mb-1">Blood Group</label>
                     <select
                       value={form.bloodGroup}
@@ -1166,6 +1377,42 @@ function DonorManagementTab() {
                     >
                       {["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"].map((g) => <option key={g} value={g}>{g}</option>)}
                     </select>
+                  </div>
+
+                  <div className="col-span-2">
+                    <label className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wide block mb-1">Contact</label>
+                    <div className="flex gap-3">
+                      {/* Country Code Select Dropdown */}
+                      <div className="relative w-[180px] flex-shrink-0">
+                        <select
+                          value={selectedCountryCode}
+                          onChange={(e) => handleCountryCodeChange(e.target.value)}
+                          className="w-full border border-slate-200 rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#061E8A] transition-all cursor-pointer h-[38px] bg-white appearance-none pr-8"
+                        >
+                          {sortedCountries.map((c) => (
+                            <option key={c.code} value={c.code}>
+                              {c.code} ({c.name})
+                            </option>
+                          ))}
+                        </select>
+                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400">
+                          <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+                            <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/>
+                          </svg>
+                        </div>
+                      </div>
+
+                      {/* Local Phone Number Input */}
+                      <div className="relative flex-1">
+                        <input
+                          value={localPhone}
+                          onChange={(e) => handleLocalPhoneChange(e.target.value)}
+                          placeholder={getPhonePlaceholder()}
+                          className={`w-full border ${errors.phone ? 'border-red-500 bg-red-50' : 'border-slate-200'} rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#061E8A] transition-all h-[38px]`}
+                        />
+                      </div>
+                    </div>
+                    {errors.phone && <p className="text-red-500 text-[9px] mt-1.5 font-bold">{errors.phone}</p>}
                   </div>
 
                   <div>
@@ -1189,6 +1436,26 @@ function DonorManagementTab() {
           </div>
         </div>
       )}
+      <AdminConfirmModal
+        open={!!deleteDonorTarget}
+        title="Delete Blood Donor"
+        message={`Are you sure you want to permanently delete donor ${deleteDonorTarget?.name}? This action cannot be undone.`}
+        confirmText="Confirm Delete"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        showReason={true}
+        reasonPlaceholder="-- Select Reason for Deletion --"
+        reasons={[
+          { value: "Requested Removal", label: "Donor requested removal" },
+          { value: "Medical Ineligibility", label: "Permanently medically ineligible" },
+          { value: "Inactive / Relocated", label: "Donor relocated / inactive" },
+          { value: "Incorrect Entry", label: "Incorrect Entry" },
+          { value: "Other", label: "Other (Specify...)" }
+        ]}
+        onConfirm={confirmDeleteDonorAction}
+        onCancel={() => setDeleteDonorTarget(null)}
+      />
     </div>
   );
 }

@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node test-frontend-validation.js && node test-admin-modules.js",
+    "test:admin": "node test-admin-modules.js"
   },
   "engines": {
     "node": ">=18.0.0"

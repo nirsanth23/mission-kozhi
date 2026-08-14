@@ -23,6 +23,7 @@ import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import HeadNurseDashboard from "./HeadNurseDashboard";
+import NurseConfirmModal from "../component/common/NurseConfirmModal";
 
 export default function NurseDashboard() {
   const navigate = useNavigate();
@@ -46,10 +47,7 @@ export default function NurseDashboard() {
   });
 
   // Task list state
-  
-  
-  
-  
+
 
   const getNurseId = () => {
     const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
@@ -138,18 +136,19 @@ export default function NurseDashboard() {
     }
   };
 
-  const handleDeleteTask = async (id) => {
-    const confirmed = await modal.confirm({
-      title: "Delete Task",
-      message: "Are you sure you want to delete this task?",
-      confirmText: "Delete",
-      cancelText: "Cancel"
-    });
-    if (!confirmed) return;
+  const handleDeleteTask = (id) => {
+    setDeleteTaskTarget(id);
+  };
+
+  const confirmDeleteTaskAction = async () => {
+    if (!deleteTaskTarget) return;
+    const id = deleteTaskTarget;
+    setDeleteTaskTarget(null);
+
     try {
       await deleteNurseTask(id);
       setActiveTaskMenu(null);
-          } catch (error) {
+      } catch (error) {
       console.error("Error deleting task:", error);
       toast.error("Failed to delete task.");
     }
@@ -377,6 +376,7 @@ export default function NurseDashboard() {
           </>
         )}
       </div>
+
 
     </NurseLayout>
   );

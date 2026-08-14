@@ -8,6 +8,8 @@ import AddNotes from './pages/AddNotes';
 import PatientNotesView from './pages/PatientNotesView';
 import Prescribe from './pages/Prescribe';
 import RequestTest from './pages/RequestTest';
+import ScheduleSurgery from './pages/ScheduleSurgery';
+import RequestDressing from './pages/RequestDressing';
 
 import Ward from './pages/Ward';
 import Appointments from './pages/Appointments';
@@ -68,6 +70,8 @@ function DoctorRoutes() {
         <Route path="patients/:id/visits/:visitId" element={<PatientNotesView />} />
         <Route path="patients/:id/prescribe" element={<Prescribe />} />
         <Route path="patients/:id/request-test" element={<RequestTest />} />
+        <Route path="patients/:id/schedule-surgery" element={<ScheduleSurgery />} />
+        <Route path="patients/:id/request-dressing" element={<RequestDressing />} />
         <Route path="*" element={<Navigate to="/doctor" replace />} />
       </Route>
     </>

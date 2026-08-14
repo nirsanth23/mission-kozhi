@@ -100,3 +100,9 @@ body {
     print-color-adjust: exact !important;
   }
 }
+
+/* Fix header and sidebar z-index stacking when a modal or drawer is active to prevent cutoff */
+body:has(.fixed.inset-0) nav,
+body:has(.fixed.inset-0) aside {
+  z-index: 0 !important;
+}

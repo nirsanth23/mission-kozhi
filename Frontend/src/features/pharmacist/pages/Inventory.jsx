@@ -1625,6 +1625,11 @@ export default function Inventory() {
             Real-time clinical stock monitoring and distribution.
           </p>
         </div>
+        <div>
+          <button className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2 rounded-lg font-bold text-slate-700 text-xs shadow-sm hover:bg-slate-50 transition-colors cursor-pointer">
+            <Download size={16} /> Export Metrics
+          </button>
+        </div>
       </div>
 
       {/* TAB NAVIGATION */}

@@ -1,6 +1,9 @@
 import React, { useState, useMemo, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
 import Swal from "sweetalert2";
+import { validatePhoneNumber, COUNTRY_PHONE_CONFIG } from "../../pharmacist/utils/phoneValidation.js";
+import AdminConfirmModal from "../components/AdminConfirmModal";
 import {
   Search,
   Filter,
@@ -45,6 +48,9 @@ export default function SupplierManagement() {
   } = useMedicines();
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [approveRequestTarget, setApproveRequestTarget] = useState(null);
+  const [rejectRequestTarget, setRejectRequestTarget] = useState(null);
   const [selectedCategory, setSelectedCategory] = useState("All Categories");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState(null);
@@ -52,6 +58,124 @@ export default function SupplierManagement() {
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
   const [typedCategory, setTypedCategory] = useState("");
   const [isInputFocused, setIsInputFocused] = useState(false);
+
+  const parsePhoneField = (phoneStr) => {
+    if (!phoneStr) return { countryCode: "+94", local: "" };
+    const cleanStr = phoneStr.trim();
+    const sortedCodes = Object.keys(COUNTRY_PHONE_CONFIG)
+      .map(c => `+${c}`)
+      .sort((a, b) => b.length - a.length);
+
+    for (const cc of sortedCodes) {
+      if (cleanStr.startsWith(cc)) {
+        let localPart = cleanStr.substring(cc.length).trim();
+        return { countryCode: cc, local: localPart };
+      }
+    }
+    if (cleanStr.startsWith("+")) {
+      const parts = cleanStr.split(" ");
+      if (parts.length > 1) {
+        return { countryCode: parts[0], local: parts.slice(1).join(" ") };
+      }
+    }
+    return { countryCode: "+94", local: cleanStr };
+  };
+
+  const [error, setError] = useState("");
+  const [selectedCountryCode, setSelectedCountryCode] = useState("+94");
+  const [localPhone, setLocalPhone] = useState("");
+
+  const sortedCountries = useMemo(() => {
+    return Object.entries(COUNTRY_PHONE_CONFIG)
+      .map(([code, details]) => ({
+        code: `+${code}`,
+        name: details.name,
+        length: details.length
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, []);
+
+  const getPhonePlaceholder = () => {
+    const cleanCC = selectedCountryCode.replace("+", "");
+    const config = COUNTRY_PHONE_CONFIG[cleanCC];
+    if (config) {
+      return `e.g. ${config.length} digits number`;
+    }
+    return "e.g. 9 digits number";
+  };
+
+  const handleCountryCodeChange = (code) => {
+    setError("");
+    setSelectedCountryCode(code);
+    
+    const cleanCC = code.replace("+", "");
+    const config = COUNTRY_PHONE_CONFIG[cleanCC];
+    const maxLength = config ? config.length : (15 - cleanCC.length);
+    
+    const digitsOnly = localPhone.replace(/\D/g, "");
+    if (digitsOnly.length > maxLength) {
+      const countryName = config ? config.name : "this country code";
+      setError(`For ${countryName} (+${cleanCC}), the phone number cannot exceed ${maxLength} digits.`);
+      
+      let keptDigits = 0;
+      let truncated = "";
+      for (let i = 0; i < localPhone.length; i++) {
+        const char = localPhone[i];
+        if (/\d/.test(char)) {
+          if (keptDigits < maxLength) {
+            keptDigits++;
+            truncated += char;
+          }
+        } else {
+          truncated += char;
+        }
+      }
+      setLocalPhone(truncated);
+      const combined = truncated.trim() ? (code + " " + truncated.trim()) : "";
+      setForm(p => ({ ...p, phone: combined }));
+      return;
+    }
+
+    const combined = localPhone.trim() ? (code + " " + localPhone.trim()) : "";
+    setForm(p => ({ ...p, phone: combined }));
+  };
+
+  const handleLocalPhoneChange = (val) => {
+    setError("");
+    const sanitized = val.replace(/[^\d\s\-()]/g, "");
+    const digitsOnly = sanitized.replace(/\D/g, "");
+
+    const cleanCC = selectedCountryCode.replace("+", "");
+    const config = COUNTRY_PHONE_CONFIG[cleanCC];
+    const maxLength = config ? config.length : (15 - cleanCC.length);
+
+    if (digitsOnly.length > maxLength) {
+      const countryName = config ? config.name : "this country code";
+      setError(`For ${countryName} (+${cleanCC}), the phone number cannot exceed ${maxLength} digits.`);
+      
+      let keptDigits = 0;
+      let truncated = "";
+      for (let i = 0; i < sanitized.length; i++) {
+        const char = sanitized[i];
+        if (/\d/.test(char)) {
+          if (keptDigits < maxLength) {
+            keptDigits++;
+            truncated += char;
+          }
+        } else {
+          truncated += char;
+        }
+      }
+      setLocalPhone(truncated);
+      const combined = truncated.trim() ? (selectedCountryCode + " " + truncated.trim()) : "";
+      setForm(p => ({ ...p, phone: combined }));
+      return;
+    }
+
+    setLocalPhone(sanitized);
+    const combined = sanitized.trim() ? (selectedCountryCode + " " + sanitized.trim()) : "";
+    setForm(p => ({ ...p, phone: combined }));
+  };
 
   // Form state
   const [form, setForm] = useState({
@@ -114,6 +238,9 @@ export default function SupplierManagement() {
 
   // Handle open modal for adding supplier
   const handleOpenAddModal = () => {
+    setError("");
+    setSelectedCountryCode("+94");
+    setLocalPhone("");
     setEditingSupplier(null);
     setForm({
       name: "",
@@ -131,6 +258,10 @@ export default function SupplierManagement() {
 
   // Handle open modal for editing supplier
   const handleOpenEditModal = (supplier) => {
+    setError("");
+    const parsed = parsePhoneField(supplier.phone);
+    setSelectedCountryCode(parsed.countryCode);
+    setLocalPhone(parsed.local);
     setEditingSupplier(supplier);
     setForm({
       name: supplier.name || "",
@@ -173,6 +304,19 @@ export default function SupplierManagement() {
       return;
     }
 
+    if (form.phone && form.phone.trim()) {
+      const valRes = validatePhoneNumber(form.phone);
+      if (!valRes.valid) {
+        setError(valRes.message);
+        Swal.fire({
+          icon: "warning",
+          title: "Invalid Phone Number",
+          text: valRes.message
+        });
+        return;
+      }
+    }
+
     try {
       if (editingSupplier) {
         await updateSupplier(editingSupplier.id, form);
@@ -205,46 +349,35 @@ export default function SupplierManagement() {
 
   // Delete handler
   const handleDelete = (supplier) => {
-    Swal.fire({
-      title: "Delete Supplier?",
-      text: `Are you sure you want to remove "${supplier.name}"? This action cannot be undone.`,
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#D84B4B",
-      cancelButtonColor: "#78909C",
-      confirmButtonText: "Yes, delete",
-      cancelButtonText: "Cancel",
-      borderRadius: "12px",
-      customClass: {
-        popup: 'shadow-2xl border border-gray-100 font-sans',
-        title: 'text-lg font-bold tracking-tight text-slate-800',
-        htmlContainer: 'text-sm text-gray-500 font-medium'
+    setDeleteTarget(supplier);
+  };
+
+  const confirmDeleteAction = async (reason) => {
+    if (!deleteTarget) return;
+    const supplier = deleteTarget;
+    setDeleteTarget(null);
+
+    try {
+      if (supplier.id) {
+        await deleteSupplier(supplier.id);
+        Swal.fire({
+          title: "Deleted!",
+          text: `Supplier has been removed from records. Reason: ${reason || "Not specified"}.`,
+          icon: "success",
+          confirmButtonColor: "#061E8A",
+          timer: 1500,
+          showConfirmButton: false
+        });
+        fetchSuppliers();
       }
-    }).then(async (result) => {
-      if (result.isConfirmed) {
-        try {
-          if (supplier.id) {
-            await deleteSupplier(supplier.id);
-            Swal.fire({
-              title: "Deleted!",
-              text: "Supplier has been removed from records.",
-              icon: "success",
-              confirmButtonColor: "#061E8A",
-              timer: 1500,
-              showConfirmButton: false
-            });
-            fetchSuppliers();
-          }
-        } catch (err) {
-          console.error("Failed to delete supplier:", err);
-          Swal.fire({
-            icon: "error",
-            title: "Delete Failed",
-            text: "Failed to remove the supplier from the server."
-          });
-        }
-      }
-    });
+    } catch (err) {
+      console.error("Failed to delete supplier:", err);
+      Swal.fire({
+        icon: "error",
+        title: "Delete Failed",
+        text: "Failed to remove the supplier from the server."
+      });
+    }
   };
 
   // Generate circular initials badge helper
@@ -546,18 +679,46 @@ export default function SupplierManagement() {
                     />
                   </div>
                 </div>
-                <div>
+                <div className="md:col-span-2">
                   <label className={labelCls}>Phone Number</label>
-                  <div className="relative">
-                    <Phone size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input
-                      type="tel"
-                      placeholder="e.g. 0750937666"
-                      className={`${inputCls} pl-10`}
-                      value={form.phone}
-                      onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
-                    />
+                  <div className="flex gap-3">
+                    {/* Country Code Select Dropdown */}
+                    <div className="relative w-[180px] flex-shrink-0">
+                      <select
+                        value={selectedCountryCode}
+                        onChange={(e) => handleCountryCodeChange(e.target.value)}
+                        className={`${inputCls} h-[42px] appearance-none pr-8 cursor-pointer font-bold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-3 focus:border-[#061E8A] focus:bg-white outline-none w-full`}
+                      >
+                        {sortedCountries.map((c) => (
+                          <option key={c.code} value={c.code}>
+                            {c.code} ({c.name})
+                          </option>
+                        ))}
+                      </select>
+                      <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400">
+                        <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+                          <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/>
+                        </svg>
+                      </div>
+                    </div>
+
+                    {/* Local Phone Number Input */}
+                    <div className="relative flex-1">
+                      <Phone size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="tel"
+                        placeholder={getPhonePlaceholder()}
+                        className={`${inputCls} pl-10 h-[42px] font-semibold text-slate-700`}
+                        value={localPhone}
+                        onChange={(e) => handleLocalPhoneChange(e.target.value)}
+                      />
+                    </div>
                   </div>
+                  {error && (
+                    <p className="text-red-500 text-[11px] font-bold mt-2 select-none animate-bounce">
+                      {error}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -617,83 +778,66 @@ export default function SupplierManagement() {
     );
   }
 
-  const handleApproveRequest = async (req) => {
-    Swal.fire({
-      title: "Approve Supplier?",
-      text: `Are you sure you want to approve "${req.name}"? This will save the supplier to the active directory.`,
-      icon: "question",
-      showCancelButton: true,
-      confirmButtonColor: "#10B981",
-      cancelButtonColor: "#EF4444",
-      confirmButtonText: "Yes, Approve",
-      cancelButtonText: "Cancel",
-      background: "#ffffff",
-      customClass: {
-        popup: "rounded-2xl"
-      }
-    }).then(async (result) => {
-      if (result.isConfirmed) {
-        try {
-          await approveSupplierRequest(req.id);
-          Swal.fire({
-            title: "Approved!",
-            text: `Supplier "${req.name}" is now active in the directory.`,
-            icon: "success",
-            confirmButtonColor: "#061E8A",
-            background: "#ffffff",
-            customClass: {
-              popup: "rounded-2xl"
-            }
-          });
-          fetchSuppliers();
-          fetchSupplierRequests?.();
-        } catch (e) {
-          console.error("Failed to approve supplier:", e);
-          Swal.fire("Error", "Failed to approve supplier request.", "error");
-        }
-      }
-    });
+  const handleApproveRequest = (req) => {
+    setApproveRequestTarget(req);
   };
 
-  const handleRejectRequest = async (req) => {
-    Swal.fire({
-      title: "Reject Request?",
-      text: `Are you sure you want to reject and delete the request for "${req.name}"?`,
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#EF4444",
-      cancelButtonColor: "#6B7280",
-      confirmButtonText: "Yes, Reject",
-      cancelButtonText: "Cancel",
-      background: "#ffffff",
-      customClass: {
-        popup: "rounded-2xl"
-      }
-    }).then(async (result) => {
-      if (result.isConfirmed) {
-        try {
-          await rejectSupplierRequest(req.id);
-          Swal.fire({
-            title: "Rejected",
-            text: `Supplier request for "${req.name}" was rejected and removed.`,
-            icon: "info",
-            confirmButtonColor: "#061E8A",
-            background: "#ffffff",
-            customClass: {
-              popup: "rounded-2xl"
-            }
-          });
-          fetchSupplierRequests?.();
-        } catch (e) {
-          console.error("Failed to reject supplier request:", e);
-          Swal.fire("Error", "Failed to reject supplier request.", "error");
+  const executeApproveRequest = async () => {
+    if (!approveRequestTarget) return;
+    const req = approveRequestTarget;
+    setApproveRequestTarget(null);
+
+    try {
+      await approveSupplierRequest(req.id);
+      Swal.fire({
+        title: "Approved!",
+        text: `Supplier "${req.name}" is now active in the directory.`,
+        icon: "success",
+        confirmButtonColor: "#061E8A",
+        background: "#ffffff",
+        customClass: {
+          popup: "rounded-2xl"
         }
-      }
-    });
+      });
+      fetchSuppliers();
+      fetchSupplierRequests?.();
+    } catch (e) {
+      console.error("Failed to approve supplier:", e);
+      Swal.fire("Error", "Failed to approve supplier request.", "error");
+    }
+  };
+
+  const handleRejectRequest = (req) => {
+    setRejectRequestTarget(req);
+  };
+
+  const executeRejectRequest = async (reason) => {
+    if (!rejectRequestTarget) return;
+    const req = rejectRequestTarget;
+    setRejectRequestTarget(null);
+
+    try {
+      await rejectSupplierRequest(req.id);
+      Swal.fire({
+        title: "Rejected",
+        text: `Supplier request for "${req.name}" was rejected and removed. Reason: ${reason || "Not specified"}.`,
+        icon: "info",
+        confirmButtonColor: "#061E8A",
+        background: "#ffffff",
+        customClass: {
+          popup: "rounded-2xl"
+        }
+      });
+      fetchSupplierRequests?.();
+    } catch (e) {
+      console.error("Failed to reject supplier request:", e);
+      Swal.fire("Error", "Failed to reject supplier request.", "error");
+    }
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
+    <>
+      <div className="space-y-6 animate-in fade-in duration-300">
       {/* Breadcrumb & Header Title Section */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -1064,9 +1208,11 @@ export default function SupplierManagement() {
       </div>
 
 
+      </div>
+
       {/* View Details Modal */}
-      {viewingSupplier && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#061E8A]/40 backdrop-blur-sm p-4 animate-in fade-in" onClick={() => setViewingSupplier(null)}>
+      {viewingSupplier && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40  p-4 animate-in fade-in" onClick={() => setViewingSupplier(null)}>
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-lg w-full overflow-hidden animate-in fade-in zoom-in duration-200 font-sans" onClick={(e) => e.stopPropagation()}>
             {/* Modal Header */}
             <div className="bg-[#061E8A] px-6 py-4 flex justify-between items-center text-white">
@@ -1165,10 +1311,64 @@ export default function SupplierManagement() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
-    </div>
+      <AdminConfirmModal
+        open={!!deleteTarget}
+        title={`Delete Supplier: ${deleteTarget?.name}`}
+        message={`Are you sure you want to remove "${deleteTarget?.name}"? This action cannot be undone.`}
+        confirmText="Confirm Delete"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        showReason={true}
+        reasonPlaceholder="-- Select Reason for Deletion --"
+        reasons={[
+          { value: "Inactive Service", label: "Supplier is no longer active" },
+          { value: "Pricing Issues", label: "Pricing / Cost issues" },
+          { value: "Quality Issues", label: "Product quality concerns" },
+          { value: "Contract Expired", label: "Contract Expired" },
+          { value: "Incorrect Entry", label: "Incorrect Entry" },
+          { value: "Other", label: "Other (Specify...)" }
+        ]}
+        onConfirm={confirmDeleteAction}
+        onCancel={() => setDeleteTarget(null)}
+      />
+      <AdminConfirmModal
+        open={!!approveRequestTarget}
+        title="Approve Supplier Request"
+        message={`Are you sure you want to approve "${approveRequestTarget?.name}"? This will save the supplier to the active directory.`}
+        confirmText="Yes, Approve"
+        cancelText="Cancel"
+        confirmColor="bg-[#10B981] hover:bg-[#059669] focus:ring-emerald-500/20"
+        iconType="success"
+        onConfirm={executeApproveRequest}
+        onCancel={() => setApproveRequestTarget(null)}
+      />
+
+      <AdminConfirmModal
+        open={!!rejectRequestTarget}
+        title="Reject Supplier Request"
+        message={`Are you sure you want to reject the supplier onboarding request for "${rejectRequestTarget?.name}"?`}
+        confirmText="Confirm Reject"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        showReason={true}
+        reasonPlaceholder="-- Select Reason for Rejection --"
+        reasons={[
+          { value: "Incomplete Details", label: "Incomplete details provided" },
+          { value: "Unverified Credentials", label: "Unverified credentials / license" },
+          { value: "Quality Verification Failed", label: "Quality verification failed" },
+          { value: "Incorrect Entry", label: "Incorrect Entry" },
+          { value: "Other", label: "Other (Specify...)" }
+        ]}
+        onConfirm={executeRejectRequest}
+        onCancel={() => setRejectRequestTarget(null)}
+      />
+    </>
   );
 }
 

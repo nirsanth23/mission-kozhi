@@ -1,7 +1,9 @@
 import React, { useState, useMemo, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate, Link } from "react-router-dom";
 import Swal from "sweetalert2";
 import { getAllInventoryItems, deleteInventoryItem, updateInventoryItem, getDepartments, getAdminInventoryMedicines, createAdminInventoryMedicine, updateAdminInventoryMedicine, deleteAdminInventoryMedicine, transferAdminInventoryMedicineToPharmacy, createStockMovement, createDirectTransfer } from "../../../services/adminService";
+import AdminConfirmModal from "../components/AdminConfirmModal";
 
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
 import InventoryItemDetails from "./InventoryItemDetails";
@@ -53,6 +55,7 @@ const FALLBACK_DEPARTMENTS = [
 export default function InventoryControl() {
   const [activeTab, setActiveTab] = useState("All Items");
   const [searchQuery, setSearchQuery] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const tabs = ["All Items", "Consumables", "Equipment", "Lab Supplies", "Laundry", "Medicines", "Pharmacy"];
 
@@ -366,52 +369,40 @@ export default function InventoryControl() {
 
   const handleDeleteItem = (id, name) => {
     const itemToDelete = inventoryItems.find(item => item.id === id);
+    setDeleteTarget({ id, name, itemToDelete });
+  };
 
-    Swal.fire({
-      title: "Are you sure?",
-      text: `Do you want to delete "${name}" from the inventory ledger?`,
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#D84B4B",
-      cancelButtonColor: "#78909C",
-      confirmButtonText: "Yes, delete it",
-      cancelButtonText: "Cancel",
-      borderRadius: "12px",
-      customClass: {
-        popup: 'shadow-2xl border border-gray-100 font-sans',
-        title: 'text-lg font-bold tracking-tight text-slate-800',
-        htmlContainer: 'text-sm text-gray-500 font-medium'
+  const confirmDeleteAction = async (reason) => {
+    if (!deleteTarget) return;
+    const { id, name, itemToDelete } = deleteTarget;
+    setDeleteTarget(null);
+
+    try {
+      if (itemToDelete?.isAdminMed) {
+        await deleteAdminInventoryMedicine(itemToDelete.rawId || id);
+      } else {
+        await deleteInventoryItem(id);
       }
-    }).then(async (result) => {
-      if (result.isConfirmed) {
-        try {
-          if (itemToDelete?.isAdminMed) {
-            await deleteAdminInventoryMedicine(itemToDelete.rawId || id);
-          } else {
-            await deleteInventoryItem(id);
-          }
-          setInventoryItems(prev => prev.filter(item => item.id !== id));
-          if (viewingItem && viewingItem.id === id) {
-            setViewingItem(null);
-          }
-          Swal.fire({
-            title: "Deleted!",
-            text: "Item has been removed from records.",
-            icon: "success",
-            confirmButtonColor: "#061E8A",
-            timer: 1500,
-            showConfirmButton: false
-          });
-        } catch (err) {
-          console.error("Failed to delete item:", err);
-          Swal.fire({
-            icon: "error",
-            title: "Delete Failed",
-            text: "Failed to remove the item from the server."
-          });
-        }
+      setInventoryItems(prev => prev.filter(item => item.id !== id));
+      if (viewingItem && viewingItem.id === id) {
+        setViewingItem(null);
       }
-    });
+      Swal.fire({
+        title: "Deleted!",
+        text: `Item "${name}" has been removed from records. Reason: ${reason || "Not specified"}.`,
+        icon: "success",
+        confirmButtonColor: "#061E8A",
+        timer: 1500,
+        showConfirmButton: false
+      });
+    } catch (err) {
+      console.error("Failed to delete item:", err);
+      Swal.fire({
+        icon: "error",
+        title: "Delete Failed",
+        text: "Failed to remove the item from the server."
+      });
+    }
   };
 
   const filteredItems = useMemo(() => {
@@ -473,7 +464,8 @@ export default function InventoryControl() {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
+    <>
+      <div className="space-y-6 animate-in fade-in duration-300">
 
       {/* Title Section */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -775,9 +767,11 @@ export default function InventoryControl() {
 
       </div>
 
+      </div>
+
       {/* Stock Movement Modal */}
-      {isMovementModalOpen && (
-        <div className="fixed inset-0 bg-[#061E8A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-4 transition-all duration-300 animate-in fade-in">
+      {isMovementModalOpen && createPortal(
+        <div className="fixed inset-0 bg-black/40  flex items-center justify-center z-[100] p-4 transition-all duration-300 animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-lg w-full overflow-hidden animate-in fade-in zoom-in duration-200 font-sans">
             {/* Modal Header */}
             <div className="bg-[#061E8A] px-6 py-4 flex justify-between items-center text-white">
@@ -962,13 +956,32 @@ export default function InventoryControl() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
-
-
-
-    </div>
+      <AdminConfirmModal
+        open={!!deleteTarget}
+        title={`Dispose Ledger Item: ${deleteTarget?.name}`}
+        message={`Are you sure you want to delete "${deleteTarget?.name}" from the inventory ledger? This action will remove the record.`}
+        confirmText="Confirm Disposal"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        showReason={true}
+        reasonPlaceholder="-- Select Reason for Disposal --"
+        reasons={[
+          { value: "Expired", label: "Expired Stock" },
+          { value: "Damaged", label: "Damaged / Broken Packaging" },
+          { value: "Recalled", label: "Manufacturer Recall" },
+          { value: "Written Off", label: "Written Off / Waste" },
+          { value: "Incorrect Entry", label: "Incorrect Entry" },
+          { value: "Other", label: "Other (Specify...)" }
+        ]}
+        onConfirm={confirmDeleteAction}
+        onCancel={() => setDeleteTarget(null)}
+      />
+    </>
   );
 }
 

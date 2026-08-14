@@ -22,6 +22,7 @@ import {
 import Swal from "sweetalert2";
 import { getAllAssets, createAsset, updateAsset, deleteAsset } from "../../../services/adminService";
 import ConfirmDisposalModal from "../../pharmacist/components/ConfirmDisposalModal.jsx";
+import AdminConfirmModal from "../components/AdminConfirmModal";
 
 const INITIAL_LOGS = [
   {
@@ -41,7 +42,7 @@ const INITIAL_LOGS = [
   }
 ];
 
-const getCategoryCode = (categoryName) => {
+export const getCategoryCode = (categoryName) => {
   if (!categoryName) return "GEN";
   const cat = categoryName.trim().toLowerCase();
   if (cat.includes("equipment")) return "EQU";
@@ -52,7 +53,7 @@ const getCategoryCode = (categoryName) => {
   return clean.slice(0, 3) || "GEN";
 };
 
-const generateAssetId = (categoryName, currentAssets = []) => {
+export const generateAssetId = (categoryName, currentAssets = []) => {
   const code = getCategoryCode(categoryName);
   const regex = new RegExp(`^AST-${code}-(\\d+)$`, "i");
   let maxNum = 0;
@@ -108,6 +109,7 @@ export default function Assets() {
   const [isActivityModalOpen, setIsActivityModalOpen] = useState(false);
   const [editingAsset, setEditingAsset] = useState(null);
   const [disposalTarget, setDisposalTarget] = useState(null);
+  const [maintenanceTarget, setMaintenanceTarget] = useState(null);
 
   // Form states
   const [form, setForm] = useState({
@@ -272,68 +274,75 @@ export default function Assets() {
         }
       });
     } else {
-      // Send to maintenance
-      Swal.fire({
-        title: "Send Asset to Maintenance?",
-        text: `Are you sure you want to send ${asset.name} to maintenance?`,
-        icon: "warning",
-        showCancelButton: true,
-        confirmButtonColor: "#F59E0B",
-        cancelButtonColor: "#061E8A",
-        confirmButtonText: "Yes, Send to Maintenance",
-        cancelButtonText: "Cancel"
-      }).then(async (result) => {
-        if (result.isConfirmed) {
-          try {
-            const payload = {
-              ...asset,
-              assetId: asset.assetId || asset.id,
-              name: asset.name,
-              badge: "MAINTENANCE DUE",
-              badgeType: "warning",
-              serialNumber: "",
-              category: asset.category,
-              purchaseDate: asset.purchaseDate,
-              purchaseValue: asset.purchaseValue,
-              currentValue: asset.currentValue,
-              location: asset.location,
-              subLocation: asset.subLocation
-            };
-
-            await updateAsset(asset.id, payload);
-
-            // Add entry to activity logs
-            const newLog = {
-              id: `LOG-${Math.floor(1000 + Math.random() * 9000)}-MNT`,
-              message: `Asset ${asset.name} was checked in for maintenance by ${getAdminName()}.`,
-              time: "Just now"
-            };
-            setLogs((prev) => [newLog, ...prev.slice(0, 49)]);
-
-            Swal.fire({
-              toast: true,
-              position: "top-end",
-              icon: "success",
-              title: `${asset.name} sent to Maintenance.`,
-              showConfirmButton: false,
-              timer: 2000
-            });
-            fetchAssets();
-          } catch (err) {
-            console.error("Failed to send asset to maintenance:", err);
-            Swal.fire("Error", "Failed to update maintenance status.", "error");
-          }
-        }
-      });
+      setMaintenanceTarget(asset);
     }
   };
 
-  // Handle Form Submit
+  const confirmMaintenanceAction = async (reason) => {
+    if (!maintenanceTarget) return;
+    const asset = maintenanceTarget;
+    setMaintenanceTarget(null);
+
+    try {
+      const payload = {
+        ...asset,
+        assetId: asset.assetId || asset.id,
+        name: asset.name,
+        badge: "MAINTENANCE DUE",
+        badgeType: "warning",
+        serialNumber: "",
+        category: asset.category,
+        purchaseDate: asset.purchaseDate,
+        purchaseValue: asset.purchaseValue,
+        currentValue: asset.currentValue,
+        location: asset.location,
+        subLocation: asset.subLocation
+      };
+
+      await updateAsset(asset.id, payload);
+
+      // Add entry to activity logs
+      const newLog = {
+        id: `LOG-${Math.floor(1000 + Math.random() * 9000)}-MNT`,
+        message: `Asset ${asset.name} was checked in for maintenance (Reason: ${reason || "Routine Check"}) by ${getAdminName()}.`,
+        time: "Just now"
+      };
+      setLogs((prev) => [newLog, ...prev.slice(0, 49)]);
+
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "success",
+        title: `${asset.name} sent to Maintenance.`,
+        showConfirmButton: false,
+        timer: 2000
+      });
+      fetchAssets();
+    } catch (err) {
+      console.error("Failed to send asset to maintenance:", err);
+      Swal.fire("Error", "Failed to update maintenance status.", "error");
+    }
+  };
+
   const handleFormSubmit = async (e) => {
     e.preventDefault();
     if (!form.name.trim() || !form.location.trim() || !form.purchaseValue) {
       Swal.fire("Error", "Please fill out all required fields.", "error");
       return;
+    }
+
+    const purchaseVal = parseFloat(form.purchaseValue);
+    if (isNaN(purchaseVal) || purchaseVal < 0) {
+      Swal.fire("Error", "Purchase value cannot be negative.", "error");
+      return;
+    }
+
+    if (form.currentValue) {
+      const currentVal = parseFloat(form.currentValue);
+      if (isNaN(currentVal) || currentVal < 0) {
+        Swal.fire("Error", "Current value cannot be negative.", "error");
+        return;
+      }
     }
 
     const payload = {
@@ -967,7 +976,7 @@ export default function Assets() {
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           {/* Backdrop */}
-          <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={() => setIsModalOpen(false)} />
+          <div className="absolute inset-0 bg-slate-900/50 " onClick={() => setIsModalOpen(false)} />
 
           {/* Modal Content */}
           <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-100 overflow-hidden z-10 animate-in zoom-in-95 duration-200">
@@ -1112,7 +1121,7 @@ export default function Assets() {
       {/* MODAL 2: Audit Checklist Modal */}
       {isAuditModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={() => setIsAuditModalOpen(false)} />
+          <div className="absolute inset-0 bg-slate-900/50 " onClick={() => setIsAuditModalOpen(false)} />
 
           <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-100 overflow-hidden z-10 animate-in zoom-in-95 duration-200">
             <div className="bg-[#061E8A] text-white px-6 py-4 flex items-center justify-between">
@@ -1170,7 +1179,7 @@ export default function Assets() {
       {/* MODAL 3: Activity Log Modal */}
       {isActivityModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={() => setIsActivityModalOpen(false)} />
+          <div className="absolute inset-0 bg-slate-900/50 " onClick={() => setIsActivityModalOpen(false)} />
 
           <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-100 overflow-hidden z-10 animate-in zoom-in-95 duration-200">
             <div className="bg-[#061E8A] text-white px-6 py-4 flex items-center justify-between">
@@ -1293,6 +1302,26 @@ export default function Assets() {
         onCancel={() => setDisposalTarget(null)}
       />
 
+      <AdminConfirmModal
+        open={!!maintenanceTarget}
+        title="Send Asset to Maintenance"
+        message={`Are you sure you want to send "${maintenanceTarget?.name}" to maintenance?`}
+        confirmText="Send to Maintenance"
+        cancelText="Cancel"
+        confirmColor="bg-[#F59E0B] hover:bg-[#D97706] focus:ring-amber-500/20"
+        iconType="warning"
+        showReason={true}
+        reasonPlaceholder="-- Select Reason for Maintenance --"
+        reasons={[
+          { value: "Routine Calibration", label: "Routine Calibration / Service" },
+          { value: "Hardware Malfunction", label: "Hardware Malfunction" },
+          { value: "Software / Firmware Update", label: "Software / Firmware Update" },
+          { value: "Physical Damage Repair", label: "Physical Damage Repair" },
+          { value: "Other", label: "Other (Specify...)" }
+        ]}
+        onConfirm={confirmMaintenanceAction}
+        onCancel={() => setMaintenanceTarget(null)}
+      />
     </div>
   );
 }

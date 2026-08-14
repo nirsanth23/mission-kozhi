@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
+import AdminConfirmModal from '../components/AdminConfirmModal';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
@@ -70,6 +71,7 @@ function DepartmentLabSettings() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [deleteTarget, setDeleteTarget] = useState(null);
   
   // Local state for pagination
   const [currentPage, setCurrentPage] = useState(1);
@@ -104,45 +106,41 @@ function DepartmentLabSettings() {
 
   // Modal logic removed, handled by AddDepartment.jsx
 
-  const deleteDepartment = async (id) => {
-    Swal.fire({
-      title: 'Are you sure?',
-      text: "You won't be able to revert this! All associated staff and data could be impacted.",
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#D84B4B',
-      cancelButtonColor: '#cbd5e1',
-      confirmButtonText: 'Yes, delete it!'
-    }).then(async (result) => {
-      if (result.isConfirmed) {
-        try {
-          await axios.delete(`${API_BASE_URL}/api/admin/settings/departments/${id}`, { headers: getHeaders() });
-          
-          // Smooth UI removal without triggering full loading state
-          setDepartments(prev => prev.filter(dept => dept.id !== id));
-          setStats(prev => ({
-            ...prev,
-            totalDepartments: Math.max(0, prev.totalDepartments - 1)
-          }));
+  const deleteDepartment = (dept) => {
+    setDeleteTarget(dept);
+  };
 
-          Swal.fire({
-            icon: 'success',
-            title: 'Deleted!',
-            text: 'Department has been deleted.',
-            timer: 1500,
-            showConfirmButton: false,
-            backdrop: false // Removes the dark overlay for smoother feel
-          });
-        } catch {
-          Swal.fire({
-            icon: 'error',
-            title: 'Delete Failed',
-            text: 'Could not delete department.',
-            confirmButtonColor: '#D84B4B'
-          });
-        }
-      }
-    });
+  const confirmDeleteDepartmentAction = async (reason) => {
+    if (!deleteTarget) return;
+    const { id, name } = deleteTarget;
+    setDeleteTarget(null);
+
+    try {
+      await axios.delete(`${API_BASE_URL}/api/admin/settings/departments/${id}`, { headers: getHeaders() });
+      
+      // Smooth UI removal without triggering full loading state
+      setDepartments(prev => prev.filter(dept => dept.id !== id));
+      setStats(prev => ({
+        ...prev,
+        totalDepartments: Math.max(0, prev.totalDepartments - 1)
+      }));
+
+      Swal.fire({
+        icon: 'success',
+        title: 'Deleted!',
+        text: `Department "${name}" has been deleted.`,
+        timer: 1500,
+        showConfirmButton: false,
+        backdrop: false
+      });
+    } catch {
+      Swal.fire({
+        icon: 'error',
+        title: 'Delete Failed',
+        text: 'Could not delete department.',
+        confirmButtonColor: '#D84B4B'
+      });
+    }
   };
 
   // Helper to extract initials for HOD
@@ -412,7 +410,7 @@ function DepartmentLabSettings() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => deleteDepartment(row.id)}
+                          onClick={() => deleteDepartment(row)}
                           className="text-slate-400 hover:text-[#D84B4B] transition cursor-pointer"
                           title="Delete"
                         >
@@ -556,6 +554,25 @@ function DepartmentLabSettings() {
 
       {/* Modal removed - now using dedicated AddDepartment page */}
 
+      <AdminConfirmModal
+        open={!!deleteTarget}
+        title="Delete Department"
+        message={`Are you sure you want to permanently delete department "${deleteTarget?.name}"? All associated staff and data could be impacted.`}
+        confirmText="Confirm Delete"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        showReason={true}
+        reasonPlaceholder="-- Select Reason for Deletion --"
+        reasons={[
+          { value: "Department Closed", label: "Department Closed permanently" },
+          { value: "Restructuring", label: "Hospital Restructuring" },
+          { value: "Incorrect Entry", label: "Incorrect Entry" },
+          { value: "Other", label: "Other (Specify...)" }
+        ]}
+        onConfirm={confirmDeleteDepartmentAction}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </section>
   );
 }

@@ -22,6 +22,7 @@ import {
   Truck
 } from "lucide-react";
 import { updateInventoryItem, addAdminInventoryMedicineStockBatch, deleteAdminInventoryMedicineStockBatch } from "../../../services/adminService";
+import AdminConfirmModal from "../components/AdminConfirmModal";
 
 const formatDate = (value) => {
   if (!value) return "N/A";
@@ -68,6 +69,7 @@ export default function InventoryItemDetails({
     expiryDate: "",
     manufacturingDate: ""
   });
+  const [deleteBatchTarget, setDeleteBatchTarget] = useState(null);
 
   const loadedItemIdRef = useRef(null);
 
@@ -268,52 +270,44 @@ export default function InventoryItemDetails({
   };
 
   const handleDeleteBatch = (batchToDelete) => {
-    if (!batchToDelete) return;
+    setDeleteBatchTarget(batchToDelete);
+  };
 
-    Swal.fire({
-      title: "Delete Stock Batch?",
-      text: `Are you sure you want to delete batch "${batchToDelete.batchId}" (${batchToDelete.quantity} units)? The medicine will remain in the inventory catalog.`,
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#D84B4B",
-      cancelButtonColor: "#78909C",
-      confirmButtonText: "Yes, Delete Batch",
-      cancelButtonText: "Cancel",
-      borderRadius: "12px"
-    }).then(async (result) => {
-      if (result.isConfirmed) {
-        try {
-          if (viewingItem.isAdminMed && batchToDelete.id) {
-            await deleteAdminInventoryMedicineStockBatch(viewingItem.rawId, batchToDelete.id);
-          }
-          const nextBatches = batches.filter(b => b.id !== batchToDelete.id);
-          setBatches(nextBatches);
+  const confirmDeleteBatchAction = async (reason) => {
+    if (!deleteBatchTarget) return;
+    const batchToDelete = deleteBatchTarget;
+    setDeleteBatchTarget(null);
 
-          const totalStock = nextBatches.reduce((sum, b) => sum + Number(b.quantity || 0), 0);
-          const newStatus = totalStock === 0 ? "CRITICAL" : (totalStock < 100 ? "LOW STOCK" : "Active");
-          const updatedData = {
-            ...viewingItem,
-            stock: totalStock,
-            status: newStatus
-          };
-
-          setViewingItem(updatedData);
-          if (onUpdate) onUpdate(updatedData);
-
-          Swal.fire({
-            icon: "success",
-            title: "Batch Deleted",
-            text: `Batch ${batchToDelete.batchId} has been deleted. Stock balance updated to ${totalStock} units.`,
-            confirmButtonColor: "#061E8A",
-            timer: 1500,
-            showConfirmButton: false
-          });
-        } catch (err) {
-          console.error("Failed to delete batch:", err);
-          Swal.fire({ icon: "error", title: "Delete Failed", text: "Failed to delete batch from database." });
-        }
+    try {
+      if (viewingItem.isAdminMed && batchToDelete.id) {
+        await deleteAdminInventoryMedicineStockBatch(viewingItem.rawId, batchToDelete.id);
       }
-    });
+      const nextBatches = batches.filter(b => b.id !== batchToDelete.id);
+      setBatches(nextBatches);
+
+      const totalStock = nextBatches.reduce((sum, b) => sum + Number(b.quantity || 0), 0);
+      const newStatus = totalStock === 0 ? "CRITICAL" : (totalStock < 100 ? "LOW STOCK" : "Active");
+      const updatedData = {
+        ...viewingItem,
+        stock: totalStock,
+        status: newStatus
+      };
+
+      setViewingItem(updatedData);
+      if (onUpdate) onUpdate(updatedData);
+
+      Swal.fire({
+        icon: "success",
+        title: "Batch Deleted",
+        text: `Batch ${batchToDelete.batchId} has been deleted. Stock balance updated to ${totalStock} units.`,
+        confirmButtonColor: "#061E8A",
+        timer: 1500,
+        showConfirmButton: false
+      });
+    } catch (err) {
+      console.error("Failed to delete batch:", err);
+      Swal.fire({ icon: "error", title: "Delete Failed", text: "Failed to delete batch from database." });
+    }
   };
 
   return (
@@ -771,6 +765,26 @@ export default function InventoryItemDetails({
         </div>
       )}
 
+      <AdminConfirmModal
+        open={!!deleteBatchTarget}
+        title="Delete Stock Batch"
+        message={`Are you sure you want to delete batch "${deleteBatchTarget?.batchId}" (${deleteBatchTarget?.quantity} units)? The medicine will remain in the inventory catalog.`}
+        confirmText="Confirm Delete Batch"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        showReason={true}
+        reasonPlaceholder="-- Select Reason for Disposal --"
+        reasons={[
+          { value: "Expired Stock", label: "Expired Stock" },
+          { value: "Damaged Stock", label: "Damaged / Contaminated Stock" },
+          { value: "Recalled Stock", label: "Recalled Stock" },
+          { value: "Incorrect Entry", label: "Incorrect Entry" },
+          { value: "Other", label: "Other (Specify...)" }
+        ]}
+        onConfirm={confirmDeleteBatchAction}
+        onCancel={() => setDeleteBatchTarget(null)}
+      />
     </div>
   );
 }

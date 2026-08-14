@@ -12,6 +12,7 @@ import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import HeadNurseWardBeds from "./HeadNurseWardBeds";
+import NurseConfirmModal from "../component/common/NurseConfirmModal";
 
 export default function NurseBedWard() {
   const { assignmentType } = useNurseProfile();
@@ -48,6 +49,7 @@ function NurseBedWardInternal() {
   const [transferDate, setTransferDate] = useState("11/20/2024");
   const [transferTime, setTransferTime] = useState("02:30 PM");
   const [transferType, setTransferType] = useState("Internal Ward Transfer");
+  const [cancelAdmissionTarget, setCancelAdmissionTarget] = useState(null);
 
   const getSession = () => {
     return JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
@@ -61,7 +63,7 @@ function NurseBedWardInternal() {
     setLoading(true);
     try {
       const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
-      
+
       let bedsPromise;
       if (hasReliableContext && (assignmentType === 'WARD_NURSE' || assignmentType === 'STAFF_NURSE' || assignmentType === 'WARD_INCHARGE_NURSE')) {
         bedsPromise = getWardContextRooms();
@@ -102,7 +104,7 @@ function NurseBedWardInternal() {
       const isUrgent = (b.status || "").toLowerCase() === "urgent" || (b.status || "").toLowerCase() === "critical";
       const isAvailable = (b.status || "").toLowerCase() === "available" || (b.status || "").toLowerCase() === "vacant";
       const isDischarging = (b.status || "").toLowerCase() === "retained" || (b.status || "").toLowerCase() === "pending discharge" || (b.status || "").toLowerCase() === "reserved";
-      
+
       let status = "available";
       if (isOccupied) status = "occupied";
       else if (isUrgent) status = "urgent";
@@ -164,7 +166,7 @@ function NurseBedWardInternal() {
         nurseInitials: "PN",
         doctor: p.doctorName || "Attending Doctor",
         doctorInitials: "AD",
-        lastRounds: p.admissionDate ? new Date(p.admissionDate).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : "N/A"
+        lastRounds: p.admissionDate ? new Date(p.admissionDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "N/A"
       };
     });
   }, [inpatients]);
@@ -272,27 +274,27 @@ function NurseBedWardInternal() {
         }
       }
     } else if (action === "cancel") {
-      const confirmed = await modal.confirm({
-        title: "Cancel Admission",
-        message: `Are you sure you want to cancel the admission for ${bed.patient}? This will delete the admission record and set the bed status to Available.`,
-        confirmText: "Yes, Cancel Admission",
-        cancelText: "Keep Admission"
-      });
-      if (confirmed) {
-        if (!bed.inpatientId) {
-          toast.error("Inpatient ID not found.");
-          return;
-        }
-        const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
-        try {
-          await nurseService.delete(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, { baseURL: '' });
-          toast.success("Admission cancelled successfully!");
-          fetchData();
-        } catch (err) {
-          console.error("Failed to cancel admission:", err);
-          toast.error("Failed to cancel admission.");
-        }
-      }
+      setCancelAdmissionTarget(bed);
+    }
+  };
+
+  const confirmCancelAdmissionAction = async (reason) => {
+    if (!cancelAdmissionTarget) return;
+    const bed = cancelAdmissionTarget;
+    setCancelAdmissionTarget(null);
+
+    if (!bed.inpatientId) {
+      toast.error("Inpatient ID not found.");
+      return;
+    }
+    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+    try {
+      await nurseService.delete(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, { baseURL: '' });
+      toast.success("Admission cancelled successfully!");
+      fetchData();
+    } catch (err) {
+      console.error("Failed to cancel admission:", err);
+      toast.error("Failed to cancel admission.");
     }
   };
 
@@ -368,7 +370,7 @@ function NurseBedWardInternal() {
         {/* ─── Top Row: 4 Stat Cards ─── */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
           {/* Total Occupancy */}
-          <div 
+          <div
             onClick={() => setBedFilter(prev => prev === 'occupied' ? 'ALL' : 'occupied')}
             className={`rounded-2xl border p-5 shadow-sm cursor-pointer hover:shadow-md hover:scale-[1.02] transition-all ${bedFilter === 'occupied' ? 'border-[#061E8A] bg-blue-50 ring-1 ring-[#061E8A]' : 'bg-white border-gray-100'}`}
           >
@@ -386,7 +388,7 @@ function NurseBedWardInternal() {
           </div>
 
           {/* Available Beds */}
-          <div 
+          <div
             onClick={() => setBedFilter(prev => prev === 'available' ? 'ALL' : 'available')}
             className={`rounded-2xl border p-5 shadow-sm cursor-pointer hover:shadow-md hover:scale-[1.02] transition-all ${bedFilter === 'available' ? 'border-[#061E8A] bg-blue-50 ring-1 ring-[#061E8A]' : 'bg-white border-gray-100'}`}
           >
@@ -398,7 +400,7 @@ function NurseBedWardInternal() {
           </div>
 
           {/* Pending Discharge */}
-          <div 
+          <div
             onClick={() => setBedFilter(prev => prev === 'discharging' ? 'ALL' : 'discharging')}
             className={`rounded-2xl border p-5 shadow-sm cursor-pointer hover:shadow-md hover:scale-[1.02] transition-all ${bedFilter === 'discharging' ? 'border-[#061E8A] bg-blue-50 ring-1 ring-[#061E8A]' : 'bg-white border-gray-100'}`}
           >
@@ -410,7 +412,7 @@ function NurseBedWardInternal() {
           </div>
 
           {/* Critical Beds */}
-          <div 
+          <div
             onClick={() => setBedFilter(prev => prev === 'urgent' ? 'ALL' : 'urgent')}
             className={`rounded-2xl border p-5 shadow-sm cursor-pointer hover:shadow-md hover:scale-[1.02] transition-all ${bedFilter === 'urgent' ? 'border-[#061E8A] bg-blue-50 ring-1 ring-[#061E8A]' : 'bg-white border-gray-100'}`}
           >
@@ -446,7 +448,7 @@ function NurseBedWardInternal() {
                 </div>
 
                 {/* Bed Grid */}
-                <div 
+                <div
                   className="grid grid-cols-3 gap-3 transition-transform duration-200 ease-out"
                   style={{ transform: `scale(${zoomScale})`, transformOrigin: "top left" }}
                 >
@@ -456,74 +458,73 @@ function NurseBedWardInternal() {
                     </div>
                   ) : (
                     filteredBedData.map(bed => (
-                    <div
-                      key={bed.id}
-                      className={`rounded-xl border border-gray-100 p-3.5 border-l-4 ${getBorderColor(bed.status)} hover:shadow-md transition min-h-[80px]`}
-                    >
-                      <div className="flex justify-between items-start relative">
-                        <span className={`text-xs font-bold ${getTextColor(bed.status)}`}>{bed.bedCode}</span>
-                        <div className="flex items-center gap-1.5">
-                          {bed.patient && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setShowContextMenu(showContextMenu === bed.bedCode ? null : bed.bedCode);
-                              }}
-                              className="text-gray-400 hover:text-gray-600 transition"
-                            >
-                              <MoreVertical size={14} />
-                            </button>
-                          )}
-                          {bed.icon === "bed" && <BedDouble size={14} className="text-gray-400" />}
-                          {bed.icon === "exit" && <LogOut size={14} className="text-orange-400" />}
-                          {bed.icon === "alert" && <AlertTriangle size={14} className="text-[#C92A2A]" />}
-                        </div>
+                      <div
+                        key={bed.id}
+                        className={`rounded-xl border border-gray-100 p-3.5 border-l-4 ${getBorderColor(bed.status)} hover:shadow-md transition min-h-[80px]`}
+                      >
+                        <div className="flex justify-between items-start relative">
+                          <span className={`text-xs font-bold ${getTextColor(bed.status)}`}>{bed.bedCode}</span>
+                          <div className="flex items-center gap-1.5">
+                            {bed.patient && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setShowContextMenu(showContextMenu === bed.bedCode ? null : bed.bedCode);
+                                }}
+                                className="text-gray-400 hover:text-gray-600 transition"
+                              >
+                                <MoreVertical size={14} />
+                              </button>
+                            )}
+                            {bed.icon === "bed" && <BedDouble size={14} className="text-gray-400" />}
+                            {bed.icon === "exit" && <LogOut size={14} className="text-orange-400" />}
+                            {bed.icon === "alert" && <AlertTriangle size={14} className="text-[#C92A2A]" />}
+                          </div>
 
-                        {/* Context Menu overlay */}
-                        {showContextMenu === bed.bedCode && (
-                          <>
-                            <div className="fixed inset-0 z-20" onClick={(e) => { e.stopPropagation(); setShowContextMenu(null); }} />
-                            <div className="absolute right-0 top-6 z-30 bg-white rounded-xl shadow-xl border border-gray-100 py-1.5 w-48 text-left">
-                              {contextMenuItems.map((item, i) => {
-                                const Icon = item.icon;
-                                return (
-                                  <button
-                                    key={i}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleContextAction(item.action, bed);
-                                    }}
-                                    className={`flex items-center gap-3 w-full px-4 py-2 text-xs font-semibold hover:bg-gray-50 transition text-left ${
-                                      item.danger ? "text-red-600" : "text-gray-700"
-                                    }`}
-                                  >
-                                    <Icon size={12} />
-                                    {item.label}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </>
-                        )}
-                      </div>
-                      {bed.patient ? (
-                        <>
-                          <p className="text-sm font-bold text-gray-900 mt-1">{bed.patient}</p>
-                          {bed.detail && <p className={`text-[9px] font-bold uppercase tracking-wider mt-0.5 ${getTextColor(bed.status)}`}>{bed.detail}</p>}
-                        </>
-                      ) : bed.status === "available" ? (
-                        <div className="mt-1 flex flex-col items-start gap-1">
-                          <p className={`text-xs font-semibold ${getTextColor(bed.status)}`}>Available</p>
-                          <button 
-                            onClick={(e) => { e.stopPropagation(); navigate("/nurse/admissions"); }}
-                            className="mt-1 px-2 py-0.5 border border-dashed border-green-200 rounded text-[9px] font-bold text-green-700 bg-green-50 hover:bg-green-100 transition uppercase tracking-wider"
-                          >
-                            Assign
-                          </button>
+                          {/* Context Menu overlay */}
+                          {showContextMenu === bed.bedCode && (
+                            <>
+                              <div className="fixed inset-0 z-20" onClick={(e) => { e.stopPropagation(); setShowContextMenu(null); }} />
+                              <div className="absolute right-0 top-6 z-30 bg-white rounded-xl shadow-xl border border-gray-100 py-1.5 w-48 text-left">
+                                {contextMenuItems.map((item, i) => {
+                                  const Icon = item.icon;
+                                  return (
+                                    <button
+                                      key={i}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleContextAction(item.action, bed);
+                                      }}
+                                      className={`flex items-center gap-3 w-full px-4 py-2 text-xs font-semibold hover:bg-gray-50 transition text-left ${item.danger ? "text-red-600" : "text-gray-700"
+                                        }`}
+                                    >
+                                      <Icon size={12} />
+                                      {item.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </>
+                          )}
                         </div>
-                      ) : null}
-                    </div>
-                  ))
+                        {bed.patient ? (
+                          <>
+                            <p className="text-sm font-bold text-gray-900 mt-1">{bed.patient}</p>
+                            {bed.detail && <p className={`text-[9px] font-bold uppercase tracking-wider mt-0.5 ${getTextColor(bed.status)}`}>{bed.detail}</p>}
+                          </>
+                        ) : bed.status === "available" ? (
+                          <div className="mt-1 flex flex-col items-start gap-1">
+                            <p className={`text-xs font-semibold ${getTextColor(bed.status)}`}>Available</p>
+                            <button
+                              onClick={(e) => { e.stopPropagation(); navigate("/nurse/admissions"); }}
+                              className="mt-1 px-2 py-0.5 border border-dashed border-green-200 rounded text-[9px] font-bold text-green-700 bg-green-50 hover:bg-green-100 transition uppercase tracking-wider"
+                            >
+                              Assign
+                            </button>
+                          </div>
+                        ) : null}
+                      </div>
+                    ))
                   )}
                 </div>
               </div>
@@ -559,13 +560,13 @@ function NurseBedWardInternal() {
                 </div>
 
                 <div className="px-5 pb-4 flex flex-col gap-2">
-                  <button 
+                  <button
                     onClick={() => navigate("/nurse/admissions")}
                     className="w-full py-3 rounded-xl bg-[#061E8A] text-white text-xs font-bold shadow-md hover:bg-[#041B83] active:scale-95 transition flex items-center justify-center gap-2"
                   >
                     <UserPlus size={14} /> Add New Admission
                   </button>
-                  <button 
+                  <button
                     onClick={() => navigate("/nurse/patient-transfer")}
                     className="w-full py-3 rounded-xl border border-gray-200 text-gray-750 text-xs font-bold hover:bg-gray-50 active:scale-95 transition flex items-center justify-center gap-2"
                   >
@@ -716,9 +717,9 @@ function NurseBedWardInternal() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-gray-400 mb-1.5">Destination Ward</label>
-                    <select 
-                      value={toWard} 
-                      onChange={e => { setToWard(e.target.value); setToBed(""); }} 
+                    <select
+                      value={toWard}
+                      onChange={e => { setToWard(e.target.value); setToBed(""); }}
                       className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none cursor-pointer"
                     >
                       <option value="">-- Choose Ward --</option>
@@ -729,9 +730,9 @@ function NurseBedWardInternal() {
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-gray-400 mb-1.5">Destination Bed</label>
-                    <select 
-                      value={toBed} 
-                      onChange={e => setToBed(e.target.value)} 
+                    <select
+                      value={toBed}
+                      onChange={e => setToBed(e.target.value)}
                       className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none cursor-pointer"
                       disabled={!toWard}
                     >
@@ -760,7 +761,7 @@ function NurseBedWardInternal() {
                 >
                   CANCEL
                 </button>
-                <button 
+                <button
                   onClick={handleSaveTransfer}
                   className="px-6 py-2.5 rounded-xl bg-[#061E8A] text-white text-sm font-bold shadow-md hover:bg-[#041B83] active:scale-95 transition uppercase tracking-wider"
                 >
@@ -771,6 +772,25 @@ function NurseBedWardInternal() {
           </div>
         </div>
       )}
+      <NurseConfirmModal
+        open={!!cancelAdmissionTarget}
+        title="Cancel Bed Admission"
+        message={`Are you sure you want to cancel the admission for ${cancelAdmissionTarget?.patient}? This will delete the admission record and set the bed status to Available.`}
+        confirmText="Confirm Cancel"
+        cancelText="Keep Admission"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        showReason={true}
+        reasonPlaceholder="-- Select Reason for Cancellation --"
+        reasons={[
+          { value: "Patient Decision", label: "Patient decided not to admit" },
+          { value: "Physician Revised", label: "Physician revised treatment plan" },
+          { value: "Incorrect Allocation", label: "Incorrect Bed / Ward allocation" },
+          { value: "Other", label: "Other (Specify...)" }
+        ]}
+        onConfirm={confirmCancelAdmissionAction}
+        onCancel={() => setCancelAdmissionTarget(null)}
+      />
     </NurseLayout>
   );
 }

@@ -10,6 +10,7 @@ import { nurseInpatientService } from "../api/nurseInpatientService";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
+import NurseConfirmModal from "../component/common/NurseConfirmModal";
 
 const VISIT_TYPES = ["Routine Round", "Emergency", "Post-Op Check", "Medication"];
 
@@ -30,6 +31,7 @@ export default function NurseInpatientServices() {
   const [statusMsg, setStatusMsg] = useState("");
   const [openStatusMenu, setOpenStatusMenu] = useState(null);
   const [confirmDischarge, setConfirmDischarge] = useState(null);
+  const [readmitTarget, setReadmitTarget] = useState(null);
   const [editingDischargeDate, setEditingDischargeDate] = useState(null);
   const [tempDischargeDate, setTempDischargeDate] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -181,21 +183,23 @@ export default function NurseInpatientServices() {
     }
   };
 
-  const onDischarge = async (ip) => {
-    if (!confirmDischarge || confirmDischarge.id !== ip.id) {
-      setConfirmDischarge(ip);
-      return;
-    }
+  const onDischarge = (ip) => {
+    setConfirmDischarge(ip);
+  };
+
+  const confirmDischargeAction = async (reason) => {
+    if (!confirmDischarge) return;
+    const ip = confirmDischarge;
+    setConfirmDischarge(null);
+
     try {
       await nurseInpatientService.dischargeInpatient(ip.id);
       setStatusMsg("✅ Patient discharged successfully!");
-      setConfirmDischarge(null);
       loadData();
       setTimeout(() => setStatusMsg(""), 3000);
     } catch (error) {
       console.error("Error discharging:", error);
       toast.error("Failed to discharge patient.");
-      setConfirmDischarge(null);
     }
   };
 
@@ -212,13 +216,15 @@ export default function NurseInpatientServices() {
     }
   };
 
-  const onReAdmit = async (ip) => {
-    const confirmed = await modal.confirm({
-      title: "Re-admit Patient",
-      message: `Are you sure you want to re-admit ${ip.patientName}?`,
-      confirmText: "Re-admit",
-    });
-    if (!confirmed) return;
+  const onReAdmit = (ip) => {
+    setReadmitTarget(ip);
+  };
+
+  const confirmReAdmitAction = async () => {
+    if (!readmitTarget) return;
+    const ip = readmitTarget;
+    setReadmitTarget(null);
+
     try {
       await nurseInpatientService.reAdmitInpatient(ip.id);
       setStatusMsg("✅ Patient re-admitted successfully!");
@@ -256,8 +262,8 @@ export default function NurseInpatientServices() {
             <h1 className="text-[28px] font-bold text-[#061E8A]">Patient Services</h1>
             <p className="text-sm text-gray-500 mt-1">Manage inpatient visits, extra services, billing, discharge, and re-admission.</p>
           </div>
-          <button 
-            onClick={() => navigate("/nurse/beds")} 
+          <button
+            onClick={() => navigate("/nurse/beds")}
             className="px-4 py-2 rounded-xl border border-gray-250 text-gray-750 text-xs font-bold hover:bg-gray-50 transition"
           >
             ← Back to Bed Management
@@ -277,9 +283,8 @@ export default function NurseInpatientServices() {
             <button
               key={tab.key}
               onClick={() => setActiveTab(tab.key)}
-              className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-bold transition-all ${
-                activeTab === tab.key ? "bg-[#061E8A] text-white shadow-lg" : "text-gray-400 hover:text-gray-600 hover:bg-gray-50"
-              }`}
+              className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-bold transition-all ${activeTab === tab.key ? "bg-[#061E8A] text-white shadow-lg" : "text-gray-400 hover:text-gray-600 hover:bg-gray-50"
+                }`}
             >
               <span>{tab.icon}</span> {tab.label}
             </button>
@@ -297,9 +302,8 @@ export default function NurseInpatientServices() {
                   <div className="flex bg-gray-100 rounded-xl p-1">
                     {["INPATIENT", "OUTPATIENT"].map(t => (
                       <button key={t} onClick={() => { setPatientTypeTab(t); setSelectedPatient(null); }}
-                        className={`px-4 py-2 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all ${
-                          patientTypeTab === t ? "bg-[#061E8A] text-white shadow" : "text-gray-500 hover:text-gray-700"
-                        }`}
+                        className={`px-4 py-2 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all ${patientTypeTab === t ? "bg-[#061E8A] text-white shadow" : "text-gray-500 hover:text-gray-700"
+                          }`}
                       >{t}</button>
                     ))}
                   </div>
@@ -327,14 +331,12 @@ export default function NurseInpatientServices() {
                         <div
                           key={p.patientId || p.id}
                           onClick={() => selectPatient(p, patientTypeTab)}
-                          className={`px-5 py-4 flex items-center justify-between cursor-pointer transition-all ${
-                            isSelected ? "bg-[#F0F3FF] border-l-4 border-l-[#061E8A]" : "hover:bg-[#FAFBFF]"
-                          }`}
+                          className={`px-5 py-4 flex items-center justify-between cursor-pointer transition-all ${isSelected ? "bg-[#F0F3FF] border-l-4 border-l-[#061E8A]" : "hover:bg-[#FAFBFF]"
+                            }`}
                         >
                           <div className="flex items-center gap-4">
-                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-xs ${
-                              isSelected ? "bg-[#061E8A]" : "bg-gray-400"
-                            }`}>
+                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-xs ${isSelected ? "bg-[#061E8A]" : "bg-gray-400"
+                              }`}>
                               {(p.patientName || "U").charAt(0)}
                             </div>
                             <div>
@@ -352,9 +354,8 @@ export default function NurseInpatientServices() {
                                 <div className="relative">
                                   <button
                                     onClick={(e) => { e.stopPropagation(); setOpenStatusMenu(openStatusMenu === p.id ? null : p.id); }}
-                                    className={`px-2.5 py-1 rounded-full text-[9px] font-bold text-white ${
-                                      p.status === "DISCHARGED" ? "bg-gray-400" : p.status === "CRITICAL" ? "bg-red-500" : "bg-emerald-500"
-                                    }`}
+                                    className={`px-2.5 py-1 rounded-full text-[9px] font-bold text-white ${p.status === "DISCHARGED" ? "bg-gray-400" : p.status === "CRITICAL" ? "bg-red-500" : "bg-emerald-500"
+                                      }`}
                                   >
                                     {p.status || "ADMITTED"} ▾
                                   </button>
@@ -459,9 +460,8 @@ export default function NurseInpatientServices() {
                 <div className="flex bg-gray-100 rounded-xl p-1 w-fit">
                   {["INPATIENT", "OUTPATIENT"].map(t => (
                     <button key={t} onClick={() => setServiceForm(prev => ({ ...prev, patientType: t, patientId: "" }))}
-                      className={`px-4 py-2 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all ${
-                        serviceForm.patientType === t ? "bg-[#061E8A] text-white shadow" : "text-gray-500"
-                      }`}
+                      className={`px-4 py-2 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all ${serviceForm.patientType === t ? "bg-[#061E8A] text-white shadow" : "text-gray-500"
+                        }`}
                     >{t}</button>
                   ))}
                 </div>
@@ -502,9 +502,8 @@ export default function NurseInpatientServices() {
                               return { ...prev, selectedServices: newSelected };
                             });
                           }}
-                          className={`px-3 py-2.5 rounded-lg text-[10px] font-bold text-left border transition-all flex justify-between items-center ${
-                            isSelected ? "bg-[#F0F3FF] border-[#061E8A] text-[#061E8A]" : "bg-white border-gray-100 text-gray-600 hover:border-gray-200"
-                          }`}
+                          className={`px-3 py-2.5 rounded-lg text-[10px] font-bold text-left border transition-all flex justify-between items-center ${isSelected ? "bg-[#F0F3FF] border-[#061E8A] text-[#061E8A]" : "bg-white border-gray-100 text-gray-600 hover:border-gray-200"
+                            }`}
                         >
                           <span>{svc.itemName}</span>
                           <span className="text-[9px] font-bold">Rs. {Number(svc.charge || 0).toFixed(0)}</span>
@@ -666,29 +665,37 @@ export default function NurseInpatientServices() {
           </div>
         </div>
 
-        {/* Discharge Confirmation Modal */}
-        {confirmDischarge && (
-          <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/50 backdrop-blur-sm">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8 border border-gray-100">
-              <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <span className="text-3xl">⚠️</span>
-              </div>
-              <h3 className="text-lg font-bold text-center text-gray-800 mb-2">Confirm Discharge</h3>
-              <p className="text-gray-500 text-center mb-8 text-xs">
-                Are you sure you want to discharge <span className="font-bold text-gray-800">{confirmDischarge.patientName}</span>?
-                This will free up the ward space and finalise nursing records.
-              </p>
-              <div className="flex gap-3">
-                <button onClick={() => setConfirmDischarge(null)} className="flex-1 px-6 py-3 rounded-xl border border-gray-200 text-gray-600 font-bold hover:bg-gray-50 transition text-sm">
-                  Cancel
-                </button>
-                <button onClick={() => onDischarge(confirmDischarge)} className="flex-1 px-6 py-3 rounded-xl bg-red-500 text-white font-bold hover:bg-red-600 shadow-lg transition text-sm">
-                  Confirm Discharge
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+      <NurseConfirmModal
+        open={!!confirmDischarge}
+        title="Confirm Discharge"
+        message={`Are you sure you want to discharge ${confirmDischarge?.patientName}? This will free up the ward space and finalise nursing records.`}
+        confirmText="Confirm Discharge"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        showReason={true}
+        reasonPlaceholder="-- Select Reason for Discharge --"
+        reasons={[
+          { value: "Treatment Completed", label: "Treatment Completed / Recovered" },
+          { value: "Transferred", label: "Transferred to another facility" },
+          { value: "Discharge Against Medical Advice", label: "Discharge Against Medical Advice (DAMA)" },
+          { value: "Other", label: "Other (Specify...)" }
+        ]}
+        onConfirm={confirmDischargeAction}
+        onCancel={() => setConfirmDischarge(null)}
+      />
+
+      <NurseConfirmModal
+        open={!!readmitTarget}
+        title="Re-admit Patient"
+        message={`Are you sure you want to re-admit ${readmitTarget?.patientName} to the inpatient ward?`}
+        confirmText="Re-admit Patient"
+        cancelText="Cancel"
+        confirmColor="bg-[#10B981] hover:bg-[#059669] focus:ring-emerald-500/20"
+        iconType="success"
+        onConfirm={confirmReAdmitAction}
+        onCancel={() => setReadmitTarget(null)}
+      />
       </div>
     </NurseLayout>
   );

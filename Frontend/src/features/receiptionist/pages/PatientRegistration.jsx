@@ -58,6 +58,25 @@ export default function PatientRegistration() {
   const [existingPatient, setExistingPatient] = useState(null);
   const [existingModalOpen, setExistingModalOpen] = useState(false);
 
+  // Category Selection State: "Consultation" or "OPD"
+  const [registrationCategory, setRegistrationCategory] = useState("Consultation");
+
+  // OPD Appointment Modal State & Sequence
+  const [doctors, setDoctors] = useState([]);
+  const [opdModalOpen, setOpdModalOpen] = useState(false);
+  const [opdAppointmentSeq, setOpdAppointmentSeq] = useState(1);
+  const [isSavingOpdAppt, setIsSavingOpdAppt] = useState(false);
+  const [opdAppointmentForm, setOpdAppointmentForm] = useState({
+    patientId: "",
+    patientName: "",
+    appointmentNo: 1,
+    doctorName: "",
+    roomNo: "OPD Room 1",
+    purpose: "General OPD Checkup",
+    totalAmount: "500.00",
+    paymentStatus: "Pending"
+  });
+
   // Fetch Next Patient ID
   const fetchNextId = async () => {
     try {
@@ -75,8 +94,19 @@ export default function PatientRegistration() {
 
 
 
+  const fetchDoctors = async () => {
+    try {
+      const res = await fetch("/api/doctors", { headers: getAuthHeaders() });
+      if (res.ok) {
+        const data = await res.json();
+        setDoctors(data || []);
+      }
+    } catch (e) {}
+  };
+
   useEffect(() => {
     fetchNextId();
+    fetchDoctors();
   }, []);
 
   // Calculate age dynamically from DOB (DD/MM/YYYY)
@@ -296,6 +326,23 @@ export default function PatientRegistration() {
       return;
     }
 
+    // If OPD is selected, do NOT register patient immediately.
+    // Open OPD Appointment Details modal first. Patient will be registered only when Save OPD Appointment is clicked!
+    if (registrationCategory === "OPD") {
+      setOpdAppointmentForm({
+        patientId: nextPatientId,
+        patientName: form.fullName.trim(),
+        appointmentNo: "",
+        doctorName: "",
+        roomNo: "",
+        purpose: "",
+        totalAmount: "500.00",
+        paymentStatus: "Pending"
+      });
+      setOpdModalOpen(true);
+      return;
+    }
+
     setIsRegistering(true);
 
     try {
@@ -375,7 +422,143 @@ export default function PatientRegistration() {
     }
   };
 
-  const goCreateAppointment = () => {
+  const handleDoctorSelect = (selectedDocName) => {
+    setOpdAppointmentForm(prev => {
+      if (!selectedDocName) {
+        return {
+          ...prev,
+          doctorName: "",
+          appointmentNo: "",
+          roomNo: ""
+        };
+      }
+      return {
+        ...prev,
+        doctorName: selectedDocName,
+        appointmentNo: opdAppointmentSeq,
+        roomNo: prev.roomNo || "OPD Room 1"
+      };
+    });
+  };
+
+  const handleSaveOpdAppointment = async (e) => {
+    if (e) e.preventDefault();
+    setIsSavingOpdAppt(true);
+    try {
+      // 1. Register the Patient FIRST in the database
+      const patientPayload = {
+        patientId: nextPatientId,
+        nic: form.nic.trim(),
+        name: form.fullName.trim(),
+        email: form.email.trim(),
+        mobileNumber: form.phoneNumber.trim(),
+        address: form.address.trim(),
+        gender: form.gender,
+        age: calculateAge(form.dob),
+        dob: form.dob.trim(),
+        allergies: "",
+        emergencyContact: form.emergencyPhone.trim(),
+        emergencyName: form.emergencyName.trim(),
+        emergencyRelationship: form.emergencyRelationship,
+        insuranceProvider: form.insuranceProvider.trim(),
+        insurancePolicyNumber: form.insurancePolicyNumber.trim(),
+      };
+
+      const regRes = await fetch("/api/patients/register", {
+        method: "POST",
+        headers: {
+          ...getAuthHeaders(),
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(patientPayload)
+      });
+
+      if (!regRes.ok) {
+        if (regRes.status === 409) {
+          const existingData = await regRes.json();
+          setExistingPatient(existingData);
+          setExistingModalOpen(true);
+          setOpdModalOpen(false);
+          return;
+        }
+        const errMsg = await regRes.text();
+        throw new Error(errMsg || "Patient registration failed");
+      }
+
+      const savedPatient = await regRes.json();
+
+      // 2. Save OPD Appointment to opd_appointments database table
+      const todayStr = new Date().toISOString().split("T")[0];
+      const payload = {
+        patientId: savedPatient.patientId || nextPatientId,
+        patientName: savedPatient.name || form.fullName.trim(),
+        doctorName: opdAppointmentForm.doctorName,
+        date: todayStr,
+        appointmentNo: String(opdAppointmentForm.appointmentNo || "1"),
+        purposeOfVisit: opdAppointmentForm.purpose ? opdAppointmentForm.purpose.trim() : "",
+        roomNo: opdAppointmentForm.roomNo || "OPD Room 1",
+        totalPayment: parseFloat(opdAppointmentForm.totalAmount) || 500.00,
+        paymentStatus: opdAppointmentForm.paymentStatus || "Pending"
+      };
+
+      const res = await fetch("/api/receptionist/opd-appointments", {
+        method: "POST",
+        headers: {
+          ...getAuthHeaders(),
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload)
+      });
+
+
+
+      if (res.ok) {
+        setLastRegistered({ id: savedPatient.patientId, name: savedPatient.name });
+        Swal.fire({
+          title: "Patient Registered & OPD Appointment Saved!",
+          text: `Patient ${savedPatient.name} registered and OPD Appointment #${opdAppointmentForm.appointmentNo} saved successfully.`,
+          icon: "success",
+          timer: 2000,
+          showConfirmButton: false
+        });
+
+        // Reset form
+        setForm({
+          fullName: "",
+          dob: "",
+          nic: "",
+          gender: "",
+          phoneNumber: "",
+          email: "",
+          address: "",
+          emergencyName: "",
+          emergencyRelationship: "",
+          emergencyPhone: "",
+          insuranceProvider: "",
+          insurancePolicyNumber: "",
+        });
+        setInsuranceVerified(false);
+        setErrors({});
+        fetchNextId();
+        setOpdAppointmentSeq(prev => prev + 1);
+        setOpdModalOpen(false);
+      } else {
+        throw new Error("Failed to save OPD appointment");
+      }
+    } catch (err) {
+      console.error(err);
+      Swal.fire({
+        title: "Error",
+        text: err.message || "Could not complete registration and OPD appointment.",
+        icon: "error",
+        confirmButtonColor: "#001261"
+      });
+    } finally {
+      setIsSavingOpdAppt(false);
+    }
+  };
+
+  const handleCreateAppointment = () => {
     setSuccessOpen(false);
     navigate("/receptionist/appointments/new", {
       state: {
@@ -405,12 +588,47 @@ export default function PatientRegistration() {
             
             {/* Section 1: Basic Information */}
             <div className="space-y-6">
-              <div className="flex items-center gap-4 pb-4">
-                <div className="w-8 h-8 bg-[#061E8A]/10 text-[#061E8A] rounded flex items-center justify-center shrink-0">
-                  <User size={16} />
+              <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E2E8F0]">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 bg-[#061E8A]/10 text-[#061E8A] rounded flex items-center justify-center shrink-0">
+                    <User size={16} />
+                  </div>
+                  <div>
+                    <h2 className="text-[20px] font-semibold text-[#191C1E] leading-[28px] font-['Inter',sans-serif]">Basic Information</h2>
+                  </div>
                 </div>
-                <div>
-                  <h2 className="text-[20px] font-semibold text-[#191C1E] leading-[28px] font-['Inter',sans-serif]">Basic Information</h2>
+
+                {/* Consultation & OPD Selection Box (Only Radio Circle turns blue) */}
+                <div className="flex items-center gap-4 bg-[#F8FAFC] px-3.5 py-1.5 rounded-lg border border-[#CBD5E1]">
+                  <label
+                    onClick={() => setRegistrationCategory("Consultation")}
+                    className="flex items-center gap-2 text-xs font-bold cursor-pointer text-[#1E293B] hover:text-[#061E8A] transition-colors"
+                  >
+                    <input
+                      type="radio"
+                      name="registrationCategory"
+                      value="Consultation"
+                      checked={registrationCategory === "Consultation"}
+                      onChange={() => setRegistrationCategory("Consultation")}
+                      className="w-4 h-4 accent-[#061E8A] cursor-pointer"
+                    />
+                    <span>Consultation</span>
+                  </label>
+
+                  <label
+                    onClick={() => setRegistrationCategory("OPD")}
+                    className="flex items-center gap-2 text-xs font-bold cursor-pointer text-[#1E293B] hover:text-[#061E8A] transition-colors"
+                  >
+                    <input
+                      type="radio"
+                      name="registrationCategory"
+                      value="OPD"
+                      checked={registrationCategory === "OPD"}
+                      onChange={() => setRegistrationCategory("OPD")}
+                      className="w-4 h-4 accent-[#061E8A] cursor-pointer"
+                    />
+                    <span>OPD</span>
+                  </label>
                 </div>
               </div>
 
@@ -946,6 +1164,166 @@ export default function PatientRegistration() {
                 Book Appointment
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── OPD APPOINTMENT MODAL ── */}
+      {opdModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-lg rounded-2xl p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200">
+            <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#061E8A] flex items-center justify-center font-bold">
+                  <Calendar size={20} />
+                </div>
+                <div>
+                  <h3 className="text-[18px] font-bold text-slate-900">OPD Appointment Details</h3>
+                  <p className="text-xs text-slate-500 font-medium">Create an OPD appointment for the registered patient</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpdModalOpen(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveOpdAppointment} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                {/* 1. Patient Name (Autofilled) */}
+                <div className="space-y-1 col-span-2">
+                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                    Patient Name
+                  </label>
+                  <input
+                    type="text"
+                    readOnly
+                    value={opdAppointmentForm.patientName}
+                    className="w-full h-10 px-3.5 bg-slate-100 border border-slate-200 rounded-lg text-sm font-semibold text-slate-800 cursor-not-allowed"
+                  />
+                </div>
+
+                {/* 2. Doctor Name (Directly below Patient Name) */}
+                <div className="space-y-1 col-span-2">
+                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                    Doctor Name <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={opdAppointmentForm.doctorName}
+                    onChange={(e) => handleDoctorSelect(e.target.value)}
+                    className="w-full h-10 px-3 border border-slate-300 rounded-lg text-sm font-medium text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                  >
+                    <option value="">Select Doctor</option>
+                    {doctors.map(doc => {
+                      const docDisplayName = doc.name ? (doc.name.startsWith("Dr.") ? doc.name : `Dr. ${doc.name}`) : `Doctor #${doc.id}`;
+                      return (
+                        <option key={doc.id} value={docDisplayName}>
+                          {docDisplayName} {doc.specialization ? `(${doc.specialization})` : ""}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                {/* 3. Appointment Number (Blank until Doctor selected) */}
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                    Appointment Number
+                  </label>
+                  <input
+                    type="text"
+                    readOnly
+                    value={opdAppointmentForm.appointmentNo ? `#${opdAppointmentForm.appointmentNo}` : ""}
+                    placeholder="Select doctor first"
+                    className="w-full h-10 px-3.5 bg-blue-50/60 border border-blue-200 rounded-lg text-sm font-bold text-[#061E8A] cursor-not-allowed placeholder-slate-400 font-normal"
+                  />
+                </div>
+
+                {/* 4. Room No (Single input display, blank until Doctor selected) */}
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                    Room No <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    readOnly
+                    value={opdAppointmentForm.roomNo || (opdAppointmentForm.doctorName ? "OPD Room 1" : "")}
+                    placeholder="Select doctor first"
+                    className="w-full h-10 px-3.5 bg-slate-100 border border-slate-200 rounded-lg text-sm font-semibold text-slate-800 cursor-not-allowed placeholder-slate-400 font-normal"
+                  />
+                </div>
+
+                {/* 5. Purpose of Visit (Blank by default) */}
+                <div className="space-y-1 col-span-2">
+                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                    Purpose of Visit <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={opdAppointmentForm.purpose}
+                    onChange={(e) => setOpdAppointmentForm(prev => ({ ...prev, purpose: e.target.value }))}
+                    placeholder="Enter purpose of visit (e.g. General OPD Checkup, Fever)"
+                    className="w-full h-10 px-3.5 border border-slate-300 rounded-lg text-sm font-medium text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                  />
+                </div>
+
+                {/* 6. Total Amount */}
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                    Total Amount (LKR)
+                  </label>
+                  <input
+                    type="number"
+                    value={opdAppointmentForm.totalAmount}
+                    onChange={(e) => setOpdAppointmentForm(prev => ({ ...prev, totalAmount: e.target.value }))}
+                    className="w-full h-10 px-3.5 border border-slate-300 rounded-lg text-sm font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                  />
+                </div>
+
+                {/* 7. Payment Status */}
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                    Payment Status
+                  </label>
+                  <select
+                    value={opdAppointmentForm.paymentStatus}
+                    onChange={(e) => setOpdAppointmentForm(prev => ({ ...prev, paymentStatus: e.target.value }))}
+                    className="w-full h-10 px-3 border border-slate-300 rounded-lg text-sm font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                  >
+                    <option value="Pending">Pending</option>
+                    <option value="Paid">Paid</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 mt-6">
+                <button
+                  type="button"
+                  onClick={() => setOpdModalOpen(false)}
+                  className="px-5 py-2.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 text-sm font-bold transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingOpdAppt || !opdAppointmentForm.doctorName || !opdAppointmentForm.purpose || !opdAppointmentForm.roomNo}
+                  className="px-6 py-2.5 bg-[#061E8A] hover:bg-[#000a3a] text-white text-sm font-bold rounded-lg shadow-md transition-all flex items-center gap-2 disabled:opacity-50"
+                >
+                  {isSavingOpdAppt ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin" />
+                      <span>Saving...</span>
+                    </>
+                  ) : (
+                    <span>Save OPD Appointment</span>
+                  )}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

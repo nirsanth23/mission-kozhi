@@ -579,7 +579,7 @@ export default function InsuranceClaims() {
 
       {/* APPROVE MODAL */}
       {activeModal === 'approve' && selectedClaim && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm print:hidden">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4  print:hidden">
           <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl p-6">
             <h3 className="font-bold text-xl mb-4 text-[#0A1B44] flex items-center gap-2"><CheckCircle className="text-green-500"/> Confirm Approval</h3>
             <div className="bg-green-50 p-4 rounded-xl mb-6 border border-green-100">
@@ -599,7 +599,7 @@ export default function InsuranceClaims() {
 
       {/* REJECT MODAL */}
       {activeModal === 'reject' && selectedClaim && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm print:hidden">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4  print:hidden">
           <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl p-6">
             <h3 className="font-bold text-xl mb-4 text-red-600 flex items-center gap-2"><XCircle/> Reject Claim</h3>
             <p className="text-sm text-gray-600 mb-4">Rejecting claim <strong>{selectedClaim.claimNumber}</strong>. A reason is strictly required for audit logs.</p>
@@ -627,7 +627,7 @@ export default function InsuranceClaims() {
 
       {/* EXPORT REPORT PREVIEW MODAL */}
       {activeModal === 'exportReport' && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm print:hidden">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4  print:hidden">
           <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col">
              <div className="bg-[#0A1B44] p-4 text-white flex justify-between items-center">
                <h3 className="font-bold">Claim Analytics Report</h3>
@@ -661,7 +661,7 @@ export default function InsuranceClaims() {
 
       {/* INVOICE PREVIEW MODAL */}
       {activeModal === 'invoicePreview' && selectedClaim && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm print:hidden">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4  print:hidden">
           <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl p-6 relative">
             <button onClick={() => setActiveModal(null)} className="absolute top-4 right-4 text-gray-400 hover:text-black"><X size={20}/></button>
             <h3 className="font-bold text-lg mb-4 text-[#0A1B44] flex items-center gap-2"><FileText/> Linked Invoice Summary</h3>

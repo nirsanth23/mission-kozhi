@@ -14,6 +14,7 @@ import {
   getBookings, createBooking, assignBooking, updateBookingStatus, cancelBooking, deleteBooking,
   uploadFile
 } from "../services/ambulanceService";
+import AdminConfirmModal from "../components/AdminConfirmModal";
 
 const validateAndFormatPhone = (phone) => {
   if (!phone) return null;
@@ -64,6 +65,9 @@ export default function AmbulanceManagement() {
   const [isNewDriverModalOpen, setIsNewDriverModalOpen] = useState(false);
   const [isNewShiftModalOpen, setIsNewShiftModalOpen] = useState(false);
   const [isQuickShift, setIsQuickShift] = useState(false);
+  const [cancelBookingTarget, setCancelBookingTarget] = useState(null);
+  const [deleteBookingTarget, setDeleteBookingTarget] = useState(null);
+  const [deleteShiftTarget, setDeleteShiftTarget] = useState(null);
 
   // Edit Vehicle States
   const [isEditVehicleModalOpen, setIsEditVehicleModalOpen] = useState(false);
@@ -533,27 +537,10 @@ export default function AmbulanceManagement() {
   };
 
   // Booking Status Flow Updates
+  // Booking Status Flow Updates
   const handleStatusUpdate = async (id, currentStatus, nextStatus) => {
     if (nextStatus === "Cancelled") {
-      const { value: reason } = await Swal.fire({
-        title: "Cancel Booking",
-        input: "text",
-        inputLabel: "Reason for cancellation",
-        inputPlaceholder: "Enter reason...",
-        showCancelButton: true,
-        inputValidator: (value) => {
-          if (!value) return "You must enter a reason";
-        }
-      });
-      if (reason) {
-        try {
-          await cancelBooking(id, reason);
-          Swal.fire("Cancelled", "Booking has been cancelled.", "success");
-          fetchBookings();
-        } catch (err) {
-          Swal.fire("Error", "Failed to cancel booking", "error");
-        }
-      }
+      setCancelBookingTarget(id);
       return;
     }
 
@@ -567,25 +554,37 @@ export default function AmbulanceManagement() {
     }
   };
 
+  const executeCancelBooking = async (reason) => {
+    if (!cancelBookingTarget) return;
+    const id = cancelBookingTarget;
+    setCancelBookingTarget(null);
+
+    try {
+      await cancelBooking(id, reason);
+      Swal.fire("Cancelled", "Booking has been cancelled.", "success");
+      fetchBookings();
+    } catch (err) {
+      Swal.fire("Error", "Failed to cancel booking", "error");
+    }
+  };
+
   // Deleting Booking
-  const handleDeleteBooking = async (id) => {
-    const confirm = await Swal.fire({
-      title: "Delete booking request?",
-      text: "This action cannot be undone.",
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#d33",
-      confirmButtonText: "Yes, delete it"
-    });
-    if (confirm.isConfirmed) {
-      try {
-        await deleteBooking(id);
-        Swal.fire("Deleted", "Booking deleted.", "success");
-        fetchBookings();
-      } catch (err) {
-        const msg = err.response?.data?.error || "Failed to delete booking";
-        Swal.fire("Error", msg, "error");
-      }
+  const handleDeleteBooking = (id) => {
+    setDeleteBookingTarget(id);
+  };
+
+  const executeDeleteBooking = async () => {
+    if (!deleteBookingTarget) return;
+    const id = deleteBookingTarget;
+    setDeleteBookingTarget(null);
+
+    try {
+      await deleteBooking(id);
+      Swal.fire("Deleted", "Booking deleted.", "success");
+      fetchBookings();
+    } catch (err) {
+      const msg = err.response?.data?.error || "Failed to delete booking";
+      Swal.fire("Error", msg, "error");
     }
   };
 
@@ -618,22 +617,21 @@ export default function AmbulanceManagement() {
   };
 
   // Delete Driver Shift
-  const handleDeleteShift = async (driverId, shiftId) => {
-    const confirm = await Swal.fire({
-      title: "Cancel this shift?",
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#d33",
-      confirmButtonText: "Yes, cancel it"
-    });
-    if (confirm.isConfirmed) {
-      try {
-        await deleteDriverShift(driverId, shiftId);
-        Swal.fire("Deleted", "Shift has been deleted.", "success");
-        fetchShiftsForWeek();
-      } catch (err) {
-        Swal.fire("Error", "Failed to delete shift", "error");
-      }
+  const handleDeleteShift = (driverId, shiftId) => {
+    setDeleteShiftTarget({ driverId, shiftId });
+  };
+
+  const executeDeleteShift = async () => {
+    if (!deleteShiftTarget) return;
+    const { driverId, shiftId } = deleteShiftTarget;
+    setDeleteShiftTarget(null);
+
+    try {
+      await deleteDriverShift(driverId, shiftId);
+      Swal.fire("Deleted", "Shift has been deleted.", "success");
+      fetchShiftsForWeek();
+    } catch (err) {
+      Swal.fire("Error", "Failed to delete shift", "error");
     }
   };
 
@@ -1623,7 +1621,7 @@ export default function AmbulanceManagement() {
 
       {/* Assignment Modal */}
       {isAssignModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40  p-4">
           <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-md shadow-2xl p-6 relative">
             <button 
               onClick={() => setIsAssignModalOpen(false)}
@@ -1709,7 +1707,7 @@ export default function AmbulanceManagement() {
 
       {/* New Booking Request Modal */}
       {isNewBookingModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40  p-4">
           <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-lg shadow-2xl p-6 relative max-h-[90vh] overflow-y-auto">
             <button 
               onClick={() => setIsNewBookingModalOpen(false)}
@@ -1867,7 +1865,7 @@ export default function AmbulanceManagement() {
 
       {/* New Vehicle Modal */}
       {isNewVehicleModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40  p-4">
           <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-lg shadow-2xl p-6 relative max-h-[90vh] overflow-y-auto">
             <button 
               onClick={() => setIsNewVehicleModalOpen(false)}
@@ -2007,7 +2005,7 @@ export default function AmbulanceManagement() {
 
       {/* New Driver Modal */}
       {isNewDriverModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40  p-4">
           <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-lg shadow-2xl p-6 relative max-h-[90vh] overflow-y-auto">
             <button 
               onClick={() => setIsNewDriverModalOpen(false)}
@@ -2165,7 +2163,7 @@ export default function AmbulanceManagement() {
 
       {/* New Shift Modal */}
       {isNewShiftModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40  p-4">
           <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-md shadow-2xl p-6 relative">
             <button 
               onClick={() => setIsNewShiftModalOpen(false)}
@@ -2269,7 +2267,7 @@ export default function AmbulanceManagement() {
 
       {/* Edit Vehicle Modal */}
       {isEditVehicleModalOpen && currentVehicleForEdit && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40  p-4">
           <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-lg shadow-2xl p-6 relative max-h-[90vh] overflow-y-auto">
             <button 
               onClick={() => setIsEditVehicleModalOpen(false)}
@@ -2383,7 +2381,7 @@ export default function AmbulanceManagement() {
 
       {/* Driver Detail Profile Modal */}
       {isDriverDetailModalOpen && currentDriverForDetail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40  p-4">
           <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-2xl shadow-2xl p-6 relative max-h-[90vh] overflow-y-auto">
             <button 
               onClick={() => setIsDriverDetailModalOpen(false)}
@@ -2507,6 +2505,66 @@ export default function AmbulanceManagement() {
         </div>
       )}
 
+      <AdminConfirmModal
+        open={!!cancelBookingTarget}
+        title="Cancel Ambulance Booking"
+        message="Are you sure you want to cancel this booking request? This action will set its status to Cancelled."
+        confirmText="Confirm Cancellation"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        showReason={true}
+        reasonPlaceholder="-- Select Reason for Cancellation --"
+        reasons={[
+          { value: "Patient Request", label: "Patient Request" },
+          { value: "Ambulance Breakdown", label: "Ambulance Breakdown / Service Issue" },
+          { value: "No Driver Available", label: "No Driver Available" },
+          { value: "Destination Changed", label: "Destination Changed" },
+          { value: "Other", label: "Other (Specify...)" }
+        ]}
+        onConfirm={executeCancelBooking}
+        onCancel={() => setCancelBookingTarget(null)}
+      />
+
+      <AdminConfirmModal
+        open={!!deleteBookingTarget}
+        title="Delete Booking Request"
+        message="Are you sure you want to permanently delete this booking request? This action cannot be undone."
+        confirmText="Confirm Delete"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        showReason={true}
+        reasonPlaceholder="-- Select Reason for Deletion --"
+        reasons={[
+          { value: "Duplicate Request", label: "Duplicate Request" },
+          { value: "Incorrect Entry", label: "Incorrect Entry" },
+          { value: "Cancelled Request", label: "Cancelled Request cleanup" },
+          { value: "Other", label: "Other (Specify...)" }
+        ]}
+        onConfirm={executeDeleteBooking}
+        onCancel={() => setDeleteBookingTarget(null)}
+      />
+
+      <AdminConfirmModal
+        open={!!deleteShiftTarget}
+        title="Cancel Shift Assignment"
+        message="Are you sure you want to cancel this shift assignment? This action will remove the shift record."
+        confirmText="Confirm Cancel Shift"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        showReason={true}
+        reasonPlaceholder="-- Select Reason for Cancellation --"
+        reasons={[
+          { value: "Driver Leave", label: "Driver Leave / Time Off" },
+          { value: "Shift Rescheduled", label: "Shift Rescheduled" },
+          { value: "Incorrect Allocation", label: "Incorrect Shift Allocation" },
+          { value: "Other", label: "Other (Specify...)" }
+        ]}
+        onConfirm={executeDeleteShift}
+        onCancel={() => setDeleteShiftTarget(null)}
+      />
     </div>
   );
 }
