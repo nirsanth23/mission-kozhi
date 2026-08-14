@@ -168,6 +168,8 @@ public class DepartmentService {
         Department dept = findOrThrow(departmentId);
         Bed room = new Bed();
         room.setDepartmentId(dept.getId());
+        room.setDepartment(dept.getName());
+        room.setDepartmentCategory(dept.getType());
         room.setWardUnit(dept.getName()); // Use department name as wardUnit for backwards compatibility
         room.setStatus(payload.getStatus() != null ? payload.getStatus() : "Available");
         room.setRoomCategory(payload.getRoomCategory() != null ? payload.getRoomCategory() : "Service");

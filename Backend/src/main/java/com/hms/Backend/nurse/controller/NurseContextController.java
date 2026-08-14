@@ -88,7 +88,7 @@ public class NurseContextController {
                     dto.setId(inpatient.getId() != null ? String.valueOf(inpatient.getId()) : "");
                     dto.setPatientId(inpatient.getPatientId() != null ? inpatient.getPatientId() : "");
                     dto.setPatientName(inpatient.getPatientName());
-                    dto.setRoom(context.getAssignedWardCode());
+                    dto.setRoom(inpatient.getWard());
                     dto.setBed(inpatient.getBed() != null ? inpatient.getBed() : null); // Fallback to null if not assigned
                     dto.setStatus(inpatient.getStatus() != null ? inpatient.getStatus() : "Admitted");
                     dto.setDiagnosis(inpatient.getDiagnosis());

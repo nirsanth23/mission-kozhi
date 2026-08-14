@@ -137,7 +137,25 @@ public class NurseContextService {
                 .findFirst().orElse(null);
         }
         
+        
         dto.setShiftAssignments(activeShifts);
+
+        // Collect all assigned ward codes for today
+        java.util.List<String> allCodes = new java.util.ArrayList<>();
+        for (com.hms.Backend.admin.model.AdminDutyShiftAssignment a : todayAssignments) {
+            if (nurseId.equals(a.getStaffId()) && a.getShift() != null && a.getShift().getUnit() != null) {
+                String unitName = a.getShift().getUnit().getUnitName();
+                String code = unitName;
+                if (code.contains(" ")) {
+                    code = code.substring(0, code.indexOf(" "));
+                }
+                if (!allCodes.contains(code)) {
+                    allCodes.add(code);
+                }
+            }
+        }
+        dto.setAllAssignedWardCodes(allCodes);
+
 
         if (currentAssignment != null && currentAssignment.getShift() != null) {
             com.hms.Backend.admin.model.AdminDutyScheduleShift shift = currentAssignment.getShift();

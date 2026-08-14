@@ -92,11 +92,16 @@ public class NursePatientService {
                 com.hms.Backend.nurse.dto.NurseContextDto context = nurseContextService.getContextForNurse(nurseId);
                 String assignedWardCode = context.getAssignedWardCode();
                 
-                if (assignedWardCode == null || assignedWardCode.isEmpty()) {
-                    return java.util.Collections.emptyList();
+                java.util.List<String> allCodes = context.getAllAssignedWardCodes();
+                if (allCodes == null || allCodes.isEmpty()) {
+                    if (assignedWardCode != null && !assignedWardCode.isEmpty()) {
+                        inpatients = doctorInpatientRepository.findActiveByWard(assignedWardCode);
+                    } else {
+                        return java.util.Collections.emptyList();
+                    }
+                } else {
+                    inpatients = doctorInpatientRepository.findActiveByWardsIn(allCodes);
                 }
-                
-                inpatients = doctorInpatientRepository.findActiveByWard(assignedWardCode);
             } catch (Exception e) {
                 System.err.println("CRITICAL: Error getting context for nurse " + nurseId + ": " + e.getMessage());
                 return java.util.Collections.emptyList();

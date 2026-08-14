@@ -121,6 +121,18 @@ public class WardController {
             Ward ward = wardOpt.get();
             room.setWardId(ward.getId());
             room.setWardUnit(ward.getName());
+
+              // Assign department details from ward
+              room.setDepartmentId(ward.getDepartmentId());
+              if (ward.getDepartmentId() != null) {
+                  departmentRepository.findById(ward.getDepartmentId()).ifPresent(dept -> {
+                      room.setDepartment(dept.getName());
+                      room.setDepartmentCategory(dept.getType());
+                  });
+              } else {
+                  room.setDepartment("Unassigned");
+                  room.setDepartmentCategory("Unassigned");
+              }
             if (room.getStatus() == null) room.setStatus("Available");
             if (room.getRoomCategory() == null) room.setRoomCategory("Inpatient");
             if (room.getRoomType() == null) room.setRoomType("General");
