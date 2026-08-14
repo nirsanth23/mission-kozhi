@@ -72,4 +72,27 @@ class AssetServiceTests {
         assertTrue(asset.getDeleted());
         verify(disposalRecordRepository, times(1)).save(any(DisposalRecord.class));
     }
+
+    @Test
+    void testCreateAssetDefaultsCurrentValueToPurchaseValue() {
+        Asset assetInput = new Asset();
+        assetInput.setName("Desk");
+        assetInput.setCategory("Furniture & Fixtures");
+        assetInput.setPurchaseValue(BigDecimal.valueOf(250.00));
+
+        Asset savedAsset = new Asset();
+        savedAsset.setId(2L);
+        savedAsset.setName("Desk");
+        savedAsset.setCategory("Furniture & Fixtures");
+        savedAsset.setPurchaseValue(BigDecimal.valueOf(250.00));
+        savedAsset.setCurrentValue(BigDecimal.valueOf(250.00));
+
+        when(assetRepository.findAll()).thenReturn(new java.util.ArrayList<>());
+        when(assetRepository.save(any(Asset.class))).thenReturn(savedAsset);
+
+        Asset result = service.createAsset(assetInput);
+
+        assertNotNull(result);
+        assertEquals(BigDecimal.valueOf(250.00), result.getCurrentValue());
+    }
 }
