@@ -1491,17 +1491,31 @@ function WardDutyView({
     });
   }, []);
 
-  // Load ward assignments from backend or localStorage on mount
+  // Load assignments from PostgreSQL database tables (doctor_duty_ward, doctor_duty_icu, etc.)
   useEffect(() => {
     const fetchAssignments = async () => {
+      const dbCategory = (unitType || "ward").toLowerCase();
       try {
         const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
         const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
-        const res = await fetch('/api/admin/ward-doctor-assignments', { headers });
+        const res = await fetch(`/api/admin/doctor-duty/${dbCategory}`, { headers });
         if (res.ok) {
           const data = await res.json();
-          if (data && Object.keys(data).length > 0) {
-            setWardAssignments(data);
+          if (Array.isArray(data) && data.length > 0) {
+            const fetchedMap = {};
+            data.forEach(row => {
+              const uId = String(row.unitId);
+              const sName = row.shiftName || "Day Shift";
+              const dIdx = row.dayIndex;
+              const docName = row.doctorName;
+              if (!fetchedMap[uId]) fetchedMap[uId] = { "Day Shift": {}, "Night Shift": {} };
+              if (!fetchedMap[uId][sName]) fetchedMap[uId][sName] = {};
+              if (!fetchedMap[uId][sName][dIdx]) fetchedMap[uId][sName][dIdx] = [];
+              if (!fetchedMap[uId][sName][dIdx].includes(docName)) {
+                fetchedMap[uId][sName][dIdx].push(docName);
+              }
+            });
+            setWardAssignments(prev => ({ ...prev, ...fetchedMap }));
             return;
           }
         }
@@ -1515,7 +1529,7 @@ function WardDutyView({
       } catch (e) {}
     };
     fetchAssignments();
-  }, [setWardAssignments]);
+  }, [unitType, setWardAssignments]);
 
   const getAssignedCount = (wardId) => {
     const wardData = wardAssignments[wardId] || {};
@@ -1573,21 +1587,49 @@ function WardDutyView({
   };
 
   const handleSaveWard = async (wardId) => {
+    const dbCategory = (unitType || "ward").toLowerCase();
     try {
       localStorage.setItem(WARD_DOCTOR_ASSIGNMENTS_KEY, JSON.stringify(wardAssignments));
       const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
       const headers = session?.token ? { Authorization: `Bearer ${session.token}`, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
-      await fetch('/api/admin/ward-doctor-assignments', {
-        method: 'POST',
+      
+      // Delete existing assignments for unitId first
+      await fetch(`/api/admin/doctor-duty/${dbCategory}/${encodeURIComponent(wardId)}`, {
+        method: 'DELETE',
         headers,
-        body: JSON.stringify(wardAssignments),
       });
+
+      // Prepare batch payload for doctor_duty_ward / doctor_duty_icu table
+      const wardData = wardAssignments[wardId] || {};
+      const batchRows = [];
+      Object.entries(wardData).forEach(([shiftName, dayObj]) => {
+        Object.entries(dayObj || {}).forEach(([dayIndex, docList]) => {
+          (docList || []).forEach(docName => {
+            batchRows.push({
+              unitId: String(wardId),
+              unitName: String(wardId),
+              shiftName: shiftName,
+              dayIndex: parseInt(dayIndex, 10),
+              doctorName: docName,
+              specialization: "General Medicine"
+            });
+          });
+        });
+      });
+
+      if (batchRows.length > 0) {
+        await fetch(`/api/admin/doctor-duty/${dbCategory}/batch`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(batchRows),
+        });
+      }
     } catch (e) {}
     setWardEditingIndex(null);
     Swal.fire({
       icon: 'success',
       title: 'Saved!',
-      text: 'Ward doctor assignments updated successfully.',
+      text: `${unitType} doctor assignments updated successfully.`,
       timer: 1500,
       showConfirmButton: false,
     });
