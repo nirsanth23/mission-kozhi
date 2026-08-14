@@ -27,7 +27,7 @@ import HeadNurseDashboard from "./HeadNurseDashboard";
 export default function NurseDashboard() {
   const navigate = useNavigate();
   const modal = useModal();
-  const { nurseContext, hasReliableContext, assignmentType } = useNurseProfile();
+  const { nurseContext, hasReliableContext, assignmentType, assignedWardCode } = useNurseProfile();
 
 
   // State
@@ -46,28 +46,17 @@ export default function NurseDashboard() {
   });
 
   // Task list state
-  const [tasks, setTasks] = useState([]);
-  const [activeTaskMenu, setActiveTaskMenu] = useState(null);
-  const [showTaskModal, setShowTaskModal] = useState(false);
-  const [newTask, setNewTask] = useState({ time: "", title: "", subtitle: "" });
+  
+  
+  
+  
 
   const getNurseId = () => {
     const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
     return session?.username || '';
   };
 
-  const fetchTasks = async () => {
-    if (assignmentType === 'HEAD_NURSE') return;
-    try {
-      const nurseId = getNurseId();
-      const res = await getNurseTasks(nurseId);
-      setTasks(res.data || []);
-    } catch (e) {
-      console.error("Error fetching nurse tasks:", e);
-    }
-  };
-
-  const fetchData = async () => {
+    const fetchData = async () => {
     if (assignmentType === 'HEAD_NURSE') return;
     setLoading(true);
     try {
@@ -77,8 +66,6 @@ export default function NurseDashboard() {
       const patientsResponse = await getNursePatients(nurseId);
       setPatients(patientsResponse.data);
       
-      await fetchTasks();
-
       const statsResponse = await getNurseDashboardStats(nurseId);
       setStats(statsResponse.data);
       if (statsResponse.data?.recentAlerts) {
@@ -135,10 +122,8 @@ export default function NurseDashboard() {
         subtitle: newTask.subtitle || "General Task",
         completed: false
       });
-      setShowTaskModal(false);
       setNewTask({ time: "", title: "", subtitle: "" });
-      fetchTasks();
-    } catch (error) {
+          } catch (error) {
       console.error("Error creating custom task:", error);
       toast.error("Failed to add task.");
     }
@@ -147,8 +132,7 @@ export default function NurseDashboard() {
   const toggleTaskCompleted = async (id) => {
     try {
       await toggleNurseTask(id);
-      fetchTasks();
-    } catch (error) {
+          } catch (error) {
       console.error("Error toggling task completion:", error);
       toast.error("Failed to update task.");
     }
@@ -165,8 +149,7 @@ export default function NurseDashboard() {
     try {
       await deleteNurseTask(id);
       setActiveTaskMenu(null);
-      fetchTasks();
-    } catch (error) {
+          } catch (error) {
       console.error("Error deleting task:", error);
       toast.error("Failed to delete task.");
     }
@@ -179,6 +162,19 @@ export default function NurseDashboard() {
   return (
     <NurseLayout>
       <div className="flex flex-col gap-6 px-2 py-4">
+
+        {!assignedWardCode ? (
+          <div className="bg-white rounded-2xl p-16 text-center border-2 border-dashed border-gray-200 mt-10">
+            <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-6">
+              <AlertTriangle size={32} className="text-gray-300" />
+            </div>
+            <h3 className="text-sm font-bold text-gray-400 uppercase tracking-widest">No Active Duty Assigned</h3>
+            <p className="text-gray-400 mt-3 max-w-sm mx-auto text-xs leading-relaxed">
+              You are not assigned any work today. Please contact the Ward In-Charge if this is an error.
+            </p>
+          </div>
+        ) : (
+          <>
         {hasReliableContext && (
           <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-4 shadow-sm mb-2">
             <div className="flex justify-between items-start">
@@ -258,44 +254,7 @@ export default function NurseDashboard() {
             </div>
           </Link>
 
-          {/* Tasks Summary */}
-          <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex flex-col justify-between min-h-[150px] hover:shadow-md transition">
-            <div>
-              <div className="flex justify-between items-start">
-                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">TASK PROGRESS</p>
-              </div>
-              <h3 className="font-bold text-gray-800 mt-2 text-base">Current Shift</h3>
-              <p className="text-xs text-gray-400 mt-1">
-                {tasks.filter(t => !t.completed).length > 0 
-                  ? <span className="text-[#061E8A] font-bold">{tasks.filter(t => !t.completed).length} pending tasks</span>
-                  : <span>All tasks completed</span>
-                }
-              </p>
-            </div>
-            <div>
-              <div className="flex items-center justify-between text-xs font-semibold text-gray-700 mb-1.5">
-                <span>Completion</span>
-                <span className="font-bold">{tasks.filter(t => t.completed).length}/{tasks.length} Tasks</span>
-              </div>
-              <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
-                <div className="bg-[#061E8A] h-full rounded-full transition-all duration-500" style={{ width: tasks.length > 0 ? `${Math.round((tasks.filter(t => t.completed).length / tasks.length) * 100)}%` : '0%' }} />
-              </div>
-            </div>
-          </div>
-
-          {/* My Assignments — Dark blue gradient card */}
-          <Link to="/nurse/patients" className="bg-gradient-to-br from-[#061E8A] to-[#041B83] text-white rounded-2xl p-6 shadow-sm flex flex-col justify-between min-h-[150px] hover:shadow-lg transition group cursor-pointer block hover:-translate-y-0.5">
-            <div>
-              <p className="text-[10px] font-bold text-white/60 uppercase tracking-widest">MY ASSIGNMENTS</p>
-              <div className="text-[56px] font-black leading-none mt-1 group-hover:scale-105 origin-left transition-transform">
-                {patients.length < 10 ? `0${patients.length}` : patients.length}
-              </div>
-            </div>
-            <div className="flex justify-between items-center mt-2">
-              <p className="text-xs font-semibold text-white/80">Patients assigned</p>
-            </div>
-          </Link>
-        </div>
+                  </div>
 
         {/* ─── Quick Actions ─── */}
         <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
@@ -324,7 +283,7 @@ export default function NurseDashboard() {
         {/* ─── Middle Section: Alerts + Tasks (8:4) ─── */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left: Urgent Patient Alerts */}
-          <div className="lg:col-span-8 space-y-4">
+          <div className="lg:col-span-12 space-y-4">
             <div className="flex justify-between items-center">
               <h2 className="text-lg font-black text-gray-900">Urgent Patient Alerts</h2>
               {alerts.length > 0 && (
@@ -384,85 +343,9 @@ export default function NurseDashboard() {
               )}
             </div>
           </div>
-
-          {/* Right: Upcoming Tasks */}
-          <div className="lg:col-span-4 space-y-4">
-            <h2 className="text-lg font-black text-gray-900">Upcoming Tasks</h2>
-            
-            <div className="bg-[#ECEFF4] rounded-2xl p-5 shadow-sm space-y-5">
-              <div className="relative border-l-2 border-gray-300 ml-3 pl-6 space-y-6">
-                {tasks.map((t, idx) => (
-                  <div key={t.id} className="relative text-left">
-                    {/* Timeline dot */}
-                    <div className={`absolute -left-[31px] top-1 w-3 h-3 rounded-full border-2 border-[#ECEFF4] ${
-                      idx === 0 ? 'bg-[#061E8A]' : 'bg-gray-300'
-                    }`} />
-                    
-                    <div className="flex justify-between items-start">
-                      <span className="text-[10px] font-bold text-[#061E8A]">{t.taskTime || t.time}</span>
-                      <div className="relative">
-                        <button 
-                          onClick={() => setActiveTaskMenu(activeTaskMenu === t.id ? null : t.id)}
-                          className="text-gray-400 hover:text-gray-600"
-                        >
-                          <MoreVertical size={16} />
-                        </button>
-                        {activeTaskMenu === t.id && (
-                          <>
-                            <div className="fixed inset-0 z-20" onClick={() => setActiveTaskMenu(null)} />
-                            <div className="absolute right-0 top-6 z-30 bg-white rounded-xl shadow-xl border border-gray-100 py-1 w-28 text-left">
-                              <button
-                                onClick={() => handleDeleteTask(t.id)}
-                                className="flex items-center gap-2 w-full px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50 transition"
-                              >
-                                Delete Task
-                              </button>
-                              {!t.completed && (
-                                <button
-                                  onClick={() => {
-                                    toggleTaskCompleted(t.id);
-                                    setActiveTaskMenu(null);
-                                  }}
-                                  className="flex items-center gap-2 w-full px-3 py-1.5 text-xs font-bold text-gray-700 hover:bg-gray-50 transition"
-                                >
-                                  Complete
-                                </button>
-                              )}
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                    
-                    <p className={`text-xs font-bold mt-0.5 ${t.completed ? 'text-gray-400 line-through' : 'text-gray-900'}`}>{t.title}</p>
-                    <p className="text-[10px] text-gray-500 font-medium mt-0.5">{t.subtitle}</p>
-                    
-                    {idx === 0 && !t.completed && (
-                      <button 
-                        onClick={() => toggleTaskCompleted(t.id)}
-                        className="w-full mt-2.5 py-1.5 bg-white border border-gray-200 text-[#061E8A] rounded-lg text-[10px] font-bold shadow-sm hover:bg-gray-50 transition uppercase tracking-wider text-center"
-                      >
-                        MARK COMPLETE
-                      </button>
-                    )}
-                  </div>
-                ))}
-                {tasks.length === 0 && (
-                  <p className="text-xs text-gray-400 italic text-center py-4">No upcoming tasks scheduled.</p>
-                )}
-              </div>
-
-              <button 
-                onClick={() => setShowTaskModal(true)}
-                className="w-full py-3 rounded-xl bg-[#061E8A] text-white text-xs font-bold shadow-md hover:bg-[#041B83] active:scale-95 transition uppercase tracking-wider"
-              >
-                + ADD CUSTOM TASK
-              </button>
-            </div>
-          </div>
         </div>
 
-        {/* ─── Bottom: Patient Census (My Load) ─── */}
+        {/* --- Bottom: Patient Census (My Load) --- */}
         <div className="space-y-4">
           <h2 className="text-lg font-black text-gray-900">Patient Census (My Load)</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -491,70 +374,10 @@ export default function NurseDashboard() {
             ))}
           </div>
         </div>
+          </>
+        )}
       </div>
 
-      {/* Add Custom Task Modal */}
-      {showTaskModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-sm w-full shadow-2xl p-6 space-y-4">
-            <div className="flex justify-between items-center border-b pb-2 mb-2">
-              <h3 className="font-bold text-gray-900 text-sm">Add Custom Task</h3>
-              <button onClick={() => setShowTaskModal(false)} className="text-gray-400 hover:text-gray-600">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-              </button>
-            </div>
-            <form onSubmit={handleAddCustomTask} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Task Title *</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Vitals Check"
-                  value={newTask.title}
-                  onChange={(e) => setNewTask(p => ({ ...p, title: e.target.value }))}
-                  className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Scheduled Time *</label>
-                <input
-                  type="text"
-                  placeholder="e.g. 11:30 AM"
-                  value={newTask.time}
-                  onChange={(e) => setNewTask(p => ({ ...p, time: e.target.value }))}
-                  className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Subtitle / Room Details</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Room 402 - Richardson, E."
-                  value={newTask.subtitle}
-                  onChange={(e) => setNewTask(p => ({ ...p, subtitle: e.target.value }))}
-                  className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none"
-                />
-              </div>
-              <div className="flex justify-end gap-3 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setShowTaskModal(false)}
-                  className="px-4 py-2 rounded-xl border border-gray-300 text-gray-600 text-xs font-semibold hover:bg-gray-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-[#061E8A] text-white text-xs font-bold shadow-md hover:bg-[#041B83]"
-                >
-                  Add Task
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </NurseLayout>
   );
 }

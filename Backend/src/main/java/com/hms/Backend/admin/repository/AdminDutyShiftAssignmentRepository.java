@@ -29,4 +29,14 @@ public interface AdminDutyShiftAssignmentRepository extends JpaRepository<AdminD
 
     @Query("SELECT a FROM AdminDutyShiftAssignment a WHERE a.dutyDate = :date")
     java.util.List<AdminDutyShiftAssignment> findByDutyDate(@org.springframework.data.repository.query.Param("date") java.time.LocalDate date);
+
+    @Query("SELECT a FROM AdminDutyShiftAssignment a WHERE a.staffId = :staffId AND a.dutyDate = :date")
+    java.util.List<AdminDutyShiftAssignment> findByStaffIdAndDutyDate(@org.springframework.data.repository.query.Param("staffId") String staffId, @org.springframework.data.repository.query.Param("date") java.time.LocalDate date);
+
+    @Query("SELECT a FROM AdminDutyShiftAssignment a WHERE a.staffId = :staffId AND a.dutyDate < :date")
+    java.util.List<AdminDutyShiftAssignment> findByStaffIdAndDutyDateBefore(@org.springframework.data.repository.query.Param("staffId") String staffId, @org.springframework.data.repository.query.Param("date") java.time.LocalDate date);
+
+    @Query("SELECT a FROM AdminDutyShiftAssignment a WHERE a.staffId = :staffId AND a.dutyDate > :date")
+    java.util.List<AdminDutyShiftAssignment> findByStaffIdAndDutyDateAfter(@org.springframework.data.repository.query.Param("staffId") String staffId, @org.springframework.data.repository.query.Param("date") java.time.LocalDate date);
 }
+

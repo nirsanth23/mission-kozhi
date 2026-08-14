@@ -48,6 +48,12 @@ public class Bed {
     @Column(name = "department_id")
     private Long departmentId;
 
+    @Column(name = "department", length = 150)
+    private String department;
+
+    @Column(name = "department_category", length = 150)
+    private String departmentCategory;
+
     // Constructors
     public Bed() {}
 

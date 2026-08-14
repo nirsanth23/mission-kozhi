@@ -9,6 +9,22 @@ import { Calendar, Clock, MapPin, CheckCircle2, AlertCircle, Users, Activity } f
 import NurseLayout from "../component/layout/NurseLayout";
 import { toLocalDateString } from "../utils/dateUtils";
 
+const LiveClock = () => {
+  const [time, setTime] = useState(new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <div className="bg-white px-4 py-2 rounded-xl border border-gray-100 shadow-sm text-xs font-bold text-gray-600 flex items-center gap-2">
+      <Clock size={14} className="text-[#061E8A]" />
+      <span>{time.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
+      <span className="text-gray-300">|</span>
+      <span className="text-[#061E8A]">{time.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+    </div>
+  );
+};
+
 export default function HeadNurseSchedule() {
   const [loading, setLoading] = useState(true);
   const [onDuty, setOnDuty] = useState([]);
@@ -73,7 +89,8 @@ export default function HeadNurseSchedule() {
             <h1 className="text-[28px] font-bold text-[#061E8A]">Nursing Administration Schedule</h1>
             <p className="text-sm text-gray-500 mt-1">Real-time overview of clinical area staffing and shift assignments.</p>
           </div>
-          <div className="flex gap-3">
+          <div className="flex gap-3 items-center">
+            <LiveClock />
             <button onClick={fetchData} className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-sm rounded-lg transition-colors border border-gray-200">
               Refresh
             </button>

@@ -622,43 +622,42 @@ public class NursePatientController {
         String queryNurseId = (nurseId == null || nurseId.trim().isEmpty()) ? "nurse" : nurseId;
         List<NurseTask> tasks = nurseTaskRepository.findByNurseIdOrderByCreatedAtAsc(queryNurseId);
         
-        if (tasks.isEmpty()) {
-            // Auto-seed default tasks if the database is empty for this nurse
-            NurseTask t1 = new NurseTask();
-            t1.setNurseId(queryNurseId);
-            t1.setTaskTime("10:45 AM");
-            t1.setTitle("Wound Dressing");
-            t1.setSubtitle("Room 402 - Richardson, E.");
-            t1.setCompleted(false);
-
-            NurseTask t2 = new NurseTask();
-            t2.setNurseId(queryNurseId);
-            t2.setTaskTime("11:15 AM");
-            t2.setTitle("IV Bag Change");
-            t2.setSubtitle("Room 405 - Hernandez, J.");
-            t2.setCompleted(false);
-
-            NurseTask t3 = new NurseTask();
-            t3.setNurseId(queryNurseId);
-            t3.setTaskTime("12:00 PM");
-            t3.setTitle("Vitals Check");
-            t3.setSubtitle("All Assigned Patients");
-            t3.setCompleted(false);
-
-            NurseTask t4 = new NurseTask();
-            t4.setNurseId(queryNurseId);
-            t4.setTaskTime("12:30 PM");
-            t4.setTitle("Discharge Paperwork");
-            t4.setSubtitle("Room 410 - Bennett, G.");
-            t4.setCompleted(false);
-
-            tasks = List.of(
-                nurseTaskRepository.save(t1),
-                nurseTaskRepository.save(t2),
-                nurseTaskRepository.save(t3),
-                nurseTaskRepository.save(t4)
-            );
+        // Dynamically fetch actual assigned patients for this nurse
+        List<com.hms.Backend.nurse.dto.NursePatientResponseDto> patients = nursePatientService.getPatientsForNurse(queryNurseId);
+        
+        boolean addedNewTasks = false;
+        
+        if (patients != null && !patients.isEmpty()) {
+            for (com.hms.Backend.nurse.dto.NursePatientResponseDto patient : patients) {
+                String bedOrRoom = patient.getBed() != null ? patient.getBed() : (patient.getRoom() != null ? patient.getRoom() : "Ward");
+                String expectedSubtitle = "Bed " + bedOrRoom + " - " + patient.getPatientName();
+                
+                // Check if an initial task for this patient already exists (to avoid duplicates)
+                boolean exists = tasks.stream().anyMatch(t -> 
+                    t.getSubtitle() != null && t.getSubtitle().equals(expectedSubtitle)
+                );
+                
+                if (!exists) {
+                    NurseTask t = new NurseTask();
+                    t.setNurseId(queryNurseId);
+                    t.setTaskTime("Pending"); 
+                    t.setTitle("Initial Assessment & Vitals");
+                    t.setSubtitle(expectedSubtitle);
+                    t.setCompleted(false);
+                    
+                    nurseTaskRepository.save(t);
+                    addedNewTasks = true;
+                }
+            }
         }
+        
+        // Note: If no patients are assigned, tasks will be completely empty (correct behavior)
+        
+        if (addedNewTasks) {
+            // Re-fetch to guarantee ID assignments and correct ordering
+            tasks = nurseTaskRepository.findByNurseIdOrderByCreatedAtAsc(queryNurseId);
+        }
+        
         return ResponseEntity.ok(tasks);
     }
 

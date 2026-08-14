@@ -13,6 +13,7 @@ import NursePatientList from "./pages/NursePatientList";
 import NursePhysicians from "./pages/NursePhysicians";
 import NurseInventory from "./pages/NurseInventory";
 import HeadNurseWardIncharge from "./pages/HeadNurseWardIncharge";
+import HeadNurseSchedule from "./pages/HeadNurseSchedule";
 import WardInchargeInpatientRegistration from "./pages/WardInchargeInpatientRegistration";
 import NurseSupplyRequest from "./pages/NurseSupplyRequest";
 import NurseServiceCharges from "./pages/NurseServiceCharges";
@@ -55,6 +56,7 @@ export default function NurseRoutes() {
       
       {/* Head Nurse Routes */}
       <Route path="head-nurse/ward-incharge" element={<HeadNurseWardIncharge />} />
+      <Route path="head-nurse/schedule" element={<HeadNurseSchedule />} />
 
       {/* Restored legacy routes */}
       <Route path="vitals" element={<NurseVitals />} />

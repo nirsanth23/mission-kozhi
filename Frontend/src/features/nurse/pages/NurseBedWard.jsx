@@ -30,7 +30,7 @@ export default function NurseBedWard() {
 function NurseBedWardInternal() {
   const navigate = useNavigate();
   const modal = useModal();
-  const { assignmentType, hasReliableContext } = useNurseProfile();
+  const { assignmentType, hasReliableContext, assignedWardCode } = useNurseProfile();
 
   const [beds, setBeds] = useState([]);
   const [inpatients, setInpatients] = useState([]);
@@ -54,6 +54,10 @@ function NurseBedWardInternal() {
   };
 
   const fetchData = async () => {
+    if (!assignedWardCode) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
@@ -332,6 +336,19 @@ function NurseBedWardInternal() {
         {/* Title */}
         <h1 className="text-2xl font-black text-[#061E8A] mb-2">Ward & Beds Hub</h1>
 
+        {!assignedWardCode ? (
+          <div className="bg-white rounded-2xl p-16 text-center border-2 border-dashed border-gray-200 mt-10">
+            <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-6">
+              <AlertTriangle size={32} className="text-gray-300" />
+            </div>
+            <h3 className="text-sm font-bold text-gray-400 uppercase tracking-widest">No Active Duty Assigned</h3>
+            <p className="text-gray-400 mt-3 max-w-sm mx-auto text-xs leading-relaxed">
+              You are not assigned any work today. Please contact the Ward In-Charge if this is an error.
+            </p>
+          </div>
+        ) : (
+          <>
+
         {/* ─── Top Navigation ─── */}
         <div className="flex flex-wrap gap-3 mb-4 pb-3 border-b border-gray-100">
           <Link to="/nurse/beds" className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-lg font-bold text-sm">
@@ -606,6 +623,8 @@ function NurseBedWardInternal() {
               </table>
             </div>
           </div>
+        )}
+          </>
         )}
       </div>
 

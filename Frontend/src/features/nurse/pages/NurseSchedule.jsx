@@ -10,11 +10,23 @@ import NurseLayout from "../component/layout/NurseLayout";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import HeadNurseSchedule from "./HeadNurseSchedule";
 
+const LiveClock = () => {
+  const [time, setTime] = useState(new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <div className="bg-white px-4 py-2 rounded-xl border border-gray-100 shadow-sm text-xs font-bold text-gray-600 flex items-center gap-2">
+      <Clock size={14} className="text-[#061E8A]" />
+      <span>{time.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
+      <span className="text-gray-300">|</span>
+      <span className="text-[#061E8A]">{time.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+    </div>
+  );
+};
+
 export default function NurseSchedule() {
-  const { assignmentType } = useNurseProfile();
-  if (assignmentType === "HEAD_NURSE") {
-    return <HeadNurseSchedule />;
-  }
   return <NurseScheduleInternal />;
 }
 
@@ -163,9 +175,7 @@ function NurseScheduleInternal() {
                       </h2>
                       <p className="text-[10px] text-gray-400 font-bold ml-7 uppercase tracking-wider">Real-time status from Ward Administrator</p>
                     </div>
-                    <div className="bg-white px-4 py-2 rounded-xl border border-gray-100 shadow-sm text-xs font-bold text-gray-600">
-                      {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-                    </div>
+                    <LiveClock />
                   </div>
                   {schedule.hasAssignment ? (
                     <div className="grid gap-4">

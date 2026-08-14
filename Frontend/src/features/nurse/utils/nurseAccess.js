@@ -8,7 +8,7 @@ export const getSidebarItemsForAssignment = (assignmentType, hasReliableContext,
 
   switch (assignmentType) {
     case 'HEAD_NURSE':
-      return filterPaths(['/nurse', '/nurse/schedule', '/nurse/head-nurse/ward-incharge', '/nurse/beds', '/nurse/notifications', '/nurse/settings']);
+      return filterPaths(['/nurse', '/nurse/schedule', '/nurse/head-nurse/schedule', '/nurse/head-nurse/ward-incharge', '/nurse/beds', '/nurse/notifications', '/nurse/settings']);
     case 'WARD_INCHARGE_NURSE':
       return filterPaths(['/nurse', '/nurse/beds', '/nurse/patients', '/nurse/vitals', '/nurse/daily-notes', '/nurse/patient-transfer', '/nurse/discharge-management', '/nurse/schedule', '/nurse/notifications', '/nurse/supply-request', '/nurse/service-charges', '/nurse/food-requests', '/nurse/settings']);
     case 'STAFF_NURSE':
@@ -39,7 +39,7 @@ export const canAccessNurseRoute = (path, assignmentType, hasReliableContext) =>
 
   switch (assignmentType) {
     case 'HEAD_NURSE':
-      return ['/nurse/beds', '/nurse/schedule', '/nurse/physicians', '/nurse/head-nurse/ward-incharge'].some(p => path.startsWith(p));
+      return ['/nurse/beds', '/nurse/schedule', '/nurse/physicians', '/nurse/head-nurse/ward-incharge', '/nurse/head-nurse/schedule'].some(p => path.startsWith(p));
     case 'WARD_INCHARGE_NURSE':
       return ['/nurse/beds', '/nurse/patients', '/nurse/schedule', '/nurse/inventory', '/nurse/vitals', '/nurse/daily-notes', '/nurse/patient-transfer', '/nurse/inpatient-services', '/nurse/discharge-management', '/nurse/emergency-beds', '/nurse/supply-request', '/nurse/service-charges', '/nurse/food-requests'].some(p => path.startsWith(p));
     case 'STAFF_NURSE':

@@ -52,6 +52,7 @@ const Sidebar = ({ variant = "full" }) => {
     { icon: FileText, label: "Daily Notes", path: "/nurse/daily-notes" },
     { icon: Calendar, label: "Schedule & Staff", path: "/nurse/schedule" },
     { icon: ClipboardCheck, label: "Ward In-charge Assignment", path: "/nurse/head-nurse/ward-incharge" },
+    { icon: Users, label: "Administration Schedule", path: "/nurse/head-nurse/schedule" },
     { icon: Package, label: "Resources", path: "/nurse/inventory" },
     { icon: Package, label: "Supply Request", path: "/nurse/supply-request" },
     { icon: ClipboardCheck, label: "Service Charges", path: "/nurse/service-charges" },

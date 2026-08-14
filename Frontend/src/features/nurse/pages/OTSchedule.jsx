@@ -1,12 +1,30 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import { 
-  Users, User, AlertTriangle, Bell, Wifi, 
-  CheckSquare, Square, Plus, ChevronRight
+import {
+  Wifi, Bell, User, Clock, AlertTriangle, Square, ChevronRight, Users, Plus, CheckSquare
 } from "lucide-react";
+import { useNavigate, Link } from "react-router-dom";
+
 import nurseService, { getNurseBeds } from "../../../services/nurseService";
 import toast from "react-hot-toast";
 import NurseLayout from "../component/layout/NurseLayout";
+
+
+
+const LiveClock = () => {
+  const [time, setTime] = useState(new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <div className="bg-white px-4 py-2 rounded-xl border border-gray-100 shadow-sm text-xs font-bold text-gray-600 flex items-center gap-2">
+      <Clock size={14} className="text-[#061E8A]" />
+      <span>{time.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
+      <span className="text-gray-300">|</span>
+      <span className="text-[#061E8A]">{time.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+    </div>
+  );
+};
 
 export default function OTSchedule() {
   const navigate = useNavigate();
@@ -81,8 +99,6 @@ export default function OTSchedule() {
     { id: 3, label: "Check medication supplies in Station B", sub: "Completed 07:15 AM", completed: true },
     { id: 4, label: "Handoff report for Night Shift", sub: "Scheduled: 06:45 PM", completed: false }
   ]);
-  const [showTaskModal, setShowTaskModal] = useState(false);
-  const [newTask, setNewTask] = useState({ label: "", sub: "" });
 
   const wardGrid = useMemo(() => {
     const ward4CBeds = beds.filter(b => b.wardUnit === "Ward 4C");
@@ -390,57 +406,6 @@ export default function OTSchedule() {
         </div>
       </div>
 
-      {/* Add Custom Task Modal */}
-      {showTaskModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-sm w-full shadow-2xl p-6 space-y-4">
-            <div className="flex justify-between items-center border-b pb-2 mb-2">
-              <h3 className="font-bold text-gray-900 text-sm">Add Custom Task</h3>
-              <button onClick={() => setShowTaskModal(false)} className="text-gray-400 hover:text-gray-600">
-                <span className="text-lg">✕</span>
-              </button>
-            </div>
-            <form onSubmit={handleAddCustomTask} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Task Description *</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Prepare Room 302"
-                  value={newTask.label}
-                  onChange={(e) => setNewTask(p => ({ ...p, label: e.target.value }))}
-                  className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Schedule Time / Priority</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Scheduled: 10:00 AM"
-                  value={newTask.sub}
-                  onChange={(e) => setNewTask(p => ({ ...p, sub: e.target.value }))}
-                  className="w-full rounded-xl border border-gray-200 bg-[#F4F7FC] px-4 py-2.5 text-sm outline-none"
-                />
-              </div>
-              <div className="flex justify-end gap-3 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setShowTaskModal(false)}
-                  className="px-4 py-2 rounded-xl border border-gray-300 text-gray-600 text-xs font-semibold hover:bg-gray-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-[#061E8A] text-white text-xs font-bold shadow-md hover:bg-[#041B83]"
-                >
-                  Add Task
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </NurseLayout>
   );
 }
