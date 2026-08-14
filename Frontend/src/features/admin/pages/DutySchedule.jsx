@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { validateDutyOverlap } from "../../../services/adminService";
+import Swal from "sweetalert2";
 
 import {
   Check,
@@ -205,6 +206,7 @@ export default function DutySchedule() {
   const [selectedShiftForAssign, setSelectedShiftForAssign] = useState("ALL");
   const [multipleStaffInput, setMultipleStaffInput] = useState("");
   const [overrides, setOverrides] = useState({});
+  const [oppositeCategorySections, setOppositeCategorySections] = useState([]);
   
   const isHeadNurse = selectedStaff === "Nurses" && (mainCategory === "HEAD_NURSE" || mainCategory === "Head Nurse");
 
@@ -685,6 +687,45 @@ export default function DutySchedule() {
   }, [opdType]);
 
   useEffect(() => {
+    const isConsultationNurse = selectedStaff === "Nurses" && (
+      mainCategory === "CONSULTATION_NURSE" || (mainCategory === "Outpatient (OPD)" && opdType === "Doctor Consultation")
+    );
+    const isOutpatientNurse = selectedStaff === "Nurses" && (
+      mainCategory === "OUTPATIENT_NURSE" || mainCategory === "Outpatient Nurse"
+    );
+
+    if (!isConsultationNurse && !isOutpatientNurse) {
+      setOppositeCategorySections([]);
+      return;
+    }
+
+    let active = true;
+    const fetchOppositeSchedule = async () => {
+      try {
+        const encoded = encodeURIComponent(selectedStaff);
+        const encodedWeek = encodeURIComponent(weekStartKey);
+        const oppositeParams = isConsultationNurse
+          ? `&mainCategory=OUTPATIENT_NURSE`
+          : `&mainCategory=Outpatient%20(OPD)&opdType=Doctor%20Consultation`;
+
+        const url = `${DUTY_SCHEDULE_API_BASE_URL}/seed-defaults/${encoded}?weekStart=${encodedWeek}${oppositeParams}`;
+        const res = await fetch(url, { method: "POST", headers: getAuthHeader() });
+        if (active && res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.sections)) {
+            setOppositeCategorySections(data.sections);
+          }
+        }
+      } catch (e) {
+        console.warn("Failed to load opposite category schedule", e);
+      }
+    };
+
+    fetchOppositeSchedule();
+    return () => { active = false; };
+  }, [selectedStaff, mainCategory, opdType, weekStartKey, sections]);
+
+  useEffect(() => {
     if (!selectedStaff) {
       setSections([]);
       setIsScheduleLoading(false);
@@ -971,7 +1012,134 @@ export default function DutySchedule() {
     setSelectedShift(targetShift);
   };
 
+  const isSameNurse = (nurseA, nurseB) => {
+    if (!nurseA || !nurseB) return false;
+
+    const getCleanStr = (val) => {
+      if (!val) return "";
+      if (typeof val === "object") {
+        return `${val.id || ''} ${val.nurseId || ''} ${val.name || ''}`.trim().toUpperCase();
+      }
+      return String(val).trim().toUpperCase();
+    };
+
+    const strA = getCleanStr(nurseA);
+    const strB = getCleanStr(nurseB);
+
+    if (!strA || !strB) return false;
+    if (strA === strB) return true;
+
+    const nurseList = staffByType["Nurses"] || [];
+
+    const getNurseDetails = (inputStr) => {
+      const match = nurseList.find(n => {
+        if (typeof n !== "object" || !n) return false;
+        const nId = (n.id || "").trim().toUpperCase();
+        const nNurseId = (n.nurseId || "").trim().toUpperCase();
+        const nName = (n.name || "").trim().toUpperCase();
+
+        return (nId && inputStr === nId) ||
+               (nNurseId && inputStr === nNurseId) ||
+               (nName && inputStr === nName) ||
+               (nId && inputStr.includes(nId)) ||
+               (nName && inputStr.includes(nName));
+      });
+
+      if (match) {
+        return {
+          id: (match.id || "").trim().toUpperCase(),
+          nurseId: (match.nurseId || "").trim().toUpperCase(),
+          name: (match.name || "").trim().toUpperCase(),
+        };
+      }
+      return { id: inputStr, nurseId: inputStr, name: inputStr };
+    };
+
+    const detailsA = getNurseDetails(strA);
+    const detailsB = getNurseDetails(strB);
+
+    if (detailsA.id && detailsB.id && detailsA.id === detailsB.id) return true;
+    if (detailsA.nurseId && detailsB.nurseId && detailsA.nurseId === detailsB.nurseId) return true;
+    if (detailsA.name && detailsB.name && detailsA.name === detailsB.name) return true;
+
+    return false;
+  };
+
+  const checkNurseDutyConflict = (sectionIndex, dayIndex, targetStaffId, shiftToAssign) => {
+    const isConsultationNurse = selectedStaff === "Nurses" && (
+      mainCategory === "CONSULTATION_NURSE" || (mainCategory === "Outpatient (OPD)" && opdType === "Doctor Consultation")
+    );
+    const isOutpatientNurse = selectedStaff === "Nurses" && (
+      mainCategory === "OUTPATIENT_NURSE" || mainCategory === "Outpatient Nurse"
+    );
+
+    const isNurseCategorySubjectToRule = selectedStaff === "Nurses" && (
+      mainCategory === "STAFF_NURSE" || mainCategory === "Inpatient (IPD)" ||
+      mainCategory === "OUTPATIENT_NURSE" || mainCategory === "Outpatient Nurse" ||
+      mainCategory === "CONSULTATION_NURSE" || mainCategory === "Doctor Consultation" ||
+      mainCategory === "OT_NURSE" ||
+      mainCategory === "ICU_NURSE" ||
+      mainCategory === "DRESSING_NURSE"
+    );
+
+    if (!isNurseCategorySubjectToRule || !targetStaffId) return false;
+
+    let conflictFound = false;
+    let conflictingSectionTitle = "";
+    let conflictingShiftLabel = "";
+
+    sections.forEach((sec, secIdx) => {
+      (sec.shifts || []).forEach((sh) => {
+        // Skip exact same section and shift being assigned if specific shift
+        if (secIdx === sectionIndex && (shiftToAssign === "ALL" || sh.label === shiftToAssign)) {
+          return;
+        }
+
+        const staffOnDay = (sh.staffByDay || [])[dayIndex] || [];
+        const isAssigned = staffOnDay.some(s => isSameNurse(s, targetStaffId));
+
+        if (isAssigned) {
+          conflictFound = true;
+          conflictingSectionTitle = sec.title || `Section ${secIdx + 1}`;
+          conflictingShiftLabel = sh.label || "Shift";
+        }
+      });
+    });
+
+    // Cross-category conflict check between CONSULTATION_NURSE and OUTPATIENT_NURSE
+    if ((isConsultationNurse || isOutpatientNurse) && !conflictFound) {
+      const oppositeCategoryLabel = isConsultationNurse ? "Outpatient Nurse" : "Doctor Consultation";
+
+      (oppositeCategorySections || []).forEach((sec, secIdx) => {
+        (sec.shifts || []).forEach((sh) => {
+          const staffOnDay = (sh.staffByDay || [])[dayIndex] || [];
+          const isAssigned = staffOnDay.some(s => isSameNurse(s, targetStaffId));
+
+          if (isAssigned) {
+            conflictFound = true;
+            conflictingSectionTitle = `${sec.title || `Section ${secIdx + 1}`} (${oppositeCategoryLabel})`;
+            conflictingShiftLabel = sh.label || "Shift";
+          }
+        });
+      });
+    }
+
+    if (conflictFound) {
+      const nurseDisplay = (typeof targetStaffId === "object" ? targetStaffId.id || targetStaffId.name : targetStaffId) || "Nurse";
+      Swal.fire({
+        icon: "error",
+        title: "Nurse Already Assigned!",
+        text: `Nurse ${nurseDisplay} is already assigned to ${conflictingSectionTitle} (${conflictingShiftLabel}) on this day. A nurse can only be assigned to one shift per day.`,
+        confirmButtonColor: "#061E8A",
+      });
+      return true;
+    }
+
+    return false;
+  };
+
   const handleSaveStaff = async () => {
+    if (!addStaffModal) return;
     if (!newStaffId.trim() || !selectedShift) return;
     
     const { sectionIndex, dayIndex, shiftIndex: modalShiftIndex } = addStaffModal;
@@ -985,30 +1153,15 @@ export default function DutySchedule() {
     
     if (shiftIndex !== -1) {
       const staffIdUpper = newStaffId.trim().toUpperCase();
+      
+      if (checkNurseDutyConflict(sectionIndex, dayIndex, staffIdUpper, selectedShift)) {
+        return;
+      }
+      
       const shiftTime = sections[sectionIndex].shifts[shiftIndex].time;
       
       const currentDays = getWeekDays(weekOffset);
       const targetDate = toDateKey(currentDays[dayIndex].fullDate);
-      
-      try {
-        const overlapRes = await validateDutyOverlap(staffIdUpper, targetDate, shiftTime, Date.now());
-        if (overlapRes.data && overlapRes.data.conflict) {
-          setConfirmModal({
-            type: 'warning',
-            title: "Duty Conflict Detected",
-            message: `${overlapRes.data.message}. Do you still want to assign this shift?`,
-            confirmText: "Yes, Assign anyway",
-            cancelText: "Cancel",
-            onConfirm: () => {
-              applyStaffSave(sectionIndex, shiftIndex, dayIndex, staffIdUpper);
-              setConfirmModal(null);
-            }
-          });
-          return;
-        }
-      } catch (err) {
-        console.error("Error validating overlap", err);
-      }
       
       applyStaffSave(sectionIndex, shiftIndex, dayIndex, staffIdUpper);
     }
@@ -1269,38 +1422,12 @@ export default function DutySchedule() {
       const { sectionIndex, dayIndex } = assignMultipleModal;
       const tidiedStaffId = staffId.trim().toUpperCase();
       
+      if (checkNurseDutyConflict(sectionIndex, dayIndex, tidiedStaffId, selectedShiftForAssign)) {
+        return;
+      }
+      
       const currentDays = getWeekDays(weekOffset);
       const targetDate = toDateKey(currentDays[dayIndex].fullDate);
-      
-      // We will just validate the first applicable shift time for simplicity in multiple assign
-      let sampleTime = "";
-      const section = sections[sectionIndex];
-      if (section && section.shifts) {
-        const targetShift = section.shifts.find(s => selectedShiftForAssign === "ALL" || s.label === selectedShiftForAssign);
-        if (targetShift) sampleTime = targetShift.time;
-      }
-
-      if (sampleTime) {
-        try {
-          const overlapRes = await validateDutyOverlap(tidiedStaffId, targetDate, sampleTime);
-          if (overlapRes.data && overlapRes.data.conflict) {
-            setConfirmModal({
-              type: 'warning',
-              title: "Duty Conflict Detected",
-              message: `${overlapRes.data.message}. Do you still want to assign this shift?`,
-              confirmText: "Yes, Assign anyway",
-              cancelText: "Cancel",
-              onConfirm: () => {
-                applyAssignMultiple(sectionIndex, dayIndex, tidiedStaffId);
-                setConfirmModal(null);
-              }
-            });
-            return;
-          }
-        } catch (err) {
-          console.error("Error validating overlap", err);
-        }
-      }
       
       applyAssignMultiple(sectionIndex, dayIndex, tidiedStaffId);
     };

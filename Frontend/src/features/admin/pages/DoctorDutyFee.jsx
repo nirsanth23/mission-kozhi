@@ -1903,6 +1903,8 @@ function WardDutyView({
           wardAssignments={wardAssignments}
           setWardAssignments={setWardAssignments}
           WARD_DOCTOR_ASSIGNMENTS_KEY={WARD_DOCTOR_ASSIGNMENTS_KEY}
+          unitType={unitType}
+          wards={wards}
         />
       )}
     </div>
@@ -1911,10 +1913,18 @@ function WardDutyView({
 
 function WardAssignDoctorModal({
   wardAddModal, setWardAddModal, generalDoctors,
-  wardAssignments, setWardAssignments, WARD_DOCTOR_ASSIGNMENTS_KEY,
+  wardAssignments, setWardAssignments, WARD_DOCTOR_ASSIGNMENTS_KEY, unitType, wards,
 }) {
+  const getDocValue = (doc) => {
+    return doc.doctorId || doc.doctor_id || (doc.id ? `HMS-DOC-00${doc.id}` : doc.name);
+  };
+
+  const getDocLabel = (doc) => {
+    return doc.doctorId || doc.doctor_id || (doc.id ? `HMS-DOC-00${doc.id}` : doc.name);
+  };
+
   const [selectedDoctorName, setSelectedDoctorName] = useState(
-    generalDoctors.length > 0 ? generalDoctors[0].name : ""
+    generalDoctors.length > 0 ? getDocValue(generalDoctors[0]) : ""
   );
   const [selectedShift, setSelectedShift] = useState(wardAddModal?.shift || "Day Shift");
 
@@ -1922,6 +1932,39 @@ function WardAssignDoctorModal({
     if (!selectedDoctorName) return;
     const { wardId, dayIndex } = wardAddModal;
     const shiftsToAssign = selectedShift === "ALL" ? ["Day Shift", "Night Shift"] : [selectedShift];
+
+    // Conflict Check: A doctor can only be assigned to ONE shift per day across ALL rooms and ALL shifts
+    const ALL_SHIFTS = ["Day Shift", "Night Shift"];
+    let conflictFound = false;
+    let conflictingRoomName = "";
+    let conflictingShift = "";
+
+    Object.entries(wardAssignments || {}).forEach(([targetWardId, wardObj]) => {
+      ALL_SHIFTS.forEach(sName => {
+        // Skip exact same ward and shift being assigned
+        if (String(targetWardId) === String(wardId) && shiftsToAssign.includes(sName)) {
+          return;
+        }
+
+        const docList = (wardObj[sName] || {})[dayIndex] || [];
+        if (docList.includes(selectedDoctorName)) {
+          conflictFound = true;
+          const matchingRoom = (wards || []).find(w => String(w.id || w.name) === String(targetWardId));
+          conflictingRoomName = matchingRoom ? matchingRoom.name : targetWardId;
+          conflictingShift = sName;
+        }
+      });
+    });
+
+    if (conflictFound) {
+      Swal.fire({
+        icon: "error",
+        title: "Doctor Already Assigned!",
+        text: `Doctor ${selectedDoctorName} is already assigned to ${conflictingRoomName} (${conflictingShift}) on this day. A doctor can only be assigned to one shift per day.`,
+        confirmButtonColor: "#061E8A",
+      });
+      return;
+    }
 
     setWardAssignments(prev => {
       const ward = prev[wardId] || { "Day Shift": {}, "Night Shift": {} };
@@ -1975,8 +2018,8 @@ function WardAssignDoctorModal({
             >
               <option value="">Choose Doctor...</option>
               {generalDoctors.map((doc, idx) => (
-                <option key={doc.id || idx} value={doc.name}>
-                  {doc.name} {doc.specialization ? `(${doc.specialization})` : ''}
+                <option key={doc.id || idx} value={getDocValue(doc)}>
+                  {getDocLabel(doc)}
                 </option>
               ))}
             </select>
