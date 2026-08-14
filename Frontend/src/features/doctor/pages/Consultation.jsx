@@ -3,7 +3,7 @@ import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   ClipboardList, Pill, FlaskConical, Stethoscope, Clock,
   CheckCircle, AlertTriangle, FileText, ArrowLeft, User, Users,
-  Activity, Heart, Thermometer, ChevronRight, Phone, Accessibility
+  Activity, Heart, Thermometer, ChevronRight, Phone, Accessibility, Calendar
 } from 'lucide-react';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { updateDoctorAppointment, getDoctorAppointments, getTodaysRemainingAppointments } from '../api/appointmentsApi';
@@ -413,6 +413,8 @@ export default function Consultation() {
                 { label: 'Refer Specialist', icon: Users, path: `/doctor/patients/${id}/add-notes`, color: 'text-[#061E8A]' },
                 { label: 'Prescribe Medication', icon: Pill, path: `/doctor/patients/${id}/prescribe`, color: 'text-[#059669]' },
                 { label: 'Request Lab Test', icon: FlaskConical, path: `/doctor/patients/${id}/request-test`, color: 'text-[#D97706]' },
+                { label: 'Schedule Surgery', icon: Calendar, path: `/doctor/patients/${id}/schedule-surgery`, color: 'text-[#9333EA]' },
+                { label: 'Request Dressing', icon: ClipboardList, path: `/doctor/patients/${id}/request-dressing`, color: 'text-[#0EA5E9]' },
                 { label: 'View Patient Details', icon: User, path: `/doctor/patients/${id}`, color: 'text-[#7C3AED]' },
                 ...(patient?.isInpatient ? [
                   { label: 'Move Ward', icon: CheckCircle, path: `/doctor/patients/${id}/admit`, color: 'text-[#EF4444]' },

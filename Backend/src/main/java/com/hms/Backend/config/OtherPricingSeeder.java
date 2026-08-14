@@ -27,6 +27,7 @@ public class OtherPricingSeeder implements CommandLineRunner {
     private final AdminServiceLabNursePricingSectionRepository sectionRepository;
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void run(String... args) {
         System.out.println("Seeding Other Services pricing...");
 

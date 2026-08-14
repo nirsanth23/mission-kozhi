@@ -28,23 +28,7 @@ const StarOfLifeIcon = ({ className }) => (
   </svg>
 );
 
-const DEFAULT_APPOINTMENTS = [
-  { id: 1, time: '09:00 AM', name: 'Sarah Jenkins', type: 'Post-Op Follow-up', notes: 'Room 302 • General Surgery Dept.', status: 'CONFIRMED' },
-  { id: 2, time: '10:30 AM', name: 'Mark Thompson', type: 'Initial Consultation', notes: 'Virtual Call • Telemedicine', status: 'PENDING' },
-  { id: 3, time: '01:45 PM', name: 'Elena Rodriguez', type: 'Dialysis Review', notes: 'Room 105 • Nephrology', status: 'CONFIRMED' },
-];
-
-const DEFAULT_CURRENTLY_TREATING = {
-  name: 'Sarah Jenkins',
-  id: '#PX-9921',
-  room: 'Room 302',
-  avatar: 'https://randomuser.me/api/portraits/women/44.jpg'
-};
-
-const DEFAULT_NEXT_PATIENTS = [
-  { name: 'Mark Thompson', time: 'Est. 10:45 AM', initials: 'MT' },
-  { name: 'Elena Rodriguez', time: 'Est. 11:30 AM', initials: 'ER' }
-];
+// No default mock data fallbacks for appointments and next patients to keep it clean for new doctors
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -168,17 +152,16 @@ const Dashboard = () => {
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   };
 
-  // ─── Calculations based on API data (with Mock Fallbacks) ───
+  // ─── Calculations based on API data (NO Mock Fallbacks) ───
   const patientsSeenCount = useMemo(() => {
-    const seen = getTodaysAppointments(appointments).filter(
+    return getTodaysAppointments(appointments).filter(
       (a) => String(a.status || '').trim().toLowerCase() === 'completed'
     ).length;
-    return seen > 0 ? seen : 24;
   }, [appointments]);
 
   const avgWaitTimeStr = useMemo(() => {
     const remainingCount = upcomingAppointments.length;
-    return remainingCount > 0 ? `${remainingCount * 12} min` : '12 min';
+    return remainingCount > 0 ? `${remainingCount * 12} min` : '0 min';
   }, [upcomingAppointments]);
 
   const efficiencyScorePercent = useMemo(() => {
@@ -188,7 +171,7 @@ const Dashboard = () => {
       (a) => String(a.status || '').trim().toLowerCase() === 'completed'
     ).length;
     const score = totalToday > 0 ? Math.round((completedToday / totalToday) * 100) : 0;
-    return score > 0 ? `${score}%` : '94%';
+    return `${score}%`;
   }, [appointments]);
 
   const admissionsByDay = useMemo(() => {
@@ -230,12 +213,12 @@ const Dashboard = () => {
     const hasValues = admissionCounts.some(x => x > 0) || dischargeCounts.some(x => x > 0);
     if (!hasValues) {
       return [
-        { day: 'MON', admissions: 4, discharges: 3 },
-        { day: 'TUE', admissions: 6, discharges: 5 },
-        { day: 'ЛЕД', admissions: 5, discharges: 7 },
-        { day: 'THU', admissions: 3, discharges: 2 },
-        { day: 'FRI', admissions: 7, discharges: 6 },
-        { day: 'SAT', admissions: 4, discharges: 5 },
+        { day: 'MON', admissions: 0, discharges: 0 },
+        { day: 'TUE', admissions: 0, discharges: 0 },
+        { day: 'WED', admissions: 0, discharges: 0 },
+        { day: 'THU', admissions: 0, discharges: 0 },
+        { day: 'FRI', admissions: 0, discharges: 0 },
+        { day: 'SAT', admissions: 0, discharges: 0 },
       ];
     }
 
@@ -257,7 +240,7 @@ const Dashboard = () => {
         status: String(appt.status || 'PENDING').toUpperCase()
       }));
     }
-    return DEFAULT_APPOINTMENTS;
+    return [];
   }, [appointments]);
 
   const currentlyTreating = useMemo(() => {
@@ -269,7 +252,7 @@ const Dashboard = () => {
         avatar: `https://randomuser.me/api/portraits/${nextPatient?.sex === 'Female' ? 'women' : 'men'}/${String(nextPatient?.id || 44).replace(/\D/g, '') % 90}.jpg`
       };
     }
-    return DEFAULT_CURRENTLY_TREATING;
+    return null;
   }, [nextAppt, nextPatient]);
 
   const nextPatients = useMemo(() => {
@@ -280,7 +263,7 @@ const Dashboard = () => {
         initials: getInitials(appt.name)
       }));
     }
-    return DEFAULT_NEXT_PATIENTS;
+    return [];
   }, [upcomingAppointments]);
 
   // ─── Button Handlers ───
@@ -557,19 +540,25 @@ const Dashboard = () => {
                   Currently in Treatment
                 </span>
                 
-                <div className="bg-[#EAF6FF]/65 border border-[#EAF6FF] rounded-xl p-4 flex items-center gap-3.5 shadow-sm">
-                  <div className="w-11 h-11 rounded-full bg-blue-50/50 flex items-center justify-center border-2 border-white shadow-sm shrink-0">
-                    <User className="text-[#061E8A] w-6 h-6" />
+                {currentlyTreating ? (
+                  <div className="bg-[#EAF6FF]/65 border border-[#EAF6FF] rounded-xl p-4 flex items-center gap-3.5 shadow-sm">
+                    <div className="w-11 h-11 rounded-full bg-blue-50/50 flex items-center justify-center border-2 border-white shadow-sm shrink-0">
+                      <User className="text-[#061E8A] w-6 h-6" />
+                    </div>
+                    <div>
+                      <h4 className="font-extrabold text-[14px] text-[#061E8A] leading-tight">
+                        {currentlyTreating.name}
+                      </h4>
+                      <p className="text-[11.5px] text-gray-500 font-medium mt-0.5">
+                        ID: {currentlyTreating.id} • {currentlyTreating.room}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h4 className="font-extrabold text-[14px] text-[#061E8A] leading-tight">
-                      {currentlyTreating.name}
-                    </h4>
-                    <p className="text-[11.5px] text-gray-500 font-medium mt-0.5">
-                      ID: {currentlyTreating.id} • {currentlyTreating.room}
-                    </p>
+                ) : (
+                  <div className="text-gray-400 italic text-[11.5px] py-4 text-center bg-gray-50/50 rounded-xl border border-dashed border-gray-200">
+                    No active patients in treatment
                   </div>
-                </div>
+                )}
               </div>
 
               {/* Next Patient */}
@@ -578,29 +567,35 @@ const Dashboard = () => {
                   Next Patient
                 </span>
                 
-                <div className="flex flex-col gap-2.5">
-                  {nextPatients.map((patient, i) => (
-                    <div
-                      key={i}
-                      className="border border-gray-200/80 bg-white rounded-xl p-3.5 flex items-center justify-between hover:bg-gray-50/50 transition-colors shadow-2xs cursor-pointer"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-full bg-[#EAF6FF]/80 text-[#061E8A] font-bold flex items-center justify-center shrink-0">
-                          <span className="text-[11.5px] font-bold tracking-wide">{patient.initials}</span>
+                {nextPatients && nextPatients.length > 0 ? (
+                  <div className="flex flex-col gap-2.5">
+                    {nextPatients.map((patient, i) => (
+                      <div
+                        key={i}
+                        className="border border-gray-200/80 bg-white rounded-xl p-3.5 flex items-center justify-between hover:bg-gray-50/50 transition-colors shadow-2xs cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-full bg-[#EAF6FF]/80 text-[#061E8A] font-bold flex items-center justify-center shrink-0">
+                            <span className="text-[11.5px] font-bold tracking-wide">{patient.initials}</span>
+                          </div>
+                          <div>
+                            <h4 className="font-bold text-[13.5px] text-[#061E8A] leading-tight">
+                              {patient.name}
+                            </h4>
+                            <p className="text-[11px] text-gray-400 font-medium mt-0.5">
+                              {patient.time}
+                            </p>
+                          </div>
                         </div>
-                        <div>
-                          <h4 className="font-bold text-[13.5px] text-[#061E8A] leading-tight">
-                            {patient.name}
-                          </h4>
-                          <p className="text-[11px] text-gray-400 font-medium mt-0.5">
-                            {patient.time}
-                          </p>
-                        </div>
+                        <ChevronRight size={18} className="text-gray-300" />
                       </div>
-                      <ChevronRight size={18} className="text-gray-300" />
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-gray-400 italic text-[11.5px] py-4 text-center bg-gray-50/50 rounded-xl border border-dashed border-gray-200">
+                    No upcoming patients in queue
+                  </div>
+                )}
               </div>
 
               {/* Action Button */}
