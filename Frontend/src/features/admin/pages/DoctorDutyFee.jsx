@@ -83,13 +83,18 @@ export default function DutySchedule() {
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, []);
 
-  // Ward View & ICU View State
+  // Ward View & ICU View & OPD View & OT View State
   const [wards, setWards] = useState([]);
   const [icuUnits, setIcuUnits] = useState([]);
+  const [opdRooms, setOpdRooms] = useState([]);
+  const [otRooms, setOtRooms] = useState([]);
   const [isWardsLoading, setIsWardsLoading] = useState(false);
   const [generalDoctors, setGeneralDoctors] = useState([]);
+  const [surgeonDoctors, setSurgeonDoctors] = useState([]);
   const [wardEditingIndex, setWardEditingIndex] = useState(null);
   const [icuEditingIndex, setIcuEditingIndex] = useState(null);
+  const [opdEditingIndex, setOpdEditingIndex] = useState(null);
+  const [otEditingIndex, setOtEditingIndex] = useState(null);
   // wardAssignments: { [wardId]: { dayShift: { [dayIndex]: [doctorName, ...] }, nightShift: { [dayIndex]: [doctorName, ...] } } }
   const [wardAssignments, setWardAssignments] = useState({});
   const [wardAddModal, setWardAddModal] = useState(null); // { wardId, shift, dayIndex }
@@ -98,11 +103,73 @@ export default function DutySchedule() {
   const fetchRooms = async () => {
     setIsRoomsLoading(true);
     try {
-      const res = await fetch(`${API_HOST}/api/admin/consultation-rooms`, { headers: getAuthHeader() });
-      if (res.ok) {
-        const data = await res.json();
-        setRooms(data);
+      let existingRooms = [];
+      try {
+        const res = await fetch(`${API_HOST}/api/admin/consultation-rooms`, { headers: getAuthHeader() });
+        if (res.ok) {
+          existingRooms = await res.json();
+        }
+      } catch (e) {}
+
+      const roomList = [];
+
+      // Fetch Consultation Rooms created as beds/rooms in Ward Management
+      try {
+        const bedsRes = await fetch(`${API_HOST}/api/admin/beds`, { headers: getAuthHeader() });
+        if (bedsRes.ok) {
+          const allBeds = await bedsRes.json();
+          if (Array.isArray(allBeds)) {
+            allBeds.forEach(bed => {
+              const cat = (bed.roomCategory || "").toUpperCase();
+              if (cat === "CONSULTATION_ROOM" || cat === "CONSULTATION") {
+                let rNum = String(bed.bedNumber || "");
+                if (!rNum.toLowerCase().startsWith("room")) {
+                  rNum = `Room ${rNum}`;
+                }
+                const match = existingRooms.find(r => r.roomNumber?.toLowerCase() === rNum.toLowerCase());
+                roomList.push({
+                  id: bed.id,
+                  roomNumber: rNum,
+                  status: match ? match.status : (currentRoom === rNum ? "Occupied" : "Available"),
+                  assignedDoctor: match ? match.assignedDoctor : (currentRoom === rNum ? selectedDoctor.name : null)
+                });
+              }
+            });
+          }
+        }
+      } catch (bErr) {
+        console.warn("Failed to fetch beds for consultation rooms", bErr);
       }
+
+      // Fetch wards with CONSULTATION_ROOM clinicalAreaType
+      try {
+        const wardsRes = await fetch(`${API_HOST}/api/admin/wards`, { headers: getAuthHeader() });
+        if (wardsRes.ok) {
+          const allWards = await wardsRes.json();
+          if (Array.isArray(allWards)) {
+            const consultWards = allWards.filter(w => w.clinicalAreaType === "CONSULTATION_ROOM" || w.clinicalAreaType === "CONSULTATION");
+            consultWards.forEach(w => {
+              const rNum = w.name;
+              if (!roomList.some(r => r.roomNumber.toLowerCase() === rNum.toLowerCase())) {
+                const match = existingRooms.find(r => r.roomNumber?.toLowerCase() === rNum.toLowerCase());
+                roomList.push({
+                  id: w.id,
+                  roomNumber: rNum,
+                  status: match ? match.status : (currentRoom === rNum ? "Occupied" : "Available"),
+                  assignedDoctor: match ? match.assignedDoctor : (currentRoom === rNum ? selectedDoctor.name : null)
+                });
+              }
+            });
+          }
+        }
+      } catch (wErr) {}
+
+      // Fallback if no ward management rooms found
+      if (roomList.length === 0 && existingRooms.length > 0) {
+        existingRooms.forEach(r => roomList.push(r));
+      }
+
+      setRooms(roomList);
     } catch (err) {
       console.error("Failed to fetch rooms", err);
     } finally {
@@ -439,7 +506,7 @@ export default function DutySchedule() {
 
   // Fetch wards/ICU units and general doctors when switching to Ward/ICU view or on window focus
   useEffect(() => {
-    if (activeView !== "ward" && activeView !== "icu") return;
+    if (activeView !== "ward" && activeView !== "icu" && activeView !== "opd" && activeView !== "ot") return;
     let active = true;
 
     const fetchWardData = async () => {
@@ -457,6 +524,44 @@ export default function DutySchedule() {
           // Strictly filter ONLY ICU units created under "ICU Units" in Ward Management
           const icuWards = allWards.filter(w => w.clinicalAreaType === "ICU_UNIT");
           setIcuUnits(icuWards);
+
+          // OPD Rooms from Wards table
+          const opdFromWards = allWards.filter(w => w.clinicalAreaType === "OPD_ROOM" || w.clinicalAreaType === "OPD");
+          const opdList = opdFromWards.map(w => ({ id: w.id || `ward_${w.name}`, name: w.name }));
+
+          // OT Rooms from Wards table
+          const otFromWards = allWards.filter(w => w.clinicalAreaType === "OPERATION_THEATRE_ROOM" || w.clinicalAreaType === "OT_ROOM" || w.clinicalAreaType === "OT");
+          const otList = otFromWards.map(w => ({ id: w.id || `ward_${w.name}`, name: w.name }));
+
+          // Service Rooms created as beds
+          try {
+            const bedsRes = await fetch(`${API_HOST}/api/admin/beds`, { headers: getAuthHeader() });
+            if (active && bedsRes.ok) {
+              const allBeds = await bedsRes.json();
+              if (Array.isArray(allBeds)) {
+                allBeds.forEach(bed => {
+                  const cat = (bed.roomCategory || "").toUpperCase();
+                  const roomName = `Room ${bed.bedNumber}`;
+                  if (cat === "OPD_ROOM" || cat === "OPD") {
+                    if (!opdList.some(r => r.name === roomName)) {
+                      opdList.push({ id: `bed_${bed.id || bed.bedNumber}`, name: roomName });
+                    }
+                  } else if (cat === "OPERATION_THEATRE_ROOM" || cat === "OT_ROOM" || cat === "OT") {
+                    if (!otList.some(r => r.name === roomName)) {
+                      otList.push({ id: `bed_${bed.id || bed.bedNumber}`, name: roomName });
+                    }
+                  }
+                });
+              }
+            }
+          } catch (bErr) {
+            console.warn("Failed to fetch beds for service rooms", bErr);
+          }
+
+          if (active) {
+            setOpdRooms(opdList);
+            setOtRooms(otList);
+          }
         }
         
         // Fetch registered doctors
@@ -489,11 +594,18 @@ export default function DutySchedule() {
         // Filter ONLY General Medicine / General Practice doctors
         const generalDocs = docs.filter(d => {
           const spec = (d.specialization || "").toLowerCase();
-          return spec.includes("general") || spec.includes("medicine") || spec.includes("gp");
+          return (spec.includes("general") && !spec.includes("surgeon")) || spec.includes("medicine") || spec.includes("gp");
+        });
+
+        // Filter ONLY General Surgeon / Surgery doctors
+        const surgeonDocs = docs.filter(d => {
+          const spec = (d.specialization || "").toLowerCase();
+          return spec.includes("surgeon") || spec.includes("surgery");
         });
 
         if (active) {
           setGeneralDoctors(generalDocs.length > 0 ? generalDocs : docs);
+          setSurgeonDoctors(surgeonDocs.length > 0 ? surgeonDocs : docs);
         }
       } catch (e) {
         console.error("Ward data fetch error", e);
@@ -1307,30 +1419,10 @@ export default function DutySchedule() {
             </div>
 
             <div className="p-6 flex-1 overflow-y-auto">
-              <div className="mb-6 flex gap-3 items-end">
-                <div className="flex-1">
-                  <label className="block text-[12px] font-semibold text-[#64748B] mb-1.5 uppercase tracking-wider">New Room Number</label>
-                  <input
-                    type="text"
-                    value={newRoomNumber}
-                    onChange={(e) => setNewRoomNumber(e.target.value)}
-                    placeholder="e.g. Room 101"
-                    className="w-full h-[40px] px-3 border border-[#CBD5E1] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#061E8A]/30 focus:border-[#061E8A] transition-all"
-                  />
-                </div>
-                <button
-                  onClick={handleAddRoom}
-                  disabled={!newRoomNumber.trim()}
-                  className="h-[40px] px-5 bg-[#061E8A] text-white rounded-lg text-[13px] font-bold hover:bg-[#04155f] transition shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-                >
-                  <Plus size={16} /> Add Room
-                </button>
-              </div>
-
               {isRoomsLoading ? (
                 <div className="flex justify-center py-10"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#061E8A]"></div></div>
               ) : rooms.length === 0 ? (
-                <div className="text-center py-10 text-[#64748B] text-sm">No consultation rooms found. Create one above.</div>
+                <div className="text-center py-10 text-[#64748B] text-sm">No consultation rooms found. Create consultation rooms in Ward Management.</div>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
                   {rooms.map(room => (
@@ -1348,15 +1440,6 @@ export default function DutySchedule() {
                             </p>
                           )}
                         </div>
-                        {room.status === 'Available' && (
-                          <button 
-                            onClick={() => handleDeleteRoom(room.id)}
-                            className="text-[#94A3B8] hover:text-[#BA1A1A] transition cursor-pointer p-1"
-                            title="Delete Room"
-                          >
-                            <Trash size={16} />
-                          </button>
-                        )}
                       </div>
                       
                       {room.status === 'Available' && currentRoom !== room.roomNumber && (
@@ -1407,17 +1490,24 @@ export default function DutySchedule() {
         />
       )}
 
-      {/* ── OPD VIEW (BLANK PLACEHOLDER) ── */}
+      {/* ── OPD VIEW ── */}
       {activeView === "opd" && (
-        <div className="flex flex-col items-center justify-center min-h-[50vh] text-center px-6">
-          <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mb-4">
-            <svg width="32" height="32" fill="none" viewBox="0 0 24 24" stroke="#94a3b8" strokeWidth="1.5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
-            </svg>
-          </div>
-          <h3 className="text-[18px] font-bold text-slate-700 mb-2">OPD View</h3>
-          <p className="text-[14px] text-slate-400 font-medium">Coming soon — OPD doctor duty management will be available here.</p>
-        </div>
+        <WardDutyView
+          wards={opdRooms}
+          isWardsLoading={isWardsLoading}
+          generalDoctors={generalDoctors}
+          wardEditingIndex={opdEditingIndex}
+          setWardEditingIndex={setOpdEditingIndex}
+          wardAssignments={wardAssignments}
+          setWardAssignments={setWardAssignments}
+          wardAddModal={wardAddModal}
+          setWardAddModal={setWardAddModal}
+          wardDoctorSearch={wardDoctorSearch}
+          setWardDoctorSearch={setWardDoctorSearch}
+          getAuthHeader={getAuthHeader}
+          API_HOST={API_HOST}
+          unitType="OPD"
+        />
       )}
 
       {/* ── ICU VIEW ── */}
@@ -1440,17 +1530,24 @@ export default function DutySchedule() {
         />
       )}
 
-      {/* ── OPERATION THEATER VIEW (BLANK PLACEHOLDER) ── */}
+      {/* ── OPERATION THEATER VIEW ── */}
       {activeView === "ot" && (
-        <div className="flex flex-col items-center justify-center min-h-[50vh] text-center px-6">
-          <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mb-4">
-            <svg width="32" height="32" fill="none" viewBox="0 0 24 24" stroke="#94a3b8" strokeWidth="1.5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M14.25 9.75 16.5 12l-2.25 2.25m-4.5 0L7.5 12l2.25-2.25M6 20.25h12A2.25 2.25 0 0 0 20.25 18V6A2.25 2.25 0 0 0 18 3.75H6A2.25 2.25 0 0 0 3.75 6v12A2.25 2.25 0 0 0 6 20.25Z" />
-            </svg>
-          </div>
-          <h3 className="text-[18px] font-bold text-slate-700 mb-2">Operation Theater View</h3>
-          <p className="text-[14px] text-slate-400 font-medium">Coming soon — Operation Theater doctor duty management will be available here.</p>
-        </div>
+        <WardDutyView
+          wards={otRooms}
+          isWardsLoading={isWardsLoading}
+          generalDoctors={surgeonDoctors}
+          wardEditingIndex={otEditingIndex}
+          setWardEditingIndex={setOtEditingIndex}
+          wardAssignments={wardAssignments}
+          setWardAssignments={setWardAssignments}
+          wardAddModal={wardAddModal}
+          setWardAddModal={setWardAddModal}
+          wardDoctorSearch={wardDoctorSearch}
+          setWardDoctorSearch={setWardDoctorSearch}
+          getAuthHeader={getAuthHeader}
+          API_HOST={API_HOST}
+          unitType="OT"
+        />
       )}
     </div>
   );
@@ -1663,6 +1760,10 @@ function WardDutyView({
         <p className="text-slate-400 font-medium">
           {unitType === "ICU"
             ? "No ICU units found. Create ICU units in Ward Management to assign doctors here."
+            : unitType === "OPD"
+            ? "No OPD rooms found. Create OPD rooms in Ward Management to assign doctors here."
+            : unitType === "OT"
+            ? "No Operation Theater rooms found. Create Operation Theater rooms in Ward Management to assign doctors here."
             : "No wards found. Create wards in Ward Management to assign doctors here."}
         </p>
       </div>
@@ -1683,7 +1784,7 @@ function WardDutyView({
             <header className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50/40">
               <div className="flex items-center gap-3">
                 <h3 className="text-[17px] font-semibold text-slate-800">
-                  {ward.name} ({deptCode})
+                  {ward.name}
                 </h3>
                 <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500">
                   {getAssignedCount(wardId)} Staff Assigned

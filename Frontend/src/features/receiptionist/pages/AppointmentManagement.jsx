@@ -287,16 +287,28 @@ export default function AppointmentManagement() {
     });
   };
 
-  const handleOpenCreateForPatient = (patient) => {
+  const fetchNextOpdAppointmentNo = async () => {
+    try {
+      const todayStr = new Date().toISOString().split("T")[0];
+      const res = await fetch(`/api/receptionist/opd-appointments/next-number?date=${todayStr}`, { headers: getAuthHeaders() });
+      if (res.ok) {
+        const data = await res.json();
+        return data.nextAppointmentNo || 1;
+      }
+    } catch (e) {}
+    return 1;
+  };
+
+  const handleOpenCreateForPatient = async (patient) => {
+    const nextNo = await fetchNextOpdAppointmentNo();
     setOpdForm({
       patientId: patient.patientId || patient.id || "",
       patientName: patient.patientName || patient.name || "",
-      doctorName: "",
-      appointmentNo: "",
-      roomNo: "",
+      appointmentNo: String(nextNo),
       purpose: "",
-      totalAmount: "500.00",
-      paymentStatus: "Pending"
+      totalAmount: "2000.00",
+      paymentStatus: "Paid",
+      paymentMethod: "Cash"
     });
     setOpdCreateModalOpen(true);
   };
@@ -309,13 +321,14 @@ export default function AppointmentManagement() {
       const payload = {
         patientId: opdForm.patientId || "HMS-PAT-001",
         patientName: opdForm.patientName,
-        doctorName: opdForm.doctorName,
+        doctorName: opdForm.doctorName || "OPD Doctor",
         date: todayStr,
         appointmentNo: String(opdForm.appointmentNo || "1"),
         purposeOfVisit: opdForm.purpose ? opdForm.purpose.trim() : "",
         roomNo: opdForm.roomNo || "OPD Room 1",
-        totalPayment: parseFloat(opdForm.totalAmount) || 500.00,
-        paymentStatus: opdForm.paymentStatus || "Pending"
+        totalPayment: parseFloat(opdForm.totalAmount) || 2000.00,
+        paymentStatus: opdForm.paymentStatus || "Paid",
+        paymentMethod: opdForm.paymentMethod || "Cash"
       };
 
       // Save directly to opd_appointments database table
@@ -327,6 +340,30 @@ export default function AppointmentManagement() {
         },
         body: JSON.stringify(payload)
       });
+
+      // Post transaction to Consultation Billing (billing page -> consultation -> consultation transactions)
+      const billingPayload = {
+        patientName: opdForm.patientName,
+        doctorName: "OPD",
+        appointmentId: opdForm.patientId || "OPD-" + opdForm.appointmentNo,
+        date: todayStr,
+        amount: parseFloat(opdForm.totalAmount) || 2000.00,
+        method: opdForm.paymentMethod || "Cash",
+        status: "Paid"
+      };
+
+      try {
+        await fetch("/api/receptionist/consultation-billing", {
+          method: "POST",
+          headers: {
+            ...getAuthHeaders(),
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(billingPayload)
+        });
+      } catch (bErr) {
+        console.error("Error saving consultation billing transaction for OPD:", bErr);
+      }
 
 
 
@@ -1210,57 +1247,20 @@ export default function AppointmentManagement() {
                   )}
                 </div>
 
-                {/* 2. Doctor Name (Directly below Patient Name) */}
+                {/* 2. Appointment Number (Auto-generated Daily Sequence) */}
                 <div className="space-y-1 col-span-2">
-                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
-                    Doctor Name <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    value={opdForm.doctorName}
-                    onChange={(e) => handleDoctorSelectInOpdCreate(e.target.value)}
-                    className="w-full h-10 px-3 border border-slate-300 rounded-lg text-sm font-medium text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
-                  >
-                    <option value="">Select Doctor</option>
-                    {doctorsList.map(doc => {
-                      const docDisplayName = doc.name ? (doc.name.startsWith("Dr.") ? doc.name : `Dr. ${doc.name}`) : `Doctor #${doc.id}`;
-                      return (
-                        <option key={doc.id} value={docDisplayName}>
-                          {docDisplayName} {doc.specialization ? `(${doc.specialization})` : ""}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-
-                {/* 3. Appointment Number (Blank until Doctor selected) */}
-                <div className="space-y-1">
                   <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
                     Appointment Number
                   </label>
                   <input
                     type="text"
                     readOnly
-                    value={opdForm.appointmentNo ? `#${opdForm.appointmentNo}` : ""}
-                    placeholder="Select doctor first"
-                    className="w-full h-10 px-3.5 bg-blue-50/60 border border-blue-200 rounded-lg text-sm font-bold text-[#061E8A] cursor-not-allowed placeholder-slate-400 font-normal"
+                    value={opdForm.appointmentNo ? `#${opdForm.appointmentNo}` : "#1"}
+                    className="w-full h-10 px-3.5 bg-blue-50/60 border border-blue-200 rounded-lg text-sm font-bold text-[#061E8A] cursor-not-allowed"
                   />
                 </div>
 
-                {/* 4. Room No (Single input display, blank until Doctor selected) */}
-                <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
-                    Room No <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    readOnly
-                    value={opdForm.roomNo || (opdForm.doctorName ? "OPD Room 1" : "")}
-                    placeholder="Select doctor first"
-                    className="w-full h-10 px-3.5 bg-slate-100 border border-slate-200 rounded-lg text-sm font-semibold text-slate-800 cursor-not-allowed placeholder-slate-400 font-normal"
-                  />
-                </div>
-
-                {/* 5. Purpose of Visit (Blank by default) */}
+                {/* 3. Purpose of Visit */}
                 <div className="space-y-1 col-span-2">
                   <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
                     Purpose of Visit <span className="text-red-500">*</span>
@@ -1274,7 +1274,7 @@ export default function AppointmentManagement() {
                   />
                 </div>
 
-                {/* 6. Total Amount */}
+                {/* 4. Total Amount */}
                 <div className="space-y-1">
                   <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
                     Total Amount (LKR)
@@ -1283,22 +1283,39 @@ export default function AppointmentManagement() {
                     type="number"
                     value={opdForm.totalAmount}
                     onChange={(e) => setOpdForm(prev => ({ ...prev, totalAmount: e.target.value }))}
-                    className="w-full h-10 px-3.5 border border-slate-300 rounded-lg text-sm font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                    className="w-full h-10 px-3.5 border border-slate-300 rounded-lg text-sm font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   />
                 </div>
 
-                {/* 7. Payment Status */}
+                {/* 5. Payment Method */}
                 <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                    Payment Method
+                  </label>
+                  <select
+                    value={opdForm.paymentMethod || "Cash"}
+                    onChange={(e) => setOpdForm(prev => ({ ...prev, paymentMethod: e.target.value }))}
+                    className="w-full h-10 px-3 border border-slate-300 rounded-lg text-sm font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                  >
+                    <option value="Cash">Cash</option>
+                    <option value="Card">Card</option>
+                    <option value="Online">Online</option>
+                    <option value="Insurance">Insurance</option>
+                  </select>
+                </div>
+
+                {/* 6. Payment Status */}
+                <div className="space-y-1 col-span-2">
                   <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
                     Payment Status
                   </label>
                   <select
-                    value={opdForm.paymentStatus}
+                    value={opdForm.paymentStatus || "Paid"}
                     onChange={(e) => setOpdForm(prev => ({ ...prev, paymentStatus: e.target.value }))}
                     className="w-full h-10 px-3 border border-slate-300 rounded-lg text-sm font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                   >
-                    <option value="Pending">Pending</option>
                     <option value="Paid">Paid</option>
+                    <option value="Pending">Pending</option>
                   </select>
                 </div>
               </div>
@@ -1314,7 +1331,7 @@ export default function AppointmentManagement() {
                 </button>
                 <button
                   type="submit"
-                  disabled={isSavingOpd || !opdForm.doctorName || !opdForm.purpose || !opdForm.roomNo || !opdForm.patientName}
+                  disabled={isSavingOpd || !opdForm.purpose || !opdForm.patientName}
                   className="px-6 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white text-sm font-bold rounded-lg shadow-md transition-all flex items-center gap-2 disabled:opacity-50"
                 >
                   {isSavingOpd ? (

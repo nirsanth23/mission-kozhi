@@ -44,6 +44,7 @@ public class AdminDutyScheduleService {
     private final LabTechnicianNotificationRepository labTechnicianNotificationRepository;
     private final com.hms.Backend.nurse.repository.NurseNotificationRepository nurseNotificationRepository;
     private final WardRepository wardRepository;
+    private final com.hms.Backend.admin.repository.BedRepository bedRepository;
 
     public AdminDutyScheduleService(
             AdminDutyScheduleWeekRepository weekRepository,
@@ -51,13 +52,15 @@ public class AdminDutyScheduleService {
             ObjectMapper objectMapper,
             LabTechnicianNotificationRepository labTechnicianNotificationRepository,
             com.hms.Backend.nurse.repository.NurseNotificationRepository nurseNotificationRepository,
-            WardRepository wardRepository) {
+            WardRepository wardRepository,
+            com.hms.Backend.admin.repository.BedRepository bedRepository) {
         this.weekRepository = weekRepository;
         this.doctorFeeRepository = doctorFeeRepository;
         this.objectMapper = objectMapper;
         this.labTechnicianNotificationRepository = labTechnicianNotificationRepository;
         this.nurseNotificationRepository = nurseNotificationRepository;
         this.wardRepository = wardRepository;
+        this.bedRepository = bedRepository;
     }
 
     /**
@@ -82,6 +85,10 @@ public class AdminDutyScheduleService {
                 }
             } else if ("Nurses".equalsIgnoreCase(staffType) && "DRESSING_NURSE".equalsIgnoreCase(mainCategory)) {
                 if (syncMissingClinicalAreaWards(week, "DRESSING_ROOM")) {
+                    weekRepository.save(week);
+                }
+            } else if ("Nurses".equalsIgnoreCase(staffType) && ("OUTPATIENT_NURSE".equalsIgnoreCase(mainCategory) || "Outpatient Nurse".equalsIgnoreCase(mainCategory))) {
+                if (syncMissingOpdRooms(week)) {
                     weekRepository.save(week);
                 }
             } else if ("Nurses".equalsIgnoreCase(staffType) && ("Head Nurse".equalsIgnoreCase(mainCategory) || "HEAD_NURSE".equalsIgnoreCase(mainCategory))) {
@@ -900,6 +907,70 @@ public class AdminDutyScheduleService {
         return addedAny;
     }
 
+    private boolean syncMissingOpdRooms(AdminDutyScheduleWeek week) {
+        boolean addedAny = false;
+        List<String> opdRoomTitles = new ArrayList<>();
+        
+        java.util.List<com.hms.Backend.admin.model.Ward> opdWards = wardRepository.findByClinicalAreaTypeIgnoreCase("OPD_ROOM");
+        for (com.hms.Backend.admin.model.Ward ward : opdWards) {
+            opdRoomTitles.add(buildWardTitle(ward));
+        }
+
+        List<com.hms.Backend.admin.model.Bed> allBeds = bedRepository.findAll();
+        for (com.hms.Backend.admin.model.Bed bed : allBeds) {
+            if (bed.getRoomCategory() != null && 
+               (bed.getRoomCategory().equalsIgnoreCase("OPD_ROOM") || bed.getRoomCategory().equalsIgnoreCase("OPD"))) {
+                String roomTitle = "Room " + bed.getBedNumber();
+                if (!opdRoomTitles.contains(roomTitle)) {
+                    opdRoomTitles.add(roomTitle);
+                }
+            }
+        }
+
+        // Remove any doctor units accidentally present
+        boolean removed = week.getUnits().removeIf(u -> u.getUnitName().contains("(") && u.getUnitName().contains(")"));
+        if (removed) addedAny = true;
+
+        for (String title : opdRoomTitles) {
+            AdminDutyScheduleUnit unit = week.getUnits().stream()
+                .filter(u -> u.getUnitName().equalsIgnoreCase(title))
+                .findFirst()
+                .orElse(null);
+
+            if (unit == null) {
+                unit = new AdminDutyScheduleUnit();
+                unit.setScheduleWeek(week);
+                unit.setUnitName(title);
+                unit.setBadge("Draft Mode");
+                unit.setDotColor("bg-amber-400");
+                unit.setDisplayOrder(week.getUnits().size());
+                week.getUnits().add(unit);
+                addedAny = true;
+            }
+
+            if (unit.getShifts().isEmpty()) {
+                AdminDutyScheduleShift dayShift = new AdminDutyScheduleShift();
+                dayShift.setUnit(unit);
+                dayShift.setShiftLabel("Day Shift");
+                dayShift.setStartTime("08:00 AM");
+                dayShift.setEndTime("04:00 PM");
+                dayShift.setActiveDays("1,2,3,4,5,6,0");
+
+                AdminDutyScheduleShift nightShift = new AdminDutyScheduleShift();
+                nightShift.setUnit(unit);
+                nightShift.setShiftLabel("Night Shift");
+                nightShift.setStartTime("04:00 PM");
+                nightShift.setEndTime("12:00 AM");
+                nightShift.setActiveDays("1,2,3,4,5,6,0");
+
+                unit.getShifts().add(dayShift);
+                unit.getShifts().add(nightShift);
+                addedAny = true;
+            }
+        }
+        return addedAny;
+    }
+
     /**
      * Builds display title for a ward: "WardName (DeptCode)" or just "WardName" if no code.
      */
@@ -991,7 +1062,27 @@ public class AdminDutyScheduleService {
                 .collect(Collectors.toList());
         }
         if ("Nurses".equalsIgnoreCase(staffType) && "OUTPATIENT_NURSE".equalsIgnoreCase(mainCategory)) {
-            return new ArrayList<>();
+            List<String> opdRoomTitles = new ArrayList<>();
+            List<Ward> opdWards = wardRepository.findByClinicalAreaTypeIgnoreCase("OPD_ROOM");
+            for (Ward ward : opdWards) {
+                opdRoomTitles.add(buildWardTitle(ward));
+            }
+            List<com.hms.Backend.admin.model.Bed> allBeds = bedRepository.findAll();
+            for (com.hms.Backend.admin.model.Bed bed : allBeds) {
+                if (bed.getRoomCategory() != null && 
+                   (bed.getRoomCategory().equalsIgnoreCase("OPD_ROOM") || bed.getRoomCategory().equalsIgnoreCase("OPD"))) {
+                    String roomTitle = "Room " + bed.getBedNumber();
+                    if (!opdRoomTitles.contains(roomTitle)) {
+                        opdRoomTitles.add(roomTitle);
+                    }
+                }
+            }
+            return opdRoomTitles.stream()
+                .map(title -> section(title, Arrays.asList(
+                    shift("Day Shift", "08:00 AM - 04:00 PM"),
+                    shift("Night Shift", "04:00 PM - 12:00 AM")
+                )))
+                .collect(Collectors.toList());
         }
         if ("Nurses".equalsIgnoreCase(staffType) && "OT_NURSE".equalsIgnoreCase(mainCategory)) {
             List<Ward> otRooms = wardRepository.findByClinicalAreaTypeIgnoreCase("OPERATION_THEATRE_ROOM");

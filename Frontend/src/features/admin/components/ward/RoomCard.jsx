@@ -21,7 +21,9 @@ const RoomCard = ({ room }) => {
         </div>
       </div>
 
-      <h4 className="text-lg font-black text-gray-900 mb-1">Room {room.bedNumber}</h4>
+      <h4 className="text-lg font-black text-gray-900 mb-1">
+        {String(room.bedNumber || '').toLowerCase().startsWith('room') ? room.bedNumber : `Room ${room.bedNumber}`}
+      </h4>
       <div className="flex flex-col gap-2 mt-4">
         <p className="text-xs text-gray-400 font-bold uppercase tracking-widest">{room.roomCategory} Unit</p>
         
