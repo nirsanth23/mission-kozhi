@@ -36,6 +36,7 @@ import {
 import Swal from "sweetalert2";
 import { validatePhoneNumber, COUNTRY_PHONE_CONFIG } from "../../pharmacist/utils/phoneValidation.js";
 import { getAllBloodUnits, updateBloodUnit, deleteBloodUnit, getAllDonors, registerDonor, updateDonor, deleteDonor, getAllBloodRequests, updateBloodRequestStatus } from "../../../services/adminService";
+import AdminConfirmModal from "../components/AdminConfirmModal";
 
 // ─── Static Data ─────────────────────────────────────────────────────────────
 
@@ -172,6 +173,8 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
   // Loaded blood requests state
   const [bloodRequests, setBloodRequests] = useState([]);
   const [loadingRequests, setLoadingRequests] = useState(true);
+  const [approveRequestTarget, setApproveRequestTarget] = useState(null);
+  const [rejectRequestTarget, setRejectRequestTarget] = useState(null);
 
   useEffect(() => {
     const fetchRequests = async () => {
@@ -365,45 +368,34 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
       });
   }, [bloodRequests]);
 
-  const handleRejectTransfer = async (row, defaultReason = "") => {
-    const { value: reason, isConfirmed } = await Swal.fire({
-      title: "Reject Blood Transfer",
-      html: `Rejecting transfer request for patient <b>${row.patient}</b> (Blood Group: <b>${row.rawBloodGroup}</b>).`,
-      input: "textarea",
-      inputValue: defaultReason,
-      inputLabel: "Please enter the reason for rejection:",
-      inputPlaceholder: "e.g., Insufficient stock in storage refrigerator...",
-      showCancelButton: true,
-      confirmButtonColor: "#dc2626",
-      confirmButtonText: "Confirm Rejection",
-      inputValidator: (value) => {
-        if (!value || !value.trim()) {
-          return "You must provide a reason for rejection!";
-        }
-      }
-    });
+  const handleRejectTransfer = (row) => {
+    setRejectRequestTarget(row);
+  };
 
-    if (isConfirmed && reason) {
-      try {
-        await updateBloodRequestStatus(row.dbId, "Rejected", reason.trim());
-        setBloodRequests((prev) =>
-          prev.map((req) => (req.id === row.dbId ? { ...req, status: "Rejected" } : req))
-        );
-        Swal.fire({
-          icon: "success",
-          title: "Transfer Rejected",
-          text: "Blood transfer request rejected successfully.",
-          timer: 1600,
-          showConfirmButton: false,
-        });
-      } catch (err) {
-        console.error("Failed to reject request:", err);
-        Swal.fire({
-          icon: "error",
-          title: "Error",
-          text: "Failed to record rejection.",
-        });
-      }
+  const confirmRejectTransferAction = async (reason) => {
+    if (!rejectRequestTarget) return;
+    const row = rejectRequestTarget;
+    setRejectRequestTarget(null);
+
+    try {
+      await updateBloodRequestStatus(row.dbId, "Rejected", reason.trim());
+      setBloodRequests((prev) =>
+        prev.map((req) => (req.id === row.dbId ? { ...req, status: "Rejected" } : req))
+      );
+      Swal.fire({
+        icon: "success",
+        title: "Transfer Rejected",
+        text: "Blood transfer request rejected successfully.",
+        timer: 1600,
+        showConfirmButton: false,
+      });
+    } catch (err) {
+      console.error("Failed to reject request:", err);
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: "Failed to record rejection.",
+      });
     }
   };
 
@@ -431,11 +423,19 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
         confirmButtonColor: "#dc2626",
       }).then((result) => {
         if (result.isConfirmed) {
-          handleRejectTransfer(row, `Insufficient stock in inventory`);
+          handleRejectTransfer(row);
         }
       });
       return;
     }
+
+    setApproveRequestTarget({ row, matchingAvailableUnits, reqQty });
+  };
+
+  const executeAcceptTransfer = async () => {
+    if (!approveRequestTarget) return;
+    const { row, matchingAvailableUnits, reqQty } = approveRequestTarget;
+    setApproveRequestTarget(null);
 
     try {
       await updateBloodRequestStatus(row.dbId, "Approved");
@@ -465,7 +465,7 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
       Swal.fire({
         icon: "success",
         title: "Transfer Accepted",
-        text: `Blood unit transfer for ${row.patient} (${rawGroup}, ${reqQty} Unit${reqQty > 1 ? 's' : ''}) accepted and inventory updated.`,
+        text: `Blood unit transfer for ${row.patient} (${row.rawBloodGroup}, ${reqQty} Unit${reqQty > 1 ? 's' : ''}) accepted and inventory updated.`,
         timer: 1600,
         showConfirmButton: false,
       });
@@ -628,6 +628,39 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
           </div>
         </div>
       </div>
+
+      <AdminConfirmModal
+        open={!!approveRequestTarget}
+        title="Confirm Blood Transfer"
+        message={`Are you sure you want to approve and dispense ${approveRequestTarget?.reqQty} Unit(s) of ${approveRequestTarget?.row?.rawBloodGroup} blood for patient ${approveRequestTarget?.row?.patient}?`}
+        confirmText="Yes, Approve"
+        cancelText="Cancel"
+        confirmColor="bg-[#10B981] hover:bg-[#059669] focus:ring-emerald-500/20"
+        iconType="success"
+        onConfirm={executeAcceptTransfer}
+        onCancel={() => setApproveRequestTarget(null)}
+      />
+
+      <AdminConfirmModal
+        open={!!rejectRequestTarget}
+        title="Reject Blood Transfer"
+        message={`Are you sure you want to reject the transfer request for patient ${rejectRequestTarget?.patient}?`}
+        confirmText="Confirm Rejection"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        showReason={true}
+        reasonPlaceholder="-- Select Reason for Rejection --"
+        reasons={[
+          { value: "Insufficient stock in inventory", label: "Insufficient stock in inventory" },
+          { value: "Expired Stock", label: "Expired Stock" },
+          { value: "Transport Issues", label: "Transport / Logistical Issues" },
+          { value: "Patient Revised", label: "Patient Treatment Revised" },
+          { value: "Other", label: "Other (Specify...)" }
+        ]}
+        onConfirm={confirmRejectTransferAction}
+        onCancel={() => setRejectRequestTarget(null)}
+      />
     </div>
   );
 }
@@ -637,6 +670,7 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
 function BloodSamplesTab({ samples = [], loading, fetchSamples }) {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
+  const [deleteUnitTarget, setDeleteUnitTarget] = useState(null);
   const [bloodGroupFilter, setBloodGroupFilter] = useState("All");
   const filtered = samples.filter((s) => {
     const matchesSearch =
@@ -664,34 +698,29 @@ function BloodSamplesTab({ samples = [], loading, fetchSamples }) {
   };
 
   const handleDelete = (id, unitId) => {
-    Swal.fire({
-      title: "Delete Blood Unit?",
-      text: `Are you sure you want to permanently delete unit ${unitId}?`,
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#EF4444",
-      cancelButtonColor: "#061E8A",
-      confirmButtonText: "Yes, Delete",
-      cancelButtonText: "Cancel"
-    }).then(async (result) => {
-      if (result.isConfirmed) {
-        try {
-          await deleteBloodUnit(id);
-          Swal.fire({
-            toast: true,
-            position: "top-end",
-            icon: "success",
-            title: `Unit ${unitId} deleted successfully.`,
-            showConfirmButton: false,
-            timer: 2000
-          });
-          if (fetchSamples) fetchSamples();
-        } catch (err) {
-          console.error(err);
-          Swal.fire("Error", "Failed to delete blood unit.", "error");
-        }
-      }
-    });
+    setDeleteUnitTarget({ id, unitId });
+  };
+
+  const confirmDeleteUnitAction = async (reason) => {
+    if (!deleteUnitTarget) return;
+    const { id, unitId } = deleteUnitTarget;
+    setDeleteUnitTarget(null);
+
+    try {
+      await deleteBloodUnit(id);
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "success",
+        title: `Unit ${unitId} deleted successfully.`,
+        showConfirmButton: false,
+        timer: 2000
+      });
+      if (fetchSamples) fetchSamples();
+    } catch (err) {
+      console.error(err);
+      Swal.fire("Error", "Failed to delete blood unit.", "error");
+    }
   };
 
   return (
@@ -802,6 +831,26 @@ function BloodSamplesTab({ samples = [], loading, fetchSamples }) {
           </table>
         </div>
       </div>
+      <AdminConfirmModal
+        open={!!deleteUnitTarget}
+        title="Delete Blood Unit"
+        message={`Are you sure you want to permanently delete unit ${deleteUnitTarget?.unitId}? This action cannot be undone.`}
+        confirmText="Confirm Delete"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        showReason={true}
+        reasonPlaceholder="-- Select Reason for Disposal --"
+        reasons={[
+          { value: "Expired", label: "Expired Stock" },
+          { value: "Contaminated", label: "Contaminated / Infection Detected" },
+          { value: "Hemolysis", label: "Hemolysis / Storage Damage" },
+          { value: "Incorrect Entry", label: "Incorrect Entry" },
+          { value: "Other", label: "Other (Specify...)" }
+        ]}
+        onConfirm={confirmDeleteUnitAction}
+        onCancel={() => setDeleteUnitTarget(null)}
+      />
     </div>
   );
 }
@@ -812,6 +861,7 @@ function DonorManagementTab() {
   const [donors, setDonors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [deleteDonorTarget, setDeleteDonorTarget] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [errors, setErrors] = useState({});
   const [isSaving, setIsSaving] = useState(false);
@@ -1092,34 +1142,29 @@ function DonorManagementTab() {
   };
 
   const handleDelete = (id, name) => {
-    Swal.fire({
-      title: "Delete Blood Donor?",
-      text: `Are you sure you want to permanently delete donor ${name}?`,
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#EF4444",
-      cancelButtonColor: "#061E8A",
-      confirmButtonText: "Yes, Delete",
-      cancelButtonText: "Cancel"
-    }).then(async (result) => {
-      if (result.isConfirmed) {
-        try {
-          await deleteDonor(id);
-          Swal.fire({
-            toast: true,
-            position: "top-end",
-            icon: "success",
-            title: `Donor ${name} deleted successfully.`,
-            showConfirmButton: false,
-            timer: 2000
-          });
-          fetchDonors();
-        } catch (err) {
-          console.error(err);
-          Swal.fire("Error", "Failed to delete donor.", "error");
-        }
-      }
-    });
+    setDeleteDonorTarget({ id, name });
+  };
+
+  const confirmDeleteDonorAction = async (reason) => {
+    if (!deleteDonorTarget) return;
+    const { id, name } = deleteDonorTarget;
+    setDeleteDonorTarget(null);
+
+    try {
+      await deleteDonor(id);
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "success",
+        title: `Donor ${name} deleted successfully.`,
+        showConfirmButton: false,
+        timer: 2000
+      });
+      fetchDonors();
+    } catch (err) {
+      console.error(err);
+      Swal.fire("Error", "Failed to delete donor.", "error");
+    }
   };
 
   const handleCloseModal = () => {
@@ -1391,6 +1436,26 @@ function DonorManagementTab() {
           </div>
         </div>
       )}
+      <AdminConfirmModal
+        open={!!deleteDonorTarget}
+        title="Delete Blood Donor"
+        message={`Are you sure you want to permanently delete donor ${deleteDonorTarget?.name}? This action cannot be undone.`}
+        confirmText="Confirm Delete"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        showReason={true}
+        reasonPlaceholder="-- Select Reason for Deletion --"
+        reasons={[
+          { value: "Requested Removal", label: "Donor requested removal" },
+          { value: "Medical Ineligibility", label: "Permanently medically ineligible" },
+          { value: "Inactive / Relocated", label: "Donor relocated / inactive" },
+          { value: "Incorrect Entry", label: "Incorrect Entry" },
+          { value: "Other", label: "Other (Specify...)" }
+        ]}
+        onConfirm={confirmDeleteDonorAction}
+        onCancel={() => setDeleteDonorTarget(null)}
+      />
     </div>
   );
 }

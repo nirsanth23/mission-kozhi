@@ -12,6 +12,7 @@ import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import HeadNurseWardBeds from "./HeadNurseWardBeds";
+import NurseConfirmModal from "../component/common/NurseConfirmModal";
 
 export default function NurseBedWard() {
   const { assignmentType } = useNurseProfile();
@@ -48,6 +49,7 @@ function NurseBedWardInternal() {
   const [transferDate, setTransferDate] = useState("11/20/2024");
   const [transferTime, setTransferTime] = useState("02:30 PM");
   const [transferType, setTransferType] = useState("Internal Ward Transfer");
+  const [cancelAdmissionTarget, setCancelAdmissionTarget] = useState(null);
 
   const getSession = () => {
     return JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
@@ -268,27 +270,27 @@ function NurseBedWardInternal() {
         }
       }
     } else if (action === "cancel") {
-      const confirmed = await modal.confirm({
-        title: "Cancel Admission",
-        message: `Are you sure you want to cancel the admission for ${bed.patient}? This will delete the admission record and set the bed status to Available.`,
-        confirmText: "Yes, Cancel Admission",
-        cancelText: "Keep Admission"
-      });
-      if (confirmed) {
-        if (!bed.inpatientId) {
-          toast.error("Inpatient ID not found.");
-          return;
-        }
-        const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
-        try {
-          await nurseService.delete(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, { baseURL: '' });
-          toast.success("Admission cancelled successfully!");
-          fetchData();
-        } catch (err) {
-          console.error("Failed to cancel admission:", err);
-          toast.error("Failed to cancel admission.");
-        }
-      }
+      setCancelAdmissionTarget(bed);
+    }
+  };
+
+  const confirmCancelAdmissionAction = async (reason) => {
+    if (!cancelAdmissionTarget) return;
+    const bed = cancelAdmissionTarget;
+    setCancelAdmissionTarget(null);
+
+    if (!bed.inpatientId) {
+      toast.error("Inpatient ID not found.");
+      return;
+    }
+    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+    try {
+      await nurseService.delete(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, { baseURL: '' });
+      toast.success("Admission cancelled successfully!");
+      fetchData();
+    } catch (err) {
+      console.error("Failed to cancel admission:", err);
+      toast.error("Failed to cancel admission.");
     }
   };
 
@@ -752,6 +754,25 @@ function NurseBedWardInternal() {
           </div>
         </div>
       )}
+      <NurseConfirmModal
+        open={!!cancelAdmissionTarget}
+        title="Cancel Bed Admission"
+        message={`Are you sure you want to cancel the admission for ${cancelAdmissionTarget?.patient}? This will delete the admission record and set the bed status to Available.`}
+        confirmText="Confirm Cancel"
+        cancelText="Keep Admission"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        showReason={true}
+        reasonPlaceholder="-- Select Reason for Cancellation --"
+        reasons={[
+          { value: "Patient Decision", label: "Patient decided not to admit" },
+          { value: "Physician Revised", label: "Physician revised treatment plan" },
+          { value: "Incorrect Allocation", label: "Incorrect Bed / Ward allocation" },
+          { value: "Other", label: "Other (Specify...)" }
+        ]}
+        onConfirm={confirmCancelAdmissionAction}
+        onCancel={() => setCancelAdmissionTarget(null)}
+      />
     </NurseLayout>
   );
 }

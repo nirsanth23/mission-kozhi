@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
 import Swal from "sweetalert2";
 import { validatePhoneNumber, COUNTRY_PHONE_CONFIG } from "../../pharmacist/utils/phoneValidation.js";
+import AdminConfirmModal from "../components/AdminConfirmModal";
 import {
   Search,
   Filter,
@@ -47,6 +48,9 @@ export default function SupplierManagement() {
   } = useMedicines();
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [approveRequestTarget, setApproveRequestTarget] = useState(null);
+  const [rejectRequestTarget, setRejectRequestTarget] = useState(null);
   const [selectedCategory, setSelectedCategory] = useState("All Categories");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState(null);
@@ -345,46 +349,35 @@ export default function SupplierManagement() {
 
   // Delete handler
   const handleDelete = (supplier) => {
-    Swal.fire({
-      title: "Delete Supplier?",
-      text: `Are you sure you want to remove "${supplier.name}"? This action cannot be undone.`,
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#D84B4B",
-      cancelButtonColor: "#78909C",
-      confirmButtonText: "Yes, delete",
-      cancelButtonText: "Cancel",
-      borderRadius: "12px",
-      customClass: {
-        popup: 'shadow-2xl border border-gray-100 font-sans',
-        title: 'text-lg font-bold tracking-tight text-slate-800',
-        htmlContainer: 'text-sm text-gray-500 font-medium'
+    setDeleteTarget(supplier);
+  };
+
+  const confirmDeleteAction = async (reason) => {
+    if (!deleteTarget) return;
+    const supplier = deleteTarget;
+    setDeleteTarget(null);
+
+    try {
+      if (supplier.id) {
+        await deleteSupplier(supplier.id);
+        Swal.fire({
+          title: "Deleted!",
+          text: `Supplier has been removed from records. Reason: ${reason || "Not specified"}.`,
+          icon: "success",
+          confirmButtonColor: "#061E8A",
+          timer: 1500,
+          showConfirmButton: false
+        });
+        fetchSuppliers();
       }
-    }).then(async (result) => {
-      if (result.isConfirmed) {
-        try {
-          if (supplier.id) {
-            await deleteSupplier(supplier.id);
-            Swal.fire({
-              title: "Deleted!",
-              text: "Supplier has been removed from records.",
-              icon: "success",
-              confirmButtonColor: "#061E8A",
-              timer: 1500,
-              showConfirmButton: false
-            });
-            fetchSuppliers();
-          }
-        } catch (err) {
-          console.error("Failed to delete supplier:", err);
-          Swal.fire({
-            icon: "error",
-            title: "Delete Failed",
-            text: "Failed to remove the supplier from the server."
-          });
-        }
-      }
-    });
+    } catch (err) {
+      console.error("Failed to delete supplier:", err);
+      Swal.fire({
+        icon: "error",
+        title: "Delete Failed",
+        text: "Failed to remove the supplier from the server."
+      });
+    }
   };
 
   // Generate circular initials badge helper
@@ -785,79 +778,61 @@ export default function SupplierManagement() {
     );
   }
 
-  const handleApproveRequest = async (req) => {
-    Swal.fire({
-      title: "Approve Supplier?",
-      text: `Are you sure you want to approve "${req.name}"? This will save the supplier to the active directory.`,
-      icon: "question",
-      showCancelButton: true,
-      confirmButtonColor: "#10B981",
-      cancelButtonColor: "#EF4444",
-      confirmButtonText: "Yes, Approve",
-      cancelButtonText: "Cancel",
-      background: "#ffffff",
-      customClass: {
-        popup: "rounded-2xl"
-      }
-    }).then(async (result) => {
-      if (result.isConfirmed) {
-        try {
-          await approveSupplierRequest(req.id);
-          Swal.fire({
-            title: "Approved!",
-            text: `Supplier "${req.name}" is now active in the directory.`,
-            icon: "success",
-            confirmButtonColor: "#061E8A",
-            background: "#ffffff",
-            customClass: {
-              popup: "rounded-2xl"
-            }
-          });
-          fetchSuppliers();
-          fetchSupplierRequests?.();
-        } catch (e) {
-          console.error("Failed to approve supplier:", e);
-          Swal.fire("Error", "Failed to approve supplier request.", "error");
-        }
-      }
-    });
+  const handleApproveRequest = (req) => {
+    setApproveRequestTarget(req);
   };
 
-  const handleRejectRequest = async (req) => {
-    Swal.fire({
-      title: "Reject Request?",
-      text: `Are you sure you want to reject and delete the request for "${req.name}"?`,
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#EF4444",
-      cancelButtonColor: "#6B7280",
-      confirmButtonText: "Yes, Reject",
-      cancelButtonText: "Cancel",
-      background: "#ffffff",
-      customClass: {
-        popup: "rounded-2xl"
-      }
-    }).then(async (result) => {
-      if (result.isConfirmed) {
-        try {
-          await rejectSupplierRequest(req.id);
-          Swal.fire({
-            title: "Rejected",
-            text: `Supplier request for "${req.name}" was rejected and removed.`,
-            icon: "info",
-            confirmButtonColor: "#061E8A",
-            background: "#ffffff",
-            customClass: {
-              popup: "rounded-2xl"
-            }
-          });
-          fetchSupplierRequests?.();
-        } catch (e) {
-          console.error("Failed to reject supplier request:", e);
-          Swal.fire("Error", "Failed to reject supplier request.", "error");
+  const executeApproveRequest = async () => {
+    if (!approveRequestTarget) return;
+    const req = approveRequestTarget;
+    setApproveRequestTarget(null);
+
+    try {
+      await approveSupplierRequest(req.id);
+      Swal.fire({
+        title: "Approved!",
+        text: `Supplier "${req.name}" is now active in the directory.`,
+        icon: "success",
+        confirmButtonColor: "#061E8A",
+        background: "#ffffff",
+        customClass: {
+          popup: "rounded-2xl"
         }
-      }
-    });
+      });
+      fetchSuppliers();
+      fetchSupplierRequests?.();
+    } catch (e) {
+      console.error("Failed to approve supplier:", e);
+      Swal.fire("Error", "Failed to approve supplier request.", "error");
+    }
+  };
+
+  const handleRejectRequest = (req) => {
+    setRejectRequestTarget(req);
+  };
+
+  const executeRejectRequest = async (reason) => {
+    if (!rejectRequestTarget) return;
+    const req = rejectRequestTarget;
+    setRejectRequestTarget(null);
+
+    try {
+      await rejectSupplierRequest(req.id);
+      Swal.fire({
+        title: "Rejected",
+        text: `Supplier request for "${req.name}" was rejected and removed. Reason: ${reason || "Not specified"}.`,
+        icon: "info",
+        confirmButtonColor: "#061E8A",
+        background: "#ffffff",
+        customClass: {
+          popup: "rounded-2xl"
+        }
+      });
+      fetchSupplierRequests?.();
+    } catch (e) {
+      console.error("Failed to reject supplier request:", e);
+      Swal.fire("Error", "Failed to reject supplier request.", "error");
+    }
   };
 
   return (
@@ -1340,6 +1315,59 @@ export default function SupplierManagement() {
         document.body
       )}
 
+      <AdminConfirmModal
+        open={!!deleteTarget}
+        title={`Delete Supplier: ${deleteTarget?.name}`}
+        message={`Are you sure you want to remove "${deleteTarget?.name}"? This action cannot be undone.`}
+        confirmText="Confirm Delete"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        showReason={true}
+        reasonPlaceholder="-- Select Reason for Deletion --"
+        reasons={[
+          { value: "Inactive Service", label: "Supplier is no longer active" },
+          { value: "Pricing Issues", label: "Pricing / Cost issues" },
+          { value: "Quality Issues", label: "Product quality concerns" },
+          { value: "Contract Expired", label: "Contract Expired" },
+          { value: "Incorrect Entry", label: "Incorrect Entry" },
+          { value: "Other", label: "Other (Specify...)" }
+        ]}
+        onConfirm={confirmDeleteAction}
+        onCancel={() => setDeleteTarget(null)}
+      />
+      <AdminConfirmModal
+        open={!!approveRequestTarget}
+        title="Approve Supplier Request"
+        message={`Are you sure you want to approve "${approveRequestTarget?.name}"? This will save the supplier to the active directory.`}
+        confirmText="Yes, Approve"
+        cancelText="Cancel"
+        confirmColor="bg-[#10B981] hover:bg-[#059669] focus:ring-emerald-500/20"
+        iconType="success"
+        onConfirm={executeApproveRequest}
+        onCancel={() => setApproveRequestTarget(null)}
+      />
+
+      <AdminConfirmModal
+        open={!!rejectRequestTarget}
+        title="Reject Supplier Request"
+        message={`Are you sure you want to reject the supplier onboarding request for "${rejectRequestTarget?.name}"?`}
+        confirmText="Confirm Reject"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        showReason={true}
+        reasonPlaceholder="-- Select Reason for Rejection --"
+        reasons={[
+          { value: "Incomplete Details", label: "Incomplete details provided" },
+          { value: "Unverified Credentials", label: "Unverified credentials / license" },
+          { value: "Quality Verification Failed", label: "Quality verification failed" },
+          { value: "Incorrect Entry", label: "Incorrect Entry" },
+          { value: "Other", label: "Other (Specify...)" }
+        ]}
+        onConfirm={executeRejectRequest}
+        onCancel={() => setRejectRequestTarget(null)}
+      />
     </>
   );
 }

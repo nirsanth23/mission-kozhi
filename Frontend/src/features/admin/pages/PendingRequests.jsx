@@ -3,6 +3,7 @@ import React, { useState, useMemo, useEffect } from "react";
 import Swal from "sweetalert2";
 import axios from "axios";
 import { getAllInventoryItems, getAdminInventoryMedicines, transferAdminInventoryMedicineToPharmacy, createStockMovement, getPendingNurseSupplyRequests, approveNurseSupplyRequest, rejectNurseSupplyRequest } from "../../../services/adminService";
+import AdminConfirmModal from "../components/AdminConfirmModal";
 
 import {
   ClipboardList,
@@ -30,6 +31,8 @@ export default function PendingRequests() {
   const [requests, setRequests] = useState([]);
 
   const [selectedRequestId, setSelectedRequestId] = useState("");
+  const [approveTarget, setApproveTarget] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState(null);
 
   const loadRequests = async () => {
     try {
@@ -299,117 +302,94 @@ export default function PendingRequests() {
       return;
     }
 
+    setApproveTarget({ request, adminMed, requestedQty, availableStock });
+  };
+
+  const executeApprove = async () => {
+    if (!approveTarget) return;
+    const { request, adminMed, requestedQty, availableStock } = approveTarget;
+    setApproveTarget(null);
+
+    if (request.isDbRequest) {
+      try {
+        await approveNurseSupplyRequest(request.dbId, requestedQty);
+      } catch (dbErr) {
+        console.error("Failed to update status in DB:", dbErr);
+      }
+    } else {
+      try {
+        const transferId = adminMed.rawId || adminMed.id;
+        await transferAdminInventoryMedicineToPharmacy(transferId, requestedQty);
+      } catch (err) {
+        console.warn("Error transferring admin stock to pharmacy:", err);
+      }
+    }
+
+    const next = requests.filter((r) => r.id !== request.id);
+    updateRequestsState(next);
+
+    try {
+      const savedApproved = localStorage.getItem("hms_approved_notifications");
+      const approvedList = savedApproved ? JSON.parse(savedApproved) : [];
+      const newNotif = {
+        id: `approved-${request.id || Date.now()}`,
+        type: "approved-stock",
+        severity: "success",
+        title: "Stock Request Approved by Admin",
+        message: `Admin approved request #${request.id} for ${adminMed.name} (${requestedQty} units). Stocks dispatched to inventory.`,
+        medicineId: request.medicineId || adminMed.id,
+        route: request.medicineId ? `/medicines/${request.medicineId}` : "/inventory",
+        firstSeenAt: Date.now()
+      };
+      localStorage.setItem("hms_approved_notifications", JSON.stringify([newNotif, ...approvedList]));
+      
+      // Record stock movement entry in ledger for approved request (for local requests only)
+      if (!request.isDbRequest) {
+        const movementEntry = {
+          item: adminMed.name,
+          category: adminMed.group || "Medicines",
+          batchNo: adminMed.batchId || adminMed.sku || "N/A",
+          type: "OUT",
+          qty: -Math.abs(requestedQty),
+          sourceTarget: `Pharmacy (${request.department || "Requested Stock"})`,
+          user: "Admin (Approved Request)"
+        };
+        await createStockMovement(movementEntry);
+      }
+
+      window.dispatchEvent(new Event("storage"));
+      window.dispatchEvent(new Event("hms_notification_added"));
+      window.dispatchEvent(new Event("pharmacist-notifications-sync"));
+    } catch (e) {
+      console.error("Failed to save approved notification:", e);
+    }
+
     Swal.fire({
-      title: "Approve Request & Send Stocks?",
-      html: `Are you sure you want to approve request #${request.id} and dispatch <strong>${requestedQty}</strong> units of <strong>${adminMed.name}</strong>?<br/><br/><span class="text-xs text-emerald-600 font-bold">Available in Admin Stock: ${availableStock} units</span>`,
-      icon: "question",
-      showCancelButton: true,
-      confirmButtonColor: "#061E8A",
-      cancelButtonColor: "#78909C",
-      confirmButtonText: "Yes, Approve & Send Stocks",
-      cancelButtonText: "Cancel",
-      borderRadius: "12px",
-      customClass: {
-        popup: "shadow-2xl border border-gray-100 font-sans",
-        title: "text-lg font-bold text-slate-800",
-        htmlContainer: "text-sm text-gray-500 font-medium"
-      }
-    }).then(async (result) => {
-      if (result.isConfirmed) {
-        if (request.isDbRequest) {
-          try {
-            await approveNurseSupplyRequest(request.dbId, requestedQty);
-          } catch (dbErr) {
-            console.error("Failed to update status in DB:", dbErr);
-          }
-        } else {
-          try {
-            const transferId = adminMed.rawId || adminMed.id;
-            await transferAdminInventoryMedicineToPharmacy(transferId, requestedQty);
-          } catch (err) {
-            console.warn("Error transferring admin stock to pharmacy:", err);
-          }
-        }
-
-        const next = requests.filter((r) => r.id !== request.id);
-        updateRequestsState(next);
-
-        try {
-          const savedApproved = localStorage.getItem("hms_approved_notifications");
-          const approvedList = savedApproved ? JSON.parse(savedApproved) : [];
-          const newNotif = {
-            id: `approved-${request.id || Date.now()}`,
-            type: "approved-stock",
-            severity: "success",
-            title: "Stock Request Approved by Admin",
-            message: `Admin approved request #${request.id} for ${adminMed.name} (${requestedQty} units). Stocks dispatched to inventory.`,
-            medicineId: request.medicineId || adminMed.id,
-            route: request.medicineId ? `/medicines/${request.medicineId}` : "/inventory",
-            firstSeenAt: Date.now()
-          };
-          localStorage.setItem("hms_approved_notifications", JSON.stringify([newNotif, ...approvedList]));
-          
-          // Record stock movement entry in ledger for approved request (for local requests only)
-          if (!request.isDbRequest) {
-            const movementEntry = {
-              item: adminMed.name,
-              category: adminMed.group || "Medicines",
-              batchNo: adminMed.batchId || adminMed.sku || "N/A",
-              type: "OUT",
-              qty: -Math.abs(requestedQty),
-              sourceTarget: `Pharmacy (${request.department || "Requested Stock"})`,
-              user: "Admin (Approved Request)"
-            };
-            await createStockMovement(movementEntry);
-          }
-
-          window.dispatchEvent(new Event("storage"));
-          window.dispatchEvent(new Event("hms_notification_added"));
-          window.dispatchEvent(new Event("pharmacist-notifications-sync"));
-        } catch (e) {
-          console.error("Failed to save approved notification:", e);
-        }
-
-        Swal.fire({
-          icon: "success",
-          title: "Request Approved & Stocks Sent",
-          text: `Request #${request.id} for ${adminMed.name} has been approved and ${requestedQty} units have been transferred from Admin stock.`,
-          confirmButtonColor: "#061E8A"
-        });
-      }
+      icon: "success",
+      title: "Request Approved & Stocks Sent",
+      text: `Request #${request.id} for ${adminMed.name} has been approved and ${requestedQty} units have been transferred from Admin stock.`,
+      confirmButtonColor: "#061E8A"
     });
   };
 
   // Handle Reject Action
   const handleReject = (request) => {
     if (!request) return;
+    setRejectTarget(request);
+  };
+
+  const confirmRejectAction = (reason) => {
+    if (!rejectTarget) return;
+    const request = rejectTarget;
+    setRejectTarget(null);
+
+    executeReject(request, reason);
 
     Swal.fire({
-      title: "Reject Request?",
-      text: `Are you sure you want to reject and cancel purchase request #${request.id}?`,
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#D84B4B",
-      cancelButtonColor: "#78909C",
-      confirmButtonText: "Yes, Reject",
-      cancelButtonText: "Cancel",
-      borderRadius: "12px",
-      customClass: {
-        popup: "shadow-2xl border border-gray-100 font-sans",
-        title: "text-lg font-bold text-slate-800",
-        htmlContainer: "text-sm text-gray-500 font-medium"
-      }
-    }).then((result) => {
-      if (result.isConfirmed) {
-        executeReject(request, "Rejected by Admin");
-
-        Swal.fire({
-          icon: "info",
-          title: "Request Rejected",
-          text: `Request #${request.id} has been rejected and cancelled.`,
-          confirmButtonColor: "#061E8A"
-        });
-      }
+      icon: "info",
+      title: "Request Rejected",
+      text: `Request #${request.id} has been rejected and cancelled.`,
+      confirmButtonColor: "#061E8A"
     });
   };
 
@@ -721,6 +701,40 @@ export default function PendingRequests() {
           )}
         </div>
       </div>
+      
+      <AdminConfirmModal
+        open={!!approveTarget}
+        title={`Approve Pharmacy Item: ${approveTarget?.adminMed?.name}`}
+        message={`Are you sure you want to approve request #${approveTarget?.request?.id} and dispatch ${approveTarget?.requestedQty} units of ${approveTarget?.adminMed?.name}?`}
+        confirmText="Confirm Approval"
+        cancelText="Cancel"
+        confirmColor="bg-[#061E8A] hover:bg-[#0A2BA8] focus:ring-[#061E8A]/20"
+        iconType="success"
+        onConfirm={executeApprove}
+        onCancel={() => setApproveTarget(null)}
+      />
+
+      <AdminConfirmModal
+        open={!!rejectTarget}
+        title={`Reject Request: #${rejectTarget?.id}`}
+        message={`Are you sure you want to reject and cancel purchase request #${rejectTarget?.id}?`}
+        confirmText="Confirm Rejection"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        showReason={true}
+        reasonPlaceholder="-- Select Reason for Rejection --"
+        reasons={[
+          { value: "Out of Stock", label: "Out of Stock in Admin Inventory" },
+          { value: "Expired Stock", label: "Expired Stock" },
+          { value: "Supplier Delay", label: "Supplier Delay / Delayed Delivery" },
+          { value: "Discontinued Item", label: "Discontinued Medicine" },
+          { value: "Invalid Request", label: "Invalid Request Details" },
+          { value: "Other", label: "Other (Specify...)" }
+        ]}
+        onConfirm={confirmRejectAction}
+        onCancel={() => setRejectTarget(null)}
+      />
     </div>
   );
 }
