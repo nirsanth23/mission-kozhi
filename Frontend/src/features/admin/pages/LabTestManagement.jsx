@@ -537,7 +537,7 @@ export default function LabTestManagement() {
 
       {/* ── Add test modal ── */}
       {addModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 ">
           <form onSubmit={handleSaveAdd} className="bg-white rounded-2xl shadow-2xl p-6 w-[94%] max-w-[500px] max-h-[92vh] overflow-y-auto border border-slate-200">
             <h3 className="text-[17px] font-bold text-gray-900 mb-4 flex items-center gap-2">
               <Plus size={18} className="text-[#061E8A]" /> Add Laboratory Test
@@ -627,7 +627,7 @@ export default function LabTestManagement() {
 
       {/* ── Edit test modal ── */}
       {editModalItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 ">
           <form onSubmit={handleSaveEdit} className="bg-white rounded-2xl shadow-2xl p-6 w-[94%] max-w-[500px] max-h-[92vh] overflow-y-auto border border-slate-200">
             <h3 className="text-[17px] font-bold text-gray-900 mb-4 flex items-center gap-2">
               <Pencil size={18} className="text-[#E89929]" /> Edit Laboratory Test
@@ -715,7 +715,7 @@ export default function LabTestManagement() {
 
       {/* ── Delete confirm modal ── */}
       {deleteConfirmItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-500/35 backdrop-blur-[1px]">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 ">
           <div className="bg-white rounded-2xl shadow-2xl p-6 w-[80%] max-w-[400px] border border-slate-200">
             <h3 className="text-[16px] font-bold text-gray-900 mb-2">Confirm Delete</h3>
             <p className="text-sm text-gray-600 mb-6">

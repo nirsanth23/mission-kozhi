@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
+import Swal from "sweetalert2";
 import { SHORTAGE_THRESHOLD, getInventoryMetrics } from "../utils/inventoryMetrics.js";
 import { derivePriority } from "../utils/prescriptionViewModels.js";
 import {
@@ -105,7 +106,7 @@ function formatOverviewDate(reference = new Date()) {
 export default function Dashboard() {
   const navigate = useNavigate();
   const { medicines } = useMedicines();
-  const { pendingPrescriptions, patientHistory } = usePrescription();
+  const { pendingPrescriptions, patientHistory, cancelPrescription } = usePrescription();
 
   const { medicinesAvailable, lowStockCount, expiredStockCount, isInventoryBad } = useMemo(
     () => getInventoryMetrics(medicines, []),
@@ -118,11 +119,52 @@ export default function Dashboard() {
     () => patientHistory.filter((entry) => isSameDay(entry.dispensedAt)).length,
     [patientHistory]
   );
+  const overduePrescriptions = useMemo(() => {
+    const now = new Date();
+    return pendingPrescriptions.filter(p => {
+      if (!p.queuedAt) return false;
+      const timeDiff = now - new Date(p.queuedAt);
+      return timeDiff > 24 * 60 * 60 * 1000;
+    });
+  }, [pendingPrescriptions]);
 
+  const handleCancelOverdue = (p) => {
+    Swal.fire({
+      title: "Cancel Overdue Prescription?",
+      text: `Are you sure you want to cancel the pending prescription for ${p.patientName || p.pid || "this patient"}?`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#d33",
+      cancelButtonColor: "#3085d6",
+      confirmButtonText: "Yes, cancel it!",
+      cancelButtonText: "No, keep pending"
+    }).then(async (result) => {
+      if (result.isConfirmed) {
+        try {
+          await cancelPrescription(p.dbId, "Cancelled due to being overdue for more than 24 hours");
+          Swal.fire({
+            title: "Cancelled!",
+            text: "Prescription has been cancelled and soft-deleted.",
+            icon: "success",
+            timer: 1800,
+            showConfirmButton: false
+          });
+        } catch (err) {
+          console.error(err);
+          Swal.fire("Error", "Failed to cancel the prescription.", "error");
+        }
+      }
+    });
+  };
   const queueRows = useMemo(
-    () =>
-      [...pendingPrescriptions]
+    () => {
+      return [...pendingPrescriptions]
         .sort((a, b) => {
+          const priorityOrder = { CRITICAL: 1, URGENT: 2, ROUTINE: 3 };
+          const pA = priorityOrder[derivePriority(a)] || 3;
+          const pB = priorityOrder[derivePriority(b)] || 3;
+          if (pA !== pB) return pA - pB;
+
           const aTime = a.queuedAt ? new Date(a.queuedAt).getTime() : Number.MAX_SAFE_INTEGER;
           const bTime = b.queuedAt ? new Date(b.queuedAt).getTime() : Number.MAX_SAFE_INTEGER;
           return aTime - bTime;
@@ -143,48 +185,11 @@ export default function Dashboard() {
             status: normalizeStatus(rawStatus),
             duration: getDurationSummary(item.items),
           };
-        }),
+        });
+    },
     [pendingPrescriptions]
   );
 
-  const criticalInventoryItems = useMemo(
-    () =>
-      [...medicines]
-        .filter((m) => (m.activeStock ?? 0) < SHORTAGE_THRESHOLD || (m.expiredStock ?? 0) > 0)
-        .sort((a, b) => {
-          // Sort so expired or out-of-stock items come first
-          const aExpired = (a.expiredStock ?? 0) > 0;
-          const bExpired = (b.expiredStock ?? 0) > 0;
-          if (aExpired !== bExpired) return bExpired ? 1 : -1;
-
-          const aStock = a.activeStock ?? 0;
-          const bStock = b.activeStock ?? 0;
-          return aStock - bStock;
-        })
-        .slice(0, 3)
-        .map((medicine) => {
-          const stock = medicine.activeStock ?? 0;
-          const expired = medicine.expiredStock ?? 0;
-
-          let statusMode = "low";
-          let units = `${stock} UNITS`;
-
-          if (expired > 0) {
-            statusMode = "expired";
-            units = `${expired} EXPIRED`;
-          } else if (stock === 0) {
-            statusMode = "out";
-            units = "OUT OF STOCK";
-          }
-
-          return {
-            name: medicine.name,
-            units,
-            statusMode,
-          };
-        }),
-    [medicines]
-  );
 
   const throughputBuckets = useMemo(
     () => getThroughputBuckets(patientHistory),
@@ -214,7 +219,6 @@ export default function Dashboard() {
   const criticalTrendColor = lowStockCount === 0 ? undefined : 'text-orange-500';
   const expiredFontColor = expiredStockCount === 0 ? undefined : '#BA1A1A';
   const expiredTrendColor = expiredStockCount === 0 ? undefined : '#BA1A1A';
-
   return (
     <div className="bg-[#F2F4F7] min-h-screen p-8">
       {/* HEADER SECTION */}
@@ -226,17 +230,37 @@ export default function Dashboard() {
           </p>
         </div>
         <div className="flex gap-3">
-          <button className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2 rounded-lg font-bold text-slate-700 text-xs shadow-sm hover:bg-slate-50 transition-colors">
-            <Download size={16} /> Export Metrics
-          </button>
           <button
             onClick={() => navigate("/medicines/new")}
-            className="flex items-center gap-2 bg-[#061E8A] px-4 py-2 rounded-lg font-bold text-white text-xs hover:bg-[#04155f] shadow-md shadow-blue-900/10 transition-colors"
+            className="flex items-center gap-2 bg-[#061E8A] px-4 py-2 rounded-lg font-bold text-white text-xs hover:bg-[#04155f] shadow-md shadow-blue-900/10 transition-colors cursor-pointer"
           >
             <Plus size={16} /> Add Medicine
           </button>
         </div>
       </div>
+
+      {/* OVERDUE PRESCRIPTIONS WARNING BANNERS */}
+      {overduePrescriptions.map((p) => (
+        <div key={p.dbId || p.pid} className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl flex items-center justify-between shadow-sm animate-in fade-in slide-in-from-top-2 duration-300">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-red-100 text-red-600 rounded-lg shrink-0">
+              <AlertCircle size={18} />
+            </div>
+            <div>
+              <p className="text-xs font-black text-red-800 uppercase tracking-wide">Pending Action Required</p>
+              <p className="text-sm font-semibold text-red-700 mt-0.5">
+                Prescription for <span className="font-extrabold">{p.patientName || p.pid || "Unknown Patient"}</span> has been pending for over 24 hours (Received: {new Date(p.queuedAt).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}).
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => handleCancelOverdue(p)}
+            className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold shadow-md shadow-red-900/10 transition-colors shrink-0 cursor-pointer"
+          >
+            Cancel Prescription
+          </button>
+        </div>
+      ))}
 
       {/* TOP STAT CARDS (Standardized Look with color parameters) */}
       <div className="grid grid-cols-4 gap-6 mb-8">
@@ -343,9 +367,9 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* RIGHT: Hourly Throughput & Actions */}
-        <div className="col-span-4 space-y-6">
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+        {/* RIGHT: Hourly Throughput */}
+        <div className="col-span-4 flex flex-col">
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex-1 flex flex-col justify-between">
             <div className="flex justify-between items-start mb-4">
               <div>
                 <h3 className="font-extrabold text-slate-800 text-sm">Hourly Throughput</h3>
@@ -353,57 +377,32 @@ export default function Dashboard() {
               </div>
               <MoreHorizontal size={16} className="text-slate-400" />
             </div>
-            <div className="h-28 flex items-end justify-between gap-2 px-1 mb-2">
+            <div className="flex-1 flex items-end justify-between gap-2 px-1 mb-2 min-h-[220px]">
               {throughputBuckets.map((bucket, i) => {
-                const height = `${Math.max((bucket.count / maxThroughput) * 100, bucket.count > 0 ? 25 : 10)}%`;
+                const height = bucket.count > 0
+                  ? `${Math.max((bucket.count / maxThroughput) * 100, 25)}%`
+                  : "0%";
                 return (
-                  <div key={`${bucket.label}-${i}`} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
-                    <div className="w-full rounded-t bg-[#061E8A] opacity-90 hover:opacity-100 transition-opacity" style={{ height }} />
-                    <span className="text-[9px] font-bold text-slate-400">{bucket.label}</span>
+                  <div key={`${bucket.label}-${i}`} className="group relative flex h-full flex-1 flex-col items-center justify-end gap-1.5">
+                    {/* Tooltip */}
+                    {bucket.count > 0 && (
+                      <div className="absolute bottom-full mb-2 hidden group-hover:flex flex-col items-center pointer-events-none z-10 transition-all duration-200">
+                        <div className="bg-slate-800 text-white text-[9px] font-extrabold px-2 py-1 rounded shadow-md whitespace-nowrap">
+                          {bucket.count} dispensed
+                        </div>
+                        <div className="w-1.5 h-1.5 bg-slate-800 rotate-45 -mt-0.5" />
+                      </div>
+                    )}
+                    <div
+                      className="w-full rounded-t bg-[#061E8A] opacity-90 hover:opacity-100 transition-opacity cursor-pointer"
+                      style={{ height }}
+                    />
+                    <span className="text-[9px] font-bold text-slate-400 select-none">{bucket.label}</span>
                   </div>
                 );
               })}
             </div>
           </div>
-
-          <div className="bg-[#061E8A] p-6 rounded-2xl text-white shadow-lg shadow-blue-900/10">
-            <h3 className="text-xs font-bold uppercase tracking-wider mb-4">Pharmacy Actions</h3>
-            <div className="grid grid-cols-2 gap-2 text-[9px] font-black tracking-wider uppercase">
-              <button onClick={() => navigate("/inventory")} className="bg-white/10 hover:bg-white/20 p-3.5 rounded-xl flex flex-col items-center gap-2 transition-all">SCAN MED</button>
-              <button onClick={() => navigate("/inventory")} className="bg-white/10 hover:bg-white/20 p-3.5 rounded-xl flex flex-col items-center gap-2 transition-all">ADJUST STOCK</button>
-              <button className="bg-white/10 hover:bg-white/20 p-3.5 rounded-xl flex flex-col items-center gap-2 transition-all">PRINT LABELS</button>
-              <button className="bg-white/10 hover:bg-white/20 p-3.5 rounded-xl flex flex-col items-center gap-2 transition-all">CLINICAL REVIEW</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* BOTTOM: Critical Inventory Items */}
-      <div className="mt-8">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-sm font-extrabold text-[#061E8A] uppercase tracking-wider">Critical Inventory Items</h2>
-          <button
-            onClick={() => navigate("/inventory")}
-            className="text-blue-600 font-extrabold text-xs hover:underline"
-          >
-            View Procurement Dashboard ↗
-          </button>
-        </div>
-        <div className="grid grid-cols-3 gap-6">
-          {criticalInventoryItems.length === 0 ? (
-            <div className="col-span-3 rounded-xl bg-white p-6 text-center text-xs font-bold text-slate-400 shadow-sm border border-slate-100">
-              No critical inventory items found.
-            </div>
-          ) : (
-            criticalInventoryItems.map((item) => (
-              <InventoryItemCard
-                key={item.name}
-                name={item.name}
-                units={item.units}
-                statusMode={item.statusMode}
-              />
-            ))
-          )}
         </div>
       </div>
     </div>
@@ -443,29 +442,5 @@ function InventoryStatCard({ label, value, trend, isBlueBorder, isRedBorder, isO
         {trend}
       </p>
     </button>
-  );
-}
-
-function InventoryItemCard({ name, units, statusMode }) {
-  const styleMap = {
-    out: { bg: "bg-red-50 text-red-600 border-red-100", labelBg: "bg-red-100 text-red-700" },
-    expired: { bg: "bg-red-50 text-red-600 border-red-100", labelBg: "bg-red-100 text-red-700" },
-    low: { bg: "bg-orange-50 text-orange-500 border-orange-100", labelBg: "bg-orange-100 text-orange-500" },
-    ok: { bg: "bg-blue-50 text-blue-600 border-blue-100", labelBg: "bg-slate-100 text-slate-500" }
-  };
-  const currentStyle = styleMap[statusMode] || styleMap.ok;
-
-  return (
-    <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex justify-between items-center">
-      <div className="flex items-center gap-3">
-        <div className={`p-2 rounded-lg border ${currentStyle.bg}`}>
-          <AlertCircle size={16} />
-        </div>
-        <span className="font-extrabold text-xs text-slate-700">{name}</span>
-      </div>
-      <span className={`text-[9px] font-black px-2 py-0.5 rounded tracking-wide ${currentStyle.labelBg}`}>
-        {units}
-      </span>
-    </div>
   );
 }

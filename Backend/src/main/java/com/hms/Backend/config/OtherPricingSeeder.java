@@ -20,6 +20,7 @@ import com.hms.Backend.admin.repository.AdminServiceOtherPricingRepository;
 @ConditionalOnProperty(prefix = "app.data.seed", name = "enabled", havingValue = "true", matchIfMissing = false)
 @Order(15)
 @lombok.RequiredArgsConstructor
+@org.springframework.transaction.annotation.Transactional
 public class OtherPricingSeeder implements CommandLineRunner {
 
     private final AdminServiceOtherPricingRepository pricingRepository;

@@ -34,6 +34,7 @@ import {
   Trash2,
 } from "lucide-react";
 import Swal from "sweetalert2";
+import { validatePhoneNumber, COUNTRY_PHONE_CONFIG } from "../../pharmacist/utils/phoneValidation.js";
 import { getAllBloodUnits, updateBloodUnit, deleteBloodUnit, getAllDonors, registerDonor, updateDonor, deleteDonor, getAllBloodRequests, updateBloodRequestStatus } from "../../../services/adminService";
 
 // ─── Static Data ─────────────────────────────────────────────────────────────
@@ -816,6 +817,129 @@ function DonorManagementTab() {
   const [isSaving, setIsSaving] = useState(false);
   const [editingDonorId, setEditingDonorId] = useState(null);
 
+  const parsePhoneField = (phoneStr) => {
+    if (!phoneStr) return { countryCode: "+94", local: "" };
+    const cleanStr = phoneStr.trim();
+    const sortedCodes = Object.keys(COUNTRY_PHONE_CONFIG)
+      .map(c => `+${c}`)
+      .sort((a, b) => b.length - a.length);
+
+    for (const cc of sortedCodes) {
+      if (cleanStr.startsWith(cc)) {
+        let localPart = cleanStr.substring(cc.length).trim();
+        return { countryCode: cc, local: localPart };
+      }
+    }
+    if (cleanStr.startsWith("+")) {
+      const parts = cleanStr.split(" ");
+      if (parts.length > 1) {
+        return { countryCode: parts[0], local: parts.slice(1).join(" ") };
+      }
+    }
+    return { countryCode: "+94", local: cleanStr };
+  };
+
+  const [selectedCountryCode, setSelectedCountryCode] = useState("+94");
+  const [localPhone, setLocalPhone] = useState("");
+
+  const sortedCountries = useMemo(() => {
+    return Object.entries(COUNTRY_PHONE_CONFIG)
+      .map(([code, details]) => ({
+        code: `+${code}`,
+        name: details.name,
+        length: details.length
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, []);
+
+  const getPhonePlaceholder = () => {
+    const cleanCC = selectedCountryCode.replace("+", "");
+    const config = COUNTRY_PHONE_CONFIG[cleanCC];
+    if (config) {
+      return `e.g. ${config.length} digits number`;
+    }
+    return "e.g. 9 digits number";
+  };
+
+  const handleCountryCodeChange = (code) => {
+    setErrors(prev => ({ ...prev, phone: null }));
+    setSelectedCountryCode(code);
+    
+    const cleanCC = code.replace("+", "");
+    const config = COUNTRY_PHONE_CONFIG[cleanCC];
+    const maxLength = config ? config.length : (15 - cleanCC.length);
+    
+    const digitsOnly = localPhone.replace(/\D/g, "");
+    if (digitsOnly.length > maxLength) {
+      const countryName = config ? config.name : "this country code";
+      setErrors(prev => ({
+        ...prev,
+        phone: `For ${countryName} (+${cleanCC}), the phone number cannot exceed ${maxLength} digits.`
+      }));
+      
+      let keptDigits = 0;
+      let truncated = "";
+      for (let i = 0; i < localPhone.length; i++) {
+        const char = localPhone[i];
+        if (/\d/.test(char)) {
+          if (keptDigits < maxLength) {
+            keptDigits++;
+            truncated += char;
+          }
+        } else {
+          truncated += char;
+        }
+      }
+      setLocalPhone(truncated);
+      const combined = truncated.trim() ? (code + " " + truncated.trim()) : "";
+      setForm(p => ({ ...p, phone: combined }));
+      return;
+    }
+
+    const combined = localPhone.trim() ? (code + " " + localPhone.trim()) : "";
+    setForm(p => ({ ...p, phone: combined }));
+  };
+
+  const handleLocalPhoneChange = (val) => {
+    setErrors(prev => ({ ...prev, phone: null }));
+    const sanitized = val.replace(/[^\d\s\-()]/g, "");
+    const digitsOnly = sanitized.replace(/\D/g, "");
+
+    const cleanCC = selectedCountryCode.replace("+", "");
+    const config = COUNTRY_PHONE_CONFIG[cleanCC];
+    const maxLength = config ? config.length : (15 - cleanCC.length);
+
+    if (digitsOnly.length > maxLength) {
+      const countryName = config ? config.name : "this country code";
+      setErrors(prev => ({
+        ...prev,
+        phone: `For ${countryName} (+${cleanCC}), the phone number cannot exceed ${maxLength} digits.`
+      }));
+      
+      let keptDigits = 0;
+      let truncated = "";
+      for (let i = 0; i < sanitized.length; i++) {
+        const char = sanitized[i];
+        if (/\d/.test(char)) {
+          if (keptDigits < maxLength) {
+            keptDigits++;
+            truncated += char;
+          }
+        } else {
+          truncated += char;
+        }
+      }
+      setLocalPhone(truncated);
+      const combined = truncated.trim() ? (selectedCountryCode + " " + truncated.trim()) : "";
+      setForm(p => ({ ...p, phone: combined }));
+      return;
+    }
+
+    setLocalPhone(sanitized);
+    const combined = sanitized.trim() ? (selectedCountryCode + " " + sanitized.trim()) : "";
+    setForm(p => ({ ...p, phone: combined }));
+  };
+
   const [form, setForm] = useState({
     name: "",
     nationalId: "",
@@ -852,16 +976,47 @@ function DonorManagementTab() {
   );
 
   const handleInputChange = (key) => (e) => {
+    const val = e.target.value;
     setErrors((prev) => ({ ...prev, [key]: null }));
-    setForm((prev) => ({ ...prev, [key]: e.target.value }));
+
+    if (key === "nationalId") {
+      const sanitized = val.replace(/[^0-9Vv]/g, "");
+      if (sanitized.length > 12) {
+        setErrors((prev) => ({ ...prev, nationalId: "National ID must contain 12 numbers or 9 numbers ending with 'V'." }));
+        return;
+      }
+      setForm((prev) => ({ ...prev, nationalId: sanitized }));
+      return;
+    }
+
+    setForm((prev) => ({ ...prev, [key]: val }));
   };
 
   const validate = () => {
     const newErrors = {};
     if (!form.name.trim()) newErrors.name = "Full Name is required.";
-    if (!form.nationalId.trim()) newErrors.nationalId = "National ID is required.";
+
+    if (!form.nationalId.trim()) {
+      newErrors.nationalId = "National ID is required.";
+    } else {
+      const nic = form.nationalId.trim();
+      const isValidNic = /^(\d{12}|\d{9}[Vv])$/.test(nic);
+      if (!isValidNic) {
+        newErrors.nationalId = "National ID must contain 12 numbers or 9 numbers ending with 'V'.";
+      }
+    }
+
     if (!form.dateOfBirth) newErrors.dateOfBirth = "Date of Birth is required.";
-    if (!form.phone.trim()) newErrors.phone = "Contact number is required.";
+
+    if (!form.phone.trim()) {
+      newErrors.phone = "Contact number is required.";
+    } else {
+      const valRes = validatePhoneNumber(form.phone);
+      if (!valRes.valid) {
+        newErrors.phone = valRes.message;
+      }
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -898,7 +1053,29 @@ function DonorManagementTab() {
     }
   };
 
+  const handleOpenAddModal = () => {
+    setErrors({});
+    setSelectedCountryCode("+94");
+    setLocalPhone("");
+    setForm({
+      name: "",
+      nationalId: "",
+      dateOfBirth: "",
+      phone: "",
+      bloodGroup: "A+",
+      donorType: "Voluntary",
+      status: "Eligible",
+      totalDonations: 0,
+      lastDonated: ""
+    });
+    setEditingDonorId(null);
+    setShowModal(true);
+  };
+
   const handleEdit = (donor) => {
+    const parsed = parsePhoneField(donor.phone);
+    setSelectedCountryCode(parsed.countryCode);
+    setLocalPhone(parsed.local);
     setForm({
       name: donor.name || "",
       nationalId: donor.nationalId || "",
@@ -957,6 +1134,8 @@ function DonorManagementTab() {
       totalDonations: 0,
       lastDonated: ""
     });
+    setSelectedCountryCode("+94");
+    setLocalPhone("");
     setEditingDonorId(null);
     setErrors({});
     setShowModal(false);
@@ -998,7 +1177,7 @@ function DonorManagementTab() {
               />
             </div>
             <button
-              onClick={() => setShowModal(true)}
+              onClick={handleOpenAddModal}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-[#061E8A] hover:bg-[#04155f] text-white rounded-lg text-[11px] font-extrabold transition-all cursor-pointer"
             >
               <Plus size={12} /> Register Donor
@@ -1098,7 +1277,7 @@ function DonorManagementTab() {
 
       {/* Register/Edit Donor Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-black/30  z-[100] flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg border border-slate-100">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
               <div className="flex items-center gap-2">
@@ -1145,19 +1324,6 @@ function DonorManagementTab() {
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wide block mb-1">Contact</label>
-                    <input
-                      value={form.phone}
-                      onChange={handleInputChange("phone")}
-                      placeholder="07X-XXX-XXXX"
-                      className={`w-full border ${errors.phone ? 'border-red-500 bg-red-50' : 'border-slate-200'} rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#061E8A] transition-all h-[38px]`}
-                    />
-                    {errors.phone && <p className="text-red-500 text-[9px] mt-0.5 font-bold">{errors.phone}</p>}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
                     <label className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wide block mb-1">Blood Group</label>
                     <select
                       value={form.bloodGroup}
@@ -1166,6 +1332,42 @@ function DonorManagementTab() {
                     >
                       {["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"].map((g) => <option key={g} value={g}>{g}</option>)}
                     </select>
+                  </div>
+
+                  <div className="col-span-2">
+                    <label className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wide block mb-1">Contact</label>
+                    <div className="flex gap-3">
+                      {/* Country Code Select Dropdown */}
+                      <div className="relative w-[180px] flex-shrink-0">
+                        <select
+                          value={selectedCountryCode}
+                          onChange={(e) => handleCountryCodeChange(e.target.value)}
+                          className="w-full border border-slate-200 rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#061E8A] transition-all cursor-pointer h-[38px] bg-white appearance-none pr-8"
+                        >
+                          {sortedCountries.map((c) => (
+                            <option key={c.code} value={c.code}>
+                              {c.code} ({c.name})
+                            </option>
+                          ))}
+                        </select>
+                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400">
+                          <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+                            <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/>
+                          </svg>
+                        </div>
+                      </div>
+
+                      {/* Local Phone Number Input */}
+                      <div className="relative flex-1">
+                        <input
+                          value={localPhone}
+                          onChange={(e) => handleLocalPhoneChange(e.target.value)}
+                          placeholder={getPhonePlaceholder()}
+                          className={`w-full border ${errors.phone ? 'border-red-500 bg-red-50' : 'border-slate-200'} rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#061E8A] transition-all h-[38px]`}
+                        />
+                      </div>
+                    </div>
+                    {errors.phone && <p className="text-red-500 text-[9px] mt-1.5 font-bold">{errors.phone}</p>}
                   </div>
 
                   <div>

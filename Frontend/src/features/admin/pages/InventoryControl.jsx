@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate, Link } from "react-router-dom";
 import Swal from "sweetalert2";
 import { getAllInventoryItems, deleteInventoryItem, updateInventoryItem, getDepartments, getAdminInventoryMedicines, createAdminInventoryMedicine, updateAdminInventoryMedicine, deleteAdminInventoryMedicine, transferAdminInventoryMedicineToPharmacy, createStockMovement, createDirectTransfer } from "../../../services/adminService";
@@ -473,7 +474,8 @@ export default function InventoryControl() {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
+    <>
+      <div className="space-y-6 animate-in fade-in duration-300">
 
       {/* Title Section */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -775,9 +777,11 @@ export default function InventoryControl() {
 
       </div>
 
+      </div>
+
       {/* Stock Movement Modal */}
-      {isMovementModalOpen && (
-        <div className="fixed inset-0 bg-[#061E8A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-4 transition-all duration-300 animate-in fade-in">
+      {isMovementModalOpen && createPortal(
+        <div className="fixed inset-0 bg-black/40  flex items-center justify-center z-[100] p-4 transition-all duration-300 animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-lg w-full overflow-hidden animate-in fade-in zoom-in duration-200 font-sans">
             {/* Modal Header */}
             <div className="bg-[#061E8A] px-6 py-4 flex justify-between items-center text-white">
@@ -962,13 +966,11 @@ export default function InventoryControl() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
-
-
-
-    </div>
+    </>
   );
 }
 

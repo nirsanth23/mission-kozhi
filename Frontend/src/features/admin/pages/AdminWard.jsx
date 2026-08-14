@@ -20,13 +20,14 @@ import { getAllBeds, getAllWards, createWard, createBed, deleteWard, getNextRoom
 const AdminWard = () => {
   const [wards, setWards] = useState([]);
   const [beds, setBeds] = useState([]);
+  const [consultationRooms, setConsultationRooms] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [selectedArea, setSelectedArea] = useState(null);
   const [loading, setLoading] = useState(true);
 
   // Tabs state
   const [activeTab, setActiveTab] = useState("INPATIENT_WARD"); // INPATIENT_WARD, ICU_UNIT, SERVICE_ROOMS
-  const [activeServiceRoomTab, setActiveServiceRoomTab] = useState("OPERATION_THEATRE_ROOM"); // OPERATION_THEATRE_ROOM, DRESSING_ROOM, OPD_CONSULTATION_ROOM
+  const [activeServiceRoomTab, setActiveServiceRoomTab] = useState("OPERATION_THEATRE_ROOM");
 
   // Modals
   const [showAddWardModal, setShowAddWardModal] = useState(false);
@@ -42,7 +43,7 @@ const AdminWard = () => {
     description: "",
     clinicalAreaType: ""
   });
-  const [newBedForm, setNewBedForm] = useState({ bedNumber: "", roomCategory: "Inpatient", roomType: "General" });
+  const [newBedForm, setNewBedForm] = useState({ bedNumber: "", roomCategory: "Inpatient", floor: "1" });
   
   const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
   const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
@@ -55,11 +56,12 @@ const AdminWard = () => {
   const fetchInitialData = async () => {
     setLoading(true);
     try {
-      const [wardsRes, deptsRes, inpatientsRes] = await Promise.all([
-        getAllWards(), 
-        axios.get(`${API_BASE_URL}/api/admin/settings/departments`, { headers }).catch(() => ({ data: [] })),
-        axios.get(`${API_BASE_URL}/api/nurse/patients`, { headers }).catch(() => ({ data: [] }))
-      ]);
+      const [wardsRes, deptsRes, inpatientsRes, consultRes] = await Promise.all([
+          getAllWards(), 
+          axios.get(`${API_BASE_URL}/api/admin/settings/departments`, { headers }).catch(() => ({ data: [] })),
+          axios.get(`${API_BASE_URL}/api/nurse/patients`, { headers }).catch(() => ({ data: [] })),
+          axios.get(`${API_BASE_URL}/api/admin/consultation-rooms`, { headers }).catch(() => ({ data: [] }))
+        ]);
 
       const allWardsData = wardsRes.data || [];
       // Normalize existing wards that have no clinicalAreaType to INPATIENT_WARD
@@ -91,6 +93,7 @@ const AdminWard = () => {
         };
       });
       setBeds(mergedBeds);
+      setConsultationRooms((consultRes.data || []).map(r => ({ id: `consult_${r.id}`, bedNumber: r.roomNumber, status: "Available", roomCategory: "CONSULTATION_ROOM", departmentId: (deptsRes.data || []).find(d => d.type === "Outpatient & Ambulatory Care")?.id, wardUnit: "Consultation" })));
     } catch (error) {
       console.error("Error fetching data:", error);
     } finally {
@@ -112,7 +115,8 @@ const AdminWard = () => {
       case "ICU_UNIT": return "Emergency & Critical Care";
       case "OPERATION_THEATRE_ROOM": return "Surgical & Theatre Services";
       case "DRESSING_ROOM": return "Dressing & Wound Care Services";
-      case "OPD_CONSULTATION_ROOM": return "Outpatient & Ambulatory Care";
+      case "OPD_ROOM": return "Outpatient & Ambulatory Care";
+      case "CONSULTATION_ROOM": return "Outpatient & Ambulatory Care";
       default: return "Clinical Department";
     }
   };
@@ -161,7 +165,8 @@ const AdminWard = () => {
       case "ICU_UNIT": return { entity: "ICU Unit", add: "Create ICU Unit", room: "ICU Bed" };
       case "OPERATION_THEATRE_ROOM": return { entity: "OT Department", add: "Add Room", room: "OT Room" };
       case "DRESSING_ROOM": return { entity: "Dressing Dept", add: "Add Room", room: "Dressing Room" };
-      case "OPD_CONSULTATION_ROOM": return { entity: "OPD Dept", add: "Add Room", room: "OPD Room" };
+      case "OPD_ROOM": return { entity: "OPD Dept", add: "Add Room", room: "OPD Room" };
+      case "CONSULTATION_ROOM": return { entity: "Consultation Dept", add: "Add Consultation Room", room: "Consultation Room" };
       default: return { entity: "Area", add: "Create Area", room: "Room" };
     }
   };
@@ -211,10 +216,12 @@ const AdminWard = () => {
         wardId: selectedArea.isDepartment ? null : selectedArea.realId,
         wardUnit: selectedArea.name,
         status: "Available",
-        roomCategory: isRoomBased ? "Service" : "Inpatient",
+        roomCategory: isRoomBased ? activeServiceRoomTab : "Inpatient",
       };
       
-      if (selectedArea.isDepartment) {
+      if (activeServiceRoomTab === "CONSULTATION_ROOM") {
+        await axios.post(`${API_BASE_URL}/api/admin/consultation-rooms`, { roomNumber: roomNum, departmentId: selectedArea.realId }, { headers });
+      } else if (selectedArea.isDepartment) {
         // Direct room in department
         const { createDepartmentRoom } = await import('../../../services/adminService');
         await createDepartmentRoom(selectedArea.realId, payload);
@@ -225,7 +232,7 @@ const AdminWard = () => {
       
       await fetchInitialData();
       setShowAddBedModal(false);
-      setNewBedForm({ bedNumber: "", roomCategory: "Inpatient", roomType: "General" });
+      setNewBedForm({ bedNumber: "", roomCategory: "Inpatient", floor: "1" });
     } catch (error) {
       alert(`Failed to create ${roomEntityName}`);
     }
@@ -246,25 +253,30 @@ const AdminWard = () => {
   const handleOpenAddRoomModal = async () => {
     if (!selectedArea) return alert(`Select a ${entityName} first`);
     try {
-      if (selectedArea.isDepartment) {
-        const { getNextRoomNumberForDepartment } = await import('../../../services/adminService');
-        const res = await getNextRoomNumberForDepartment(selectedArea.realId);
-        setNewBedForm({ ...newBedForm, bedNumber: res.data.nextNumber || res.data });
-      } else {
-        const res = await getNextRoomNumber(selectedArea.name);
-        setNewBedForm({ ...newBedForm, bedNumber: res.data });
-      }
+      const defaultFloor = selectedArea.floor || "1";
+      const res = await axios.get(`${API_BASE_URL}/api/admin/settings/next-room-number?floor=${defaultFloor}`, { headers });
+      setNewBedForm({ ...newBedForm, bedNumber: res.data, floor: defaultFloor });
       setShowAddBedModal(true);
     } catch (error) {
       setShowAddBedModal(true);
     }
   };
+  
+  const handleBedFloorChange = async (floorVal) => {
+    setNewBedForm({ ...newBedForm, floor: floorVal });
+    if (floorVal) {
+      try {
+        const res = await axios.get(`${API_BASE_URL}/api/admin/settings/next-room-number?floor=${floorVal}`, { headers });
+        setNewBedForm(prev => ({ ...prev, bedNumber: res.data }));
+      } catch (e) {}
+    }
+  };
 
-  const filteredBeds = selectedArea ? beds.filter(b => b.wardUnit === selectedArea.name || b.wardId === selectedArea.realId || b.departmentId === selectedArea.realId) : [];
+  const filteredBeds = selectedArea ? (activeServiceRoomTab === "CONSULTATION_ROOM" ? consultationRooms : beds).filter(b => (b.wardUnit === selectedArea.name || b.wardId === selectedArea.realId || b.departmentId === selectedArea.realId) && (isRoomBased && activeServiceRoomTab !== "CONSULTATION_ROOM" ? b.roomCategory === activeServiceRoomTab : true)) : [];
 
   // Derived metrics for summary cards based on the active tab context
   const totalWards = displayAreas.length;
-  const currentAreaBeds = beds.filter(b => displayAreas.some(w => w.name === b.wardUnit || w.realId === b.wardId || w.realId === b.departmentId));
+  const currentAreaBeds = (activeServiceRoomTab === "CONSULTATION_ROOM" ? consultationRooms : beds).filter(b => displayAreas.some(w => w.name === b.wardUnit || w.realId === b.wardId || w.realId === b.departmentId) && (isRoomBased && activeServiceRoomTab !== "CONSULTATION_ROOM" ? b.roomCategory === activeServiceRoomTab : true));
   const totalRooms = currentAreaBeds.length;
   const occupiedRooms = currentAreaBeds.filter(b => b.status === 'Occupied').length;
   const availableRooms = currentAreaBeds.filter(b => b.status === 'Available').length;
@@ -338,12 +350,20 @@ const AdminWard = () => {
             Dressing Rooms
           </button>
           <button
-            onClick={() => setActiveServiceRoomTab("OPD_CONSULTATION_ROOM")}
+            onClick={() => setActiveServiceRoomTab("OPD_ROOM")}
             className={`px-4 py-2 text-sm font-bold rounded-full transition-all ${
-              activeServiceRoomTab === "OPD_CONSULTATION_ROOM" ? "bg-purple-600 text-white shadow" : "bg-white text-gray-600 border border-gray-200"
+              activeServiceRoomTab === "OPD_ROOM" ? "bg-purple-600 text-white shadow" : "bg-white text-gray-600 border border-gray-200"
             }`}
           >
             OPD Rooms
+          </button>
+          <button
+            onClick={() => setActiveServiceRoomTab("CONSULTATION_ROOM")}
+            className={`px-4 py-2 text-sm font-bold rounded-full transition-all ${
+              activeServiceRoomTab === "CONSULTATION_ROOM" ? "bg-purple-600 text-white shadow" : "bg-white text-gray-600 border border-gray-200"
+            }`}
+          >
+            Consultation Rooms
           </button>
         </div>
       )}
@@ -419,7 +439,7 @@ const AdminWard = () => {
 
       {/* MODALS */}
       {showAddWardModal && (
-        <div className="fixed inset-0 z-50 bg-gray-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[100] bg-black/40  flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl w-full max-w-lg p-10 shadow-2xl animate-in zoom-in-95 duration-200">
             <h2 className="text-2xl font-black text-gray-900 mb-8">{addActionName}</h2>
             <form onSubmit={handleCreateWard} className="space-y-6">
@@ -482,11 +502,21 @@ const AdminWard = () => {
       )}
 
       {showAddBedModal && (
-        <div className="fixed inset-0 z-50 bg-gray-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[100] bg-black/40  flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl w-full max-w-lg p-10 shadow-2xl animate-in zoom-in-95 duration-200">
             <h2 className="text-2xl font-black text-gray-900 mb-8">Create {roomEntityName}</h2>
             <form onSubmit={handleCreateBed} className="space-y-6">
               <div className="grid grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Floor</label>
+                  <input 
+                    type="number" min="1"
+                    className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold"
+                    value={newBedForm.floor}
+                    onChange={e => handleBedFloorChange(e.target.value)}
+                    placeholder="1"
+                  />
+                </div>
                 <div>
                   <label className="block text-xs font-bold text-gray-400 uppercase mb-2">{roomEntityName} Number</label>
                   <input 
@@ -496,18 +526,6 @@ const AdminWard = () => {
                     onChange={e => setNewBedForm({...newBedForm, bedNumber: e.target.value})}
                     placeholder="101"
                   />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Type</label>
-                  <select 
-                    className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold"
-                    value={newBedForm.roomType}
-                    onChange={e => setNewBedForm({...newBedForm, roomType: e.target.value})}
-                  >
-                    <option value="General">General</option>
-                    <option value="Semi-Private">Semi-Private</option>
-                    <option value="Private">Private</option>
-                  </select>
                 </div>
               </div>
               <div className="flex gap-4 pt-4">

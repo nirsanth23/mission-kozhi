@@ -396,7 +396,7 @@ function HospitalProfile() {
       {/* Logo full-screen preview */}
       {showLogoPreview && form.logoUrl && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 "
           onClick={() => setShowLogoPreview(false)}
         >
           <div className="max-h-[90vh] max-w-[90vw] overflow-hidden rounded-3xl bg-white p-3 shadow-2xl">

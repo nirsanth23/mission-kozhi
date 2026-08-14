@@ -155,7 +155,7 @@ function AvatarInitials({ name }) {
     ? name.split(" ").slice(0, 2).map((n) => n[0]).join("").toUpperCase()
     : "?";
   return (
-    <div className="w-20 h-20 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center text-white text-2xl font-bold shadow-lg border border-white/20 ring-4 ring-white/10 flex-shrink-0">
+    <div className="w-20 h-20 rounded-2xl bg-white/10  flex items-center justify-center text-white text-2xl font-bold shadow-lg border border-white/20 ring-4 ring-white/10 flex-shrink-0">
       {initials}
     </div>
   );
@@ -380,7 +380,7 @@ const UserProfile = () => {
                 {isEditing && (
                   <div
                     onClick={() => fileInputRef.current.click()}
-                    className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center opacity-0 group-hover/avatar:opacity-100 transition-opacity cursor-pointer backdrop-blur-[1px]"
+                    className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center opacity-0 group-hover/avatar:opacity-100 transition-opacity cursor-pointer "
                   >
                     <Camera size={18} className="text-white mb-1" />
                     <span className="text-[8px] font-extrabold text-white uppercase tracking-wider">Change</span>
@@ -408,12 +408,12 @@ const UserProfile = () => {
             <p className="text-[13px] text-[#D8E6F8]/80 font-medium mt-0.5">{user?.email}</p>
             <div className="flex flex-wrap items-center gap-2 mt-3">
               {/* Role badge */}
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold bg-white/15 text-white border border-white/10 backdrop-blur-sm">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold bg-white/15 text-white border border-white/10 ">
                 {cfg.icon}
                 {role}
               </span>
               {/* Status badge */}
-              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold border backdrop-blur-sm ${isActive
+              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold border  ${isActive
                 ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/20"
                 : "bg-red-500/10 text-red-300 border-red-500/20"
                 }`}>
@@ -425,11 +425,11 @@ const UserProfile = () => {
 
           {/* Right: Staff ID + Joined */}
           <div className="flex gap-4 text-center flex-shrink-0 sm:ml-auto">
-            <div className="px-5 py-3 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-md text-white min-w-[95px]">
+            <div className="px-5 py-3 rounded-2xl bg-white/10 border border-white/10  text-white min-w-[95px]">
               <p className="text-[10px] font-bold uppercase tracking-wider text-[#D8E6F8]/70">Staff ID</p>
               <p className="text-[16px] font-black mt-1 font-mono">{staffId ? `#${staffId}` : "—"}</p>
             </div>
-            <div className="px-5 py-3 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-md text-white min-w-[95px]">
+            <div className="px-5 py-3 rounded-2xl bg-white/10 border border-white/10  text-white min-w-[95px]">
               <p className="text-[10px] font-bold uppercase tracking-wider text-[#D8E6F8]/70">Joined</p>
               <p className="text-[16px] font-black mt-1">{user?.createdAt ? formatDate(user.createdAt) : "—"}</p>
             </div>
@@ -537,9 +537,9 @@ const UserProfile = () => {
                             alt="Verification Document"
                             className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-105"
                           />
-                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all duration-300 backdrop-blur-[2px]">
+                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all duration-300 ">
                             <div className="flex flex-col items-center gap-2">
-                              <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center backdrop-blur-md border border-white/30">
+                              <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center  border border-white/30">
                                 <Maximize2 size={20} className="text-white" />
                               </div>
                               <span className="text-white text-[12px] font-bold tracking-wide uppercase">Click to View</span>
@@ -683,7 +683,7 @@ const UserProfile = () => {
 
       {/* Deactivate confirm modal */}
       {showDeactivateConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm px-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/30  px-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-7 text-center">
             <div className="w-12 h-12 rounded-xl bg-red-50 flex items-center justify-center mx-auto mb-4">
               <AlertTriangle size={22} className="text-red-500" />
@@ -715,7 +715,7 @@ const UserProfile = () => {
       {/* Document Viewer Modal */}
       {docModal.isOpen && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-md p-4 animate-in fade-in duration-300"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60  p-4 animate-in fade-in duration-300"
           onClick={() => setDocModal({ ...docModal, isOpen: false })}
         >
           <div
@@ -723,7 +723,7 @@ const UserProfile = () => {
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-white/50 backdrop-blur-md sticky top-0 z-10">
+            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-white/50  sticky top-0 z-10">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-lg bg-[#0A1B44]/10 flex items-center justify-center text-[#0A1B44]">
                   <BadgeCheck size={18} />
