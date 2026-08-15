@@ -52,6 +52,25 @@ export default function PatientRegistration() {
     return 1;
   };
 
+  const fetchOpdFee = async () => {
+    try {
+      const res = await fetch("/api/admin/service-other-pricing", { headers: getAuthHeaders() });
+      if (res.ok) {
+        const sections = await res.json();
+        for (const sec of sections) {
+          if (sec.items && Array.isArray(sec.items)) {
+            const found = sec.items.find(item => item.name && item.name.toLowerCase().includes("opd appointment"));
+            if (found && (found.price != null || found.charge != null)) {
+              const val = found.price != null ? found.price : found.charge;
+              return parseFloat(val).toFixed(2);
+            }
+          }
+        }
+      }
+    } catch (e) {}
+    return "2000.00";
+  };
+
   // View Patient Full Registration Details Modal State
   const [viewPatientModalOpen, setViewPatientModalOpen] = useState(false);
   const [selectedPatientForView, setSelectedPatientForView] = useState(null);
@@ -464,13 +483,13 @@ export default function PatientRegistration() {
     // If OPD is selected, do NOT register patient immediately.
     // Open OPD Appointment Details modal first with auto-generated daily sequence number!
     if (registrationCategory === "OPD") {
-      fetchNextOpdAppointmentNo().then(nextNo => {
+      Promise.all([fetchNextOpdAppointmentNo(), fetchOpdFee()]).then(([nextNo, feeAmount]) => {
         setOpdAppointmentForm({
           patientId: nextPatientId,
           patientName: form.fullName.trim(),
           appointmentNo: String(nextNo),
           purpose: "",
-          totalAmount: "2000.00",
+          totalAmount: feeAmount,
           paymentStatus: "Paid",
           paymentMethod: "Cash"
         });
@@ -1404,16 +1423,16 @@ export default function PatientRegistration() {
                   />
                 </div>
 
-                {/* 4. Total Amount */}
+                {/* 4. Total Amount (Read-Only) */}
                 <div className="space-y-1">
                   <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
                     Total Amount (LKR)
                   </label>
                   <input
-                    type="number"
+                    type="text"
+                    readOnly
                     value={opdAppointmentForm.totalAmount}
-                    onChange={(e) => setOpdAppointmentForm(prev => ({ ...prev, totalAmount: e.target.value }))}
-                    className="w-full h-10 px-3.5 border border-slate-300 rounded-lg text-sm font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    className="w-full h-10 px-3.5 bg-slate-100 border border-slate-200 rounded-lg text-sm font-bold text-slate-900 cursor-not-allowed"
                   />
                 </div>
 
@@ -1608,13 +1627,13 @@ export default function PatientRegistration() {
                                       onClick={() => {
                                         setPlusMenuPatientId(null);
                                         setRegisteredPatientsModalOpen(false);
-                                        fetchNextOpdAppointmentNo().then(nextNo => {
+                                        Promise.all([fetchNextOpdAppointmentNo(), fetchOpdFee()]).then(([nextNo, feeAmount]) => {
                                           setOpdAppointmentForm({
                                             patientId: pId,
                                             patientName: pName,
                                             appointmentNo: String(nextNo),
                                             purpose: "",
-                                            totalAmount: "2000.00",
+                                            totalAmount: feeAmount,
                                             paymentStatus: "Paid",
                                             paymentMethod: "Cash"
                                           });

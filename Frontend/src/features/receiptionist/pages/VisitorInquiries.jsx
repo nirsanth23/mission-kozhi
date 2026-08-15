@@ -376,6 +376,18 @@ export default function VisitorInquiries() {
     doc.save(`VisitorPass_${passNumber}.pdf`);
   };
 
+  const fetchNextPassNumber = async () => {
+    try {
+      const res = await fetch("/api/visitor-inquiries/next-pass-number", { headers: getAuthHeaders() });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.nextPassNumber) return data.nextPassNumber;
+      }
+    } catch (e) {}
+    const passes = (historyRecords || []).filter(r => r.passNumber && r.passNumber.startsWith("VP-"));
+    return `VP-${passes.length + 1}`;
+  };
+
   const handleGeneratePass = async () => {
     const v = validate();
     if (Object.keys(v).length > 0) { setErrors(v); return; }
@@ -385,7 +397,7 @@ export default function VisitorInquiries() {
     }
     setGenerating(true);
     try {
-      const passNumber = `VP-${Date.now().toString().slice(-6)}`;
+      const passNumber = await fetchNextPassNumber();
       const res = await fetch("/api/visitor-inquiries", {
         method: "POST",
         headers: { ...getAuthHeaders(), "Content-Type": "application/json" },

@@ -85,6 +85,12 @@ public class VisitorInquiryController {
         return service.getAllInquiries();
     }
 
+    @GetMapping("/next-pass-number")
+    public ResponseEntity<Map<String, String>> getNextPassNumber() {
+        long nextSeq = service.getNextPassSequence();
+        return ResponseEntity.ok(Map.of("nextPassNumber", "VP-" + nextSeq));
+    }
+
     // Get a single inquiry by ID
     @GetMapping("/{id}")
     public ResponseEntity<VisitorInquiry> getInquiryById(@PathVariable Long id) {

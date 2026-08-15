@@ -24,8 +24,28 @@ public class VisitorInquiryService {
         return repository.findById(id);
     }
 
+    public synchronized long getNextPassSequence() {
+        List<VisitorInquiry> all = repository.findAll();
+        long maxSeq = 0;
+        for (VisitorInquiry v : all) {
+            if (v.getPassNumber() != null && !v.getPassNumber().isBlank()) {
+                String pass = v.getPassNumber().toUpperCase().replace("VP-", "").trim();
+                try {
+                    long seq = Long.parseLong(pass);
+                    if (seq > maxSeq) {
+                        maxSeq = seq;
+                    }
+                } catch (Exception e) {}
+            }
+        }
+        return maxSeq + 1;
+    }
+
     // Save a new visitor inquiry
-    public VisitorInquiry saveInquiry(VisitorInquiry inquiry) {
+    public synchronized VisitorInquiry saveInquiry(VisitorInquiry inquiry) {
+        if (inquiry.getPassNumber() == null || inquiry.getPassNumber().isBlank()) {
+            inquiry.setPassNumber("VP-" + getNextPassSequence());
+        }
         return repository.save(inquiry);
     }
 
