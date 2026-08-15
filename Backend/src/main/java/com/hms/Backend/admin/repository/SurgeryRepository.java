@@ -11,5 +11,6 @@ import java.util.List;
 public interface SurgeryRepository extends JpaRepository<Surgery, Long> {
     List<Surgery> findBySurgeryDate(LocalDate surgeryDate);
     List<Surgery> findByOtRoomAndSurgeryDate(String otRoom, LocalDate surgeryDate);
-    List<Surgery> findBySurgeonNameContainingIgnoreCase(String surgeonName);
+    List<Surgery> findByDoctorNameContainingIgnoreCase(String doctorName);
+    List<Surgery> findByDoctorIdOrderBySurgeryDateDesc(String doctorId);
 }

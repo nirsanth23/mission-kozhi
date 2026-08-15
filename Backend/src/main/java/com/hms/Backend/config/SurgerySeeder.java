@@ -9,11 +9,11 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.util.Arrays;
-import java.util.List;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 
 @Component
-@Order(10) // Ensure this runs after doctors and beds are seeded if needed
+@Order(10)
 public class SurgerySeeder implements CommandLineRunner {
 
     private final SurgeryRepository surgeryRepository;
@@ -25,18 +25,9 @@ public class SurgerySeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
+        // Initialize clean state - no mock surgeries seeded for a fresh doctor portal experience
         if (surgeryRepository.count() == 0) {
-            LocalDate today = LocalDate.now();
-
-            List<Surgery> surgeries = Arrays.asList(
-                    new Surgery(null, "OT 01", "CABG – Dr. Smith", "Dr. James Wilson", "John Doe", "HMS-PAT-001", today, LocalTime.of(8, 0), LocalTime.of(10, 30), "scheduled", "Scheduled", "2 Units A+", null, null, null),
-                    new Surgery(null, "OT 01", "Aortic Valve", "Dr. James Wilson", "Jane Smith", "HMS-PAT-002", today, LocalTime.of(11, 0), LocalTime.of(12, 30), "scheduled", "Scheduled", null, null, null, null),
-                    new Surgery(null, "OT 02", "EMERGENCY – Trauma", "Dr. Elena Rodriguez", "Unknown", "HMS-PAT-003", today, LocalTime.of(9, 15), LocalTime.of(12, 45), "emergency", "In Progress", "4 Units O-", null, null, null),
-                    new Surgery(null, "OT 03", "Hip Replacement", "Dr. Michael Chen", "Bob Johnson", "HMS-PAT-004", today, LocalTime.of(14, 0), LocalTime.of(16, 30), "scheduled", "Scheduled", null, null, null, null)
-            );
-
-            surgeryRepository.saveAll(surgeries);
-            System.out.println("Surgeries seeded successfully.");
+            System.out.println("Surgery table initialized clean.");
         }
     }
 }

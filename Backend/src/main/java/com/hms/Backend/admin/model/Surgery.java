@@ -19,20 +19,23 @@ public class Surgery {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "ot_room", nullable = false, length = 50)
-    private String otRoom; // e.g. "OT 01"
+    @Column(name = "patient_id", nullable = false, length = 80)
+    private String patientId;
 
-    @Column(name = "procedure_name", nullable = false, length = 200)
-    private String procedureName; // e.g. "CABG – Dr. Smith"
-
-    @Column(name = "surgeon_name", length = 150)
-    private String surgeonName;
-
-    @Column(name = "patient_name", length = 150)
+    @Column(name = "patient_name", nullable = false, length = 150)
     private String patientName;
 
-    @Column(name = "patient_id", length = 80)
-    private String patientId;
+    @Column(name = "doctor_id", nullable = true, length = 80)
+    private String doctorId;
+
+    @Column(name = "doctor_name", nullable = true, length = 150)
+    private String doctorName;
+
+    @Column(name = "procedure_name", nullable = false, length = 200)
+    private String procedureName;
+
+    @Column(name = "case_priority", nullable = false, length = 30)
+    private String casePriority; // "Elective", "Emergency"
 
     @Column(name = "surgery_date", nullable = false)
     private LocalDate surgeryDate;
@@ -41,19 +44,19 @@ public class Surgery {
     private LocalTime startTime;
 
     @Column(name = "end_time", nullable = false)
-    private LocalTime endTime;
+    private LocalTime endTime; // Start Time + Estimate Duration
 
-    @Column(name = "surgery_type", nullable = false, length = 30)
-    private String surgeryType; // "scheduled", "emergency"
+    @Column(name = "primary_diagnosis", columnDefinition = "TEXT")
+    private String primaryDiagnosis;
+
+    @Column(name = "pre_op_instructions", columnDefinition = "TEXT")
+    private String preOpInstructions;
+
+    @Column(name = "ot_room", nullable = false, length = 80)
+    private String otRoom; // Operating Theatre Room
 
     @Column(name = "status", nullable = false, length = 30)
-    private String status; // "Scheduled", "In Progress", "Completed", "Cancelled"
-
-    @Column(name = "blood_requirement", length = 100)
-    private String bloodRequirement;
-
-    @Column(name = "remarks", columnDefinition = "TEXT")
-    private String remarks;
+    private String status = "Scheduled"; // "Scheduled", "In Progress", "Completed", "Cancelled"
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -65,6 +68,9 @@ public class Surgery {
     public void prePersist() {
         this.createdAt = LocalDateTime.now();
         this.updatedAt = LocalDateTime.now();
+        if (this.status == null) {
+            this.status = "Scheduled";
+        }
     }
 
     @PreUpdate
