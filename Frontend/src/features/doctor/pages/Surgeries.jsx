@@ -1,8 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Play, Calendar as CalendarIcon, MoreVertical, XCircle, RotateCcw, Eye, ChevronLeft, ChevronRight } from 'lucide-react';
+import axios from 'axios';
+import { getDoctorProfile } from '../api/doctorProfileApi';
 
-// Displays the doctor's schedule for upcoming surgical procedures.
+const getAuthHeader = () => {
+  try {
+    const raw = localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session');
+    const session = raw ? JSON.parse(raw) : null;
+    return session?.token
+      ? { headers: { Authorization: `Bearer ${session.token}`, 'Content-Type': 'application/json' } }
+      : { headers: { 'Content-Type': 'application/json' } };
+  } catch { return { headers: { 'Content-Type': 'application/json' } }; }
+};
 
 const Surgeries = () => {
   const navigate = useNavigate();
@@ -16,39 +26,33 @@ const Surgeries = () => {
         const parsed = new Date(`${dateParam}T00:00:00`);
         if (!Number.isNaN(parsed.getTime())) return parsed;
       }
-    } catch (e) {
-      // ignore and fallback to today
-    }
+    } catch (e) {}
     return new Date();
   };
 
   const [today, setToday] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(getInitialSelectedDate);
+  const [doctor, setDoctor] = useState(null);
 
-  // Mock states for surgeries until backend is wired
+  // Real states for surgeries fetched from backend
   const [surgeries, setSurgeries] = useState([]);
   const [loadingSurgeries, setLoadingSurgeries] = useState(false);
   const [surgeriesError, setSurgeriesError] = useState('');
   
   const dateInputRef = useRef(null);
-
-  const [activeMenu, setActiveMenu] = useState(null);
   const [activeView, setActiveView] = useState('scheduled');
 
   useEffect(() => {
-    const now = new Date();
-    const nextMidnight = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() + 1,
-      0,
-      0,
-      1
-    );
-    const timeoutMs = nextMidnight.getTime() - now.getTime();
-    const timer = setTimeout(() => setToday(new Date()), timeoutMs);
-    return () => clearTimeout(timer);
-  }, [today]);
+    const fetchDoc = async () => {
+      try {
+        const data = await getDoctorProfile();
+        setDoctor(data);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    fetchDoc();
+  }, []);
 
   const toDateInputValue = (value) => {
     const year = value.getFullYear();
@@ -60,14 +64,12 @@ const Surgeries = () => {
   useEffect(() => {
     try {
       const params = new URLSearchParams(location.search);
-      const dateString = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, '0')}-${String(selectedDate.getDate()).padStart(2, '0')}`;
+      const dateString = toDateInputValue(selectedDate);
       if (params.get('date') !== dateString) {
         params.set('date', dateString);
         navigate(`${location.pathname}?${params.toString()}`, { replace: true });
       }
-    } catch (e) {
-      // ignore
-    }
+    } catch (e) {}
   }, [selectedDate, location.pathname, navigate]);
 
   useEffect(() => {
@@ -80,10 +82,29 @@ const Surgeries = () => {
           setSelectedDate(parsed);
         }
       }
-    } catch (e) {
-      // ignore
-    }
+    } catch (e) {}
   }, [location.search]);
+
+  // Load surgeries for selected date and doctor
+  useEffect(() => {
+    const loadSurgeries = async () => {
+      if (!doctor) return;
+      try {
+        setLoadingSurgeries(true);
+        setSurgeriesError('');
+        const docCode = doctor.doctorCode || `D${String(doctor.id || '001').padStart(3, '0')}`;
+        const dateStr = toDateInputValue(selectedDate);
+        const response = await axios.get(`/api/admin/surgeries?doctorId=${docCode}&date=${dateStr}`, getAuthHeader());
+        setSurgeries(response.data || []);
+      } catch (err) {
+        console.error(err);
+        setSurgeriesError('Failed to load surgeries from database.');
+      } finally {
+        setLoadingSurgeries(false);
+      }
+    };
+    loadSurgeries();
+  }, [selectedDate, doctor]);
 
   const selectedDateLabel = selectedDate.toLocaleDateString('en-GB', {
     day: '2-digit',
@@ -96,13 +117,12 @@ const Surgeries = () => {
     selectedDate.getMonth() === today.getMonth() &&
     selectedDate.getDate() === today.getDate();
 
-  // Mock computations
-  const selectedDateSurgeries = [];
-  const completedSurgeries = [];
-  const scheduledSurgeries = [];
+  // Compute stats and lists dynamically
+  const completedSurgeries = useMemo(() => surgeries.filter(s => s.status === 'Completed'), [surgeries]);
+  const scheduledSurgeries = useMemo(() => surgeries.filter(s => s.status === 'Scheduled'), [surgeries]);
 
   const counts = {
-    total: selectedDateSurgeries.length,
+    total: surgeries.length,
     completed: completedSurgeries.length,
     scheduled: scheduledSurgeries.length
   };
@@ -111,11 +131,8 @@ const Surgeries = () => {
     try {
       const next = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate() + days);
       setSelectedDate(next);
-      setActiveMenu(null);
       setActiveView('scheduled');
-    } catch (e) {
-      // ignore invalid date changes
-    }
+    } catch (e) {}
   };
 
   const handlePrevDate = () => changeSelectedDateBy(-1);
@@ -127,24 +144,41 @@ const Surgeries = () => {
         <tr className="bg-[#F4F5F7] text-gray-800 text-[13px] font-bold tracking-wide">
           <th className="py-4 px-6 rounded-l-xl">Time</th>
           <th className="py-4 px-6">Patient Name</th>
-          <th className="py-4 px-6">Surgery Type</th>
-          <th className="py-4 px-6 text-center rounded-r-xl">Action</th>
+          <th className="py-4 px-6">Procedure Name</th>
+          <th className="py-4 px-6">Theatre</th>
+          <th className="py-4 px-6 text-center rounded-r-xl">Priority</th>
         </tr>
       </thead>
       <tbody>
         {loadingSurgeries ? (
           <tr>
-            <td colSpan="4" className="text-center py-12 text-gray-400 italic">Loading surgeries...</td>
+            <td colSpan="5" className="text-center py-12 text-gray-400 italic">Loading surgeries...</td>
           </tr>
         ) : surgeriesError ? (
           <tr>
-            <td colSpan="4" className="text-center py-12 text-[#D84B4B] italic">{surgeriesError}</td>
+            <td colSpan="5" className="text-center py-12 text-[#D84B4B] italic">{surgeriesError}</td>
           </tr>
         ) : scheduledSurgeries.length === 0 ? (
           <tr>
-            <td colSpan="4" className="text-center py-12 text-gray-400 italic">No scheduled surgeries yet.</td>
+            <td colSpan="5" className="text-center py-12 text-gray-400 italic">No scheduled surgeries yet.</td>
           </tr>
-        ) : null}
+        ) : (
+          scheduledSurgeries.map(s => (
+            <tr key={s.id} className="border-b border-gray-50 hover:bg-gray-50/50">
+              <td className="py-4 px-6 font-semibold text-[#061E8A]">{s.startTime?.substring(0, 5)} - {s.endTime?.substring(0, 5)}</td>
+              <td className="py-4 px-6 font-bold text-gray-900">{s.patientName} <span className="text-xs text-gray-400 font-normal">(#{s.patientId})</span></td>
+              <td className="py-4 px-6 text-gray-600 font-semibold">{s.procedureName}</td>
+              <td className="py-4 px-6 font-bold text-gray-700">{s.otRoom}</td>
+              <td className="py-4 px-6 text-center">
+                <span className={`px-2.5 py-1 rounded-lg border text-[10px] font-extrabold uppercase ${
+                  s.casePriority === 'Emergency' ? 'bg-red-50 text-red-600 border-red-200' : 'bg-blue-50 text-blue-600 border-blue-200'
+                }`}>
+                  {s.casePriority || 'Elective'}
+                </span>
+              </td>
+            </tr>
+          ))
+        )}
       </tbody>
     </table>
   );
@@ -153,58 +187,37 @@ const Surgeries = () => {
     <table className="w-full text-left border-collapse">
       <thead className="sticky top-0 bg-white z-10">
         <tr className="bg-[#F4F5F7] text-gray-800 text-[13px] font-bold tracking-wide">
-          <th className="py-4 px-6 rounded-l-xl whitespace-nowrap">Patient ID</th>
-          <th className="py-4 px-6 whitespace-nowrap">Patient Name</th>
-          <th className="py-4 px-6 whitespace-nowrap">Surgery Type</th>
-          <th className="py-4 px-6 whitespace-nowrap">Time</th>
-          <th className="py-4 px-6 whitespace-nowrap">Status</th>
-          <th className="py-4 px-6 text-center rounded-r-xl whitespace-nowrap">Activity</th>
+          <th className="py-4 px-6 rounded-l-xl">Patient ID</th>
+          <th className="py-4 px-6">Patient Name</th>
+          <th className="py-4 px-6">Procedure Name</th>
+          <th className="py-4 px-6">Time</th>
+          <th className="py-4 px-6 text-center rounded-r-xl">Outcome</th>
         </tr>
       </thead>
       <tbody>
         {loadingSurgeries ? (
           <tr>
-            <td colSpan="6" className="text-center py-12 text-gray-400 italic">Loading completed surgeries...</td>
+            <td colSpan="5" className="text-center py-12 text-gray-400 italic">Loading completed surgeries...</td>
           </tr>
         ) : surgeriesError ? (
           <tr>
-            <td colSpan="6" className="text-center py-12 text-[#D84B4B] italic">{surgeriesError}</td>
+            <td colSpan="5" className="text-center py-12 text-[#D84B4B] italic">{surgeriesError}</td>
           </tr>
         ) : completedSurgeries.length === 0 ? (
           <tr>
-            <td colSpan="6" className="text-center py-12 text-gray-400 italic">No completed surgeries yet.</td>
+            <td colSpan="5" className="text-center py-12 text-gray-400 italic">No completed surgeries yet.</td>
           </tr>
-        ) : null}
-      </tbody>
-    </table>
-  );
-
-  const renderSelectedDateTable = () => (
-    <table className="w-full text-left border-collapse">
-      <thead className="sticky top-0 bg-white z-10">
-        <tr className="bg-[#F4F5F7] text-gray-800 text-[13px] font-bold tracking-wide">
-          <th className="py-4 px-6 rounded-l-xl whitespace-nowrap">Patient ID</th>
-          <th className="py-4 px-6 whitespace-nowrap">Patient Name</th>
-          <th className="py-4 px-6 whitespace-nowrap">Surgery Type</th>
-          <th className="py-4 px-6 whitespace-nowrap">Time</th>
-          <th className="py-4 px-6 whitespace-nowrap">Status</th>
-          <th className="py-4 px-6 text-center rounded-r-xl whitespace-nowrap">Activity</th>
-        </tr>
-      </thead>
-      <tbody>
-        {loadingSurgeries ? (
-          <tr>
-            <td colSpan="6" className="text-center py-12 text-gray-400 italic">Loading surgeries...</td>
-          </tr>
-        ) : surgeriesError ? (
-          <tr>
-            <td colSpan="6" className="text-center py-12 text-[#D84B4B] italic">{surgeriesError}</td>
-          </tr>
-        ) : selectedDateSurgeries.length === 0 ? (
-          <tr>
-            <td colSpan="6" className="text-center py-12 text-gray-400 italic">No surgeries for this date.</td>
-          </tr>
-        ) : null}
+        ) : (
+          completedSurgeries.map(s => (
+            <tr key={s.id} className="border-b border-gray-50 hover:bg-gray-50/50">
+              <td className="py-4 px-6 text-[#061E8A] font-bold">#{s.patientId}</td>
+              <td className="py-4 px-6 font-bold text-gray-900">{s.patientName}</td>
+              <td className="py-4 px-6 text-gray-600 font-semibold">{s.procedureName}</td>
+              <td className="py-4 px-6 font-semibold text-gray-700">{s.startTime?.substring(0, 5)} - {s.endTime?.substring(0, 5)}</td>
+              <td className="py-4 px-6 text-center text-emerald-600 font-bold">{s.remarks || 'Successful'}</td>
+            </tr>
+          ))
+        )}
       </tbody>
     </table>
   );
@@ -218,7 +231,6 @@ const Surgeries = () => {
           Surgery Schedule
         </h1>
         <div className="flex items-center gap-4">
-
           <div className="flex items-center gap-2 bg-white px-3 py-2 rounded-xl shadow-sm border border-gray-100">
             <button
               type="button"
@@ -233,14 +245,7 @@ const Surgeries = () => {
 
             <button
               type="button"
-              onClick={() => {
-                if (dateInputRef.current?.showPicker) {
-                  dateInputRef.current.showPicker();
-                  return;
-                }
-
-                dateInputRef.current?.click();
-              }}
+              onClick={() => dateInputRef.current?.showPicker ? dateInputRef.current.showPicker() : dateInputRef.current?.click()}
               className="text-[13px] font-bold text-gray-700 outline-none bg-transparent whitespace-nowrap"
             >
               {selectedDateLabel}
@@ -263,7 +268,6 @@ const Surgeries = () => {
                 const nextDate = new Date(`${event.target.value}T00:00:00`);
                 if (!Number.isNaN(nextDate.getTime())) {
                   setSelectedDate(nextDate);
-                  setActiveMenu(null);
                   setActiveView('scheduled');
                 }
               }}
@@ -323,7 +327,7 @@ const Surgeries = () => {
           </h2>
           <div className="bg-white rounded-[2rem] p-6 shadow-[4px_0_20px_rgba(0,0,0,0.05)] flex h-full min-h-0 flex-col">
             <div className="flex-1 overflow-y-auto pr-2">
-              {renderSelectedDateTable()}
+              {renderScheduledTable()}
             </div>
           </div>
         </div>
