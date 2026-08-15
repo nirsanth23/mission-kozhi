@@ -419,12 +419,6 @@ function MedicineGroupsTab({ groups, medicines }) {
               className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all"
             />
           </div>
-          <button className="flex items-center gap-1.5 border border-slate-200 px-3 py-2 rounded-lg text-xs font-bold text-slate-600 bg-white shadow-sm hover:bg-slate-50">
-            <Filter size={14} /> Filter View
-          </button>
-          <button className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2 rounded-lg font-bold text-slate-700 text-xs shadow-sm hover:bg-slate-50 transition-colors">
-            <Download size={16} /> Export
-          </button>
           <Link
             to="/medicine-groups/new"
             className="flex items-center gap-2 bg-[#061E8A] px-4 py-2 rounded-lg font-bold text-white text-xs hover:bg-[#04155f] shadow-md shadow-blue-900/10 transition-colors"
@@ -618,12 +612,6 @@ function LowStockTab({ medicines }) {
               className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all"
             />
           </div>
-          <button className="flex items-center gap-1.5 border border-slate-200 px-3 py-2 rounded-lg text-xs font-bold text-slate-600 bg-white shadow-sm hover:bg-slate-50">
-            <Filter size={14} /> Filter View
-          </button>
-          <button className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2 rounded-lg font-bold text-slate-700 text-xs shadow-sm hover:bg-slate-50 transition-colors">
-            <Download size={16} /> Export
-          </button>
         </div>
       </div>
 
@@ -821,12 +809,6 @@ function ExpiredTab({ medicines }) {
               className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 pl-9 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all"
             />
           </div>
-          <button className="flex items-center gap-1.5 border border-slate-200 px-3 py-2 rounded-lg text-xs font-bold text-slate-600 bg-white shadow-sm hover:bg-slate-50">
-            <Filter size={14} /> Filter View
-          </button>
-          <button className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2 rounded-lg font-bold text-slate-700 text-xs shadow-sm hover:bg-slate-50 transition-colors">
-            <Download size={16} /> Export
-          </button>
         </div>
       </div>
 

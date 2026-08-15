@@ -226,7 +226,7 @@ export default function Dashboard() {
         <div>
           <h1 className="text-3xl font-extrabold text-[#061E8A] tracking-tight">Pharmacy Intelligence</h1>
           <p className="text-slate-500 mt-1 font-medium text-sm">
-            Overview for {formatOverviewDate()} • <span className="text-slate-400 font-normal">Shift: {shiftLabel} (Inpatient)</span>
+            Overview for {formatOverviewDate()}
           </p>
         </div>
         <div className="flex gap-3">
@@ -293,7 +293,6 @@ export default function Dashboard() {
           label="TODAY'S DISPENSATIONS"
           value={finishedTodayCount}
           trend={`${finishedTodayCount} completed today`}
-          isBlueBorder
           onClick={() => navigate("/prescriptions")}
         />
       </div>

@@ -1,5 +1,5 @@
-import React, { useMemo } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import React, { useMemo, useState, useRef, useEffect } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
     LayoutGrid,
     Box,
@@ -8,11 +8,16 @@ import {
     Settings,
     Truck,
     Bell,
+    HelpCircle,
+    LogOut,
+    ChevronDown,
 } from "lucide-react";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
 import usePharmacistPreferences from "../hooks/usePharmacistPreferences.js";
 import useReadNotifications from "../hooks/useReadNotifications.js";
+import usePharmacistProfile from "../hooks/usePharmacistProfile.js";
+import { logout } from "../../auth/services/authService.js";
 import {
     buildPharmacistNotifications,
     sortNotificationsByCriticalThenLatest,
@@ -20,6 +25,10 @@ import {
 
 export default function Sidebar() {
     const { pathname } = useLocation();
+    const navigate = useNavigate();
+    const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+    const dropdownRef = useRef(null);
+    const { profile } = usePharmacistProfile();
 
     // Fetch active notifications count for unread badge display
     const { medicines } = useMedicines();
@@ -45,6 +54,24 @@ export default function Sidebar() {
         [notifications, readNotificationIds]
     );
 
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+                setIsDropdownOpen(false);
+            }
+        };
+        if (isDropdownOpen) {
+            document.addEventListener("mousedown", handleClickOutside);
+        }
+        return () => {
+            document.removeEventListener("mousedown", handleClickOutside);
+        };
+    }, [isDropdownOpen]);
+
+    const handleLogout = async () => {
+        await logout();
+        navigate("/login", { replace: true });
+    };
 
     return (
         <aside className="fixed left-0 top-20 h-[calc(100vh-80px)] w-[240px] bg-[#061E8A] text-white shadow-xl flex flex-col justify-between z-40 font-['Poppins',sans-serif]">
@@ -102,40 +129,73 @@ export default function Sidebar() {
                                 }
                             />
                         </li>
-
-                        <li className="pl-4">
-                            <SidebarItem
-                                label="Configuration"
-                                icon={Settings}
-                                to="/settings"
-                            />
-                        </li>
                     </ul>
                 </nav>
             </div>
 
             {/* SIDEBAR FOOTER USER PROFILE FOOTPRINT */}
-            <div className="mt-auto px-4 relative pb-6">
-                <div className="flex items-center justify-between p-3 rounded-2xl bg-black/20 border border-white/5 shadow-md">
+            <div className="mt-auto px-4 relative pb-6" ref={dropdownRef}>
+                {/* Dropdown Menu */}
+                {isDropdownOpen && (
+                    <div className="absolute bottom-20 left-4 right-4 bg-[#04135e] border border-white/10 rounded-2xl p-2 shadow-2xl z-50 mb-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
+                        <button
+                            onClick={() => {
+                                setIsDropdownOpen(false);
+                                navigate("/settings");
+                            }}
+                            className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-white/80 hover:text-white hover:bg-white/5 rounded-xl transition-all cursor-pointer font-medium"
+                        >
+                            <Settings size={18} />
+                            <span>Settings</span>
+                        </button>
+                        <div className="h-[1px] bg-white/10 my-1.5 mx-2" />
+                        <button
+                            onClick={() => {
+                                setIsDropdownOpen(false);
+                                handleLogout();
+                            }}
+                            className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-xl transition-all cursor-pointer font-medium"
+                        >
+                            <LogOut size={18} />
+                            <span>Logout</span>
+                        </button>
+                    </div>
+                )}
+
+                {/* Profile Card */}
+                <div
+                    onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+                    className={`flex items-center justify-between p-3 rounded-2xl cursor-pointer transition-all duration-300 select-none group border
+                        ${isDropdownOpen
+                            ? "bg-black/35 border-white/10 shadow-inner"
+                            : "bg-black/20 hover:bg-black/30 border-white/5 shadow-md"
+                        }`}
+                >
                     <div className="flex items-center gap-3 min-w-0">
                         {/* Avatar with emerald ring */}
                         <div className="h-10 w-10 rounded-full p-[2px] bg-emerald-400 flex-shrink-0 flex items-center justify-center overflow-hidden">
-                            <div className="h-full w-full rounded-full overflow-hidden bg-slate-100 flex items-center justify-center text-slate-400">
-                                <div className="bg-gradient-to-tr from-orange-400 to-amber-300 w-full h-full flex items-center justify-center text-xs font-black text-white rounded-full">
-                                    AP
-                                </div>
-                            </div>
+                            <img
+                                src={profile.profilePicture || profile.avatar || "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop"}
+                                alt="Profile"
+                                className="h-full w-full object-cover rounded-full"
+                            />
                         </div>
                         {/* Text details */}
                         <div className="flex flex-col min-w-0 leading-tight text-left">
                             <span className="text-sm font-bold text-white tracking-tight truncate">
-                                Anjali Perera
+                                {profile.fullName || "Anjali Perera"}
                             </span>
                             <span className="text-[10px] font-semibold text-white/50 uppercase tracking-widest mt-0.5 truncate">
                                 Pharmacist
                             </span>
                         </div>
                     </div>
+                    {/* Chevron */}
+                    <ChevronDown
+                        size={18}
+                        className={`text-white/60 group-hover:text-white transition-transform duration-300 flex-shrink-0 ml-2
+                            ${isDropdownOpen ? "rotate-180" : ""}`}
+                    />
                 </div>
             </div>
         </aside>

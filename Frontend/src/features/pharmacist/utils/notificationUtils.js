@@ -115,7 +115,26 @@ export function isNotificationRead(notificationId, readNotificationIds = []) {
   return readNotificationIds.includes(notificationId);
 }
 
-// It sets up notification preferences with sensible defaults before building the actual notifications.
+// Deduplicate notifications by ID so no two alerts share a key
+function deduplicateNotifications(notifications = []) {
+  const seenIds = new Set();
+  const unique = [];
+  notifications.forEach((item, index) => {
+    if (!item) return;
+    const baseId = item.id || `notif-${index}`;
+    let finalId = baseId;
+    let counter = 1;
+    while (seenIds.has(finalId)) {
+      finalId = `${baseId}-${counter}`;
+      counter++;
+    }
+    seenIds.add(finalId);
+    unique.push({ ...item, id: finalId });
+  });
+  return unique;
+}
+
+// Then enhances notifications with timestamps before returning.
 export function buildPharmacistNotifications(medicines = [], options = {}) {
   const prefs = {
     notifStockAlerts: options.notifStockAlerts ?? true,
@@ -186,14 +205,21 @@ export function buildPharmacistNotifications(medicines = [], options = {}) {
     });
   }
 
-  // Include approved stock notifications from local storage
+  // Include approved/rejected stock replenishment notifications that are strictly intended for Pharmacy
   if (typeof window !== "undefined") {
     try {
       const savedApproved = window.localStorage.getItem("hms_approved_notifications");
       if (savedApproved) {
         const parsedApproved = JSON.parse(savedApproved);
         if (Array.isArray(parsedApproved)) {
-          notifications.push(...parsedApproved);
+          const pharmacyAlerts = parsedApproved.filter((item) => {
+            if (!item || typeof item !== "object") return false;
+            // Must explicitly belong to the Pharmacy department
+            if (item.department !== "Pharmacy") return false;
+            // Only stock approvals/rejections for pharmacy
+            return item.type === "approved-stock" || item.type === "rejected-stock";
+          });
+          notifications.push(...pharmacyAlerts);
         }
       }
     } catch (e) {
@@ -201,8 +227,8 @@ export function buildPharmacistNotifications(medicines = [], options = {}) {
     }
   }
 
-  //Then enhances notifications with timestamps before returning.
-  return attachFirstSeenTimestamps(notifications);
+  // Then enhances notifications with timestamps and deduplicates IDs before returning.
+  return attachFirstSeenTimestamps(deduplicateNotifications(notifications));
 }
 
 // show newer alerts first so users see the most recent work before older items.

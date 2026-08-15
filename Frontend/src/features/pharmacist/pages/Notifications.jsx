@@ -94,7 +94,6 @@ export default function Notifications() {
           title="Pending Prescriptions"
           value={pendingPrescriptions.length}
           trend="Awaiting pharmacist dispense"
-          isBlueBorder
           onClick={() => navigate("/prescriptions")}
         />
         <StatCard
@@ -140,7 +139,7 @@ export default function Notifications() {
             </div>
           ) : (
             <div className="space-y-4">
-              {notifications.map((notification) => {
+              {notifications.map((notification, idx) => {
                 const isRead = isNotificationRead(
                   notification.id,
                   readNotificationIds
@@ -186,7 +185,7 @@ export default function Notifications() {
 
                 return (
                   <div
-                    key={notification.id}
+                    key={`${notification.id}-${idx}`}
                     className={[
                       "flex items-center justify-between gap-4 rounded-xl border p-4 transition-all duration-200 hover:shadow-sm hover:translate-x-0.5",
                       isRead ? "opacity-75 bg-slate-50/30 border-slate-100" : rowClass,

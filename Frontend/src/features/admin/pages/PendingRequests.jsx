@@ -188,27 +188,32 @@ export default function PendingRequests() {
     const next = requests.filter((r) => r.id !== request.id);
     updateRequestsState(next);
 
-    try {
-      const savedApproved = localStorage.getItem("hms_approved_notifications");
-      const approvedList = savedApproved ? JSON.parse(savedApproved) : [];
-      const qty = request.requestedQty || (request.items && request.items[0]?.qty) || 100;
-      const medName = request.medicineName || (request.items && request.items[0]?.name) || request.department || "Stock";
-      const newNotif = {
-        id: `rejected-${request.id || Date.now()}`,
-        type: "rejected-stock",
-        severity: "error",
-        title: "Stock Request Rejected (Out of Stock)",
-        message: `Admin rejected request #${request.id} for ${medName} (${qty} units). Reason: ${reason}`,
-        medicineId: request.medicineId,
-        route: request.medicineId ? `/medicines/${request.medicineId}` : "/inventory",
-        firstSeenAt: Date.now()
-      };
-      localStorage.setItem("hms_approved_notifications", JSON.stringify([newNotif, ...approvedList]));
-      window.dispatchEvent(new Event("storage"));
-      window.dispatchEvent(new Event("hms_notification_added"));
-      window.dispatchEvent(new Event("pharmacist-notifications-sync"));
-    } catch (e) {
-      console.error("Failed to save rejected notification:", e);
+    // Only send pharmacy notification if this request was from the pharmacy
+    const isPharmacyRequest = request.department === "Pharmacy" || (!request.isDbRequest && request.department !== "Nurse" && !request.wardUnit && !request.isNurseSupply);
+    if (isPharmacyRequest) {
+      try {
+        const savedApproved = localStorage.getItem("hms_approved_notifications");
+        const approvedList = savedApproved ? JSON.parse(savedApproved) : [];
+        const qty = request.requestedQty || (request.items && request.items[0]?.qty) || 100;
+        const medName = request.medicineName || (request.items && request.items[0]?.name) || "Stock";
+        const newNotif = {
+          id: `rejected-${request.id || Date.now()}`,
+          type: "rejected-stock",
+          department: "Pharmacy",
+          severity: "error",
+          title: "Stock Request Rejected (Out of Stock)",
+          message: `Admin rejected request #${request.id} for ${medName} (${qty} units). Reason: ${reason}`,
+          medicineId: request.medicineId,
+          route: request.medicineId ? `/medicines/${request.medicineId}` : "/inventory",
+          firstSeenAt: Date.now()
+        };
+        localStorage.setItem("hms_approved_notifications", JSON.stringify([newNotif, ...approvedList]));
+        window.dispatchEvent(new Event("storage"));
+        window.dispatchEvent(new Event("hms_notification_added"));
+        window.dispatchEvent(new Event("pharmacist-notifications-sync"));
+      } catch (e) {
+        console.error("Failed to save rejected notification:", e);
+      }
     }
   };
 
@@ -328,40 +333,45 @@ export default function PendingRequests() {
     const next = requests.filter((r) => r.id !== request.id);
     updateRequestsState(next);
 
-    try {
-      const savedApproved = localStorage.getItem("hms_approved_notifications");
-      const approvedList = savedApproved ? JSON.parse(savedApproved) : [];
-      const newNotif = {
-        id: `approved-${request.id || Date.now()}`,
-        type: "approved-stock",
-        severity: "success",
-        title: "Stock Request Approved by Admin",
-        message: `Admin approved request #${request.id} for ${adminMed.name} (${requestedQty} units). Stocks dispatched to inventory.`,
-        medicineId: request.medicineId || adminMed.id,
-        route: request.medicineId ? `/medicines/${request.medicineId}` : "/inventory",
-        firstSeenAt: Date.now()
-      };
-      localStorage.setItem("hms_approved_notifications", JSON.stringify([newNotif, ...approvedList]));
-      
-      // Record stock movement entry in ledger for approved request (for local requests only)
-      if (!request.isDbRequest) {
-        const movementEntry = {
-          item: adminMed.name,
-          category: adminMed.group || "Medicines",
-          batchNo: adminMed.batchId || adminMed.sku || "N/A",
-          type: "OUT",
-          qty: -Math.abs(requestedQty),
-          sourceTarget: `Pharmacy (${request.department || "Requested Stock"})`,
-          user: "Admin (Approved Request)"
+    // Only send pharmacy notification if this request was from the pharmacy
+    const isPharmacyRequest = request.department === "Pharmacy" || (!request.isDbRequest && request.department !== "Nurse" && !request.wardUnit && !request.isNurseSupply);
+    if (isPharmacyRequest) {
+      try {
+        const savedApproved = localStorage.getItem("hms_approved_notifications");
+        const approvedList = savedApproved ? JSON.parse(savedApproved) : [];
+        const newNotif = {
+          id: `approved-${request.id || Date.now()}`,
+          type: "approved-stock",
+          department: "Pharmacy",
+          severity: "success",
+          title: "Stock Request Approved by Admin",
+          message: `Admin approved request #${request.id} for ${adminMed.name} (${requestedQty} units). Stocks dispatched to inventory.`,
+          medicineId: request.medicineId || adminMed.id,
+          route: request.medicineId ? `/medicines/${request.medicineId}` : "/inventory",
+          firstSeenAt: Date.now()
         };
-        await createStockMovement(movementEntry);
-      }
+        localStorage.setItem("hms_approved_notifications", JSON.stringify([newNotif, ...approvedList]));
+        
+        // Record stock movement entry in ledger for approved request (for local requests only)
+        if (!request.isDbRequest) {
+          const movementEntry = {
+            item: adminMed.name,
+            category: adminMed.group || "Medicines",
+            batchNo: adminMed.batchId || adminMed.sku || "N/A",
+            type: "OUT",
+            qty: -Math.abs(requestedQty),
+            sourceTarget: `Pharmacy (${request.department || "Requested Stock"})`,
+            user: "Admin (Approved Request)"
+          };
+          await createStockMovement(movementEntry);
+        }
 
-      window.dispatchEvent(new Event("storage"));
-      window.dispatchEvent(new Event("hms_notification_added"));
-      window.dispatchEvent(new Event("pharmacist-notifications-sync"));
-    } catch (e) {
-      console.error("Failed to save approved notification:", e);
+        window.dispatchEvent(new Event("storage"));
+        window.dispatchEvent(new Event("hms_notification_added"));
+        window.dispatchEvent(new Event("pharmacist-notifications-sync"));
+      } catch (e) {
+        console.error("Failed to save approved notification:", e);
+      }
     }
 
     Swal.fire({

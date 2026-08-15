@@ -19,7 +19,6 @@ export default function Topbar() {
   const { profile } = usePharmacistProfile();
   
   const [showNotifications, setShowNotifications] = useState(false);
-  const [showProfileDropdown, setShowProfileDropdown] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [showSearchResults, setShowSearchResults] = useState(false);
@@ -391,11 +390,11 @@ export default function Topbar() {
                     
                     <div className="max-h-64 overflow-y-auto divide-y divide-gray-50 text-left">
                       {notifications.length > 0 ? (
-                        notifications.map((notif) => {
+                        notifications.map((notif, idx) => {
                           const isRead = readNotificationIds.includes(notif.id);
                           return (
                             <div 
-                              key={notif.id} 
+                              key={`${notif.id}-${idx}`} 
                               onClick={() => {
                                 markAsRead(notif.id);
                                 setShowNotifications(false);
@@ -446,48 +445,18 @@ export default function Topbar() {
           </div>
 
           {/* Profile Section */}
-          <div className="relative">
-            <div 
-              className="flex items-center cursor-pointer group" 
-              onClick={() => setShowProfileDropdown(!showProfileDropdown)}
-            >
-              <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-[#061E8A]/10 group-hover:border-[#061E8A]/30 transition-all shadow-sm">
-                <img
-                  src={profile.profilePicture || "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop"}
-                  alt="Profile"
-                  className="h-full w-full object-cover"
-                />
-              </div>
+          <div 
+            className="flex items-center cursor-pointer group" 
+            onClick={() => navigate("/settings")}
+            title="Settings"
+          >
+            <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-[#061E8A]/10 group-hover:border-[#061E8A]/30 transition-all shadow-sm">
+              <img
+                src={profile.profilePicture || "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop"}
+                alt="Profile"
+                className="h-full w-full object-cover"
+              />
             </div>
-            
-            {showProfileDropdown && (
-              <>
-                <div className="fixed inset-0 z-40 dropdown-overlay" onClick={() => setShowProfileDropdown(false)}></div>
-                <div className="absolute right-0 mt-2 w-48 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50 p-2 animate-in fade-in slide-in-from-top-2 duration-200 text-left">
-                  <button
-                    onClick={() => {
-                      setShowProfileDropdown(false);
-                      navigate("/settings");
-                    }}
-                    className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 rounded-xl transition-all font-semibold cursor-pointer"
-                  >
-                    <Settings size={16} className="text-slate-500" />
-                    <span>Settings</span>
-                  </button>
-                  <div className="h-[1px] bg-slate-100 my-1 mx-2"></div>
-                  <button
-                    onClick={() => {
-                      setShowProfileDropdown(false);
-                      handleLogout();
-                    }}
-                    className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-red-500 hover:bg-red-50 rounded-xl transition-all font-bold cursor-pointer"
-                  >
-                    <LogOut size={16} />
-                    <span>Logout</span>
-                  </button>
-                </div>
-              </>
-            )}
           </div>
 
         </div>

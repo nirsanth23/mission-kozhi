@@ -93,7 +93,9 @@ export default function MedicineDetails() {
             } catch (requestError) {
                 if (active) {
                     setRemoteMedicine(null);
-                    setError(requestError?.response?.status === 404 ? "Medicine not found" : "Unable to load medicine details.");
+                    if (!cachedMedicine) {
+                        setError(requestError?.response?.status === 404 ? "Medicine not found" : "Unable to load medicine details.");
+                    }
                 }
             } finally {
                 if (active) setIsLoading(false);
@@ -101,7 +103,7 @@ export default function MedicineDetails() {
         };
         loadMedicine();
         return () => { active = false; };
-    }, [medicineId, getMedicine]);
+    }, [medicineId, getMedicine, cachedMedicine]);
 
     useEffect(() => {
         let active = true;
@@ -112,12 +114,11 @@ export default function MedicineDetails() {
             try {
                 const data = await getMedicineUsage(medicineId, timeframe);
                 if (active) {
-                    setUsageData(data);
+                    setUsageData(Array.isArray(data) ? data : []);
                 }
             } catch (err) {
                 if (active) {
-                    console.error("Failed to load medicine usage:", err);
-                    setUsageError("Failed to load usage trend.");
+                    setUsageData([]);
                 }
             } finally {
                 if (active) {
