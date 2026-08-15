@@ -4,13 +4,12 @@ import com.hms.Backend.receptionist.model.PatientAppointment;
 import com.hms.Backend.receptionist.repository.PatientAppointmentRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import com.hms.Backend.admin.model.AdminDoctorFeeConfig;
-import com.hms.Backend.admin.model.AdminDoctorDutyDay;
-import com.hms.Backend.admin.model.AdminDoctorDutySlot;
 import com.hms.Backend.admin.model.Doctor;
-import com.hms.Backend.admin.repository.AdminDoctorFeeConfigRepository;
+import com.hms.Backend.admin.model.DoctorConsultationFee;
+import com.hms.Backend.admin.model.DoctorDutyConsultation;
+import com.hms.Backend.admin.repository.DoctorConsultationFeeRepository;
+import com.hms.Backend.admin.repository.DoctorDutyConsultationRepository;
 import com.hms.Backend.admin.repository.DoctorRepository;
-import com.hms.Backend.admin.repository.AdminDoctorSlotOverrideRepository;
 import com.hms.Backend.admin.model.AdminServiceOtherPricing;
 import com.hms.Backend.admin.repository.AdminServiceOtherPricingRepository;
 import com.hms.Backend.receptionist.model.ConsultationBilling;
@@ -27,6 +26,18 @@ public class PatientAppointmentService {
 
     @Autowired
     private ConsultationBillingRepository billingRepository;
+
+    @Autowired
+    private DoctorConsultationFeeRepository docConsultationFeeRepository;
+
+    @Autowired
+    private DoctorDutyConsultationRepository docDutyConsultationRepository;
+
+    @Autowired
+    private DoctorRepository doctorRepository;
+
+    @Autowired
+    private AdminServiceOtherPricingRepository otherPricingRepository;
 
     public String getNextAppointmentId() {
         Optional<PatientAppointment> lastAppt = appointmentRepository.findLastAppointmentByNumericId();
@@ -59,7 +70,6 @@ public class PatientAppointmentService {
         }
         return "INV1";
     }
-
 
     public PatientAppointment saveAppointment(PatientAppointment appointment) {
         if (appointment.getAppointmentId() == null || appointment.getAppointmentId().isBlank()) {
@@ -114,7 +124,6 @@ public class PatientAppointmentService {
                     }
                     billingRepository.save(billing);
                 } else {
-                    // Straight to checkin from Scheduled
                     ConsultationBilling billing = new ConsultationBilling();
                     billing.setPatientName(savedAppt.getPatientName() != null ? savedAppt.getPatientName() : "Unknown");
                     billing.setDoctorName(savedAppt.getDoctorName() != null ? savedAppt.getDoctorName() : "Unknown");
@@ -132,15 +141,15 @@ public class PatientAppointmentService {
                     
                     Double doctorFee = 1500.0;
                     String cleanName = cleanDoctorName(savedAppt.getDoctorName());
-                    Optional<AdminDoctorFeeConfig> configOpt = configRepository.findFirstByDoctorNameIgnoreCase(cleanName);
-                    if (configOpt.isEmpty()) {
-                        configOpt = configRepository.findFirstByDoctorNameIgnoreCase(savedAppt.getDoctorName());
+                    Optional<DoctorConsultationFee> feeOpt = docConsultationFeeRepository.findByDoctorNameIgnoreCase(cleanName);
+                    if (feeOpt.isEmpty()) {
+                        feeOpt = docConsultationFeeRepository.findByDoctorNameIgnoreCase(savedAppt.getDoctorName());
                     }
-                    if (configOpt.isPresent()) {
+                    if (feeOpt.isPresent()) {
                         if ("Follow-up".equalsIgnoreCase(savedAppt.getConsultationType())) {
-                            doctorFee = configOpt.get().getFollowUpFee() != null ? configOpt.get().getFollowUpFee().doubleValue() : 1500.0;
+                            doctorFee = feeOpt.get().getFollowupFee() != null ? feeOpt.get().getFollowupFee().doubleValue() : 1600.0;
                         } else {
-                            doctorFee = configOpt.get().getConsultationFee() != null ? configOpt.get().getConsultationFee().doubleValue() : 1500.0;
+                            doctorFee = feeOpt.get().getConsultationFee() != null ? feeOpt.get().getConsultationFee().doubleValue() : 1500.0;
                         }
                     }
                     
@@ -167,15 +176,15 @@ public class PatientAppointmentService {
         return appointmentRepository.findById(id).map(savedAppt -> {
             Double doctorFee = 1500.0;
             String cleanName = cleanDoctorName(savedAppt.getDoctorName());
-            Optional<AdminDoctorFeeConfig> configOpt = configRepository.findFirstByDoctorNameIgnoreCase(cleanName);
-            if (configOpt.isEmpty()) {
-                configOpt = configRepository.findFirstByDoctorNameIgnoreCase(savedAppt.getDoctorName());
+            Optional<DoctorConsultationFee> feeOpt = docConsultationFeeRepository.findByDoctorNameIgnoreCase(cleanName);
+            if (feeOpt.isEmpty()) {
+                feeOpt = docConsultationFeeRepository.findByDoctorNameIgnoreCase(savedAppt.getDoctorName());
             }
-            if (configOpt.isPresent()) {
+            if (feeOpt.isPresent()) {
                 if ("Follow-up".equalsIgnoreCase(savedAppt.getConsultationType())) {
-                    doctorFee = configOpt.get().getFollowUpFee() != null ? configOpt.get().getFollowUpFee().doubleValue() : 1500.0;
+                    doctorFee = feeOpt.get().getFollowupFee() != null ? feeOpt.get().getFollowupFee().doubleValue() : 1600.0;
                 } else {
-                    doctorFee = configOpt.get().getConsultationFee() != null ? configOpt.get().getConsultationFee().doubleValue() : 1500.0;
+                    doctorFee = feeOpt.get().getConsultationFee() != null ? feeOpt.get().getConsultationFee().doubleValue() : 1500.0;
                 }
             }
             Double hospitalFee = 0.0;
@@ -214,15 +223,15 @@ public class PatientAppointmentService {
                         
                         Double doctorFee = 1500.0;
                         String cleanName = cleanDoctorName(savedAppt.getDoctorName());
-                        Optional<AdminDoctorFeeConfig> configOpt = configRepository.findFirstByDoctorNameIgnoreCase(cleanName);
-                        if (configOpt.isEmpty()) {
-                            configOpt = configRepository.findFirstByDoctorNameIgnoreCase(savedAppt.getDoctorName());
+                        Optional<DoctorConsultationFee> feeOpt = docConsultationFeeRepository.findByDoctorNameIgnoreCase(cleanName);
+                        if (feeOpt.isEmpty()) {
+                            feeOpt = docConsultationFeeRepository.findByDoctorNameIgnoreCase(savedAppt.getDoctorName());
                         }
-                        if (configOpt.isPresent()) {
+                        if (feeOpt.isPresent()) {
                             if ("Follow-up".equalsIgnoreCase(savedAppt.getConsultationType())) {
-                                doctorFee = configOpt.get().getFollowUpFee() != null ? configOpt.get().getFollowUpFee().doubleValue() : 1500.0;
+                                doctorFee = feeOpt.get().getFollowupFee() != null ? feeOpt.get().getFollowupFee().doubleValue() : 1600.0;
                             } else {
-                                doctorFee = configOpt.get().getConsultationFee() != null ? configOpt.get().getConsultationFee().doubleValue() : 1500.0;
+                                doctorFee = feeOpt.get().getConsultationFee() != null ? feeOpt.get().getConsultationFee().doubleValue() : 1500.0;
                             }
                         }
                         
@@ -236,15 +245,6 @@ public class PatientAppointmentService {
                         
                         billing.setAmount(doctorFee + hospitalFee);
                         billingRepository.save(billing);
-                    }
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
-            } else if ("Scheduled".equalsIgnoreCase(status) || "Cancelled".equalsIgnoreCase(status)) {
-                try {
-                    Optional<ConsultationBilling> existingBilling = billingRepository.findByAppointmentId(savedAppt.getAppointmentId());
-                    if (existingBilling.isPresent() && "Pending".equalsIgnoreCase(existingBilling.get().getStatus())) {
-                        billingRepository.delete(existingBilling.get());
                     }
                 } catch (Exception e) {
                     e.printStackTrace();
@@ -266,18 +266,6 @@ public class PatientAppointmentService {
         appointmentRepository.deleteById(id);
         billingRepository.deleteByAppointmentId(id);
     }
-
-    @Autowired
-    private AdminDoctorFeeConfigRepository configRepository;
-
-    @Autowired
-    private DoctorRepository doctorRepository;
-
-    @Autowired
-    private AdminDoctorSlotOverrideRepository overrideRepository;
-    
-    @Autowired
-    private AdminServiceOtherPricingRepository otherPricingRepository;
 
     private static final java.util.regex.Pattern TIME_PATTERN = java.util.regex.Pattern.compile("^(\\d{1,2}):(\\d{2})\\s*(AM|PM)?$", java.util.regex.Pattern.CASE_INSENSITIVE);
 
@@ -332,60 +320,33 @@ public class PatientAppointmentService {
 
             if (docOpt.isPresent()) {
                 Doctor doc = docOpt.get();
-                Optional<AdminDoctorFeeConfig> configOpt = configRepository
-                        .findByDoctorNameIgnoreCaseAndSpecializationIgnoreCase(doc.getName(), doc.getSpecialization());
+                Optional<DoctorDutyConsultation> dutyOpt = docDutyConsultationRepository
+                        .findByDoctorNameIgnoreCaseAndSpecializationIgnoreCaseAndDayOfWeekIgnoreCase(doc.getName(), doc.getSpecialization(), dayOfWeekStr);
 
-                if (!configOpt.isPresent()) {
-                    configOpt = configRepository
-                            .findByDoctorNameIgnoreCaseAndSpecializationIgnoreCase(cleanDoctorName(doc.getName()), doc.getSpecialization());
-                }
-
-                if (configOpt.isPresent()) {
-                    AdminDoctorFeeConfig config = configOpt.get();
-                    Optional<AdminDoctorDutyDay> dutyDayOpt = config.getDutyDays().stream()
-                            .filter(d -> d.getDayOfWeek().equalsIgnoreCase(dayOfWeekStr))
-                            .findFirst();
-
-                    if (dutyDayOpt.isPresent()) {
-                        AdminDoctorDutyDay dutyDay = dutyDayOpt.get();
-                        if (!dutyDay.isOffDuty() && dutyDay.isActive()) {
-                            String normalizedSearchTime = normalizeTime(time);
-                            for (AdminDoctorDutySlot slot : dutyDay.getSlots()) {
-                                if (slot.getActive() && normalizeTime(slot.getStartTime()).equals(normalizedSearchTime)) {
-                                    boolean isSlotOverriddenOff = overrideRepository
-                                            .findByDoctorNameIgnoreCaseAndSpecializationIgnoreCaseAndOverrideDate(doc.getName(), doc.getSpecialization(), targetDate)
-                                            .stream()
-                                            .anyMatch(o -> o.getStartTime().equals(slot.getStartTime()) && o.getEndTime().equals(slot.getEndTime()) && o.getIsOff());
-
-                                    if (isSlotOverriddenOff) {
-                                        return 0;
-                                    }
-
-                                    List<PatientAppointment> apps = appointmentRepository.findByDoctorNameInAndAppointmentDate(
-                                            java.util.List.of(cleanName, doctorName, doc.getName()), date);
-                                    long current = apps.stream()
-                                            .filter(a -> a.getAppointmentTime() != null && normalizeTime(a.getAppointmentTime()).equals(normalizedSearchTime) && !"Cancelled".equalsIgnoreCase(a.getStatus()))
-                                            .count();
-
-                                    return Math.max(0, slot.getMaxSlots() - (int) current);
-                                }
-                            }
-                        }
+                if (dutyOpt.isPresent()) {
+                    DoctorDutyConsultation duty = dutyOpt.get();
+                    if (Boolean.TRUE.equals(duty.getIsOff())) {
+                        return 0;
                     }
+                    int maxSlots = duty.getMaxSlots() != null ? duty.getMaxSlots() : 20;
+                    List<PatientAppointment> apps = appointmentRepository.findByDoctorNameInAndAppointmentDate(
+                            java.util.List.of(cleanName, doctorName, doc.getName()), date);
+                    long current = apps.stream()
+                            .filter(a -> a.getAppointmentTime() != null && !"Cancelled".equalsIgnoreCase(a.getStatus()))
+                            .count();
+                    return Math.max(0, maxSlots - (int) current);
                 }
             }
         } catch (Exception e) {
-            // Log and fallback
+            // Fallback
         }
 
-        // Fallback to default 10 slots if no config is found
         String cleanName = cleanDoctorName(doctorName);
         List<PatientAppointment> apps = appointmentRepository.findByDoctorNameInAndAppointmentDate(
                 java.util.List.of(cleanName, doctorName), date);
-        String normalizedSearchTime = normalizeTime(time);
         long current = apps.stream()
-                .filter(a -> a.getAppointmentTime() != null && normalizeTime(a.getAppointmentTime()).equals(normalizedSearchTime) && !"Cancelled".equalsIgnoreCase(a.getStatus()))
+                .filter(a -> a.getAppointmentTime() != null && !"Cancelled".equalsIgnoreCase(a.getStatus()))
                 .count();
-        return (int) Math.max(0, 10 - current);
+        return (int) Math.max(0, 20 - current);
     }
 }

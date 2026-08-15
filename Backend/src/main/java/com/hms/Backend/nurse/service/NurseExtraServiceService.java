@@ -22,6 +22,9 @@ public class NurseExtraServiceService {
     @Autowired
     private NurseInpatientBillingService billingService;
 
+    @Autowired
+    private com.hms.Backend.receptionist.service.InpatientBillingService receptionistBillingService;
+
     public List<NurseExtraService> getServicesByPatientId(String patientId) {
         return serviceRepository.findByPatientIdOrderByCreatedAtDesc(patientId);
     }
@@ -58,6 +61,11 @@ public class NurseExtraServiceService {
         // Recalculate billing ONLY if it's an inpatient
         if (saved.getPatientId() != null && (saved.getPatientType() == null || "INPATIENT".equalsIgnoreCase(saved.getPatientType()))) {
             billingService.recalculateInpatientBilling(saved.getPatientId());
+            try {
+                receptionistBillingService.syncNurseServicesToBilling(saved.getPatientId());
+            } catch (Exception e) {
+                System.err.println("Error syncing receptionist inpatient billing for nurse charge: " + e.getMessage());
+            }
         }
 
         return saved;
@@ -70,6 +78,11 @@ public class NurseExtraServiceService {
             serviceRepository.deleteById(id);
             if (type == null || "INPATIENT".equalsIgnoreCase(type)) {
                 billingService.recalculateInpatientBilling(patientId);
+                try {
+                    receptionistBillingService.syncNurseServicesToBilling(patientId);
+                } catch (Exception e) {
+                    System.err.println("Error syncing receptionist inpatient billing on service delete: " + e.getMessage());
+                }
             }
         });
     }
