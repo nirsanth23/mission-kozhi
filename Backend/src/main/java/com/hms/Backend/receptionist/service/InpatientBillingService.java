@@ -77,6 +77,10 @@ public class InpatientBillingService {
     }
 
     public InpatientBilling createBillingRecord(Inpatient inpatient) {
+        if (inpatient.getWard() != null && inpatient.getWard().toLowerCase().contains("dressing")) {
+            return null;
+        }
+
         InpatientBilling billing = new InpatientBilling();
         billing.setInvoiceId("INW" + System.currentTimeMillis());
         billing.setPatientId(inpatient.getPatientId());
