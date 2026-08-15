@@ -743,15 +743,6 @@ export default function AppointmentManagement() {
         </div>
         <div className="flex items-center gap-3">
           <button
-            onClick={() => navigate("/receptionist/patient-checkin", { state: { source: "Appointment Management" } })}
-            className="flex items-center justify-center gap-2 w-[140px] h-[42px] px-4 rounded-[8px] bg-[#061E8A] text-white hover:bg-[#04155f] transition shadow-[0_1px_2px_rgba(0,0,0,0.05)] font-['Inter',sans-serif]"
-          >
-            <CheckCircle size={16} className="text-white shrink-0" />
-            <span className="text-[14px] font-bold leading-none text-center shrink-0">
-              Check-In
-            </span>
-          </button>
-          <button
             onClick={() => navigate("/receptionist/appointments/new")}
             className="flex items-center justify-center gap-2 w-[190px] h-[42px] px-4 rounded-[8px] bg-[#061E8A] text-white hover:bg-[#04155f] transition shadow-[0_1px_2px_rgba(0,0,0,0.05)] font-['Inter',sans-serif]"
           >

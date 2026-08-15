@@ -105,6 +105,15 @@ function isDoctorCurrentlyAvailable(doc) {
   return false;
 }
 
+function formatRoomName(roomStr) {
+  if (!roomStr || roomStr === "N/A") return "";
+  const s = String(roomStr).trim();
+  if (/^room\b/i.test(s)) {
+    return s;
+  }
+  return `Room ${s}`;
+}
+
 // ─── small icon components ────────────────────────────────────────────────────
 
 function ChevronDown() {
@@ -218,9 +227,9 @@ export default function DoctorSchedule() {
     Promise.all(
       missing.map(dateStr =>
         fetch(`${API_HOST}/api/doctor-schedules?date=${dateStr}${dept ? `&department=${encodeURIComponent(dept)}` : ""}`, { headers: getAuthHeaders() })
-          .then(r => r.ok ? r.json() : { doctors: [], stats: null })
+          .then(r => r.ok ? r.json() : { schedules: [], stats: null })
           .then(data => ({ dateStr, data }))
-          .catch(() => ({ dateStr, data: { doctors: [], stats: null } }))
+          .catch(() => ({ dateStr, data: { schedules: [], stats: null } }))
       )
     ).then(results => {
       setCache(prev => {
@@ -251,21 +260,23 @@ export default function DoctorSchedule() {
 
   // ── compute doctors to show per day (excluding General Medicine & General Surgeon)
   const doctorsByDay = useMemo(() => {
-    const apply = (doctors = []) => {
-      const filtered = doctors.filter(d => {
+    const apply = (docList = []) => {
+      const docs = (docList || []).filter(d => {
         const spec = (d.specialization || d.department || "").toLowerCase();
         return !spec.includes("general medicine") && !spec.includes("general surgeon") && !spec.includes("general surgery");
       });
-      if (statusFilter === "ALL") return filtered;
-      return filtered.filter(d => d.status === statusFilter);
+      if (statusFilter === "ALL") return docs;
+      return docs.filter(d => d.status === statusFilter);
     };
 
     if (viewMode === "daily") {
-      return { [activeDateStr]: apply(cache[activeDateStr]?.doctors) };
+      const entry = cache[activeDateStr];
+      return { [activeDateStr]: apply(entry?.schedules || entry?.doctors) };
     }
     const result = {};
     datesToFetch.forEach(dateStr => {
-      result[dateStr] = apply(cache[dateStr]?.doctors);
+      const entry = cache[dateStr];
+      result[dateStr] = apply(entry?.schedules || entry?.doctors);
     });
     return result;
   }, [cache, datesToFetch, viewMode, activeDateStr, statusFilter]);
@@ -630,7 +641,7 @@ export default function DoctorSchedule() {
                             )}
                             {anyDoc?.roomNumber && anyDoc.roomNumber !== "N/A" && (
                               <p className="mt-1 flex items-center gap-1 text-[11px] text-gray-400">
-                                <BedDouble size={11} /> Room {anyDoc.roomNumber}
+                                <BedDouble size={11} /> {formatRoomName(anyDoc.roomNumber)}
                               </p>
                             )}
                           </div>
@@ -688,7 +699,7 @@ export default function DoctorSchedule() {
                 <StatusBadge status={selectedDoctor.status} />
                 {selectedDoctor.roomNumber && selectedDoctor.roomNumber !== "N/A" && (
                   <span className="inline-flex items-center gap-1 text-xs font-semibold text-gray-500 bg-gray-100 rounded-full px-3 py-1">
-                    <BedDouble size={12} /> Room {selectedDoctor.roomNumber}
+                    <BedDouble size={12} /> {formatRoomName(selectedDoctor.roomNumber)}
                   </span>
                 )}
                 {selectedDoctor.wardUnit && selectedDoctor.wardUnit !== "N/A" && (

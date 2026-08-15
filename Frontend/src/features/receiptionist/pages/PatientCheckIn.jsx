@@ -382,7 +382,7 @@ export default function PatientCheckIn() {
         doctorId: selectedSurgery.doctorId || "HMS-DOC-001",
         doctorName: selectedSurgery.doctorName || selectedSurgery.surgeonName || "Dr. Assigned",
         ward: selectedWard.name,
-        bed: "Bed 1",
+        bed: null,
         diagnosis: selectedSurgery.procedureName || selectedSurgery.primaryDiagnosis || "Surgery Admission",
         admissionDate: new Date().toISOString().slice(0, 10),
         status: "In Ward"
@@ -555,23 +555,19 @@ export default function PatientCheckIn() {
       {/* ── Header ── */}
       <div className="ci-header">
         <div className="ci-header-left">
-          {/* Breadcrumbs */}
-          <div className="flex items-center gap-2 text-[12px] text-gray-500 mb-2 font-['Inter',sans-serif] font-medium">
-            <span 
-              className="cursor-pointer hover:text-[#061E8A]" 
-              onClick={() => {
-                if (location.state?.source === 'Appointment Management') {
-                  navigate("/receptionist/appointments");
-                } else {
-                  navigate("/receptionist");
-                }
-              }}
-            >
-              {location.state?.source || 'Dashboard'}
-            </span>
-            <span className="text-gray-300 mx-1">›</span>
-            <span className="text-gray-400">Patient Check-In</span>
-          </div>
+          {/* Breadcrumbs - Only shown when coming from Appointment Management */}
+          {location.state?.source === 'Appointment Management' && (
+            <div className="flex items-center gap-2 text-[12px] text-gray-500 mb-2 font-['Inter',sans-serif] font-medium">
+              <span 
+                className="cursor-pointer hover:text-[#061E8A]" 
+                onClick={() => navigate("/receptionist/appointments")}
+              >
+                Appointment Management
+              </span>
+              <span className="text-gray-300 mx-1">›</span>
+              <span className="text-gray-400">Patient Check-In</span>
+            </div>
+          )}
           <h1 className="ci-title">Patient Check-In</h1>
           <p className="ci-subtitle">Verify patient arrivals and issue queue tokens for their appointments.</p>
         </div>
