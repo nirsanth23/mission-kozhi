@@ -34,7 +34,11 @@ public class ConsultationRoomController {
         for (ConsultationRoom room : rooms) {
             Map<String, Object> roomData = new LinkedHashMap<>();
             roomData.put("id", room.getId());
-            roomData.put("roomNumber", room.getRoomNumber());
+            String rNum = room.getRoomNumber() != null ? room.getRoomNumber().trim() : "";
+            if (!rNum.toLowerCase().startsWith("room") && !rNum.isEmpty()) {
+                rNum = "Room " + rNum;
+            }
+            roomData.put("roomNumber", rNum);
             roomData.put("doctorId", room.getDoctorId());
             roomData.put("doctorName", room.getDoctorName() != null ? room.getDoctorName() : "Unassigned");
 

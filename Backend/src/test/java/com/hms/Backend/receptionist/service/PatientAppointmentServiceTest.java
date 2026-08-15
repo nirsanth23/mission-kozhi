@@ -1,15 +1,15 @@
 package com.hms.Backend.receptionist.service;
 
-import com.hms.Backend.admin.model.AdminDoctorFeeConfig;
+import com.hms.Backend.admin.model.DoctorConsultationFee;
 import com.hms.Backend.admin.model.AdminServiceOtherPricing;
 import com.hms.Backend.receptionist.model.ConsultationBilling;
 import com.hms.Backend.receptionist.model.PatientAppointment;
 import com.hms.Backend.receptionist.repository.ConsultationBillingRepository;
 import com.hms.Backend.receptionist.repository.PatientAppointmentRepository;
-import com.hms.Backend.admin.repository.AdminDoctorFeeConfigRepository;
+import com.hms.Backend.admin.repository.DoctorConsultationFeeRepository;
+import com.hms.Backend.admin.repository.DoctorDutyConsultationRepository;
 import com.hms.Backend.admin.repository.AdminServiceOtherPricingRepository;
 import com.hms.Backend.admin.repository.DoctorRepository;
-import com.hms.Backend.admin.repository.AdminDoctorSlotOverrideRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -32,9 +32,9 @@ public class PatientAppointmentServiceTest {
 
     @Mock private PatientAppointmentRepository appointmentRepository;
     @Mock private ConsultationBillingRepository billingRepository;
-    @Mock private AdminDoctorFeeConfigRepository configRepository;
+    @Mock private DoctorConsultationFeeRepository feeRepository;
     @Mock private DoctorRepository doctorRepository;
-    @Mock private AdminDoctorSlotOverrideRepository overrideRepository;
+    @Mock private DoctorDutyConsultationRepository dutyConsultationRepository;
     @Mock private AdminServiceOtherPricingRepository otherPricingRepository;
 
     @Test
@@ -133,7 +133,7 @@ public class PatientAppointmentServiceTest {
         appt.setConsultationType("First Consultation");
         appt.setStatus("Scheduled");
 
-        AdminDoctorFeeConfig feeConfig = new AdminDoctorFeeConfig();
+        DoctorConsultationFee feeConfig = new DoctorConsultationFee();
         feeConfig.setDoctorName("Dr. House");
         feeConfig.setConsultationFee(BigDecimal.valueOf(2000.0));
 
@@ -145,7 +145,7 @@ public class PatientAppointmentServiceTest {
         when(appointmentRepository.save(any(PatientAppointment.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(billingRepository.findByAppointmentId("API1")).thenReturn(Optional.empty());
         when(billingRepository.findFirstByOrderByIdDesc()).thenReturn(Optional.empty());
-        when(configRepository.findFirstByDoctorNameIgnoreCase("House")).thenReturn(Optional.of(feeConfig));
+        when(feeRepository.findByDoctorNameIgnoreCase("House")).thenReturn(Optional.of(feeConfig));
         when(otherPricingRepository.findAll()).thenReturn(List.of(otherPricing));
 
         PatientAppointment result = patientAppointmentService.checkInPatient("API1", "Cash");
@@ -167,16 +167,16 @@ public class PatientAppointmentServiceTest {
         appt.setDoctorName("Dr. House");
         appt.setConsultationType("Follow-up");
 
-        AdminDoctorFeeConfig feeConfig = new AdminDoctorFeeConfig();
+        DoctorConsultationFee feeConfig = new DoctorConsultationFee();
         feeConfig.setDoctorName("Dr. House");
-        feeConfig.setFollowUpFee(BigDecimal.valueOf(1000.0));
+        feeConfig.setFollowupFee(BigDecimal.valueOf(1000.0));
 
         AdminServiceOtherPricing otherPricing = new AdminServiceOtherPricing();
         otherPricing.setItemName("Hospital Fee");
         otherPricing.setCharge(BigDecimal.valueOf(200.0));
 
         when(appointmentRepository.findById("API1")).thenReturn(Optional.of(appt));
-        when(configRepository.findFirstByDoctorNameIgnoreCase("House")).thenReturn(Optional.of(feeConfig));
+        when(feeRepository.findByDoctorNameIgnoreCase("House")).thenReturn(Optional.of(feeConfig));
         when(otherPricingRepository.findAll()).thenReturn(List.of(otherPricing));
 
         Map<String, Double> fees = patientAppointmentService.getFeesForAppointment("API1");

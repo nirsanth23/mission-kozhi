@@ -682,10 +682,11 @@ export default function DutySchedule() {
             fromStr = parts[0].trim();
             toStr = parts[1].trim();
           }
+          const isOffDay = Boolean(item.isOff) || !item.timeRange || !item.timeRange.includes(" TO ");
           return {
             day: item.day,
-            offDuty: Boolean(item.isOff),
-            slots: item.isOff ? [] : [{ from: fromStr, to: toStr, maxSlots: item.slotsCount || 20, active: true }]
+            offDuty: isOffDay,
+            slots: isOffDay ? [] : [{ from: fromStr, to: toStr, maxSlots: item.slotsCount || 20, active: true }]
           };
         });
 
