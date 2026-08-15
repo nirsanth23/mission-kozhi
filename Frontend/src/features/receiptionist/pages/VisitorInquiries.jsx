@@ -185,13 +185,17 @@ export default function VisitorInquiries() {
           personOrDepartmentToMeet: selectedPatient?.name || selectedPatient?.patientName || "",
           wardNo: selectedPatient?.ward || selectedPatient?.wardNo || "",
           bedNo: selectedPatient?.bed || selectedPatient?.bedNo || "",
-          patientId: selectedPatient?.patientId || selectedPatient?.id,
+          patientId: selectedPatient?.patientId,
+          patientName: selectedPatient?.name || selectedPatient?.patientName || "",
+          departmentCategory: selectedPatient?.departmentCategory || "",
         }),
       });
       if (res.ok) {
         Swal.fire({ title: "Inquiry Saved!", icon: "success", timer: 1800, showConfirmButton: false });
         setForm(initialForm);
         setDateType("text");
+        setSelectedPatient(null);
+        setPatientSearch("");
         setErrors({});
         fetchVisitorHistory();
       } else {
@@ -406,7 +410,9 @@ export default function VisitorInquiries() {
           personOrDepartmentToMeet: selectedPatient?.name || selectedPatient?.patientName || "",
           wardNo: selectedPatient?.ward || selectedPatient?.wardNo || "",
           bedNo: selectedPatient?.bed || selectedPatient?.bedNo || "",
-          patientId: selectedPatient?.patientId || selectedPatient?.id,
+          patientId: selectedPatient?.patientId,
+          patientName: selectedPatient?.name || selectedPatient?.patientName || "",
+          departmentCategory: selectedPatient?.departmentCategory || "",
           passNumber,
           status: "Approved",
         }),
@@ -422,6 +428,8 @@ export default function VisitorInquiries() {
         });
         setForm(initialForm);
         setDateType("text");
+        setSelectedPatient(null);
+        setPatientSearch("");
         setErrors({});
         fetchVisitorHistory();
       } else {
@@ -824,18 +832,19 @@ export default function VisitorInquiries() {
             <thead>
               <tr className="bg-[#061E8A] text-white text-[12px] font-semibold h-[48px]">
                 <th className="vh-th-dark">Visitor Name</th>
-                <th className="vh-th-dark">Contact Number</th>
-                <th className="vh-th-dark">Date</th>
-                <th className="vh-th-dark">Time</th>
-                <th className="vh-th-dark">Person Visited</th>
-                <th className="vh-th-dark">Ward/ICU</th>
+                <th className="vh-th-dark">NIC</th>
+                <th className="vh-th-dark">Contact</th>
+                <th className="vh-th-dark">Patient ID</th>
+                <th className="vh-th-dark">Patient Name</th>
+                <th className="vh-th-dark">Ward / ICU</th>
                 <th className="vh-th-dark">Bed No</th>
+                <th className="vh-th-dark">Date & Time</th>
               </tr>
             </thead>
             <tbody>
               {historyLoading ? (
                 <tr>
-                  <td colSpan={7} className="vh-empty-cell">
+                  <td colSpan={8} className="vh-empty-cell">
                     <div className="vh-loading-row">
                       <div className="vh-spinner" />
                       <span>Loading visitor history...</span>
@@ -847,11 +856,14 @@ export default function VisitorInquiries() {
                   !historySearch ||
                   v.visitorFullName?.toLowerCase().includes(historySearch.toLowerCase()) ||
                   v.personOrDepartmentToMeet?.toLowerCase().includes(historySearch.toLowerCase()) ||
-                  v.contactNumber?.includes(historySearch)
+                  v.patientId?.toLowerCase().includes(historySearch.toLowerCase()) ||
+                  v.patientName?.toLowerCase().includes(historySearch.toLowerCase()) ||
+                  v.contactNumber?.includes(historySearch) ||
+                  v.idNumber?.includes(historySearch)
                 );
                 return filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="vh-empty-cell">
+                    <td colSpan={8} className="vh-empty-cell">
                       <div className="vh-empty-state">
                         <FileText size={36} className="vh-empty-icon" />
                         <p className="vh-empty-title">No visitor records found</p>
@@ -861,24 +873,20 @@ export default function VisitorInquiries() {
                   </tr>
                 ) : (
                   filtered.map((v, i) => {
-                    const dt = v.scheduledTime ? new Date(v.scheduledTime) : (v.createdAt ? new Date(v.createdAt) : null);
-                    const dateStr = dt ? dt.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—";
-                    const timeStr = dt ? dt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "—";
-                    const status = v.status || (v.visitorPassRequest ? "Approved" : "Pending");
-                    const statusClass = status === "Approved" ? "vh-badge-approved" : status === "Pending" ? "vh-badge-pending" : "vh-badge-default";
+                    const dt = v.createdAt ? new Date(v.createdAt) : (v.scheduledTime ? new Date(v.scheduledTime) : null);
+                    const dateTimeStr = dt
+                      ? dt.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true })
+                      : "—";
                     return (
                       <tr key={v.id || i} className="vh-tr">
-                        <td className="vh-td">
-                          <div className="vh-name-cell">
-                            <span className="vh-name-text">{v.visitorFullName || "—"}</span>
-                          </div>
-                        </td>
+                        <td className="vh-td"><span className="vh-name-text">{v.visitorFullName || "—"}</span></td>
+                        <td className="vh-td vh-td-contact">{v.idNumber || "—"}</td>
                         <td className="vh-td vh-td-contact">{v.contactNumber || "—"}</td>
-                        <td className="vh-td">{dateStr}</td>
-                        <td className="vh-td">{timeStr}</td>
-                        <td className="vh-td vh-td-person">{v.personOrDepartmentToMeet || "—"}</td>
+                        <td className="vh-td vh-td-center">{v.patientId || "—"}</td>
+                        <td className="vh-td vh-td-person">{v.patientName || v.personOrDepartmentToMeet || "—"}</td>
                         <td className="vh-td vh-td-center">{v.wardNo || "—"}</td>
                         <td className="vh-td vh-td-center">{v.bedNo || "—"}</td>
+                        <td className="vh-td" style={{whiteSpace: "nowrap", fontSize: 11}}>{dateTimeStr}</td>
                       </tr>
                     );
                   })

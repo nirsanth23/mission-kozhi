@@ -52,6 +52,15 @@ public class VisitorInquiry {
     @Column(name = "bed_no")
     private String bedNo;
 
+    @Column(name = "patient_id", length = 80)
+    private String patientId;
+
+    @Column(name = "patient_name", length = 150)
+    private String patientName;
+
+    @Column(name = "department_category", length = 150)
+    private String departmentCategory;
+
     @Column(name = "status")
     private String status; // Pending, Approved, Rejected, Completed
 

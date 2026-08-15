@@ -2,10 +2,8 @@ package com.hms.Backend.receptionist.controller;
 
 import com.hms.Backend.receptionist.model.VisitorInquiry;
 import com.hms.Backend.receptionist.service.VisitorInquiryService;
-import com.hms.Backend.doctor.model.DoctorInpatient;
-import com.hms.Backend.doctor.model.InpatientHistory;
-import com.hms.Backend.doctor.repository.DoctorInpatientRepository;
-import com.hms.Backend.doctor.repository.InpatientHistoryRepository;
+import com.hms.Backend.admin.model.Bed;
+import com.hms.Backend.admin.repository.BedRepository;
 import com.hms.Backend.receptionist.model.PatientRegistration;
 import com.hms.Backend.receptionist.repository.PatientRegistrationRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,46 +20,48 @@ public class VisitorInquiryController {
     private VisitorInquiryService service;
 
     @Autowired
-    private DoctorInpatientRepository doctorInpatientRepository;
-
-    @Autowired
-    private InpatientHistoryRepository inpatientHistoryRepository;
+    private BedRepository bedRepository;
 
     @Autowired
     private PatientRegistrationRepository patientRegistrationRepository;
 
-    // Get currently active inpatients (cross-referenced with inpatient_history to exclude discharged patients)
+    // Get currently active inpatients from beds table filtered by Emergency & Critical Care and Clinical Department
     @GetMapping("/current-inpatients")
     public ResponseEntity<List<Map<String, Object>>> getCurrentInpatients() {
-        List<DoctorInpatient> activeInpatients = doctorInpatientRepository.findActive();
+        List<Bed> allBeds = bedRepository.findAll();
         List<Map<String, Object>> result = new ArrayList<>();
 
-        for (DoctorInpatient ip : activeInpatients) {
-            String pId = ip.getPatientId();
-            if (pId == null || pId.trim().isEmpty()) continue;
+        // Target department categories
+        Set<String> allowedCategories = new HashSet<>(Arrays.asList(
+            "Emergency & Critical Care",
+            "Clinical Department"
+        ));
 
-            // Check inpatient_history table to ensure the latest action is NOT DISCHARGED
-            List<InpatientHistory> history = inpatientHistoryRepository.findByPatientIdOrderByActionDateDesc(pId);
-            if (!history.isEmpty()) {
-                InpatientHistory latestHistory = history.get(0);
-                if ("DISCHARGED".equalsIgnoreCase(latestHistory.getActionType())) {
-                    continue; // Exclude discharged patient
-                }
-            }
+        for (Bed bed : allBeds) {
+            // Filter: only beds with a patient AND in the allowed department categories
+            if (bed.getPatientId() == null || bed.getPatientId().trim().isEmpty()) continue;
+            if (bed.getDepartmentCategory() == null) continue;
 
+            String cat = bed.getDepartmentCategory().trim();
+            boolean isAllowed = allowedCategories.stream()
+                .anyMatch(allowed -> allowed.equalsIgnoreCase(cat));
+            if (!isAllowed) continue;
+
+            String pId = bed.getPatientId().trim();
             Map<String, Object> map = new LinkedHashMap<>();
-            map.put("id", ip.getId());
-            map.put("patientId", ip.getPatientId());
-            map.put("name", ip.getPatientName());
-            map.put("patientName", ip.getPatientName());
-            map.put("ward", ip.getWard());
-            map.put("bed", ip.getBed() != null ? ip.getBed() : "");
-            String wardBedDisplay = (ip.getWard() != null ? ip.getWard() : "") + (ip.getBed() != null && !ip.getBed().trim().isEmpty() ? " / " + ip.getBed() : "");
-            map.put("wardNo", wardBedDisplay);
-            map.put("doctorName", ip.getDoctorName());
-            map.put("doctorId", ip.getDoctorId());
-            map.put("diagnosis", ip.getDiagnosis());
-            map.put("admissionDate", ip.getAdmissionDate());
+            map.put("id", bed.getId());
+            map.put("patientId", pId);
+            map.put("name", bed.getPatientName() != null ? bed.getPatientName() : "");
+            map.put("patientName", bed.getPatientName() != null ? bed.getPatientName() : "");
+            map.put("ward", bed.getWardUnit() != null ? bed.getWardUnit() : "");
+            map.put("bed", String.valueOf(bed.getBedNumber()));
+            map.put("wardNo", (bed.getWardUnit() != null ? bed.getWardUnit() : ""));
+            map.put("bedNo", String.valueOf(bed.getBedNumber()));
+            map.put("doctorName", bed.getDoctorName() != null ? bed.getDoctorName() : "");
+            map.put("doctorId", bed.getDoctorId() != null ? bed.getDoctorId() : "");
+            map.put("departmentCategory", cat);
+            map.put("roomType", bed.getRoomType() != null ? bed.getRoomType() : "");
+            map.put("roomCategory", bed.getRoomCategory() != null ? bed.getRoomCategory() : "");
 
             // Enrich with registered patient details (NIC, Age, Gender, Phone)
             Optional<PatientRegistration> regOpt = patientRegistrationRepository.findByPatientId(pId);
