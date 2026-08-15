@@ -360,7 +360,7 @@ const Layout = () => {
         <div className="flex items-center gap-4">
           {ongoingConsultation && (
             <button 
-              onClick={() => navigate(ongoingConsultation.path || `/doctor/patients/${ongoingConsultation.patientId}/consultation`)}
+              onClick={() => navigate(ongoingConsultation.path || `/doctor/patients/${ongoingConsultation.patientId}`)}
               className="bg-[#FFF4E5] hover:bg-[#FFE0B2] text-[#E65100] px-4 py-2.5 rounded-full font-bold text-[13px] transition-all shadow-sm outline-none flex items-center gap-2 border border-[#FFB74D] cursor-pointer shrink-0"
               title="Click to return to active consultation"
             >
@@ -412,7 +412,7 @@ const Layout = () => {
                                 Referral: {notif.patientName}
                               </p>
                               <p className="text-xs text-gray-500 mt-1 line-clamp-2">
-                                Referred by {notif.referredByDoctorName}
+                                Referred by {formatDoctorDisplayName(notif.referredByDoctorName)}
                                 {notif.notes && <span> - "{notif.notes}"</span>}
                               </p>
                             </div>

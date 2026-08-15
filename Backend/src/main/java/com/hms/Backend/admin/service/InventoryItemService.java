@@ -58,9 +58,8 @@ public class InventoryItemService {
         item.setExpirationDate(payload.getExpirationDate());
         item.setSupplier(payload.getSupplier());
         InventoryItem saved = inventoryItemRepository.save(item);
-        String initialBatchId = saved.getBatchId() != null && !saved.getBatchId().isBlank()
-                ? saved.getBatchId()
-                : saved.getSku() + "-B1";
+        String sku = saved.getSku() != null && !saved.getSku().isBlank() ? saved.getSku() : "ITEM-" + saved.getId();
+        String initialBatchId = sku + "-B1";
         saved.setBatchId(initialBatchId);
         saved = inventoryItemRepository.save(saved);
 

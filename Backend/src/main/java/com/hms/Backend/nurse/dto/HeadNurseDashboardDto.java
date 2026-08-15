@@ -12,6 +12,49 @@ public class HeadNurseDashboardDto {
     private int wardsWithoutIncharge;
     private List<CoverageSummary> coverage;
 
+    // New Fields for Clinical Summary Revamp
+    private String assignedUnit;
+    private String currentShiftLabel;
+    private int patientsInUnitCount;
+    private int bedOccupancyPercent;
+    private int criticalCasesCount;
+    private int pendingOperationalIssuesCount;
+
+    private int unitBedsTotal;
+    private int unitBedsOccupied;
+    private int unitBedsAvailable;
+    private int unitAdmissionsToday;
+    private int unitDischargesToday;
+    private int unitTransfersToday;
+    private int unitAwaitingBedToday;
+
+    private List<CriticalPatientDetail> criticalPatients;
+    private List<OperationalIssueDetail> operationalIssues;
+    private List<UnitMovementDetail> unitMovements;
+
+    @Data
+    public static class CriticalPatientDetail {
+        private String patientName;
+        private String patientId;
+        private String bed;
+        private String ward;
+        private String severityReason;
+        private String lastVitalsTime;
+    }
+
+    @Data
+    public static class OperationalIssueDetail {
+        private String issue;
+        private String priority;
+    }
+
+    @Data
+    public static class UnitMovementDetail {
+        private String patientName;
+        private String action;
+        private String time;
+    }
+
     @Data
     public static class CoverageSummary {
         private String wardCode;

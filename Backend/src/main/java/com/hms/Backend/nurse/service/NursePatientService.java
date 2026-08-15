@@ -20,11 +20,13 @@ import com.hms.Backend.util.AppConstants;
 @Service
 public class NursePatientService {
     @Autowired
-    private InpatientRepository inpatientRepository;
-    @Autowired
     private PatientRegistrationRepository patientRegistrationRepository;
     @Autowired
     private com.hms.Backend.admin.repository.BedRepository bedRepository;
+    @Autowired
+    private InpatientRepository inpatientRepository;
+    @Autowired
+    private com.hms.Backend.admin.repository.NurseRepository nurseRepository;
 
     @Autowired
     private NurseVitalsRepository nurseVitalsRepository;
@@ -80,11 +82,27 @@ public class NursePatientService {
         // Run cleanup before fetching to ensure data integrity
         patientCleanupService.autoDischargeExpiredAdmissions();
         
-        List<com.hms.Backend.doctor.model.DoctorInpatient> inpatients;
-        
         if (nurseId == null || nurseId.isEmpty()) {
             return java.util.Collections.emptyList();
-        } else if (AppConstants.STAFF_TYPE_ADMIN.equalsIgnoreCase(nurseId)) {
+        } 
+        
+        String nurseType = "";
+        if (!AppConstants.STAFF_TYPE_ADMIN.equalsIgnoreCase(nurseId)) {
+            com.hms.Backend.admin.model.Nurse nurseObj = nurseRepository.findByNurseId(nurseId).orElse(null);
+            if (nurseObj != null && nurseObj.getNurseType() != null) {
+                nurseType = nurseObj.getNurseType();
+            }
+        }
+
+        if ("DRESSING_NURSE".equalsIgnoreCase(nurseType)) {
+            return getDressingPatientsForNurse(nurseId);
+        } else if ("OPD_NURSE".equalsIgnoreCase(nurseType) || "TRIAGE_NURSE".equalsIgnoreCase(nurseType)) {
+            return getOutpatientsForNurse(nurseId);
+        }
+        
+        List<com.hms.Backend.doctor.model.DoctorInpatient> inpatients;
+        
+        if (AppConstants.STAFF_TYPE_ADMIN.equalsIgnoreCase(nurseId)) {
             // Only admin can see all
             inpatients = doctorInpatientRepository.findActive();
         } else {
@@ -124,6 +142,45 @@ public class NursePatientService {
         }
 
         return dtoList;
+    }
+
+    private List<NursePatientResponseDto> getDressingPatientsForNurse(String nurseId) {
+        try {
+            com.hms.Backend.nurse.dto.NurseContextDto context = nurseContextService.getContextForNurse(nurseId);
+            String assignedRoom = context.getAssignedWardCode();
+            
+            if (assignedRoom == null || assignedRoom.isEmpty()) {
+                return java.util.Collections.emptyList();
+            }
+            
+            List<String> statuses = java.util.Arrays.asList("Pending", "In Progress", "Urgent");
+            List<com.hms.Backend.doctor.model.DressingRequest> requests = dressingRequestRepository.findOutpatientRequestsByRoomAndStatuses(assignedRoom, statuses);
+            
+            return requests.stream().map(req -> {
+                NursePatientResponseDto dto = new NursePatientResponseDto();
+                dto.setId(req.getId() != null ? String.valueOf(req.getId()) : "");
+                dto.setPatientId(req.getPatientId() != null ? req.getPatientId() : "");
+                dto.setPatientName(req.getPatientName());
+                dto.setDiagnosis(req.getDressingType() != null ? req.getDressingType() : "Dressing");
+                dto.setRoom("Outpatient");
+                dto.setBed(req.getDressingRoomName());
+                dto.setStatus(req.getStatus());
+                
+                // Get age/gender
+                Optional<PatientRegistration> regOpt = patientRegistrationRepository.findByPatientId(req.getPatientId());
+                if (regOpt.isPresent()) {
+                    PatientRegistration reg = regOpt.get();
+                    dto.setAge(String.valueOf(reg.getAge()));
+                    dto.setGender(reg.getGender());
+                }
+                
+                dto.setShiftLabel(context.getShiftLabel() != null ? context.getShiftLabel() : "General Duty");
+                return dto;
+            }).collect(Collectors.toList());
+        } catch (Exception e) {
+            System.err.println("CRITICAL: Error getting dressing requests for nurse " + nurseId + ": " + e.getMessage());
+            return java.util.Collections.emptyList();
+        }
     }
 
     @Autowired

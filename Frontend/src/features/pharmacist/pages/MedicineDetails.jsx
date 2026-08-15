@@ -509,14 +509,12 @@ export default function MedicineDetails() {
                             <div className="bg-blue-50/50 p-3 rounded-xl border border-blue-100/50"><TrendingUp size={22} className="text-[#061E8A]" /></div>
                             <div>
                                 <p className="font-extrabold text-slate-800 text-sm">{medicine.manufacturer || "PharmaCorp Logistics"}</p>
+                                <span className="text-[10px] font-extrabold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 uppercase">Verified Partner</span>
                             </div>
                         </div>
                         <div className="space-y-2.5 text-[11px] font-bold text-slate-500 mb-5 border-b border-slate-50 pb-4">
                             <div className="flex justify-between"><span>Contract Price</span><span className="font-extrabold text-slate-800">LKR {formatCurrency(medicine.contractPrice)}</span></div>
                         </div>
-                        <button type="button" className="w-full bg-[#061E8A] text-white py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm shadow-blue-900/10 hover:bg-opacity-95 transition-all">
-                            Contact Representative
-                        </button>
                     </div>
 
                     {/* Storage Requirements Container */}

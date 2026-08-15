@@ -1,8 +1,13 @@
 package com.hms.Backend.doctor.service;
 
 import com.hms.Backend.doctor.dto.PatientTimelineDto;
+import com.hms.Backend.doctor.dto.PatientVisitDetailedTimelineDto;
+import com.hms.Backend.doctor.dto.PrescriptionItemDto;
+import com.hms.Backend.doctor.dto.LabRequestItemDto;
 import com.hms.Backend.doctor.model.*;
 import com.hms.Backend.doctor.repository.*;
+import com.hms.Backend.admin.repository.SurgeryRepository;
+import com.hms.Backend.admin.model.Surgery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -11,6 +16,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -23,6 +29,8 @@ public class PatientTimelineService {
     private final DoctorLabRequestRepository labRequestRepository;
     private final DischargedPatientRepository dischargedPatientRepository;
     private final DoctorInpatientRepository activeInpatientRepository;
+    private final DressingRequestRepository dressingRequestRepository;
+    private final SurgeryRepository surgeryRepository;
 
     public List<PatientTimelineDto> getPatientTimeline(String patientCode) {
         List<PatientTimelineDto> timeline = new ArrayList<>();
@@ -101,54 +109,205 @@ public class PatientTimelineService {
             } catch (Exception e) {}
         });
 
-        // Prescriptions
+        // Prescriptions (without visitId)
         List<DoctorPrescription> prescriptions = prescriptionRepository.findByPatientCodeOrderBySentToPharmacyAtDesc(patientCode);
         for (DoctorPrescription p : prescriptions) {
             if (p.getVisitId() != null) continue; // Will be inside visit details
-            
             if (p.getSentToPharmacyAt() != null) {
-                boolean inWindow = false;
-                for (AdmissionWindow w : windows) {
-                    if (!p.getSentToPharmacyAt().isBefore(w.start) && !p.getSentToPharmacyAt().isAfter(w.end)) {
-                        inWindow = true;
-                        break;
-                    }
-                }
-                if (inWindow) {
-                    PatientTimelineDto dto = new PatientTimelineDto();
-                    dto.setEventType("checking in");
-                    dto.setTimestamp(p.getSentToPharmacyAt());
-                    dto.setDescription("Prescription sent to pharmacy");
-                    dto.setStatus(p.getStatus());
-                    dto.setReferenceId(String.valueOf(p.getId()));
-                    timeline.add(dto);
-                }
+                PatientTimelineDto dto = new PatientTimelineDto();
+                dto.setEventType("prescription");
+                dto.setTimestamp(p.getSentToPharmacyAt());
+                dto.setDescription("Prescription sent to pharmacy");
+                dto.setStatus(p.getStatus());
+                dto.setReferenceId(String.valueOf(p.getId()));
+                timeline.add(dto);
             }
         }
 
-        // Lab Requests
+        // Lab Requests (without visitId)
         List<DoctorLabRequest> labRequests = labRequestRepository.findByPatientCodeOrderBySentToLabAtDesc(patientCode);
         for (DoctorLabRequest r : labRequests) {
             if (r.getVisitId() != null) continue; // Will be inside visit details
-            
             if (r.getSentToLabAt() != null) {
-                boolean inWindow = false;
-                for (AdmissionWindow w : windows) {
-                    if (!r.getSentToLabAt().isBefore(w.start) && !r.getSentToLabAt().isAfter(w.end)) {
-                        inWindow = true;
-                        break;
-                    }
-                }
-                if (inWindow) {
-                    PatientTimelineDto dto = new PatientTimelineDto();
-                    dto.setEventType("checking in");
-                    dto.setTimestamp(r.getSentToLabAt());
-                    dto.setDescription("Lab tests requested");
-                    dto.setStatus(r.getStatus());
-                    dto.setReferenceId(String.valueOf(r.getId()));
-                    timeline.add(dto);
-                }
+                PatientTimelineDto dto = new PatientTimelineDto();
+                dto.setEventType("lab request");
+                dto.setTimestamp(r.getSentToLabAt());
+                dto.setDescription("Lab tests requested");
+                dto.setStatus(r.getStatus());
+                dto.setReferenceId(String.valueOf(r.getId()));
+                timeline.add(dto);
             }
+        }
+
+        // 5. Dressing Requests
+        List<DressingRequest> dressingRequests = dressingRequestRepository.findByPatientIdOrderByCreatedAtDesc(patientCode);
+        for (DressingRequest dr : dressingRequests) {
+            PatientTimelineDto dto = new PatientTimelineDto();
+            dto.setEventType("dressing request");
+            dto.setTimestamp(dr.getCreatedAt());
+            dto.setDescription("Dressing order: " + dr.getDressingType() + " (" + dr.getFrequency() + ")");
+            dto.setStatus(dr.getStatus());
+            dto.setReferenceId(String.valueOf(dr.getId()));
+            timeline.add(dto);
+        }
+
+        // 6. Surgeries
+        List<Surgery> surgeries = surgeryRepository.findByPatientIdOrderBySurgeryDateDesc(patientCode);
+        for (Surgery sg : surgeries) {
+            PatientTimelineDto dto = new PatientTimelineDto();
+            dto.setEventType("surgery schedule");
+            dto.setTimestamp(sg.getCreatedAt() != null ? sg.getCreatedAt() : LocalDateTime.of(sg.getSurgeryDate(), sg.getStartTime()));
+            dto.setDescription("Surgery scheduled: " + sg.getProcedureName() + " (Room " + sg.getOtRoom() + ")");
+            dto.setStatus(sg.getStatus());
+            dto.setReferenceId(String.valueOf(sg.getId()));
+            timeline.add(dto);
+        }
+
+        Collections.sort(timeline);
+        return timeline;
+    }
+
+    public List<PatientVisitDetailedTimelineDto> getDetailedPatientTimeline(String patientCode) {
+        List<PatientVisitDetailedTimelineDto> timeline = new ArrayList<>();
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+        // 2. Referrals
+        List<DoctorReferral> referrals = referralRepository.findByPatientCodeOrderByCreatedAtDesc(patientCode);
+        for (DoctorReferral r : referrals) {
+            PatientVisitDetailedTimelineDto dto = new PatientVisitDetailedTimelineDto();
+            dto.setEventType("referral");
+            dto.setTimestamp(r.getCreatedAt());
+            dto.setDescription("Referred to " + r.getReferredToDoctorName() + " by " + r.getReferredByDoctorName());
+            dto.setStatus(r.getStatus());
+            dto.setReferenceId(String.valueOf(r.getId()));
+            dto.setReferredByDoctorName(r.getReferredByDoctorName());
+            dto.setReferredToDoctorName(r.getReferredToDoctorName());
+            dto.setReferralNotes(r.getNotes());
+            timeline.add(dto);
+        }
+
+        // 3. Inpatient History
+        List<InpatientHistory> history = inpatientHistoryRepository.findByPatientIdOrderByActionDateDesc(patientCode);
+        for (InpatientHistory h : history) {
+            PatientVisitDetailedTimelineDto dto = new PatientVisitDetailedTimelineDto();
+            String action = h.getActionType();
+            if ("ADMITTED".equalsIgnoreCase(action)) {
+                dto.setEventType("admitted");
+            } else if ("MOVED".equalsIgnoreCase(action)) {
+                dto.setEventType("moved to another ward");
+            } else if ("DISCHARGED".equalsIgnoreCase(action)) {
+                dto.setEventType("discharged");
+            } else {
+                dto.setEventType(action.toLowerCase());
+            }
+            dto.setTimestamp(h.getActionDate());
+            dto.setDescription(h.getDescription());
+            dto.setStatus("completed");
+            dto.setReferenceId(String.valueOf(h.getId()));
+            dto.setPreviousWard(h.getPreviousWard());
+            dto.setPreviousBed(h.getPreviousBed());
+            dto.setAdmitDoctorName(h.getAdmitDoctorName());
+            dto.setDischargeDoctorName(h.getDischargeDoctorName());
+            timeline.add(dto);
+        }
+
+        // 4. Prescriptions (without visitId) - with full item details
+        List<DoctorPrescription> prescriptions = prescriptionRepository.findByPatientCodeOrderBySentToPharmacyAtDesc(patientCode);
+        for (DoctorPrescription p : prescriptions) {
+            if (p.getSentToPharmacyAt() != null) {
+                PatientVisitDetailedTimelineDto dto = new PatientVisitDetailedTimelineDto();
+                dto.setEventType("prescription");
+                dto.setTimestamp(p.getSentToPharmacyAt());
+                dto.setDescription("Prescription sent to pharmacy");
+                dto.setStatus(p.getStatus());
+                dto.setReferenceId(String.valueOf(p.getId()));
+                dto.setPrescriptionDoctorName(p.getDoctorName());
+                dto.setPrescriptionPriority(p.getPriority());
+                dto.setPrescriptionNotes(p.getNotes());
+                dto.setPrescriptionItems(
+                    p.getItems().stream().map(item -> {
+                        PrescriptionItemDto itemDto = new PrescriptionItemDto();
+                        itemDto.setMedicineName(item.getMedicineName());
+                        itemDto.setQuantity(item.getQuantity());
+                        itemDto.setMealTime(item.getMealTime());
+                        itemDto.setMorningDose(item.getMorningDose());
+                        itemDto.setAfternoonDose(item.getAfternoonDose());
+                        itemDto.setNightDose(item.getNightDose());
+                        itemDto.setDuration(item.getDuration());
+                        itemDto.setSpecialInstructions(item.getSpecialInstructions());
+                        return itemDto;
+                    }).collect(Collectors.toList())
+                );
+                timeline.add(dto);
+            }
+        }
+
+        // 5. Lab Requests (without visitId) - with full item details
+        List<DoctorLabRequest> labRequests = labRequestRepository.findByPatientCodeOrderBySentToLabAtDesc(patientCode);
+        for (DoctorLabRequest r : labRequests) {
+            if (r.getSentToLabAt() != null) {
+                PatientVisitDetailedTimelineDto dto = new PatientVisitDetailedTimelineDto();
+                dto.setEventType("lab request");
+                dto.setTimestamp(r.getSentToLabAt());
+                dto.setDescription("Lab tests requested");
+                dto.setStatus(r.getStatus());
+                dto.setReferenceId(String.valueOf(r.getId()));
+                dto.setLabDoctorName(r.getDoctorName());
+                dto.setLabNotes(r.getNotes());
+                dto.setLabRequestItems(
+                    r.getItems().stream().map(item -> {
+                        LabRequestItemDto itemDto = new LabRequestItemDto();
+                        itemDto.setTestName(item.getTestName());
+                        itemDto.setTestCode(item.getTestCode());
+                        itemDto.setStatus(item.getStatus());
+                        itemDto.setEmergency(item.getEmergency());
+                        itemDto.setSpecification(item.getSpecification());
+                        itemDto.setResultValue(item.getResultValue());
+                        itemDto.setResultType(item.getResultType());
+                        return itemDto;
+                    }).collect(Collectors.toList())
+                );
+                timeline.add(dto);
+            }
+        }
+
+        // 6. Dressing Requests - with full details
+        List<DressingRequest> dressingRequests = dressingRequestRepository.findByPatientIdOrderByCreatedAtDesc(patientCode);
+        for (DressingRequest dr : dressingRequests) {
+            PatientVisitDetailedTimelineDto dto = new PatientVisitDetailedTimelineDto();
+            dto.setEventType("dressing request");
+            dto.setTimestamp(dr.getCreatedAt());
+            dto.setDescription("Dressing order: " + dr.getDressingType() + " (" + dr.getFrequency() + ")");
+            dto.setStatus(dr.getStatus());
+            dto.setReferenceId(String.valueOf(dr.getId()));
+            dto.setDressingType(dr.getDressingType());
+            dto.setDressingFrequency(dr.getFrequency());
+            dto.setDressingInstructions(dr.getInstructions());
+            dto.setDressingDiagnosis(dr.getDiagnosis());
+            dto.setDressingDoctorName(dr.getDoctorName());
+            dto.setDressingRoomName(dr.getDressingRoomName());
+            timeline.add(dto);
+        }
+
+        // 7. Surgeries - with full details
+        List<Surgery> surgeries = surgeryRepository.findByPatientIdOrderBySurgeryDateDesc(patientCode);
+        for (Surgery sg : surgeries) {
+            PatientVisitDetailedTimelineDto dto = new PatientVisitDetailedTimelineDto();
+            dto.setEventType("surgery schedule");
+            dto.setTimestamp(sg.getCreatedAt() != null ? sg.getCreatedAt() : LocalDateTime.of(sg.getSurgeryDate(), sg.getStartTime()));
+            dto.setDescription("Surgery scheduled: " + sg.getProcedureName() + " (Room " + sg.getOtRoom() + ")");
+            dto.setStatus(sg.getStatus());
+            dto.setReferenceId(String.valueOf(sg.getId()));
+            dto.setSurgeryDate(sg.getSurgeryDate());
+            dto.setSurgeryStartTime(sg.getStartTime());
+            dto.setSurgeryEndTime(sg.getEndTime());
+            dto.setProcedureName(sg.getProcedureName());
+            dto.setCasePriority(sg.getCasePriority());
+            dto.setOtRoom(sg.getOtRoom());
+            dto.setPrimaryDiagnosis(sg.getPrimaryDiagnosis());
+            dto.setPreOpInstructions(sg.getPreOpInstructions());
+            dto.setSurgeryDoctorName(sg.getDoctorName());
+            timeline.add(dto);
         }
 
         Collections.sort(timeline);

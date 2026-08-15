@@ -94,4 +94,11 @@ public class PatientVisitController {
             @PathVariable String patientCode) {
         return patientTimelineService.getPatientTimeline(patientCode);
     }
+
+    // Retrieves the enriched detailed timeline with full nested data for each event
+    @GetMapping("/patient/{patientCode}/timeline/detailed")
+    public List<com.hms.Backend.doctor.dto.PatientVisitDetailedTimelineDto> getDetailedPatientTimeline(
+            @PathVariable String patientCode) {
+        return patientTimelineService.getDetailedPatientTimeline(patientCode);
+    }
 }

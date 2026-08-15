@@ -82,7 +82,7 @@ public class NurseInventorySeeder implements CommandLineRunner {
             nurse.setNic("199512345678");
             nurse.setDob("1995-10-15");
             nurse.setPhoneCode("+94");
-            nurse.setProfilePic("https://images.unsplash.com/photo-1594824813573-246434e33963?w=200&h=200&fit=crop");
+            nurse.setProfilePic("https://images.unsplash.com/photo-1584515933487-779824d29309?w=200&h=200&fit=crop");
             nurseRepository.save(nurse);
 
             if (userRepository.findByUsername("nurse").isEmpty()) {
@@ -164,6 +164,8 @@ public class NurseInventorySeeder implements CommandLineRunner {
             seedInventoryItem("Nitrile Gloves (M)", "PPE", 120, 50, "Store Room A", "In Stock");
             seedInventoryItem("IV Set (Adult)", "Consumables", 35, 40, "Ward 402", "Low Stock");
             seedInventoryItem("Syringes 5ml", "Consumables", 28, 50, "Ward 402", "Low Stock");
+            seedInventoryItem("Surgical Blade", "Equipment", 25, 5, "General Nursing Unit", "In Stock");
+            seedInventoryItem("Portable Monitor", "Equipment", 3, 1, "General Nursing Unit", "In Stock");
             seedInventoryItem("Normal Saline 500ml", "Fluids", 12, 30, "Store Room B", "Critical");
             seedInventoryItem("Dressing Kit", "Consumables", 8, 20, "Ward 402", "Critical");
             System.out.println("Nurse Inventory seeded!");

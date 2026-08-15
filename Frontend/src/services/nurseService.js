@@ -125,6 +125,9 @@ export const saveDischargeChecklist = (payload) => nurseService.post(`/discharge
 
 // Inventory / Ward Management
 export const getNurseInventory = () => nurseService.get(`/inventory`);
+export const returnNurseEquipment = (inventoryItemId, quantity) => nurseService.post(`/inventory/${inventoryItemId}/return-equipment`, null, {
+  params: { quantity }
+});
 export const getSupplyRequests = () => nurseService.get(`/inventory/supply-requests`);
 
 // Supply Request Feature (Pharmacist Integration)
@@ -161,5 +164,4 @@ export default nurseService;
 
 // Assign Bed
 export const assignPatientBed = (patientId, payload) => nurseService.put(`/patients/${patientId}/assign-bed`, payload);
-
 

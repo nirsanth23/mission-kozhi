@@ -14,7 +14,7 @@ export default function NurseServiceCharges() {
   const role = nurseProfile?.assignmentType?.toUpperCase() || 'STAFF_NURSE';
 
   // Determine allowed tabs based on role
-  const canSeeInpatient = ['STAFF_NURSE', 'WARD_INCHARGE_NURSE', 'ICU_NURSE', 'DRESSING_NURSE'].includes(role);
+  const canSeeInpatient = ['STAFF_NURSE', 'WARD_INCHARGE_NURSE', 'ICU_NURSE'].includes(role);
   const canSeeOutpatient = ['OUTPATIENT_NURSE', 'DRESSING_NURSE'].includes(role);
   const canSeeOT = role === 'OT_NURSE';
 

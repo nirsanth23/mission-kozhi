@@ -153,14 +153,6 @@ export default function RequestDressing() {
                 <p className="text-[12px] text-gray-400 font-semibold mt-0.5">ID: {patientId}</p>
               </div>
             </div>
-
-            <div className="bg-blue-50 rounded-xl p-4 border border-blue-100">
-              <div className="flex items-center gap-2 mb-2">
-                <AlertTriangle size={14} className="text-blue-600" />
-                <span className="text-[11px] font-bold text-blue-700 uppercase tracking-wider">Diagnosis</span>
-              </div>
-              <p className="text-[13px] font-semibold text-gray-800">{diagnosis}</p>
-            </div>
           </div>
 
           {/* Dressing Details Form */}
