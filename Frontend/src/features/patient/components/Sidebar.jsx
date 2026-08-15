@@ -16,7 +16,6 @@ import {
   FlaskConical,
   ChevronDown,
   Settings,
-  HelpCircle,
   LogOut,
   User
 } from "lucide-react";
@@ -122,16 +121,6 @@ export default function PatientSidebar({ activeItem = "Dashboard", onItemSelect,
             >
               <Settings size={18} />
               <span>Settings</span>
-            </button>
-            <button
-              onClick={() => {
-                setIsDropdownOpen(false);
-                alert("Help and support is coming soon!");
-              }}
-              className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-white/80 hover:text-white hover:bg-white/5 rounded-xl transition-all text-left cursor-pointer"
-            >
-              <HelpCircle size={18} />
-              <span>Support</span>
             </button>
             <div className="h-[1px] bg-white/10 my-1.5 mx-2" />
             <button

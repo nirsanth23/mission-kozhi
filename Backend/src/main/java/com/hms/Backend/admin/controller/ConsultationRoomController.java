@@ -1,9 +1,9 @@
 package com.hms.Backend.admin.controller;
 
-import com.hms.Backend.admin.model.AdminDoctorFeeConfig;
 import com.hms.Backend.admin.model.ConsultationRoom;
-import com.hms.Backend.admin.repository.AdminDoctorFeeConfigRepository;
+import com.hms.Backend.admin.model.DoctorDutyConsultation;
 import com.hms.Backend.admin.repository.ConsultationRoomRepository;
+import com.hms.Backend.admin.repository.DoctorDutyConsultationRepository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -17,32 +17,35 @@ import java.util.Map;
 public class ConsultationRoomController {
 
     private final ConsultationRoomRepository roomRepository;
-    private final AdminDoctorFeeConfigRepository feeConfigRepository;
+    private final DoctorDutyConsultationRepository dutyRepository;
 
-    public ConsultationRoomController(ConsultationRoomRepository roomRepository, AdminDoctorFeeConfigRepository feeConfigRepository) {
+    public ConsultationRoomController(ConsultationRoomRepository roomRepository, DoctorDutyConsultationRepository dutyRepository) {
         this.roomRepository = roomRepository;
-        this.feeConfigRepository = feeConfigRepository;
+        this.dutyRepository = dutyRepository;
     }
 
     @GetMapping
     public ResponseEntity<?> getAllRooms() {
         List<ConsultationRoom> rooms = roomRepository.findAll();
-        List<AdminDoctorFeeConfig> configs = feeConfigRepository.findAll();
+        List<DoctorDutyConsultation> duties = dutyRepository.findAll();
 
         List<Map<String, Object>> response = new ArrayList<>();
 
         for (ConsultationRoom room : rooms) {
             Map<String, Object> roomData = new LinkedHashMap<>();
             roomData.put("id", room.getId());
-            roomData.put("roomNumber", room.getRoomNumber());
+            String rNum = room.getRoomNumber() != null ? room.getRoomNumber().trim() : "";
+            if (!rNum.toLowerCase().startsWith("room") && !rNum.isEmpty()) {
+                rNum = "Room " + rNum;
+            }
+            roomData.put("roomNumber", rNum);
             roomData.put("doctorId", room.getDoctorId());
             roomData.put("doctorName", room.getDoctorName() != null ? room.getDoctorName() : "Unassigned");
 
-            // Check if this room is assigned to any doctor
             String assignedDoctor = null;
-            for (AdminDoctorFeeConfig config : configs) {
-                if (room.getRoomNumber().equals(config.getRoomNumber())) {
-                    assignedDoctor = config.getDoctorName();
+            for (DoctorDutyConsultation d : duties) {
+                if (room.getRoomNumber().equals(d.getAssignedRoom())) {
+                    assignedDoctor = d.getDoctorName();
                     break;
                 }
             }
@@ -92,7 +95,6 @@ public class ConsultationRoomController {
                 room.setDoctorId(doctorId.trim());
                 room.setDoctorName(doctorName != null && !doctorName.trim().isEmpty() ? doctorName.trim() : "Assigned");
             } else {
-                // Unassign
                 room.setDoctorId(null);
                 room.setDoctorName("Unassigned");
             }
@@ -104,9 +106,8 @@ public class ConsultationRoomController {
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteRoom(@PathVariable Long id) {
         return roomRepository.findById(id).map(room -> {
-            // Check if it is occupied
-            List<AdminDoctorFeeConfig> configs = feeConfigRepository.findAll();
-            boolean isOccupied = configs.stream().anyMatch(c -> room.getRoomNumber().equals(c.getRoomNumber()));
+            List<DoctorDutyConsultation> duties = dutyRepository.findAll();
+            boolean isOccupied = duties.stream().anyMatch(d -> room.getRoomNumber().equals(d.getAssignedRoom()));
             
             if (isOccupied || room.getDoctorId() != null) {
                 return ResponseEntity.badRequest().body(Map.of("message", "Cannot delete an occupied room"));

@@ -124,7 +124,7 @@ const Navbar = () => {
               {/* Notification Popover */}
               {showNotifications && (
                 <>
-                  <div className="fixed inset-0 z-40" onClick={() => setShowNotifications(false)}></div>
+                  <div className="fixed inset-0 z-40 dropdown-overlay" onClick={() => setShowNotifications(false)}></div>
                   <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200">
                     <div className="p-4 border-b border-gray-50 flex items-center justify-between">
                       <span className="text-xs font-black text-blue-950 uppercase tracking-wider">Alerts & Messages</span>
@@ -176,7 +176,10 @@ const Navbar = () => {
 
           {/* Profile Quick Details - Avatar Only */}
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-blue-900/10 shadow-sm bg-gray-50 flex items-center justify-center">
+            <div 
+              onClick={() => navigate('/nurse/settings')}
+              className="h-10 w-10 rounded-full overflow-hidden border-2 border-blue-900/10 shadow-sm bg-gray-50 flex items-center justify-center cursor-pointer hover:border-blue-950/30 transition-colors"
+            >
               <img
                 src={profile.imageUrl || "https://images.unsplash.com/photo-1594824813573-246434e33963?w=200&h=200&fit=crop"}
                 alt="Profile"

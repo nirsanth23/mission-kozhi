@@ -323,11 +323,12 @@ export default function DutySchedule() {
         
         const data = await res.json();
         const nextOverrides = {};
-        // Map the overrides into a format that's easy to check during rendering
-        data.forEach(o => {
-           const key = `${o.date}_${o.startTime}_${o.endTime}`;
-           nextOverrides[key] = o.isOff;
-        });
+        if (Array.isArray(data)) {
+          data.forEach(o => {
+             const key = `${o.date}_${o.startTime}_${o.endTime}`;
+             nextOverrides[key] = o.isOff;
+          });
+        }
         setOverrides(nextOverrides);
       } catch (err) {
         console.error("Failed to load overrides", err);
@@ -450,20 +451,26 @@ export default function DutySchedule() {
 
         const data = await res.json();
         const groups = Array.isArray(data.doctorGroups) ? data.doctorGroups : [];
-        
-        // Remove General Medicine / General category doctors from Consultation view
+
+        // Exclude General Medicine and General Surgeon from Consultation category
         const filteredGroups = groups.filter((group) => {
-          const title = (group.title || "").toLowerCase();
-          return !title.includes("general");
+          const title = (group.title || "").toLowerCase().trim();
+          return !title.includes("general medicine") && !title.includes("general surgeon");
         });
 
-        const targetGroups = filteredGroups.length > 0 ? filteredGroups : groups;
+        const targetGroups = filteredGroups;
 
         if (!isActive || targetGroups.length === 0) {
+          setDoctorGroups([]);
+          setSelectedDoctor(EMPTY_DOCTOR);
           return;
         }
 
         setDoctorGroups(targetGroups);
+
+        const firstGroup = targetGroups.find(g => Array.isArray(g.doctors) && g.doctors.length > 0) || targetGroups[0];
+        const firstDoctor = firstGroup?.doctors?.[0];
+
         setSelectedDoctor((prev) => {
           const hasSelectedDoctor = targetGroups.some(
             (group) =>
@@ -476,14 +483,16 @@ export default function DutySchedule() {
             return prev;
           }
 
-          const firstDoctor = targetGroups[0].doctors[0];
+          if (!firstDoctor) return EMPTY_DOCTOR;
+
           return {
-            id: firstDoctor.id,
-            name: firstDoctor.name,
-            specialization: targetGroups[0].title,
+            id: firstDoctor.id || null,
+            name: firstDoctor.name || "",
+            specialization: firstGroup.title || "",
           };
         });
-      } catch {
+      } catch (err) {
+        console.error("Error loading doctor groups", err);
         if (isActive) {
           setDoctorGroups([]);
           setSelectedDoctor(EMPTY_DOCTOR);
@@ -661,7 +670,25 @@ export default function DutySchedule() {
           emergency: toFeeLabel(data.emergencyFee),
         };
 
-        const nextSchedule = Array.isArray(data.schedule) ? data.schedule : [];
+        const rawSchedule = Array.isArray(data.schedule) ? data.schedule : [];
+        const nextSchedule = rawSchedule.map(item => {
+          if (item.slots && Array.isArray(item.slots)) {
+            return item;
+          }
+          let fromStr = "10:00 AM";
+          let toStr = "03:00 PM";
+          if (item.timeRange && item.timeRange.includes(" TO ")) {
+            const parts = item.timeRange.split(" TO ");
+            fromStr = parts[0].trim();
+            toStr = parts[1].trim();
+          }
+          const isOffDay = Boolean(item.isOff) || !item.timeRange || !item.timeRange.includes(" TO ");
+          return {
+            day: item.day,
+            offDuty: isOffDay,
+            slots: isOffDay ? [] : [{ from: fromStr, to: toStr, maxSlots: item.slotsCount || 20, active: true }]
+          };
+        });
 
         skipNextScheduleSyncRef.current = true;
         setSavedFees(nextFees);
@@ -887,9 +914,9 @@ export default function DutySchedule() {
     setNewSlotMaxSlots("");
   };
 
-  const activeDutyDays = schedule.filter((day) => !day.offDuty).length;
-  const offDutyDays = schedule.filter((day) => day.offDuty).length;
-  const totalDutySlots = schedule.reduce((count, day) => count + day.slots.length, 0);
+  const activeDutyDays = Array.isArray(schedule) ? schedule.filter((day) => !day.offDuty && !day.isOff).length : 0;
+  const offDutyDays = Array.isArray(schedule) ? schedule.filter((day) => day.offDuty || day.isOff).length : 0;
+  const totalDutySlots = Array.isArray(schedule) ? schedule.reduce((count, day) => count + (Array.isArray(day.slots) ? day.slots.length : 0), 0) : 0;
 
   return (
     <div className="w-[calc(100%+3rem)] min-h-full bg-[#F9F9F9] -mx-6 -my-6 px-6 py-6">

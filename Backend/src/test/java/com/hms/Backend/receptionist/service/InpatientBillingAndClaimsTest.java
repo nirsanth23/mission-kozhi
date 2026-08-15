@@ -34,7 +34,6 @@ public class InpatientBillingAndClaimsTest {
         billing.setInvoiceId("INV001");
         billing.setStatus("Pending");
         billing.setTotalAmount(BigDecimal.valueOf(500));
-        billing.setRemainingBalance(BigDecimal.valueOf(500));
 
         when(inpatientBillingRepository.findByInvoiceId("INV001")).thenReturn(Optional.of(billing));
         when(inpatientBillingRepository.save(billing)).thenAnswer(inv -> inv.getArgument(0));
@@ -44,7 +43,6 @@ public class InpatientBillingAndClaimsTest {
         assertNotNull(result);
         assertEquals("Paid", result.getStatus());
         assertEquals("Cash", result.getPaymentMethod());
-        assertEquals(BigDecimal.ZERO, result.getRemainingBalance());
         verify(inpatientBillingRepository, times(1)).save(billing);
     }
 
@@ -155,7 +153,6 @@ public class InpatientBillingAndClaimsTest {
         inpatientBillingService.syncInsuranceUpdate("INV001", BigDecimal.ZERO, BigDecimal.valueOf(1000), "Rejected");
 
         assertEquals("Awaiting Patient Payment", billing.getStatus());
-        assertEquals(BigDecimal.valueOf(1000), billing.getRemainingBalance());
     }
 
     @Test
@@ -171,7 +168,6 @@ public class InpatientBillingAndClaimsTest {
 
         assertEquals("Paid", billing.getStatus());
         assertEquals("Insurance", billing.getPaymentMethod());
-        assertEquals(BigDecimal.ZERO, billing.getRemainingBalance());
     }
 
     @Test

@@ -1273,6 +1273,8 @@ public class LabPortalService {
             }
         });
 
+        dto.setPriority(Boolean.TRUE.equals(item.getEmergency()) ? "high" : "normal");
+
         return dto;
     }
 

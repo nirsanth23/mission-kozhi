@@ -25,7 +25,7 @@ import MedicalReports from './pages/MedicalReports';
 import MedicalRecords from './pages/MedicalRecords';
 import ReportDetails from './pages/ReportDetails';
 import BloodBank from './pages/BloodBank';
-import DoctorProfile from './pages/DoctorProfile';
+
 import Prescriptions from './pages/Prescriptions';
 import OTManagement from './pages/OTManagement';
 
@@ -60,7 +60,7 @@ function DoctorRoutes() {
         <Route path="records/:reportId" element={<ReportDetails />} />
         <Route path="blood-bank" element={<BloodBank />} />
         <Route path="prescriptions" element={<Prescriptions />} />
-        <Route path="profile" element={<DoctorProfile />} />
+        <Route path="profile" element={<Navigate to="/doctor/settings" replace />} />
 
         <Route path="patients/:id" element={<PatientDetails />} />
         <Route path="patients/:id/consultation" element={<Consultation />} />

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronLeft, Accessibility, FolderHeart, Bell } from 'lucide-react';
+import { ChevronLeft, ChevronDown, Accessibility, FolderHeart, Bell, Settings, LogOut } from 'lucide-react';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { formatDoctorDisplayName } from '../utils/doctorName';
 import { getIncomingReferrals, markReferralSeen } from '../api/doctorReferralsApi';
@@ -323,7 +323,6 @@ const Layout = () => {
     { name: 'Blood Bank', icon: BloodIcon, path: '/doctor/blood-bank' },
     { name: 'Prescriptions', icon: RxIcon, path: '/doctor/prescriptions' },
     { name: 'My Patients', icon: PatientsIcon, path: '/doctor/patients' },
-    { name: 'Doctor profile', icon: ProfileIcon, path: '/doctor/profile' },
   ];
 
   return (
@@ -473,53 +472,71 @@ const Layout = () => {
           </nav>
 
           {/* PROFILE SECTION */}
-          <div className="mt-auto px-3 pb-5 shrink-0 relative" ref={profileMenuRef}>
-            <button 
+          <div className="mt-auto px-4 pb-5 shrink-0 relative" ref={profileMenuRef}>
+            {/* Dropdown Menu */}
+            {showProfileMenu && (
+              <div className="absolute bottom-16 left-4 right-4 bg-[#04135e] border border-white/10 rounded-2xl p-2 shadow-2xl z-50 mb-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
+                <button 
+                  onClick={() => { setShowProfileMenu(false); navigate('/doctor/settings'); }}
+                  className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-white/80 hover:text-white hover:bg-white/5 rounded-xl transition-all cursor-pointer border-none bg-transparent"
+                >
+                  <Settings size={18} />
+                  <span>Settings</span>
+                </button>
+                <div className="h-[1px] bg-white/10 my-1.5 mx-2" />
+                <button 
+                  onClick={() => { setShowProfileMenu(false); handleLogout(); }}
+                  className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-xl transition-all cursor-pointer border-none bg-transparent"
+                >
+                  <LogOut size={18} />
+                  <span>Logout</span>
+                </button>
+              </div>
+            )}
+
+            {/* Profile Card */}
+            <div 
               onClick={() => setShowProfileMenu(!showProfileMenu)}
-              className="w-full flex items-center justify-between p-2 rounded-xl hover:bg-white/5 transition-colors text-left outline-none"
+              className={`flex items-center justify-between p-3 rounded-2xl cursor-pointer transition-all duration-300 select-none group border
+                ${showProfileMenu 
+                  ? "bg-black/35 border-white/10 shadow-inner" 
+                  : "bg-black/20 hover:bg-black/30 border-white/5 shadow-md"
+                }`}
             >
               {loadingDoctor ? (
                 <div className="text-white/50 text-xs">Loading profile...</div>
               ) : doctor ? (
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full overflow-hidden bg-white/10 border border-white/20">
+                <div className="flex items-center gap-3 min-w-0">
+                  {/* Avatar with emerald ring */}
+                  <div className="h-10 w-10 rounded-full p-[2px] bg-emerald-400 flex-shrink-0 flex items-center justify-center overflow-hidden">
                     <img
                       src={doctor.profilePicture
                         ? (doctor.profilePicture.startsWith('http') || doctor.profilePicture.startsWith('data:') || doctor.profilePicture.startsWith('/') || doctor.profilePicture.startsWith('/uploads/') ? doctor.profilePicture : `/uploads/${doctor.profilePicture}?t=${Date.now()}`)
                         : "https://randomuser.me/api/portraits/women/65.jpg"}
                       alt="Doctor"
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover rounded-full"
                     />
                   </div>
-                  <div>
-                    <div className="font-semibold text-white text-[13px] leading-tight">
-                      {doctor.fullName || 'Anjali Perera'}
-                    </div>
-                    <div className="text-white/60 text-[11px] mt-0.5">Doctor</div>
+                  {/* Text details */}
+                  <div className="flex flex-col min-w-0 leading-tight">
+                    <span className="text-sm font-bold text-white tracking-tight truncate">
+                      {doctor.fullName || 'Dr. Gangaa'}
+                    </span>
+                    <span className="text-[10px] font-semibold text-white/50 uppercase tracking-widest mt-0.5 truncate">
+                      Doctor
+                    </span>
                   </div>
                 </div>
               ) : (
                 <div className="text-white/80 text-sm">Profile unavailable</div>
               )}
-              <ChevronLeft size={16} className={`text-white/60 transition-transform ${showProfileMenu ? 'rotate-90' : '-rotate-90'}`} />
-            </button>
-
-            {showProfileMenu && (
-              <div className="absolute bottom-[65px] left-3 right-3 bg-white rounded-xl shadow-xl border border-gray-100 z-50 overflow-hidden py-1">
-                <button 
-                  onClick={() => { setShowProfileMenu(false); navigate('/doctor/profile'); }}
-                  className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors font-medium"
-                >
-                  My Profile
-                </button>
-                <button 
-                  onClick={handleLogout}
-                  className="w-full text-left px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors font-bold"
-                >
-                  Logout
-                </button>
-              </div>
-            )}
+              {/* Chevron */}
+              <ChevronDown 
+                size={18} 
+                className={`text-white/60 group-hover:text-white transition-transform duration-300 flex-shrink-0 ml-2
+                  ${showProfileMenu ? "rotate-180" : ""}`}
+              />
+            </div>
           </div>
         </aside>
 

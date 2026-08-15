@@ -233,6 +233,11 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                   </p>
                 </div>
 
+                <div className="col-span-2">
+                  <p className="text-[11px] font-semibold text-gray-400 uppercase">Doctor In-Charge</p>
+                  <p className="text-[14px] font-bold text-[#061E8A] mt-0.5">{selectedInvoice.doctorIncharge || "-"}</p>
+                </div>
+
                 <div className="col-span-2 border border-gray-100 rounded-lg overflow-hidden">
                   <table className="w-full text-left">
                     <thead className="bg-[#F8FAFC]">
@@ -258,7 +263,7 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                         return (
                           <tr className="bg-white">
                             <td className="px-3 py-2.5 text-[13px] font-medium text-[#0F172A]">
-                              {roomName} x {days}
+                              {roomName} x {days} day(s)
                             </td>
                             <td className="px-3 py-2.5 text-[13px] font-bold text-[#0F172A] text-right">
                               Rs. {Number(total).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -268,6 +273,58 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                       })()}
                     </tbody>
                   </table>
+                </div>
+
+                {/* Nurse Services Table */}
+                <div className="col-span-2 border border-gray-100 rounded-lg overflow-hidden">
+                  <div className="bg-[#F8FAFC] px-3 py-2 border-b border-gray-100 font-bold text-[11px] text-[#061E8A] uppercase">
+                    Nurse Services
+                  </div>
+                  {(() => {
+                    let parsedNurse = [];
+                    try {
+                      if (selectedInvoice.nursingChargesJson) {
+                        parsedNurse = JSON.parse(selectedInvoice.nursingChargesJson);
+                      }
+                    } catch (e) {}
+
+                    if (!parsedNurse || parsedNurse.length === 0) {
+                      return (
+                        <div className="p-3 text-center text-xs text-gray-400 font-medium bg-white">
+                          No nurse services added.
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <table className="w-full text-left">
+                        <thead className="bg-[#F1F5F9]">
+                          <tr>
+                            <th className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase">Service Name</th>
+                            <th className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase">Nurse Name</th>
+                            <th className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase text-right">Unit Price</th>
+                            <th className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase text-center">Qty</th>
+                            <th className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase text-right">Total</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100 bg-white">
+                          {parsedNurse.map((svc, idx) => (
+                            <tr key={idx} className="hover:bg-slate-50 text-[13px]">
+                              <td className="px-3 py-2 font-medium text-[#0F172A]">{svc.serviceName || "-"}</td>
+                              <td className="px-3 py-2 text-gray-600 font-medium">{svc.nurseName || "-"}</td>
+                              <td className="px-3 py-2 text-right text-gray-600">
+                                Rs. {Number(svc.unitPrice || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </td>
+                              <td className="px-3 py-2 text-center text-gray-600 font-semibold">{svc.quantity || 1}</td>
+                              <td className="px-3 py-2 text-right font-bold text-[#0F172A]">
+                                Rs. {Number(svc.totalAmount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    );
+                  })()}
                 </div>
 
                 <div>

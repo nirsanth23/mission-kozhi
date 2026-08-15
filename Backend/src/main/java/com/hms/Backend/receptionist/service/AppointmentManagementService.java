@@ -1,8 +1,8 @@
 package com.hms.Backend.receptionist.service;
 
-import com.hms.Backend.admin.model.AdminDoctorFeeConfig;
 import com.hms.Backend.admin.model.Doctor;
-import com.hms.Backend.admin.repository.AdminDoctorFeeConfigRepository;
+import com.hms.Backend.admin.model.DoctorDutyConsultation;
+import com.hms.Backend.admin.repository.DoctorDutyConsultationRepository;
 import com.hms.Backend.admin.repository.DoctorRepository;
 import com.hms.Backend.receptionist.dto.AppointmentManagementDashboardDto;
 import com.hms.Backend.receptionist.model.PatientAppointment;
@@ -24,12 +24,11 @@ public class AppointmentManagementService {
     private DoctorRepository doctorRepository;
 
     @Autowired
-    private AdminDoctorFeeConfigRepository adminDoctorFeeConfigRepository;
+    private DoctorDutyConsultationRepository dutyConsultationRepository;
 
     public AppointmentManagementDashboardDto getDashboard(String date, String dept) {
         String targetDate = (date != null && !date.isEmpty()) ? date : LocalDate.now().toString();
 
-        // 1. Fetch appointments for the selected date
         List<PatientAppointment> dayAppointments;
         if (dept != null && !dept.isEmpty() && !"All Departments".equalsIgnoreCase(dept)) {
             dayAppointments = appointmentManagementRepository.findByDateAndDepartment(targetDate, dept);
@@ -37,10 +36,8 @@ public class AppointmentManagementService {
             dayAppointments = appointmentManagementRepository.findByAppointmentDateOrderByAppointmentTimeAsc(targetDate);
         }
 
-        // 2. Fetch all appointments (for the table)
         List<PatientAppointment> allAppointments = appointmentManagementRepository.findAll();
 
-        // 3. Compose On-Duty Doctors list from appointments on target date
         List<Doctor> allDoctors = doctorRepository.findAll();
         Set<String> activeDoctorNames = dayAppointments.stream()
                 .filter(a -> a.getDoctorName() != null)
@@ -55,14 +52,10 @@ public class AppointmentManagementService {
                     dto.setName(doc.getName());
                     dto.setSpecialization(doc.getSpecialization());
                     
-                    String roomNumber = "—";
-                    String cleanName = cleanDoctorName(doc.getName());
-                    Optional<AdminDoctorFeeConfig> configOpt = adminDoctorFeeConfigRepository.findFirstByDoctorNameIgnoreCase(cleanName);
-                    if (configOpt.isEmpty()) {
-                        configOpt = adminDoctorFeeConfigRepository.findFirstByDoctorNameIgnoreCase(doc.getName());
-                    }
-                    if (configOpt.isPresent() && configOpt.get().getRoomNumber() != null && !configOpt.get().getRoomNumber().isEmpty()) {
-                        roomNumber = configOpt.get().getRoomNumber();
+                    String roomNumber = "101";
+                    List<DoctorDutyConsultation> duties = dutyConsultationRepository.findByDoctorNameIgnoreCase(doc.getName());
+                    if (!duties.isEmpty() && duties.get(0).getAssignedRoom() != null && !duties.get(0).getAssignedRoom().isEmpty()) {
+                        roomNumber = duties.get(0).getAssignedRoom();
                     } else if (doc.getWardNumber() != null) {
                         roomNumber = doc.getWardNumber();
                     }
@@ -74,7 +67,6 @@ public class AppointmentManagementService {
                             .count();
                     dto.setTodaysAppointments((int) todaysAppts);
 
-                    // Determine status based on if doctor has appointments today
                     boolean hasCheckedIn = dayAppointments.stream()
                             .anyMatch(a -> a.getDoctorName() != null
                                     && a.getDoctorName().equalsIgnoreCase(doc.getName())
@@ -98,7 +90,6 @@ public class AppointmentManagementService {
                 }))
                 .collect(Collectors.toList());
 
-        // 4. Queue Status
         long waiting = dayAppointments.stream()
                 .filter(a -> "Scheduled".equalsIgnoreCase(a.getStatus()))
                 .count();
@@ -115,7 +106,6 @@ public class AppointmentManagementService {
         queueStatus.setScheduledCount((int) total);
         queueStatus.setEfficiencyPct(efficiency);
 
-        // 5. Scheduling Alerts — detect conflicts (same doctor, same time, multiple bookings)
         List<AppointmentManagementDashboardDto.AlertDto> alerts = new ArrayList<>();
         Map<String, Long> slotCount = dayAppointments.stream()
                 .filter(a -> a.getDoctorName() != null && a.getAppointmentTime() != null)
@@ -137,7 +127,6 @@ public class AppointmentManagementService {
             }
         });
 
-        // Cancelled appointments for today
         dayAppointments.stream()
                 .filter(a -> "Cancelled".equalsIgnoreCase(a.getStatus()))
                 .limit(3)
@@ -151,7 +140,6 @@ public class AppointmentManagementService {
                     alerts.add(alert);
                 });
 
-        // 6. Build and return the DTO
         AppointmentManagementDashboardDto dashboard = new AppointmentManagementDashboardDto();
         dashboard.setTodayAppointments(dayAppointments);
         dashboard.setAllAppointments(allAppointments);
@@ -160,15 +148,6 @@ public class AppointmentManagementService {
         dashboard.setSchedulingAlerts(alerts);
 
         return dashboard;
-    }
-
-    private String cleanDoctorName(String doctorName) {
-        if (doctorName == null) return "";
-        String clean = doctorName.trim();
-        if (clean.toLowerCase().startsWith("dr.")) {
-            clean = clean.substring(3).trim();
-        }
-        return clean;
     }
 
     public List<PatientAppointment> getFilteredAppointments(String date, String status) {

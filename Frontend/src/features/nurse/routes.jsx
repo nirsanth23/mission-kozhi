@@ -18,6 +18,7 @@ import WardInchargeInpatientRegistration from "./pages/WardInchargeInpatientRegi
 import NurseSupplyRequest from "./pages/NurseSupplyRequest";
 import NurseServiceCharges from "./pages/NurseServiceCharges";
 import NurseFoodRequest from "./pages/NurseFoodRequest";
+import NurseOutpatientDressing from "./pages/NurseOutpatientDressing";
 
 // Restored legacy pages
 import NurseVitals from "./pages/NurseVitals";
@@ -51,6 +52,7 @@ export default function NurseRoutes() {
       <Route path="service-charges" element={<NurseServiceCharges />} />
       <Route path="food-requests" element={<NurseFoodRequest />} />
       <Route path="discharge-management" element={<PatientDischargeManagement />} />
+      <Route path="dressing-requests" element={<NurseOutpatientDressing />} />
       <Route path="settings" element={<NurseSettings />} />
       <Route path="patients" element={<NursePatientList />} />
       

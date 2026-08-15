@@ -92,7 +92,13 @@ function NurseBedWardInternal() {
       const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
 
       let bedsPromise;
-      if (hasReliableContext && (assignmentType === 'WARD_NURSE' || assignmentType === 'STAFF_NURSE' || assignmentType === 'WARD_INCHARGE_NURSE')) {
+      if (hasReliableContext && (
+        assignmentType === 'WARD_NURSE' || 
+        assignmentType === 'STAFF_NURSE' || 
+        assignmentType === 'WARD_INCHARGE_NURSE' ||
+        assignmentType === 'ICU_NURSE' ||
+        assignmentType === 'ICU_INCHARGE_NURSE'
+      )) {
         bedsPromise = getWardContextRooms();
       } else {
         bedsPromise = getNurseBeds();

@@ -38,6 +38,8 @@ export default function NurseServiceCharges() {
     quantity: 1,
     notes: ''
   });
+  
+  const [cart, setCart] = useState([]);
 
   const patientType = activeTab === 0 ? 'INPATIENT' : (activeTab === 1 ? 'OUTPATIENT' : 'OT');
 
@@ -104,29 +106,49 @@ export default function NurseServiceCharges() {
     }
   };
 
-  const handleSubmit = async (e) => {
+  const handleAddToCart = (e) => {
     e.preventDefault();
     if (!formData.patientId || !formData.serviceId || formData.quantity < 1) {
       setError('Please fill all required fields correctly.');
       return;
     }
+    const selSvc = services.find(s => s.id.toString() === formData.serviceId);
+    if (!selSvc) return;
 
+    setCart([...cart, {
+      ...formData,
+      id: Date.now(),
+      serviceName: selSvc.itemName,
+      unitPrice: selSvc.charge,
+      total: selSvc.charge * formData.quantity
+    }]);
+
+    setFormData({ ...formData, serviceId: '', quantity: 1, notes: '' });
+  };
+
+  const handleRemoveFromCart = (id) => {
+    setCart(cart.filter(item => item.id !== id));
+  };
+
+  const handleSubmitCart = async () => {
+    if (cart.length === 0) return;
     setSubmitting(true);
     setError(null);
     setSuccess('');
     try {
-      await createServiceCharge({
-        patientId: formData.patientId,
+      await Promise.all(cart.map(item => createServiceCharge({
+        patientId: item.patientId,
         patientType: patientType,
-        serviceId: formData.serviceId,
-        quantity: formData.quantity,
-        notes: formData.notes
-      });
-      setSuccess('Service charge successfully recorded.');
+        serviceId: item.serviceId,
+        quantity: item.quantity,
+        notes: item.notes
+      })));
+      setSuccess('All service charges successfully recorded.');
+      setCart([]);
       fetchInitialData();
     } catch (err) {
       console.error(err);
-      setError(err.response?.data?.message || 'Failed to submit service charge. Ensure the patient is in your scope.');
+      setError('Failed to submit some service charges.');
     } finally {
       setSubmitting(false);
     }
@@ -202,7 +224,7 @@ export default function NurseServiceCharges() {
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form onSubmit={handleAddToCart} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Select Patient *</label>
@@ -312,14 +334,70 @@ export default function NurseServiceCharges() {
                 <button
                   type="submit"
                   disabled={submitting || !formData.patientId || !formData.serviceId}
-                  className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 px-6 rounded-lg flex items-center transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="bg-gray-100 hover:bg-gray-200 text-gray-800 font-medium py-2.5 px-6 rounded-lg flex items-center transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Plus className="w-5 h-5 mr-2" />
-                  {submitting ? 'Recording...' : 'Add Service Charge'}
+                  Add to Cart
                 </button>
               </div>
             </form>
           )}
+
+          {cart.length > 0 && (
+            <div className="mt-8 pt-6 border-t border-gray-200">
+              <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                <Package className="w-5 h-5 mr-2 text-blue-600" />
+                Services Cart ({cart.length})
+              </h3>
+              <div className="bg-blue-50/50 rounded-xl border border-blue-100 overflow-hidden">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-blue-100/50">
+                    <tr>
+                      <th className="p-3 font-medium text-blue-900">Service</th>
+                      <th className="p-3 font-medium text-blue-900 text-center">Qty</th>
+                      <th className="p-3 font-medium text-blue-900 text-right">Total</th>
+                      <th className="p-3 font-medium text-blue-900 text-center">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {cart.map(item => (
+                      <tr key={item.id} className="border-b border-blue-50 last:border-0">
+                        <td className="p-3">
+                          <p className="font-medium text-gray-800">{item.serviceName}</p>
+                          {item.notes && <p className="text-xs text-gray-500 truncate max-w-xs">{item.notes}</p>}
+                        </td>
+                        <td className="p-3 text-center">{item.quantity}</td>
+                        <td className="p-3 text-right font-medium">${item.total.toFixed(2)}</td>
+                        <td className="p-3 text-center">
+                          <button onClick={() => handleRemoveFromCart(item.id)} className="text-red-500 hover:text-red-700 font-medium text-xs">Remove</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="bg-blue-50 border-t border-blue-100">
+                    <tr>
+                      <td colSpan="2" className="p-3 text-right font-bold text-gray-700">Grand Total:</td>
+                      <td className="p-3 text-right font-bold text-blue-700 text-lg">
+                        ${cart.reduce((sum, item) => sum + item.total, 0).toFixed(2)}
+                      </td>
+                      <td></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+              <div className="flex justify-end mt-4">
+                <button
+                  onClick={handleSubmitCart}
+                  disabled={submitting}
+                  className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-lg flex items-center transition-colors shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <CheckCircle className="w-5 h-5 mr-2" />
+                  {submitting ? 'Submitting...' : 'Submit All Charges'}
+                </button>
+              </div>
+            </div>
+          )}
+
         </div>
       </div>
 
