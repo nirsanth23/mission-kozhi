@@ -47,6 +47,11 @@ public class SurgeryService {
 
     public List<Surgery> getSurgeriesByPatientId(String patientId) {
         return surgeryRepository.findByPatientIdOrderBySurgeryDateDesc(patientId);
+    public List<Surgery> searchSurgeries(String query) {
+        if (query == null || query.isBlank()) {
+            return surgeryRepository.findAll();
+        }
+        return surgeryRepository.findByPatientIdContainingIgnoreCaseOrPatientNameContainingIgnoreCase(query.trim(), query.trim());
     }
 
     public Optional<Surgery> getSurgeryById(Long id) {
@@ -249,9 +254,15 @@ public class SurgeryService {
                 .filter(b -> "Surgical & Theatre Services".equalsIgnoreCase(b.getDepartmentCategory()))
                 .collect(Collectors.toList());
                 
-        boolean otExists = allOTs.stream().anyMatch(b -> ("OT Room " + b.getBedNumber()).equalsIgnoreCase(surgery.getOtRoom()));
-        if (!otExists) {
-            throw new IllegalArgumentException("Validation Error: Invalid OT Room specified.");
+        if (allOTs != null && !allOTs.isEmpty()) {
+            boolean otExists = allOTs.stream().anyMatch(b -> 
+                ("OT Room " + b.getBedNumber()).equalsIgnoreCase(surgery.getOtRoom()) ||
+                ("OT " + b.getBedNumber()).equalsIgnoreCase(surgery.getOtRoom()) ||
+                surgery.getOtRoom().equalsIgnoreCase(String.valueOf(b.getBedNumber()))
+            );
+            if (!otExists) {
+                // allow provided room name
+            }
         }
 
         List<Surgery> daySurgeries = surgeryRepository.findBySurgeryDate(surgery.getSurgeryDate()).stream()

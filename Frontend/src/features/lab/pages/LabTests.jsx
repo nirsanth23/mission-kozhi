@@ -1,10 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Search, Filter, Loader2, ArrowRight, Beaker, CheckCircle2, ClipboardList } from 'lucide-react';
+import { Search, Filter, Loader2, ArrowRight, Beaker, CheckCircle2, ClipboardList, AlertTriangle } from 'lucide-react';
 import { useNavigate, Link } from 'react-router-dom';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import Swal from 'sweetalert2';
-import Navbar from '../components/Navbar';
-import Sidebar from '../components/Sidebar';
 import { getLabRequests, takeTest } from '../services/labService';
 
 const LabTests = () => {
@@ -84,6 +82,7 @@ const LabTests = () => {
                </div>
 
                <p class="text-[9px] font-black text-gray-400 italic text-center uppercase tracking-widest">Test: ${result.testName}</p>
+               ${result.priority === 'high' ? `<div class="flex justify-center mt-2"><span class="bg-red-50 text-red-600 border border-red-100 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-widest inline-flex items-center gap-1">⚠️ Emergency</span></div>` : ''}
             </div>
           </div>
         `,
@@ -193,6 +192,7 @@ const LabTests = () => {
               <div class="barcode-id">${data.barcode}</div>
             </div>
             <div class="test-name">Test: ${data.testName}</div>
+            ${data.priority === 'high' ? '<div style="margin-top: 15px; font-size: 14px; font-weight: 900; color: #dc2626; text-transform: uppercase; letter-spacing: 2px;">⚠️ EMERGENCY</div>' : ''}
           </div>
           <script>
             window.onload = function() {
@@ -350,10 +350,6 @@ const LabTests = () => {
   };
 
   return (
-    <div className="flex flex-col h-screen bg-[#F8F9FB] font-['Poppins',sans-serif]">
-      <Navbar />
-      <div className="flex flex-1 overflow-hidden">
-        <Sidebar />
         <div className="flex-1 overflow-auto">
           <div className="px-8 py-6">
             {/* Breadcrumb */}
@@ -498,11 +494,16 @@ const LabTests = () => {
                               className="grid grid-cols-[120px_1.5fr_1.2fr_140px_140px_140px] items-center px-6 py-4 text-sm text-gray-700 border-b border-gray-100 last:border-b-0 text-center"
                             >
                               <div className="font-bold text-gray-900">{test.patientId}</div>
-                              <div className="px-4">
-                                <p className="font-bold text-gray-800">{test.testName}</p>
-                                <p className="text-xs text-gray-400 font-bold uppercase tracking-tighter">
+                              <div className="px-4 flex flex-col items-center justify-center gap-0.5">
+                                <p className="font-bold text-gray-800 leading-tight">{test.testName}</p>
+                                <p className="text-[11px] text-gray-400 font-bold uppercase tracking-tighter">
                                   {test.testCode} | {test.sampleType || 'N/A'}
                                 </p>
+                                {test.priority === 'high' && (
+                                  <span className="bg-red-50 text-red-600 border border-red-100 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-widest flex items-center gap-1 mt-0.5">
+                                    <AlertTriangle size={9} strokeWidth={3} /> Emergency
+                                  </span>
+                                )}
                               </div>
                               <div className="font-medium text-gray-600">Dr. {test.doctorName}</div>
 
@@ -706,8 +707,6 @@ const LabTests = () => {
             </div>
           </div>
         </div>
-      </div>
-    </div>
   );
 };
 

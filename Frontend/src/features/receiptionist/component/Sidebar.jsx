@@ -15,6 +15,7 @@ import {
   HelpCircle,
   Activity,
   Shield,
+  UserCheck,
 } from "lucide-react";
 import { logout } from "../../auth/services/authService";
 import { useRef } from "react";
@@ -25,9 +26,7 @@ const Sidebar = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Paths that should keep Dashboard highlighted in the sidebar
-  const dashboardSubPaths = ["/receptionist/patient-checkin"];
-  const isDashboardActive = location.pathname === "/receptionist" || dashboardSubPaths.includes(location.pathname);
+  const isDashboardActive = location.pathname === "/receptionist";
 
   const [profile, setProfile] = useState({ name: "Loading...", profilePic: null });
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -63,11 +62,10 @@ const Sidebar = () => {
     { icon: CalendarDays, label: "Appointments", path: "/receptionist/appointments", indent: true },
     { icon: CirclePlus, label: "Patient Registration", path: "/receptionist/registration", indent: true },
     { icon: User, label: "Doctor Schedule", path: "/receptionist/doctors-schedule", indent: true },
+    { icon: UserCheck, label: "Patient Check-In", path: "/receptionist/patient-checkin", indent: true },
     { icon: CreditCard, label: "Billing", path: "/receptionist/payments/general-fee", indent: true },
-    { icon: Shield, label: "Insurance", path: "/receptionist/insurance", indent: true },
     { icon: HelpCircle, label: "Visitor Inquiry", path: "/receptionist/visitor-inquiries", indent: true },
     { icon: Ambulance, label: "Ambulance", path: "/receptionist/ambulance" },
-    { icon: Asterisk, label: "Accident & Emergency", path: "/receptionist/emergency", iconSize: 22, strokeWidth: 3 },
   ];
 
   return (

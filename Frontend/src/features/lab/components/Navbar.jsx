@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import Swal from 'sweetalert2';
 import { Bell, Search, MessageSquare, X, Package, Activity, Compass } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { getLabProfile, getLabRequests, getInventoryAlerts, getMyNotifications, markNotificationRead, getUnreadMessageCount, getInventoryItems } from "../services/labService";
@@ -23,6 +24,7 @@ const Navbar = () => {
   const [filteredSuggestions, setFilteredSuggestions] = useState({ requests: [], inventory: [], routes: [] });
   const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
   const searchRef = useRef(null);
+  const alertedRequestsRef = useRef(new Set());
 
   const staticRoutes = [
     { label: "Dashboard", path: "/lab/dashboard", description: "View key statistics and activity log" },
@@ -98,11 +100,27 @@ const Navbar = () => {
 
       // 1. Add newly incoming lab requests (status = SENT_TO_LAB)
       const newRequests = requests.filter(req => req.status === 'SENT_TO_LAB' && !req.assignedTo);
+      
+      const newHighPriority = newRequests.filter(req => req.priority === 'high' && !alertedRequestsRef.current.has(req.itemId));
+      if (newHighPriority.length > 0) {
+        newHighPriority.forEach(req => {
+          alertedRequestsRef.current.add(req.itemId);
+          Swal.fire({
+            icon: 'warning',
+            title: 'EMERGENCY LAB REQUEST',
+            html: `A new emergency test (<b>${req.testName}</b>) has been ordered for patient <b>${req.patientName || req.patientId}</b>.<br><br>Please process immediately.`,
+            confirmButtonText: 'Acknowledge',
+            confirmButtonColor: '#dc2626',
+            allowOutsideClick: false,
+          });
+        });
+      }
+
       newRequests.forEach(req => {
         list.push({
           id: `req-${req.itemId}`,
           type: 'new_request',
-          title: 'New Lab Request',
+          title: req.priority === 'high' ? 'Emergency Lab Request' : 'New Lab Request',
           message: `${req.testName} ordered for Patient ${req.patientId}`,
           time: new Date(req.orderedAt || Date.now()),
           priority: req.priority === 'high' ? 'critical' : 'normal',

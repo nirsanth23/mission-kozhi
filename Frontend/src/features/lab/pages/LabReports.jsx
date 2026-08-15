@@ -13,8 +13,6 @@ import {
   TruckElectric,
   FileStack
 } from 'lucide-react';
-import Navbar from '../components/Navbar';
-import Sidebar from '../components/Sidebar';
 import { Link } from 'react-router-dom';
 import { getMyReports } from '../services/labService';
 
@@ -128,10 +126,6 @@ const LabReports = () => {
   };
 
   return (
-    <div className="flex flex-col h-screen font-['Poppins',sans-serif]">
-      <Navbar />
-      <div className="flex flex-1 overflow-hidden">
-        <Sidebar />
         <div className="flex-1 overflow-auto bg-[#F8F9FB] p-6">
           
           {/* Breadcrumb */}
@@ -398,8 +392,6 @@ const LabReports = () => {
             </div>
           )}
         </div>
-      </div>
-    </div>
   );
 };
 

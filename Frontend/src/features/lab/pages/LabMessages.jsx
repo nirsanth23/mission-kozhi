@@ -3,8 +3,6 @@ import {
   MessageSquare, Inbox, Send, Plus, ArrowLeft, Trash2, Reply, Search, Loader2, Circle, ArrowRight
 } from 'lucide-react';
 import Swal from 'sweetalert2';
-import Navbar from '../components/Navbar';
-import Sidebar from '../components/Sidebar';
 import { Link } from 'react-router-dom';
 import { 
   getInbox, getSentMessages, getUnreadMessageCount, getMessageById, getMessageThread, sendMessage, deleteMessage, getColleagues, getLabProfile
@@ -341,10 +339,6 @@ function LabMessages() {
   });
 
   return (
-    <div className="flex flex-col h-screen bg-[#F8F9FB] font-['Poppins',sans-serif]">
-      <Navbar />
-      <div className="flex flex-1 overflow-hidden">
-        <Sidebar />
         <main className="flex-1 overflow-auto p-8 flex flex-col">
           {/* Breadcrumb */}
           <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-3">
@@ -699,8 +693,6 @@ function LabMessages() {
             </div>
           </div>
         </main>
-      </div>
-    </div>
   );
 }
 

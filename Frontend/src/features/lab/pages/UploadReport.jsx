@@ -6,8 +6,6 @@ import {
   RotateCcw, ArrowUpDown, ClipboardList, Clock, Zap, ArrowRight, History
 } from 'lucide-react';
 import Swal from 'sweetalert2';
-import Navbar from '../components/Navbar';
-import Sidebar from '../components/Sidebar';
 import { getMyActiveTests, submitLabResult, getResultTemplate, getTestHistory, downloadFile, saveLabDraft, getLabDraft } from '../services/labService';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -753,11 +751,7 @@ function UploadReport() {
   // ─── No test selected state ───────────────────────────────────────────────
   if (!itemId) {
     return (
-      <div className="flex flex-col h-screen bg-[#F8F9FB] font-['Poppins',sans-serif]">
-        <Navbar />
-        <div className="flex flex-1 overflow-hidden">
-          <Sidebar />
-          <div className="flex-1 overflow-auto flex items-center justify-center p-12">
+    <div className="flex-1 overflow-auto flex items-center justify-center p-12">
             <div className="bg-white p-10 rounded-3xl shadow-sm text-center max-w-md border border-gray-100">
               <div className="w-16 h-16 bg-amber-50 rounded-2xl flex items-center justify-center mx-auto mb-5">
                 <AlertCircle size={32} className="text-amber-500" />
@@ -769,17 +763,11 @@ function UploadReport() {
               </Link>
             </div>
           </div>
-        </div>
-      </div>
     );
   }
 
   // ─── Main render ──────────────────────────────────────────────────────────
   return (
-    <div className="flex flex-col h-screen bg-[#F8F9FB] font-['Poppins',sans-serif]">
-      <Navbar />
-      <div className="flex flex-1 overflow-hidden">
-        <Sidebar />
         <div className="flex-1 overflow-auto">
           <div className="max-w-[1400px] mx-auto px-6 py-6">
 
@@ -837,9 +825,15 @@ function UploadReport() {
                       <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${getCategoryColor(targetItem.testName)}`}>
                         {getCategoryLabel(targetItem.testName)}
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-500 uppercase tracking-wider border border-gray-200">
-                        Priority: Normal
-                      </span>
+                      {targetItem.priority === 'high' ? (
+                        <span className="text-[10px] font-black bg-red-50 text-red-600 px-2.5 py-1 rounded-full border border-red-100 uppercase tracking-widest flex items-center gap-1.5 shadow-[0_0_10px_rgba(220,38,38,0.3)]">
+                          <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse"></span> Emergency
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-500 uppercase tracking-wider border border-gray-200">
+                          Priority: {targetItem.priority || 'Normal'}
+                        </span>
+                      )}
                       <div className="ml-auto flex items-center gap-1.5 text-xs font-semibold text-amber-600">
                         <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
                         Pending
@@ -1233,8 +1227,6 @@ function UploadReport() {
             )}
           </div>
         </div>
-      </div>
-    </div>
   );
 }
 

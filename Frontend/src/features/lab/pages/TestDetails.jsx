@@ -18,8 +18,6 @@ import {
   FileText,
   ExternalLink
 } from 'lucide-react';
-import Navbar from '../components/Navbar';
-import Sidebar from '../components/Sidebar';
 import '../styles/LabPrint.css';
 import { getTestDetails, collectSample, sendToMachine, getReportByItem } from '../services/labService';
 
@@ -139,10 +137,7 @@ function TestDetails() {
   const currentIdx = steps.findIndex(s => s.id === test?.status);
 
   return (
-    <div className="flex flex-col h-screen bg-[#F8F9FB] font-['Poppins',sans-serif]">
-      <Navbar />
-      <div className="flex flex-1 overflow-hidden">
-        <Sidebar />
+    <>
         <div className="flex-1 overflow-auto">
           <div className="p-6 max-w-5xl mx-auto">
 
@@ -178,9 +173,11 @@ function TestDetails() {
                 <span className="text-xs font-bold bg-gray-100 text-gray-500 px-2.5 py-1 rounded-full border border-gray-200 uppercase tracking-wider">
                   Order #{test.requestId}
                 </span>
-                <span className="text-xs font-bold bg-gray-100 text-gray-500 px-2.5 py-1 rounded-full border border-gray-200 uppercase tracking-wider">
-                  Priority: {test.priority || 'Normal'}
-                </span>
+                {test.priority === 'high' && (
+                  <span className="text-[10px] font-black bg-red-50 text-red-600 px-2.5 py-1 rounded-full border border-red-100 uppercase tracking-widest flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse"></span> Emergency
+                  </span>
+                )}
                 <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase ${getStatusTextAndStyle(test).className}`}>
                   {getStatusTextAndStyle(test).text}
                 </span>
@@ -413,7 +410,6 @@ function TestDetails() {
             </div>
           </div>
         </div>
-      </div>
 
       {/* Hidden print layout for barcodes */}
       {test && (
@@ -433,7 +429,7 @@ function TestDetails() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
 

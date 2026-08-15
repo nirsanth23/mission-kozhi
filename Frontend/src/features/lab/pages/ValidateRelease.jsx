@@ -7,8 +7,6 @@ import {
   ChevronLeft, X, Edit, MessageSquare
 } from 'lucide-react';
 import Swal from 'sweetalert2';
-import Navbar from '../components/Navbar';
-import Sidebar from '../components/Sidebar';
 import {
   getPendingValidation,
   validateAndRelease,
@@ -329,7 +327,7 @@ function ValidateRelease() {
           {/* Main Area (Left 2 columns) */}
           <div className="lg:col-span-2 space-y-6">
             {/* Patient Info Strip */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-wrap md:flex-nowrap justify-between gap-4">
+            <div className={`rounded-2xl border p-5 flex flex-wrap md:flex-nowrap justify-between gap-4 transition-all duration-1000 ${targetItem.priority === 'high' ? 'border-red-300 bg-red-50/40 shadow-[0_0_15px_rgba(220,38,38,0.1)]' : 'bg-white border-gray-100 shadow-sm'}`}>
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 bg-[#061E8A]/10 rounded-full flex items-center justify-center text-[#061E8A] font-bold">
                   {targetItem.patientName?.charAt(0)}
@@ -339,10 +337,17 @@ function ValidateRelease() {
                   <p className="text-[11px] text-gray-400 font-semibold">{targetItem.patientAge} Years / {targetItem.patientGender}</p>
                 </div>
               </div>
-              <div className="h-px md:h-10 w-full md:w-px bg-gray-100" />
+              <div className="h-px md:h-10 w-full md:w-px bg-gray-100/60" />
               <div>
-                <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Ordered Test</p>
-                <p className="text-sm font-bold text-[#061E8A]">{targetItem.testName}</p>
+                <p className={`text-[10px] font-bold uppercase tracking-widest ${targetItem.priority === 'high' ? 'text-red-500' : 'text-gray-400'}`}>Ordered Test</p>
+                <div className="flex flex-col gap-0.5">
+                  <p className={`text-sm font-bold ${targetItem.priority === 'high' ? 'text-red-700' : 'text-[#061E8A]'}`}>{targetItem.testName}</p>
+                  {targetItem.priority === 'high' && (
+                    <span className="bg-red-100 text-red-600 border border-red-200 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-widest flex items-center gap-1 w-fit">
+                      <span className="w-1.5 h-1.5 bg-red-500 rounded-full" /> Emergency
+                    </span>
+                  )}
+                </div>
               </div>
               <div className="h-px md:h-10 w-full md:w-px bg-gray-100" />
               <div>
@@ -814,7 +819,7 @@ function ValidateRelease() {
             {filteredList.map((item) => (
               <div
                 key={item.itemId}
-                className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 flex flex-col justify-between hover:shadow-md hover:border-[#061E8A]/20 transition-all duration-300 group"
+                className={`rounded-2xl shadow-sm border p-5 flex flex-col justify-between transition-all duration-300 group ${item.priority === 'high' ? 'border-red-300 bg-red-50/30 shadow-[0_0_15px_rgba(220,38,38,0.1)]' : 'bg-white border-gray-100 hover:shadow-md hover:border-[#061E8A]/20'}`}
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -839,11 +844,18 @@ function ValidateRelease() {
                   <div className="h-px bg-gray-50" />
 
                   <div>
-                    <h4 className="text-xs font-black text-gray-400 block mb-0.5 uppercase tracking-wider">Test Details</h4>
-                    <span className="text-sm font-bold text-[#061E8A] block truncate leading-snug">
-                      {item.testName}
-                    </span>
-                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mt-0.5">
+                    <h4 className={`text-xs font-black block mb-0.5 uppercase tracking-wider ${item.priority === 'high' ? 'text-red-500' : 'text-gray-400'}`}>Test Details</h4>
+                    <div className="flex flex-col items-start gap-1">
+                      <span className={`text-sm font-bold block truncate leading-snug ${item.priority === 'high' ? 'text-red-700' : 'text-[#061E8A]'}`}>
+                        {item.testName}
+                      </span>
+                      {item.priority === 'high' && (
+                        <span className="bg-red-100 text-red-600 border border-red-200 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-widest flex items-center gap-1 w-fit">
+                          <span className="w-1.5 h-1.5 bg-red-500 rounded-full" /> Emergency
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mt-1">
                       Type: {item.resultType}
                     </span>
                   </div>
@@ -879,15 +891,9 @@ function ValidateRelease() {
   };
 
   return (
-    <div className="flex flex-col h-screen bg-[#F8F9FB] font-['Poppins',sans-serif]">
-      <Navbar />
-      <div className="flex flex-1 overflow-hidden">
-        <Sidebar />
         <div className="flex-1 overflow-auto">
           {itemId ? renderDetailView() : renderListView()}
         </div>
-      </div>
-    </div>
   );
 }
 

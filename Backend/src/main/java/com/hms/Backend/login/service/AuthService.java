@@ -36,8 +36,8 @@ public class AuthService {
 
         if (!user.isEnabled()) {
             log.warn("Account disabled for user: {}", request.getUsername());
-            logLoginFailure(user.getUsername(), "Account is disabled");
-            throw new RuntimeException("Account is disabled");
+            logLoginFailure(user.getUsername(), "Your account has been deactivated. Please contact your administrator.");
+            throw new RuntimeException("Your account has been deactivated. Please contact your administrator.");
         }
 
         log.info("Comparing passwords for user: {}", user.getUsername());

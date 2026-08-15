@@ -34,7 +34,8 @@ import {
   Camera,
   ChevronRight,
 } from "lucide-react";
-import { getUserById, updateUserProfile, uploadFile } from "../../../services/adminService";
+import { getUserById, updateUserProfile, uploadFile, sendPasswordResetLink, sendOtp, verifyOtp } from "../../../services/adminService";
+import Swal from "sweetalert2";
 
 // ── Role config (only used for role badge label + icon + id key) ──────────────
 const ROLE_CONFIG = {
@@ -210,6 +211,7 @@ const UserProfile = () => {
   const [activeTab, setActiveTab] = useState("personal");
   const [mfaEnabled, setMfaEnabled] = useState(false);
   const [togglingMfa, setTogglingMfa] = useState(false);
+  const [isResettingPassword, setIsResettingPassword] = useState(false);
   const [statusLoading, setStatusLoading] = useState(false);
   const [showDeactivateConfirm, setShowDeactivateConfirm] = useState(false);
   const [docModal, setDocModal] = useState({ isOpen: false, url: "", title: "" });
@@ -244,11 +246,12 @@ const UserProfile = () => {
     setStatusLoading(true);
     try {
       const { updateUserStatus } = await import("../../../services/adminService");
-      const next = user.status === "Active" ? "Inactive" : "Active";
+      const next = user.status === "Active" ? "Deactivated" : "Active";
       await updateUserStatus(id, next, role);
       setUser((u) => ({ ...u, status: next }));
-    } catch {
-      setUser((u) => ({ ...u, status: u.status === "Active" ? "Inactive" : "Active" }));
+    } catch (err) {
+      alert(err.message || "Failed to update user status.");
+      setUser((u) => ({ ...u, status: u.status === "Active" ? "Deactivated" : "Active" }));
     } finally {
       setStatusLoading(false);
       setShowDeactivateConfirm(false);
@@ -267,6 +270,43 @@ const UserProfile = () => {
     }
   }
 
+  async function handlePasswordReset() {
+    setIsResettingPassword(true);
+    try {
+      const response = await sendPasswordResetLink(id, role);
+      Swal.fire({
+        title: 'Email Sent!',
+        text: response.message || 'Password reset link sent successfully.',
+        icon: 'success',
+        confirmButtonColor: '#0A1B44'
+      });
+    } catch (error) {
+      console.error("Password reset error:", error);
+      Swal.fire({
+        title: 'Error',
+        text: error.response?.data?.error || 'Failed to send password reset link.',
+        icon: 'error',
+        confirmButtonColor: '#0A1B44'
+      });
+    } finally {
+      setIsResettingPassword(false);
+    }
+  }
+
+  const handleQuickResetPassword = () => {
+    setActiveTab("account");
+    setTimeout(() => {
+      const el = document.getElementById("password-reset-section");
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.classList.add("ring-2", "ring-indigo-500", "ring-offset-2", "bg-indigo-50/50");
+        setTimeout(() => {
+          el.classList.remove("ring-2", "ring-indigo-500", "ring-offset-2", "bg-indigo-50/50");
+        }, 2000);
+      }
+    }, 100);
+  };
+
   // ── Handle Inline Edit Save ──
   async function handleSaveEdit() {
     setSavingEdit(true);
@@ -277,6 +317,56 @@ const UserProfile = () => {
       if (newProfilePic) {
         const uploadRes = await uploadFile(newProfilePic, "profile");
         profilePicUrl = uploadRes.url;
+      }
+
+      // 1.5. If email changed, require OTP verification
+      if (editForm.email !== user.email) {
+        setSavingEdit(false); // Pause loading state
+        try {
+          await sendOtp(editForm.email);
+          const { isConfirmed } = await Swal.fire({
+            title: 'Verify New Email',
+            html: `We sent a 6-digit verification code to <b>${editForm.email}</b>.<br/>Please enter it below to authorize this change.`,
+            input: 'text',
+            inputAttributes: {
+              maxlength: 6,
+              autocapitalize: 'off',
+              autocorrect: 'off',
+              placeholder: '123456'
+            },
+            showCancelButton: true,
+            confirmButtonText: 'Verify & Save',
+            showLoaderOnConfirm: true,
+            confirmButtonColor: '#0A1B44',
+            preConfirm: async (otpInput) => {
+              if (!otpInput) {
+                Swal.showValidationMessage('Please enter the OTP');
+                return false;
+              }
+              try {
+                await verifyOtp(editForm.email, otpInput);
+                return true;
+              } catch (error) {
+                Swal.showValidationMessage(error.response?.data?.error || 'Invalid OTP');
+                return false;
+              }
+            },
+            allowOutsideClick: () => !Swal.isLoading()
+          });
+
+          if (!isConfirmed) {
+            return; // Admin cancelled the OTP prompt
+          }
+          setSavingEdit(true); // Resume saving state
+        } catch (error) {
+          Swal.fire({
+            title: 'Error',
+            text: error.response?.data?.error || 'Failed to send OTP to the new email address.',
+            icon: 'error',
+            confirmButtonColor: '#0A1B44'
+          });
+          return;
+        }
       }
 
       // 2. Prepare payload for backend
@@ -418,7 +508,7 @@ const UserProfile = () => {
                 : "bg-red-500/10 text-red-300 border-red-500/20"
                 }`}>
                 <span className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-emerald-400 animate-pulse" : "bg-red-400"}`} />
-                {user?.status || "Active"}
+                {user?.status === "Deactivated" || user?.status === "Inactive" ? "Unavailable" : (user?.status || "Active")}
               </span>
             </div>
           </div>
@@ -482,7 +572,7 @@ const UserProfile = () => {
                           : "bg-rose-50 text-rose-700 border-rose-250"
                           }`}>
                           <span className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-emerald-500 animate-pulse" : "bg-rose-500"}`} />
-                          {user?.status || "Active"}
+                          {user?.status === "Deactivated" || user?.status === "Inactive" ? "Unavailable" : (user?.status || "Active")}
                         </span>
                       } />
                     </div>
@@ -505,15 +595,15 @@ const UserProfile = () => {
                       <InfoCard icon={<BadgeCheck size={14} />} label="Pharmacy License" value={user?.licenseNumber} mono editableKey="licenseNumber" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
                     )}
                     {role === "Lab Technician" && (
-                      <InfoCard icon={<Building2 size={14} />} label="Assigned Lab" value={user?.assignedLab || user?.lab} editableKey="assignedLab" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
+                      <InfoCard icon={<Building2 size={14} />} label="Assigned Lab" value={user?.assignedLab || user?.lab} editableKey="assignedLab" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
                     )}
                     {role === "Receptionist" && (
-                      <InfoCard icon={<Building2 size={14} />} label="Department" value={user?.department || "General"} editableKey="department" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
+                      <InfoCard icon={<Building2 size={14} />} label="Department" value={user?.department || "General"} editableKey="department" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
                     )}
                     {role === "Nurse" && (
                       <>
-                        <InfoCard icon={<Building2 size={14} />} label="Assigned Ward" value={user?.wardNumber || "General Ward"} editableKey="wardNumber" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
-                        <InfoCard icon={<User size={14} />} label="Nurse Type" value={user?.nurseType || "Normal Nurse"} editableKey="nurseType" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
+                        <InfoCard icon={<Building2 size={14} />} label="Assigned Ward" value={user?.wardNumber || "General Ward"} editableKey="wardNumber" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
+                        <InfoCard icon={<User size={14} />} label="Nurse Type" value={user?.nurseType || "Normal Nurse"} editableKey="nurseType" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
                       </>
                     )}
 
@@ -611,6 +701,29 @@ const UserProfile = () => {
                       }
                     </button>
                   </div>
+
+                  {/* Password Reset Trigger */}
+                  <div id="password-reset-section" className="bg-slate-50 border border-slate-200/70 rounded-xl p-4 flex items-center justify-between gap-4 mt-2 shadow-sm transition-all duration-500">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shadow-sm">
+                        <KeyRound size={16} />
+                      </div>
+                      <div>
+                        <p className="text-[13px] font-bold text-slate-800">Password Reset Link</p>
+                        <p className="text-[11.5px] text-slate-500 mt-0.5 leading-snug">
+                          Send a secure email to allow the user to reset their password
+                        </p>
+                      </div>
+                    </div>
+                    <button 
+                      onClick={handlePasswordReset} 
+                      disabled={isResettingPassword} 
+                      className="flex-shrink-0 px-4 py-2 bg-white border border-slate-250 text-slate-700 text-[12.5px] font-bold rounded-lg hover:bg-slate-50 hover:text-indigo-700 hover:border-indigo-200 transition-colors disabled:opacity-60 disabled:cursor-not-allowed shadow-sm flex items-center gap-2"
+                    >
+                      {isResettingPassword ? <Loader2 size={15} className="animate-spin" /> : <Mail size={15} />}
+                      {isResettingPassword ? "Sending..." : "Send Link"}
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -655,7 +768,7 @@ const UserProfile = () => {
                   icon={<KeyRound size={14} className="text-amber-500" />}
                   label="Reset Password"
                   variant="warning"
-                  onClick={() => alert("Password reset email sent!")}
+                  onClick={handleQuickResetPassword}
                 />
                 <ActionBtn
                   icon={isActive ? <ShieldOff size={14} className="text-red-500" /> : <ShieldCheck size={14} className="text-emerald-500" />}

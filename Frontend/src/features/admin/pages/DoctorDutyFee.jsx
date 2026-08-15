@@ -755,6 +755,64 @@ export default function DutySchedule() {
     );
   };
 
+  const isPastSlot = (dateInput, timeStr = null) => {
+    if (!dateInput) return false;
+    const now = new Date();
+
+    let targetDate;
+    if (dateInput instanceof Date) {
+      targetDate = new Date(dateInput.getFullYear(), dateInput.getMonth(), dateInput.getDate());
+    } else if (typeof dateInput === "string") {
+      const [y, m, d] = dateInput.split("-").map(Number);
+      if (!y || !m || !d) return false;
+      targetDate = new Date(y, m - 1, d);
+    } else {
+      return false;
+    }
+
+    const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+    if (targetDate < todayDate) {
+      return true;
+    }
+
+    if (targetDate.getTime() === todayDate.getTime() && timeStr) {
+      const parts = String(timeStr).split("-");
+      const endTimeStr = (parts.length > 1 ? parts[1] : parts[0]).trim();
+      
+      const parsed24 = parse12HourTo24Hour(endTimeStr);
+      if (parsed24) {
+        const [h, m] = parsed24.split(":").map(Number);
+        const shiftEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m || 0);
+        
+        const startTimeStr = parts[0].trim();
+        const parsedStart24 = parse12HourTo24Hour(startTimeStr);
+        let isOvernight = false;
+        if (parsedStart24) {
+          const [sh] = parsedStart24.split(":").map(Number);
+          if (h < sh) {
+            isOvernight = true;
+          }
+        }
+
+        if (!isOvernight && shiftEnd < now) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  };
+
+  const showPastWarning = () => {
+    Swal.fire({
+      icon: "warning",
+      title: "Past Duty Schedule Not Allowed",
+      text: "You cannot schedule or modify duty fee assignments for past dates or past times.",
+      confirmButtonColor: "#061E8A",
+    });
+  };
+
   // Handle Marking a Slot as 'Off Duty' for a specific date (Slot Override).
   const handleToggleSlotStatus = async (dayIndex, slotIndex) => {
     const item = schedule[dayIndex];
@@ -763,6 +821,11 @@ export default function DutySchedule() {
     if (!slot) return;
     
     const dateStr = getDateStringForDayIndex(dayIndex);
+    if (isPastSlot(dateStr, `${slot.from} - ${slot.to}`)) {
+      showPastWarning();
+      return;
+    }
+
     const key = `${dateStr}_${slot.from}_${slot.to}`;
     
     const currentlyOff = overrides[key] !== undefined ? overrides[key] : (slot.active === false);
@@ -803,6 +866,11 @@ export default function DutySchedule() {
   };
 
   const handleOpenAddSlotModal = (dayIndex) => {
+    const dateStr = getDateStringForDayIndex(dayIndex);
+    if (isPastSlot(dateStr)) {
+      showPastWarning();
+      return;
+    }
     setAddSlotModal({ dayIndex });
     setNewSlotFrom("");
     setNewSlotTo("");
@@ -1676,6 +1744,11 @@ function WardDutyView({
   const handleAddDoctor = (doctorName) => {
     if (!wardAddModal) return;
     const { wardId, shift, dayIndex } = wardAddModal;
+    const dateStr = getDateStringForDayIndex(dayIndex);
+    if (isPastSlot(dateStr)) {
+      showPastWarning();
+      return;
+    }
     setWardAssignments(prev => {
       const ward = prev[wardId] || { "Day Shift": {}, "Night Shift": {} };
       const shiftData = ward[shift] || {};
@@ -1698,6 +1771,11 @@ function WardDutyView({
   };
 
   const handleRemoveDoctor = (wardId, shift, dayIndex, doctorName) => {
+    const dateStr = getDateStringForDayIndex(dayIndex);
+    if (isPastSlot(dateStr)) {
+      showPastWarning();
+      return;
+    }
     Swal.fire({
       icon: "warning",
       title: "Remove Doctor Assignment",

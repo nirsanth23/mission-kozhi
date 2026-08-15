@@ -15,8 +15,6 @@ import {
   ClipboardList
 } from 'lucide-react';
 import Swal from 'sweetalert2';
-import Navbar from '../components/Navbar';
-import Sidebar from '../components/Sidebar';
 import { getTestDetails, collectSample, getMyActiveTests, getLabProfile } from '../services/labService';
 
 // Container Images
@@ -263,10 +261,6 @@ function SampleCollectionDetail() {
   }
 
   return (
-    <div className="flex flex-col h-screen bg-[#F8F9FB] font-['Poppins',sans-serif]">
-      <Navbar />
-      <div className="flex flex-1 overflow-hidden">
-        <Sidebar />
         <div className="flex-1 overflow-auto">
           <div className="px-8 py-6 max-w-6xl mx-auto">
             
@@ -291,9 +285,15 @@ function SampleCollectionDetail() {
                 </div>
                 {test && (
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-xs font-bold bg-gray-100 text-gray-500 px-2.5 py-1 rounded-full border border-gray-200 uppercase tracking-wider">
-                      Priority: Normal
-                    </span>
+                      {test.priority === 'high' ? (
+                        <span className="text-[10px] font-black bg-red-50 text-red-600 px-2.5 py-1 rounded-full border border-red-100 uppercase tracking-widest flex items-center gap-1.5 shadow-[0_0_10px_rgba(220,38,38,0.3)]">
+                          <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse"></span> Emergency
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-500 uppercase tracking-wider border border-gray-200">
+                          Priority: {test.priority || 'Normal'}
+                        </span>
+                      )}
                     <span className="text-xs font-bold bg-amber-50 text-amber-600 px-2.5 py-1 rounded-full border border-amber-100 flex items-center gap-1">
                       <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
                       {test.status?.replace(/_/g, ' ') || 'Pending'}
@@ -726,8 +726,6 @@ function SampleCollectionDetail() {
 
           </div>
         </div>
-      </div>
-    </div>
   );
 }
 

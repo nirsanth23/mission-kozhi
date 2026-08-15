@@ -89,11 +89,8 @@ const getWeekDays = (offset = 0) => {
       day: dayNamesOrder[i],
       date: date.getDate().toString(),
       fullDate: date,
-      // Mapping back to standard indexing (Sunday=0, Monday=1...)
-      // Index 0 (Mon) -> 1
-      // Index 5 (Sat) -> 6
-      // Index 6 (Sun) -> 0
-      logicalIndex: (i + 1) % 7,
+      // Index 0=Mon, 1=Tue, 2=Wed, 3=Thu, 4=Fri, 5=Sat, 6=Sun
+      logicalIndex: i,
     });
   }
   
@@ -110,13 +107,8 @@ const toDateKey = (date) => {
 
 const getWeekStartKey = (offset = 0) => {
   const days = getWeekDays(offset);
-  // For backwards compatibility and system consistency, 
-  // we use the Sunday that STARTS the week (the day before Monday).
-  // In our Monday-start list, Monday is at index 0.
-  const monday = days[0].fullDate;
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() - 1);
-  return toDateKey(sunday);
+  // weekStartKey is Monday (startOfWeek, index 0 of days list)
+  return toDateKey(days[0].fullDate);
 };
 
 const formatTimeTo12Hour = (value) => {
@@ -141,6 +133,64 @@ const parse12HourTo24Hour = (time12h) => {
   if (ampm === "PM" && h < 12) h += 12;
   if (ampm === "AM" && h === 12) h = 0;
   return `${String(h).padStart(2, "0")}:${min}`;
+};
+
+const isPastSlot = (dateInput, timeStr = null) => {
+  if (!dateInput) return false;
+  const now = new Date();
+
+  let targetDate;
+  if (dateInput instanceof Date) {
+    targetDate = new Date(dateInput.getFullYear(), dateInput.getMonth(), dateInput.getDate());
+  } else if (typeof dateInput === "string") {
+    const [y, m, d] = dateInput.split("-").map(Number);
+    if (!y || !m || !d) return false;
+    targetDate = new Date(y, m - 1, d);
+  } else {
+    return false;
+  }
+
+  const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+  if (targetDate < todayDate) {
+    return true;
+  }
+
+  if (targetDate.getTime() === todayDate.getTime() && timeStr) {
+    const parts = String(timeStr).split("-");
+    const endTimeStr = (parts.length > 1 ? parts[1] : parts[0]).trim();
+    
+    const parsed24 = parse12HourTo24Hour(endTimeStr);
+    if (parsed24) {
+      const [h, m] = parsed24.split(":").map(Number);
+      const shiftEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m || 0);
+      
+      const startTimeStr = parts[0].trim();
+      const parsedStart24 = parse12HourTo24Hour(startTimeStr);
+      let isOvernight = false;
+      if (parsedStart24) {
+        const [sh] = parsedStart24.split(":").map(Number);
+        if (h < sh) {
+          isOvernight = true;
+        }
+      }
+
+      if (!isOvernight && shiftEnd < now) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+};
+
+const showPastWarning = () => {
+  Swal.fire({
+    icon: "warning",
+    title: "Past Duty Schedule Not Allowed",
+    text: "You cannot schedule or modify duty assignments for past dates or past times.",
+    confirmButtonColor: "#061E8A",
+  });
 };
 
 const getSectionShortLabel = (title) => {
@@ -330,6 +380,12 @@ export default function DutySchedule() {
                 <button 
                   type="button"
                   onClick={() => {
+                    const currentDays = getWeekDays(weekOffset);
+                    const slotDate = currentDays[dayIndex]?.fullDate;
+                    if (isPastSlot(slotDate)) {
+                      showPastWarning();
+                      return;
+                    }
                     setAssignMultipleModal({ sectionIndex, dayIndex });
                     // Pre-calculate filtered staff to set initial selection
                     const filtered = getFilteredStaffForSection(sectionIndex);
@@ -1014,6 +1070,13 @@ export default function DutySchedule() {
   };
 
   const handleOpenAddModal = (sectionIndex, dayIndex, targetShift = "", shiftIndex = -1) => {
+    const currentDays = getWeekDays(weekOffset);
+    const slotDate = currentDays[dayIndex]?.fullDate;
+    const shiftTime = shiftIndex >= 0 ? sections[sectionIndex]?.shifts[shiftIndex]?.time : "";
+    if (isPastSlot(slotDate, shiftTime)) {
+      showPastWarning();
+      return;
+    }
     setAddStaffModal({ sectionIndex, dayIndex, shiftIndex });
     setNewStaffId("");
     setSelectedShift(targetShift);
@@ -1427,6 +1490,13 @@ export default function DutySchedule() {
   };
 
   const handleRemoveStaff = (sectionIndex, shiftIndex, dayIndex, staffIndex) => {
+    const currentDays = getWeekDays(weekOffset);
+    const slotDate = currentDays[dayIndex]?.fullDate;
+    const shiftTime = sections[sectionIndex]?.shifts[shiftIndex]?.time;
+    if (isPastSlot(slotDate, shiftTime)) {
+      showPastWarning();
+      return;
+    }
     const staffToRemove = sections[sectionIndex]?.shifts[shiftIndex]?.staffByDay[dayIndex]?.[staffIndex] || "Staff";
     const staffDisplay = typeof staffToRemove === "object" ? staffToRemove.id || staffToRemove.name : staffToRemove;
 
