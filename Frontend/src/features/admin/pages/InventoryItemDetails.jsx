@@ -710,9 +710,6 @@ export default function InventoryItemDetails({
               <div className="flex justify-between"><span>Valuation Unit Cost</span><span className="font-extrabold text-slate-800">LKR {formatCurrency(viewingItem.cost)}</span></div>
               <div className="flex justify-between"><span>Location Aisle</span><span className="font-extrabold text-slate-800">{viewingItem.storageLocation || "Rack A-12"}</span></div>
             </div>
-            <button type="button" className="w-full bg-[#061E8A] text-white py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs shadow-blue-900/10 hover:bg-opacity-95 transition-all cursor-pointer">
-              Contact Representative
-            </button>
           </div>
 
           {/* Storage Requirements Container */}
@@ -752,7 +749,7 @@ export default function InventoryItemDetails({
                 <User size={12} /> How to Use / Special Instructions
               </div>
               <p className="text-xs font-semibold leading-relaxed text-slate-600">
-                {viewingItem.howToUse || "No special instructions provided for this medicine."}
+                {viewingItem.howToUse || "No special instructions provided for this inventory."}
               </p>
             </div>
           </div>

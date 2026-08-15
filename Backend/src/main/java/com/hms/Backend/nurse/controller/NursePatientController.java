@@ -11,6 +11,7 @@ import com.hms.Backend.nurse.service.NursePatientService;
 import com.hms.Backend.nurse.service.NurseExtraServiceService;
 import com.hms.Backend.nurse.service.NurseInpatientVisitService;
 import com.hms.Backend.nurse.service.NurseInpatientBillingService;
+import com.hms.Backend.nurse.service.NurseSupplyRequestService;
 import com.hms.Backend.admin.model.AdminServiceNursePricing;
 import com.hms.Backend.admin.repository.AdminServiceNursePricingRepository;
 import com.hms.Backend.pharmacist.repository.MedicineRepository;
@@ -29,6 +30,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.security.Principal;
 
 @RestController
 @RequestMapping("/api/nurse")
@@ -93,6 +95,9 @@ public class NursePatientController {
 
     @Autowired
     private NurseSupplyRequestRepository nurseSupplyRequestRepository;
+
+    @Autowired
+    private NurseSupplyRequestService nurseSupplyRequestService;
 
     @Autowired
     private com.hms.Backend.receptionist.service.InpatientService inpatientService;
@@ -444,8 +449,46 @@ public class NursePatientController {
 
     // ======= INVENTORY ENDPOINTS =======
     @GetMapping("/inventory")
-    public ResponseEntity<List<NurseInventoryItem>> getInventoryItems() {
-        return ResponseEntity.ok(nurseInventoryRepository.findAll());
+    public ResponseEntity<List<NurseInventoryItem>> getInventoryItems(Principal principal) {
+        if (principal == null || principal.getName() == null || principal.getName().trim().isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        String nurseId = principal.getName();
+        List<NurseInventoryItem> ownedInventory = nurseInventoryRepository.findByOwnerNurseIdOrderByLastUpdatedDesc(nurseId);
+
+        if (ownedInventory.isEmpty()) {
+            java.util.Set<String> approvedItemNames = nurseSupplyRequestRepository.findAllByOrderByRequestedAtDesc().stream()
+                    .filter(req -> nurseId.equals(req.getRequesterNurseId()))
+                    .filter(req -> "APPROVED".equalsIgnoreCase(req.getStatus()))
+                    .map(NurseSupplyRequest::getItemName)
+                    .filter(name -> name != null && !name.trim().isEmpty())
+                    .map(name -> name.trim().toLowerCase())
+                    .collect(java.util.stream.Collectors.toSet());
+
+            if (!approvedItemNames.isEmpty()) {
+                List<NurseInventoryItem> legacyInventory = nurseInventoryRepository.findAll().stream()
+                        .filter(item -> item.getOwnerNurseId() == null || item.getOwnerNurseId().trim().isEmpty())
+                        .filter(item -> item.getItemName() != null && approvedItemNames.contains(item.getItemName().trim().toLowerCase()))
+                        .collect(java.util.stream.Collectors.toList());
+
+                legacyInventory.forEach(item -> item.setOwnerNurseId(nurseId));
+                nurseInventoryRepository.saveAll(legacyInventory);
+                ownedInventory = nurseInventoryRepository.findByOwnerNurseIdOrderByLastUpdatedDesc(nurseId);
+            }
+        }
+
+        return ResponseEntity.ok(ownedInventory);
+    }
+
+    @PostMapping("/inventory/{id}/return-equipment")
+    public ResponseEntity<?> returnEquipmentToAdmin(
+            @PathVariable Long id,
+            @RequestParam Integer quantity) {
+        try {
+            return ResponseEntity.ok(nurseSupplyRequestService.returnEquipmentToAdmin(id, quantity));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
     }
 
     @GetMapping("/inventory/supply-requests")
@@ -721,5 +764,3 @@ public class NursePatientController {
         return ResponseEntity.noContent().build();
     }
 }
-
-
