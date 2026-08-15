@@ -1,6 +1,7 @@
 import React from "react";
 import { Route, Navigate } from "react-router-dom";
 
+import LabLayout from "./components/LabLayout";
 import LabDashboard from "./pages/LabDashboard";
 import LabTests from "./pages/LabTests";
 import SampleCollection from "./pages/SampleCollection";
@@ -28,143 +29,29 @@ function RequireAuth({ children }) {
 // Export a function that returns Route elements so App.jsx can include them inside <Routes>
 export default function LabRoutes() {
 	return (
-		<>
-			<Route
-				path="/lab/dashboard"
-				element={
-					<RequireAuth>
-						<LabDashboard />
-					</RequireAuth>
-				}
-			/>
-
-			<Route
-				path="/lab/tests"
-				element={
-					<RequireAuth>
-						<LabTests />
-					</RequireAuth>
-				}
-			/>
-
-			<Route
-				path="/lab/sample-collection"
-				element={
-					<RequireAuth>
-						<SampleCollection />
-					</RequireAuth>
-				}
-			/>
-
-			<Route
-				path="/lab/sample-collection/:itemId"
-				element={
-					<RequireAuth>
-						<SampleCollectionDetail />
-					</RequireAuth>
-				}
-			/>
-
-			<Route
-				path="/lab/test-processing"
-				element={
-					<RequireAuth>
-						<TestProcessing />
-					</RequireAuth>
-				}
-			/>
-
-			<Route
-				path="/lab/upload"
-				element={
-					<RequireAuth>
-						<UploadReport />
-					</RequireAuth>
-				}
-			/>
-
-			<Route
-				path="/lab/upload/:itemId"
-				element={
-					<RequireAuth>
-						<UploadReport />
-					</RequireAuth>
-				}
-			/>
-
-			<Route
-				path="/lab/inventory"
-				element={
-					<RequireAuth>
-						<LabInventory />
-					</RequireAuth>
-				}
-			/>
-
-
-			<Route
-				path="/lab/requests/:id"
-				element={
-					<RequireAuth>
-						<TestDetails />
-					</RequireAuth>
-				}
-			/>
-
-			<Route
-				path="/lab/settings"
-				element={
-					<RequireAuth>
-						<LabSettings />
-					</RequireAuth>
-				}
-			/>
-
-			<Route
-				path="/lab/availability"
-				element={
-					<RequireAuth>
-						<LabAvailability />
-					</RequireAuth>
-				}
-			/>
-
-			<Route
-				path="/lab/reports-archive"
-				element={
-					<RequireAuth>
-						<LabReports />
-					</RequireAuth>
-				}
-			/>
-
-			<Route
-				path="/lab/validate-release"
-				element={
-					<RequireAuth>
-						<ValidateRelease />
-					</RequireAuth>
-				}
-			/>
-
-			<Route
-				path="/lab/validate-release/:itemId"
-				element={
-					<RequireAuth>
-						<ValidateRelease />
-					</RequireAuth>
-				}
-			/>
-
-			<Route
-				path="/lab/messages"
-				element={
-					<RequireAuth>
-						<LabMessages />
-					</RequireAuth>
-				}
-			/>
-		</>
+		<Route
+			path="/lab"
+			element={
+				<RequireAuth>
+					<LabLayout />
+				</RequireAuth>
+			}
+		>
+			<Route path="dashboard" element={<LabDashboard />} />
+			<Route path="tests" element={<LabTests />} />
+			<Route path="sample-collection" element={<SampleCollection />} />
+			<Route path="sample-collection/:itemId" element={<SampleCollectionDetail />} />
+			<Route path="test-processing" element={<TestProcessing />} />
+			<Route path="upload" element={<UploadReport />} />
+			<Route path="upload/:itemId" element={<UploadReport />} />
+			<Route path="inventory" element={<LabInventory />} />
+			<Route path="requests/:id" element={<TestDetails />} />
+			<Route path="settings" element={<LabSettings />} />
+			<Route path="availability" element={<LabAvailability />} />
+			<Route path="reports-archive" element={<LabReports />} />
+			<Route path="validate-release" element={<ValidateRelease />} />
+			<Route path="validate-release/:itemId" element={<ValidateRelease />} />
+			<Route path="messages" element={<LabMessages />} />
+		</Route>
 	);
 }
-

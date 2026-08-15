@@ -11,8 +11,6 @@ import {
   Package,
   Home
 } from 'lucide-react';
-import Navbar from '../components/Navbar';
-import Sidebar from '../components/Sidebar';
 import { getLabRequests, getLabDashboardStats, getInventoryAlerts, acknowledgeAlert } from '../services/labService';
 
 function LabDashboard() {
@@ -105,12 +103,6 @@ function LabDashboard() {
   const formattedDate = today.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 
   return (
-    <div className="flex flex-col h-screen bg-[#F0F4FA] font-['Poppins',sans-serif]">
-      <Navbar />
-
-      <div className="flex flex-1 overflow-hidden">
-        <Sidebar />
-
         <main className="flex-1 overflow-auto p-8">
           <div className="flex items-center justify-between mb-6">
             <div>
@@ -127,7 +119,7 @@ function LabDashboard() {
           {/* Stats Cards Row */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
             {/* Pending Tests */}
-            <div className="bg-white rounded-2xl shadow-sm border-b-4 border-blue-800 p-6 flex flex-col relative overflow-hidden group hover:shadow-md transition-all">
+            <div className="bg-white rounded-2xl shadow-sm border-b-4 border-blue-800 p-4 flex flex-col relative overflow-hidden group hover:shadow-md transition-all">
               <div className="flex items-center justify-between mb-4">
                 <div className="p-2.5 bg-blue-50 rounded-lg text-blue-600">
                   <ClipboardList size={20} />
@@ -141,7 +133,7 @@ function LabDashboard() {
             </div>
 
             {/* Urgent Tests */}
-            <div className="bg-white rounded-2xl shadow-sm border-b-4 border-orange-700 p-6 flex flex-col relative overflow-hidden group hover:shadow-md transition-all">
+            <div className="bg-white rounded-2xl shadow-sm border-b-4 border-orange-700 p-4 flex flex-col relative overflow-hidden group hover:shadow-md transition-all">
               <div className="flex items-center justify-between mb-4">
                 <div className="p-2.5 bg-red-50 rounded-lg text-red-500">
                   <Zap size={20} />
@@ -155,7 +147,7 @@ function LabDashboard() {
             </div>
 
             {/* In Progress */}
-            <div className="bg-white rounded-2xl shadow-sm border-b-4 border-blue-400 p-6 flex flex-col relative overflow-hidden group hover:shadow-md transition-all">
+            <div className="bg-white rounded-2xl shadow-sm border-b-4 border-blue-400 p-4 flex flex-col relative overflow-hidden group hover:shadow-md transition-all">
               <div className="flex items-center justify-between mb-4">
                 <div className="p-2.5 bg-blue-50 rounded-lg text-blue-400">
                   <RefreshCcw size={20} />
@@ -169,7 +161,7 @@ function LabDashboard() {
             </div>
 
             {/* Completed Today */}
-            <div className="bg-white rounded-2xl shadow-sm border-b-4 border-indigo-400 p-6 flex flex-col relative overflow-hidden group hover:shadow-md transition-all">
+            <div className="bg-white rounded-2xl shadow-sm border-b-4 border-indigo-400 p-4 flex flex-col relative overflow-hidden group hover:shadow-md transition-all">
               <div className="flex items-center justify-between mb-4">
                 <div className="p-2.5 bg-indigo-50 rounded-lg text-indigo-500">
                   <CheckCircle2 size={20} />
@@ -231,7 +223,16 @@ function LabDashboard() {
                                 {test.patientAge ? `${test.patientAge}/${test.patientGender ? test.patientGender.charAt(0).toUpperCase() : '-'}` : '-'}
                               </div>
                             </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-700">{test.testName}</td>
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <div className="flex flex-col gap-0.5">
+                                <span className="text-sm font-bold text-gray-700 leading-tight">{test.testName}</span>
+                                {test.priority === 'high' && (
+                                  <span className="bg-red-50 text-red-600 border border-red-100 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-widest flex items-center gap-1 w-fit mt-0.5">
+                                    <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse" /> Emergency
+                                  </span>
+                                )}
+                              </div>
+                            </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-500">{test.doctorName}</td>
                             <td className="px-6 py-4 whitespace-nowrap">
                               {test.available ? (
@@ -439,8 +440,6 @@ function LabDashboard() {
             </div>
           </div>
         </main>
-      </div>
-    </div>
   );
 }
 

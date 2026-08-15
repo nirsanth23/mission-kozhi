@@ -367,9 +367,14 @@ export default function Login() {
                   placeholder="Enter your username"
                   value={username}
                   onChange={(e) => {
-                    setUsername(e.target.value);
+                    setUsername(e.target.value.toUpperCase());
                     setUsernameError("");
                     setGeneralError("");
+                  }}
+                  onFocus={() => {
+                    if (!username) {
+                      setUsername("HMS-");
+                    }
                   }}
                   autoComplete="username"
                 />
@@ -387,7 +392,7 @@ export default function Login() {
                 </label>
                 <button
                   type="button"
-                  onClick={() => alert("Please contact your IT administrator to reset your password.")}
+                  onClick={() => navigate("/forgot-password")}
                   className="text-xs font-semibold text-[#0a1e56] hover:text-sky-600 hover:underline transition-colors cursor-pointer"
                 >
                   Forgot Password?

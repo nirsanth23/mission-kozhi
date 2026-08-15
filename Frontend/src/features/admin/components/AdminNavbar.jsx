@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Bell, LogOut, CheckCircle, Info, Search, ChevronDown, User, Settings } from "lucide-react";
+import { Bell, LogOut, CheckCircle, Info, Search, ChevronDown, User } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { logout } from "../../auth/services/authService";
 import * as notificationService from "../services/adminNotificationService";
@@ -208,16 +208,7 @@ const AdminNavbar = () => {
                 <p className="text-xs font-bold text-gray-800">{userFullName}</p>
                 <p className="text-[9px] text-gray-400">{userRole}</p>
               </div>
-              <button
-                onClick={() => {
-                  setShowUserDropdown(false);
-                  navigate("/admin/settings");
-                }}
-                className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-gray-700 hover:bg-slate-50 rounded-lg transition-all font-semibold cursor-pointer"
-              >
-                <Settings size={14} className="text-gray-400" />
-                <span>Settings</span>
-              </button>
+
               <button
                 onClick={() => {
                   setShowUserDropdown(false);

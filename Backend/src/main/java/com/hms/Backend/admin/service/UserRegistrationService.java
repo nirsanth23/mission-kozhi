@@ -11,6 +11,7 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import com.hms.Backend.receptionist.repository.PatientAppointmentRepository;
 
 import java.security.SecureRandom;
 import java.util.Base64;
@@ -43,7 +44,46 @@ public class UserRegistrationService {
   @Autowired
   private UserValidationService validationService;
 
-  // Register a new user and generate credentials
+  @Autowired
+  private com.hms.Backend.login.service.StaffPasswordResetService staffPasswordResetService;
+
+  @Autowired
+  private PatientAppointmentRepository patientAppointmentRepository;
+
+  // Resolves the staff ID from numeric ID and role
+  private String resolveStaffId(Long id, String role) {
+    switch (role) {
+      case "Doctor":
+        return doctorRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Doctor not found")).getDoctorId();
+      case "Nurse":
+        return nurseRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Nurse not found")).getNurseId();
+      case "Pharmacist":
+        return pharmacistRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Pharmacist not found")).getPharmacistId();
+      case "Lab Technician":
+        return labTechnicianRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Lab Technician not found")).getLabTechId();
+      case "Receptionist":
+        return receptionistRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Receptionist not found")).getReceptionistId();
+      default:
+        throw new IllegalArgumentException("Invalid role specified.");
+    }
+  }
+
+  // Trigger a secure password reset email for an internal user
+  public Map<String, Object> sendPasswordResetLink(Long id, String role) {
+    String staffId = resolveStaffId(id, role);
+    staffPasswordResetService.forgotPassword(staffId);
+    
+    Map<String, Object> response = new HashMap<>();
+    response.put("message", "A password reset link has been sent to the user's registered email address.");
+    return response;
+  }
+
+  // Register a new internal staff member
   public Map<String, Object> registerUser(UserRegistrationRequest request) {
     // Validate uniqueness globally
     validationService.validateEmailNotTaken(request.getEmail());
@@ -334,6 +374,10 @@ public class UserRegistrationService {
   public Map<String, Object> updateUserProfile(Long id, UserProfileUpdateRequest request) {
     String role = request.getRole();
     String staffId = "";
+    
+    // Fetch the current profile to get the original email
+    Map<String, Object> currentProfile = getUserProfile(id, role);
+    String oldEmail = currentProfile != null ? (String) currentProfile.get("email") : null;
 
     switch (role) {
       case "Doctor":
@@ -446,14 +490,106 @@ public class UserRegistrationService {
     if (staffId != null && !staffId.isEmpty()) {
       userRepository.findByUsername(staffId).ifPresent(user -> {
         if (request.getName() != null)
-          user.setFullName(request.getName());
+        user.setFullName(request.getName());
         userRepository.save(user);
       });
     }
 
-    Map<String, Object> response = new HashMap<>();
-    response.put("message", "Profile updated successfully.");
-    return response;
+    Map<String, Object> result = new HashMap<>();
+    result.put("message", "Profile updated successfully for " + role);
+    result.put("staffId", staffId);
+    
+    // Check if email changed and send alert to old email
+    if (request.getEmail() != null && oldEmail != null && !request.getEmail().equals(oldEmail)) {
+      sendEmailChangeAlert(oldEmail, request.getEmail(), role);
+    }
+
+    return result;
+  }
+
+  public Map<String, Object> updateUserStatus(Long id, String role, String status) {
+    if ("Deactivated".equals(status)) {
+        if ("Doctor".equals(role)) {
+            Doctor doctor = doctorRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Doctor not found"));
+            String today = java.time.LocalDate.now().toString();
+            long pendingAppointments = patientAppointmentRepository.findByDoctorName(doctor.getName()).stream()
+                .filter(appt -> appt.getAppointmentDate().compareTo(today) >= 0 && !appt.getStatus().equals("Cancelled") && !appt.getStatus().equals("Completed"))
+                .count();
+            if (pendingAppointments > 0) {
+                throw new IllegalArgumentException("Pending tasks: Doctor has " + pendingAppointments + " upcoming appointments. Please reassign them in the Duty Schedule before deactivating.");
+            }
+        }
+    }
+
+    String staffId = "";
+
+    switch (role) {
+      case "Doctor":
+        Doctor doctor = doctorRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Doctor not found"));
+        doctor.setStatus(status);
+        staffId = doctor.getDoctorId();
+        doctorRepository.save(doctor);
+        break;
+      case "Nurse":
+        Nurse nurse = nurseRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Nurse not found"));
+        nurse.setStatus(status);
+        staffId = nurse.getNurseId();
+        nurseRepository.save(nurse);
+        break;
+      case "Pharmacist":
+        Pharmacist pharmacist = pharmacistRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Pharmacist not found"));
+        pharmacist.setStatus(status);
+        staffId = pharmacist.getPharmacistId();
+        pharmacistRepository.save(pharmacist);
+        break;
+      case "Lab Technician":
+        LabTechnician labTech = labTechnicianRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Lab Technician not found"));
+        labTech.setStatus(status);
+        staffId = labTech.getLabTechId();
+        labTechnicianRepository.save(labTech);
+        break;
+      case "Receptionist":
+        Receptionist receptionist = receptionistRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Receptionist not found"));
+        receptionist.setStatus(status);
+        staffId = receptionist.getReceptionistId();
+        receptionistRepository.save(receptionist);
+        break;
+      default:
+        throw new IllegalArgumentException("Invalid role specified.");
+    }
+
+    // Sync with User table for login
+    if (staffId != null && !staffId.isEmpty()) {
+      userRepository.findByUsername(staffId).ifPresent(user -> {
+        user.setEnabled(!"Inactive".equalsIgnoreCase(status) && !"Deactivated".equalsIgnoreCase(status));
+        userRepository.save(user);
+      });
+    }
+
+    Map<String, Object> result = new HashMap<>();
+    result.put("message", "User status updated to " + status);
+    result.put("staffId", staffId);
+    return result;
+  }
+
+  private void sendEmailChangeAlert(String oldEmail, String newEmail, String role) {
+    try {
+      org.springframework.mail.SimpleMailMessage message = new org.springframework.mail.SimpleMailMessage();
+      message.setTo(oldEmail);
+      message.setSubject("Security Alert: Your Email Address Was Changed");
+      message.setText("Hello,\n\n" +
+          "This is an automated security alert. Your account email address for the " + role + " portal was recently changed to: " + newEmail + " by an Administrator.\n\n" +
+          "If you requested this change, no further action is needed.\n" +
+          "If you did NOT request this change, please contact your IT administrator immediately as your account may be compromised.\n\n" +
+          "Regards,\nHospital Management System");
+      mailSender.send(message);
+    } catch (Exception e) {
+      System.err.println("Failed to send security alert to old email: " + e.getMessage());
+    }
   }
 
   // Fire asynchronous welcome email

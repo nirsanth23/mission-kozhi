@@ -1,50 +1,54 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import {
-  User,
-  Lock,
-  Bell,
-  Save,
-  Eye,
-  EyeOff,
-  Monitor,
-  Smartphone,
-  Camera,
-} from "lucide-react";
-import { updatePharmacistProfile } from "../api/pharmacistSettingsApi";
-import { notifyPreferencesChanged } from "../utils/notificationUtils.js";
-import usePharmacistPreferences from "../hooks/usePharmacistPreferences.js";
-import usePharmacistProfile from "../hooks/usePharmacistProfile.js";
-import {
-  getPharmacistSession,
-  PHARMACIST_PROFILE_SYNC_EVENT,
-} from "../utils/profileUtils.js";
+import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { User, Lock, Bell, Shield, Save, Camera, Eye, EyeOff, Monitor, Smartphone, History, CheckCircle2, AlertCircle, Loader2, Edit3, X, Settings as SettingsIcon } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { changePassword, logout } from '../../auth/services/authService';
+import { updatePharmacistProfile } from '../api/pharmacistSettingsApi';
+import usePharmacistPreferences from '../hooks/usePharmacistPreferences.js';
+import usePharmacistProfile from '../hooks/usePharmacistProfile.js';
+import { getPharmacistSession, PHARMACIST_PROFILE_SYNC_EVENT } from '../utils/profileUtils.js';
 
 export default function Settings() {
+  const navigate = useNavigate();
   const session = useMemo(() => getPharmacistSession(), []);
   const { profile, refreshProfile } = usePharmacistProfile();
 
-  const [activeTab, setActiveTab] = useState("profile");
-  const [saveMessage, setSaveMessage] = useState("");
+  const [activeTab, setActiveTab] = useState('profile');
+  const fileInputRef = useRef(null);
+
+  // Profile data and editing state
+  const [loadingProfile, setLoadingProfile] = useState(true);
+  const [fullName, setFullName] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [emailAddress, setEmailAddress] = useState("");
+  const [licenseNo, setLicenseNo] = useState("");
+  const [profilePicture, setProfilePicture] = useState("");
+  
   const [isSaving, setIsSaving] = useState(false);
-  const profileFileInputRef = useRef(null);
+  const [saveMessage, setSaveMessage] = useState('');
+  const [isEditMode, setIsEditMode] = useState(false);
 
-  const [fullName, setFullName] = useState(profile.fullName || session?.fullName || "Pharmacist User");
-  const [emailAddress, setEmailAddress] = useState(profile.emailAddress || "");
-  const [phoneNumber, setPhoneNumber] = useState(profile.phoneNumber || "");
-  const [licenseNo, setLicenseNo] = useState(profile.licenseNumber || "");
-  const [profilePicture, setProfilePicture] = useState(profile.profilePicture || "");
-
+  // Password change form state
+  const [loadingPass, setLoadingPass] = useState(false);
+  const [passError, setPassError] = useState('');
+  const [passSuccess, setPassSuccess] = useState(false);
   const [showCurrentPass, setShowCurrentPass] = useState(false);
   const [showNewPass, setShowNewPass] = useState(false);
   const [showConfirmPass, setShowConfirmPass] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passData, setPassData] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: ''
+  });
+
   const {
     preferences,
     setPreferences,
     savePreferences: persistPreferences,
   } = usePharmacistPreferences();
+
+  // Security & Privacy settings state (for UI consistency with other portals)
+  const [sessionTimeout, setSessionTimeout] = useState("30");
+  const [twoFactor, setTwoFactor] = useState(true);
 
   // Keep the profile form in sync with backend data so the user edits the latest values.
   useEffect(() => {
@@ -53,29 +57,39 @@ export default function Settings() {
     setPhoneNumber(profile.phoneNumber || "");
     setLicenseNo(profile.licenseNumber || "");
     setProfilePicture(profile.profilePicture || "");
+    setLoadingProfile(false); // assuming profile hook is done
   }, [profile, session?.fullName]);
 
   const tabs = [
-    { id: "profile", name: "Profile", icon: User },
-    { id: "security", name: "Security", icon: Lock },
-    { id: "notifications", name: "Notifications", icon: Bell },
+    { id: 'profile', name: 'Profile', icon: User },
+    { id: 'security', name: 'Security', icon: Lock },
+    { id: 'notifications', name: 'Notifications', icon: Bell },
+    { id: 'privacy', name: 'Privacy', icon: Shield },
   ];
 
-  // Show a temporary save message so the settings form gives immediate feedback after updates.
-  const showSaved = (message) => {
-    setSaveMessage(message);
-    window.setTimeout(() => setSaveMessage(""), 2500);
+  const handleProfileClick = () => {
+    if (isEditMode) {
+      fileInputRef.current?.click();
+    }
   };
 
-  // Save the editable profile form fields so the pharmacist can update contact details without touching admin-managed data.
-  const handleSaveProfile = async () => {
-    const profilePayload = {
-      phoneNumber: phoneNumber.trim(),
-      profilePicture,
-    };
+  const handleFileChange = (event) => {
+    const file = event.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => setProfilePicture(reader.result);
+      reader.readAsDataURL(file);
+    }
+  };
 
-    setIsSaving(true);
+  const handleSaveProfile = async () => {
     try {
+      setIsSaving(true);
+      setSaveMessage('');
+      const profilePayload = {
+        phoneNumber: phoneNumber.trim(),
+        profilePicture,
+      };
       const updated = await updatePharmacistProfile(profilePayload);
       if (updated) {
         setFullName(updated.fullName || session?.fullName || "Pharmacist User");
@@ -84,361 +98,516 @@ export default function Settings() {
         setLicenseNo(updated.licenseNumber || "");
         setProfilePicture(updated.profilePicture || "");
       }
+      setSaveMessage('Profile updated successfully!');
+      setIsEditMode(false);
       window.dispatchEvent(new Event(PHARMACIST_PROFILE_SYNC_EVENT));
-      showSaved("Profile settings updated successfully.");
+      setTimeout(() => setSaveMessage(''), 3000);
     } catch (error) {
-      console.warn("Saving profile to backend failed", error);
-      showSaved("Failed to save profile settings.");
+      setSaveMessage('Failed to update profile. Please try again.');
+      console.error('Failed to update profile:', error);
     } finally {
       setIsSaving(false);
     }
   };
 
-  // Handle profile photo upload so the form only accepts valid images.
-  const handleProfilePictureChange = (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    if (!file.type.startsWith("image/")) {
-      showSaved("Please select a valid image file.");
-      return;
+  const handleCancelEdit = () => {
+    setIsEditMode(false);
+    // Reset fields to original values
+    if (profile) {
+      setPhoneNumber(profile.phoneNumber || '');
+      setProfilePicture(profile.profilePicture || '');
     }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setProfilePicture(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    setSaveMessage('');
   };
 
-  // Validate the security form locally so the user gets quick feedback before any backend call is needed.
-  const handleSaveSecurity = () => {
-    if (!currentPassword || !newPassword || !confirmPassword) {
-      showSaved("Fill all password fields before saving.");
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault();
+    setPassError('');
+
+    if (passData.newPassword !== passData.confirmPassword) {
+      setPassError("New passwords do not match");
       return;
     }
-    if (newPassword.length < 6) {
-      showSaved("New password must be at least 6 characters.");
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      showSaved("New password and confirm password do not match.");
+    if (passData.newPassword.length < 6) {
+      setPassError("New password must be at least 6 characters.");
       return;
     }
 
-    setCurrentPassword("");
-    setNewPassword("");
-    setConfirmPassword("");
-    showSaved("Password updated successfully.");
+    setLoadingPass(true);
+    try {
+      await changePassword(passData.currentPassword, passData.newPassword);
+      setPassSuccess(true);
+
+      // Delay logout to show success message
+      setTimeout(() => {
+        logout();
+        navigate('/login');
+      }, 2000);
+
+    } catch (err) {
+      setPassError(err.message || "Failed to update password");
+    } finally {
+      setLoadingPass(false);
+    }
   };
 
-  // Save the notification preferences so the settings toggles stay persistent after refresh.
   const savePreferenceValues = async (next = {}) => {
     try {
       await persistPreferences(next);
-      showSaved("Preferences saved.");
     } catch (error) {
       console.warn("Saving preferences to backend failed", error);
-      showSaved("Failed to save preferences.");
     }
   };
 
-  const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-800";
-  const disabledInputCls = "w-full rounded-lg border border-slate-200 bg-slate-100 px-4 py-2.5 text-sm outline-none font-bold text-slate-400 cursor-not-allowed select-none";
-  const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
-  const buttonCls = "flex items-center gap-2 bg-[#061E8A] hover:bg-[#04155f] text-white px-5 py-2.5 rounded-lg text-xs font-bold shadow-md shadow-blue-900/10 hover:shadow-lg transition-all disabled:opacity-50 cursor-pointer";
-
   return (
-    <div className="bg-[#F2F4F7] min-h-screen p-8 text-left">
-      {/* HEADER SECTION */}
-      <div className="flex justify-between items-start mb-8">
-        <div>
-          <h1 className="text-3xl font-extrabold text-[#061E8A] tracking-tight">Settings</h1>
-          <p className="text-slate-500 mt-1 font-medium text-sm">
-            Manage your personal profile, credentials, and notification preferences.
-          </p>
-        </div>
-      </div>
-
-      {saveMessage && (
-        <div className="mb-6 rounded-xl px-5 py-3.5 text-xs font-bold bg-blue-50 text-[#061E8A] border border-blue-100 shadow-sm flex items-center gap-2">
-          <span>{saveMessage}</span>
-        </div>
-      )}
-
-      <div className="flex gap-8 items-start">
-        {/* Settings tabs */}
-        <div className="w-[220px] flex flex-col gap-2 shrink-0">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-4 px-6 py-3.5 rounded-2xl font-bold text-xs tracking-wide uppercase transition-all ${
-                  isActive
-                    ? "bg-[#061E8A] text-white shadow-md shadow-blue-900/10"
-                    : "bg-white text-slate-500 hover:bg-slate-50 border border-slate-100 hover:text-slate-700"
-                }`}
-              >
-                <Icon size={16} />
-                {tab.name}
-              </button>
-            );
-          })}
+    <div className="flex flex-col gap-6 h-full px-8 py-6 bg-[#F8F9FB] font-['Poppins',sans-serif] overflow-auto animate-in fade-in duration-500 text-left">
+      <div className="max-w-6xl mx-auto w-full flex flex-col gap-6">
+        
+        {/* Breadcrumb */}
+        <div className="flex items-center gap-2 text-xs text-gray-400 font-medium">
+          <span className="hover:text-[#061E8A] cursor-pointer transition-colors" onClick={() => navigate('/pharmacist')}>Dashboard</span>
+          <span>›</span>
+          <span className="text-gray-600 font-semibold">Settings</span>
         </div>
 
-        {/* Content Area panel */}
-        <div className="flex-1 bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden flex flex-col">
-          {activeTab === "profile" && (
-            <div className="flex-1 p-8">
-              {/* Profile form */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
-                <div className="md:col-span-2 rounded-xl border border-blue-100 bg-blue-50/50 px-5 py-3.5 text-xs font-bold text-blue-700">
-                  Only phone number and profile picture can be edited here. Other profile fields are managed by admin.
-                </div>
+        {/* Title */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight flex items-center gap-2">
+              <SettingsIcon className="text-[#061E8A]" size={26} />
+              Settings
+            </h1>
+            <p className="text-sm text-gray-400 font-medium mt-0.5">
+              Manage your profile, preferences and account settings
+            </p>
+          </div>
+        </div>
 
-                <div className="md:col-span-2 flex flex-col gap-3">
-                  <span className={labelCls}>Profile Picture</span>
-                  <div className="flex items-center gap-4">
-                    <div className="w-20 h-20 rounded-full overflow-hidden bg-slate-50 border border-slate-200 flex items-center justify-center">
-                      {profilePicture ? (
-                        <img src={profilePicture} alt="Profile" className="w-full h-full object-cover" />
-                      ) : (
-                        <User size={28} className="text-slate-300" />
-                      )}
+        <div className="flex gap-8 min-h-0">
+          
+          {/* Sidebar navigation tabs */}
+          <div className="w-[220px] flex flex-col gap-2 shrink-0">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex items-center gap-4 px-6 py-3.5 rounded-2xl font-bold text-[13px] transition-all cursor-pointer border-none ${
+                    activeTab === tab.id 
+                      ? 'bg-[#061E8A] text-white shadow-md' 
+                      : 'bg-white text-gray-500 hover:bg-gray-50 border border-gray-100'
+                  }`}
+                >
+                  <Icon size={18} />
+                  {tab.name}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Main settings content panel */}
+          <div className="flex-1 bg-white rounded-[2rem] shadow-[4px_0_20px_rgba(0,0,0,0.05)] overflow-hidden flex flex-col min-h-[500px]">
+
+            {/* Profile Tab */}
+            {activeTab === 'profile' && (
+              <div className="flex flex-col h-full overflow-y-auto">
+                {loadingProfile ? (
+                  <div className="flex items-center gap-2 text-gray-500 p-10 font-semibold">
+                    <Loader2 className="animate-spin text-[#061E8A]" size={20} />
+                    Loading profile...
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-0">
+                    {/* ── HERO BANNER ─────────────────────────────────────────────── */}
+                    <div className="relative bg-gradient-to-br from-[#061E8A] to-[#0A2FA8] rounded-t-[2rem] px-8 pt-8 pb-8 overflow-hidden text-left">
+                      {/* Subtle decorative circles */}
+                      <div className="absolute -top-8 -right-8 w-40 h-40 bg-white/5 rounded-full" />
+                      <div className="absolute -bottom-12 -left-4 w-32 h-32 bg-white/5 rounded-full" />
+
+                      <div className="relative flex items-center gap-6">
+                        {/* Profile picture */}
+                        <div
+                          className={`relative group ${isEditMode ? 'cursor-pointer' : 'cursor-default'}`}
+                          onClick={handleProfileClick}
+                        >
+                          <div className="w-24 h-24 rounded-full overflow-hidden border-4 border-white/30 shadow-xl bg-gray-150">
+                            <img
+                              src={profilePicture || "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop"}
+                              alt="Pharmacist"
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          {isEditMode && (
+                            <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/30 rounded-full">
+                              <Camera className="text-white" size={22} />
+                            </div>
+                          )}
+                          <input type="file" ref={fileInputRef} onChange={handleFileChange} className="hidden" accept="image/*" />
+                          {/* Online dot */}
+                          <span className="absolute bottom-1 right-1 w-4 h-4 bg-emerald-400 border-2 border-white rounded-full" />
+                        </div>
+
+                        {/* Name and role */}
+                        <div className="flex flex-col gap-1.5">
+                          <h2 className="text-2xl font-black text-white tracking-tight">{fullName || 'Unnamed Pharmacist'}</h2>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs font-bold bg-white/15 text-white px-3 py-1 rounded-full">
+                              Pharmacist
+                            </span>
+                            {session?.username && (
+                              <span className="text-xs font-bold bg-white/10 text-white/80 px-3 py-1 rounded-full">
+                                ID: {session.username}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
                     </div>
 
-                    <input
-                      ref={profileFileInputRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={handleProfilePictureChange}
-                      className="hidden"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => profileFileInputRef.current?.click()}
-                      className="flex items-center gap-2 bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-700 px-4 py-2.5 rounded-lg font-bold text-xs"
-                    >
-                      <Camera size={14} />
-                      Change Photo
-                    </button>
+                    {/* ── INFO + QUICK ACTIONS GRID ────────────────────────────────── */}
+                    <div className="grid grid-cols-2 gap-4 px-8 mt-6 text-left">
+                      {/* Contact Info card */}
+                      <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm flex flex-col gap-3">
+                        <h4 className="text-[11px] font-bold text-gray-400 uppercase tracking-widest">Contact Info</h4>
+                        <div className="flex flex-col gap-2.5">
+                          <div>
+                            <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Email</p>
+                            <p className="text-[13px] font-bold text-gray-700 mt-0.5">{emailAddress || '—'}</p>
+                          </div>
+                          <div>
+                            <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Phone</p>
+                            {isEditMode ? (
+                              <input
+                                type="text"
+                                value={phoneNumber}
+                                onChange={(e) => setPhoneNumber(e.target.value)}
+                                className="mt-0.5 w-full bg-white border-2 border-[#061E8A]/20 focus:border-[#061E8A] rounded-xl px-3 py-2 text-[13px] font-medium outline-none transition-all"
+                                placeholder="Enter phone number"
+                                autoFocus
+                              />
+                            ) : (
+                              <p className="text-[13px] font-bold text-gray-700 mt-0.5">{phoneNumber || '—'}</p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Work Info card */}
+                      <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm flex flex-col gap-3">
+                        <h4 className="text-[11px] font-bold text-gray-400 uppercase tracking-widest">Work Info</h4>
+                        <div className="flex flex-col gap-2.5">
+                          <div>
+                            <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Pharmacy License No.</p>
+                            <p className="text-[13px] font-bold text-gray-700 mt-0.5">{licenseNo || '—'}</p>
+                          </div>
+                          <div>
+                            <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Full Name</p>
+                            <p className="text-[13px] font-bold text-gray-700 mt-0.5">{fullName || '—'}</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* ── QUICK ACTIONS ────────────────────────────────────────────── */}
+                    <div className="px-8 mt-6 mb-4 text-left">
+                      <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
+                        <h4 className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-3">Quick Actions</h4>
+                        <div className="flex gap-3 flex-wrap">
+                          <button
+                            onClick={() => setActiveTab('security')}
+                            className="flex items-center gap-2 bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-700 px-4 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer border-none"
+                          >
+                            <Lock size={14} />
+                            Change Password
+                          </button>
+                          <button
+                            onClick={() => setActiveTab('notifications')}
+                            className="flex items-center gap-2 bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-700 px-4 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer border-none"
+                          >
+                            <Bell size={14} />
+                            Notifications
+                          </button>
+                          <button
+                            onClick={() => setActiveTab('privacy')}
+                            className="flex items-center gap-2 bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-700 px-4 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer border-none"
+                          >
+                            <Shield size={14} />
+                            Privacy & Safety
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* ── SAVE / EDIT BUTTONS ──────────────────────────────────────── */}
+                    <div className="px-8 pb-8 text-left">
+                      {saveMessage && (
+                        <div className={`mb-3 py-3 px-4 rounded-xl text-[13px] font-medium flex items-center gap-2 ${
+                          saveMessage.includes('successfully')
+                            ? 'bg-green-50 text-green-700 border border-green-100'
+                            : 'bg-red-50 text-red-700 border border-red-100'
+                        }`}>
+                          {saveMessage.includes('successfully') ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
+                          {saveMessage}
+                        </div>
+                      )}
+                      <div className="flex gap-2">
+                        {!isEditMode ? (
+                          <button
+                            onClick={() => setIsEditMode(true)}
+                            className="flex items-center gap-2 bg-[#061E8A] hover:bg-[#041357] text-white px-6 py-3 rounded-xl font-bold text-[13px] transition-all shadow-md active:scale-[0.98] cursor-pointer border-none"
+                          >
+                            <Edit3 size={16} />
+                            Edit Profile
+                          </button>
+                        ) : (
+                          <div className="flex gap-2">
+                            <button
+                              onClick={handleSaveProfile}
+                              disabled={isSaving}
+                              className="flex items-center gap-2 bg-[#061E8A] hover:bg-[#041357] disabled:bg-gray-300 text-white px-6 py-3 rounded-xl font-bold text-[13px] transition-all shadow-md active:scale-[0.98] cursor-pointer border-none"
+                            >
+                              {isSaving ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />}
+                              {isSaving ? 'Saving...' : 'Save Changes'}
+                            </button>
+                            <button
+                              onClick={handleCancelEdit}
+                              disabled={isSaving}
+                              className="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-600 px-6 py-3 rounded-xl font-bold text-[13px] transition-all active:scale-[0.98] cursor-pointer border-none"
+                            >
+                              <X size={16} />
+                              Cancel
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Security Settings Tab */}
+            {activeTab === 'security' && (
+              <div className="flex-1 overflow-y-auto p-10 text-left">
+                <div className="max-w-md animate-in fade-in duration-300">
+                  <div className="flex items-center gap-3 mb-8">
+                    <div className="p-2.5 bg-blue-50 rounded-xl">
+                      <Lock className="text-[#061E8A]" size={20} />
+                    </div>
+                    <h3 className="text-lg font-bold text-gray-900">Security Settings</h3>
+                  </div>
+
+                  {passSuccess ? (
+                    <div className="flex flex-col items-center justify-center py-8 text-center animate-in zoom-in duration-300">
+                      <div className="w-16 h-16 bg-green-50 rounded-full flex items-center justify-center mb-4">
+                        <CheckCircle2 className="text-green-500" size={32} />
+                      </div>
+                      <h3 className="text-xl font-bold text-gray-900">Password Changed!</h3>
+                      <p className="text-gray-500 mt-2 text-sm">
+                        Your password has been updated successfully.<br />
+                        Logging out and redirecting to login...
+                      </p>
+                    </div>
+                  ) : (
+                    <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-6">
+                      {passError && (
+                        <div className="p-4 bg-red-50 border border-red-100 rounded-2xl flex items-start gap-3 text-red-600 text-sm">
+                          <AlertCircle size={18} className="shrink-0 mt-0.5" />
+                          <p>{passError}</p>
+                        </div>
+                      )}
+
+                      <div className="relative flex flex-col gap-2">
+                        <label className="text-[13px] font-bold text-gray-700">Current Password</label>
+                        <input
+                          type={showCurrentPass ? "text" : "password"}
+                          value={passData.currentPassword}
+                          onChange={(e) => setPassData({ ...passData, currentPassword: e.target.value })}
+                          required
+                          className="bg-[#F0F5F9] rounded-xl px-4 py-3 text-[14px] outline-none pr-12 focus:ring-2 focus:ring-blue-100 border-none"
+                          placeholder="••••••••"
+                        />
+                        <button type="button" onClick={() => setShowCurrentPass(!showCurrentPass)} className="absolute right-4 top-10 text-gray-400 border-none bg-transparent cursor-pointer">
+                          {showCurrentPass ? <EyeOff size={18} /> : <Eye size={18} />}
+                        </button>
+                      </div>
+                      <div className="relative flex flex-col gap-2">
+                        <label className="text-[13px] font-bold text-gray-700">New Password</label>
+                        <input
+                          type={showNewPass ? "text" : "password"}
+                          value={passData.newPassword}
+                          onChange={(e) => setPassData({ ...passData, newPassword: e.target.value })}
+                          required
+                          className="bg-[#F0F5F9] rounded-xl px-4 py-3 text-[14px] outline-none pr-12 focus:ring-2 focus:ring-blue-100 border-none"
+                          placeholder="Min. 8 characters"
+                        />
+                        <button type="button" onClick={() => setShowNewPass(!showNewPass)} className="absolute right-4 top-10 text-gray-400 border-none bg-transparent cursor-pointer">
+                          {showNewPass ? <EyeOff size={18} /> : <Eye size={18} />}
+                        </button>
+                      </div>
+                      <div className="relative flex flex-col gap-2">
+                        <label className="text-[13px] font-bold text-gray-700">Confirm New Password</label>
+                        <input
+                          type={showConfirmPass ? "text" : "password"}
+                          value={passData.confirmPassword}
+                          onChange={(e) => setPassData({ ...passData, confirmPassword: e.target.value })}
+                          required
+                          className="bg-[#F0F5F9] rounded-xl px-4 py-3 text-[14px] outline-none pr-12 focus:ring-2 focus:ring-blue-100 border-none"
+                          placeholder="Repeat new password"
+                        />
+                        <button type="button" onClick={() => setShowConfirmPass(!showConfirmPass)} className="absolute right-4 top-10 text-gray-400 border-none bg-transparent cursor-pointer">
+                          {showConfirmPass ? <EyeOff size={18} /> : <Eye size={18} />}
+                        </button>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={loadingPass}
+                        className="bg-[#061E8A] hover:bg-[#041357] text-white font-bold py-3.5 rounded-xl shadow-lg shadow-blue-900/10 transition-all flex items-center justify-center gap-2 disabled:opacity-70 cursor-pointer border-none"
+                      >
+                        {loadingPass ? <Loader2 className="animate-spin" size={18} /> : <Lock size={18} />}
+                        {loadingPass ? 'Updating...' : 'Update Password'}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Notification Preferences Tab */}
+            {activeTab === 'notifications' && (
+              <div className="flex-1 overflow-y-auto p-10 text-left">
+                <div className="flex flex-col gap-6 animate-in fade-in duration-300">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2.5 bg-blue-50 rounded-xl">
+                      <Bell className="text-[#061E8A]" size={20} />
+                    </div>
+                    <h3 className="text-lg font-bold text-gray-900">Notification Preferences</h3>
+                  </div>
+
+                  <div className="grid gap-4 max-w-2xl">
+                    <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
+                      <div className="flex gap-4 items-center">
+                        <Monitor className="text-[#061E8A]" size={22} />
+                        <div>
+                          <p className="text-[14px] font-bold text-gray-800">Low Stock & Expiry Alerts</p>
+                          <p className="text-[12px] text-gray-500">Get alerts when stock is low or medicine has expired.</p>
+                        </div>
+                      </div>
+                      <input 
+                        type="checkbox" 
+                        checked={preferences.notifStockAlerts || false} 
+                        onChange={() => {
+                          const next = !preferences.notifStockAlerts;
+                          setPreferences((prev) => ({ ...prev, notifStockAlerts: next }));
+                          savePreferenceValues({ notifStockAlerts: next });
+                        }}
+                        className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" 
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
+                      <div className="flex gap-4 items-center">
+                        <Smartphone className="text-[#061E8A]" size={22} />
+                        <div>
+                          <p className="text-[14px] font-bold text-gray-800">Prescription Queue Alerts</p>
+                          <p className="text-[12px] text-gray-500">Notify when new prescriptions arrive in the queue.</p>
+                        </div>
+                      </div>
+                      <input 
+                        type="checkbox" 
+                        checked={preferences.notifPrescriptionQueue || false} 
+                        onChange={() => {
+                          const next = !preferences.notifPrescriptionQueue;
+                          setPreferences((prev) => ({ ...prev, notifPrescriptionQueue: next }));
+                          savePreferenceValues({ notifPrescriptionQueue: next });
+                        }} 
+                        className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" 
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
+                      <div className="flex gap-4 items-center">
+                        <Bell className="text-[#061E8A]" size={22} />
+                        <div>
+                          <p className="text-[14px] font-bold text-gray-800">Notification Sounds</p>
+                          <p className="text-[12px] text-gray-500">Play sounds for urgent pharmacist alerts.</p>
+                        </div>
+                      </div>
+                      <input 
+                        type="checkbox" 
+                        checked={preferences.notifSound || false} 
+                        onChange={() => {
+                          const next = !preferences.notifSound;
+                          setPreferences((prev) => ({ ...prev, notifSound: next }));
+                          savePreferenceValues({ notifSound: next });
+                        }} 
+                        className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" 
+                      />
+                    </div>
                   </div>
                 </div>
+              </div>
+            )}
 
-                <div>
-                  <label className={labelCls}>Username</label>
-                  <input
-                    type="text"
-                    value={session?.username || "-"}
-                    disabled
-                    className={disabledInputCls}
-                  />
-                </div>
+            {/* Privacy Settings Tab */}
+            {activeTab === 'privacy' && (
+              <div className="flex-1 overflow-y-auto p-10 text-left">
+                <div className="flex flex-col gap-8 animate-in fade-in duration-300">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2.5 bg-blue-50 rounded-xl">
+                      <Shield className="text-[#061E8A]" size={20} />
+                    </div>
+                    <h3 className="text-lg font-bold text-gray-900">Privacy & Security</h3>
+                  </div>
 
-                <div>
-                  <label className={labelCls}>Email Address</label>
-                  <input
-                    type="email"
-                    value={emailAddress}
-                    readOnly
-                    disabled
-                    className={disabledInputCls}
-                    placeholder="pharmacist@hospital.com"
-                  />
-                </div>
+                  <div className="grid gap-8 max-w-2xl">
+                    <div className="flex flex-col gap-3">
+                      <label className="text-[14px] font-bold text-gray-700">Automatic Session Timeout</label>
+                      <p className="text-[13px] text-gray-500 leading-relaxed">To protect sensitive patient data, your session will automatically end after a period of inactivity.</p>
+                      <select
+                        value={sessionTimeout}
+                        onChange={(e) => setSessionTimeout(e.target.value)}
+                        className="bg-[#F0F5F9] border border-gray-100 rounded-xl px-4 py-3.5 text-[14px] outline-none max-w-xs focus:ring-2 focus:ring-blue-100 transition-all font-medium border-none"
+                      >
+                        <option value="15">15 Minutes</option>
+                        <option value="30">30 Minutes</option>
+                        <option value="60">60 Minutes</option>
+                      </select>
+                    </div>
 
-                <div>
-                  <label className={labelCls}>Phone Number</label>
-                  <input
-                    type="text"
-                    value={phoneNumber}
-                    onChange={(e) => setPhoneNumber(e.target.value)}
-                    className={inputCls}
-                    placeholder="+94 77 000 0000"
-                  />
-                </div>
+                    <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
+                      <div className="flex gap-4 items-center">
+                        <Shield className="text-[#061E8A]" size={22} />
+                        <div>
+                          <p className="text-[14px] font-bold text-gray-800">Two-Step Verification</p>
+                          <p className="text-[12px] text-gray-500">Add an extra layer of security to your account.</p>
+                        </div>
+                      </div>
+                      <input type="checkbox" checked={twoFactor} onChange={() => setTwoFactor(!twoFactor)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
+                    </div>
 
-                <div>
-                  <label className={labelCls}>Full Name</label>
-                  <input
-                    type="text"
-                    value={fullName}
-                    readOnly
-                    disabled
-                    className={disabledInputCls}
-                    placeholder="Enter full name"
-                  />
-                </div>
-
-                <div className="md:col-span-2">
-                  <label className={labelCls}>Pharmacy License No.</label>
-                  <input
-                    type="text"
-                    value={licenseNo}
-                    readOnly
-                    disabled
-                    className={disabledInputCls}
-                    placeholder="Enter license number"
-                  />
+                    <div className="p-5 bg-blue-50/50 rounded-2xl flex gap-4 items-start border border-blue-100">
+                      <History className="text-[#355B85] mt-1 shrink-0" size={20} />
+                      <div>
+                        <p className="text-[14px] font-bold text-[#355B85]">Security Auditing</p>
+                        <p className="text-[13px] text-[#355B85]/80 leading-relaxed mt-1">
+                          All pharmacist portal actions and registration records are logged and monitored in compliance with medical data access policies.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
+            )}
 
-              <div className="mt-8">
-                <button
-                  onClick={handleSaveProfile}
-                  disabled={isSaving}
-                  className={buttonCls}
-                >
-                  <Save size={14} />
-                  {isSaving ? "Saving..." : "Save Changes"}
-                </button>
-              </div>
-            </div>
-          )}
+          </div>
 
-          {activeTab === "security" && (
-            <div className="flex-1 p-8">
-              {/* Security form */}
-              <div className="grid gap-6 max-w-xl">
-                <h3 className="text-sm font-extrabold text-[#061E8A] mb-2">Change Password</h3>
-
-                <div className="relative">
-                  <label className={labelCls}>Current Password</label>
-                  <input
-                    type={showCurrentPass ? "text" : "password"}
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    className={`${inputCls} pr-12`}
-                    placeholder="Enter current password"
-                  />
-                  <button
-                    onClick={() => setShowCurrentPass((v) => !v)}
-                    className="absolute right-3.5 top-9 text-slate-400 hover:text-slate-600 transition-colors"
-                  >
-                    {showCurrentPass ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-
-                <div className="relative">
-                  <label className={labelCls}>New Password</label>
-                  <input
-                    type={showNewPass ? "text" : "password"}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    className={`${inputCls} pr-12`}
-                    placeholder="Enter new password"
-                  />
-                  <button
-                    onClick={() => setShowNewPass((v) => !v)}
-                    className="absolute right-3.5 top-9 text-slate-400 hover:text-slate-600 transition-colors"
-                  >
-                    {showNewPass ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-
-                <div className="relative">
-                  <label className={labelCls}>Confirm New Password</label>
-                  <input
-                    type={showConfirmPass ? "text" : "password"}
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    className={`${inputCls} pr-12`}
-                    placeholder="Re-enter new password"
-                  />
-                  <button
-                    onClick={() => setShowConfirmPass((v) => !v)}
-                    className="absolute right-3.5 top-9 text-slate-400 hover:text-slate-600 transition-colors"
-                  >
-                    {showConfirmPass ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-
-                <div className="mt-2">
-                  <button
-                    onClick={handleSaveSecurity}
-                    className={buttonCls}
-                  >
-                    <Save size={14} />
-                    Update Password
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === "notifications" && (
-            <div className="flex-1 p-8">
-              {/* Notification settings */}
-              <div className="flex flex-col gap-5">
-                <h3 className="text-sm font-extrabold text-[#061E8A] mb-2">Push Notifications</h3>
-
-                <ToggleRow
-                  icon={<Monitor size={16} />}
-                  title="Low Stock & Expiry Alerts"
-                  description="Get alerts when stock is low or medicine has expired."
-                  checked={preferences.notifStockAlerts}
-                  onChange={() => {
-                    const next = !preferences.notifStockAlerts;
-                    setPreferences((prev) => ({ ...prev, notifStockAlerts: next }));
-                    savePreferenceValues({ notifStockAlerts: next });
-                  }}
-                />
-
-                <ToggleRow
-                  icon={<Smartphone size={16} />}
-                  title="Prescription Queue Alerts"
-                  description="Notify when new prescriptions arrive in the queue."
-                  checked={preferences.notifPrescriptionQueue}
-                  onChange={() => {
-                    const next = !preferences.notifPrescriptionQueue;
-                    setPreferences((prev) => ({ ...prev, notifPrescriptionQueue: next }));
-                    savePreferenceValues({ notifPrescriptionQueue: next });
-                  }}
-                />
-
-                <ToggleRow
-                  icon={<Bell size={16} />}
-                  title="Notification Sounds"
-                  description="Play sounds for urgent pharmacist alerts."
-                  checked={preferences.notifSound}
-                  onChange={() => {
-                    const next = !preferences.notifSound;
-                    setPreferences((prev) => ({ ...prev, notifSound: next }));
-                    savePreferenceValues({ notifSound: next });
-                  }}
-                />
-              </div>
-            </div>
-          )}
         </div>
+
       </div>
-    </div>
-  );
-}
-
-function ToggleRow({ icon, title, description, checked, onChange }) {
-  return (
-    <div className="flex items-center justify-between p-5 bg-slate-50 rounded-xl border border-slate-100">
-      <div className="flex gap-4 items-center">
-        <div className="p-2.5 bg-blue-50 text-[#061E8A] rounded-lg">
-          {icon}
-        </div>
-        <div>
-          <p className="text-xs font-extrabold text-slate-700">{title}</p>
-          <p className="text-[11px] font-semibold text-slate-400 mt-0.5">{description}</p>
-        </div>
-      </div>
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={onChange}
-        className="w-10 h-5 appearance-none bg-slate-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5"
-      />
     </div>
   );
 }

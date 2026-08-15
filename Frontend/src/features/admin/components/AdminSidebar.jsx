@@ -24,7 +24,6 @@ import {
   TrendingUp,
   Building2,
   Network,
-  UserCheck,
   Coins,
   CalendarRange,
   Layers,
@@ -86,7 +85,6 @@ export default function AdminSidebar() {
   const settingsSubItems = [
     { icon: Building2, label: "Hospital Profile", path: "/admin/settings/hospital-profile" },
     { icon: Network, label: "Department Management", path: "/admin/settings/department-lab" },
-    { icon: UserCheck, label: "Role Management", path: "/admin/settings/role-management" },
     { icon: Coins, label: "Doctor Duty & Fee", path: "/admin/settings/doctordutyfee" },
     { icon: CalendarRange, label: "Duty Schedule", path: "/admin/settings/dutyschedule" },
     { icon: Layers, label: "Service & Lab Pricing", path: "/admin/settings/servicelabpricing" },

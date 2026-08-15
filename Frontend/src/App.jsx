@@ -2,6 +2,8 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import Login from "./features/auth/pages/Login";
 import SplashScreen from "./features/auth/components/SplashScreen";
+import StaffForgotPassword from "./features/auth/pages/StaffForgotPassword";
+import StaffResetPassword from "./features/auth/pages/StaffResetPassword";
 
 // Feature routes
 import LabRoutes from "./features/lab/routes";
@@ -22,6 +24,10 @@ function App() {
 
             {/* Login */}
             <Route path="/login" element={<Login />} />
+
+            {/* Staff Forgot / Reset Password */}
+            <Route path="/forgot-password" element={<StaffForgotPassword />} />
+            <Route path="/reset-password" element={<StaffResetPassword />} />
 
             {/* Feature Routes */}
             {LabRoutes()}

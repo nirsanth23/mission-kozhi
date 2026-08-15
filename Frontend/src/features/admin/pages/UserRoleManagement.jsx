@@ -56,7 +56,8 @@ export default function UserRoleManagement() {
     { id: "Nurse", label: "Nurse" },
     { id: "Receptionist", label: "Receptionist" },
     { id: "Lab Technician", label: "Lab Tech" },
-    { id: "Pharmacist", label: "Pharmacist" }
+    { id: "Pharmacist", label: "Pharmacist" },
+    { id: "Deactivated", label: "Inactive" }
   ];
 
   // Fetch all staff users
@@ -107,7 +108,9 @@ export default function UserRoleManagement() {
     let result = users;
 
     // Filter by tab
-    if (activeTab !== "all") {
+    if (activeTab === "Deactivated") {
+      result = result.filter((u) => u.status === "Deactivated" || u.status === "Inactive");
+    } else if (activeTab !== "all") {
       result = result.filter((u) => u.role === activeTab);
     }
 
