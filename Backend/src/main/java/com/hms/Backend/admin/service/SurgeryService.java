@@ -47,6 +47,8 @@ public class SurgeryService {
 
     public List<Surgery> getSurgeriesByPatientId(String patientId) {
         return surgeryRepository.findByPatientIdOrderBySurgeryDateDesc(patientId);
+    }
+    
     public List<Surgery> searchSurgeries(String query) {
         if (query == null || query.isBlank()) {
             return surgeryRepository.findAll();
