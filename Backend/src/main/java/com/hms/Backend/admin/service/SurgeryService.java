@@ -15,7 +15,6 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
-import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -40,6 +39,10 @@ public class SurgeryService {
         return surgeryRepository.findBySurgeryDate(date);
     }
 
+    public List<Surgery> getSurgeriesByDoctorId(String doctorId) {
+        return surgeryRepository.findByDoctorIdOrderBySurgeryDateDesc(doctorId);
+    }
+
     public Optional<Surgery> getSurgeryById(Long id) {
         return surgeryRepository.findById(id);
     }
@@ -52,18 +55,19 @@ public class SurgeryService {
     public Surgery updateSurgery(Long id, Surgery updatedSurgery) {
         validateOTAvailability(updatedSurgery, id);
         return surgeryRepository.findById(id).map(surgery -> {
-            surgery.setOtRoom(updatedSurgery.getOtRoom());
-            surgery.setProcedureName(updatedSurgery.getProcedureName());
-            surgery.setSurgeonName(updatedSurgery.getSurgeonName());
-            surgery.setPatientName(updatedSurgery.getPatientName());
             surgery.setPatientId(updatedSurgery.getPatientId());
+            surgery.setPatientName(updatedSurgery.getPatientName());
+            surgery.setDoctorId(updatedSurgery.getDoctorId());
+            surgery.setDoctorName(updatedSurgery.getDoctorName());
+            surgery.setProcedureName(updatedSurgery.getProcedureName());
+            surgery.setCasePriority(updatedSurgery.getCasePriority());
             surgery.setSurgeryDate(updatedSurgery.getSurgeryDate());
             surgery.setStartTime(updatedSurgery.getStartTime());
             surgery.setEndTime(updatedSurgery.getEndTime());
-            surgery.setSurgeryType(updatedSurgery.getSurgeryType());
+            surgery.setPrimaryDiagnosis(updatedSurgery.getPrimaryDiagnosis());
+            surgery.setPreOpInstructions(updatedSurgery.getPreOpInstructions());
+            surgery.setOtRoom(updatedSurgery.getOtRoom());
             surgery.setStatus(updatedSurgery.getStatus());
-            surgery.setBloodRequirement(updatedSurgery.getBloodRequirement());
-            surgery.setRemarks(updatedSurgery.getRemarks());
             return surgeryRepository.save(surgery);
         }).orElseThrow(() -> new RuntimeException("Surgery not found with id " + id));
     }
@@ -78,7 +82,7 @@ public class SurgeryService {
         List<Surgery> todaySurgeries = surgeryRepository.findBySurgeryDate(date);
         List<Bed> allBeds = bedRepository.findAll();
         List<Bed> otBeds = allBeds.stream()
-                .filter(b -> b.getWardUnit() != null && b.getWardUnit().toLowerCase().contains("operation"))
+                .filter(b -> b.getDepartmentCategory() != null && b.getDepartmentCategory().equalsIgnoreCase("Surgical & Theatre Services"))
                 .collect(Collectors.toList());
         long doctorCount = doctorRepository.count();
 
@@ -90,7 +94,7 @@ public class SurgeryService {
             if ("In Progress".equalsIgnoreCase(s.getStatus()) || 
                 (now.isAfter(s.getStartTime()) && now.isBefore(s.getEndTime()))) {
                 activeSurgeries++;
-                if ("emergency".equalsIgnoreCase(s.getSurgeryType())) {
+                if ("Emergency".equalsIgnoreCase(s.getCasePriority())) {
                     emergencySurgeries++;
                 }
             }
@@ -107,13 +111,12 @@ public class SurgeryService {
         List<OTDashboardStats.OTRoomStatus> roomStatuses = new ArrayList<>();
         for (Bed bed : otBeds) {
             OTDashboardStats.OTRoomStatus rs = new OTDashboardStats.OTRoomStatus();
-            String roomName = "OT " + String.format("%02d", bed.getBedNumber());
+            String roomName = "OT Room " + bed.getBedNumber();
             rs.setRoomName(roomName);
             rs.setStatus(bed.getStatus());
             rs.setPatientName(bed.getPatientName());
 
             if ("Occupied".equalsIgnoreCase(bed.getStatus()) || "Critical".equalsIgnoreCase(bed.getStatus())) {
-                // Find active surgery for this room
                 Surgery activeSurg = todaySurgeries.stream()
                     .filter(s -> roomName.equalsIgnoreCase(s.getOtRoom()) && 
                         ("In Progress".equalsIgnoreCase(s.getStatus()) || 
@@ -122,15 +125,15 @@ public class SurgeryService {
 
                 if (activeSurg != null) {
                     rs.setProcedureName(activeSurg.getProcedureName());
-                    rs.setSurgeonName(activeSurg.getSurgeonName());
-                    rs.setBloodRequirement(activeSurg.getBloodRequirement());
-                    rs.setEmergency("emergency".equalsIgnoreCase(activeSurg.getSurgeryType()));
+                    rs.setSurgeonName(activeSurg.getDoctorName());
+                    rs.setBloodRequirement(null);
+                    rs.setEmergency("Emergency".equalsIgnoreCase(activeSurg.getCasePriority()));
                     if (rs.getPatientName() == null || rs.getPatientName().isEmpty()) {
                         rs.setPatientName(activeSurg.getPatientName());
                     }
                 }
             } else if ("Cleaning".equalsIgnoreCase(bed.getStatus())) {
-                rs.setCleaningProgress(65); // Just a mock value, could be calculated based on some timestamp
+                rs.setCleaningProgress(65);
             }
             
             roomStatuses.add(rs);
@@ -146,7 +149,7 @@ public class SurgeryService {
         }
 
         List<Bed> allOTs = bedRepository.findAll().stream()
-                .filter(b -> "OPERATION_THEATRE_ROOM".equals(b.getRoomCategory()))
+                .filter(b -> "Surgical & Theatre Services".equalsIgnoreCase(b.getDepartmentCategory()))
                 .collect(Collectors.toList());
 
         List<Surgery> daySurgeries = surgeryRepository.findBySurgeryDate(date).stream()
@@ -156,7 +159,7 @@ public class SurgeryService {
         List<OTAvailabilityDTO> result = new ArrayList<>();
 
         for (Bed ot : allOTs) {
-            String otCanonicalName = "OT " + ot.getBedNumber();
+            String otCanonicalName = "OT Room " + ot.getBedNumber();
             OTAvailabilityDTO dto = new OTAvailabilityDTO();
             dto.setBedId(ot.getId());
             dto.setRoomNumber(ot.getBedNumber());
@@ -199,10 +202,10 @@ public class SurgeryService {
         }
         
         List<Bed> allOTs = bedRepository.findAll().stream()
-                .filter(b -> "OPERATION_THEATRE_ROOM".equals(b.getRoomCategory()))
+                .filter(b -> "Surgical & Theatre Services".equalsIgnoreCase(b.getDepartmentCategory()))
                 .collect(Collectors.toList());
                 
-        boolean otExists = allOTs.stream().anyMatch(b -> ("OT " + b.getBedNumber()).equalsIgnoreCase(surgery.getOtRoom()));
+        boolean otExists = allOTs.stream().anyMatch(b -> ("OT Room " + b.getBedNumber()).equalsIgnoreCase(surgery.getOtRoom()));
         if (!otExists) {
             throw new IllegalArgumentException("Validation Error: Invalid OT Room specified.");
         }
@@ -222,5 +225,4 @@ public class SurgeryService {
             }
         }
     }
-
 }

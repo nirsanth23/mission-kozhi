@@ -186,6 +186,21 @@ export const deleteInventoryItem = async (id) => {
   return response.data;
 };
 
+export const addInventoryItemStockBatch = async (id, batchData) => {
+  const response = await axios.post(`${API_BASE}/inventory/${id}/batches`, batchData);
+  return response.data;
+};
+
+export const deleteInventoryItemStockBatch = async (id, batchId) => {
+  const response = await axios.delete(`${API_BASE}/inventory/${id}/batches/${batchId}`);
+  return response.data;
+};
+
+export const updateInventoryItemStockBatch = async (id, batchId, batchData) => {
+  const response = await axios.put(`${API_BASE}/inventory/${id}/batches/${batchId}`, batchData);
+  return response.data;
+};
+
 // Admin Inventory Medicine endpoints
 export const getAdminInventoryMedicines = async () => {
   const response = await axios.get(`${API_BASE}/inventory-medicines`);
@@ -392,5 +407,3 @@ export const getAdminDashboardAlerts = () => axios.get(`${API_BASE}/dashboard/al
 export const acknowledgeLabAlert = (id) => axios.post(`${API_BASE}/dashboard/alerts/lab/${id}/acknowledge`);
 export const getAdminSettings = () => axios.get(`${API_BASE}/settings`);
 export const markNotificationRead = (id) => axios.put(`${API_BASE}/notifications/${id}/read`);
-
-

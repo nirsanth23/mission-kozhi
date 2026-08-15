@@ -47,9 +47,10 @@ export default function RequestDressing() {
       try {
         const response = await axios.get('/api/admin/beds', getAuthHeader());
         const allBeds = response.data || [];
-        // Filter beds where roomCategory is "Dressing Room" and wardUnit is "Dressing"
+        // Filter beds where departmentCategory is "Dressing & Wound Care Services"
         const dressingBeds = allBeds.filter(
-          bed => bed.wardUnit?.toLowerCase() === 'dressing department'
+          bed => bed.departmentCategory?.toLowerCase() === 'dressing & wound care services' ||
+                 bed.department_category?.toLowerCase() === 'dressing & wound care services'
         );
         setRooms(dressingBeds);
       } catch (err) {

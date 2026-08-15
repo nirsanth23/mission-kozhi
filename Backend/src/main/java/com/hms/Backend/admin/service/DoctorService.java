@@ -29,6 +29,13 @@ public class DoctorService {
     specs.addAll(DEFAULT_SPECIALIZATIONS);
     specs.addAll(existing);
     
+    specs.removeIf(s -> s != null && (
+        s.equalsIgnoreCase("General Medicine") ||
+        s.equalsIgnoreCase("General Surgeon") ||
+        s.toLowerCase().contains("general medicine") ||
+        s.toLowerCase().contains("general surgeon")
+    ));
+
     return new java.util.ArrayList<>(specs);
   }
 

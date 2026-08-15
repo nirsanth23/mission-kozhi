@@ -37,8 +37,14 @@ public class OtherPricingSeeder implements CommandLineRunner {
             sectionRepository.deleteBySectionKeyIgnoreCase("hospital-related-fee");
         });
 
-        seedSection("hospital-fee", "Hospital Fee", Arrays.asList(
-                new ItemSeed("Hospital Fee", "550.00")
+        sectionRepository.findBySectionKeyIgnoreCase("hospital-fee").ifPresent(sec -> {
+            sec.setSectionTitle("General Fee");
+            sectionRepository.save(sec);
+        });
+
+        seedSection("hospital-fee", "General Fee", Arrays.asList(
+                new ItemSeed("Hospital Fee", "500.00"),
+                new ItemSeed("OPD Appointment Fee", "2000.00")
         ));
 
         seedSection("ward-room-charges", "Ward Room Charges", Arrays.asList(

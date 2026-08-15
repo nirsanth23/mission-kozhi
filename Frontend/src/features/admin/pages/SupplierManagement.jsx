@@ -13,7 +13,6 @@ import {
   Trash2,
   ChevronLeft,
   ChevronRight,
-  AlertTriangle,
   Settings,
   ShieldCheck,
   Activity,
@@ -1102,49 +1101,9 @@ export default function SupplierManagement() {
         </div>
       </div>
 
-      {/* Bottom widgets grid (Supply Chain Alerts & Pending Supplier Requests) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
-        {/* Widget 1: Supply Chain Alerts */}
-        <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm flex flex-col justify-between">
-          <div>
-            <div className="flex items-center gap-2 text-red-500 mb-4 select-none">
-              <AlertTriangle size={16} />
-              <h3 className="font-extrabold text-xs uppercase tracking-wider text-slate-800">
-                Supply Chain Alerts
-              </h3>
-            </div>
-
-            <div className="space-y-4">
-              {/* Alert Item 1 */}
-              <div className="bg-[#FFF8F8] border-l-4 border-red-500 rounded-xl p-4 flex gap-3.5">
-                <div className="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0 mt-1"></div>
-                <div>
-                  <h4 className="font-bold text-xs text-[#061E8A] flex items-center gap-1.5">
-                    PharmaLink License Expiring
-                  </h4>
-                  <p className="text-[10px] text-gray-500 font-semibold mt-1 leading-relaxed">
-                    The GMP certification for PharmaLink Int'l expires in 12 days. Renew documentation.
-                  </p>
-                </div>
-              </div>
-
-              {/* Alert Item 2 */}
-              <div className="bg-[#FFFDF3] border-l-4 border-amber-500 rounded-xl p-4 flex gap-3.5">
-                <div className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0 mt-1"></div>
-                <div>
-                  <h4 className="font-bold text-xs text-[#061E8A] flex items-center gap-1.5">
-                    Delayed Shipment
-                  </h4>
-                  <p className="text-[10px] text-gray-500 font-semibold mt-1 leading-relaxed">
-                    DiaXenon Labs reports a 2-day delay on order #ORD-5541 due to logistical constraints.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Widget 2: Pending Supplier Requests */}
+      {/* Bottom widget grid */}
+      <div className="grid grid-cols-1 gap-6 mt-6">
+        {/* Pending Supplier Requests */}
         <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">

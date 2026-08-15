@@ -239,28 +239,32 @@ public class DoctorInpatientService {
             historyRepository.save(history);
             
             try {
-                com.hms.Backend.receptionist.model.InpatientBilling billing = new com.hms.Backend.receptionist.model.InpatientBilling();
-                billing.setInvoiceId("INW" + System.currentTimeMillis());
-                billing.setPatientId(existingAdmission.getPatientId());
-                billing.setPatientName(existingAdmission.getPatientName());
-                billing.setAdmitDate(existingAdmission.getAdmissionDate());
-                billing.setDischargeDate(discharged.getDischargeDate());
-                billing.setPaymentMethod("-");
-                billing.setStatus("Pending");
-
                 String wardName = existingAdmission.getWard() != null ? existingAdmission.getWard() : "General Ward";
-                String roomName = inpatientBillingService.getRoomName(wardName);
-                java.math.BigDecimal roomPrice = inpatientBillingService.getRoomPrice(wardName);
-                long days = inpatientBillingService.calculateDays(existingAdmission.getAdmissionDate(), discharged.getDischargeDate());
-                java.math.BigDecimal roomTotal = roomPrice.multiply(java.math.BigDecimal.valueOf(days));
+                boolean isDressingRoom = wardName.toLowerCase().contains("dressing");
 
-                billing.setTotalAmount(roomTotal);
-                billing.setRemainingBalance(roomTotal);
-                billing.setRoomChargesJson(inpatientBillingService.createRoomChargeJson(roomName, roomPrice, days, roomTotal));
-                billing.setDoctorChargesJson(null);
+                if (!isDressingRoom) {
+                    com.hms.Backend.receptionist.model.InpatientBilling billing = new com.hms.Backend.receptionist.model.InpatientBilling();
+                    billing.setInvoiceId("INW" + System.currentTimeMillis());
+                    billing.setPatientId(existingAdmission.getPatientId());
+                    billing.setPatientName(existingAdmission.getPatientName());
+                    billing.setAdmitDate(existingAdmission.getAdmissionDate());
+                    billing.setDischargeDate(discharged.getDischargeDate());
+                    billing.setPaymentMethod("-");
+                    billing.setStatus("Pending");
 
-                inpatientBillingRepository.save(billing);
-                inpatientBillingService.syncInpatientBillings();
+                    String roomName = inpatientBillingService.getRoomName(wardName);
+                    java.math.BigDecimal roomPrice = inpatientBillingService.getRoomPrice(wardName);
+                    long days = inpatientBillingService.calculateDays(existingAdmission.getAdmissionDate(), discharged.getDischargeDate());
+                    java.math.BigDecimal roomTotal = roomPrice.multiply(java.math.BigDecimal.valueOf(days));
+
+                    billing.setTotalAmount(roomTotal);
+                    billing.setRemainingBalance(roomTotal);
+                    billing.setRoomChargesJson(inpatientBillingService.createRoomChargeJson(roomName, roomPrice, days, roomTotal));
+                    billing.setDoctorChargesJson(null);
+
+                    inpatientBillingRepository.save(billing);
+                    inpatientBillingService.syncInpatientBillings();
+                }
             } catch (Exception e) {
                 System.err.println("Error syncing billing on discharge: " + e.getMessage());
             }
