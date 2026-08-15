@@ -777,8 +777,8 @@ export default function AmbulanceManagement() {
       {/* Page Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
         <div>
-          <h1 className="text-2xl font-black text-[#0A1B44] flex items-center gap-2">
-            <Truck className="text-[#0055ff]" />
+          <h1 className="text-2xl font-black text-[#061E8A] flex items-center gap-2">
+            <Truck className="text-[#061E8A]" />
             Ambulance Fleet & Emergency Services
           </h1>
           <p className="text-xs text-slate-500 font-semibold mt-1">
@@ -791,7 +791,7 @@ export default function AmbulanceManagement() {
           {activeTab === "bookings" && (
             <button 
               onClick={() => setIsNewBookingModalOpen(true)}
-              className="bg-[#0A1B44] hover:bg-[#152a5a] text-white font-bold text-xs py-2 px-4 rounded-xl flex items-center gap-1.5 shadow-sm transition-all"
+              className="bg-[#061E8A] hover:bg-[#04155f] text-white font-bold text-xs py-2 px-4 rounded-xl flex items-center gap-1.5 shadow-sm transition-all"
             >
               <Plus size={14} /> Request Ambulance
             </button>
@@ -799,7 +799,7 @@ export default function AmbulanceManagement() {
           {activeTab === "fleet" && (
             <button 
               onClick={() => setIsNewVehicleModalOpen(true)}
-              className="bg-[#0A1B44] hover:bg-[#152a5a] text-white font-bold text-xs py-2 px-4 rounded-xl flex items-center gap-1.5 shadow-sm transition-all"
+              className="bg-[#061E8A] hover:bg-[#04155f] text-white font-bold text-xs py-2 px-4 rounded-xl flex items-center gap-1.5 shadow-sm transition-all"
             >
               <Plus size={14} /> Add Vehicle
             </button>
@@ -807,7 +807,7 @@ export default function AmbulanceManagement() {
           {activeTab === "drivers" && (
             <button 
               onClick={() => setIsNewDriverModalOpen(true)}
-              className="bg-[#0A1B44] hover:bg-[#152a5a] text-white font-bold text-xs py-2 px-4 rounded-xl flex items-center gap-1.5 shadow-sm transition-all"
+              className="bg-[#061E8A] hover:bg-[#04155f] text-white font-bold text-xs py-2 px-4 rounded-xl flex items-center gap-1.5 shadow-sm transition-all"
             >
               <Plus size={14} /> Register Driver
             </button>
@@ -824,7 +824,7 @@ export default function AmbulanceManagement() {
                 setIsQuickShift(false);
                 setIsNewShiftModalOpen(true);
               }}
-              className="bg-[#0A1B44] hover:bg-[#152a5a] text-white font-bold text-xs py-2 px-4 rounded-xl flex items-center gap-1.5 shadow-sm transition-all"
+              className="bg-[#061E8A] hover:bg-[#04155f] text-white font-bold text-xs py-2 px-4 rounded-xl flex items-center gap-1.5 shadow-sm transition-all"
             >
               <Plus size={14} /> Schedule Shift
             </button>
@@ -838,7 +838,7 @@ export default function AmbulanceManagement() {
           onClick={() => setActiveTab("bookings")}
           className={`flex items-center gap-2 px-4 py-3 text-xs font-bold transition-all border-b-2 ${
             activeTab === "bookings"
-              ? "border-[#0055ff] text-[#0055ff]"
+              ? "border-[#061E8A] text-[#061E8A]"
               : "border-transparent text-slate-500 hover:text-slate-700"
           }`}
         >
@@ -848,7 +848,7 @@ export default function AmbulanceManagement() {
           onClick={() => setActiveTab("fleet")}
           className={`flex items-center gap-2 px-4 py-3 text-xs font-bold transition-all border-b-2 ${
             activeTab === "fleet"
-              ? "border-[#0055ff] text-[#0055ff]"
+              ? "border-[#061E8A] text-[#061E8A]"
               : "border-transparent text-slate-500 hover:text-slate-700"
           }`}
         >
@@ -858,7 +858,7 @@ export default function AmbulanceManagement() {
           onClick={() => setActiveTab("drivers")}
           className={`flex items-center gap-2 px-4 py-3 text-xs font-bold transition-all border-b-2 ${
             activeTab === "drivers"
-              ? "border-[#0055ff] text-[#0055ff]"
+              ? "border-[#061E8A] text-[#061E8A]"
               : "border-transparent text-slate-500 hover:text-slate-700"
           }`}
         >
@@ -868,7 +868,7 @@ export default function AmbulanceManagement() {
           onClick={() => setActiveTab("shifts")}
           className={`flex items-center gap-2 px-4 py-3 text-xs font-bold transition-all border-b-2 ${
             activeTab === "shifts"
-              ? "border-[#0055ff] text-[#0055ff]"
+              ? "border-[#061E8A] text-[#061E8A]"
               : "border-transparent text-slate-500 hover:text-slate-700"
           }`}
         >
@@ -973,7 +973,7 @@ export default function AmbulanceManagement() {
                 setBookingPage(1);
                 fetchBookings();
               }}
-              className="text-slate-500 hover:text-[#0055ff] text-xs font-semibold flex items-center gap-1 cursor-pointer"
+              className="text-slate-500 hover:text-[#061E8A] text-xs font-semibold flex items-center gap-1 cursor-pointer"
             >
               <RotateCcw size={12} /> Reset Filters
             </button>
@@ -984,7 +984,7 @@ export default function AmbulanceManagement() {
             <div className="overflow-x-auto max-h-[550px] overflow-y-auto table-container">
               <table className="w-full text-left border-collapse table-auto">
                 <thead>
-                  <tr className="bg-[#0A1B44] text-white">
+                  <tr className="bg-[#061E8A] text-white">
                     <th className="py-2 px-2.5 font-bold text-[11px] uppercase tracking-wider text-left w-[15%] whitespace-nowrap">Patient Details</th>
                     <th className="py-2 px-2.5 font-bold text-[11px] uppercase tracking-wider text-left w-[21%] whitespace-nowrap">Location & Trip</th>
                     <th className="py-2 px-2.5 font-bold text-[11px] uppercase tracking-wider text-left w-[10%] whitespace-nowrap">Urgency & Source</th>
@@ -999,7 +999,7 @@ export default function AmbulanceManagement() {
                   {loading ? (
                     <tr>
                       <td colSpan="8" className="p-8 text-center text-slate-400 font-semibold">
-                        <Activity className="animate-spin inline mr-2 text-[#0055ff]" size={16} />
+                        <Activity className="animate-spin inline mr-2 text-[#061E8A]" size={16} />
                         Loading bookings...
                       </td>
                     </tr>
@@ -1066,7 +1066,7 @@ export default function AmbulanceManagement() {
                                 <button
                                   type="button"
                                   onClick={() => openDriverDetailModal(b.driver)}
-                                  className="font-extrabold text-[#0055ff] hover:underline block text-left cursor-pointer"
+                                  className="font-extrabold text-[#061E8A] hover:underline block text-left cursor-pointer"
                                 >
                                   {b.driver.fullName}
                                 </button>
@@ -1080,7 +1080,7 @@ export default function AmbulanceManagement() {
                         <td className="py-1.5 px-2.5 text-[10.5px] font-mono text-slate-600">
                           {b.scheduledTime ? (
                             <div>
-                              <span className="text-[#0055ff] font-bold block text-[10px]">Scheduled</span>
+                              <span className="text-[#061E8A] font-bold block text-[10px]">Scheduled</span>
                               <span>{new Date(b.scheduledTime).toLocaleString()}</span>
                             </div>
                           ) : (
@@ -1116,7 +1116,7 @@ export default function AmbulanceManagement() {
                             {getNextStatus(b.status) && (
                               <button
                                 onClick={() => handleStatusUpdate(b.id, b.status, getNextStatus(b.status))}
-                                className="w-[110px] justify-center bg-[#0055ff] hover:bg-blue-700 text-white font-bold text-[10px] py-1 px-2 rounded-lg flex items-center gap-1 cursor-pointer"
+                                className="w-[110px] justify-center bg-[#061E8A] hover:bg-[#04155f] text-white font-bold text-[10px] py-1 px-2 rounded-lg flex items-center gap-1 cursor-pointer"
                               >
                                 <ArrowRight size={12} /> To {getNextStatus(b.status)}
                               </button>
@@ -1203,7 +1203,7 @@ export default function AmbulanceManagement() {
                           onClick={() => setBookingPage(pageNum)}
                           className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
                             bookingPage === pageNum
-                              ? "bg-[#0A1B44] text-white border-[#0A1B44]"
+                              ? "bg-[#061E8A] text-white border-[#061E8A]"
                               : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50"
                           }`}
                         >
@@ -1369,7 +1369,7 @@ export default function AmbulanceManagement() {
                     )}
                     <button 
                       onClick={() => openEditVehicleModal(v)}
-                      className="bg-[#0055ff] hover:bg-blue-700 text-white font-bold text-[10px] px-2 py-1 rounded-lg transition-all cursor-pointer"
+                      className="bg-[#061E8A] hover:bg-[#04155f] text-white font-bold text-[10px] px-2 py-1 rounded-lg transition-all cursor-pointer"
                     >
                       Edit
                     </button>
@@ -1408,7 +1408,7 @@ export default function AmbulanceManagement() {
             <div className="overflow-x-auto max-h-[550px] overflow-y-auto table-container">
               <table className="w-full text-left border-collapse table-auto">
                 <thead>
-                  <tr className="bg-[#0A1B44] text-white">
+                  <tr className="bg-[#061E8A] text-white">
                     <th className="py-2 px-2.5 font-bold text-[11px] uppercase tracking-wider text-left w-[10%] whitespace-nowrap">Driver Photo</th>
                     <th className="py-2 px-2.5 font-bold text-[11px] uppercase tracking-wider text-left w-[15%] whitespace-nowrap">Full Name</th>
                     <th className="py-2 px-2.5 font-bold text-[11px] uppercase tracking-wider text-left w-[15%] whitespace-nowrap">Contact Number</th>
@@ -1433,7 +1433,7 @@ export default function AmbulanceManagement() {
                       <button
                         type="button"
                         onClick={() => openDriverDetailModal(d)}
-                        className="font-extrabold text-[#0055ff] hover:underline cursor-pointer text-left font-sans text-[11px]"
+                        className="font-extrabold text-[#061E8A] hover:underline cursor-pointer text-left font-sans text-[11px]"
                       >
                         {d.fullName}
                       </button>
@@ -1447,7 +1447,7 @@ export default function AmbulanceManagement() {
                           href={d.licenseDocUrl} 
                           target="_blank" 
                           rel="noreferrer"
-                          className="text-[#0055ff] hover:underline font-bold flex items-center gap-1"
+                          className="text-[#061E8A] hover:underline font-bold flex items-center gap-1"
                         >
                           <FileText size={13} /> View License
                         </a>
@@ -1515,7 +1515,7 @@ export default function AmbulanceManagement() {
                 Next Week
               </button>
             </div>
-            <div className="text-xs text-[#0A1B44] font-black">
+            <div className="text-xs text-[#061E8A] font-black">
               Showing: {weekDays[0].dateString} to {weekDays[6].dateString}
             </div>
           </div>
@@ -1524,7 +1524,7 @@ export default function AmbulanceManagement() {
           <div className="bg-white border border-slate-100 rounded-2xl shadow-sm overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[800px]">
               <thead>
-                <tr className="bg-[#0A1B44] text-white border-b border-blue-900/30">
+                <tr className="bg-[#061E8A] text-white border-b border-blue-900/10">
                   <th className="py-2.5 px-4 font-bold text-xs uppercase tracking-wider text-left w-48">Driver Name</th>
                   {weekDays.map(day => (
                     <th key={day.name} className="py-2.5 px-4 text-center border-l border-blue-900/20 font-bold text-xs">
@@ -1562,7 +1562,7 @@ export default function AmbulanceManagement() {
                             {dayShifts.map(shift => (
                               <div key={shift.id} className="bg-blue-50 border border-blue-200/50 rounded-lg p-1.5 flex flex-col justify-between select-none">
                                 <div className="flex justify-between items-start gap-1">
-                                  <span className="font-bold text-[9px] text-[#0055ff] tracking-tight">
+                                  <span className="font-bold text-[9px] text-[#061E8A] tracking-tight">
                                     {shift.startTime.substring(0,5)} - {shift.endTime.substring(0,5)}
                                   </span>
                                   <button
@@ -1593,7 +1593,7 @@ export default function AmbulanceManagement() {
                                   setIsQuickShift(true);
                                   setIsNewShiftModalOpen(true);
                                 }}
-                                className="mt-auto w-full border border-dashed border-slate-200 hover:border-[#0055ff]/40 text-slate-400 hover:text-[#0055ff] py-1 rounded-lg flex items-center justify-center transition-all cursor-pointer"
+                                className="mt-auto w-full border border-dashed border-slate-200 hover:border-[#061E8A]/40 text-slate-400 hover:text-[#061E8A] py-1 rounded-lg flex items-center justify-center transition-all cursor-pointer"
                               >
                                 <Plus size={10} />
                               </button>
@@ -1630,8 +1630,8 @@ export default function AmbulanceManagement() {
               <XCircle size={20} />
             </button>
 
-            <h3 className="text-base font-black text-[#0A1B44] flex items-center gap-1.5 mb-4">
-              <Truck className="text-[#0055ff]" />
+            <h3 className="text-base font-black text-[#061E8A] flex items-center gap-1.5 mb-4">
+              <Truck className="text-[#061E8A]" />
               Assign Fleet Resource
             </h3>
 
@@ -1695,7 +1695,7 @@ export default function AmbulanceManagement() {
                 <button
                   type="submit"
                   disabled={availableVehicles.length === 0 || availableDrivers.length === 0}
-                  className="bg-[#0055ff] hover:bg-blue-700 text-white px-4 py-2 rounded-xl disabled:opacity-50 cursor-pointer"
+                  className="bg-[#061E8A] hover:bg-[#04155f] text-white px-4 py-2 rounded-xl disabled:opacity-50 cursor-pointer"
                 >
                   Confirm Assignment
                 </button>
@@ -1716,8 +1716,8 @@ export default function AmbulanceManagement() {
               <XCircle size={20} />
             </button>
 
-            <h3 className="text-base font-black text-[#0A1B44] flex items-center gap-1.5 mb-4">
-              <Plus className="text-[#0055ff]" />
+            <h3 className="text-base font-black text-[#061E8A] flex items-center gap-1.5 mb-4">
+              <Plus className="text-[#061E8A]" />
               New Ambulance Trip Request
             </h3>
 
@@ -1853,7 +1853,7 @@ export default function AmbulanceManagement() {
                 </button>
                 <button
                   type="submit"
-                  className="bg-[#0055ff] hover:bg-blue-700 text-white px-4 py-2 rounded-xl cursor-pointer"
+                  className="bg-[#061E8A] hover:bg-[#04155f] text-white px-4 py-2 rounded-xl cursor-pointer"
                 >
                   Submit Request
                 </button>
@@ -1874,8 +1874,8 @@ export default function AmbulanceManagement() {
               <XCircle size={20} />
             </button>
 
-            <h3 className="text-base font-black text-[#0A1B44] flex items-center gap-1.5 mb-4">
-              <Plus className="text-[#0055ff]" />
+            <h3 className="text-base font-black text-[#061E8A] flex items-center gap-1.5 mb-4">
+              <Plus className="text-[#061E8A]" />
               Add New Ambulance Vehicle
             </h3>
 
@@ -1971,7 +1971,7 @@ export default function AmbulanceManagement() {
                   />
                   <label 
                     htmlFor="vehicle-image-upload"
-                    className="border border-dashed border-slate-350 hover:border-[#0055ff]/40 text-slate-500 hover:text-[#0055ff] px-4 py-3 rounded-xl cursor-pointer flex items-center gap-1.5 transition-all bg-slate-50/50"
+                    className="border border-dashed border-slate-350 hover:border-[#061E8A]/40 text-slate-500 hover:text-[#061E8A] px-4 py-3 rounded-xl cursor-pointer flex items-center gap-1.5 transition-all bg-slate-50/50"
                   >
                     <Upload size={14} /> {uploadingImage ? "Uploading..." : "Upload Photo"}
                   </label>
@@ -1993,7 +1993,7 @@ export default function AmbulanceManagement() {
                 </button>
                 <button
                   type="submit"
-                  className="bg-[#0055ff] hover:bg-blue-700 text-white px-4 py-2 rounded-xl cursor-pointer"
+                  className="bg-[#061E8A] hover:bg-[#04155f] text-white px-4 py-2 rounded-xl cursor-pointer"
                 >
                   Save Vehicle
                 </button>
@@ -2014,8 +2014,8 @@ export default function AmbulanceManagement() {
               <XCircle size={20} />
             </button>
 
-            <h3 className="text-base font-black text-[#0A1B44] flex items-center gap-1.5 mb-4">
-              <Plus className="text-[#0055ff]" />
+            <h3 className="text-base font-black text-[#061E8A] flex items-center gap-1.5 mb-4">
+              <Plus className="text-[#061E8A]" />
               Register New Driver
             </h3>
 
@@ -2104,7 +2104,7 @@ export default function AmbulanceManagement() {
                     />
                     <label 
                       htmlFor="driver-profile-upload"
-                      className="border border-dashed border-slate-350 hover:border-[#0055ff]/40 text-slate-500 hover:text-[#0055ff] px-4 py-3 rounded-xl cursor-pointer flex items-center gap-1.5 transition-all bg-slate-50/50"
+                      className="border border-dashed border-slate-350 hover:border-[#061E8A]/40 text-slate-500 hover:text-[#061E8A] px-4 py-3 rounded-xl cursor-pointer flex items-center gap-1.5 transition-all bg-slate-50/50"
                     >
                       <Upload size={14} /> {uploadingProfile ? "Uploading..." : "Upload Profile Photo"}
                     </label>
@@ -2128,7 +2128,7 @@ export default function AmbulanceManagement() {
                     />
                     <label 
                       htmlFor="driver-doc-upload"
-                      className="border border-dashed border-slate-350 hover:border-[#0055ff]/40 text-slate-500 hover:text-[#0055ff] px-4 py-3 rounded-xl cursor-pointer flex items-center gap-1.5 transition-all bg-slate-50/50"
+                      className="border border-dashed border-slate-350 hover:border-[#061E8A]/40 text-slate-500 hover:text-[#061E8A] px-4 py-3 rounded-xl cursor-pointer flex items-center gap-1.5 transition-all bg-slate-50/50"
                     >
                       <Upload size={14} /> {uploadingDoc ? "Uploading..." : "Upload License Doc"}
                     </label>
@@ -2151,7 +2151,7 @@ export default function AmbulanceManagement() {
                 </button>
                 <button
                   type="submit"
-                  className="bg-[#0055ff] hover:bg-blue-700 text-white px-4 py-2 rounded-xl cursor-pointer"
+                  className="bg-[#061E8A] hover:bg-[#04155f] text-white px-4 py-2 rounded-xl cursor-pointer"
                 >
                   Save Driver
                 </button>
@@ -2172,13 +2172,13 @@ export default function AmbulanceManagement() {
               <XCircle size={20} />
             </button>
 
-            <h3 className="text-base font-black text-[#0A1B44] flex items-center gap-1.5 mb-4">
-              <Calendar className="text-[#0055ff]" />
+            <h3 className="text-base font-black text-[#061E8A] flex items-center gap-1.5 mb-4">
+              <Calendar className="text-[#061E8A]" />
               Schedule Driver Duty Shift
             </h3>
 
             {isQuickShift && (
-              <div className="bg-blue-50/50 border border-blue-100 rounded-2xl p-3 mb-4 flex items-center justify-between text-xs text-[#0A1B44]">
+              <div className="bg-blue-50 border border-blue-100 rounded-2xl p-3 mb-4 flex items-center justify-between text-xs text-[#061E8A]">
                 <div>
                   <span className="text-slate-400 block font-bold uppercase text-[9px] tracking-wider">Driver</span>
                   <span className="font-black text-sm">{drivers.find(d => String(d.id) === newShiftData.driverId)?.fullName || "Driver"}</span>
@@ -2255,7 +2255,7 @@ export default function AmbulanceManagement() {
                 </button>
                 <button
                   type="submit"
-                  className="bg-[#0055ff] hover:bg-blue-700 text-white px-4 py-2 rounded-xl cursor-pointer"
+                  className="bg-[#061E8A] hover:bg-[#04155f] text-white px-4 py-2 rounded-xl cursor-pointer"
                 >
                   Schedule Shift
                 </button>
@@ -2276,8 +2276,8 @@ export default function AmbulanceManagement() {
               <XCircle size={20} />
             </button>
 
-            <h3 className="text-base font-black text-[#0A1B44] flex items-center gap-1.5 mb-4">
-              <Edit className="text-[#0055ff]" size={16} />
+            <h3 className="text-base font-black text-[#061E8A] flex items-center gap-1.5 mb-4">
+              <Edit className="text-[#061E8A]" size={16} />
               Edit Vehicle Details
             </h3>
 
@@ -2329,7 +2329,7 @@ export default function AmbulanceManagement() {
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="border border-blue-200 rounded-xl p-2.5 bg-blue-50/10 shadow-sm col-span-1">
-                  <label className="block text-[#0055ff] mb-1.5 font-black text-xs">Fitness Cert Expiry (EDITABLE)</label>
+                  <label className="block text-[#061E8A] mb-1.5 font-black text-xs">Fitness Cert Expiry (EDITABLE)</label>
                   <input
                     type="date"
                     required
@@ -2339,7 +2339,7 @@ export default function AmbulanceManagement() {
                   />
                 </div>
                 <div className="border border-blue-200 rounded-xl p-2.5 bg-blue-50/10 shadow-sm col-span-1">
-                  <label className="block text-[#0055ff] mb-1.5 font-black text-xs">Insurance Expiry (EDITABLE)</label>
+                  <label className="block text-[#061E8A] mb-1.5 font-black text-xs">Insurance Expiry (EDITABLE)</label>
                   <input
                     type="date"
                     required
@@ -2369,7 +2369,7 @@ export default function AmbulanceManagement() {
                 </button>
                 <button
                   type="submit"
-                  className="bg-[#0055ff] hover:bg-blue-700 text-white px-4 py-2 rounded-xl cursor-pointer"
+                  className="bg-[#061E8A] hover:bg-[#04155f] text-white px-4 py-2 rounded-xl cursor-pointer"
                 >
                   Update Vehicle
                 </button>
@@ -2399,7 +2399,7 @@ export default function AmbulanceManagement() {
                 </div>
               )}
               <div>
-                <h3 className="text-lg font-black text-[#0A1B44]">{currentDriverForDetail.fullName}</h3>
+                <h3 className="text-lg font-black text-[#061E8A]">{currentDriverForDetail.fullName}</h3>
                 <span className={`inline-block mt-1 px-2.5 py-0.5 rounded text-[10px] font-black uppercase ${
                   currentDriverForDetail.status === "Active" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" :
                   currentDriverForDetail.status === "Inactive" ? "bg-slate-50 text-slate-500 border border-slate-200" : "bg-red-50 text-red-700 border border-red-200"
@@ -2412,8 +2412,8 @@ export default function AmbulanceManagement() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs font-semibold text-slate-600">
               {/* Left Column: Details */}
               <div className="space-y-4">
-                <h4 className="font-black text-xs text-[#0A1B44] uppercase tracking-wider border-b border-slate-100 pb-1 flex items-center gap-1">
-                  <UserRound size={12} className="text-[#0055ff]" /> Registry Information
+                <h4 className="font-black text-xs text-[#061E8A] uppercase tracking-wider border-b border-slate-100 pb-1 flex items-center gap-1">
+                  <UserRound size={12} className="text-[#061E8A]" /> Registry Information
                 </h4>
                 <div className="space-y-2">
                   <div className="flex justify-between">
@@ -2434,7 +2434,7 @@ export default function AmbulanceManagement() {
                         href={currentDriverForDetail.licenseDocUrl} 
                         target="_blank" 
                         rel="noreferrer"
-                        className="bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[#0055ff] font-bold p-3 rounded-xl flex items-center justify-center gap-1.5 transition-all text-center"
+                        className="bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[#061E8A] font-bold p-3 rounded-xl flex items-center justify-center gap-1.5 transition-all text-center"
                       >
                         <FileText size={14} /> View License Document
                       </a>
@@ -2449,8 +2449,8 @@ export default function AmbulanceManagement() {
 
               {/* Right Column: Shifts and Trips */}
               <div className="space-y-4">
-                <h4 className="font-black text-xs text-[#0A1B44] uppercase tracking-wider border-b border-slate-100 pb-1 flex items-center gap-1">
-                  <Calendar size={12} className="text-[#0055ff]" /> Weekly Shift Schedule
+                <h4 className="font-black text-xs text-[#061E8A] uppercase tracking-wider border-b border-slate-100 pb-1 flex items-center gap-1">
+                  <Calendar size={12} className="text-[#061E8A]" /> Weekly Shift Schedule
                 </h4>
                 {driverDetailShifts.length === 0 ? (
                   <div className="text-slate-400 italic p-3 bg-slate-50 border border-dashed rounded-xl text-center">
@@ -2461,14 +2461,14 @@ export default function AmbulanceManagement() {
                     {driverDetailShifts.map((s, i) => (
                       <div key={i} className="flex justify-between items-center p-2 bg-slate-50 border border-slate-100 rounded-lg">
                         <span className="font-bold text-slate-700">{s.shiftDate}</span>
-                        <span className="text-[#0055ff] font-bold font-mono">{s.startTime.substring(0,5)} - {s.endTime.substring(0,5)}</span>
+                        <span className="text-[#061E8A] font-bold font-mono">{s.startTime.substring(0,5)} - {s.endTime.substring(0,5)}</span>
                       </div>
                     ))}
                   </div>
                 )}
 
-                <h4 className="font-black text-xs text-[#0A1B44] uppercase tracking-wider border-b border-slate-100 pb-1 pt-2 flex items-center gap-1">
-                  <Activity size={12} className="text-[#0055ff]" /> Assigned Trips
+                <h4 className="font-black text-xs text-[#061E8A] uppercase tracking-wider border-b border-slate-100 pb-1 pt-2 flex items-center gap-1">
+                  <Activity size={12} className="text-[#061E8A]" /> Assigned Trips
                 </h4>
                 {driverDetailBookings.length === 0 ? (
                   <div className="text-slate-400 italic p-3 bg-slate-50 border border-dashed rounded-xl text-center">
@@ -2480,7 +2480,7 @@ export default function AmbulanceManagement() {
                       <div key={i} className="p-2 bg-slate-50 border border-slate-100 rounded-lg flex flex-col gap-0.5">
                         <div className="flex justify-between font-bold">
                           <span className="text-slate-700">{b.patientName}</span>
-                          <span className="text-[#0055ff]">{b.status}</span>
+                          <span className="text-[#061E8A]">{b.status}</span>
                         </div>
                         <div className="text-[10px] text-slate-400">
                           {b.pickupLocation} ➔ {b.destination}
@@ -2496,7 +2496,7 @@ export default function AmbulanceManagement() {
               <button
                 type="button"
                 onClick={() => setIsDriverDetailModalOpen(false)}
-                className="bg-[#0A1B44] hover:bg-blue-950 text-white font-bold px-5 py-2 rounded-xl transition-all cursor-pointer"
+                className="bg-[#061E8A] hover:bg-[#04155f] text-white font-bold px-5 py-2 rounded-xl transition-all cursor-pointer"
               >
                 Close Profile
               </button>

@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import NurseSettings from '../NurseSettings'
 
@@ -8,11 +8,14 @@ vi.mock('../../context/NurseProfileContext', () => ({
   useNurseProfile: () => ({
     profile: {
       id: 'N-101',
+      nurseId: 'N-101',
       name: 'Jane Doe',
-      age: '30',
+      nic: '998877665v',
+      dob: '1995-10-10',
+      nurseCategory: 'General Nurse',
       phone: '1234567890',
       email: 'jane@hms.com',
-      department: 'Ward A'
+      wardNumber: 'Ward A'
     },
     updateProfile: vi.fn(),
     assignmentType: 'NURSE'
@@ -31,11 +34,27 @@ vi.mock('../../../../services/nurseService', () => ({
   }
 }))
 
+// Mock react-router-dom
+vi.mock('react-router-dom', () => ({
+  useNavigate: () => vi.fn()
+}))
+
 describe('NurseSettings Component', () => {
-  it('renders internal nurse settings form fields', () => {
+  it('renders internal nurse settings form fields', async () => {
     render(<NurseSettings />)
+    
+    // Wait for text data to render
+    expect(screen.getAllByText('Jane Doe')[0]).toBeInTheDocument()
+    expect(screen.getByText('jane@hms.com')).toBeInTheDocument()
+
+    // Click Edit Profile
+    const editButton = screen.getByText('Edit Profile')
+    fireEvent.click(editButton)
+
+    // Verify it is in inputs now
     expect(screen.getByDisplayValue('Jane Doe')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('N-101')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('30')).toBeInTheDocument()
+    expect(screen.getAllByText(/N-101/)[0]).toBeInTheDocument()
+    expect(screen.getAllByText(/998877665v/)[0]).toBeInTheDocument()
+    expect(screen.getAllByText(/1995-10-10/)[0]).toBeInTheDocument()
   })
 })

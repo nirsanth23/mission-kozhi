@@ -10,7 +10,6 @@ import {
   Microscope, 
   Package, 
   Settings, 
-  HelpCircle,
   LogOut,
   ChevronDown,
   ShieldCheck,
@@ -153,16 +152,6 @@ const Sidebar = () => {
             >
               <Settings size={18} />
               <span>Settings</span>
-            </button>
-            <button
-              onClick={() => {
-                setIsDropdownOpen(false);
-                navigate("/lab/support");
-              }}
-              className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-white/80 hover:text-white hover:bg-white/5 rounded-xl transition-all"
-            >
-              <HelpCircle size={18} />
-              <span>Support</span>
             </button>
             <div className="h-[1px] bg-white/10 my-1.5 mx-2" />
             <button

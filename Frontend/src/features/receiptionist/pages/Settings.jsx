@@ -1,27 +1,27 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { User, Lock, Bell, Shield, Save, Camera, Eye, EyeOff, Monitor, Smartphone, History, CheckCircle2, AlertCircle, Loader2, Edit3, X } from 'lucide-react';
-import { getReceptionistProfile, updateReceptionistProfile } from '../services/receptionistService';
+import { User, Lock, Bell, Shield, Save, Camera, Eye, EyeOff, Monitor, Smartphone, History, CheckCircle2, AlertCircle, Loader2, Edit3, X, RefreshCw, Settings as SettingsIcon } from 'lucide-react';
+import { getReceptionistProfile, updateReceptionistProfile, getAuthHeaders } from '../services/receptionistService';
 import { changePassword, logout } from '../../auth/services/authService';
 import { useNavigate } from 'react-router-dom';
+import Swal from 'sweetalert2';
 
 const Settings = () => {
-  // This page allows the receptionist to manage their profile and account security.
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('profile');
   const fileInputRef = useRef(null);
 
-  // Receptionist Profile States
+  // Profile data and editing state
   const [profile, setProfile] = useState(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
+  const [profilePic, setProfilePic] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState('');
   const [isEditMode, setIsEditMode] = useState(false);
-  const [profilePic, setProfilePic] = useState('');
 
-  // Password States
+  // Password change form state
   const [loadingPass, setLoadingPass] = useState(false);
   const [passError, setPassError] = useState('');
   const [passSuccess, setPassSuccess] = useState(false);
@@ -34,13 +34,15 @@ const Settings = () => {
     confirmPassword: ''
   });
 
-  // Notification States
+  // Notification preferences state
   const [notifAppt, setNotifAppt] = useState(true);
-
   const [notifSound, setNotifSound] = useState(false);
 
+  // Security & Privacy settings state
+  const [sessionTimeout, setSessionTimeout] = useState("30");
+  const [twoFactor, setTwoFactor] = useState(true);
 
-  // Load receptionist profile on mount
+  // Fetch profile on initial load
   useEffect(() => {
     const loadProfile = async () => {
       try {
@@ -67,6 +69,7 @@ const Settings = () => {
     { id: 'profile', name: 'Profile', icon: User },
     { id: 'security', name: 'Security', icon: Lock },
     { id: 'notifications', name: 'Notifications', icon: Bell },
+    { id: 'privacy', name: 'Privacy', icon: Shield },
   ];
 
   const handleProfileClick = () => {
@@ -84,7 +87,6 @@ const Settings = () => {
     }
   };
 
-  // Save the receptionist's updated profile information (like phone or photo).
   const handleSaveProfile = async () => {
     try {
       setIsSaving(true);
@@ -108,6 +110,7 @@ const Settings = () => {
 
   const handleCancelEdit = () => {
     setIsEditMode(false);
+    // Reset fields to original values
     if (profile) {
       setPhone(profile.phone || '');
       setProfilePic(profile.profilePic || '');
@@ -115,11 +118,10 @@ const Settings = () => {
     setSaveMessage('');
   };
 
-  // Handle password changes. This will also log the user out for security.
   const handlePasswordSubmit = async (e) => {
     e.preventDefault();
     setPassError('');
-    
+
     if (passData.newPassword !== passData.confirmPassword) {
       setPassError("New passwords do not match");
       return;
@@ -129,10 +131,13 @@ const Settings = () => {
     try {
       await changePassword(passData.currentPassword, passData.newPassword);
       setPassSuccess(true);
+
+      // Delay logout to show success message
       setTimeout(() => {
         logout();
         navigate('/login');
       }, 2000);
+
     } catch (err) {
       setPassError(err.message || "Failed to update password");
     } finally {
@@ -141,231 +146,419 @@ const Settings = () => {
   };
 
   return (
-    <div className="flex flex-col gap-6 h-full px-8 py-6 bg-[#F9F9F9] animate-in fade-in duration-500">
-      <h1 className="text-[24px] font-bold text-gray-900 tracking-tight shrink-0">Settings</h1>
-
-      <div className="flex flex-1 gap-8 min-h-0">
-        <div className="w-[220px] flex flex-col gap-2 shrink-0">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-4 px-6 py-3.5 rounded-2xl font-bold text-[13px] transition-all ${
-                  activeTab === tab.id ? 'bg-[#53B4E4] text-white shadow-md' : 'bg-white text-gray-500 hover:bg-gray-50 border border-gray-100'
-                }`}
-              >
-                <Icon size={18} />
-                {tab.name}
-              </button>
-            );
-          })}
+    <div className="flex flex-col gap-6 h-full px-8 py-6 bg-[#F8F9FB] font-['Poppins',sans-serif] overflow-auto animate-in fade-in duration-500">
+      <div className="max-w-6xl mx-auto w-full flex flex-col gap-6">
+        
+        {/* Breadcrumb */}
+        <div className="flex items-center gap-2 text-xs text-gray-400 font-medium">
+          <span className="hover:text-[#061E8A] cursor-pointer transition-colors" onClick={() => navigate('/receptionist')}>Dashboard</span>
+          <span>›</span>
+          <span className="text-gray-600 font-semibold">Settings</span>
         </div>
 
-        <div className="flex-1 bg-white rounded-[2rem] shadow-[4px_0_20px_rgba(0,0,0,0.05)] overflow-hidden flex flex-col">
-          {activeTab === 'profile' && (
-            <div className="flex flex-col h-full">
-              {loadingProfile ? (
-                <div className="text-gray-500 p-10 flex items-center gap-2">
-                  <Loader2 className="animate-spin" size={20} />
-                  Loading profile...
-                </div>
-              ) : profile ? (
-                <>
-                  <div className="flex-shrink-0 border-b border-gray-100 p-6">
-                    <div className="flex items-center gap-8">
-                      <div 
-                        className={`relative group ${isEditMode ? 'cursor-pointer' : 'cursor-default'}`} 
-                        onClick={handleProfileClick}
-                      >
-                        <div className={`w-24 h-24 rounded-full overflow-hidden bg-gray-100 border-4 ${isEditMode ? 'border-[#53B4E4]/20' : 'border-[#F4F5F7]'} transition-all ${isEditMode ? 'group-hover:opacity-80' : ''}`}>
-                          <img src={profilePic || "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop"} alt="Receptionist" className="w-full h-full object-cover" />
-                        </div>
-                        {isEditMode && (
-                          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/20 rounded-full">
-                            <Camera className="text-white" size={24} />
+        {/* Title */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight flex items-center gap-2">
+              <SettingsIcon className="text-[#061E8A]" size={26} />
+              Settings
+            </h1>
+            <p className="text-sm text-gray-400 font-medium mt-0.5">
+              Manage your profile, preferences and account settings
+            </p>
+          </div>
+        </div>
+
+        <div className="flex gap-8 min-h-0">
+          
+          {/* Sidebar navigation tabs */}
+          <div className="w-[220px] flex flex-col gap-2 shrink-0">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex items-center gap-4 px-6 py-3.5 rounded-2xl font-bold text-[13px] transition-all cursor-pointer ${
+                    activeTab === tab.id 
+                      ? 'bg-[#061E8A] text-white shadow-md border-none' 
+                      : 'bg-white text-gray-500 hover:bg-gray-50 border border-gray-100'
+                  }`}
+                >
+                  <Icon size={18} />
+                  {tab.name}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Main settings content panel */}
+          <div className="flex-1 bg-white rounded-[2rem] shadow-[4px_0_20px_rgba(0,0,0,0.05)] overflow-hidden flex flex-col min-h-[500px]">
+
+            {/* Profile Tab */}
+            {activeTab === 'profile' && (
+              <div className="flex flex-col h-full overflow-y-auto">
+                {loadingProfile ? (
+                  <div className="flex items-center gap-2 text-gray-500 p-10 font-semibold">
+                    <Loader2 className="animate-spin text-[#061E8A]" size={20} />
+                    Loading profile...
+                  </div>
+                ) : profile ? (
+                  <div className="flex flex-col gap-0">
+
+                    {/* ── HERO BANNER ─────────────────────────────────────────────── */}
+                    <div className="relative bg-gradient-to-br from-[#061E8A] to-[#0A2FA8] rounded-t-[2rem] px-8 pt-8 pb-8 overflow-hidden text-left">
+                      {/* Subtle decorative circles */}
+                      <div className="absolute -top-8 -right-8 w-40 h-40 bg-white/5 rounded-full" />
+                      <div className="absolute -bottom-12 -left-4 w-32 h-32 bg-white/5 rounded-full" />
+
+                      <div className="relative flex items-center gap-6">
+                        {/* Profile picture */}
+                        <div
+                          className={`relative group ${isEditMode ? 'cursor-pointer' : 'cursor-default'}`}
+                          onClick={handleProfileClick}
+                        >
+                          <div className="w-24 h-24 rounded-full overflow-hidden border-4 border-white/30 shadow-xl bg-gray-150">
+                            <img
+                              src={profilePic || "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop"}
+                              alt="Receptionist"
+                              className="w-full h-full object-cover"
+                            />
                           </div>
-                        )}
-                        <input type="file" ref={fileInputRef} onChange={handleFileChange} className="hidden" accept="image/*" />
-                      </div>
-                      <div>
-                        <h3 className="text-[18px] font-bold text-gray-900">{name || 'Unnamed'}</h3>
-                        <p className="text-gray-500 text-[13px]">Receptionist • ID: {profile.receptionistId}</p>
+                          {isEditMode && (
+                            <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/30 rounded-full">
+                              <Camera className="text-white" size={22} />
+                            </div>
+                          )}
+                          <input type="file" ref={fileInputRef} onChange={handleFileChange} className="hidden" accept="image/*" />
+                          {/* Online dot */}
+                          <span className="absolute bottom-1 right-1 w-4 h-4 bg-emerald-400 border-2 border-white rounded-full" />
+                        </div>
+
+                        {/* Name and role */}
+                        <div className="flex flex-col gap-1.5">
+                          <h2 className="text-2xl font-black text-white tracking-tight">{name || 'Unnamed Receptionist'}</h2>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs font-bold bg-white/15 text-white px-3 py-1 rounded-full">
+                              Receptionist
+                            </span>
+                            <span className="text-xs font-bold bg-white/10 text-white/80 px-3 py-1 rounded-full">
+                              ID: {profile.receptionistId}
+                            </span>
+                          </div>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="flex-1 overflow-auto p-6 text-left">
-                    <div className="flex flex-col gap-4">
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="flex flex-col gap-2">
-                          <label className="text-[13px] font-bold text-gray-700">Full Name *</label>
-                          <input type="text" value={name} disabled className="bg-[#F0F5F9] rounded-xl px-4 py-3 text-[14px] outline-none text-gray-500 cursor-not-allowed" />
-                        </div>
-                        <div className="flex flex-col gap-2">
-                          <label className="text-[13px] font-bold text-gray-700">Receptionist ID</label>
-                          <input type="text" value={profile.receptionistId} disabled className="bg-[#F0F5F9] rounded-xl px-4 py-3 text-[14px] outline-none text-gray-500 cursor-not-allowed" />
-                        </div>
-                        <div className="flex flex-col gap-2">
-                          <label className="text-[13px] font-bold text-gray-700">Email Address</label>
-                          <input type="email" value={email} disabled className="bg-[#F0F5F9] rounded-xl px-4 py-3 text-[14px] outline-none text-gray-500 cursor-not-allowed" />
-                        </div>
-                        <div className="flex flex-col gap-2">
-                          <label className="text-[13px] font-bold text-gray-700">Phone Number</label>
-                          {isEditMode ? (
-                            <input 
-                              type="text" 
-                              value={phone} 
-                              onChange={(e) => setPhone(e.target.value)}
-                              className="bg-white border-2 border-[#53B4E4]/20 focus:border-[#53B4E4] rounded-xl px-4 py-3 text-[14px] font-medium outline-none transition-all shadow-sm" 
-                              placeholder="Enter phone number"
-                              autoFocus
-                            />
-                          ) : (
-                            <input type="text" value={phone} disabled className="bg-[#F0F5F9] rounded-xl px-4 py-3 text-[14px] outline-none text-gray-500 cursor-not-allowed" />
-                          )}
+                    {/* ── INFO + QUICK ACTIONS GRID ────────────────────────────────── */}
+                    <div className="grid grid-cols-2 gap-4 px-8 mt-6 text-left">
+                      {/* Contact Info card */}
+                      <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm flex flex-col gap-3">
+                        <h4 className="text-[11px] font-bold text-gray-400 uppercase tracking-widest">Contact Info</h4>
+                        <div className="flex flex-col gap-2.5">
+                          <div>
+                            <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Email</p>
+                            <p className="text-[13px] font-bold text-gray-700 mt-0.5">{email || '—'}</p>
+                          </div>
+                          <div>
+                            <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Phone</p>
+                            {isEditMode ? (
+                              <input
+                                type="text"
+                                value={phone}
+                                onChange={(e) => setPhone(e.target.value)}
+                                className="mt-0.5 w-full bg-white border-2 border-[#061E8A]/20 focus:border-[#061E8A] rounded-xl px-3 py-2 text-[13px] font-medium outline-none transition-all"
+                                placeholder="Enter phone number"
+                                autoFocus
+                              />
+                            ) : (
+                              <p className="text-[13px] font-bold text-gray-700 mt-0.5">{phone || '—'}</p>
+                            )}
+                          </div>
                         </div>
                       </div>
 
+                      {/* Work Info card */}
+                      <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm flex flex-col gap-3">
+                        <h4 className="text-[11px] font-bold text-gray-400 uppercase tracking-widest">Work Info</h4>
+                        <div className="flex flex-col gap-2.5">
+                          <div>
+                            <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Role</p>
+                            <p className="text-[13px] font-bold text-gray-700 mt-0.5">Receptionist</p>
+                          </div>
+                          <div>
+                            <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Full Name</p>
+                            <p className="text-[13px] font-bold text-gray-700 mt-0.5">{name || '—'}</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* ── QUICK ACTIONS ────────────────────────────────────────────── */}
+                    <div className="px-8 mt-6 mb-4 text-left">
+                      <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
+                        <h4 className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-3">Quick Actions</h4>
+                        <div className="flex gap-3 flex-wrap">
+                          <button
+                            onClick={() => setActiveTab('security')}
+                            className="flex items-center gap-2 bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-700 px-4 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer"
+                          >
+                            <Lock size={14} />
+                            Change Password
+                          </button>
+                          <button
+                            onClick={() => setActiveTab('notifications')}
+                            className="flex items-center gap-2 bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-700 px-4 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer"
+                          >
+                            <Bell size={14} />
+                            Notifications
+                          </button>
+                          <button
+                            onClick={() => setActiveTab('privacy')}
+                            className="flex items-center gap-2 bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-700 px-4 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer"
+                          >
+                            <Shield size={14} />
+                            Privacy & Safety
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* ── SAVE / EDIT BUTTONS ──────────────────────────────────────── */}
+                    <div className="px-8 pb-8 text-left">
                       {saveMessage && (
-                        <div className={`py-3 px-4 rounded-xl text-[13px] font-medium flex items-center gap-2 animate-in fade-in slide-in-from-top-2 ${saveMessage.includes('successfully') ? 'bg-green-50 text-green-700 border border-green-100' : 'bg-red-50 text-red-700 border border-red-100'}`}>
+                        <div className={`mb-3 py-3 px-4 rounded-xl text-[13px] font-medium flex items-center gap-2 ${
+                          saveMessage.includes('successfully')
+                            ? 'bg-green-50 text-green-700 border border-green-100'
+                            : 'bg-red-50 text-red-700 border border-red-100'
+                        }`}>
                           {saveMessage.includes('successfully') ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
                           {saveMessage}
                         </div>
                       )}
-
-                      <div className="flex gap-2 mt-2">
+                      <div className="flex gap-2">
                         {!isEditMode ? (
-                          <button onClick={() => setIsEditMode(true)} className="flex items-center gap-2 bg-[#53B4E4] hover:bg-[#4a9fd6] text-white px-6 py-3 rounded-xl font-bold text-[13px] transition-all shadow-md active:scale-[0.98]">
-                            <Edit3 size={18} />
+                          <button
+                            onClick={() => setIsEditMode(true)}
+                            className="flex items-center gap-2 bg-[#061E8A] hover:bg-[#041357] text-white px-6 py-3 rounded-xl font-bold text-[13px] transition-all shadow-md active:scale-[0.98] cursor-pointer border-none"
+                          >
+                            <Edit3 size={16} />
                             Edit Profile
                           </button>
                         ) : (
                           <div className="flex gap-2">
-                            <button onClick={handleSaveProfile} disabled={isSaving} className="flex items-center gap-2 bg-[#53B4E4] hover:bg-[#4a9fd6] disabled:bg-gray-300 text-white px-6 py-3 rounded-xl font-bold text-[13px] transition-all shadow-md active:scale-[0.98]">
-                              {isSaving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
+                            <button
+                              onClick={handleSaveProfile}
+                              disabled={isSaving}
+                              className="flex items-center gap-2 bg-[#061E8A] hover:bg-[#041357] disabled:bg-gray-300 text-white px-6 py-3 rounded-xl font-bold text-[13px] transition-all shadow-md active:scale-[0.98] cursor-pointer border-none"
+                            >
+                              {isSaving ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />}
                               {isSaving ? 'Saving...' : 'Save Changes'}
                             </button>
-                            <button onClick={handleCancelEdit} disabled={isSaving} className="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-600 px-6 py-3 rounded-xl font-bold text-[13px] transition-all active:scale-[0.98]">
-                              <X size={18} />
+                            <button
+                              onClick={handleCancelEdit}
+                              disabled={isSaving}
+                              className="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-600 px-6 py-3 rounded-xl font-bold text-[13px] transition-all active:scale-[0.98] cursor-pointer border-none"
+                            >
+                              <X size={16} />
                               Cancel
                             </button>
                           </div>
                         )}
                       </div>
                     </div>
-                  </div>
-                </>
-              ) : (
-                <div className="text-red-500 p-10 flex items-center gap-2 text-left">
-                  <AlertCircle size={20} />
-                  Failed to load profile. Please check your connection.
-                </div>
-              )}
-            </div>
-          )}
 
-          {activeTab === 'security' && (
-            <div className="flex-1 overflow-y-auto p-10">
-              <div className="max-w-md animate-in fade-in duration-300 text-left">
-                <div className="flex items-center gap-3 mb-8">
-                  <div className="p-2.5 bg-blue-50 rounded-xl">
-                    <Lock className="text-[#53B4E4]" size={20} />
-                  </div>
-                  <h3 className="text-lg font-bold text-gray-900">Security Settings</h3>
-                </div>
-
-                {passSuccess ? (
-                  <div className="flex flex-col items-center justify-center py-8 text-center animate-in zoom-in duration-300">
-                    <div className="w-16 h-16 bg-green-50 rounded-full flex items-center justify-center mb-4">
-                      <CheckCircle2 className="text-green-500" size={32} />
-                    </div>
-                    <h3 className="text-xl font-bold text-gray-900">Password Changed!</h3>
-                    <p className="text-gray-500 mt-2 text-sm">Your password has been updated successfully. Logging out...</p>
                   </div>
                 ) : (
-                  <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-6">
-                    {passError && (
-                      <div className="p-4 bg-red-50 border border-red-100 rounded-2xl flex items-start gap-3 text-red-600 text-sm">
-                        <AlertCircle size={18} className="shrink-0 mt-0.5" />
-                        <p>{passError}</p>
-                      </div>
-                    )}
-
-                    <div className="relative flex flex-col gap-2">
-                      <label className="text-[13px] font-bold text-gray-700">Current Password</label>
-                      <input type={showCurrentPass ? "text" : "password"} value={passData.currentPassword} onChange={(e) => setPassData({...passData, currentPassword: e.target.value})} required className="bg-[#F0F5F9] rounded-xl px-4 py-3 text-[14px] outline-none pr-12 focus:ring-2 focus:ring-blue-100" placeholder="••••••••" />
-                      <button type="button" onClick={() => setShowCurrentPass(!showCurrentPass)} className="absolute right-4 top-10 text-gray-400">
-                        {showCurrentPass ? <EyeOff size={18} /> : <Eye size={18} />}
-                      </button>
-                    </div>
-                    <div className="relative flex flex-col gap-2">
-                      <label className="text-[13px] font-bold text-gray-700">New Password</label>
-                      <input type={showNewPass ? "text" : "password"} value={passData.newPassword} onChange={(e) => setPassData({...passData, newPassword: e.target.value})} required className="bg-[#F0F5F9] rounded-xl px-4 py-3 text-[14px] outline-none pr-12 focus:ring-2 focus:ring-blue-100" placeholder="Min. 8 characters" />
-                      <button type="button" onClick={() => setShowNewPass(!showNewPass)} className="absolute right-4 top-10 text-gray-400">
-                        {showNewPass ? <EyeOff size={18} /> : <Eye size={18} />}
-                      </button>
-                    </div>
-                    <div className="relative flex flex-col gap-2">
-                      <label className="text-[13px] font-bold text-gray-700">Confirm New Password</label>
-                      <input type={showConfirmPass ? "text" : "password"} value={passData.confirmPassword} onChange={(e) => setPassData({...passData, confirmPassword: e.target.value})} required className="bg-[#F0F5F9] rounded-xl px-4 py-3 text-[14px] outline-none pr-12 focus:ring-2 focus:ring-blue-100" placeholder="Repeat new password" />
-                      <button type="button" onClick={() => setShowConfirmPass(!showConfirmPass)} className="absolute right-4 top-10 text-gray-400">
-                        {showConfirmPass ? <EyeOff size={18} /> : <Eye size={18} />}
-                      </button>
-                    </div>
-
-                    <button type="submit" disabled={loadingPass} className="bg-[#53B4E4] hover:bg-[#4a9fd6] text-white font-bold py-3.5 rounded-xl transition-all flex items-center justify-center gap-2 disabled:opacity-70">
-                      {loadingPass ? <Loader2 className="animate-spin" size={18} /> : <Lock size={18} />}
-                      {loadingPass ? 'Updating...' : 'Update Password'}
-                    </button>
-                  </form>
+                  <div className="text-red-500 p-10 flex items-center gap-2 text-left">
+                    <AlertCircle size={20} />
+                    Failed to load profile. Please check your connection.
+                  </div>
                 )}
               </div>
-            </div>
-          )}
+            )}
 
-          {activeTab === 'notifications' && (
-            <div className="flex-1 overflow-y-auto p-10">
-              <div className="flex flex-col gap-6 animate-in fade-in duration-300 text-left">
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 bg-blue-50 rounded-xl">
-                    <Bell className="text-[#53B4E4]" size={20} />
+            {/* Security Settings Tab */}
+            {activeTab === 'security' && (
+              <div className="flex-1 overflow-y-auto p-10 text-left">
+                <div className="max-w-md animate-in fade-in duration-300">
+                  <div className="flex items-center gap-3 mb-8">
+                    <div className="p-2.5 bg-blue-50 rounded-xl">
+                      <Lock className="text-[#061E8A]" size={20} />
+                    </div>
+                    <h3 className="text-lg font-bold text-gray-900">Security Settings</h3>
                   </div>
-                  <h3 className="text-lg font-bold text-gray-900">Notification Preferences</h3>
+
+                  {passSuccess ? (
+                    <div className="flex flex-col items-center justify-center py-8 text-center animate-in zoom-in duration-300">
+                      <div className="w-16 h-16 bg-green-50 rounded-full flex items-center justify-center mb-4">
+                        <CheckCircle2 className="text-green-500" size={32} />
+                      </div>
+                      <h3 className="text-xl font-bold text-gray-900">Password Changed!</h3>
+                      <p className="text-gray-500 mt-2 text-sm">
+                        Your password has been updated successfully.<br />
+                        Logging out and redirecting to login...
+                      </p>
+                    </div>
+                  ) : (
+                    <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-6">
+                      {passError && (
+                        <div className="p-4 bg-red-50 border border-red-100 rounded-2xl flex items-start gap-3 text-red-600 text-sm">
+                          <AlertCircle size={18} className="shrink-0 mt-0.5" />
+                          <p>{passError}</p>
+                        </div>
+                      )}
+
+                      <div className="relative flex flex-col gap-2">
+                        <label className="text-[13px] font-bold text-gray-700">Current Password</label>
+                        <input
+                          type={showCurrentPass ? "text" : "password"}
+                          value={passData.currentPassword}
+                          onChange={(e) => setPassData({ ...passData, currentPassword: e.target.value })}
+                          required
+                          className="bg-[#F0F5F9] rounded-xl px-4 py-3 text-[14px] outline-none pr-12 focus:ring-2 focus:ring-blue-100"
+                          placeholder="••••••••"
+                        />
+                        <button type="button" onClick={() => setShowCurrentPass(!showCurrentPass)} className="absolute right-4 top-10 text-gray-400 border-none bg-transparent cursor-pointer">
+                          {showCurrentPass ? <EyeOff size={18} /> : <Eye size={18} />}
+                        </button>
+                      </div>
+                      <div className="relative flex flex-col gap-2">
+                        <label className="text-[13px] font-bold text-gray-700">New Password</label>
+                        <input
+                          type={showNewPass ? "text" : "password"}
+                          value={passData.newPassword}
+                          onChange={(e) => setPassData({ ...passData, newPassword: e.target.value })}
+                          required
+                          className="bg-[#F0F5F9] rounded-xl px-4 py-3 text-[14px] outline-none pr-12 focus:ring-2 focus:ring-blue-100"
+                          placeholder="Min. 8 characters"
+                        />
+                        <button type="button" onClick={() => setShowNewPass(!showNewPass)} className="absolute right-4 top-10 text-gray-400 border-none bg-transparent cursor-pointer">
+                          {showNewPass ? <EyeOff size={18} /> : <Eye size={18} />}
+                        </button>
+                      </div>
+                      <div className="relative flex flex-col gap-2">
+                        <label className="text-[13px] font-bold text-gray-700">Confirm New Password</label>
+                        <input
+                          type={showConfirmPass ? "text" : "password"}
+                          value={passData.confirmPassword}
+                          onChange={(e) => setPassData({ ...passData, confirmPassword: e.target.value })}
+                          required
+                          className="bg-[#F0F5F9] rounded-xl px-4 py-3 text-[14px] outline-none pr-12 focus:ring-2 focus:ring-blue-100"
+                          placeholder="Repeat new password"
+                        />
+                        <button type="button" onClick={() => setShowConfirmPass(!showConfirmPass)} className="absolute right-4 top-10 text-gray-400 border-none bg-transparent cursor-pointer">
+                          {showConfirmPass ? <EyeOff size={18} /> : <Eye size={18} />}
+                        </button>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={loadingPass}
+                        className="bg-[#061E8A] hover:bg-[#041357] text-white font-bold py-3.5 rounded-xl shadow-lg shadow-blue-900/10 transition-all flex items-center justify-center gap-2 disabled:opacity-70 cursor-pointer border-none"
+                      >
+                        {loadingPass ? <Loader2 className="animate-spin" size={18} /> : <Lock size={18} />}
+                        {loadingPass ? 'Updating...' : 'Update Password'}
+                      </button>
+                    </form>
+                  )}
                 </div>
-                
-                <div className="grid gap-4 max-w-2xl">
-                  <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
-                    <div className="flex gap-4 items-center">
-                      <Monitor className="text-[#53B4E4]" size={22} />
-                      <div>
-                        <p className="text-[14px] font-bold text-gray-800">New Appointment Alerts</p>
-                        <p className="text-[12px] text-gray-500">Get notified when a patient books a new appointment.</p>
-                      </div>
+              </div>
+            )}
+
+            {/* Notification Preferences Tab */}
+            {activeTab === 'notifications' && (
+              <div className="flex-1 overflow-y-auto p-10 text-left">
+                <div className="flex flex-col gap-6 animate-in fade-in duration-300">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2.5 bg-blue-50 rounded-xl">
+                      <Bell className="text-[#061E8A]" size={20} />
                     </div>
-                    <input type="checkbox" checked={notifAppt} onChange={() => setNotifAppt(!notifAppt)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#53B4E4] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
+                    <h3 className="text-lg font-bold text-gray-900">Notification Preferences</h3>
                   </div>
 
-
-
-                  <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
-                    <div className="flex gap-4 items-center">
-                      <Bell className="text-[#53B4E4]" size={22} />
-                      <div>
-                        <p className="text-[14px] font-bold text-gray-800">Alert Sounds</p>
-                        <p className="text-[12px] text-gray-500">Play a sound for incoming urgent notifications.</p>
+                  <div className="grid gap-4 max-w-2xl">
+                    <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
+                      <div className="flex gap-4 items-center">
+                        <Monitor className="text-[#061E8A]" size={22} />
+                        <div>
+                          <p className="text-[14px] font-bold text-gray-800">New Appointment Alerts</p>
+                          <p className="text-[12px] text-gray-500">Get notified when a patient books a new appointment.</p>
+                        </div>
                       </div>
+                      <input type="checkbox" checked={notifAppt} onChange={() => setNotifAppt(!notifAppt)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
                     </div>
-                    <input type="checkbox" checked={notifSound} onChange={() => setNotifSound(!notifSound)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative some cursor-pointer checked:bg-[#53B4E4] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
+
+                    <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
+                      <div className="flex gap-4 items-center">
+                        <Bell className="text-[#061E8A]" size={22} />
+                        <div>
+                          <p className="text-[14px] font-bold text-gray-800">Alert Sounds</p>
+                          <p className="text-[12px] text-gray-500">Play a sound for incoming urgent notifications.</p>
+                        </div>
+                      </div>
+                      <input type="checkbox" checked={notifSound} onChange={() => setNotifSound(!notifSound)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          )}
+            )}
 
+            {/* Privacy Settings Tab */}
+            {activeTab === 'privacy' && (
+              <div className="flex-1 overflow-y-auto p-10 text-left">
+                <div className="flex flex-col gap-8 animate-in fade-in duration-300">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2.5 bg-blue-50 rounded-xl">
+                      <Shield className="text-[#061E8A]" size={20} />
+                    </div>
+                    <h3 className="text-lg font-bold text-gray-900">Privacy & Security</h3>
+                  </div>
+
+                  <div className="grid gap-8 max-w-2xl">
+                    <div className="flex flex-col gap-3">
+                      <label className="text-[14px] font-bold text-gray-700">Automatic Session Timeout</label>
+                      <p className="text-[13px] text-gray-500 leading-relaxed">To protect sensitive patient data, your session will automatically end after a period of inactivity.</p>
+                      <select
+                        value={sessionTimeout}
+                        onChange={(e) => setSessionTimeout(e.target.value)}
+                        className="bg-[#F0F5F9] border border-gray-100 rounded-xl px-4 py-3.5 text-[14px] outline-none max-w-xs focus:ring-2 focus:ring-blue-100 transition-all font-medium"
+                      >
+                        <option value="15">15 Minutes</option>
+                        <option value="30">30 Minutes</option>
+                        <option value="60">60 Minutes</option>
+                      </select>
+                    </div>
+
+                    <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
+                      <div className="flex gap-4 items-center">
+                        <Shield className="text-[#061E8A]" size={22} />
+                        <div>
+                          <p className="text-[14px] font-bold text-gray-800">Two-Step Verification</p>
+                          <p className="text-[12px] text-gray-500">Add an extra layer of security to your account.</p>
+                        </div>
+                      </div>
+                      <input type="checkbox" checked={twoFactor} onChange={() => setTwoFactor(!twoFactor)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
+                    </div>
+
+                    <div className="p-5 bg-blue-50/50 rounded-2xl flex gap-4 items-start border border-blue-100">
+                      <History className="text-[#355B85] mt-1 shrink-0" size={20} />
+                      <div>
+                        <p className="text-[14px] font-bold text-[#355B85]">Security Auditing</p>
+                        <p className="text-[13px] text-[#355B85]/80 leading-relaxed mt-1">
+                          All receptionist portal actions and registration records are logged and monitored in compliance with medical data access policies.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+          </div>
 
         </div>
+
       </div>
     </div>
   );
