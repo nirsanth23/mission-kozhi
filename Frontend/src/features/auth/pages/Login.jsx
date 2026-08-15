@@ -387,7 +387,7 @@ export default function Login() {
                 </label>
                 <button
                   type="button"
-                  onClick={() => alert("Please contact your IT administrator to reset your password.")}
+                  onClick={() => navigate("/forgot-password")}
                   className="text-xs font-semibold text-[#0a1e56] hover:text-sky-600 hover:underline transition-colors cursor-pointer"
                 >
                   Forgot Password?

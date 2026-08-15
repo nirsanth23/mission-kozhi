@@ -2,8 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, Loader2, PlayCircle, MonitorStop, RefreshCcw, Cpu, FileText } from 'lucide-react';
 import Swal from 'sweetalert2';
-import Navbar from '../components/Navbar';
-import Sidebar from '../components/Sidebar';
 import { getLabRequests, sendToMachine } from '../services/labService';
 
 function TestProcessing() {
@@ -92,10 +90,6 @@ function TestProcessing() {
   };
 
   return (
-    <div className="flex flex-col h-screen bg-[#F8F9FB] font-['Poppins',sans-serif]">
-      <Navbar />
-      <div className="flex flex-1 overflow-hidden">
-        <Sidebar />
         <div className="flex-1 overflow-auto">
           <div className="px-8 py-6">
             {/* Breadcrumb */}
@@ -168,7 +162,14 @@ function TestProcessing() {
                         </div>
                         <div className="text-center px-4">
                           <Link to={`/lab/requests/${test.itemId}`} className="hover:text-[#061E8A] transition">
-                            <p className="font-bold text-gray-800">{test.testName}</p>
+                            <div className="flex flex-col items-center justify-center gap-0.5">
+                              <span className="font-bold text-gray-800">{test.testName}</span>
+                              {test.priority === 'high' && (
+                                <span className="bg-red-50 text-red-600 border border-red-100 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-widest flex items-center gap-1 w-fit mt-0.5">
+                                  <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse" /> Emergency
+                                </span>
+                              )}
+                            </div>
                             <div className="flex items-center justify-center gap-1.5 mt-1">
                               <span className="text-[10px] font-bold bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full uppercase tracking-wide">
                                 {test.testName?.toLowerCase().includes('cbc') || test.testName?.toLowerCase().includes('blood count') ? 'HEMATOLOGY' :
@@ -312,8 +313,6 @@ function TestProcessing() {
             </div>
           </div>
         </div>
-      </div>
-    </div>
   );
 }
 

@@ -3,8 +3,6 @@ import { User, Lock, Bell, Shield, Save, Camera, Eye, EyeOff, Monitor, Smartphon
 import { getLabProfile, updateLabProfile, getMySignature, uploadSignature, getLabDashboardStats } from '../services/labService';
 import { changePassword, logout } from '../../auth/services/authService';
 import { useNavigate, Link } from 'react-router-dom';
-import Navbar from '../components/Navbar';
-import Sidebar from '../components/Sidebar';
 import SignatureCanvas from 'react-signature-canvas';
 import Swal from 'sweetalert2';
 
@@ -229,10 +227,6 @@ const LabSettings = () => {
   };
 
   return (
-    <div className="flex flex-col h-screen bg-[#F8F9FB] font-['Poppins',sans-serif]">
-      <Navbar />
-      <div className="flex flex-1 overflow-hidden">
-        <Sidebar />
 
         <div className="flex-1 overflow-auto p-8">
           <div className="max-w-6xl mx-auto flex flex-col gap-6 h-full">
@@ -803,8 +797,6 @@ const LabSettings = () => {
             </div>
           </div>
         </div>
-      </div>
-    </div>
   );
 };
 

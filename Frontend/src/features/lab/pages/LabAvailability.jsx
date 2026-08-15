@@ -2,8 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { Search, Loader2, Microscope, CheckCircle2, XCircle, AlertCircle } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { Link } from 'react-router-dom';
-import Navbar from '../components/Navbar';
-import Sidebar from '../components/Sidebar';
 import { getAvailability, toggleAvailability, getLabProfile } from '../services/labService';
 
 function LabAvailability() {
@@ -58,10 +56,6 @@ function LabAvailability() {
   });
 
   return (
-    <div className="flex flex-col h-screen bg-[#F8F9FB] font-['Poppins',sans-serif]">
-      <Navbar />
-      <div className="flex flex-1 overflow-hidden">
-        <Sidebar />
         <div className="flex-1 overflow-auto">
           <div className="px-8 py-8 max-w-6xl mx-auto">
             {/* Breadcrumb */}
@@ -160,8 +154,6 @@ function LabAvailability() {
             )}
           </div>
         </div>
-      </div>
-    </div>
   );
 }
 

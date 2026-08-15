@@ -25,8 +25,6 @@ import {
   Beaker,
   Activity
 } from 'lucide-react';
-import Navbar from '../components/Navbar';
-import Sidebar from '../components/Sidebar';
 import { Link } from 'react-router-dom';
 import {
   getInventoryItems,
@@ -441,10 +439,7 @@ export default function LabInventory() {
 
 
   return (
-    <div className="flex flex-col h-screen bg-[#F8F9FB] font-['Poppins',sans-serif]">
-      <Navbar />
-      <div className="flex flex-1 overflow-hidden">
-        <Sidebar />
+    <>
         <div className="flex-1 overflow-auto">
           <div className="p-6 max-w-7xl mx-auto space-y-6">
 
@@ -1053,7 +1048,6 @@ export default function LabInventory() {
 
           </div>
         </div>
-      </div>
 
       {/* MODALS */}
       <Modal isOpen={isAddItemModalOpen} title="Add New Inventory Item" onClose={() => setAddItemModalOpen(false)}>
@@ -1200,7 +1194,7 @@ export default function LabInventory() {
         </div>
       </Modal>
 
-    </div>
+    </>
   );
 }
 

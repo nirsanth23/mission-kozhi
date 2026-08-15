@@ -43,7 +43,43 @@ public class UserRegistrationService {
   @Autowired
   private UserValidationService validationService;
 
-  // Register a new user and generate credentials
+  @Autowired
+  private com.hms.Backend.login.service.StaffPasswordResetService staffPasswordResetService;
+
+  // Resolves the staff ID from numeric ID and role
+  private String resolveStaffId(Long id, String role) {
+    switch (role) {
+      case "Doctor":
+        return doctorRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Doctor not found")).getDoctorId();
+      case "Nurse":
+        return nurseRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Nurse not found")).getNurseId();
+      case "Pharmacist":
+        return pharmacistRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Pharmacist not found")).getPharmacistId();
+      case "Lab Technician":
+        return labTechnicianRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Lab Technician not found")).getLabTechId();
+      case "Receptionist":
+        return receptionistRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Receptionist not found")).getReceptionistId();
+      default:
+        throw new IllegalArgumentException("Invalid role specified.");
+    }
+  }
+
+  // Trigger a secure password reset email for an internal user
+  public Map<String, Object> sendPasswordResetLink(Long id, String role) {
+    String staffId = resolveStaffId(id, role);
+    staffPasswordResetService.forgotPassword(staffId);
+    
+    Map<String, Object> response = new HashMap<>();
+    response.put("message", "A password reset link has been sent to the user's registered email address.");
+    return response;
+  }
+
+  // Register a new internal staff member
   public Map<String, Object> registerUser(UserRegistrationRequest request) {
     // Validate uniqueness globally
     validationService.validateEmailNotTaken(request.getEmail());
@@ -334,6 +370,10 @@ public class UserRegistrationService {
   public Map<String, Object> updateUserProfile(Long id, UserProfileUpdateRequest request) {
     String role = request.getRole();
     String staffId = "";
+    
+    // Fetch the current profile to get the original email
+    Map<String, Object> currentProfile = getUserProfile(id, role);
+    String oldEmail = currentProfile != null ? (String) currentProfile.get("email") : null;
 
     switch (role) {
       case "Doctor":
@@ -446,14 +486,37 @@ public class UserRegistrationService {
     if (staffId != null && !staffId.isEmpty()) {
       userRepository.findByUsername(staffId).ifPresent(user -> {
         if (request.getName() != null)
-          user.setFullName(request.getName());
+        user.setFullName(request.getName());
         userRepository.save(user);
       });
     }
 
-    Map<String, Object> response = new HashMap<>();
-    response.put("message", "Profile updated successfully.");
-    return response;
+    Map<String, Object> result = new HashMap<>();
+    result.put("message", "Profile updated successfully for " + role);
+    result.put("staffId", staffId);
+    
+    // Check if email changed and send alert to old email
+    if (request.getEmail() != null && oldEmail != null && !request.getEmail().equals(oldEmail)) {
+      sendEmailChangeAlert(oldEmail, request.getEmail(), role);
+    }
+
+    return result;
+  }
+
+  private void sendEmailChangeAlert(String oldEmail, String newEmail, String role) {
+    try {
+      org.springframework.mail.SimpleMailMessage message = new org.springframework.mail.SimpleMailMessage();
+      message.setTo(oldEmail);
+      message.setSubject("Security Alert: Your Email Address Was Changed");
+      message.setText("Hello,\n\n" +
+          "This is an automated security alert. Your account email address for the " + role + " portal was recently changed to: " + newEmail + " by an Administrator.\n\n" +
+          "If you requested this change, no further action is needed.\n" +
+          "If you did NOT request this change, please contact your IT administrator immediately as your account may be compromised.\n\n" +
+          "Regards,\nHospital Management System");
+      mailSender.send(message);
+    } catch (Exception e) {
+      System.err.println("Failed to send security alert to old email: " + e.getMessage());
+    }
   }
 
   // Fire asynchronous welcome email

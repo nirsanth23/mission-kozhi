@@ -165,6 +165,13 @@ export const updateUserProfile = async (id, data) => {
   return response.data;
 };
 
+export const sendPasswordResetLink = async (id, role) => {
+  const response = await axios.post(`${API_BASE}/users/${id}/send-password-reset`, null, {
+    params: { role }
+  });
+  return response.data;
+};
+
 // Admin Inventory management endpoints
 export const getAllInventoryItems = async () => {
   const response = await axios.get(`${API_BASE}/inventory`);

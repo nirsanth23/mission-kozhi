@@ -13,11 +13,10 @@ import NurseList from "./pages/NurseList";
 import PharmacistList from "./pages/PharmacistList";
 import LabTechnicianList from "./pages/LabTechnicianList";
 import ReceptionistList from "./pages/ReceptionistList";
-import AdminSettings from "./pages/Settings";
+
 import HospitalProfile from "./pages/HospitalProfile";
 import DepartmentLabSettings from "./pages/DepartmentLabSettings";
 import AddDepartment from "./pages/AddDepartment";
-import RoleManagement from "./pages/RoleManagement";
 import DutySchedule from "./pages/DutySchedule";
 import DoctorDutyFee from "./pages/DoctorDutyFee";
 import ServicesLabPricing from "./pages/ServicesLabPricing";
@@ -148,13 +147,12 @@ export default function AdminRoutes() {
       <Route path="waste" element={<WasteManagement />} />
       <Route path="audit-logs" element={<SystemAuditLogs />} />
 
-      {/* Settings */}
-      <Route path="settings" element={<AdminSettings />} />
+      {/* Settings - redirect to first sub-page */}
+      <Route path="settings" element={<Navigate to="/admin/settings/hospital-profile" replace />} />
       <Route path="settings/hospital-profile" element={<HospitalProfile />} />
       <Route path="settings/department-lab" element={<DepartmentLabSettings />} />
       <Route path="settings/department-lab/add" element={<AddDepartment />} />
       <Route path="settings/department-lab/edit/:id" element={<AddDepartment />} />
-      <Route path="settings/role-management" element={<RoleManagement />} />
       <Route path="settings/doctordutyfee" element={<DoctorDutyFee />} />
       <Route path="settings/dutyschedule" element={<DutySchedule />} />
       <Route path="settings/servicelabpricing" element={<ServicesLabPricing />} />

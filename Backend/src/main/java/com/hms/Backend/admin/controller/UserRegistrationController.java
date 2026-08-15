@@ -70,4 +70,22 @@ public class UserRegistrationController {
       return ResponseEntity.internalServerError().body(response);
     }
   }
+
+  // Trigger a secure password reset email for an internal user
+  @PostMapping("/{id}/send-password-reset")
+  @Auditable(action = "PASSWORD_RESET_REQUEST", module = "User Management")
+  public ResponseEntity<?> sendPasswordResetLink(@PathVariable Long id, @RequestParam String role) {
+    try {
+      Map<String, Object> result = registrationService.sendPasswordResetLink(id, role);
+      return ResponseEntity.ok(result);
+    } catch (IllegalArgumentException e) {
+      Map<String, String> response = new HashMap<>();
+      response.put("error", e.getMessage());
+      return ResponseEntity.badRequest().body(response);
+    } catch (Exception e) {
+      Map<String, String> response = new HashMap<>();
+      response.put("error", "Failed to send password reset link: " + e.getMessage());
+      return ResponseEntity.internalServerError().body(response);
+    }
+  }
 }

@@ -2,8 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { Search, Loader2, CheckCircle2, RefreshCcw, Eye, Beaker } from 'lucide-react';
 import { useNavigate, Link } from 'react-router-dom';
 import Swal from 'sweetalert2';
-import Navbar from '../components/Navbar';
-import Sidebar from '../components/Sidebar';
 import { getMyActiveTests, collectSample } from '../services/labService';
 
 function SampleCollection() {
@@ -106,10 +104,6 @@ function SampleCollection() {
   };
 
   return (
-    <div className="flex flex-col h-screen bg-[#F8F9FB] font-['Poppins',sans-serif]">
-      <Navbar />
-      <div className="flex flex-1 overflow-hidden">
-        <Sidebar />
         <div className="flex-1 overflow-auto">
           <div className="px-8 py-6">
             {/* Breadcrumb */}
@@ -181,7 +175,14 @@ function SampleCollection() {
                         >
                         <div className="font-mono font-semibold text-gray-800">#{test.itemId}</div>
                         <div className="font-bold">{test.patientName}</div>
-                        <div>{test.testName}</div>
+                        <div className="flex flex-col items-center justify-center gap-0.5">
+                          <span className="font-bold">{test.testName}</span>
+                          {test.priority === 'high' && (
+                            <span className="bg-red-50 text-red-600 border border-red-100 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-widest flex items-center gap-1 w-fit mt-0.5">
+                              <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse" /> Emergency
+                            </span>
+                          )}
+                        </div>
                         <div className="flex flex-col gap-1 items-center">
                           <span className="text-xs bg-gray-50 px-2 py-0.5 rounded font-bold text-gray-500">
                             {test.barcodeNumber || "NO BARCODE"}
@@ -297,8 +298,6 @@ function SampleCollection() {
             </div>
           </div>
         </div>
-      </div>
-    </div>
   );
 }
 

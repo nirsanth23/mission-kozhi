@@ -38,4 +38,11 @@ public class User {
 
     @Column(name = "last_login_at")
     private java.time.LocalDateTime lastLoginAt;
+
+    // ── Staff forgot-password / reset-password ──────────────────────────────
+    @Column(name = "reset_password_token")
+    private String resetPasswordToken;
+
+    @Column(name = "reset_token_expires_at")
+    private java.time.LocalDateTime resetTokenExpiresAt;
 }
