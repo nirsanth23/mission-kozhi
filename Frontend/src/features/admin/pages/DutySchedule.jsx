@@ -15,6 +15,7 @@ import {
   Bell,
   Send,
   AlertTriangle,
+  Clock,
 } from "lucide-react";
 import toast, { Toaster } from "react-hot-toast";
 
@@ -207,7 +208,13 @@ export default function DutySchedule() {
   const [multipleStaffInput, setMultipleStaffInput] = useState("");
   const [overrides, setOverrides] = useState({});
   const [oppositeCategorySections, setOppositeCategorySections] = useState([]);
-  
+  const [currentTime, setCurrentTime] = useState(new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
   const isHeadNurse = selectedStaff === "Nurses" && (mainCategory === "HEAD_NURSE" || mainCategory === "Head Nurse");
 
   const getFilteredStaffForSection = (sectionIndex) => {
@@ -1536,17 +1543,28 @@ export default function DutySchedule() {
       
       {/* Header */}
       <div className="mb-6 px-6 pt-2">
-        <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#64748B] mb-2">
-          <Link to="/admin/settings" className="hover:text-[#061E8A] transition-colors">SETTINGS</Link>
-          <ChevronRight size={14} className="text-[#CBD5E1]" />
-          <span className="text-[#061E8A]">DUTY SCHEDULE</span>
+        <div className="flex items-start justify-between">
+          <div>
+            <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#64748B] mb-2">
+              <Link to="/admin/settings" className="hover:text-[#061E8A] transition-colors">SETTINGS</Link>
+              <ChevronRight size={14} className="text-[#CBD5E1]" />
+              <span className="text-[#061E8A]">DUTY SCHEDULE</span>
+            </div>
+            <h1 className="text-[26px] font-bold text-[#061E8A] tracking-tight mb-1.5">
+              Duty Schedule
+            </h1>
+            <p className="text-[14px] text-[#64748B] font-medium">
+              Manage and assign weekly duty schedules for support staff.
+            </p>
+          </div>
+          <div className="bg-white px-4 py-2 rounded-xl shadow-sm border border-gray-100 flex items-center gap-3">
+            <Clock size={18} className="text-[#061E8A]" />
+            <div>
+              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Current Time</p>
+              <p className="text-sm font-bold text-gray-800">{currentTime.toLocaleTimeString()} <span className="text-gray-500 text-xs font-medium ml-1">{currentTime.toLocaleDateString()}</span></p>
+            </div>
+          </div>
         </div>
-        <h1 className="text-[26px] font-bold text-[#061E8A] tracking-tight mb-1.5">
-          Duty Schedule
-        </h1>
-        <p className="text-[14px] text-[#64748B] font-medium">
-          Manage and assign weekly duty schedules for support staff.
-        </p>
       </div>
 
 

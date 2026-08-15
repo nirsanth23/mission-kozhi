@@ -952,14 +952,14 @@ public class AdminDutyScheduleService {
                 AdminDutyScheduleShift dayShift = new AdminDutyScheduleShift();
                 dayShift.setUnit(unit);
                 dayShift.setShiftLabel("Day Shift");
-                dayShift.setStartTime("08:00 AM");
-                dayShift.setEndTime("04:00 PM");
+                dayShift.setStartTime("12:00 AM");
+                dayShift.setEndTime("12:00 PM");
                 dayShift.setActiveDays("1,2,3,4,5,6,0");
 
                 AdminDutyScheduleShift nightShift = new AdminDutyScheduleShift();
                 nightShift.setUnit(unit);
                 nightShift.setShiftLabel("Night Shift");
-                nightShift.setStartTime("04:00 PM");
+                nightShift.setStartTime("12:00 PM");
                 nightShift.setEndTime("12:00 AM");
                 nightShift.setActiveDays("1,2,3,4,5,6,0");
 
@@ -1079,8 +1079,8 @@ public class AdminDutyScheduleService {
             }
             return opdRoomTitles.stream()
                 .map(title -> section(title, Arrays.asList(
-                    shift("Day Shift", "08:00 AM - 04:00 PM"),
-                    shift("Night Shift", "04:00 PM - 12:00 AM")
+                    shift("Day Shift", "12:00 AM - 12:00 PM"),
+                    shift("Night Shift", "12:00 PM - 12:00 AM")
                 )))
                 .collect(Collectors.toList());
         }
