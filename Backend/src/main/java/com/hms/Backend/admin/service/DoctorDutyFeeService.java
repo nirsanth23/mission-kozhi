@@ -89,7 +89,7 @@ public class DoctorDutyFeeService {
             .findByDoctorNameIgnoreCaseAndSpecializationIgnoreCase(normName, normSpec);
 
         if (duties.isEmpty()) {
-            duties = createDefaultDuties(normName, normSpec, feeConfig.getDoctorId());
+            duties = new ArrayList<>();
         }
 
         Map<String, Object> response = buildConfigResponse(feeConfig, duties);
@@ -151,17 +151,54 @@ public class DoctorDutyFeeService {
                 duty.setSpecialization(normSpec);
                 duty.setDayOfWeek(dayName);
                 duty.setAssignedRoom(roomNumber);
-                duty.setIsOff(dayNode.path("isOff").asBoolean(false));
-                duty.setMaxSlots(dayNode.path("slotsCount").asInt(20));
 
-                String timeRange = dayNode.path("timeRange").asText("10:00 AM TO 03:00 PM");
-                if (timeRange.contains(" TO ")) {
-                    String[] parts = timeRange.split(" TO ");
-                    duty.setStartTime(parts[0].trim());
-                    duty.setEndTime(parts[1].trim());
+                boolean isOff = true;
+                if (dayNode.has("offDuty")) {
+                    isOff = dayNode.path("offDuty").asBoolean(true);
+                } else if (dayNode.has("isOff")) {
+                    isOff = dayNode.path("isOff").asBoolean(true);
+                }
+
+                // If slots array is present and empty, it means OFF DUTY
+                if (dayNode.has("slots") && dayNode.path("slots").isArray() && dayNode.path("slots").isEmpty()) {
+                    isOff = true;
+                }
+
+                duty.setIsOff(isOff);
+
+                if (isOff) {
+                    duty.setStartTime(null);
+                    duty.setEndTime(null);
+                    duty.setMaxSlots(0);
                 } else {
-                    duty.setStartTime("10:00 AM");
-                    duty.setEndTime("03:00 PM");
+                    String timeRange = "";
+                    if (dayNode.has("timeRange") && !dayNode.path("timeRange").asText().isBlank()) {
+                        timeRange = dayNode.path("timeRange").asText();
+                    } else if (dayNode.has("slots") && dayNode.path("slots").isArray() && !dayNode.path("slots").isEmpty()) {
+                        JsonNode slot0 = dayNode.path("slots").get(0);
+                        String from = slot0.path("from").asText("");
+                        String to = slot0.path("to").asText("");
+                        if (!from.isBlank() && !to.isBlank()) {
+                            timeRange = from + " TO " + to;
+                        }
+                        if (slot0.has("maxSlots")) {
+                            duty.setMaxSlots(slot0.path("maxSlots").asInt(20));
+                        }
+                    }
+
+                    if (duty.getMaxSlots() == null || duty.getMaxSlots() == 0) {
+                        duty.setMaxSlots(dayNode.path("slotsCount").asInt(20));
+                    }
+
+                    if (timeRange.contains(" TO ")) {
+                        String[] parts = timeRange.split(" TO ");
+                        duty.setStartTime(parts[0].trim());
+                        duty.setEndTime(parts[1].trim());
+                    } else {
+                        duty.setStartTime(null);
+                        duty.setEndTime(null);
+                        duty.setIsOff(true);
+                    }
                 }
 
                 updatedDuties.add(dutyRepository.save(duty));
@@ -219,7 +256,7 @@ public class DoctorDutyFeeService {
             duty.setDoctorName(doctorName);
             duty.setSpecialization(specialization);
             duty.setDayOfWeek(day);
-            duty.setAssignedRoom("101");
+            duty.setAssignedRoom(null);
             duty.setStartTime("10:00 AM");
             duty.setEndTime("03:00 PM");
             duty.setMaxSlots(20);
@@ -243,11 +280,11 @@ public class DoctorDutyFeeService {
         resp.put("followUpFee", fee.getFollowupFee());
         resp.put("emergencyFee", fee.getEmergencyFee());
 
-        String room = "101";
+        String room = null;
         if (duties != null && !duties.isEmpty() && duties.get(0).getAssignedRoom() != null) {
             room = duties.get(0).getAssignedRoom();
         }
-        resp.put("roomNumber", room);
+        resp.put("roomNumber", room != null ? room : "");
 
         List<Map<String, Object>> scheduleList = new ArrayList<>();
         for (String day : DAY_ORDER) {
@@ -263,12 +300,25 @@ public class DoctorDutyFeeService {
 
             Map<String, Object> dayMap = new LinkedHashMap<>();
             dayMap.put("day", day);
-            dayMap.put("isOff", match != null ? match.getIsOff() : false);
-            dayMap.put("slotsCount", match != null && match.getMaxSlots() != null ? match.getMaxSlots() : 20);
 
-            String startTime = (match != null && match.getStartTime() != null) ? match.getStartTime() : "10:00 AM";
-            String endTime = (match != null && match.getEndTime() != null) ? match.getEndTime() : "03:00 PM";
-            dayMap.put("timeRange", startTime + " TO " + endTime);
+            boolean isOff = (match == null) || Boolean.TRUE.equals(match.getIsOff());
+            dayMap.put("isOff", isOff);
+            dayMap.put("offDuty", isOff);
+            dayMap.put("active", !isOff);
+
+            String startTime = (!isOff && match != null && match.getStartTime() != null) ? match.getStartTime() : "";
+            String endTime = (!isOff && match != null && match.getEndTime() != null) ? match.getEndTime() : "";
+            int maxSlots = (!isOff && match != null && match.getMaxSlots() != null) ? match.getMaxSlots() : 0;
+
+            dayMap.put("slotsCount", maxSlots);
+
+            if (!isOff && !startTime.isBlank() && !endTime.isBlank()) {
+                dayMap.put("timeRange", startTime + " TO " + endTime);
+                dayMap.put("slots", List.of(Map.of("from", startTime, "to", endTime, "maxSlots", maxSlots > 0 ? maxSlots : 20, "active", true)));
+            } else {
+                dayMap.put("timeRange", "");
+                dayMap.put("slots", List.of());
+            }
 
             scheduleList.add(dayMap);
         }
@@ -278,7 +328,17 @@ public class DoctorDutyFeeService {
     }
 
     private void syncConsultationRoomDoctor(String doctorName, String roomNumber, String doctorId) {
-        if (roomNumber != null && !roomNumber.isBlank()) {
+        // First unassign doctor from any previous room
+        List<ConsultationRoom> existingRooms = consultationRoomRepository.findAll();
+        for (ConsultationRoom r : existingRooms) {
+            if (doctorName != null && doctorName.equalsIgnoreCase(r.getDoctorName())) {
+                r.setDoctorId(null);
+                r.setDoctorName("Unassigned");
+                consultationRoomRepository.save(r);
+            }
+        }
+
+        if (roomNumber != null && !roomNumber.isBlank() && !"-".equals(roomNumber.trim())) {
             consultationRoomRepository.findByRoomNumber(roomNumber).ifPresent(room -> {
                 room.setDoctorId(doctorId);
                 room.setDoctorName(doctorName);
