@@ -158,3 +158,8 @@ export const getWardInchargeCandidates = (wardCode, date, shiftId) => nurseServi
 export const updateWardIncharge = (data) => nurseService.put(`/head-nurse/ward-incharge`, data);
 
 export default nurseService;
+
+// Assign Bed
+export const assignPatientBed = (patientId, payload) => nurseService.put(`/patients/${patientId}/assign-bed`, payload);
+
+

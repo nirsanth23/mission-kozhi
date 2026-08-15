@@ -26,6 +26,12 @@ public class NurseDailyNote {
 
     private String shift;
 
+    @Column(name = "note_category")
+    private String category;
+
+    @Column(name = "priority")
+    private String priority;
+
     @Column(name = "note_content", columnDefinition = "TEXT")
     private String noteContent;
 

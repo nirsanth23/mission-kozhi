@@ -50,7 +50,7 @@ export default function NursePatientList() {
   }, [assignedTo, filter]);
 
   const handleRowClick = (patientId) => {
-    navigate(`/nurse/patient/${patientId}`);
+    navigate(`/nurse/inpatient-services?patientId=${patientId}`);
   };
 
   return (

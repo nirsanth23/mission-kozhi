@@ -34,7 +34,7 @@ export const getSidebarItemsForAssignment = (assignmentType, hasReliableContext,
 export const canAccessNurseRoute = (path, assignmentType, hasReliableContext) => {
   if (!hasReliableContext) return true; // Fail open
   
-  const baseRoutes = ['/nurse', '/nurse/settings', '/nurse/notifications'];
+  const baseRoutes = ['/nurse', '/nurse/settings', '/nurse/notifications', '/nurse/admissions', '/nurse/ward-admission'];
   if (baseRoutes.includes(path) || path === '/nurse/') return true;
 
   switch (assignmentType) {
