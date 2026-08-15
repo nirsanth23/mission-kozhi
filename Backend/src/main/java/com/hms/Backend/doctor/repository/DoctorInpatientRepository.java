@@ -12,7 +12,7 @@ public interface DoctorInpatientRepository extends JpaRepository<DoctorInpatient
 
     @org.springframework.data.jpa.repository.Query("""
         SELECT i FROM DoctorInpatient i
-        WHERE i.ward = :ward
+        WHERE (LOWER(i.ward) = LOWER(:ward) OR i.ward = :ward)
         AND LOWER(i.status) NOT IN ('discharged', 'cancelled', 'completed', 'transferred_out')
         ORDER BY i.admissionDate DESC
     """)
@@ -20,7 +20,7 @@ public interface DoctorInpatientRepository extends JpaRepository<DoctorInpatient
 
     @org.springframework.data.jpa.repository.Query("""
         SELECT i FROM DoctorInpatient i
-        WHERE i.ward IN :wards
+        WHERE (LOWER(i.ward) IN :wards OR i.ward IN :wards)
         AND LOWER(i.status) NOT IN ('discharged', 'cancelled', 'completed', 'transferred_out')
         ORDER BY i.admissionDate DESC
     """)
