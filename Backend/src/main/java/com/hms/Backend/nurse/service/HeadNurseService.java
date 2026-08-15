@@ -49,6 +49,15 @@ public class HeadNurseService {
     private AdminDutyShiftAssignmentRepository dutyShiftAssignmentRepository;
 
     @Autowired
+    private com.hms.Backend.receptionist.repository.InpatientRepository inpatientRepository;
+
+    @Autowired
+    private com.hms.Backend.admin.repository.BedRepository bedRepository;
+
+    @Autowired
+    private com.hms.Backend.nurse.repository.NurseVitalsRepository nurseVitalsRepository;
+
+    @Autowired
     private com.hms.Backend.admin.repository.AdminDutyScheduleShiftRepository shiftRepository;
 
     public AdminDutyScheduleShift resolveCurrentActiveShift(LocalDate selectedDate) {
@@ -92,7 +101,7 @@ public class HeadNurseService {
         return activeShifts.get(0);
     }
 
-    public HeadNurseDashboardDto getDashboardStats(LocalDate date) {
+    public HeadNurseDashboardDto getDashboardStats(LocalDate date, String nurseId) {
         HeadNurseDashboardDto dto = new HeadNurseDashboardDto();
         
         List<Nurse> allNurses = nurseRepository.findAll();
@@ -101,17 +110,39 @@ public class HeadNurseService {
         AdminDutyScheduleShift activeShift = resolveCurrentActiveShift(date);
         
         if (activeShift == null) {
+            dto.setAssignedUnit("No active shift");
+            dto.setCurrentShiftLabel("N/A");
             dto.setTodayAssignedNurses(0);
             dto.setUnassignedNurses(dto.getTotalNurses());
             dto.setTotalWards(wardRepository.findByClinicalAreaTypeIgnoreCase("INPATIENT_WARD").size());
             dto.setWardsWithoutIncharge(0);
             dto.setCoverage(new ArrayList<>());
+            dto.setCriticalPatients(new ArrayList<>());
+            dto.setOperationalIssues(new ArrayList<>());
+            dto.setUnitMovements(new ArrayList<>());
             return dto;
         }
 
+        // 1. Identify Head Nurse's Assigned Unit
+        List<NurseRoomAssignment> myNras = nurseRoomAssignmentRepository.findByNurseIdOnDate(nurseId, date);
+        String assignedUnit = "Global View";
+        for (NurseRoomAssignment nra : myNras) {
+            if (activeShift.getId().equals(nra.getShiftId())) {
+                assignedUnit = nra.getWardUnit();
+                break;
+            }
+        }
+        
+        dto.setAssignedUnit(assignedUnit);
+        dto.setCurrentShiftLabel(activeShift.getShiftLabel());
+
         List<AdminDutyShiftAssignment> assignmentsToday = dutyShiftAssignmentRepository.findByDateAndShift(date, activeShift.getId());
         
+        final String finalAssignedUnit = assignedUnit;
+        
+        // Scope On-Duty Nurses to assigned unit (unless Global View)
         long assignedNurses = assignmentsToday.stream()
+            .filter(a -> "Global View".equals(finalAssignedUnit) || a.getShift().getUnit().getUnitName().startsWith(finalAssignedUnit))
             .map(AdminDutyShiftAssignment::getStaffId)
             .distinct()
             .count();
@@ -154,7 +185,6 @@ public class HeadNurseService {
                 cs.setHasIncharge(false);
             }
 
-            // Only show coverage if there are assigned nurses to this ward for this shift
             if (count > 0 || cs.isHasIncharge()) {
                 coverages.add(cs);
             }
@@ -164,6 +194,109 @@ public class HeadNurseService {
         dto.setWardsWithoutIncharge(withoutInchargeList.size());
         dto.setCoverage(coverages);
         
+        // Populate Clinical Summary Fields using assignedUnit
+        List<com.hms.Backend.receptionist.model.Inpatient> unitPatients;
+        if ("Global View".equals(assignedUnit)) {
+            unitPatients = inpatientRepository.findByStatusNot(AppConstants.STATUS_DISCHARGED);
+        } else {
+            unitPatients = inpatientRepository.findByWardAndStatusNot(assignedUnit, AppConstants.STATUS_DISCHARGED);
+        }
+        
+        dto.setPatientsInUnitCount(unitPatients.size());
+        
+        List<com.hms.Backend.admin.model.Bed> unitBeds;
+        if ("Global View".equals(assignedUnit)) {
+            unitBeds = bedRepository.findAll();
+        } else {
+            unitBeds = bedRepository.findByWardUnit(assignedUnit);
+        }
+        
+        int totalBeds = unitBeds.size();
+        int occupiedBeds = (int) unitBeds.stream().filter(b -> AppConstants.STATUS_OCCUPIED.equalsIgnoreCase(b.getStatus())).count();
+        int availableBeds = (int) unitBeds.stream().filter(b -> AppConstants.STATUS_AVAILABLE.equalsIgnoreCase(b.getStatus())).count();
+        int occupancyPercent = totalBeds > 0 ? (occupiedBeds * 100) / totalBeds : 0;
+        
+        dto.setUnitBedsTotal(totalBeds);
+        dto.setUnitBedsOccupied(occupiedBeds);
+        dto.setUnitBedsAvailable(availableBeds);
+        dto.setBedOccupancyPercent(occupancyPercent);
+        
+        int awaitingBed = (int) unitPatients.stream().filter(p -> p.getRoom() == null || p.getRoom().isEmpty()).count();
+        dto.setUnitAwaitingBedToday(awaitingBed);
+        
+        int admissionsToday = 0;
+        for(com.hms.Backend.receptionist.model.Inpatient p : unitPatients) {
+            if (p.getCreatedAt() != null && p.getCreatedAt().toLocalDate().equals(hospitalToday())) {
+                admissionsToday++;
+            }
+        }
+        dto.setUnitAdmissionsToday(admissionsToday);
+        dto.setUnitDischargesToday(0); // System doesn't currently track discharge date accurately today yet
+        dto.setUnitTransfersToday(0); // Same for transfers
+        
+        List<HeadNurseDashboardDto.CriticalPatientDetail> criticalPatients = new ArrayList<>();
+        java.time.format.DateTimeFormatter timeFormatter = java.time.format.DateTimeFormatter.ofPattern("hh:mm a", java.util.Locale.ENGLISH);
+
+        for(com.hms.Backend.receptionist.model.Inpatient p : unitPatients) {
+            List<com.hms.Backend.nurse.model.NurseVitals> vitalsList = nurseVitalsRepository.findByPatientIdOrderByRecordedAtDesc(p.getPatientId());
+            if (!vitalsList.isEmpty() && AppConstants.STATUS_CRITICAL.equalsIgnoreCase(vitalsList.get(0).getStatus())) {
+                com.hms.Backend.nurse.model.NurseVitals vitals = vitalsList.get(0);
+                HeadNurseDashboardDto.CriticalPatientDetail cp = new HeadNurseDashboardDto.CriticalPatientDetail();
+                cp.setPatientName(p.getPatientName());
+                cp.setPatientId(p.getPatientId());
+                cp.setBed(p.getRoom() != null && !p.getRoom().isEmpty() ? p.getRoom() : "Not Assigned");
+                cp.setWard(p.getWard());
+                cp.setSeverityReason(vitals.getNotes() != null ? vitals.getNotes() : "Critical Vitals");
+                cp.setLastVitalsTime(vitals.getRecordedAt() != null ? vitals.getRecordedAt().format(timeFormatter) : "N/A");
+                criticalPatients.add(cp);
+            }
+        }
+        
+        dto.setCriticalPatients(criticalPatients);
+        dto.setCriticalCasesCount(criticalPatients.size());
+        
+        List<HeadNurseDashboardDto.OperationalIssueDetail> issues = new ArrayList<>();
+        if (awaitingBed > 0) {
+            HeadNurseDashboardDto.OperationalIssueDetail i = new HeadNurseDashboardDto.OperationalIssueDetail();
+            i.setIssue(awaitingBed + " admitted patients awaiting beds");
+            i.setPriority("High");
+            issues.add(i);
+        }
+        if (availableBeds == 0 && totalBeds > 0) {
+            HeadNurseDashboardDto.OperationalIssueDetail i = new HeadNurseDashboardDto.OperationalIssueDetail();
+            i.setIssue("Unit at 100% bed occupancy");
+            i.setPriority("Medium");
+            issues.add(i);
+        }
+        if (!"Global View".equals(finalAssignedUnit)) {
+            boolean hasIncharge = nrasToday.stream()
+                .anyMatch(a -> finalAssignedUnit.equals(a.getWardUnit()) && activeShift.getId().equals(a.getShiftId()) && (AppConstants.WORK_TYPE_INCHARGE.equalsIgnoreCase(a.getWorkType()) || "Ward In-charge".equalsIgnoreCase(a.getWorkType()) || "In-charge".equalsIgnoreCase(a.getWorkType())));
+            if (!hasIncharge) {
+                HeadNurseDashboardDto.OperationalIssueDetail i = new HeadNurseDashboardDto.OperationalIssueDetail();
+                i.setIssue("Ward without assigned In-charge");
+                i.setPriority("High");
+                issues.add(i);
+            }
+        }
+        
+        dto.setOperationalIssues(issues);
+        dto.setPendingOperationalIssuesCount(issues.size());
+        
+        List<HeadNurseDashboardDto.UnitMovementDetail> movements = new ArrayList<>();
+        List<com.hms.Backend.receptionist.model.Inpatient> todaysPatients = new ArrayList<>(unitPatients);
+        todaysPatients.sort((p1, p2) -> p2.getCreatedAt().compareTo(p1.getCreatedAt()));
+        for(com.hms.Backend.receptionist.model.Inpatient p : todaysPatients) {
+            if (movements.size() >= 5) break;
+            if (p.getCreatedAt() != null && p.getCreatedAt().toLocalDate().equals(hospitalToday())) {
+                HeadNurseDashboardDto.UnitMovementDetail md = new HeadNurseDashboardDto.UnitMovementDetail();
+                md.setPatientName(p.getPatientName());
+                md.setAction("Admitted");
+                md.setTime(p.getCreatedAt().toLocalTime().format(timeFormatter));
+                movements.add(md);
+            }
+        }
+        dto.setUnitMovements(movements);
+
         return dto;
     }
 

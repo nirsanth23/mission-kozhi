@@ -43,8 +43,8 @@ public class NurseScheduleService {
             if (duty.getShift().getUnit() != null) {
                 String unitName = duty.getShift().getUnit().getUnitName();
                 String wardCode = unitName;
-                if (wardCode != null && wardCode.contains(" ")) {
-                    wardCode = wardCode.substring(0, wardCode.indexOf(" "));
+                if (wardCode != null && wardCode.contains(" (") && wardCode.endsWith(")")) {
+                    wardCode = wardCode.substring(0, wardCode.indexOf(" (")).trim();
                 }
                 mapped.setWardUnit(wardCode);
                 mapped.setRoomNumber(wardCode); // Optional, fallback to wardCode

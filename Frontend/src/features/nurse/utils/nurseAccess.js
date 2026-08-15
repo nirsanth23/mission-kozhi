@@ -21,7 +21,7 @@ export const getSidebarItemsForAssignment = (assignmentType, hasReliableContext,
     case 'OT_NURSE':
       return filterPaths(['/nurse', '/nurse/ot-schedule', '/nurse/daily-notes', '/nurse/schedule', '/nurse/notifications', '/nurse/supply-request', '/nurse/service-charges']);
     case 'DRESSING_NURSE':
-      return filterPaths(['/nurse', '/nurse/dressing-requests', '/nurse/patients', '/nurse/daily-notes', '/nurse/schedule', '/nurse/notifications', '/nurse/supply-request', '/nurse/service-charges', '/nurse/settings']);
+      return filterPaths(['/nurse', '/nurse/dressing-requests', '/nurse/patients', '/nurse/daily-notes', '/nurse/schedule', '/nurse/notifications', '/nurse/supply-request', '/nurse/settings']);
     case 'OUTPATIENT_NURSE':
     case 'OUTPATIENT_ASSISTANT_NURSE':
       return filterPaths(['/nurse', '/nurse/patients', '/nurse/vitals', '/nurse/schedule', '/nurse/notifications', '/nurse/supply-request', '/nurse/service-charges']);

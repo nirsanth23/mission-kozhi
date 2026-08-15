@@ -56,7 +56,7 @@ public class HeadNurseController {
                 return ResponseEntity.status(403).build();
             }
             LocalDate localDate = (date != null && !date.isEmpty()) ? LocalDate.parse(date) : LocalDate.now();
-            return ResponseEntity.ok(headNurseService.getDashboardStats(localDate));
+            return ResponseEntity.ok(headNurseService.getDashboardStats(localDate, principal.getName()));
         } catch (org.springframework.security.authentication.AuthenticationCredentialsNotFoundException e) {
             return ResponseEntity.status(401).build();
         } catch (Exception e) {
