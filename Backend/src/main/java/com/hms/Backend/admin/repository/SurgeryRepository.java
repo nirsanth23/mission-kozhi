@@ -15,4 +15,5 @@ public interface SurgeryRepository extends JpaRepository<Surgery, Long> {
     List<Surgery> findByDoctorIdOrderBySurgeryDateDesc(String doctorId);
     List<Surgery> findByPatientIdOrderBySurgeryDateDesc(String patientId);
     List<Surgery> findByPatientId(String patientId);
+    List<Surgery> findByPatientIdContainingIgnoreCaseOrPatientNameContainingIgnoreCase(String patientId, String patientName);
 }
