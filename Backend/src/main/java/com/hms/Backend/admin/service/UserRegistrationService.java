@@ -11,6 +11,7 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import com.hms.Backend.receptionist.repository.PatientAppointmentRepository;
 
 import java.security.SecureRandom;
 import java.util.Base64;
@@ -45,6 +46,9 @@ public class UserRegistrationService {
 
   @Autowired
   private com.hms.Backend.login.service.StaffPasswordResetService staffPasswordResetService;
+
+  @Autowired
+  private PatientAppointmentRepository patientAppointmentRepository;
 
   // Resolves the staff ID from numeric ID and role
   private String resolveStaffId(Long id, String role) {
@@ -500,6 +504,75 @@ public class UserRegistrationService {
       sendEmailChangeAlert(oldEmail, request.getEmail(), role);
     }
 
+    return result;
+  }
+
+  public Map<String, Object> updateUserStatus(Long id, String role, String status) {
+    if ("Deactivated".equals(status)) {
+        if ("Doctor".equals(role)) {
+            Doctor doctor = doctorRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Doctor not found"));
+            String today = java.time.LocalDate.now().toString();
+            long pendingAppointments = patientAppointmentRepository.findByDoctorName(doctor.getName()).stream()
+                .filter(appt -> appt.getAppointmentDate().compareTo(today) >= 0 && !appt.getStatus().equals("Cancelled") && !appt.getStatus().equals("Completed"))
+                .count();
+            if (pendingAppointments > 0) {
+                throw new IllegalArgumentException("Pending tasks: Doctor has " + pendingAppointments + " upcoming appointments. Please reassign them in the Duty Schedule before deactivating.");
+            }
+        }
+    }
+
+    String staffId = "";
+
+    switch (role) {
+      case "Doctor":
+        Doctor doctor = doctorRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Doctor not found"));
+        doctor.setStatus(status);
+        staffId = doctor.getDoctorId();
+        doctorRepository.save(doctor);
+        break;
+      case "Nurse":
+        Nurse nurse = nurseRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Nurse not found"));
+        nurse.setStatus(status);
+        staffId = nurse.getNurseId();
+        nurseRepository.save(nurse);
+        break;
+      case "Pharmacist":
+        Pharmacist pharmacist = pharmacistRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Pharmacist not found"));
+        pharmacist.setStatus(status);
+        staffId = pharmacist.getPharmacistId();
+        pharmacistRepository.save(pharmacist);
+        break;
+      case "Lab Technician":
+        LabTechnician labTech = labTechnicianRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Lab Technician not found"));
+        labTech.setStatus(status);
+        staffId = labTech.getLabTechId();
+        labTechnicianRepository.save(labTech);
+        break;
+      case "Receptionist":
+        Receptionist receptionist = receptionistRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Receptionist not found"));
+        receptionist.setStatus(status);
+        staffId = receptionist.getReceptionistId();
+        receptionistRepository.save(receptionist);
+        break;
+      default:
+        throw new IllegalArgumentException("Invalid role specified.");
+    }
+
+    // Sync with User table for login
+    if (staffId != null && !staffId.isEmpty()) {
+      userRepository.findByUsername(staffId).ifPresent(user -> {
+        user.setEnabled(!"Inactive".equalsIgnoreCase(status) && !"Deactivated".equalsIgnoreCase(status));
+        userRepository.save(user);
+      });
+    }
+
+    Map<String, Object> result = new HashMap<>();
+    result.put("message", "User status updated to " + status);
+    result.put("staffId", staffId);
     return result;
   }
 

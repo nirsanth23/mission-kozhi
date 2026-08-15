@@ -246,11 +246,12 @@ const UserProfile = () => {
     setStatusLoading(true);
     try {
       const { updateUserStatus } = await import("../../../services/adminService");
-      const next = user.status === "Active" ? "Inactive" : "Active";
+      const next = user.status === "Active" ? "Deactivated" : "Active";
       await updateUserStatus(id, next, role);
       setUser((u) => ({ ...u, status: next }));
-    } catch {
-      setUser((u) => ({ ...u, status: u.status === "Active" ? "Inactive" : "Active" }));
+    } catch (err) {
+      alert(err.message || "Failed to update user status.");
+      setUser((u) => ({ ...u, status: u.status === "Active" ? "Deactivated" : "Active" }));
     } finally {
       setStatusLoading(false);
       setShowDeactivateConfirm(false);
@@ -507,7 +508,7 @@ const UserProfile = () => {
                 : "bg-red-500/10 text-red-300 border-red-500/20"
                 }`}>
                 <span className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-emerald-400 animate-pulse" : "bg-red-400"}`} />
-                {user?.status || "Active"}
+                {user?.status === "Deactivated" || user?.status === "Inactive" ? "Unavailable" : (user?.status || "Active")}
               </span>
             </div>
           </div>
@@ -571,7 +572,7 @@ const UserProfile = () => {
                           : "bg-rose-50 text-rose-700 border-rose-250"
                           }`}>
                           <span className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-emerald-500 animate-pulse" : "bg-rose-500"}`} />
-                          {user?.status || "Active"}
+                          {user?.status === "Deactivated" || user?.status === "Inactive" ? "Unavailable" : (user?.status || "Active")}
                         </span>
                       } />
                     </div>

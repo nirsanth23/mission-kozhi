@@ -25,6 +25,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
     private final com.hms.Backend.patient_portal.repository.PatientPortalAccountRepository portalAccountRepository;
+    private final com.hms.Backend.login.repository.UserRepository userRepository;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -55,6 +56,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 if (account == null || !jwt.equals(account.getActiveJwtToken())) {
                     log.warn("JWT rejected for {}: Token does not match active session.", username);
                     // Invalid active session
+                    filterChain.doFilter(request, response);
+                    return;
+                }
+            } else {
+                // For staff roles, verify they are not deactivated
+                com.hms.Backend.login.model.User user = userRepository.findByUsername(username).orElse(null);
+                if (user == null || !user.isEnabled()) {
+                    log.warn("JWT rejected for {}: Account is disabled.", username);
                     filterChain.doFilter(request, response);
                     return;
                 }
