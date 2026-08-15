@@ -191,13 +191,6 @@ const Prescriptions = () => {
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <button 
-            onClick={handleExportLog}
-            className="flex items-center gap-1.5 px-5 py-2.5 border border-gray-250 bg-white hover:bg-gray-50 text-gray-700 font-bold text-[13px] rounded-xl transition-colors shadow-xs cursor-pointer outline-none shrink-0"
-          >
-            <Download size={14} />
-            Export Log
-          </button>
-          <button 
             onClick={() => navigate('/doctor/patients')}
             className="flex items-center gap-1.5 px-5 py-2.5 bg-[#061E8A] hover:bg-[#0a27a8] text-white rounded-xl text-[13px] font-bold transition-colors shadow-sm cursor-pointer outline-none shrink-0"
           >

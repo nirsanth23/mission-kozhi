@@ -20,17 +20,25 @@ import com.hms.Backend.admin.repository.AdminServiceOtherPricingRepository;
 @ConditionalOnProperty(prefix = "app.data.seed", name = "enabled", havingValue = "true", matchIfMissing = false)
 @Order(15)
 @lombok.RequiredArgsConstructor
+@org.springframework.transaction.annotation.Transactional
 public class OtherPricingSeeder implements CommandLineRunner {
 
     private final AdminServiceOtherPricingRepository pricingRepository;
     private final AdminServiceLabNursePricingSectionRepository sectionRepository;
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void run(String... args) {
         System.out.println("Seeding Other Services pricing...");
 
-        seedSection("hospital-related-fee", "Hospital related Fee", Arrays.asList(
-                new ItemSeed("Hospital Fee", "500.00")
+        // Remove legacy duplicate section if present
+        sectionRepository.findBySectionKeyIgnoreCase("hospital-related-fee").ifPresent(sec -> {
+            pricingRepository.deleteBySectionSectionKeyIgnoreCase("hospital-related-fee");
+            sectionRepository.deleteBySectionKeyIgnoreCase("hospital-related-fee");
+        });
+
+        seedSection("hospital-fee", "Hospital Fee", Arrays.asList(
+                new ItemSeed("Hospital Fee", "550.00")
         ));
 
         seedSection("ward-room-charges", "Ward Room Charges", Arrays.asList(

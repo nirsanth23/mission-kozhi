@@ -23,9 +23,9 @@ export default function NursePatientList() {
     try {
       setLoading(true);
       
-      if (hasReliableContext && (assignmentType === 'WARD_NURSE' || assignmentType === 'STAFF_NURSE' || assignmentType === 'WARD_INCHARGE_NURSE') && !assignedTo && !filter) {
+      if (!assignedTo && !filter) {
         const response = await getWardContextPatients();
-        setPatients(response.data);
+        setPatients(response.data || []);
       } else {
         const params = new URLSearchParams();
         if (assignedTo) params.append("assignedTo", assignedTo);
@@ -33,7 +33,7 @@ export default function NursePatientList() {
         const qs = params.toString();
         const url = `/patients${qs ? '?' + qs : ''}`;
         const response = await nurseService.get(url);
-        setPatients(response.data);
+        setPatients(response.data || []);
       }
     } catch (e) {
       console.error("Failed to fetch patients", e);
@@ -99,7 +99,7 @@ export default function NursePatientList() {
                     <td className="px-4 py-2 text-sm text-gray-800">{p.age || "-"}</td>
                     <td className="px-4 py-2 text-sm text-gray-800">{p.gender || "-"}</td>
                     <td className="px-4 py-2 text-sm text-gray-800">{p.diagnosis || "-"}</td>
-                    <td className="px-4 py-2 text-sm text-gray-800">{p.room ? `${p.room}/${p.bed}` : "-"}</td>
+                    <td className="px-4 py-2 text-sm text-gray-800">{p.bed ? (p.room ? `${p.room}/${p.bed}` : p.bed) : "Not assigned"}</td>
                     <td className={`px-4 py-2 text-sm font-medium ${
                       p.status?.toLowerCase() === "critical" ? "text-[#C92A2A]" :
                       p.status?.toLowerCase() === "urgent" ? "text-[#C92A2A]" :
@@ -111,7 +111,7 @@ export default function NursePatientList() {
                 {patients.length === 0 && (
                   <tr>
                     <td colSpan={8} className="px-4 py-8 text-center text-gray-500">
-                      No patients match the current filter.
+                      No admitted patients found in your assigned ward/unit.
                     </td>
                   </tr>
                 )}

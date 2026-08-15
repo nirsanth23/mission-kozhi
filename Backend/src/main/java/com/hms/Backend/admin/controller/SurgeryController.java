@@ -48,14 +48,20 @@ public class SurgeryController {
     }
 
     @PostMapping
-    public ResponseEntity<Surgery> createSurgery(@RequestBody Surgery surgery) {
-        return ResponseEntity.ok(surgeryService.createSurgery(surgery));
+    public ResponseEntity<?> createSurgery(@RequestBody Surgery surgery) {
+        try {
+            return ResponseEntity.ok(surgeryService.createSurgery(surgery));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(java.util.Map.of("message", e.getMessage()));
+        }
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Surgery> updateSurgery(@PathVariable Long id, @RequestBody Surgery surgery) {
+    public ResponseEntity<?> updateSurgery(@PathVariable Long id, @RequestBody Surgery surgery) {
         try {
             return ResponseEntity.ok(surgeryService.updateSurgery(id, surgery));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(java.util.Map.of("message", e.getMessage()));
         } catch (RuntimeException e) {
             return ResponseEntity.notFound().build();
         }

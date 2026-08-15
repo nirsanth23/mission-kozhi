@@ -315,16 +315,14 @@ const Layout = () => {
 
   const navItems = [
     { name: 'Dashboard', icon: DashboardIcon, path: '/doctor' },
-    { name: 'Active Patient Roster', icon: RosterIcon, path: '/doctor/roster' },
+    { name: 'Active Patients', icon: RosterIcon, path: '/doctor/roster' },
+    { name: 'Appointments', icon: CalendarIcon, path: '/doctor/appointments' },
     { name: 'Medical Reports', icon: ReportsIcon, path: '/doctor/reports' },
     { name: 'Operation Theatre', icon: OTIcon, path: '/doctor/ot' },
     { name: 'Medical Records', icon: FolderHeart, path: '/doctor/records' },
     { name: 'Blood Bank', icon: BloodIcon, path: '/doctor/blood-bank' },
-    { name: 'Telemedicine', icon: VideoIcon, path: '/doctor/telemedicine' },
-    { name: 'Dietary', icon: DietIcon, path: '/doctor/dietary' },
     { name: 'Prescriptions', icon: RxIcon, path: '/doctor/prescriptions' },
     { name: 'My Patients', icon: PatientsIcon, path: '/doctor/patients' },
-    { name: 'Appointment scheduling', icon: CalendarIcon, path: '/doctor/appointments' },
     { name: 'Doctor profile', icon: ProfileIcon, path: '/doctor/profile' },
   ];
 
@@ -487,7 +485,7 @@ const Layout = () => {
                   <div className="w-9 h-9 rounded-full overflow-hidden bg-white/10 border border-white/20">
                     <img
                       src={doctor.profilePicture
-                        ? (doctor.profilePicture.startsWith('http') || doctor.profilePicture.startsWith('data:') ? doctor.profilePicture : `/uploads/${doctor.profilePicture}?t=${Date.now()}`)
+                        ? (doctor.profilePicture.startsWith('http') || doctor.profilePicture.startsWith('data:') || doctor.profilePicture.startsWith('/') || doctor.profilePicture.startsWith('/uploads/') ? doctor.profilePicture : `/uploads/${doctor.profilePicture}?t=${Date.now()}`)
                         : "https://randomuser.me/api/portraits/women/65.jpg"}
                       alt="Doctor"
                       className="w-full h-full object-cover"

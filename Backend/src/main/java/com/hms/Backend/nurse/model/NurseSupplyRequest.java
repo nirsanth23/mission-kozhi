@@ -26,13 +26,13 @@ public class NurseSupplyRequest {
 
     private String priority; // ROUTINE / URGENT
 
-    @Column(name = "requester_nurse_id", nullable = false)
+    @Column(name = "requester_nurse_id", nullable = true)
     private String requesterNurseId;
 
-    @Column(name = "requester_name", nullable = false)
+    @Column(name = "requester_name", nullable = true)
     private String requesterName;
 
-    @Column(name = "requester_role", nullable = false)
+    @Column(name = "requester_role", nullable = true)
     private String requesterRole;
 
     @Column(name = "ward_code")

@@ -21,10 +21,9 @@ import { formatDoctorDisplayName } from '../utils/doctorName';
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
 
-/** Resolve a profile picture URL – handles base64, http URLs and upload paths */
 const resolvePhotoUrl = (pic, fallback) => {
   if (!pic) return fallback;
-  if (pic.startsWith('data:') || pic.startsWith('http')) return pic;
+  if (pic.startsWith('data:') || pic.startsWith('http') || pic.startsWith('/') || pic.startsWith('/uploads/')) return pic;
   return `/uploads/${pic}?t=${Date.now()}`;
 };
 

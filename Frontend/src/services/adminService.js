@@ -400,3 +400,10 @@ export const createDirectTransfer = async (itemId, itemName, quantity, wardCode)
   });
   return response.data;
 };
+
+// Admin Dashboard Summary & Alerts
+export const getAdminDashboardSummary = () => axios.get(`${API_BASE}/dashboard/summary`);
+export const getAdminDashboardAlerts = () => axios.get(`${API_BASE}/dashboard/alerts`);
+export const acknowledgeLabAlert = (id) => axios.post(`${API_BASE}/dashboard/alerts/lab/${id}/acknowledge`);
+export const getAdminSettings = () => axios.get(`${API_BASE}/settings`);
+export const markNotificationRead = (id) => axios.put(`${API_BASE}/notifications/${id}/read`);

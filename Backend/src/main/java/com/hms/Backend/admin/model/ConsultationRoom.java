@@ -17,6 +17,12 @@ public class ConsultationRoom {
     @Column(name = "room_number", nullable = false, unique = true, length = 50)
     private String roomNumber;
 
+    @Column(name = "doctor_id")
+    private String doctorId;
+
+    @Column(name = "doctor_name")
+    private String doctorName = "Unassigned";
+
     public ConsultationRoom() {}
 
     public ConsultationRoom(String roomNumber) {

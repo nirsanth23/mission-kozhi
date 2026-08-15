@@ -11,4 +11,5 @@ public interface LabInventoryAlertRepository extends JpaRepository<LabInventoryA
     List<LabInventoryAlert> findByLabCategoryAndIsAcknowledgedFalse(String lab);
     Optional<LabInventoryAlert> findByItemIdAndAlertTypeAndIsAcknowledgedFalse(Long itemId, String alertType);
     long countByLabCategoryAndIsAcknowledgedFalse(String lab);
+    List<LabInventoryAlert> findByIsAcknowledgedFalse();
 }

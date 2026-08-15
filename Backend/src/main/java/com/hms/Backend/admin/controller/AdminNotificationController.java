@@ -5,6 +5,7 @@ import com.hms.Backend.admin.repository.AdminNotificationRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import java.util.Collections;
 import java.util.List;
 
 @RestController
@@ -17,7 +18,12 @@ public class AdminNotificationController {
 
     @GetMapping
     public List<AdminNotification> getAllNotifications() {
-        return notificationRepository.findAllByOrderByCreatedAtDesc();
+        try {
+            return notificationRepository.findAllByOrderByCreatedAtDesc();
+        } catch (Exception ex) {
+            System.err.println("Failed to load admin notifications: " + ex.getMessage());
+            return Collections.emptyList();
+        }
     }
 
     @PostMapping
@@ -31,7 +37,12 @@ public class AdminNotificationController {
 
     @GetMapping("/unread")
     public List<AdminNotification> getUnreadNotifications() {
-        return notificationRepository.findByIsReadOrderByCreatedAtDesc(false);
+        try {
+            return notificationRepository.findByIsReadOrderByCreatedAtDesc(false);
+        } catch (Exception ex) {
+            System.err.println("Failed to load unread admin notifications: " + ex.getMessage());
+            return Collections.emptyList();
+        }
     }
 
     @PutMapping("/{id}/read")

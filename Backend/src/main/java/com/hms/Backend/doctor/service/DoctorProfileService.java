@@ -21,6 +21,9 @@ public class DoctorProfileService {
     @Autowired
     private DoctorRepository doctorRepository;
 
+    @Autowired
+    private com.hms.Backend.admin.repository.ConsultationRoomRepository consultationRoomRepository;
+
     /**
      * Get doctor profile by ID.
      */
@@ -171,6 +174,13 @@ public class DoctorProfileService {
         dto.setProfilePicture(doctor.getProfilePic());
         dto.setActive(true); // Default to active for admin model
         dto.setWardNumber(doctor.getWardNumber());
+        
+        // Find assigned consultation room number matching doctor's ID
+        if (doctor.getDoctorId() != null) {
+            consultationRoomRepository.findByDoctorId(doctor.getDoctorId())
+                .ifPresent(room -> dto.setConsultationRoom(room.getRoomNumber()));
+        }
+        
         return dto;
     }
 }

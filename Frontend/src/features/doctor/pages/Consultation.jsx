@@ -1,13 +1,14 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   ClipboardList, Pill, FlaskConical, Stethoscope, Clock,
   CheckCircle, AlertTriangle, FileText, ArrowLeft, User, Users,
-  Activity, Heart, Thermometer, ChevronRight, Phone, Accessibility
+  Activity, Heart, Thermometer, ChevronRight, Phone, Accessibility, Calendar
 } from 'lucide-react';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { updateDoctorAppointment, getDoctorAppointments, getTodaysRemainingAppointments } from '../api/appointmentsApi';
 import { createConsultationVisit, saveVisitConsultation, addVisitNote } from '../api/patientVisitsApi';
+import { dischargePatient } from '../api/inpatientApi';
 import Swal from 'sweetalert2';
 
 const getAuthHeader = () => {
@@ -56,6 +57,8 @@ export default function Consultation() {
     } catch (e) {}
     return Date.now();
   });
+
+  const initializingRef = useRef(false);
 
   const activity = location.state?.consultationActivity || {};
   const [chiefComplaint, setChiefComplaint] = useState(activity.chiefComplaint || '');
@@ -131,8 +134,9 @@ export default function Consultation() {
 
   // Create consultation visit in backend
   useEffect(() => {
-    if (!patient || !doctor || visitId) return;
+    if (!patient || !doctor || visitId || initializingRef.current) return;
 
+    initializingRef.current = true;
     const initVisit = async () => {
       try {
         const payload = {
@@ -160,6 +164,7 @@ export default function Consultation() {
 
       } catch (err) {
         console.error('Failed to initialize consultation visit:', err);
+        initializingRef.current = false;
       }
     };
 
@@ -408,6 +413,8 @@ export default function Consultation() {
                 { label: 'Refer Specialist', icon: Users, path: `/doctor/patients/${id}/add-notes`, color: 'text-[#061E8A]' },
                 { label: 'Prescribe Medication', icon: Pill, path: `/doctor/patients/${id}/prescribe`, color: 'text-[#059669]' },
                 { label: 'Request Lab Test', icon: FlaskConical, path: `/doctor/patients/${id}/request-test`, color: 'text-[#D97706]' },
+                { label: 'Schedule Surgery', icon: Calendar, path: `/doctor/patients/${id}/schedule-surgery`, color: 'text-[#9333EA]' },
+                { label: 'Request Dressing', icon: ClipboardList, path: `/doctor/patients/${id}/request-dressing`, color: 'text-[#0EA5E9]' },
                 { label: 'View Patient Details', icon: User, path: `/doctor/patients/${id}`, color: 'text-[#7C3AED]' },
                 ...(patient?.isInpatient ? [
                   { label: 'Move Ward', icon: CheckCircle, path: `/doctor/patients/${id}/admit`, color: 'text-[#EF4444]' },
@@ -562,20 +569,6 @@ export default function Consultation() {
               Back to {fromLabel}
             </button>
             <div className="flex items-center gap-3">
-              <button
-                onClick={handleCancelSession}
-                disabled={saving}
-                className="bg-white hover:bg-gray-50 border border-red-200 text-red-600 px-5 py-2.5 rounded-xl font-bold text-[12px] transition-all outline-none disabled:opacity-50"
-              >
-                Cancel Session
-              </button>
-              <button
-                onClick={handleSaveNotes}
-                disabled={saving}
-                className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-5 py-2.5 rounded-xl font-bold text-[12px] transition-all outline-none disabled:opacity-50"
-              >
-                Save Draft
-              </button>
               <button
                 onClick={handleEndSession}
                 disabled={saving}

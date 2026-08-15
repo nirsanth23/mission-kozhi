@@ -30,7 +30,7 @@ public class StockMovement {
     private String batchNo;
 
     @Column(nullable = false)
-    private String type; // "IN" or "OUT"
+    private String type; // "IN", "OUT", or "XFER"
 
     @Column(nullable = false)
     private Integer qty;
