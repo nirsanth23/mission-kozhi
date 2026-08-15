@@ -141,7 +141,7 @@ export default function AppointmentScheduling() {
         const dayName = days[selectedDate.getDay()];
         const daySchedule = doctorConfig?.schedule?.find(s => s.day === dayName);
         
-        if (!daySchedule || daySchedule.offDuty || !daySchedule.active) {
+        if (!daySchedule || daySchedule.offDuty || daySchedule.isOff) {
           if (isActive) {
             setAvailableShifts([]);
             setIsShiftsLoading(false);

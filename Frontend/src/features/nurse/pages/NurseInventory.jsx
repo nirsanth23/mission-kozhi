@@ -2,9 +2,9 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import {
   Users, AlertTriangle, LogOut, Printer, ArrowRightLeft,
-  Heart, Eye, MoreVertical, ChevronLeft, ChevronRight, Package, Scissors
+  Heart, Eye, MoreVertical, ChevronLeft, ChevronRight, Package, Scissors, RotateCcw
 } from "lucide-react";
-import { getNursePatients, getOnCallPhysicians } from "../../../services/nurseService";
+import { getNursePatients, getOnCallPhysicians, getNurseInventory, returnNurseEquipment } from "../../../services/nurseService";
 import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
@@ -17,6 +17,7 @@ export default function NurseInventory() {
   const [allPatients, setAllPatients] = useState([]);
   const [myPatients, setMyPatients] = useState([]);
   const [onCallDoctors, setOnCallDoctors] = useState([]);
+  const [wardInventory, setWardInventory] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const filters = ["All Patients", "My Patients", "Critical Care", "Pending Discharges", "Post-op"];
@@ -31,15 +32,17 @@ export default function NurseInventory() {
       const session = getSession();
       const username = session.username || "nurse";
       
-      const [allRes, myRes, doctorsRes] = await Promise.all([
+      const [allRes, myRes, doctorsRes, inventoryRes] = await Promise.all([
         getNursePatients(),
         getNursePatients(username),
-        getOnCallPhysicians()
+        getOnCallPhysicians(),
+        getNurseInventory()
       ]);
       
       setAllPatients(allRes.data);
       setMyPatients(myRes.data);
       setOnCallDoctors(doctorsRes.data);
+      setWardInventory(inventoryRes.data || []);
     } catch (error) {
       console.error("Failed to fetch ward/vitals data:", error);
     } finally {
@@ -63,6 +66,45 @@ export default function NurseInventory() {
     });
     if (notes) {
       toast.success("Handover notes prepared and saved!");
+    }
+  };
+
+  const equipmentInventory = useMemo(() => {
+    return (wardInventory || []).filter(item => String(item.category || "").trim().toLowerCase() === "equipment");
+  }, [wardInventory]);
+
+  const handleReturnEquipment = async (item) => {
+    const availableQty = Number(item.currentStock) || 0;
+    if (availableQty <= 0) {
+      toast.error("No equipment stock available to return.");
+      return;
+    }
+
+    const value = await modal.prompt({
+      title: "Return Equipment",
+      message: `Enter quantity of ${item.itemName} to return to admin store. Available: ${availableQty}`,
+      defaultValue: "1",
+      confirmText: "Return"
+    });
+
+    if (value === null) return;
+    const qty = Number(value);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      toast.error("Return quantity must be greater than zero.");
+      return;
+    }
+    if (qty > availableQty) {
+      toast.error(`Cannot return more than available stock (${availableQty}).`);
+      return;
+    }
+
+    try {
+      const res = await returnNurseEquipment(item.id, qty);
+      setWardInventory(prev => prev.map(row => row.id === item.id ? res.data : row));
+      toast.success(`${qty} ${item.itemName} returned to admin store.`);
+    } catch (error) {
+      const message = error.response?.data || "Failed to return equipment.";
+      toast.error(message);
     }
   };
 
@@ -197,6 +239,68 @@ export default function NurseInventory() {
           <Link to="/nurse/ot-schedule" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
             <Scissors size={16} /> OT Schedule
           </Link>
+        </div>
+
+        {/* ─── Returnable Equipment ─── */}
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+          <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-black text-gray-900">Equipment Returns</h2>
+              <p className="text-xs text-gray-400 font-semibold mt-0.5">Return reusable equipment back to admin store after use.</p>
+            </div>
+            <span className="text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full bg-blue-50 text-[#061E8A]">
+              Equipment Only
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-gray-100 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+                  <th className="py-3 px-6">Equipment</th>
+                  <th className="py-3 px-6">Location</th>
+                  <th className="py-3 px-6">Available</th>
+                  <th className="py-3 px-6">Status</th>
+                  <th className="py-3 px-6 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {equipmentInventory.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="text-center py-8 text-xs text-gray-400 italic">
+                      No returnable equipment currently assigned to this unit.
+                    </td>
+                  </tr>
+                ) : (
+                  equipmentInventory.map(item => (
+                    <tr key={item.id} className="hover:bg-gray-50/50 transition">
+                      <td className="py-4 px-6">
+                        <p className="text-sm font-bold text-gray-900">{item.itemName}</p>
+                        <p className="text-[10px] text-gray-400">Reusable equipment</p>
+                      </td>
+                      <td className="py-4 px-6 text-sm text-gray-600">{item.location || "Nurse Unit"}</td>
+                      <td className="py-4 px-6 text-sm font-black text-[#061E8A]">{item.currentStock || 0}</td>
+                      <td className="py-4 px-6">
+                        <span className="text-[10px] font-bold px-3 py-1 rounded-full bg-blue-50 text-blue-700">
+                          {item.status || "In Stock"}
+                        </span>
+                      </td>
+                      <td className="py-4 px-6 text-right">
+                        <button
+                          type="button"
+                          onClick={() => handleReturnEquipment(item)}
+                          disabled={(Number(item.currentStock) || 0) <= 0}
+                          className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[#061E8A] text-white text-xs font-bold hover:bg-[#041B83] disabled:opacity-40 disabled:cursor-not-allowed transition"
+                        >
+                          <RotateCcw size={14} /> Return
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
 
         {/* ─── Top Row: 3 Stat Cards ─── */}

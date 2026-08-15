@@ -228,8 +228,16 @@ export default function InventoryControl() {
 
       if (isWardTransfer) {
         // Atomic transfer on the backend (deducts admin stock, adds nurse stock, logs movement)
-        const targetItemId = Number(selectedItem.rawItem?.id || selectedItem.originalMedId || selectedItem.rawItem?.rawId || 9999);
+        if (selectedItem.source !== "inventory" || !selectedItem.rawItem?.id) {
+          throw new Error("Only inventory equipment and consumables can be transferred to nurse units.");
+        }
+        const targetItemId = Number(selectedItem.rawItem.id);
         await createDirectTransfer(targetItemId, selectedItem.name, qtyNum, toDepartment);
+        setInventoryItems(prev => prev.map(item => (
+          String(item.id) === String(selectedItem.rawItem.id)
+            ? { ...item, stock: Math.max(0, (Number(item.stock) || 0) - qtyNum) }
+            : item
+        )));
       } else {
         // Standard pharmacy transfer
         const updatedStock = selectedItem.stock - qtyNum;

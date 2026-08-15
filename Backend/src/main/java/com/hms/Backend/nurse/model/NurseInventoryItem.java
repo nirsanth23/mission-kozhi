@@ -15,6 +15,9 @@ public class NurseInventoryItem {
     @Column(name = "item_name", nullable = false)
     private String itemName;
 
+    @Column(name = "owner_nurse_id")
+    private String ownerNurseId;
+
     @Column(nullable = false)
     private String category;
 

@@ -4,31 +4,42 @@ import {
   getNurseSupplyItems,
   createNurseSupplyRequest,
   getMyNurseSupplyRequests,
-  getNurseStockMovements
+  getNurseStockMovements,
+  getNurseInventory,
+  returnNurseEquipment
 } from '../../../services/nurseService';
-import { ShieldAlert, PackageSearch, RefreshCw, Search, ChevronDown, Check } from 'lucide-react';
+import { ShieldAlert, PackageSearch, RefreshCw, Search, ChevronDown, Check, RotateCcw } from 'lucide-react';
 import NurseLayout from '../component/layout/NurseLayout';
+import { useModal } from '../../../components/ModalProvider';
 
+const SUPPLY_REQUEST_CATEGORIES = ['Equipment', 'Consumables'];
 
-const ALLOWED_ROLES = [
-  'WARD_INCHARGE_NURSE',
-  'ICU_NURSE',
-  'OT_NURSE',
-  'DRESSING_NURSE',
-  'OUTPATIENT_NURSE',
-  'STAFF_NURSE',
-  'WARD_NURSE',
-  'ICU_INCHARGE_NURSE',
-  'OUTPATIENT_ASSISTANT_NURSE'
-];
+const isSupplyRequestCategory = (category) => {
+  const normalized = String(category || '').trim().toLowerCase();
+  return normalized === 'equipment' || normalized === 'consumable' || normalized === 'consumables';
+};
+
+const normalizeSupplyCategory = (category) => {
+  const normalized = String(category || '').trim().toLowerCase();
+  if (normalized === 'consumable') return 'Consumables';
+  if (normalized === 'consumables') return 'Consumables';
+  if (normalized === 'equipment') return 'Equipment';
+  return category;
+};
+
+const isHeadNurseContext = (ctx) => {
+  return String(ctx?.assignmentType || ctx?.nurseCategory || ctx?.role || '').trim().toUpperCase() === 'HEAD_NURSE';
+};
 
 const NurseSupplyRequest = () => {
+  const modal = useModal();
   const [context, setContext] = useState(null);
   const [loadingContext, setLoadingContext] = useState(true);
 
   const [items, setItems] = useState([]);
   const [requests, setRequests] = useState([]);
   const [movements, setMovements] = useState([]);
+  const [wardInventory, setWardInventory] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -45,19 +56,72 @@ const NurseSupplyRequest = () => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   const categories = useMemo(() => {
-    const cats = new Set(items.map(i => i.category).filter(Boolean));
+    const cats = new Set(
+      items
+        .filter(item => isSupplyRequestCategory(item.category))
+        .map(i => normalizeSupplyCategory(i.category))
+        .filter(Boolean)
+    );
+    SUPPLY_REQUEST_CATEGORIES.forEach(category => cats.add(category));
     return ['ALL', ...Array.from(cats)];
   }, [items]);
 
   const filteredItems = useMemo(() => {
     return items.filter(item => {
-      const matchesCategory = selectedCategory === 'ALL' || item.category === selectedCategory;
+      if (!isSupplyRequestCategory(item.category)) return false;
+      const matchesCategory = selectedCategory === 'ALL' || normalizeSupplyCategory(item.category) === selectedCategory;
       const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase());
       return matchesCategory && matchesSearch;
     });
   }, [items, selectedCategory, searchTerm]);
 
   const approvedInventory = useMemo(() => {
+    if (wardInventory.length > 0) {
+      const inventoryMap = {};
+
+      wardInventory
+        .filter(item => isSupplyRequestCategory(item.category))
+        .forEach(item => {
+          const itemName = String(item.itemName || '').trim();
+          const category = normalizeSupplyCategory(item.category);
+          const key = `${itemName.toLowerCase()}::${String(category || '').toLowerCase()}`;
+          const currentStock = Number(item.currentStock) || 0;
+
+          if (!inventoryMap[key]) {
+            inventoryMap[key] = {
+              nurseInventoryId: item.id,
+              itemId: item.id,
+              itemName,
+              totalQty: 0,
+              lastApprovedAt: item.lastUpdated,
+              category,
+              unit: "Units",
+              status: item.status,
+              location: item.location,
+              sourceRows: []
+            };
+          }
+
+          inventoryMap[key].totalQty += currentStock;
+          inventoryMap[key].sourceRows.push({
+            nurseInventoryId: item.id,
+            totalQty: currentStock
+          });
+
+          if (!inventoryMap[key].lastApprovedAt || new Date(item.lastUpdated || 0) > new Date(inventoryMap[key].lastApprovedAt || 0)) {
+            inventoryMap[key].lastApprovedAt = item.lastUpdated;
+          }
+          if (currentStock > 0 && !inventoryMap[key].nurseInventoryId) {
+            inventoryMap[key].nurseInventoryId = item.id;
+          }
+        });
+
+      return Object.values(inventoryMap).map(item => ({
+        ...item,
+        sourceRows: item.sourceRows.filter(row => row.totalQty > 0)
+      }));
+    }
+
     const approvedList = requests.filter(req => req.status === "APPROVED");
     const inventoryMap = {};
 
@@ -114,21 +178,44 @@ const NurseSupplyRequest = () => {
     });
 
     return Object.values(inventoryMap);
-  }, [requests, items, movements]);
+  }, [requests, items, movements, wardInventory]);
 
   const [requestsPage, setRequestsPage] = useState(1);
   const [inventoryPage, setInventoryPage] = useState(1);
   const itemsPerPage = 5;
 
+  const sortedRequests = useMemo(() => {
+    return [...requests].sort((a, b) => {
+      return new Date(b.requestedAt || 0) - new Date(a.requestedAt || 0);
+    });
+  }, [requests]);
+
+  const sortedApprovedInventory = useMemo(() => {
+    return [...approvedInventory].sort((a, b) => {
+      const aReturnable = normalizeSupplyCategory(a.category) === 'Equipment' && (Number(a.totalQty) || 0) > 0 ? 1 : 0;
+      const bReturnable = normalizeSupplyCategory(b.category) === 'Equipment' && (Number(b.totalQty) || 0) > 0 ? 1 : 0;
+      if (aReturnable !== bReturnable) return bReturnable - aReturnable;
+      return new Date(b.lastApprovedAt || 0) - new Date(a.lastApprovedAt || 0);
+    });
+  }, [approvedInventory]);
+
+  const returnableEquipmentItems = useMemo(() => {
+    return sortedApprovedInventory.filter(item =>
+      normalizeSupplyCategory(item.category) === 'Equipment' &&
+      (Number(item.totalQty) || 0) > 0 &&
+      item.nurseInventoryId
+    );
+  }, [sortedApprovedInventory]);
+
   const paginatedRequests = useMemo(() => {
     const startIndex = (requestsPage - 1) * itemsPerPage;
-    return requests.slice(startIndex, startIndex + itemsPerPage);
-  }, [requests, requestsPage]);
+    return sortedRequests.slice(startIndex, startIndex + itemsPerPage);
+  }, [sortedRequests, requestsPage]);
 
   const paginatedInventory = useMemo(() => {
     const startIndex = (inventoryPage - 1) * itemsPerPage;
-    return approvedInventory.slice(startIndex, startIndex + itemsPerPage);
-  }, [approvedInventory, inventoryPage]);
+    return sortedApprovedInventory.slice(startIndex, startIndex + itemsPerPage);
+  }, [sortedApprovedInventory, inventoryPage]);
 
   const totalRequestsPages = Math.ceil(requests.length / itemsPerPage) || 1;
   const totalInventoryPages = Math.ceil(approvedInventory.length / itemsPerPage) || 1;
@@ -154,11 +241,21 @@ const NurseSupplyRequest = () => {
     try {
       const res = await getNurseContext();
       setContext(res.data);
-      if (ALLOWED_ROLES.includes(res.data.nurseCategory)) {
-        fetchData();
+      if (isHeadNurseContext(res.data)) {
+        return;
       }
+      await fetchData();
     } catch (err) {
-      setError('Failed to load nurse context.');
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const fallbackContext = {
+        nurseName: session.fullName || session.name || session.username || 'Nurse',
+        nurseId: session.username || session.userId || 'NURSE',
+        nurseCategory: session.role || 'NURSE'
+      };
+      setContext(fallbackContext);
+      if (!isHeadNurseContext(fallbackContext)) {
+        await fetchData();
+      }
     } finally {
       setLoadingContext(false);
     }
@@ -167,14 +264,16 @@ const NurseSupplyRequest = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [itemsRes, requestsRes, movementsRes] = await Promise.all([
+      const [itemsRes, requestsRes, movementsRes, inventoryRes] = await Promise.all([
         getNurseSupplyItems(),
         getMyNurseSupplyRequests(),
-        getNurseStockMovements()
+        getNurseStockMovements(),
+        getNurseInventory()
       ]);
       setItems(itemsRes.data || []);
       setRequests(requestsRes.data || []);
       setMovements(movementsRes.data || []);
+      setWardInventory(inventoryRes.data || []);
       setRequestsPage(1);
       setInventoryPage(1);
     } catch (err) {
@@ -228,6 +327,62 @@ const NurseSupplyRequest = () => {
     }
   };
 
+  const handleReturnEquipment = async (item) => {
+    if (normalizeSupplyCategory(item.category) !== 'Equipment') {
+      setError('Only equipment can be returned to admin inventory.');
+      return;
+    }
+
+    const availableQty = Number(item.totalQty) || 0;
+    if (availableQty <= 0) {
+      setError('No equipment stock available to return.');
+      return;
+    }
+
+    const value = await modal.prompt({
+      title: 'Return Equipment',
+      message: `Enter quantity of ${item.itemName} to return to admin store. Available: ${availableQty}`,
+      defaultValue: '1',
+      confirmText: 'Return'
+    });
+
+    if (value === null) return;
+    const qty = Number(value);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      setError('Return quantity must be greater than zero.');
+      return;
+    }
+    if (qty > availableQty) {
+      setError(`Cannot return more than available stock (${availableQty}).`);
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+    setSuccess('');
+    try {
+      let remainingQty = qty;
+      const sources = item.sourceRows?.length
+        ? item.sourceRows
+        : [{ nurseInventoryId: item.nurseInventoryId, totalQty: availableQty }];
+
+      for (const source of sources) {
+        if (remainingQty <= 0) break;
+        const returnQty = Math.min(Number(source.totalQty) || 0, remainingQty);
+        if (returnQty <= 0) continue;
+        await returnNurseEquipment(source.nurseInventoryId, returnQty);
+        remainingQty -= returnQty;
+      }
+
+      setSuccess(`${qty} ${item.itemName} returned to admin inventory.`);
+      await fetchData();
+    } catch (err) {
+      setError(err.response?.data || 'Failed to return equipment.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   if (loadingContext) {
     return (
       <NurseLayout>
@@ -236,15 +391,15 @@ const NurseSupplyRequest = () => {
     );
   }
 
-  if (!context || !ALLOWED_ROLES.includes(context.nurseCategory)) {
+  if (isHeadNurseContext(context)) {
     return (
       <NurseLayout>
         <div className="p-6">
           <div className="bg-red-50 text-red-700 p-6 rounded-lg flex flex-col items-center justify-center text-center">
             <ShieldAlert className="w-12 h-12 mb-4 text-red-500" />
             <h2 className="text-xl font-bold mb-2">Access Denied</h2>
-            <p>Supply Request is available only for ward/unit nursing request roles.</p>
-            <p className="text-sm mt-2 opacity-80">Current Role: {context?.nurseCategory || 'Unknown'}</p>
+            <p>Supply Request is not available for Head Nurse accounts.</p>
+            <p className="text-sm mt-2 opacity-80">Current Role: HEAD_NURSE</p>
           </div>
         </div>
       </NurseLayout>
@@ -281,6 +436,45 @@ const NurseSupplyRequest = () => {
       {success && (
         <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative">
           {success}
+        </div>
+      )}
+
+      {returnableEquipmentItems.length > 0 && (
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+          <div className="px-6 py-4 border-b border-gray-200 bg-emerald-50 flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
+                <RotateCcw className="w-4 h-4 text-emerald-600" />
+                Returnable Equipment
+              </h2>
+              <p className="text-xs text-gray-500 mt-1">Equipment received from admin that can be returned to the main store.</p>
+            </div>
+            <span className="px-3 py-1 rounded-full bg-white text-emerald-700 text-xs font-bold border border-emerald-100">
+              {returnableEquipmentItems.length} item{returnableEquipmentItems.length === 1 ? '' : 's'}
+            </span>
+          </div>
+          <div className="divide-y divide-gray-100">
+            {returnableEquipmentItems.slice(0, 4).map(item => (
+              <div key={item.nurseInventoryId} className="px-6 py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <div className="text-sm font-bold text-gray-800">{item.itemName}</div>
+                  <div className="text-xs text-gray-500 mt-1">
+                    Available: <span className="font-bold text-[#061E8A]">{item.totalQty} {item.unit || 'Units'}</span>
+                    {item.location ? ` | ${item.location}` : ''}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleReturnEquipment(item)}
+                  disabled={loading}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#061E8A] text-white text-xs font-bold hover:bg-[#041B83] disabled:opacity-40 disabled:cursor-not-allowed transition"
+                >
+                  <RotateCcw size={14} />
+                  Return to Admin
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -563,11 +757,12 @@ const NurseSupplyRequest = () => {
                       <th className="p-4 font-medium">Category</th>
                       <th className="p-4 font-medium">Stock Allocated</th>
                       <th className="p-4 font-medium">Last Dispatched</th>
+                      <th className="p-4 font-medium text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {paginatedInventory.map((item, idx) => (
-                      <tr key={idx} className="hover:bg-gray-50 transition-colors">
+                    {paginatedInventory.map((item) => (
+                      <tr key={`${item.category}-${item.itemName}`} className="hover:bg-gray-50 transition-colors">
                         <td className="p-4 text-sm font-bold text-gray-800">
                           {item.itemName}
                         </td>
@@ -581,6 +776,21 @@ const NurseSupplyRequest = () => {
                         </td>
                         <td className="p-4 text-xs text-gray-500">
                           {item.lastApprovedAt ? new Date(item.lastApprovedAt).toLocaleString() : 'N/A'}
+                        </td>
+                        <td className="p-4 text-right">
+                          {normalizeSupplyCategory(item.category) === 'Equipment' ? (
+                            <button
+                              type="button"
+                              onClick={() => handleReturnEquipment(item)}
+                              disabled={!item.nurseInventoryId || loading || (Number(item.totalQty) || 0) <= 0}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#061E8A] text-white text-xs font-bold hover:bg-[#041B83] disabled:opacity-40 disabled:cursor-not-allowed transition"
+                            >
+                              <RotateCcw size={13} />
+                              Return
+                            </button>
+                          ) : (
+                            <span className="text-[10px] font-semibold text-gray-400">Not returnable</span>
+                          )}
                         </td>
                       </tr>
                     ))}

@@ -223,7 +223,7 @@ export default function RescheduleCancel() {
         const dayName = days[dateObj.getDay()];
         const daySchedule = doctorConfig?.schedule?.find(s => s.day === dayName);
         
-        if (!daySchedule || daySchedule.offDuty || !daySchedule.active) {
+        if (!daySchedule || daySchedule.offDuty || daySchedule.isOff) {
           setAvailableShifts([]);
           setIsShiftsLoading(false);
           return;

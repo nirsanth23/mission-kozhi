@@ -14,7 +14,9 @@ import com.hms.Backend.pharmacist.repository.MedicineRepository;
 import com.hms.Backend.pharmacist.repository.MedicineStockRepository;
 import com.hms.Backend.nurse.dto.NurseContextDto;
 import com.hms.Backend.admin.model.InventoryItem;
+import com.hms.Backend.admin.model.InventoryItemStockBatch;
 import com.hms.Backend.admin.repository.InventoryItemRepository;
+import com.hms.Backend.admin.repository.InventoryItemStockBatchRepository;
 import com.hms.Backend.admin.model.AdminNotification;
 import com.hms.Backend.admin.repository.AdminNotificationRepository;
 import com.hms.Backend.admin.model.Department;
@@ -30,7 +32,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.stream.Collectors;
-import java.util.Set;
 
 @Service
 public class NurseSupplyRequestService {
@@ -51,6 +52,9 @@ public class NurseSupplyRequestService {
     private InventoryItemRepository inventoryItemRepository;
 
     @Autowired
+    private InventoryItemStockBatchRepository inventoryItemStockBatchRepository;
+
+    @Autowired
     private AdminNotificationRepository adminNotificationRepository;
 
     @Autowired
@@ -64,6 +68,18 @@ public class NurseSupplyRequestService {
 
     private String resolveTransferMovementType(String category) {
         return category != null && category.trim().equalsIgnoreCase("Equipment") ? "XFER" : "OUT";
+    }
+
+    private void ensureSupplyRequestAllowed(NurseContextDto context) {
+        String assignment = firstPresent(
+                context != null ? context.getAssignmentType() : null,
+                context != null ? context.getNurseCategory() : null,
+                context != null ? context.getRole() : null,
+                "NURSE"
+        );
+        if ("HEAD_NURSE".equalsIgnoreCase(assignment)) {
+            throw new RuntimeException("HEAD_NURSE is not allowed to use supply requests.");
+        }
     }
 
     private boolean isWardMatching(String nurseWard, String requestWard) {
@@ -137,20 +153,217 @@ public class NurseSupplyRequestService {
 
 
     private static final ZoneId HOSPITAL_ZONE = ZoneId.of("Asia/Colombo");
-    private static final Set<String> ALLOWED_ROLES = Set.of(
-        "WARD_INCHARGE_NURSE", "ICU_NURSE", "OT_NURSE", "DRESSING_NURSE", "OUTPATIENT_NURSE",
-        "STAFF_NURSE", "WARD_NURSE", "ICU_INCHARGE_NURSE", "OUTPATIENT_ASSISTANT_NURSE"
-    );
+
+    private boolean isSupplyRequestCategory(String category) {
+        if (category == null) {
+            return false;
+        }
+        String normalized = category.trim().toLowerCase();
+        return normalized.equals("equipment")
+                || normalized.equals("consumable")
+                || normalized.equals("consumables");
+    }
+
+    private String firstPresent(String... values) {
+        for (String value : values) {
+            if (value != null && !value.trim().isEmpty()) {
+                return value.trim();
+            }
+        }
+        return null;
+    }
+
+    private String resolveRequesterUnit(NurseContextDto context) {
+        if (context == null) {
+            return null;
+        }
+
+        String unitWard = firstPresent(
+                context.getWardCode(),
+                context.getAssignedWardCode(),
+                context.getWardNumber(),
+                context.getTargetName(),
+                context.getAssignedDepartmentCode(),
+                context.getAssignedDepartmentName(),
+                context.getDepartmentName()
+        );
+
+        if (unitWard != null) {
+            return unitWard;
+        }
+
+        if (context.getAllAssignedWardCodes() != null && !context.getAllAssignedWardCodes().isEmpty()) {
+            return context.getAllAssignedWardCodes().get(0);
+        }
+
+        String role = context.getNurseCategory() != null ? context.getNurseCategory() : context.getAssignmentType();
+        if ("ICU_NURSE".equals(role) || "ICU_INCHARGE_NURSE".equals(role)) {
+            return "ICU unit";
+        }
+        if ("OT_NURSE".equals(role)) {
+            return "Operation Theatre unit";
+        }
+        if ("DRESSING_NURSE".equals(role)) {
+            return "Dressing/Wound Care unit";
+        }
+        if ("OUTPATIENT_NURSE".equals(role) || "OUTPATIENT_ASSISTANT_NURSE".equals(role)) {
+            return "Outpatient/OPD unit";
+        }
+        if ("STAFF_NURSE".equals(role) || "WARD_NURSE".equals(role) || "NURSE".equals(role)) {
+            return "General Nursing Unit";
+        }
+
+        return "General Nursing Unit";
+    }
+
+    private int getActiveBatchTotal(Long itemId) {
+        return inventoryItemStockBatchRepository.findByInventoryItemId(itemId).stream()
+                .filter(batch -> batch.getDeleted() == null || !batch.getDeleted())
+                .mapToInt(batch -> batch.getQuantity() != null ? batch.getQuantity() : 0)
+                .sum();
+    }
+
+    private void deductInventoryItemStock(InventoryItem item, int quantity) {
+        List<InventoryItemStockBatch> activeBatches = inventoryItemStockBatchRepository.findByInventoryItemId(item.getId()).stream()
+                .filter(batch -> batch.getDeleted() == null || !batch.getDeleted())
+                .filter(batch -> batch.getQuantity() != null && batch.getQuantity() > 0)
+                .collect(Collectors.toList());
+
+        int availableStock = activeBatches.isEmpty()
+                ? (item.getStock() != null ? item.getStock() : 0)
+                : getActiveBatchTotal(item.getId());
+
+        if (availableStock < quantity) {
+            throw new RuntimeException("Insufficient stock in inventory. Available: " + availableStock);
+        }
+
+        if (activeBatches.isEmpty()) {
+            item.setStock(availableStock - quantity);
+            inventoryItemRepository.save(item);
+            return;
+        }
+
+        int remaining = quantity;
+        for (InventoryItemStockBatch batch : activeBatches) {
+            if (remaining <= 0) {
+                break;
+            }
+            int currentQty = batch.getQuantity();
+            int deducted = Math.min(currentQty, remaining);
+            batch.setQuantity(currentQty - deducted);
+            inventoryItemStockBatchRepository.save(batch);
+            remaining -= deducted;
+        }
+
+        item.setStock(getActiveBatchTotal(item.getId()));
+        inventoryItemRepository.save(item);
+    }
+
+    @Transactional
+    public NurseInventoryItem returnEquipmentToAdmin(Long nurseInventoryId, Integer quantity) {
+        if (quantity == null || quantity <= 0) {
+            throw new RuntimeException("Return quantity must be greater than zero");
+        }
+
+        NurseInventoryItem nurseItem = inventoryRepository.findById(nurseInventoryId)
+                .orElseThrow(() -> new RuntimeException("Nurse inventory item not found"));
+
+        String currentNurseId = getCurrentUserId();
+        NurseContextDto context = contextService.getContextForNurse(currentNurseId);
+        ensureSupplyRequestAllowed(context);
+
+        if (nurseItem.getOwnerNurseId() != null && !nurseItem.getOwnerNurseId().equals(currentNurseId)) {
+            throw new RuntimeException("You can only return equipment from your own nurse inventory.");
+        }
+
+        if (!"Equipment".equalsIgnoreCase(nurseItem.getCategory())) {
+            throw new RuntimeException("Only equipment can be returned to admin inventory.");
+        }
+
+        int nurseStock = nurseItem.getCurrentStock() != null ? nurseItem.getCurrentStock() : 0;
+        if (nurseStock < quantity) {
+            throw new RuntimeException("Cannot return more than current nurse stock. Available: " + nurseStock);
+        }
+
+        InventoryItem adminItem = inventoryItemRepository.findAll().stream()
+                .filter(item -> item.getName() != null && item.getName().equalsIgnoreCase(nurseItem.getItemName()))
+                .filter(item -> item.getCategory() != null && item.getCategory().equalsIgnoreCase("Equipment"))
+                .findFirst()
+                .orElseThrow(() -> new RuntimeException("Matching equipment item not found in admin inventory"));
+
+        nurseItem.setCurrentStock(nurseStock - quantity);
+        int reorder = nurseItem.getReorderLevel() != null ? nurseItem.getReorderLevel() : 10;
+        if (nurseItem.getCurrentStock() == 0) {
+            nurseItem.setStatus("Critical");
+        } else if (nurseItem.getCurrentStock() < reorder) {
+            nurseItem.setStatus("Low Stock");
+        } else {
+            nurseItem.setStatus("In Stock");
+        }
+        NurseInventoryItem savedNurseItem = inventoryRepository.save(nurseItem);
+
+        int adminStock = adminItem.getStock() != null ? adminItem.getStock() : 0;
+        adminItem.setStock(adminStock + quantity);
+        inventoryItemRepository.save(adminItem);
+
+        InventoryItemStockBatch returnBatch = new InventoryItemStockBatch();
+        returnBatch.setInventoryItem(adminItem);
+        returnBatch.setBatchId("RETURN-" + System.currentTimeMillis());
+        returnBatch.setQuantity(quantity);
+        returnBatch.setManufacturingDate(java.time.LocalDate.now(HOSPITAL_ZONE).toString());
+        returnBatch.setExpiryDate(adminItem.getExpirationDate() != null ? adminItem.getExpirationDate().toString() : "");
+        returnBatch.setDeleted(false);
+        inventoryItemStockBatchRepository.save(returnBatch);
+
+        com.hms.Backend.admin.model.StockMovement movement = new com.hms.Backend.admin.model.StockMovement();
+        movement.setItem(adminItem.getName());
+        movement.setCategory("Equipment");
+        movement.setBatchNo(returnBatch.getBatchId());
+        movement.setType("XFER");
+        movement.setQty(Math.abs(quantity));
+        movement.setSourceTarget((nurseItem.getLocation() != null ? nurseItem.getLocation() : "Nurse Unit") + " -> Admin Store");
+        movement.setUser("Nurse (Returned Equipment)");
+        stockMovementRepository.save(movement);
+
+        try {
+            AdminNotification notification = new AdminNotification();
+            notification.setTitle("Equipment Returned");
+            notification.setMessage(quantity + " units of " + adminItem.getName()
+                    + " returned from " + (nurseItem.getLocation() != null ? nurseItem.getLocation() : "Nurse Unit")
+                    + " to Admin Store.");
+            notification.setType("EQUIPMENT_RETURN");
+            notification.setRead(false);
+            notification.setCreatedAt(LocalDateTime.now(HOSPITAL_ZONE));
+            notification.setRelatedUserId(currentNurseId);
+            adminNotificationRepository.save(notification);
+        } catch (Exception e) {
+            System.err.println("Failed to create equipment return admin notification: " + e.getMessage());
+        }
+
+        return savedNurseItem;
+    }
 
     private String getCurrentUserId() {
         return SecurityContextHolder.getContext().getAuthentication().getName();
     }
 
     public List<NurseSupplyItemDto> getAvailableItems() {
+        try {
+            NurseContextDto context = contextService.getContextForNurse(getCurrentUserId());
+            ensureSupplyRequestAllowed(context);
+        } catch (Exception e) {
+            if (e.getMessage() != null && e.getMessage().contains("HEAD_NURSE")) {
+                throw e;
+            }
+        }
+
         List<InventoryItem> items = inventoryItemRepository.findAll();
         List<NurseSupplyItemDto> result = new ArrayList<>();
         
         for (InventoryItem item : items) {
+            if (!isSupplyRequestCategory(item.getCategory())) {
+                continue;
+            }
             NurseSupplyItemDto dto = new NurseSupplyItemDto();
             dto.setId(item.getId());
             dto.setName(item.getName());
@@ -168,12 +381,20 @@ public class NurseSupplyRequestService {
 
     public NurseSupplyRequestDto createRequest(CreateSupplyRequestDto dto) {
         String nurseId = getCurrentUserId();
-        NurseContextDto context = contextService.getContextForNurse(nurseId);
-        String currentRole = context.getNurseCategory(); // e.g. WARD_INCHARGE_NURSE
-        
-        if (!ALLOWED_ROLES.contains(currentRole)) {
-            throw new RuntimeException("Unauthorized: Role " + currentRole + " is not allowed to request supplies.");
+        NurseContextDto context;
+        try {
+            context = contextService.getContextForNurse(nurseId);
+        } catch (Exception e) {
+            context = new NurseContextDto();
+            context.setNurseId(nurseId);
+            context.setNurseName(nurseId);
+            context.setRole("NURSE");
+            context.setNurseCategory("NURSE");
+            context.setAssignmentType("NURSE");
         }
+
+        String currentRole = firstPresent(context.getNurseCategory(), context.getAssignmentType(), context.getRole(), "NURSE");
+        ensureSupplyRequestAllowed(context);
         
         if (dto.getQuantity() == null || dto.getQuantity() <= 0) {
             throw new RuntimeException("Quantity must be greater than zero");
@@ -183,9 +404,12 @@ public class NurseSupplyRequestService {
         }
         
         // Find inventory item name directly to avoid full entity mapping which crashes on bad dates
-        String medicineName = inventoryItemRepository.findById(dto.getItemId())
-            .map(InventoryItem::getName)
+        InventoryItem requestedItem = inventoryItemRepository.findById(dto.getItemId())
             .orElseThrow(() -> new RuntimeException("Item not found in inventory"));
+        if (!isSupplyRequestCategory(requestedItem.getCategory())) {
+            throw new RuntimeException("Only Equipment and Consumables can be requested from this page.");
+        }
+        String medicineName = requestedItem.getName();
 
         
         NurseSupplyRequest request = new NurseSupplyRequest();
@@ -199,20 +423,7 @@ public class NurseSupplyRequestService {
         request.setRequesterName(context.getNurseName());
         request.setRequesterRole(currentRole);
         
-        String unitWard = null;
-        if ("WARD_INCHARGE_NURSE".equals(currentRole)) {
-            unitWard = context.getWardCode() != null ? context.getWardCode() : 
-                       (context.getAssignedWardCode() != null ? context.getAssignedWardCode() : 
-                       (context.getWardNumber() != null ? context.getWardNumber() : null));
-        } else if ("ICU_NURSE".equals(currentRole)) {
-            unitWard = "ICU unit";
-        } else if ("OT_NURSE".equals(currentRole)) {
-            unitWard = "Operation Theatre unit";
-        } else if ("DRESSING_NURSE".equals(currentRole)) {
-            unitWard = "Dressing/Wound Care unit";
-        } else if ("OUTPATIENT_NURSE".equals(currentRole)) {
-            unitWard = "Outpatient/OPD unit";
-        }
+        String unitWard = resolveRequesterUnit(context);
         
         if (unitWard == null || unitWard.trim().isEmpty()) {
             throw new RuntimeException("Cannot resolve assigned unit/ward for requester context.");
@@ -247,33 +458,16 @@ public class NurseSupplyRequestService {
         NurseContextDto context = null;
         try {
             context = contextService.getContextForNurse(currentNurseId);
+            ensureSupplyRequestAllowed(context);
         } catch (Exception e) {
+            if (e.getMessage() != null && e.getMessage().contains("HEAD_NURSE")) {
+                throw e;
+            }
             // Ignore context fetching errors (e.g. for non-nurse users running API checks)
         }
-        
-        String unitWard = null;
-        if (context != null) {
-            String role = context.getNurseCategory();
-            if ("WARD_INCHARGE_NURSE".equals(role)) {
-                unitWard = context.getWardCode() != null ? context.getWardCode() : 
-                           (context.getAssignedWardCode() != null ? context.getAssignedWardCode() : 
-                           (context.getWardNumber() != null ? context.getWardNumber() : null));
-            } else if ("ICU_NURSE".equals(role)) {
-                unitWard = "ICU unit";
-            } else if ("OT_NURSE".equals(role)) {
-                unitWard = "Operation Theatre unit";
-            } else if ("DRESSING_NURSE".equals(role)) {
-                unitWard = "Dressing/Wound Care unit";
-            } else if ("OUTPATIENT_NURSE".equals(role)) {
-                unitWard = "Outpatient/OPD unit";
-            }
-        }
-        
-        final String finalUnitWard = unitWard;
-        
+
         return requestRepository.findAllByOrderByRequestedAtDesc().stream()
-                .filter(req -> currentNurseId.equals(req.getRequesterNurseId()) || 
-                              isWardMatching(finalUnitWard, req.getWardCode()))
+                .filter(req -> currentNurseId.equals(req.getRequesterNurseId()))
                 .map(this::mapToDto)
                 .collect(Collectors.toList());
     }
@@ -284,12 +478,7 @@ public class NurseSupplyRequestService {
         InventoryItem item = inventoryItemRepository.findById(itemId)
                 .orElseThrow(() -> new RuntimeException("Inventory item not found"));
                 
-        int currentStock = item.getStock() != null ? item.getStock() : 0;
-        if (currentStock < quantity) {
-            throw new RuntimeException("Insufficient stock in inventory. Available: " + currentStock);
-        }
-        item.setStock(currentStock - quantity);
-        inventoryItemRepository.save(item);
+        deductInventoryItemStock(item, quantity);
 
         // 2. Save direct transfer request record as APPROVED
         NurseSupplyRequest request = new NurseSupplyRequest();
@@ -310,7 +499,7 @@ public class NurseSupplyRequestService {
         NurseSupplyRequest savedRequest = requestRepository.save(request);
 
         // 3. Add quantity to destination ward's inventory
-        updateNurseInventory(itemName, item.getCategory(), quantity, wardCode);
+        updateNurseInventory(itemName, item.getCategory(), quantity, wardCode, null);
 
         // 4. Log central StockMovement record
         com.hms.Backend.admin.model.StockMovement movement = new com.hms.Backend.admin.model.StockMovement();
@@ -375,12 +564,7 @@ public class NurseSupplyRequestService {
         InventoryItem item = inventoryItemRepository.findById(request.getItemId())
                 .orElseThrow(() -> new RuntimeException("Inventory item not found"));
                 
-        int currentStock = item.getStock() != null ? item.getStock() : 0;
-        if (currentStock < approvedQty) {
-            throw new RuntimeException("Insufficient stock in inventory. Available: " + currentStock);
-        }
-        item.setStock(currentStock - approvedQty);
-        inventoryItemRepository.save(item);
+        deductInventoryItemStock(item, approvedQty);
 
         request.setStatus("APPROVED");
         request.setApprovedQuantity(approvedQty);
@@ -389,7 +573,7 @@ public class NurseSupplyRequestService {
         NurseSupplyRequest savedRequest = requestRepository.save(request);
 
         // 2. Add quantity to selected nurse unit's inventory
-        updateNurseInventory(request.getItemName(), item.getCategory(), approvedQty, request.getWardCode());
+        updateNurseInventory(request.getItemName(), item.getCategory(), approvedQty, request.getWardCode(), request.getRequesterNurseId());
 
         // 3. Log central StockMovement record
         com.hms.Backend.admin.model.StockMovement movement = new com.hms.Backend.admin.model.StockMovement();
@@ -405,11 +589,15 @@ public class NurseSupplyRequestService {
         return mapToDto(savedRequest);
     }
 
-    private void updateNurseInventory(String itemName, String category, Integer quantity, String wardCode) {
-        // Find existing stock row in nurse_inventory matching itemName and wardCode (location)
+    private void updateNurseInventory(String itemName, String category, Integer quantity, String wardCode, String ownerNurseId) {
+        String normalizedCategory = category != null ? category : "Consumables";
+
+        // Find existing stock row in nurse_inventory matching owner, itemName, category, and wardCode (location)
         java.util.Optional<NurseInventoryItem> existingItemOpt = inventoryRepository.findAll().stream()
-                .filter(i -> i.getItemName().equalsIgnoreCase(itemName) && 
-                            isWardMatching(wardCode, i.getLocation()))
+                .filter(i -> java.util.Objects.equals(i.getOwnerNurseId(), ownerNurseId))
+                .filter(i -> i.getItemName() != null && i.getItemName().equalsIgnoreCase(itemName))
+                .filter(i -> i.getCategory() != null && i.getCategory().equalsIgnoreCase(normalizedCategory))
+                .filter(i -> isWardMatching(wardCode, i.getLocation()))
                 .findFirst();
                 
         NurseInventoryItem nurseItem;
@@ -430,7 +618,8 @@ public class NurseSupplyRequestService {
         } else {
             nurseItem = new NurseInventoryItem();
             nurseItem.setItemName(itemName);
-            nurseItem.setCategory(category != null ? category : "Consumables");
+            nurseItem.setOwnerNurseId(ownerNurseId);
+            nurseItem.setCategory(normalizedCategory);
             nurseItem.setCurrentStock(quantity);
             nurseItem.setReorderLevel(10);
             nurseItem.setLocation(wardCode);
