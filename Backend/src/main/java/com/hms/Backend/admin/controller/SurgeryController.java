@@ -26,7 +26,11 @@ public class SurgeryController {
     @GetMapping
     public ResponseEntity<List<Surgery>> getAllSurgeries(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-            @RequestParam(required = false) String doctorId) {
+            @RequestParam(required = false) String doctorId,
+            @RequestParam(required = false) String search) {
+        if (search != null && !search.trim().isEmpty()) {
+            return ResponseEntity.ok(surgeryService.searchSurgeries(search.trim()));
+        }
         if (doctorId != null && !doctorId.isEmpty()) {
             return ResponseEntity.ok(surgeryService.getSurgeriesByDoctorId(doctorId));
         }
