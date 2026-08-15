@@ -73,8 +73,76 @@ export default function PatientCheckIn() {
   const [allWards, setAllWards]               = useState([]);
   const [selectedWard, setSelectedWard]       = useState(null);
   const [admittingWard, setAdmittingWard]     = useState(false);
+  const [suggestions, setSuggestions]         = useState([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const searchWrapRef                         = useRef(null);
   const verifyCardRef = useRef(null);
   const tokenCardRef  = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (searchWrapRef.current && !searchWrapRef.current.contains(e.target)) {
+        setShowSuggestions(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const handleSearchInputChange = async (val) => {
+    setSearchVal(val);
+    setNotFound(false);
+    const q = val.trim().toLowerCase();
+    if (!q) {
+      setSuggestions([]);
+      setShowSuggestions(false);
+      return;
+    }
+
+    if (activeTab === 2) {
+      try {
+        const res = await fetch(`/api/admin/surgeries?search=${encodeURIComponent(val.trim())}`, { headers: getAuthHeaders() });
+        let list = [];
+        if (res.ok) {
+          list = await res.json();
+        } else {
+          const allRes = await fetch("/api/admin/surgeries", { headers: getAuthHeaders() });
+          if (allRes.ok) list = await allRes.json();
+        }
+        const filtered = list.filter(s =>
+          (s.patientId && s.patientId.toLowerCase().includes(q)) ||
+          (s.patientName && s.patientName.toLowerCase().includes(q)) ||
+          (s.procedureName && s.procedureName.toLowerCase().includes(q))
+        ).slice(0, 5);
+        setSuggestions(filtered);
+        setShowSuggestions(filtered.length > 0);
+      } catch (e) {
+        setSuggestions([]);
+        setShowSuggestions(false);
+      }
+    } else {
+      try {
+        const res = await fetch("/api/appointments/all", { headers: getAuthHeaders() });
+        if (res.ok) {
+          const all = await res.json();
+          const idToNo = calculateAppointmentNumbers(all);
+          const checkinable = all.filter(a => a.status !== "Completed" && a.status !== "Cancelled");
+          let filtered = [];
+          if (activeTab === 0) {
+            filtered = checkinable.filter(a => (a.patientId || a.patient?.patientId)?.toLowerCase().includes(q));
+          } else {
+            filtered = checkinable.filter(a => String(a.appointmentId || a.id).toLowerCase().includes(q));
+          }
+          filtered = filtered.slice(0, 5);
+          setSuggestions(filtered.map(item => ({ ...item, _idToNo: idToNo })));
+          setShowSuggestions(filtered.length > 0);
+        }
+      } catch (e) {
+        setSuggestions([]);
+        setShowSuggestions(false);
+      }
+    }
+  };
 
   const fetchRooms = useCallback(async () => {
     try {
@@ -543,7 +611,7 @@ export default function PatientCheckIn() {
 
             {/* Search Row */}
             <div className="ci-search-row">
-              <div className="ci-search-wrap">
+              <div className="ci-search-wrap" ref={searchWrapRef} style={{ position: "relative" }}>
                 <input
                   className="ci-search-input"
                   placeholder={
@@ -552,11 +620,54 @@ export default function PatientCheckIn() {
                     "Search Patient ID or Patient Name for Surgery"
                   }
                   value={searchVal}
-                  onChange={e => { setSearchVal(e.target.value); setNotFound(false); }}
-                  onKeyDown={e => e.key === "Enter" && handleVerify()}
+                  onChange={e => handleSearchInputChange(e.target.value)}
+                  onFocus={() => { if (suggestions.length > 0) setShowSuggestions(true); }}
+                  onKeyDown={e => {
+                    if (e.key === "Enter") {
+                      setShowSuggestions(false);
+                      handleVerify();
+                    }
+                  }}
                 />
+
+                {/* Live Suggestions Dropdown (Max 5 items) */}
+                {showSuggestions && suggestions.length > 0 && (
+                  <div className="absolute left-0 top-[110%] w-full bg-white border border-slate-200 rounded-xl shadow-xl z-50 overflow-hidden divide-y divide-slate-100 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="bg-slate-50 px-3 py-1.5 text-[11px] font-medium text-slate-500 flex justify-between items-center">
+                      <span>Matching Patients (Top {suggestions.length})</span>
+                    </div>
+                    {suggestions.map((item, idx) => (
+                      <div
+                        key={idx}
+                        onClick={() => {
+                          setShowSuggestions(false);
+                          if (activeTab === 2) {
+                            setSelectedSurgery(item);
+                            setSearchVal(item.patientId || item.patientName);
+                          } else {
+                            processMatch(item, item._idToNo);
+                            setSearchVal(item.patientId || item.appointmentId || String(item.id));
+                          }
+                        }}
+                        className="p-3 hover:bg-indigo-50/80 transition-colors cursor-pointer flex items-center justify-between group"
+                      >
+                        <div>
+                          <div className="text-xs font-medium text-slate-800 group-hover:text-[#061E8A]">
+                            {item.patientName} <span className="text-slate-400 font-normal">({item.patientId})</span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5 font-normal">
+                            {activeTab === 2 
+                              ? `${item.procedureName || 'Surgery'} • ${item.surgeryDate || ''}`
+                              : `Dr. ${item.doctorName || item.doctor?.name || ''} • ${item.appointmentDate || ''}`
+                            }
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-              <button className="ci-verify-btn" onClick={handleVerify} disabled={verifying || !searchVal.trim()}>
+              <button className="ci-verify-btn" onClick={() => { setShowSuggestions(false); handleVerify(); }} disabled={verifying || !searchVal.trim()}>
                 {verifying && <RefreshCw size={15} className="ci-spin mr-2" />}
                 {verifying ? "Verifying..." : "Verify Patient"}
               </button>
@@ -649,53 +760,60 @@ export default function PatientCheckIn() {
                   <span className="ci-section-label" style={{ margin: 0, textTransform: 'none' }}>Surgical Check-In Details</span>
                 </div>
                 <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
-                  selectedSurgery.status === "Admitted" ? "bg-green-100 text-green-800" : "bg-blue-100 text-blue-800"
+                  (selectedSurgery.status || "").toLowerCase() === "admitted" ? "bg-emerald-100 text-emerald-800" : "bg-blue-100 text-blue-800"
                 }`}>
-                  {selectedSurgery.status || "Scheduled"}
+                  {(selectedSurgery.status || "").toLowerCase() === "admitted" ? "ADMITTED" : (selectedSurgery.status || "SCHEDULED")}
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 bg-slate-50 p-5 rounded-2xl border border-slate-100 mb-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-100 mb-6">
                 <div>
-                  <p className="text-[11px] font-bold text-gray-500">Patient Name</p>
-                  <h3 className="text-base font-extrabold text-[#061E8A] mt-1">{selectedSurgery.patientName}</h3>
+                  <p className="text-[11px] font-normal text-slate-500">Patient Name</p>
+                  <h3 className="text-xs font-medium text-[#061E8A] mt-0.5">{selectedSurgery.patientName}</h3>
                 </div>
 
                 <div>
-                  <p className="text-[11px] font-bold text-gray-500">Patient ID</p>
-                  <p className="text-base font-extrabold text-gray-800 mt-1">{selectedSurgery.patientId}</p>
+                  <p className="text-[11px] font-normal text-slate-500">Patient ID</p>
+                  <p className="text-xs font-medium text-slate-700 mt-0.5">{selectedSurgery.patientId}</p>
                 </div>
 
                 <div>
-                  <p className="text-[11px] font-bold text-gray-500">Procedure / Surgery Name</p>
-                  <h4 className="text-base font-extrabold text-gray-800 mt-1">{selectedSurgery.procedureName}</h4>
+                  <p className="text-[11px] font-normal text-slate-500">Procedure / Surgery Name</p>
+                  <h4 className="text-xs font-medium text-slate-700 mt-0.5">{selectedSurgery.procedureName}</h4>
                 </div>
 
                 <div>
-                  <p className="text-[11px] font-bold text-gray-500">Surgeon Name</p>
-                  <p className="text-base font-extrabold text-indigo-700 mt-1">{selectedSurgery.doctorName || selectedSurgery.surgeonName || "Dr. Assigned"}</p>
+                  <p className="text-[11px] font-normal text-slate-500">Surgeon Name</p>
+                  <p className="text-xs font-medium text-indigo-700 mt-0.5">{selectedSurgery.doctorName || selectedSurgery.surgeonName || "Dr. Assigned"}</p>
                 </div>
 
                 <div>
-                  <p className="text-[11px] font-bold text-gray-500">Date & Time</p>
-                  <p className="text-base font-extrabold text-gray-800 mt-1">{selectedSurgery.surgeryDate} &bull; {selectedSurgery.startTime} - {selectedSurgery.endTime}</p>
+                  <p className="text-[11px] font-normal text-slate-500">Date & Time</p>
+                  <p className="text-xs font-medium text-slate-700 mt-0.5">{selectedSurgery.surgeryDate} &bull; {selectedSurgery.startTime} - {selectedSurgery.endTime}</p>
                 </div>
 
                 <div>
-                  <p className="text-[11px] font-bold text-gray-500">Primary Diagnosis</p>
-                  <p className="text-base font-extrabold text-gray-800 mt-1">{selectedSurgery.primaryDiagnosis || "N/A"}</p>
+                  <p className="text-[11px] font-normal text-slate-500">Primary Diagnosis</p>
+                  <p className="text-xs font-medium text-slate-700 mt-0.5">{selectedSurgery.primaryDiagnosis || "N/A"}</p>
                 </div>
               </div>
 
-              {/* Admit to Ward Button */}
+              {/* Admit to Ward Button or Admitted Badge */}
               <div className="flex justify-end pt-3 border-t border-gray-100">
-                <button
-                  onClick={handleOpenWardModal}
-                  className="flex items-center gap-2 bg-[#061E8A] hover:bg-[#04155f] text-white px-6 py-3 rounded-xl font-bold text-sm shadow-md transition-all cursor-pointer"
-                >
-                  <Building2 size={18} />
-                  Admit to Ward
-                </button>
+                {(selectedSurgery.status || "").toLowerCase() === "admitted" ? (
+                  <div className="flex items-center gap-2 bg-emerald-50 text-emerald-700 border border-emerald-200 px-4 py-2 rounded-xl text-xs font-medium">
+                    <CheckCircle2 size={16} className="text-emerald-600" />
+                    Patient Admitted to Ward
+                  </div>
+                ) : (
+                  <button
+                    onClick={handleOpenWardModal}
+                    className="flex items-center gap-2 bg-[#061E8A] hover:bg-[#04155f] text-white px-6 py-3 rounded-xl font-bold text-sm shadow-md transition-all cursor-pointer"
+                  >
+                    <Building2 size={18} />
+                    Admit to Ward
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -964,12 +1082,12 @@ export default function PatientCheckIn() {
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 animate-in fade-in zoom-in duration-200">
             <div className="flex justify-between items-center border-b border-gray-100 pb-4 mb-4">
               <div>
-                <h3 className="text-lg font-extrabold text-[#061E8A]">Select Ward for Inpatient Admission</h3>
-                <p className="text-xs text-gray-500 mt-0.5">Wards under Inpatient Wards (e.g. Ward A)</p>
+                <h3 className="text-base font-semibold text-[#061E8A]">Select Ward for Inpatient Admission</h3>
+                <p className="text-xs text-gray-500 mt-0.5 font-normal">Wards under Inpatient Wards (e.g. Ward A)</p>
               </div>
               <button 
                 onClick={() => setShowWardModal(false)}
-                className="text-gray-400 hover:text-gray-600 p-1 rounded-full text-lg font-bold"
+                className="text-gray-400 hover:text-gray-600 p-1 rounded-full text-base font-semibold"
               >
                 ✕
               </button>
@@ -977,7 +1095,7 @@ export default function PatientCheckIn() {
 
             <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
               {allWards.length === 0 ? (
-                <p className="text-center py-6 text-sm text-gray-400 italic">No inpatient wards found.</p>
+                <p className="text-center py-6 text-sm text-gray-400 italic font-normal">No inpatient wards found.</p>
               ) : (
                 allWards.map(w => {
                   const isSelected = selectedWard?.id === w.id;
@@ -985,25 +1103,25 @@ export default function PatientCheckIn() {
                     <div
                       key={w.id}
                       onClick={() => setSelectedWard(w)}
-                      className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
+                      className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
                         isSelected 
                           ? "bg-indigo-50/70 border-2 border-[#061E8A] shadow-sm" 
                           : "bg-white border-gray-200 hover:border-indigo-200 hover:bg-slate-50"
                       }`}
                     >
                       <div>
-                        <div className="font-extrabold text-sm text-gray-900">{w.name}</div>
-                        <div className="text-xs text-gray-500 mt-0.5">
+                        <div className="font-medium text-xs text-slate-800">{w.name}</div>
+                        <div className="text-[11px] text-gray-500 mt-0.5 font-normal">
                           {w.departmentName ? `Dept: ${w.departmentName}` : `Ward Code: ${w.wardCode || 'N/A'}`} &bull; Floor: {w.floor || '1'}
                         </div>
-                        <div className="text-[11px] font-bold text-[#061E8A] mt-1">
+                        <div className="text-[11px] font-normal text-[#061E8A] mt-0.5">
                           Category: {w.category || 'General'}
                         </div>
                       </div>
-                      <div className={`w-5 h-5 rounded-full border flex items-center justify-center ${
+                      <div className={`w-4 h-4 rounded-full border flex items-center justify-center ${
                         isSelected ? "border-[#061E8A] bg-[#061E8A] text-white" : "border-gray-300"
                       }`}>
-                        {isSelected && <span className="text-xs">✓</span>}
+                        {isSelected && <span className="text-[10px]">✓</span>}
                       </div>
                     </div>
                   );
