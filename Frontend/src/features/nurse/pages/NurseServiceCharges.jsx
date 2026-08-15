@@ -46,7 +46,7 @@ export default function NurseServiceCharges() {
     try {
       const allPts = await getScopedPatients();
       // Filter by the currently active tab type
-      const pts = allPts.filter(p => patientType === 'INPATIENT' ? p.admissionDate : !p.admissionDate);
+      const pts = allPts; // The backend already scopes patients strictly based on nurse role
       setPatients(pts || []);
 
       const svcs = await getServices(patientType);
