@@ -39,4 +39,5 @@ public class LabRequestItemDto {
     private LocalDateTime submittedAt;
     private LocalDateTime collectedAt;
 
+    private String priority;
 }

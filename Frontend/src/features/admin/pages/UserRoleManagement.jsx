@@ -191,7 +191,7 @@ export default function UserRoleManagement() {
           <title>Staff Directory Report</title>
           <style>
             body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #333; margin: 40px; }
-            h1 { margin-bottom: 5px; font-size: 24px; color: #0A1B44; }
+            h1 { margin-bottom: 5px; font-size: 24px; color: #061E8A; }
             p { margin-top: 0; font-size: 14px; color: #666; margin-bottom: 30px; }
             table { width: 100%; border-collapse: collapse; margin-top: 20px; }
             th { border-bottom: 2px solid #E2E8F0; text-align: left; padding: 12px; font-size: 13px; font-weight: 600; color: #4A5568; background-color: #F8FAFC; }
@@ -257,11 +257,11 @@ export default function UserRoleManagement() {
       {/* Header section */}
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h1 className="text-[25px] font-bold text-[#0A1B44]">User management</h1>
+          <h1 className="text-[25px] font-bold text-[#061E8A]">User management</h1>
         </div>
         <button
           onClick={() => navigate("/admin/add-user")}
-          className="flex items-center gap-2 bg-[#0A1B44] hover:bg-[#152a5a] text-white px-5 py-2 rounded-lg text-xs font-bold shadow-sm transition-all animate-none"
+          className="flex items-center gap-2 bg-[#061E8A] hover:bg-[#04155f] text-white px-5 py-2 rounded-lg text-xs font-bold shadow-sm transition-all animate-none"
         >
           <Plus size={14} />
           <span>Add New User</span>
@@ -285,7 +285,7 @@ export default function UserRoleManagement() {
                   key={tab.id}
                   onClick={() => handleTabChange(tab.id)}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition-all border ${activeTab === tab.id
-                      ? "bg-[#D8E6F8] text-[#0A1B44] border-transparent"
+                      ? "bg-blue-50 text-[#061E8A] border-transparent"
                       : "text-gray-500 hover:text-gray-800 hover:bg-gray-50 border-transparent"
                     }`}
                 >
@@ -304,7 +304,7 @@ export default function UserRoleManagement() {
                 placeholder="Search name or ID..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-7 pr-2.5 py-1 w-36 bg-gray-50 border border-gray-200 rounded-lg text-[11px] focus:outline-none focus:ring-1 focus:ring-[#0A1B44] transition-all"
+                className="pl-7 pr-2.5 py-1 w-36 bg-gray-50 border border-gray-200 rounded-lg text-[11px] focus:outline-none focus:ring-1 focus:ring-[#061E8A] transition-all"
               />
               <Search size={10} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
             </div>
@@ -312,7 +312,7 @@ export default function UserRoleManagement() {
             {/* View System Audit Link */}
             <button
               onClick={() => navigate("/admin/audit-logs")}
-              className="flex items-center gap-0.5 text-[11px] font-bold text-[#0A1B44] hover:text-blue-700 transition-colors mr-1"
+              className="flex items-center gap-0.5 text-[11px] font-bold text-[#061E8A] hover:text-blue-700 transition-colors mr-1"
             >
               <History size={12} />
               <span>View System Audit Details</span>
@@ -361,7 +361,7 @@ export default function UserRoleManagement() {
         <div className="flex-1 overflow-auto">
           <table className="w-full text-left border-collapse min-w-[850px] table-auto">
             <thead>
-              <tr className="bg-[#0A1B44] text-white">
+              <tr className="bg-[#061E8A] text-white">
                 <th className="py-2 px-3.5 font-bold text-xs uppercase tracking-wider w-[20%] whitespace-nowrap text-left">
                   Name
                 </th>
@@ -471,7 +471,7 @@ export default function UserRoleManagement() {
                             )}&name=${encodeURIComponent(user.name)}`
                           )
                         }
-                        className="text-[#0a1b44] hover:text-blue-600 transition-colors p-1 hover:bg-gray-100 rounded"
+                        className="text-[#061E8A] hover:text-blue-600 transition-colors p-1 hover:bg-gray-100 rounded"
                         title="View Profile"
                       >
                         <Eye size={14} />
@@ -526,7 +526,7 @@ export default function UserRoleManagement() {
                       key={pageNum}
                       onClick={() => setPage(pageNum)}
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${page === pageNum
-                          ? "bg-[#0A1B44] text-white border-[#0A1B44]"
+                          ? "bg-[#061E8A] text-white border-[#061E8A]"
                           : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50"
                         }`}
                     >

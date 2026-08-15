@@ -1,62 +1,128 @@
-import { useState, useRef } from "react";
-import { User, Edit2, Camera, CheckCircle } from "lucide-react";
+import React, { useState, useRef, useEffect } from 'react';
+import { User, Lock, Bell, Shield, Save, Camera, Eye, EyeOff, Monitor, Smartphone, History, CheckCircle2, AlertCircle, Loader2, Edit3, X, Settings as SettingsIcon } from 'lucide-react';
 import nurseService from "../../../services/nurseService";
 import NurseLayout from "../component/layout/NurseLayout";
 import { useNurseProfile } from "../context/NurseProfileContext";
-import HeadNurseSettings from "./HeadNurseSettings";
+import { changePassword, logout } from '../../auth/services/authService';
+import { useNavigate } from 'react-router-dom';
+import Swal from 'sweetalert2';
 
 export default function NurseSettings() {
-  const { profile, updateProfile, assignmentType } = useNurseProfile();
-
-  if (assignmentType === "HEAD_NURSE") {
-    return <HeadNurseSettings />;
-  }
-
-  return <NurseSettingsInternal profile={profile} updateProfile={updateProfile} />;
-}
-
-function NurseSettingsInternal({ profile, updateProfile }) {
-  const [formData, setFormData] = useState({ ...profile });
-  const [saved, setSaved] = useState(false);
-  const [errors, setErrors] = useState({});
+  const navigate = useNavigate();
+  const { profile, updateProfile } = useNurseProfile();
+  const [activeTab, setActiveTab] = useState('profile');
   const fileInputRef = useRef(null);
 
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-    if (errors[e.target.name]) {
-      setErrors((prev) => ({ ...prev, [e.target.name]: "" }));
+  // Nurse Profile States
+  const [formData, setFormData] = useState({
+    id: profile?.id || '',
+    nurseId: profile?.nurseId || '',
+    name: profile?.name || '',
+    nic: profile?.nic || '',
+    dob: profile?.dob || '',
+    nurseCategory: profile?.nurseCategory || '',
+    phone: profile?.phone || '',
+    email: profile?.email || '',
+    department: profile?.wardNumber || '',
+    profileImage: profile?.imageUrl || ''
+  });
+
+  const [loading, setLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState('');
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [errors, setErrors] = useState({});
+
+  // Synchronize local form state with context profile updates
+  useEffect(() => {
+    if (profile) {
+      setFormData({
+        id: profile.id || '',
+        nurseId: profile.nurseId || '',
+        name: profile.name || '',
+        nic: profile.nic || '',
+        dob: profile.dob || '',
+        nurseCategory: profile.nurseCategory || '',
+        phone: profile.phone || '',
+        email: profile.email || '',
+        department: profile.wardNumber || '',
+        profileImage: profile.imageUrl || ''
+      });
     }
-    setSaved(false);
+  }, [
+    profile?.id,
+    profile?.nurseId,
+    profile?.name,
+    profile?.nic,
+    profile?.dob,
+    profile?.nurseCategory,
+    profile?.phone,
+    profile?.email,
+    profile?.wardNumber,
+    profile?.imageUrl
+  ]);
+
+  // Password change states
+  const [loadingPass, setLoadingPass] = useState(false);
+  const [passError, setPassError] = useState('');
+  const [passSuccess, setPassSuccess] = useState(false);
+  const [showCurrentPass, setShowCurrentPass] = useState(false);
+  const [showNewPass, setShowNewPass] = useState(false);
+  const [showConfirmPass, setShowConfirmPass] = useState(false);
+  const [passData, setPassData] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: ''
+  });
+
+  // Notification States
+  const [notifCritical, setNotifCritical] = useState(true);
+  const [notifMissing, setNotifMissing] = useState(false);
+
+  // Privacy States
+  const [sessionTimeout, setSessionTimeout] = useState("30");
+  const [twoFactor, setTwoFactor] = useState(true);
+
+  const tabs = [
+    { id: 'profile', name: 'Profile', icon: User },
+    { id: 'security', name: 'Security', icon: Lock },
+    { id: 'notifications', name: 'Notifications', icon: Bell },
+    { id: 'privacy', name: 'Privacy', icon: Shield },
+  ];
+
+  const handleProfileClick = () => {
+    if (isEditMode) {
+      fileInputRef.current.click();
+    }
   };
 
-  const handleProfileUpload = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const imageData = reader.result;
-      setFormData((prev) => ({ ...prev, profileImage: imageData }));
-    };
-    reader.readAsDataURL(file);
+  const handleFileChange = (event) => {
+    const file = event.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setFormData(prev => ({ ...prev, profileImage: reader.result }));
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
-  // WHY: Validates critical fields before submission to prevent data corruption in the nurse directory.
   const validate = () => {
     const newErrors = {};
     if (!formData.name.trim()) newErrors.name = "Name is required";
-    if (!formData.id.trim()) newErrors.id = "ID is required";
-    if (!formData.age.trim()) newErrors.age = "Age is required";
     if (!formData.phone.trim()) newErrors.phone = "Phone is required";
     if (!formData.email.trim()) newErrors.email = "Email is required";
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  // WHY: Updates both the global Context state (for immediate UI updates) and the Backend database.
-  const handleSave = async () => {
+  const handleSaveProfile = async () => {
     if (!validate()) return;
 
     try {
+      setIsSaving(true);
+      setSaveMessage('');
+
       await nurseService.put(`/profile`, {
         nurseId: formData.id,
         name: formData.name,
@@ -65,149 +131,538 @@ function NurseSettingsInternal({ profile, updateProfile }) {
         wardNumber: formData.department,
       });
 
-      updateProfile(formData);
-      setSaved(true);
-      setTimeout(() => setSaved(false), 3000);
+      // Update local profile context
+      updateProfile({
+        name: formData.name,
+        phone: formData.phone,
+        email: formData.email,
+        wardNumber: formData.department,
+        imageUrl: formData.profileImage
+      });
+
+      setSaveMessage('Profile updated successfully!');
+      setIsEditMode(false);
+      window.dispatchEvent(new CustomEvent('nurseProfileUpdated'));
+      setTimeout(() => setSaveMessage(''), 3000);
     } catch (error) {
-      console.error("Error saving profile:", error);
-      // Still update locally even if backend fails
-      updateProfile(formData);
-      setSaved(true);
-      setTimeout(() => setSaved(false), 3000);
+      setSaveMessage('Failed to update profile. Please try again.');
+      console.error('Failed to update nurse profile:', error);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleCancelEdit = () => {
+    setIsEditMode(false);
+    if (profile) {
+      setFormData({
+        id: profile.id || '',
+        nurseId: profile.nurseId || '',
+        name: profile.name || '',
+        nic: profile.nic || '',
+        dob: profile.dob || '',
+        nurseCategory: profile.nurseCategory || '',
+        phone: profile.phone || '',
+        email: profile.email || '',
+        department: profile.wardNumber || '',
+        profileImage: profile.imageUrl || ''
+      });
+    }
+    setErrors({});
+    setSaveMessage('');
+  };
+
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault();
+    setPassError('');
+
+    if (passData.newPassword !== passData.confirmPassword) {
+      setPassError("New passwords do not match");
+      return;
+    }
+
+    setLoadingPass(true);
+    try {
+      await changePassword(passData.currentPassword, passData.newPassword);
+      setPassSuccess(true);
+
+      setTimeout(() => {
+        logout();
+        navigate('/login');
+      }, 2000);
+
+    } catch (err) {
+      setPassError(err.message || "Failed to update password");
+    } finally {
+      setLoadingPass(false);
     }
   };
 
   return (
     <NurseLayout title="Settings">
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-8">
-        <div className="flex flex-col-reverse lg:flex-row gap-10">
-          {/* Left Column: Form */}
-          <div className="flex-1 space-y-5">
-            <Field label="Name" required error={errors.name}>
-              <Input name="name" value={formData.name} onChange={handleChange} />
-            </Field>
+      <div className="flex flex-col gap-6 h-full font-['Poppins',sans-serif] text-left animate-in fade-in duration-500">
+        <div className="max-w-6xl w-full flex flex-col gap-6">
+          
+          {/* Title */}
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight flex items-center gap-2">
+                <SettingsIcon className="text-[#061E8A]" size={26} />
+                Settings
+              </h1>
+              <p className="text-sm text-gray-400 font-medium mt-0.5">
+                Manage your profile, credentials and notification preferences
+              </p>
+            </div>
+          </div>
 
-            <div className="grid grid-cols-2 gap-5">
-              <Field label="Nurse ID" required error={errors.id}>
-                <Input name="id" value={formData.id} onChange={handleChange} disabled />
-              </Field>
-              <Field label="Age" required error={errors.age}>
-                <Input name="age" type="number" value={formData.age} onChange={handleChange} />
-              </Field>
+          <div className="flex gap-8 min-h-0">
+            
+            {/* Sidebar navigation tabs */}
+            <div className="w-[220px] flex flex-col gap-2 shrink-0">
+              {tabs.map((tab) => {
+                const Icon = tab.icon;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`flex items-center gap-4 px-6 py-3.5 rounded-2xl font-bold text-[13px] transition-all cursor-pointer ${
+                      activeTab === tab.id 
+                        ? 'bg-[#061E8A] text-white shadow-md border-none' 
+                        : 'bg-white text-gray-500 hover:bg-gray-50 border border-gray-100'
+                    }`}
+                  >
+                    <Icon size={18} />
+                    {tab.name}
+                  </button>
+                );
+              })}
             </div>
 
-            <div className="grid grid-cols-2 gap-5">
-              <Field label="Phone" required error={errors.phone}>
-                <Input name="phone" value={formData.phone} onChange={handleChange} />
-              </Field>
-              <Field label="Email" required error={errors.email}>
-                <Input name="email" type="email" value={formData.email} onChange={handleChange} />
-              </Field>
-            </div>
+            {/* Main settings content panel */}
+            <div className="flex-1 bg-white rounded-[2rem] shadow-[4px_0_20px_rgba(0,0,0,0.05)] overflow-hidden flex flex-col min-h-[500px]">
 
-            <Field label="Department">
-              <Input name="department" value={formData.department} onChange={handleChange} />
-            </Field>
+              {/* Profile Tab */}
+              {activeTab === 'profile' && (
+                <div className="flex flex-col h-full overflow-y-auto">
+                  <div className="flex flex-col gap-0">
 
-            <Field label="Address">
-              <textarea
-                name="address"
-                rows={3}
-                value={formData.address}
-                onChange={handleChange}
-                className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all resize-none shadow-sm"
-              />
-            </Field>
+                    {/* ── HERO BANNER ─────────────────────────────────────────────── */}
+                    <div className="relative bg-gradient-to-br from-[#061E8A] to-[#0A2FA8] rounded-t-[2rem] px-8 pt-8 pb-8 overflow-hidden text-left">
+                      {/* Subtle decorative circles */}
+                      <div className="absolute -top-8 -right-8 w-40 h-40 bg-white/5 rounded-full" />
+                      <div className="absolute -bottom-12 -left-4 w-32 h-32 bg-white/5 rounded-full" />
 
-            <Field label="About / Description">
-              <textarea
-                name="description"
-                rows={3}
-                value={formData.description}
-                onChange={handleChange}
-                className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all resize-none shadow-sm"
-              />
-            </Field>
+                      <div className="relative flex items-center gap-6">
+                        {/* Profile picture */}
+                        <div
+                          className={`relative group ${isEditMode ? 'cursor-pointer' : 'cursor-default'}`}
+                          onClick={handleProfileClick}
+                        >
+                          <div className="w-24 h-24 rounded-full overflow-hidden border-4 border-white/30 shadow-xl bg-gray-150">
+                            {formData.profileImage ? (
+                              <img
+                                src={formData.profileImage}
+                                alt="Nurse"
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <div className="w-full h-full bg-[#FAFAFA] flex items-center justify-center">
+                                <User size={48} className="text-[#061E8A]/25" />
+                              </div>
+                            )}
+                          </div>
+                          {isEditMode && (
+                            <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/30 rounded-full">
+                              <Camera className="text-white" size={22} />
+                            </div>
+                          )}
+                          <input type="file" ref={fileInputRef} onChange={handleFileChange} className="hidden" accept="image/*" />
+                          {/* Online dot */}
+                          <span className="absolute bottom-1 right-1 w-4 h-4 bg-emerald-400 border-2 border-white rounded-full" />
+                        </div>
 
-            <div className="flex items-center justify-end gap-4 pt-4">
-              {saved && (
-                <span className="flex items-center gap-1.5 text-[#2EB67D] text-sm font-medium animate-pulse">
-                  <CheckCircle size={16} /> Saved successfully!
-                </span>
+                        {/* Name and role */}
+                        <div className="flex flex-col gap-1.5">
+                          <h2 className="text-2xl font-black text-white tracking-tight">{formData.name || 'Unnamed Nurse'}</h2>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs font-bold bg-white/15 text-white px-3 py-1 rounded-full">
+                              {formData.nurseCategory || 'Staff Nurse'}
+                            </span>
+                            <span className="text-xs font-bold bg-white/10 text-white/80 px-3 py-1 rounded-full">
+                              ID: {formData.nurseId || formData.id || 'N/A'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* ── INFO + QUICK ACTIONS GRID ────────────────────────────────── */}
+                    <div className="grid grid-cols-2 gap-4 px-8 mt-6 text-left">
+                      {/* Contact Info card */}
+                      <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm flex flex-col gap-3">
+                        <h4 className="text-[11px] font-bold text-gray-400 uppercase tracking-widest">Contact Info</h4>
+                        <div className="flex flex-col gap-2.5">
+                          <div>
+                            <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Email</p>
+                            {isEditMode ? (
+                              <div className="flex flex-col gap-1">
+                                <input
+                                  type="email"
+                                  value={formData.email}
+                                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                                  className="mt-0.5 w-full bg-white border-2 border-[#061E8A]/20 focus:border-[#061E8A] rounded-xl px-3 py-2 text-[13px] font-medium outline-none transition-all"
+                                  placeholder="Enter email address"
+                                />
+                                {errors.email && <span className="text-[10px] text-red-500 font-semibold">{errors.email}</span>}
+                              </div>
+                            ) : (
+                              <p className="text-[13px] font-bold text-gray-700 mt-0.5">{formData.email || '—'}</p>
+                            )}
+                          </div>
+                          <div>
+                            <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Phone</p>
+                            {isEditMode ? (
+                              <div className="flex flex-col gap-1">
+                                <input
+                                  type="text"
+                                  value={formData.phone}
+                                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                                  className="mt-0.5 w-full bg-white border-2 border-[#061E8A]/20 focus:border-[#061E8A] rounded-xl px-3 py-2 text-[13px] font-medium outline-none transition-all"
+                                  placeholder="Enter phone number"
+                                />
+                                {errors.phone && <span className="text-[10px] text-red-500 font-semibold">{errors.phone}</span>}
+                              </div>
+                            ) : (
+                              <p className="text-[13px] font-bold text-gray-700 mt-0.5">{formData.phone || '—'}</p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Work Info card */}
+                      <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm flex flex-col gap-3">
+                        <h4 className="text-[11px] font-bold text-gray-400 uppercase tracking-widest">Work Info</h4>
+                        <div className="flex flex-col gap-2.5">
+                          <div>
+                            <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Full Name</p>
+                            {isEditMode ? (
+                              <div className="flex flex-col gap-1">
+                                <input
+                                  type="text"
+                                  value={formData.name}
+                                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                  className="mt-0.5 w-full bg-white border-2 border-[#061E8A]/20 focus:border-[#061E8A] rounded-xl px-3 py-2 text-[13px] font-medium outline-none transition-all"
+                                  placeholder="Enter full name"
+                                />
+                                {errors.name && <span className="text-[10px] text-red-500 font-semibold">{errors.name}</span>}
+                              </div>
+                            ) : (
+                              <p className="text-[13px] font-bold text-gray-700 mt-0.5">{formData.name || '—'}</p>
+                            )}
+                          </div>
+                          
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Nurse ID</p>
+                              <p className="text-[13px] font-bold text-gray-700 mt-0.5">{formData.nurseId || formData.id || '—'}</p>
+                            </div>
+                            <div>
+                              <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Ward Number</p>
+                              {isEditMode ? (
+                                <input
+                                  type="text"
+                                  value={formData.department}
+                                  onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                                  className="mt-0.5 w-full bg-white border-2 border-[#061E8A]/20 focus:border-[#061E8A] rounded-xl px-3 py-2 text-[13px] font-medium outline-none transition-all"
+                                  placeholder="Ward/Dept"
+                                />
+                              ) : (
+                                <p className="text-[13px] font-bold text-gray-700 mt-0.5">{formData.department || '—'}</p>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">NIC Number</p>
+                              <p className="text-[13px] font-bold text-gray-700 mt-0.5">{formData.nic || '—'}</p>
+                            </div>
+                            <div>
+                              <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Date of Birth</p>
+                              <p className="text-[13px] font-bold text-gray-700 mt-0.5">{formData.dob || '—'}</p>
+                            </div>
+                          </div>
+
+                          <div>
+                            <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Nurse Category</p>
+                            <p className="text-[13px] font-bold text-gray-700 mt-0.5">{formData.nurseCategory || 'Normal Nurse'}</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* ── QUICK ACTIONS ────────────────────────────────────────────── */}
+                    <div className="px-8 mt-6 mb-4 text-left">
+                      <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
+                        <h4 className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-3">Quick Actions</h4>
+                        <div className="flex gap-3 flex-wrap">
+                          <button
+                            onClick={() => setActiveTab('security')}
+                            className="flex items-center gap-2 bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-700 px-4 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer"
+                          >
+                            <Lock size={14} />
+                            Change Password
+                          </button>
+                          <button
+                            onClick={() => setActiveTab('notifications')}
+                            className="flex items-center gap-2 bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-700 px-4 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer"
+                          >
+                            <Bell size={14} />
+                            Notifications
+                          </button>
+                          <button
+                            onClick={() => setActiveTab('privacy')}
+                            className="flex items-center gap-2 bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-700 px-4 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer"
+                          >
+                            <Shield size={14} />
+                            Privacy & Safety
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* ── SAVE / EDIT BUTTONS ──────────────────────────────────────── */}
+                    <div className="px-8 pb-8 text-left">
+                      {saveMessage && (
+                        <div className={`mb-3 py-3 px-4 rounded-xl text-[13px] font-medium flex items-center gap-2 ${
+                          saveMessage.includes('successfully')
+                            ? 'bg-green-50 text-green-700 border border-green-100'
+                            : 'bg-red-50 text-red-700 border border-red-100'
+                        }`}>
+                          <CheckCircle2 size={16} />
+                          {saveMessage}
+                        </div>
+                      )}
+                      <div className="flex gap-2">
+                        {!isEditMode ? (
+                          <button
+                            onClick={() => setIsEditMode(true)}
+                            className="flex items-center gap-2 bg-[#061E8A] hover:bg-[#041357] text-white px-6 py-3 rounded-xl font-bold text-[13px] transition-all shadow-md active:scale-[0.98] cursor-pointer border-none"
+                          >
+                            <Edit3 size={16} />
+                            Edit Profile
+                          </button>
+                        ) : (
+                          <div className="flex gap-2">
+                            <button
+                              onClick={handleSaveProfile}
+                              disabled={isSaving}
+                              className="flex items-center gap-2 bg-[#061E8A] hover:bg-[#041357] disabled:bg-gray-300 text-white px-6 py-3 rounded-xl font-bold text-[13px] transition-all shadow-md active:scale-[0.98] cursor-pointer border-none"
+                            >
+                              {isSaving ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />}
+                              {isSaving ? 'Saving...' : 'Save Changes'}
+                            </button>
+                            <button
+                              onClick={handleCancelEdit}
+                              disabled={isSaving}
+                              className="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-600 px-6 py-3 rounded-xl font-bold text-[13px] transition-all active:scale-[0.98] cursor-pointer border-none"
+                            >
+                              <X size={16} />
+                              Cancel
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                  </div>
+                </div>
               )}
-              <button
-                onClick={handleSave}
-                className="px-8 py-2.5 rounded-xl bg-primary text-white font-semibold hover:bg-primary-dark shadow-md transition active:scale-95"
-              >
-                Save Details
-              </button>
+
+              {/* Security Settings Tab */}
+              {activeTab === 'security' && (
+                <div className="flex-1 overflow-y-auto p-10 text-left">
+                  <div className="max-w-md animate-in fade-in duration-300">
+                    <div className="flex items-center gap-3 mb-8">
+                      <div className="p-2.5 bg-blue-50 rounded-xl">
+                        <Lock className="text-[#061E8A]" size={20} />
+                      </div>
+                      <h3 className="text-lg font-bold text-gray-900">Security Settings</h3>
+                    </div>
+
+                    {passSuccess ? (
+                      <div className="flex flex-col items-center justify-center py-8 text-center animate-in zoom-in duration-300">
+                        <div className="w-16 h-16 bg-green-50 rounded-full flex items-center justify-center mb-4">
+                          <CheckCircle2 className="text-green-500" size={32} />
+                        </div>
+                        <h3 className="text-xl font-bold text-gray-900">Password Changed!</h3>
+                        <p className="text-gray-500 mt-2 text-sm">
+                          Your password has been updated successfully.<br />
+                          Logging out and redirecting to login...
+                        </p>
+                      </div>
+                    ) : (
+                      <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-6">
+                        {passError && (
+                          <div className="p-4 bg-red-50 border border-red-100 rounded-2xl flex items-start gap-3 text-red-600 text-sm">
+                            <AlertCircle size={18} className="shrink-0 mt-0.5" />
+                            <p>{passError}</p>
+                          </div>
+                        )}
+
+                        <div className="relative flex flex-col gap-2">
+                          <label className="text-[13px] font-bold text-gray-700">Current Password</label>
+                          <input
+                            type={showCurrentPass ? "text" : "password"}
+                            value={passData.currentPassword}
+                            onChange={(e) => setPassData({ ...passData, currentPassword: e.target.value })}
+                            required
+                            className="bg-[#F0F5F9] rounded-xl px-4 py-3 text-[14px] outline-none pr-12 focus:ring-2 focus:ring-blue-100"
+                            placeholder="••••••••"
+                          />
+                          <button type="button" onClick={() => setShowCurrentPass(!showCurrentPass)} className="absolute right-4 top-10 text-gray-400 border-none bg-transparent cursor-pointer">
+                            {showCurrentPass ? <EyeOff size={18} /> : <Eye size={18} />}
+                          </button>
+                        </div>
+                        <div className="relative flex flex-col gap-2">
+                          <label className="text-[13px] font-bold text-gray-700">New Password</label>
+                          <input
+                            type={showNewPass ? "text" : "password"}
+                            value={passData.newPassword}
+                            onChange={(e) => setPassData({ ...passData, newPassword: e.target.value })}
+                            required
+                            className="bg-[#F0F5F9] rounded-xl px-4 py-3 text-[14px] outline-none pr-12 focus:ring-2 focus:ring-blue-100"
+                            placeholder="Min. 8 characters"
+                          />
+                          <button type="button" onClick={() => setShowNewPass(!showNewPass)} className="absolute right-4 top-10 text-gray-400 border-none bg-transparent cursor-pointer">
+                            {showNewPass ? <EyeOff size={18} /> : <Eye size={18} />}
+                          </button>
+                        </div>
+                        <div className="relative flex flex-col gap-2">
+                          <label className="text-[13px] font-bold text-gray-700">Confirm New Password</label>
+                          <input
+                            type={showConfirmPass ? "text" : "password"}
+                            value={passData.confirmPassword}
+                            onChange={(e) => setPassData({ ...passData, confirmPassword: e.target.value })}
+                            required
+                            className="bg-[#F0F5F9] rounded-xl px-4 py-3 text-[14px] outline-none pr-12 focus:ring-2 focus:ring-blue-100"
+                            placeholder="Repeat new password"
+                          />
+                          <button type="button" onClick={() => setShowConfirmPass(!showConfirmPass)} className="absolute right-4 top-10 text-gray-400 border-none bg-transparent cursor-pointer">
+                            {showConfirmPass ? <EyeOff size={18} /> : <Eye size={18} />}
+                          </button>
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={loadingPass}
+                          className="bg-[#061E8A] hover:bg-[#041357] text-white font-bold py-3.5 rounded-xl shadow-lg shadow-blue-900/10 transition-all flex items-center justify-center gap-2 disabled:opacity-70 cursor-pointer border-none"
+                        >
+                          {loadingPass ? <Loader2 className="animate-spin" size={18} /> : <Lock size={18} />}
+                          {loadingPass ? 'Updating...' : 'Update Password'}
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Notification Preferences Tab */}
+              {activeTab === 'notifications' && (
+                <div className="flex-1 overflow-y-auto p-10 text-left">
+                  <div className="flex flex-col gap-6 animate-in fade-in duration-300">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2.5 bg-blue-50 rounded-xl">
+                        <Bell className="text-[#061E8A]" size={20} />
+                      </div>
+                      <h3 className="text-lg font-bold text-gray-900">Notification Preferences</h3>
+                    </div>
+
+                    <div className="grid gap-4 max-w-2xl">
+                      <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
+                        <div className="flex gap-4 items-center">
+                          <Monitor className="text-[#061E8A]" size={22} />
+                          <div>
+                            <p className="text-[14px] font-bold text-gray-800">Critical Staffing Alerts</p>
+                            <p className="text-[12px] text-gray-500">Receive alerts when active wards have 0 assigned staff.</p>
+                          </div>
+                        </div>
+                        <input type="checkbox" checked={notifCritical} onChange={() => setNotifCritical(!notifCritical)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
+                      </div>
+
+                      <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
+                        <div className="flex gap-4 items-center">
+                          <Bell className="text-[#061E8A]" size={22} />
+                          <div>
+                            <p className="text-[14px] font-bold text-gray-800">Missing In-charge Alerts</p>
+                            <p className="text-[12px] text-gray-500">Receive alerts when active shifts lack an in-charge nurse.</p>
+                          </div>
+                        </div>
+                        <input type="checkbox" checked={notifMissing} onChange={() => setNotifMissing(!notifMissing)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Privacy Settings Tab */}
+              {activeTab === 'privacy' && (
+                <div className="flex-1 overflow-y-auto p-10 text-left">
+                  <div className="flex flex-col gap-8 animate-in fade-in duration-300">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2.5 bg-blue-50 rounded-xl">
+                        <Shield className="text-[#061E8A]" size={20} />
+                      </div>
+                      <h3 className="text-lg font-bold text-gray-900">Privacy & Security</h3>
+                    </div>
+
+                    <div className="grid gap-8 max-w-2xl">
+                      <div className="flex flex-col gap-3">
+                        <label className="text-[14px] font-bold text-gray-700">Automatic Session Timeout</label>
+                        <p className="text-[13px] text-gray-500 leading-relaxed">To protect sensitive patient data, your session will automatically end after a period of inactivity.</p>
+                        <select
+                          value={sessionTimeout}
+                          onChange={(e) => setSessionTimeout(e.target.value)}
+                          className="bg-[#F0F5F9] border border-gray-100 rounded-xl px-4 py-3.5 text-[14px] outline-none max-w-xs focus:ring-2 focus:ring-blue-100 transition-all font-medium"
+                        >
+                          <option value="15">15 Minutes</option>
+                          <option value="30">30 Minutes</option>
+                          <option value="60">60 Minutes</option>
+                        </select>
+                      </div>
+
+                      <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
+                        <div className="flex gap-4 items-center">
+                          <Shield className="text-[#061E8A]" size={22} />
+                          <div>
+                            <p className="text-[14px] font-bold text-gray-800">Two-Step Verification</p>
+                            <p className="text-[12px] text-gray-500">Add an extra layer of security to your account.</p>
+                          </div>
+                        </div>
+                        <input type="checkbox" checked={twoFactor} onChange={() => setTwoFactor(!twoFactor)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
+                      </div>
+
+                      <div className="p-5 bg-blue-50/50 rounded-2xl flex gap-4 items-start border border-blue-100">
+                        <History className="text-[#355B85] mt-1 shrink-0" size={20} />
+                        <div>
+                          <p className="text-[14px] font-bold text-[#355B85]">Security Auditing</p>
+                          <p className="text-[13px] text-[#355B85]/80 leading-relaxed mt-1">
+                            All actions performed within the nursing portal are fully audited for clinical compliance and data integrity policies.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
             </div>
+
           </div>
 
-          {/* Right Column: Profile Picture */}
-          <div className="w-full lg:w-72 flex flex-col items-center pt-4">
-            <div
-              className="relative group cursor-pointer mb-5"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <div className="w-36 h-36 rounded-full bg-gray-100 flex items-center justify-center border-4 border-white shadow-md overflow-hidden">
-                {formData.profileImage ? (
-                  <img src={formData.profileImage} alt="Profile" className="w-full h-full object-cover" />
-                ) : (
-                  <User size={56} className="text-primary" />
-                )}
-              </div>
-              <div className="absolute inset-0 bg-black/25 rounded-full opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                <Camera className="text-white" size={22} />
-              </div>
-            </div>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleProfileUpload}
-            />
-
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className="px-5 py-2 rounded-xl border border-gray-300 text-gray-700 font-medium text-sm flex items-center gap-2 hover:bg-gray-50 transition"
-            >
-              <Edit2 size={14} />
-              Change Photo
-            </button>
-
-            <div className="mt-6 text-center">
-              <div className="font-bold text-gray-900">{formData.name}</div>
-              <div className="text-xs text-gray-500 mt-1">{formData.id} • {formData.department}</div>
-            </div>
-          </div>
         </div>
       </div>
     </NurseLayout>
   );
 }
-
-function Field({ label, required, error, children }) {
-  return (
-    <div>
-      <div className="text-sm font-semibold text-gray-700 mb-1.5">
-        {label} {required && <span className="text-red-500">*</span>}
-      </div>
-      {children}
-      {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
-    </div>
-  );
-}
-
-function Input({ disabled, ...props }) {
-  return (
-    <input
-      {...props}
-      disabled={disabled}
-      className={`w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all shadow-sm ${disabled ? "bg-gray-50 text-gray-500 cursor-not-allowed" : ""}`}
-    />
-  );
-}
-

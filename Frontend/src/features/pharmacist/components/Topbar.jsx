@@ -377,7 +377,7 @@ export default function Topbar() {
               {/* Notifications Dropdown Popover */}
               {showNotifications && (
                 <>
-                  <div className="fixed inset-0 z-40" onClick={() => setShowNotifications(false)}></div>
+                  <div className="fixed inset-0 z-40 dropdown-overlay" onClick={() => setShowNotifications(false)}></div>
                   
                   <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200">
                     <div className="p-4 border-b border-gray-50 flex items-center justify-between bg-white text-left">
@@ -462,7 +462,7 @@ export default function Topbar() {
             
             {showProfileDropdown && (
               <>
-                <div className="fixed inset-0 z-40" onClick={() => setShowProfileDropdown(false)}></div>
+                <div className="fixed inset-0 z-40 dropdown-overlay" onClick={() => setShowProfileDropdown(false)}></div>
                 <div className="absolute right-0 mt-2 w-48 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50 p-2 animate-in fade-in slide-in-from-top-2 duration-200 text-left">
                   <button
                     onClick={() => {

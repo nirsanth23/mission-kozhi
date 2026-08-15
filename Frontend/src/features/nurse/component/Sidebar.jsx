@@ -9,7 +9,6 @@ import {
   Clock,
   Layers,
   Settings,
-  HelpCircle,
   LogOut,
   ChevronDown,
   Scissors,
@@ -57,8 +56,7 @@ const Sidebar = ({ variant = "full" }) => {
     { icon: Package, label: "Supply Request", path: "/nurse/supply-request" },
     { icon: ClipboardCheck, label: "Service Charges", path: "/nurse/service-charges" },
     { icon: ClipboardCheck, label: "Food Requests", path: "/nurse/food-requests" },
-    { icon: Bell, label: "Notifications", path: "/nurse/notifications" },
-    { icon: Settings, label: "Settings", path: "/nurse/settings" }
+    { icon: Bell, label: "Notifications", path: "/nurse/notifications" }
   ];
 
   // Alternate sidebar menu items — for Bed Transfer modal background
@@ -137,16 +135,6 @@ const Sidebar = ({ variant = "full" }) => {
             >
               <Settings size={16} />
               <span>Settings</span>
-            </button>
-            <button
-              onClick={() => {
-                setIsDropdownOpen(false);
-                navigate("/nurse/support");
-              }}
-              className="flex items-center gap-3 w-full px-4 py-2.5 text-xs text-white/80 hover:text-white hover:bg-white/5 rounded-xl transition-all font-semibold text-left"
-            >
-              <HelpCircle size={16} />
-              <span>Support</span>
             </button>
             <div className="h-[1px] bg-white/10 my-1.5 mx-2" />
             <button

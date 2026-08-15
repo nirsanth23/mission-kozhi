@@ -40,13 +40,21 @@ export const NurseProfileProvider = ({ children }) => {
           id: data.id,
           nurseId: data.nurseId,
           name: data.name,
-          role: 'Nurse',
+          role: data.nurseType || 'Nurse',
           imageUrl: data.profilePic 
-            ? (data.profilePic.startsWith('http') ? data.profilePic : `/uploads/profiles/${data.profilePic}`) 
+            ? (data.profilePic.startsWith('http') || data.profilePic.startsWith('/') || data.profilePic.startsWith('data:')
+                ? data.profilePic 
+                : `/uploads/profiles/${data.profilePic}`) 
             : null,
           wardNumber: data.wardNumber || 'N/A',
           email: data.email,
-          status: data.status
+          status: data.status,
+          nic: data.nic || '',
+          phone: data.phone || '',
+          dob: data.dob || '',
+          nurseType: data.nurseType || '',
+          nurseCategory: data.nurseCategory || '',
+          departmentName: data.departmentName || ''
         });
       } catch (error) {
         console.error('Failed to fetch nurse profile:', error);

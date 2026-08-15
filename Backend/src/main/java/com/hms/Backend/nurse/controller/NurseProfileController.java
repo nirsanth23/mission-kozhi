@@ -29,6 +29,11 @@ public class NurseProfileController {
         profile.put("wardNumber", nurse.getWardNumber());
         profile.put("status", nurse.getStatus());
         profile.put("nic", nurse.getNic());
+        profile.put("phone", nurse.getPhone());
+        profile.put("dob", nurse.getDob());
+        profile.put("nurseType", nurse.getNurseType());
+        profile.put("nurseCategory", nurse.getNurseCategory());
+        profile.put("departmentName", nurse.getDepartmentName());
         return profile;
     }
 }

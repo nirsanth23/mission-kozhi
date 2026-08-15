@@ -3,14 +3,14 @@ export const getSidebarItemsForAssignment = (assignmentType, hasReliableContext,
 
   if (!hasReliableContext) {
     // keep the previous normal 7-item sidebar fallback:
-    return filterPaths(['/nurse', '/nurse/beds', '/nurse/patients', '/nurse/schedule', '/nurse/inventory', '/nurse/settings']);
+    return filterPaths(['/nurse', '/nurse/beds', '/nurse/patients', '/nurse/schedule', '/nurse/inventory']);
   }
 
   switch (assignmentType) {
     case 'HEAD_NURSE':
-      return filterPaths(['/nurse', '/nurse/schedule', '/nurse/head-nurse/schedule', '/nurse/head-nurse/ward-incharge', '/nurse/beds', '/nurse/notifications', '/nurse/settings']);
+      return filterPaths(['/nurse', '/nurse/schedule', '/nurse/head-nurse/schedule', '/nurse/head-nurse/ward-incharge', '/nurse/beds', '/nurse/notifications']);
     case 'WARD_INCHARGE_NURSE':
-      return filterPaths(['/nurse', '/nurse/beds', '/nurse/patients', '/nurse/vitals', '/nurse/daily-notes', '/nurse/patient-transfer', '/nurse/discharge-management', '/nurse/schedule', '/nurse/notifications', '/nurse/supply-request', '/nurse/service-charges', '/nurse/food-requests', '/nurse/settings']);
+      return filterPaths(['/nurse', '/nurse/beds', '/nurse/patients', '/nurse/vitals', '/nurse/daily-notes', '/nurse/patient-transfer', '/nurse/discharge-management', '/nurse/schedule', '/nurse/notifications', '/nurse/supply-request', '/nurse/service-charges', '/nurse/food-requests']);
     case 'STAFF_NURSE':
     case 'WARD_NURSE':
       return filterPaths(['/nurse', '/nurse/beds', '/nurse/patients', '/nurse/vitals', '/nurse/daily-notes', '/nurse/schedule', '/nurse/notifications', '/nurse/supply-request', '/nurse/service-charges', '/nurse/settings']);
@@ -19,15 +19,15 @@ export const getSidebarItemsForAssignment = (assignmentType, hasReliableContext,
     case 'ICU_NURSE':
       return filterPaths(['/nurse', '/nurse/beds', '/nurse/patients', '/nurse/vitals', '/nurse/daily-notes', '/nurse/schedule', '/nurse/notifications', '/nurse/supply-request', '/nurse/service-charges', '/nurse/settings']);
     case 'OT_NURSE':
-      return filterPaths(['/nurse', '/nurse/ot-schedule', '/nurse/daily-notes', '/nurse/schedule', '/nurse/notifications', '/nurse/supply-request', '/nurse/service-charges', '/nurse/settings']);
+      return filterPaths(['/nurse', '/nurse/ot-schedule', '/nurse/daily-notes', '/nurse/schedule', '/nurse/notifications', '/nurse/supply-request', '/nurse/service-charges']);
     case 'DRESSING_NURSE':
-      return filterPaths(['/nurse', '/nurse/patients', '/nurse/daily-notes', '/nurse/schedule', '/nurse/notifications', '/nurse/supply-request', '/nurse/service-charges', '/nurse/settings']);
+      return filterPaths(['/nurse', '/nurse/patients', '/nurse/daily-notes', '/nurse/schedule', '/nurse/notifications', '/nurse/supply-request', '/nurse/service-charges']);
     case 'OUTPATIENT_NURSE':
     case 'OUTPATIENT_ASSISTANT_NURSE':
-      return filterPaths(['/nurse', '/nurse/patients', '/nurse/vitals', '/nurse/schedule', '/nurse/notifications', '/nurse/supply-request', '/nurse/service-charges', '/nurse/settings']);
+      return filterPaths(['/nurse', '/nurse/patients', '/nurse/vitals', '/nurse/schedule', '/nurse/notifications', '/nurse/supply-request', '/nurse/service-charges']);
     case 'GENERAL_NURSE':
     default:
-      return filterPaths(['/nurse', '/nurse/schedule', '/nurse/notifications', '/nurse/settings']);
+      return filterPaths(['/nurse', '/nurse/schedule', '/nurse/notifications']);
   }
 };
 
