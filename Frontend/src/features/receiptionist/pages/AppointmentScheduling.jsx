@@ -425,12 +425,12 @@ export default function AppointmentScheduling() {
       <div className="flex items-center gap-2 text-[12px] text-gray-500 mb-2 font-['Inter',sans-serif] font-medium">
         <span className="cursor-pointer hover:text-[#061E8A]" onClick={() => navigate("/receptionist/appointments")}>Appointments</span>
         <span className="text-gray-300 mx-1">›</span>
-        <span className="text-gray-400">Appointment Scheduling</span>
+        <span className="text-gray-400">Appointments</span>
       </div>
 
       <div className="flex justify-between items-start mb-10">
         <div>
-          <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Inter',sans-serif]">Appointment Scheduling</h1>
+          <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Inter',sans-serif]">Appointments</h1>
           <p className="text-[#6B7280] text-[14px] font-normal leading-[20px] font-['Inter',sans-serif]">Book consultations efficiently and manage patient appointments.</p>
         </div>
       </div>

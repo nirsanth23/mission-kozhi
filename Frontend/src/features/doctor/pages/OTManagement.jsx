@@ -152,6 +152,18 @@ const OTManagement = () => {
       const response = await axios.get(`/api/admin/surgeries?doctorId=${docCode}`, getAuthHeader());
       const allSurgs = response.data || [];
       
+      // Sort surgeries by date and time (closest/earliest first)
+      allSurgs.sort((a, b) => {
+        const dateA = a.surgeryDate || '';
+        const timeA = a.startTime || '00:00:00';
+        const dateB = b.surgeryDate || '';
+        const timeB = b.startTime || '00:00:00';
+        
+        const cmp = dateA.localeCompare(dateB);
+        if (cmp !== 0) return cmp;
+        return timeA.localeCompare(timeB);
+      });
+
       // Map to UI logs format
       const formattedLogs = allSurgs.map(s => ({
         id: s.id,
