@@ -43,6 +43,13 @@ public class SurgeryService {
         return surgeryRepository.findByDoctorIdOrderBySurgeryDateDesc(doctorId);
     }
 
+    public List<Surgery> searchSurgeries(String query) {
+        if (query == null || query.isBlank()) {
+            return surgeryRepository.findAll();
+        }
+        return surgeryRepository.findByPatientIdContainingIgnoreCaseOrPatientNameContainingIgnoreCase(query.trim(), query.trim());
+    }
+
     public Optional<Surgery> getSurgeryById(Long id) {
         return surgeryRepository.findById(id);
     }
