@@ -8,10 +8,10 @@ import com.hms.Backend.admin.repository.DepartmentRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-@Component
+// @Component  — Disabled: departments are now managed manually by the admin
 @RequiredArgsConstructor
 @Slf4j
-@Order(15) // Run after base configs, before dependent configs
+@Order(15)
 public class DepartmentSeeder implements CommandLineRunner {
 
     private final DepartmentRepository departmentRepository;

@@ -62,6 +62,10 @@ public class NurseSupplyRequestService {
     @Autowired
     private DepartmentRepository departmentRepository;
 
+    private String resolveTransferMovementType(String category) {
+        return category != null && category.trim().equalsIgnoreCase("Equipment") ? "XFER" : "OUT";
+    }
+
     private boolean isWardMatching(String nurseWard, String requestWard) {
         if (nurseWard == null || requestWard == null) {
             return false;
@@ -312,7 +316,7 @@ public class NurseSupplyRequestService {
         movement.setItem(itemName);
         movement.setCategory(item.getCategory() != null ? item.getCategory() : "Consumables");
         movement.setBatchNo(item.getBatchId() != null ? item.getBatchId() : (item.getSku() != null ? item.getSku() : "N/A"));
-        movement.setType("OUT");
+        movement.setType(resolveTransferMovementType(item.getCategory()));
         movement.setQty(-Math.abs(quantity));
         movement.setSourceTarget(wardCode);
         movement.setUser("Admin (Stock Transfer)");
@@ -391,7 +395,7 @@ public class NurseSupplyRequestService {
         movement.setItem(request.getItemName());
         movement.setCategory(item.getCategory() != null ? item.getCategory() : "Consumables");
         movement.setBatchNo(item.getBatchId() != null ? item.getBatchId() : (item.getSku() != null ? item.getSku() : "N/A"));
-        movement.setType("OUT");
+        movement.setType(resolveTransferMovementType(item.getCategory()));
         movement.setQty(-Math.abs(approvedQty));
         movement.setSourceTarget("Pharmacy (" + request.getWardCode() + ")");
         movement.setUser("Admin (Approved Request)");

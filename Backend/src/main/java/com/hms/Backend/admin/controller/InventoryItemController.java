@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.hms.Backend.admin.model.InventoryItem;
+import com.hms.Backend.admin.model.InventoryItemStockBatch;
 import com.hms.Backend.admin.service.InventoryItemService;
 
 @RestController
@@ -39,8 +40,27 @@ public class InventoryItemController {
         return inventoryItemService.updateInventoryItem(id, item);
     }
 
+    @PostMapping("/{id}/batches")
+    public InventoryItem addStockBatch(@PathVariable Long id, @RequestBody InventoryItemStockBatch batch) {
+        return inventoryItemService.addStockBatch(id, batch);
+    }
+
     @DeleteMapping("/{id}")
     public void deleteInventoryItem(@PathVariable Long id) {
         inventoryItemService.deleteInventoryItem(id);
+    }
+
+    @DeleteMapping("/{itemId}/batches/{batchId}")
+    public InventoryItem deleteStockBatch(@PathVariable Long itemId, @PathVariable Long batchId) {
+        return inventoryItemService.deleteStockBatch(itemId, batchId);
+    }
+
+    @PutMapping("/{itemId}/batches/{batchId}")
+    public InventoryItem updateStockBatch(
+            @PathVariable Long itemId,
+            @PathVariable Long batchId,
+            @RequestBody InventoryItemStockBatch batch
+    ) {
+        return inventoryItemService.updateStockBatch(itemId, batchId, batch);
     }
 }
