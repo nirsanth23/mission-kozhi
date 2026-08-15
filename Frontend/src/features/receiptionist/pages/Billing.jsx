@@ -69,12 +69,12 @@ export default function Billing() {
       });
       if (res.ok) {
         const data = await res.json();
-        // Sort transactions to display newest invoice first
-        setTransactions(data.sort((a, b) => {
-          const numA = a.invoiceId ? parseInt(a.invoiceId.replace(/\\D/g, "")) || 0 : 0;
-          const numB = b.invoiceId ? parseInt(b.invoiceId.replace(/\\D/g, "")) || 0 : 0;
+        const sortedData = (Array.isArray(data) ? data : []).sort((a, b) => {
+          const numA = a?.invoiceId ? (parseInt(String(a.invoiceId).replace(/\D/g, ""), 10) || 0) : 0;
+          const numB = b?.invoiceId ? (parseInt(String(b.invoiceId).replace(/\D/g, ""), 10) || 0) : 0;
           return numB - numA;
-        }));
+        });
+        setTransactions(sortedData);
       } else {
         setTransactions([]);
       }

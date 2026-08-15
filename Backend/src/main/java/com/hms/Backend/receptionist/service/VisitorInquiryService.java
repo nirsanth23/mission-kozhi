@@ -44,6 +44,8 @@ public class VisitorInquiryService {
             inquiry.setVisitorPassRequest(details.getVisitorPassRequest());
             inquiry.setStatus(details.getStatus());
             inquiry.setPassNumber(details.getPassNumber());
+            inquiry.setWardNo(details.getWardNo());
+            inquiry.setBedNo(details.getBedNo());
             return repository.save(inquiry);
         }).orElseThrow(() -> new RuntimeException("VisitorInquiry not found with id: " + id));
     }

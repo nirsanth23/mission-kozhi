@@ -91,6 +91,13 @@ public class DoctorInpatientService {
     @Autowired
     private InpatientHistoryRepository historyRepository;
 
+    @Autowired
+    @org.springframework.context.annotation.Lazy
+    private com.hms.Backend.receptionist.service.InpatientBillingService inpatientBillingService;
+
+    @Autowired
+    private com.hms.Backend.receptionist.repository.InpatientBillingRepository inpatientBillingRepository;
+
     @Transactional
     public DoctorInpatient admitPatient(DoctorInpatient inpatient) {
         Doctor currentDoc = resolveCurrentDoctor();
@@ -174,6 +181,12 @@ public class DoctorInpatientService {
         }
         historyRepository.save(history);
         
+        try {
+            inpatientBillingService.syncInpatientBillings();
+        } catch (Exception e) {
+            System.err.println("Error syncing billing on admit: " + e.getMessage());
+        }
+
         return savedAdmission;
     }
 
@@ -225,6 +238,33 @@ public class DoctorInpatientService {
             }
             historyRepository.save(history);
             
+            try {
+                com.hms.Backend.receptionist.model.InpatientBilling billing = new com.hms.Backend.receptionist.model.InpatientBilling();
+                billing.setInvoiceId("INW" + System.currentTimeMillis());
+                billing.setPatientId(existingAdmission.getPatientId());
+                billing.setPatientName(existingAdmission.getPatientName());
+                billing.setAdmitDate(existingAdmission.getAdmissionDate());
+                billing.setDischargeDate(discharged.getDischargeDate());
+                billing.setPaymentMethod("-");
+                billing.setStatus("Pending");
+
+                String wardName = existingAdmission.getWard() != null ? existingAdmission.getWard() : "General Ward";
+                String roomName = inpatientBillingService.getRoomName(wardName);
+                java.math.BigDecimal roomPrice = inpatientBillingService.getRoomPrice(wardName);
+                long days = inpatientBillingService.calculateDays(existingAdmission.getAdmissionDate(), discharged.getDischargeDate());
+                java.math.BigDecimal roomTotal = roomPrice.multiply(java.math.BigDecimal.valueOf(days));
+
+                billing.setTotalAmount(roomTotal);
+                billing.setRemainingBalance(roomTotal);
+                billing.setRoomChargesJson(inpatientBillingService.createRoomChargeJson(roomName, roomPrice, days, roomTotal));
+                billing.setDoctorChargesJson(null);
+
+                inpatientBillingRepository.save(billing);
+                inpatientBillingService.syncInpatientBillings();
+            } catch (Exception e) {
+                System.err.println("Error syncing billing on discharge: " + e.getMessage());
+            }
+
             return existingAdmission; // returning for controller response
         }
         throw new RuntimeException("No active admission found for patient " + patientId);
