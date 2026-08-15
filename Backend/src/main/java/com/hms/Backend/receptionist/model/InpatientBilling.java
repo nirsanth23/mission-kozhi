@@ -19,6 +19,7 @@ public class InpatientBilling {
 
     private String patientId;
     private String patientName;
+    private String doctorIncharge;
     private String admitDate;
     private String dischargeDate;
 
@@ -26,14 +27,8 @@ public class InpatientBilling {
     private String paymentMethod = "-";
     private String status = "Pending";
 
-    private java.math.BigDecimal insuranceApprovedAmount = java.math.BigDecimal.ZERO;
-    private java.math.BigDecimal remainingBalance = java.math.BigDecimal.ZERO;
-
     @Column(columnDefinition = "TEXT")
     private String roomChargesJson;
-
-    @Column(columnDefinition = "TEXT")
-    private String doctorChargesJson;
 
     @Column(columnDefinition = "TEXT")
     private String nursingChargesJson;

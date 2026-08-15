@@ -34,7 +34,6 @@ import com.hms.Backend.admin.model.AdminDutyShiftAssignment;
 import com.hms.Backend.admin.repository.AdminDutyScheduleWeekRepository;
 import com.hms.Backend.admin.repository.BedRepository;
 import com.hms.Backend.admin.repository.DoctorRepository;
-import com.hms.Backend.admin.repository.DoctorRoomAssignmentRepository;
 import com.hms.Backend.admin.repository.LabTechnicianRepository;
 import com.hms.Backend.admin.repository.NurseRepository;
 import com.hms.Backend.admin.repository.NurseRoomAssignmentRepository;
@@ -68,7 +67,7 @@ public class DutyScheduleController {
     private NurseRoomAssignmentRepository nurseRoomAssignmentRepository;
 
     @Autowired
-    private DoctorRoomAssignmentRepository doctorRoomAssignmentRepository;
+    private com.hms.Backend.admin.repository.DoctorDutyConsultationRepository doctorDutyConsultationRepository;
 
     @Autowired
     private BedRepository bedRepository;
@@ -237,18 +236,10 @@ public class DutyScheduleController {
             if (date != null && !date.isEmpty()) {
                 String targetShift = (shift != null) ? shift.trim() : "";
                 LocalDate dutyDate = LocalDate.parse(date);
-                List<com.hms.Backend.admin.model.DoctorRoomAssignment> roomAssignments = doctorRoomAssignmentRepository.findAll();
-                
-                for (com.hms.Backend.admin.model.DoctorRoomAssignment dra : roomAssignments) {
-                    if (dra.getAssignmentDate() != null && dra.getAssignmentDate().equals(dutyDate) && AppConstants.STATUS_ACTIVE.equalsIgnoreCase(dra.getStatus())) {
-                        String draDoctorId = (dra.getDoctorId() != null) ? dra.getDoctorId().trim() : "NULL";
-                        String draShift = (dra.getShiftLabel() != null) ? dra.getShiftLabel().trim() : "NULL";
-                        
-                        if (!targetShift.isEmpty() && !draShift.equalsIgnoreCase(targetShift)) {
-                            ineligibleDoctorIds.add(draDoctorId);
-                        }
-
-                        doctorRoomSets.computeIfAbsent(draDoctorId, k -> new HashSet<>()).add(dra.getRoomNumber());
+                List<com.hms.Backend.admin.model.DoctorDutyConsultation> duties = doctorDutyConsultationRepository.findAll();
+                for (com.hms.Backend.admin.model.DoctorDutyConsultation d : duties) {
+                    if (d.getDoctorId() != null && d.getAssignedRoom() != null) {
+                        doctorRoomSets.computeIfAbsent(d.getDoctorId().trim(), k -> new HashSet<>()).add(d.getAssignedRoom());
                     }
                 }
             }
