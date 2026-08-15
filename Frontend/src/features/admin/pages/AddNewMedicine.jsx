@@ -5,7 +5,7 @@ import Swal from "sweetalert2";
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
 import { parseValidatedPrice, isValidPriceInput } from "../../pharmacist/utils/medicinePriceValidation";
 import { parseValidatedStock, isValidStockInput } from "../../pharmacist/utils/medicineStockValidation";
-import { createAdminInventoryMedicine, getAdminInventoryMedicines, createStockMovement } from "../../../services/adminService";
+import { createAdminInventoryMedicine, getAdminInventoryMedicines } from "../../../services/adminService";
 
 
 const _generateCode = (prefix) => {
@@ -223,22 +223,6 @@ export default function AddNewMedicine() {
     try {
       setIsSaving(true);
       await createAdminInventoryMedicine(adminMedicinePayload);
-
-      try {
-        const createdStock = Number(adminMedicinePayload.stock || 0);
-        const movementEntry = {
-          item: adminMedicinePayload.name,
-          category: adminMedicinePayload.group || "Medicines",
-          batchNo: adminMedicinePayload.batchId || `${activeSku}-B1`,
-          type: "OUT",
-          qty: -Math.abs(createdStock),
-          sourceTarget: "Pharmacy Catalog",
-          user: "Admin (Registration)"
-        };
-        await createStockMovement(movementEntry);
-      } catch (e) {
-        console.error("Failed to record stock movement ledger entry:", e);
-      }
 
       Swal.fire({
         icon: 'success',

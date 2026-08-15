@@ -16,8 +16,6 @@ import {
   Eye,
   Edit2,
   Trash2,
-  Filter,
-  Download,
   Search,
   ChevronLeft,
   ChevronRight,
@@ -41,15 +39,7 @@ import {
 } from "lucide-react";
 
 const FALLBACK_DEPARTMENTS = [
-  "Pharmacist",
-  "Pharmacy",
-  "Cardiology",
-  "Radiology",
-  "ICU",
-  "Emergency",
-  "Pediatrics",
-  "General Ward",
-  "Outpatient Department (OPD)"
+  "Pharmacy"
 ];
 
 export default function InventoryControl() {
@@ -97,8 +87,8 @@ export default function InventoryControl() {
     try {
       const data = await getDepartments();
       if (Array.isArray(data) && data.length > 0) {
-        const fetchedDepts = data.map(d => d.name || d);
-        if (!fetchedDepts.includes("Pharmacist")) fetchedDepts.unshift("Pharmacist");
+        let fetchedDepts = data.map(d => d.name || d)
+          .filter(name => name !== "Pharmacist" && name !== "General Ward" && name !== "General Medicine");
         if (!fetchedDepts.includes("Pharmacy")) fetchedDepts.unshift("Pharmacy");
         setDepartments(fetchedDepts);
       } else {
@@ -549,7 +539,7 @@ export default function InventoryControl() {
             ))}
           </div>
 
-          {/* Search, Filter, Export */}
+          {/* Search */}
           <div className="flex items-center gap-3 w-full md:w-auto justify-end">
             <div className="relative w-full md:w-56">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
@@ -561,12 +551,6 @@ export default function InventoryControl() {
                 className="w-full bg-[#F3F6FA] border border-transparent rounded-xl py-1.5 pl-9 pr-4 text-xs focus:bg-white focus:border-gray-200 focus:ring-2 focus:ring-[#061E8A]/5 transition-all outline-none text-gray-700"
               />
             </div>
-
-            <button className="flex items-center gap-1.5 px-3 py-1.5 border border-gray-200 rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-slate-50 transition-all cursor-pointer">
-              <Filter size={13} />
-              <span>Filter</span>
-            </button>
-
           </div>
         </div>
 
