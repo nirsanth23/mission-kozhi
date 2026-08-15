@@ -20,6 +20,7 @@ import Consultation from './pages/Consultation';
 import AdmitToWard from './pages/AdmitToWard';
 import ActivePatientRoster from './pages/ActivePatientRoster';
 import PatientRosterDetail from './pages/PatientRosterDetail';
+import PatientDailyHistory from './pages/PatientDailyHistory';
 import Telemedicine from './pages/Telemedicine';
 import MedicalReports from './pages/MedicalReports';
 import MedicalRecords from './pages/MedicalRecords';
@@ -63,7 +64,8 @@ function DoctorRoutes() {
         <Route path="profile" element={<DoctorProfile />} />
 
         <Route path="patients/:id" element={<PatientDetails />} />
-        <Route path="patients/:id/consultation" element={<Consultation />} />
+        <Route path="patients/:id/history/:date" element={<PatientDailyHistory />} />
+        <Route path="patients/:id/consultation" element={<Navigate to="../" relative="path" replace />} />
         <Route path="patients/:id/admit" element={<AdmitToWard />} />
         <Route path="patients/:id/add-notes" element={<AddNotes />} />
         <Route path="patients/:id/notes" element={<PatientNotesView />} />

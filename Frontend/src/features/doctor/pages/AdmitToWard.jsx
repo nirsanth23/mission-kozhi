@@ -5,7 +5,8 @@ import {
 } from 'lucide-react';
 import axios from 'axios';
 import Swal from 'sweetalert2';
-import { admitToWard } from '../api/inpatientApi';
+import { admitToWard, getDoctorRoster } from '../api/inpatientApi';
+import { getDoctorProfile } from '../api/doctorProfileApi';
 
 const getAuthHeader = () => {
   try {
@@ -24,6 +25,8 @@ export default function AdmitToWard() {
   const [selectedWard, setSelectedWard] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [sortOption, setSortOption] = useState('name');
+  const [patientDetails, setPatientDetails] = useState(null);
+  const [reason, setReason] = useState('');
 
   // Retrieve state from router
   const fromLabel = location.state?.fromLabel || 'Consultation';
@@ -39,15 +42,6 @@ export default function AdmitToWard() {
   const isInpatient = location.state?.isInpatient || false;
 
   useEffect(() => {
-    if (!diagnosis && !isInpatient) {
-      Swal.fire({
-        title: 'Diagnosis Missing',
-        text: 'A diagnosis is required before admitting to a ward.',
-        icon: 'warning',
-        confirmButtonColor: '#061E8A',
-      }).then(() => navigate(fromPath, { state: location.state }));
-      return;
-    }
 
     const fetchWards = async () => {
       try {
@@ -61,8 +55,25 @@ export default function AdmitToWard() {
       }
     };
 
+    const fetchPatientInfo = async () => {
+      try {
+        const profile = await getDoctorProfile();
+        const doctorCode = profile?.doctorCode || `D${String(profile?.id || '001').padStart(3, '0')}`;
+        const roster = await getDoctorRoster(doctorCode);
+        const match = (roster?.active || []).find(p => p.patientId === id);
+        if (match) {
+          setPatientDetails(match);
+        }
+      } catch (err) {
+        console.error('Error fetching patient info:', err);
+      }
+    };
+
     fetchWards();
-  }, [diagnosis, isInpatient, navigate, fromPath, location.state]);
+    if (isInpatient) {
+      fetchPatientInfo();
+    }
+  }, [diagnosis, isInpatient, navigate, fromPath, location.state, id]);
 
   const handleAdmit = async () => {
     if (!selectedWard) {
@@ -92,7 +103,7 @@ export default function AdmitToWard() {
       await admitToWard({
         patientId: patientId,
         patientName: patientName,
-        diagnosis: diagnosis,
+        diagnosis: reason || (isInpatient ? 'Moved Ward' : 'General Observation'),
         ward: selectedWard,
         doctorId: doctor?.doctorCode || `D${String(doctor?.id || '001').padStart(3, '0')}`,
         doctorName: doctor?.fullName || 'Doctor',
@@ -121,6 +132,22 @@ export default function AdmitToWard() {
     if (sortOption === 'floor') return (a.floor || '').localeCompare(b.floor || '');
     return 0;
   });
+
+  // Filter out current ward from selectable options if moving ward
+  const selectableWards = sortedWards.filter(
+    ward => ward.name !== (patientDetails?.ward || '')
+  );
+
+  // Separate ICU & Critical Care (category matches 'Emergency & Critical Care') from clinical department wards
+  const icuWards = selectableWards.filter(
+    ward => ward.departmentCategory?.toLowerCase() === 'emergency & critical care' ||
+            ward.department_category?.toLowerCase() === 'emergency & critical care'
+  );
+
+  const otherWards = selectableWards.filter(
+    ward => ward.departmentCategory?.toLowerCase() !== 'emergency & critical care' &&
+            ward.department_category?.toLowerCase() !== 'emergency & critical care'
+  );
 
   return (
     <div className="flex flex-col gap-6 pb-10">
@@ -154,12 +181,35 @@ export default function AdmitToWard() {
               </div>
             </div>
 
-            <div className="bg-blue-50 rounded-xl p-4 border border-blue-100">
-              <div className="flex items-center gap-2 mb-2">
-                <AlertTriangle size={14} className="text-blue-600" />
-                <span className="text-[11px] font-bold text-blue-700 uppercase tracking-wider">Diagnosis</span>
+            {/* Current Ward Indicator */}
+            {isInpatient && (patientDetails?.ward || location.state?.currentWard) && (
+              <div className="bg-amber-50 rounded-xl p-4 border border-amber-100 mb-4">
+                <div className="flex items-center gap-2 mb-2">
+                  <BedDouble size={14} className="text-amber-600" />
+                  <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider">Current Location</span>
+                </div>
+                <p className="text-[13px] font-bold text-gray-800">
+                  Ward: {patientDetails?.ward || location.state?.currentWard}
+                </p>
+                {patientDetails?.bed && (
+                  <p className="text-[11.5px] text-gray-500 font-medium mt-1">
+                    Room/Bed: {patientDetails.bed}
+                  </p>
+                )}
               </div>
-              <p className="text-[13px] font-semibold text-gray-800">{diagnosis}</p>
+            )}
+
+            {/* Reason input box */}
+            <div className="mt-4">
+              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
+                {isInpatient ? 'Reason for Move' : 'Reason for Admission'}
+              </label>
+              <textarea
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder={isInpatient ? "Enter reason for moving ward..." : "Enter reason for admission..."}
+                className="w-full min-h-[100px] bg-gray-50 border border-gray-200 rounded-xl p-3 text-[13px] font-semibold text-gray-800 outline-none focus:ring-1 focus:ring-[#061E8A] focus:bg-white transition-all resize-none"
+              />
             </div>
           </div>
         </div>
@@ -175,7 +225,7 @@ export default function AdmitToWard() {
               <select
                 value={sortOption}
                 onChange={(e) => setSortOption(e.target.value)}
-                className="bg-gray-50 border border-gray-200 text-gray-700 text-[12px] font-semibold rounded-lg px-3 py-1.5 outline-none focus:ring-1 focus:ring-[#061E8A]"
+                className="bg-gray-55 border border-gray-200 text-gray-700 text-[12px] font-semibold rounded-lg px-3 py-1.5 outline-none focus:ring-1 focus:ring-[#061E8A]"
               >
                 <option value="name">Sort by Name</option>
                 <option value="category">Sort by Category</option>
@@ -187,40 +237,89 @@ export default function AdmitToWard() {
               <div className="flex items-center justify-center h-32">
                 <div className="inline-block animate-spin rounded-full h-8 w-8 border-3 border-[#061E8A] border-t-transparent" />
               </div>
-            ) : wards.length === 0 ? (
+            ) : selectableWards.length === 0 ? (
               <div className="bg-orange-50 border border-orange-200 text-orange-700 p-4 rounded-xl text-sm font-medium text-center">
-                No wards available in the system. Please contact the administrator.
+                No other wards available in the system.
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {sortedWards.map((ward) => (
-                  <div
-                    key={ward.id}
-                    onClick={() => setSelectedWard(ward.name)}
-                    className={`cursor-pointer border-2 rounded-xl p-4 transition-all ${
-                      selectedWard === ward.name
-                        ? 'border-[#061E8A] bg-blue-50 shadow-sm'
-                        : 'border-gray-200 hover:border-blue-200 hover:bg-gray-50'
-                    }`}
-                  >
-                    <div className="flex justify-between items-start mb-2">
-                      <h5 className={`font-bold text-[14px] ${selectedWard === ward.name ? 'text-[#061E8A]' : 'text-gray-800'}`}>
-                        {ward.name}
-                      </h5>
-                      {selectedWard === ward.name && <CheckCircle size={16} className="text-[#061E8A]" />}
-                    </div>
-                    <div className="flex flex-col gap-1 mt-3">
-                      <span className="text-[11px] font-semibold text-gray-500 bg-white px-2 py-0.5 rounded border border-gray-200 w-fit">
-                        {ward.category || 'General'}
-                      </span>
-                      {ward.floor && (
-                        <span className="text-[11px] font-medium text-gray-400">
-                          Floor: {ward.floor}
-                        </span>
-                      )}
+              <div className="flex flex-col gap-6">
+                {/* SECTION 1: ICU & Critical Care Units */}
+                {icuWards.length > 0 && (
+                  <div className="flex flex-col gap-3">
+                    <h5 className="text-[11px] font-extrabold text-red-600 uppercase tracking-wider border-b border-red-50 pb-1.5">
+                      ICU & Critical Care Units
+                    </h5>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {icuWards.map((ward) => (
+                        <div
+                          key={ward.id}
+                          onClick={() => setSelectedWard(ward.name)}
+                          className={`cursor-pointer border-2 rounded-xl p-4 transition-all ${
+                            selectedWard === ward.name
+                              ? 'border-[#061E8A] bg-blue-50 shadow-sm'
+                              : 'border-gray-200 hover:border-blue-200 hover:bg-gray-50'
+                          }`}
+                        >
+                          <div className="flex justify-between items-start mb-2">
+                            <h5 className={`font-bold text-[14px] ${selectedWard === ward.name ? 'text-[#061E8A]' : 'text-gray-800'}`}>
+                              {ward.name}
+                            </h5>
+                            {selectedWard === ward.name && <CheckCircle size={16} className="text-[#061E8A]" />}
+                          </div>
+                          <div className="flex flex-col gap-1 mt-3">
+                            <span className="text-[11px] font-semibold text-gray-500 bg-white px-2 py-0.5 rounded border border-gray-200 w-fit">
+                              {ward.departmentName || ward.department_name || 'Emergency Department'}
+                            </span>
+                            {ward.floor && (
+                              <span className="text-[11px] font-medium text-gray-400">
+                                Floor: {ward.floor}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
-                ))}
+                )}
+
+                {/* SECTION 2: General & Other Clinical Wards */}
+                {otherWards.length > 0 && (
+                  <div className="flex flex-col gap-3">
+                    <h5 className="text-[11px] font-extrabold text-gray-400 uppercase tracking-wider border-b border-gray-50 pb-1.5">
+                      General & Clinical Department Wards
+                    </h5>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {otherWards.map((ward) => (
+                        <div
+                          key={ward.id}
+                          onClick={() => setSelectedWard(ward.name)}
+                          className={`cursor-pointer border-2 rounded-xl p-4 transition-all ${
+                            selectedWard === ward.name
+                              ? 'border-[#061E8A] bg-blue-50 shadow-sm'
+                              : 'border-gray-200 hover:border-blue-200 hover:bg-gray-50'
+                          }`}
+                        >
+                          <div className="flex justify-between items-start mb-2">
+                            <h5 className={`font-bold text-[14px] ${selectedWard === ward.name ? 'text-[#061E8A]' : 'text-gray-800'}`}>
+                              {ward.name}
+                            </h5>
+                            {selectedWard === ward.name && <CheckCircle size={16} className="text-[#061E8A]" />}
+                          </div>
+                          <div className="flex flex-col gap-1 mt-3">
+                            <span className="text-[11px] font-semibold text-gray-500 bg-white px-2 py-0.5 rounded border border-gray-200 w-fit">
+                              {ward.departmentName || ward.department_name || 'Clinical Department'}
+                            </span>
+                            {ward.floor && (
+                              <span className="text-[11px] font-medium text-gray-400">
+                                Floor: {ward.floor}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>

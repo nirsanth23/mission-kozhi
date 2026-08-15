@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { Play, Calendar as CalendarIcon, MoreVertical, XCircle, RotateCcw, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
 import { getAppointmentsForDate, getDoctorAppointments, getTodaysRemainingAppointments, updateDoctorAppointment } from '../api/appointmentsApi';
 import { getDoctorProfile } from '../api/doctorProfileApi';
+import { createConsultationVisit } from '../api/patientVisitsApi';
 
 // Displays the daily schedule and allows the doctor to start, complete, or cancel patient sessions.
 
@@ -270,7 +271,7 @@ const Appointments = () => {
     return '';
   };
 
-  const handleStartSession = (appointment) => {
+  const handleStartSession = async (appointment) => {
     const patientRouteId = resolvePatientRouteId(appointment);
     if (!patientRouteId) return;
 
@@ -284,18 +285,33 @@ const Appointments = () => {
       console.error('Failed to update status:', error);
     });
 
+    let visitId = null;
+    try {
+      const visitRes = await createConsultationVisit({
+        patientCode: patientRouteId,
+        doctorCode: doctorCode || 'D001',
+        visitType: 'consultation'
+      });
+      visitId = visitRes.visitId || visitRes.id;
+    } catch (e) {
+      console.error('Failed to create visit:', e);
+    }
+
     localStorage.setItem('ongoingConsultation', JSON.stringify({
       appointmentId: appointment.id,
       patientId: patientRouteId,
-      patientName: appointment.patientName || appointment.name || 'Patient'
+      patientName: appointment.patientName || appointment.name || 'Patient',
+      visitId: visitId,
+      path: `/doctor/patients/${patientRouteId}`
     }));
     window.dispatchEvent(new Event('consultationStatusChanged'));
 
-    navigate(`/doctor/patients/${patientRouteId}/consultation`, {
+    navigate(`/doctor/patients/${patientRouteId}`, {
       state: {
         fromLabel: 'Appointments',
         fromPath: '/doctor/appointments',
-        appointmentId: appointment.id
+        appointmentId: appointment.id,
+        visitId: visitId
       }
     });
   };
@@ -492,48 +508,44 @@ const Appointments = () => {
                     </div>
 
                     <div className="flex items-center gap-4 ml-4">
-                      {/* Status badge */}
-                      <div className={`text-[10px] px-3 py-1 rounded-full font-bold uppercase tracking-wider shrink-0 ${getBadgeStyle(app.status || app.type)}`}>
-                        {getStatusLabel(app.status || app.type)}
-                      </div>
-
-                      <div className="flex items-center gap-2">
+                      <div className="w-28 flex items-center justify-end shrink-0">
                         {isSelectedDateToday ? (
                           normalizeStatus(app.type) === 'ongoing' || normalizeStatus(app.status) === 'ongoing' ? (
-                            <span className="px-3 py-1.5 rounded-lg bg-[#FFF4E5] text-[#FF9800] font-bold text-[11px] uppercase tracking-wide">
+                            <span className="w-full text-center px-3 py-1.5 rounded-lg bg-[#FFF4E5] text-[#FF9800] font-bold text-[11px] uppercase tracking-wide">
                               Ongoing
                             </span>
                           ) : normalizeStatus(app.status) === 'completed' || normalizeStatus(app.type) === 'completed' ? (
-                            <span className="px-3 py-1.5 rounded-lg bg-gray-50 text-gray-500 font-bold text-[11px] uppercase tracking-wide">
+                            <span className="w-full text-center px-3 py-1.5 rounded-lg bg-gray-50 text-gray-500 font-bold text-[11px] uppercase tracking-wide">
                               Completed
                             </span>
                           ) : (
                             <button 
                               onClick={() => handleStartSession(app)}
-                              className="flex items-center gap-2 bg-[#061E8A] hover:opacity-90 text-white px-4 py-1.5 rounded-lg font-bold text-[11px] transition-all shadow-sm outline-none"
+                              className="w-full flex items-center justify-center gap-2 bg-[#061E8A] hover:opacity-90 text-white px-4 py-1.5 rounded-lg font-bold text-[11px] transition-all shadow-sm outline-none"
                             >
-                              <Play size={10} fill="currentColor" />
+                              <Play size={10} fill="currentColor" className="shrink-0" />
                               Start
                             </button>
                           )
                         ) : isPast ? (
-                          <span className="px-3 py-1.5 rounded-lg bg-gray-50 text-gray-400 font-bold text-[11px] uppercase tracking-wide">
+                          <span className="w-full text-center px-3 py-1.5 rounded-lg bg-gray-50 text-gray-400 font-bold text-[11px] uppercase tracking-wide">
                             Past
                           </span>
                         ) : (
-                          <span className="px-3 py-1.5 rounded-lg bg-[#EAF6FF] text-[#4DA3D4] font-bold text-[11px] uppercase tracking-wide">
+                          <span className="w-full text-center px-3 py-1.5 rounded-lg bg-[#EAF6FF] text-[#4DA3D4] font-bold text-[11px] uppercase tracking-wide">
                             Upcoming
                           </span>
                         )}
+                      </div>
 
-                        <div className="relative">
-                          <button 
-                            onClick={() => setActiveMenu(activeMenu === app.id ? null : app.id)}
-                            className="text-gray-400 hover:text-gray-600 p-1 outline-none bg-transparent"
-                            aria-label="Appointment Actions"
-                          >
-                            <MoreVertical size={18} />
-                          </button>
+                      <div className="relative">
+                        <button 
+                          onClick={() => setActiveMenu(activeMenu === app.id ? null : app.id)}
+                          className="text-gray-400 hover:text-gray-600 p-1 outline-none bg-transparent"
+                          aria-label="Appointment Actions"
+                        >
+                          <MoreVertical size={18} />
+                        </button>
 
                           {activeMenu === app.id && (
                             <div className="absolute right-0 mt-2 w-40 bg-white rounded-xl shadow-xl border border-gray-150 z-50 py-2">
@@ -554,9 +566,8 @@ const Appointments = () => {
                         </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })
+                  );
+                })
             )}
           </div>
 

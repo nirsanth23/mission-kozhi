@@ -415,7 +415,6 @@ export default function Consultation() {
                 { label: 'Request Lab Test', icon: FlaskConical, path: `/doctor/patients/${id}/request-test`, color: 'text-[#D97706]' },
                 { label: 'Schedule Surgery', icon: Calendar, path: `/doctor/patients/${id}/schedule-surgery`, color: 'text-[#9333EA]' },
                 { label: 'Request Dressing', icon: ClipboardList, path: `/doctor/patients/${id}/request-dressing`, color: 'text-[#0EA5E9]' },
-                { label: 'View Patient Details', icon: User, path: `/doctor/patients/${id}`, color: 'text-[#7C3AED]' },
                 ...(patient?.isInpatient ? [
                   { label: 'Move Ward', icon: CheckCircle, path: `/doctor/patients/${id}/admit`, color: 'text-[#EF4444]' },
                   { label: 'Discharge Patient', icon: AlertTriangle, action: handleDischarge, color: 'text-[#BA1A1A]' }

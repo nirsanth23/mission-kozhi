@@ -170,7 +170,8 @@ public class DoctorInpatientService {
         history.setPatientId(savedAdmission.getPatientId());
         history.setPatientName(resolvedPatientName);
         history.setActionType("ADMITTED");
-        history.setDescription("Admitted to " + savedAdmission.getWard());
+        String reasonStr = (savedAdmission.getDiagnosis() != null && !savedAdmission.getDiagnosis().isEmpty()) ? " (Reason: " + savedAdmission.getDiagnosis() + ")" : "";
+        history.setDescription("Admitted to " + savedAdmission.getWard() + reasonStr);
         history.setVisitId(inpatient.getVisitId());
         if (currentDoc != null) {
             history.setAdmitDoctorId(currentDoc.getDoctorId());

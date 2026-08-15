@@ -1,8 +1,9 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
-import { Eye, Plus, Microscope, Clipboard, AlertTriangle, Stethoscope, Bed, Pill, CheckCircle2, UserPlus, ArrowRight, Activity, ChevronRight, Clock, User } from 'lucide-react';
+import { Eye, Plus, Microscope, Clipboard, AlertTriangle, Stethoscope, Bed, Pill, CheckCircle2, UserPlus, ArrowRight, Activity, ChevronRight, Clock, User, Users, FlaskConical, Calendar, ClipboardList, CheckCircle } from 'lucide-react';
 import { getDoctorPatient, getDoctorPatients } from '../api/patientsApi';
-import { getPatientTimeline } from '../api/patientVisitsApi';
+import { dischargePatient } from '../api/inpatientApi';
+import { getPatientTimeline, createConsultationVisit, saveVisitConsultation } from '../api/patientVisitsApi';
 import { getObservationsByPatient } from '../api/observationsApi';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { getDoctorsDirectory } from '../api/doctorReferralsApi';
@@ -32,6 +33,154 @@ const PatientDetails = () => {
   const [latestObservation, setLatestObservation] = useState(null);
   const [doctorNameByCode, setDoctorNameByCode] = useState({});
   const [rosterPatients, setRosterPatients] = useState([]);
+  const [ongoingConsultation, setOngoingConsultation] = useState(null);
+  const [doctorCode, setDoctorCode] = useState('');
+
+  useEffect(() => {
+    const updateSession = () => {
+      const stored = localStorage.getItem('ongoingConsultation');
+      setOngoingConsultation(stored ? JSON.parse(stored) : null);
+    };
+    updateSession();
+    window.addEventListener('consultationStatusChanged', updateSession);
+    return () => window.removeEventListener('consultationStatusChanged', updateSession);
+  }, []);
+
+  // Group visits by date
+  const groupedHistoryByDate = useMemo(() => {
+    return visits.reduce((acc, event) => {
+      let dateStr = '';
+      if (Array.isArray(event.timestamp)) {
+        const [y, m, d] = event.timestamp;
+        dateStr = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      } else if (event.timestamp) {
+        const tsStr = String(event.timestamp);
+        if (tsStr.includes('T')) {
+          dateStr = tsStr.split('T')[0];
+        } else if (tsStr.includes(' ')) {
+          dateStr = tsStr.split(' ')[0];
+        } else {
+          try {
+            const d = new Date(event.timestamp);
+            dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          } catch (_) {
+            dateStr = tsStr || 'Unknown Date';
+          }
+        }
+      } else {
+        dateStr = 'Unknown Date';
+      }
+      
+      if (!acc[dateStr]) acc[dateStr] = [];
+      acc[dateStr].push(event);
+      return acc;
+    }, {});
+  }, [visits]);
+
+  const uniqueHistoryDates = useMemo(() => {
+    return Object.keys(groupedHistoryByDate).sort((a, b) => b.localeCompare(a));
+  }, [groupedHistoryByDate]);
+
+  const handleStartSession = async () => {
+    if (!patient) return;
+    try {
+      Swal.fire({
+        title: 'Starting consultation...',
+        allowOutsideClick: false,
+        didOpen: () => Swal.showLoading()
+      });
+
+      const docProfile = doctorCode || 'D001';
+      const visitRes = await createConsultationVisit({
+        patientCode: patient.patientCode,
+        doctorCode: docProfile,
+        visitType: 'consultation'
+      });
+      const visitId = visitRes.visitId || visitRes.id;
+
+      localStorage.setItem('ongoingConsultation', JSON.stringify({
+        patientId: id,
+        patientName: patient.fullName || patient.name,
+        visitId: visitId,
+        path: `/doctor/patients/${id}`
+      }));
+      window.dispatchEvent(new Event('consultationStatusChanged'));
+      Swal.close();
+    } catch (e) {
+      console.error('Failed to start session:', e);
+      Swal.fire('Error', 'Could not start active session.', 'error');
+    }
+  };
+
+  const handleCompleteSession = async () => {
+    if (!ongoingConsultation) return;
+    const { value: diagnosis } = await Swal.fire({
+      title: 'Complete Active Session',
+      input: 'textarea',
+      inputLabel: 'Enter Final Diagnosis Notes',
+      inputPlaceholder: 'Type diagnosis notes here...',
+      showCancelButton: true,
+      confirmButtonColor: '#061E8A',
+      confirmButtonText: 'Complete Session',
+      inputValidator: (value) => {
+        if (!value) {
+          return 'You must enter a diagnosis or note to complete the session.';
+        }
+      }
+    });
+
+    if (diagnosis) {
+      try {
+        Swal.fire({
+          title: 'Saving consultation details...',
+          allowOutsideClick: false,
+          didOpen: () => Swal.showLoading()
+        });
+
+        await saveVisitConsultation(ongoingConsultation.visitId, {
+          diagnosis,
+          status: 'Completed'
+        });
+
+        localStorage.removeItem('ongoingConsultation');
+        window.dispatchEvent(new Event('consultationStatusChanged'));
+        
+        // Reload visits timeline
+        if (patient?.patientCode) {
+          const timelineData = await getPatientTimeline(patient.patientCode);
+          setVisits(timelineData);
+        }
+
+        Swal.fire('Success', 'Session marked as completed successfully.', 'success');
+      } catch (err) {
+        console.error('Failed to complete session:', err);
+        Swal.fire('Error', 'Failed to save session completion.', 'error');
+      }
+    }
+  };
+
+  const handleDischarge = async () => {
+    const result = await Swal.fire({
+      title: 'Discharge Patient?',
+      text: 'Are you sure you want to discharge this inpatient? This will clear their bed and update their status.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#BA1A1A',
+      cancelButtonColor: '#6B7280',
+      confirmButtonText: 'Yes, Discharge'
+    });
+
+    if (result.isConfirmed) {
+      try {
+        const visitId = visits[0]?.referenceId || null;
+        await dischargePatient(id, visitId);
+        Swal.fire('Discharged', 'Patient has been successfully discharged.', 'success');
+        setPatient(prev => ({ ...prev, isInpatient: false }));
+      } catch (err) {
+        Swal.fire('Error', 'Failed to discharge patient. Please try again.', 'error');
+      }
+    }
+  };
 
 
   useEffect(() => {
@@ -86,6 +235,7 @@ const PatientDetails = () => {
         // Ensure the logged-in doctor is resolvable even if not present in list endpoints.
         if (currentDoctor?.doctorCode && currentDoctor?.fullName) {
           directory[currentDoctor.doctorCode] = currentDoctor.fullName;
+          setDoctorCode(currentDoctor.doctorCode);
         }
 
         setDoctorNameByCode(directory);
@@ -158,12 +308,6 @@ const PatientDetails = () => {
 
   const breadcrumbLabel = location.state?.fromLabel || 'Patients';
   const breadcrumbPath = location.state?.fromPath || '/doctor/patients';
-  const consultationActivity = location.state?.consultationActivity || {};
-  const breadcrumbState = {
-    fromLabel: breadcrumbLabel,
-    fromPath: breadcrumbPath,
-    consultationActivity
-  };
 
   return (
     <div className="flex flex-col gap-6 pb-10">
@@ -181,6 +325,25 @@ const PatientDetails = () => {
           </h1>
         </div>
       </div>
+
+      {/* ================= ACTIVE SESSION BANNER ================= */}
+      {ongoingConsultation && ongoingConsultation.patientId === id && (
+        <div className="bg-[#FFF4E5] border border-[#FFB74D] rounded-2xl p-4 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-3 h-3 rounded-full bg-[#E65100] animate-pulse shrink-0"></div>
+            <div>
+              <p className="text-sm font-bold text-[#E65100]">Active Session in Progress</p>
+              <p className="text-xs text-gray-500 mt-0.5">Every action performed will be logged under this visit session.</p>
+            </div>
+          </div>
+          <button
+            onClick={handleCompleteSession}
+            className="bg-[#E65100] hover:bg-[#D84315] text-white px-4 py-2 rounded-xl font-bold text-xs transition-colors shrink-0 outline-none cursor-pointer"
+          >
+            Complete Session
+          </button>
+        </div>
+      )}
 
       {/* ================= MAIN CONTENT GRID ================= */}
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-8 items-start">
@@ -215,79 +378,6 @@ const PatientDetails = () => {
                 </div>
               </div>
 
-              {/* Action buttons */}
-              <div className="flex flex-wrap gap-2.5">
-                <button
-                  onClick={() => navigate(`/doctor/patients/${patient.id}/consultation`, { 
-                    state: { 
-                      fromLabel: 'Patient Details', 
-                      fromPath: location.pathname, 
-                      patientDetailsBreadcrumb: breadcrumbState,
-                      breadcrumbs: [
-                        { label: breadcrumbLabel, path: breadcrumbPath },
-                        { label: 'Patient Details', path: location.pathname }
-                      ]
-                    } 
-                  })}
-                  className="bg-[#061E8A] hover:bg-[#0A2BA8] text-white px-5 py-2 rounded-xl font-bold text-[12.5px] transition-colors shadow-sm outline-none flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Stethoscope size={14} />
-                  Consult
-                </button>
-                <button
-                  onClick={() => navigate(`/doctor/patients/${patient.id}/add-notes`, { 
-                    state: { 
-                      fromLabel: 'Patient Details', 
-                      fromPath: location.pathname, 
-                      patientDetailsBreadcrumb: breadcrumbState,
-                      breadcrumbs: [
-                        { label: breadcrumbLabel, path: breadcrumbPath },
-                        { label: 'Patient Details', path: location.pathname }
-                      ]
-                    } 
-                  })}
-                  className="bg-white border border-gray-200 hover:bg-gray-50 text-[#061E8A] px-5 py-2 rounded-xl font-bold text-[12.5px] transition-colors shadow-sm outline-none flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Plus size={14} />
-                  Add Note
-                </button>
-                
-                <button
-                  onClick={() => navigate(`/doctor/patients/${patient.id}/request-test`, { 
-                    state: { 
-                      fromLabel: 'Patient Details', 
-                      fromPath: location.pathname, 
-                      patientDetailsBreadcrumb: breadcrumbState,
-                      breadcrumbs: [
-                        { label: breadcrumbLabel, path: breadcrumbPath },
-                        { label: 'Patient Details', path: location.pathname }
-                      ]
-                    } 
-                  })}
-                  className="bg-white border border-gray-200 hover:bg-gray-50 text-[#061E8A] px-5 py-2 rounded-xl font-bold text-[12.5px] transition-colors shadow-sm outline-none flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Microscope size={14} />
-                  Order Test
-                </button>
-
-                <button
-                  onClick={() => navigate(`/doctor/patients/${patient.id}/prescribe`, { 
-                    state: { 
-                      fromLabel: 'Patient Details', 
-                      fromPath: location.pathname, 
-                      patientDetailsBreadcrumb: breadcrumbState,
-                      breadcrumbs: [
-                        { label: breadcrumbLabel, path: breadcrumbPath },
-                        { label: 'Patient Details', path: location.pathname }
-                      ]
-                    } 
-                  })}
-                  className="bg-white border border-gray-200 hover:bg-gray-50 text-[#061E8A] px-5 py-2 rounded-xl font-bold text-[12.5px] transition-colors shadow-sm outline-none flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Clipboard size={14} />
-                  Prescribe medicine
-                </button>
-              </div>
             </div>
 
             {/* Lower Vitals Cards */}
@@ -337,149 +427,57 @@ const PatientDetails = () => {
           </div>
 
 
-          {/* Vitals Trends Chart */}
+
+
+          {/* Medical History & Visits Timeline */}
           <div className="bg-white rounded-[2rem] p-6 shadow-sm border border-gray-100">
-            <div className="flex justify-between items-center mb-6">
-              <h3 className="text-[16px] font-bold text-gray-900 tracking-tight">Vitals Trends (Last 24h)</h3>
-              <div className="flex gap-2">
-                <button className="bg-gray-50 border border-gray-200 hover:bg-gray-100 text-gray-600 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer outline-none">All Vitals</button>
-                <button className="bg-gray-50 border border-gray-200 hover:bg-gray-100 text-gray-600 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer outline-none">Export PDF</button>
-              </div>
-            </div>
-
-            <div className="relative h-44 w-full mt-4 flex items-end justify-between px-4 pb-2 border-b border-gray-100">
-              <div className="absolute inset-0 flex flex-col justify-between pointer-events-none opacity-[0.06] pb-2">
-                <div className="border-t border-gray-700 w-full"></div>
-                <div className="border-t border-gray-700 w-full"></div>
-                <div className="border-t border-gray-700 w-full"></div>
-                <div className="border-t border-gray-700 w-full"></div>
-              </div>
-              
-              <div className="w-10 h-[60%] bg-gradient-to-t from-red-50 to-red-300/40 rounded-t-lg relative flex flex-col justify-end items-center group cursor-pointer hover:opacity-85 transition-opacity">
-                <div className="w-full h-1 bg-red-400/80 rounded-full absolute top-0"></div>
-                <span className="text-[9.5px] text-gray-400 font-bold mb-[-22px] absolute bottom-0 whitespace-nowrap">08:00 AM</span>
-              </div>
-              <div className="w-10 h-[75%] bg-gradient-to-t from-red-50 to-red-300/40 rounded-t-lg relative flex flex-col justify-end items-center group cursor-pointer hover:opacity-85 transition-opacity">
-                <div className="w-full h-1 bg-red-400/80 rounded-full absolute top-0"></div>
-                <span className="text-[9.5px] text-gray-400 font-bold mb-[-22px] absolute bottom-0 whitespace-nowrap">12:00 PM</span>
-              </div>
-              <div className="w-10 h-[55%] bg-gradient-to-t from-red-50 to-red-300/40 rounded-t-lg relative flex flex-col justify-end items-center group cursor-pointer hover:opacity-85 transition-opacity">
-                <div className="w-full h-1 bg-red-400/80 rounded-full absolute top-0"></div>
-                <span className="text-[9.5px] text-gray-400 font-bold mb-[-22px] absolute bottom-0 whitespace-nowrap">04:00 PM</span>
-              </div>
-              <div className="w-10 h-[85%] bg-gradient-to-t from-red-50 to-red-300/40 rounded-t-lg relative flex flex-col justify-end items-center group cursor-pointer hover:opacity-85 transition-opacity">
-                <div className="w-full h-1 bg-red-400/80 rounded-full absolute top-0"></div>
-                <span className="text-[9.5px] text-gray-400 font-bold mb-[-22px] absolute bottom-0 whitespace-nowrap">08:00 PM</span>
-              </div>
-              <div className="w-10 h-[70%] bg-gradient-to-t from-red-50 to-red-300/40 rounded-t-lg relative flex flex-col justify-end items-center group cursor-pointer hover:opacity-85 transition-opacity">
-                <div className="w-full h-1 bg-red-400/80 rounded-full absolute top-0"></div>
-                <span className="text-[9.5px] text-gray-400 font-bold mb-[-22px] absolute bottom-0 whitespace-nowrap">12:00 AM</span>
-              </div>
-              <div className="w-10 h-[90%] bg-gradient-to-t from-red-50 to-red-300/40 rounded-t-lg relative flex flex-col justify-end items-center group cursor-pointer hover:opacity-85 transition-opacity">
-                <div className="w-full h-1 bg-red-400/80 rounded-full absolute top-0"></div>
-                <span className="text-[9.5px] text-gray-400 font-bold mb-[-22px] absolute bottom-0 whitespace-nowrap">04:00 AM</span>
-              </div>
-            </div>
-            <div className="mt-8 text-center text-xs text-gray-400 font-bold tracking-wide uppercase">BP & Heart Rate Telemetry Logs (Last 24h Period)</div>
-          </div>
-
-          {/* Medical History & Events Timeline */}
-          <div className="bg-white rounded-[2rem] p-6 shadow-sm border border-gray-100">
-            <h3 className="text-[16px] font-bold text-gray-900 mb-6 tracking-tight">Medical History & Events</h3>
-            <div className="relative pl-8 flex flex-col gap-8 ml-3 before:absolute before:inset-0 before:ml-[11px] before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-gray-200 before:to-transparent">
-              {visits.length === 0 ? (
-                <p className="text-gray-500 text-[13.5px] font-semibold italic">No previous history or events found.</p>
-              ) : (
-                visits.map((event, index) => {
-                  const t = (event.eventType || '').toLowerCase();
+            <h3 className="text-[16px] font-bold text-gray-900 mb-6 tracking-tight">Medical History & Visits</h3>
+            {uniqueHistoryDates.length === 0 ? (
+              <p className="text-gray-500 text-[13.5px] font-semibold italic">No previous history or visits found.</p>
+            ) : (
+              <div className="flex flex-col gap-3">
+                {uniqueHistoryDates.map((dateStr) => {
+                  const events = groupedHistoryByDate[dateStr];
+                  let displayDate = dateStr;
+                  try {
+                    const [y, m, d] = dateStr.split('-').map(Number);
+                    displayDate = new Date(y, m - 1, d).toLocaleDateString(undefined, {
+                      weekday: 'long',
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric'
+                    });
+                  } catch (_) {}
                   
-                  let Icon = Clipboard;
-                  let iconColor = 'text-gray-500';
-                  let iconBg = 'bg-white';
-                  let iconBorder = 'border-gray-200';
-                  
-                  if (t.includes('consultation') || t.includes('follow up')) {
-                    Icon = Stethoscope; iconColor = 'text-[#061E8A]'; iconBorder = 'border-[#061E8A]';
-                  } else if (t.includes('admitted')) {
-                    Icon = Bed; iconColor = 'text-indigo-600'; iconBorder = 'border-indigo-300';
-                  } else if (t.includes('checking in')) {
-                    Icon = Pill; iconColor = 'text-purple-600'; iconBorder = 'border-purple-300';
-                  } else if (t.includes('discharged')) {
-                    Icon = CheckCircle2; iconColor = 'text-green-600'; iconBorder = 'border-green-400';
-                  } else if (t.includes('referral') || t.includes('referal')) {
-                    Icon = UserPlus; iconColor = 'text-orange-600'; iconBorder = 'border-orange-300';
-                  } else if (t.includes('ward')) {
-                    Icon = Activity; iconColor = 'text-indigo-600'; iconBorder = 'border-indigo-300';
-                  }
-
-                  const isConsultation = t.includes('consultation') || t.includes('follow up');
-                  const isReferral = t.includes('referral') || t.includes('referal');
-                  const showViewBtn = isConsultation && event.referenceId;
-
-                  // Make ALL cards clickable — for consultations, navigate to the visit details page
-                  const handleCardClick = () => {
-                    if (showViewBtn) {
-                      navigate(`/doctor/patients/${patient.id}/visits/${event.referenceId}`, {
+                  return (
+                    <button
+                      key={dateStr}
+                      onClick={() => navigate(`/doctor/patients/${patient.id}/history/${dateStr}`, {
                         state: {
                           fromLabel: 'Patient Details',
-                          fromPath: location.pathname
+                          fromPath: location.pathname,
+                          dateStr,
+                          displayDate,
+                          events,
+                          patient
                         }
-                      });
-                    }
-                  };
-
-                  return (
-                    <div key={index} className="relative group">
-                      {/* Timeline Icon Marker */}
-                      <div className={`absolute -left-[43px] top-1 w-8 h-8 rounded-full ${iconBg} border-2 ${iconBorder} flex items-center justify-center z-10 shadow-sm transition-transform group-hover:scale-110`}>
-                        <Icon size={14} className={iconColor} strokeWidth={2.5} />
+                      })}
+                      className="flex items-center justify-between w-full p-5 bg-gray-50 hover:bg-gray-100 rounded-2xl border border-gray-150 shadow-xs hover:border-blue-200 transition-all text-left outline-none cursor-pointer group"
+                    >
+                      <div>
+                        <h4 className="font-extrabold text-[15px] text-gray-900 group-hover:text-[#061E8A] transition-colors">{displayDate}</h4>
+                        <p className="text-gray-400 text-[12px] font-semibold mt-1">
+                          {events.length} {events.length === 1 ? 'Activity' : 'Activities'} logged
+                        </p>
                       </div>
-                      
-                      {/* Event Card */}
-                      <div 
-                        onClick={handleCardClick}
-                        className={`bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-md transition-shadow ${showViewBtn ? 'cursor-pointer hover:border-blue-200 hover:bg-blue-50/10' : ''}`}
-                      >
-                        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2 mb-3">
-                          <div>
-                            <h4 className="font-extrabold text-[15px] text-gray-900 capitalize tracking-tight flex items-center gap-2">
-                              {event.eventType}
-                            </h4>
-                            <p className="text-gray-400 text-[12px] mt-1 font-semibold flex items-center gap-2">
-                              <span className="flex items-center gap-1.5"><Clock size={12} /> {formatSafeDate(event.timestamp)}</span>
-                            </p>
-                          </div>
-                          <div className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border ${
-                            event.status?.toLowerCase() === 'completed' || event.status?.toLowerCase() === 'discharged' ? 'bg-green-50 text-green-600 border-green-100' :
-                            event.status?.toLowerCase() === 'ongoing' || event.status?.toLowerCase() === 'pending' ? 'bg-orange-50 text-orange-600 border-orange-100' :
-                            'bg-blue-50 text-blue-600 border-blue-100'
-                          }`}>
-                            {event.status || 'Recorded'}
-                          </div>
-                        </div>
-                        
-                        <div className="bg-[#F8FAFC] border border-gray-150 rounded-xl p-4 text-[13px] text-gray-700 leading-relaxed font-medium flex justify-between items-center">
-                          <p>{event.description || 'No specific description recorded for this event.'}</p>
-                          
-                          {showViewBtn && (
-                            <div className="text-[#061E8A] bg-[#EAF6FF] p-2 rounded-full hidden sm:block">
-                              <ArrowRight size={14} strokeWidth={2.5} />
-                            </div>
-                          )}
-                        </div>
-                        
-                        {/* Mobile indicator for viewable cards */}
-                        {showViewBtn && (
-                           <div className="mt-3 sm:hidden flex items-center gap-1.5 text-[#061E8A] text-[11px] font-bold">
-                             <Eye size={12} /> View Full Consultation
-                           </div>
-                        )}
+                      <div className="text-[#061E8A] bg-white p-2.5 rounded-full border border-gray-200 group-hover:bg-[#EAF6FF] transition-all">
+                        <ChevronRight size={16} strokeWidth={2.5} className="shrink-0" />
                       </div>
-                    </div>
+                    </button>
                   );
-                })
-              )}
-            </div>
+                })}
+              </div>
+            )}
           </div>
 
 
@@ -488,116 +486,59 @@ const PatientDetails = () => {
         {/* RIGHT COLUMN: Urgent Escalation, Recent Lab Results, Patient Roster */}
         <div className="flex flex-col gap-6 w-full">
           
-          {/* Urgent Escalation Card */}
-          <div className="bg-red-50/20 border border-dashed border-red-200 rounded-[2rem] p-6 flex flex-col gap-4">
-            <div className="flex items-center gap-2 justify-center text-[#D84B4B] font-extrabold text-[15px]">
-              <AlertTriangle size={18} />
-              Urgent Escalation
-            </div>
-            <p className="text-gray-500 text-[13px] leading-relaxed text-center font-medium">
-              Instant bypass for critical patient care. Requires digital signature and reason code. Transfers all telemetry data to the rapid response team immediately.
-            </p>
-            <button
-              type="button"
-              onClick={handleUrgentEscalation}
-              className="w-full bg-[#D84B4B] hover:bg-[#b83b3b] text-white py-3 rounded-xl font-bold text-[13px] flex items-center justify-center gap-2 transition-colors shadow-xs outline-none cursor-pointer border-0"
-            >
-              Escalate to Urgent Care
-            </button>
-          </div>
-
-          {/* Recent Lab Results */}
-          <div className="bg-white rounded-[2rem] p-6 shadow-sm border border-gray-100">
-            <div className="flex justify-between items-center mb-4">
-              <h4 className="font-extrabold text-[14.5px] text-gray-900">Recent Lab Results</h4>
-              <span className="text-gray-400 text-xs font-bold cursor-pointer hover:text-gray-600">•••</span>
-            </div>
-            
-            <div className="flex flex-col gap-4">
-              <div className="border-b border-gray-100 pb-3 flex justify-between items-start">
-                <div>
-                  <p className="font-bold text-[13px] text-gray-800">Complete Blood Count</p>
-                  <p className="text-gray-400 text-[11px] font-semibold mt-0.5">Hemoglobin: 14.2 g/dL</p>
-                </div>
-                <div className="text-right">
-                  <span className="bg-green-50 text-green-600 text-[9px] font-black px-2 py-0.5 rounded border border-green-100 uppercase tracking-wider">Normal</span>
-                  <p className="text-gray-400 text-[10px] mt-1 font-semibold">2 days ago</p>
-                </div>
-              </div>
-              
-              <div className="border-b border-gray-100 pb-3 flex justify-between items-start">
-                <div>
-                  <p className="font-bold text-[13px] text-gray-800">Renal Function Test</p>
-                  <p className="text-gray-400 text-[11px] font-semibold mt-0.5">Creatinine: 1.1 mg/dL</p>
-                </div>
-                <div className="text-right">
-                  <span className="bg-amber-50 text-amber-600 text-[9px] font-black px-2 py-0.5 rounded border border-amber-100 uppercase tracking-wider">Pending</span>
-                  <p className="text-gray-400 text-[10px] mt-1 font-semibold">Today</p>
-                </div>
-              </div>
-              
-              <div className="flex justify-between items-start">
-                <div>
-                  <p className="font-bold text-[13px] text-gray-800">Blood Glucose</p>
-                  <p className="text-gray-400 text-[11px] font-semibold mt-0.5">Fasting: 165 mg/dL</p>
-                </div>
-                <div className="text-right">
-                  <span className="bg-red-50 text-red-600 text-[9px] font-black px-2 py-0.5 rounded border border-red-100 uppercase tracking-wider">Critical</span>
-                  <p className="text-gray-400 text-[10px] mt-1 font-semibold">1 week ago</p>
-                </div>
-              </div>
-            </div>
-
-            <button 
-              onClick={() => Swal.fire('Lab Records', 'Accessing electronic lab portal records database...', 'info')}
-              className="w-full mt-4 text-[#53B4E4] hover:underline font-bold text-[12.5px] text-center bg-transparent border-0 outline-none cursor-pointer"
-            >
-              View All Labs (12)
-            </button>
-          </div>
-
-          {/* Patient Roster */}
-          <div className="bg-white rounded-[2rem] p-6 shadow-sm border border-gray-100">
-            <h4 className="font-extrabold text-[14.5px] text-gray-900 mb-4">Patient Roster</h4>
-            
-            <div className="flex flex-col gap-3">
-              {rosterPatients.slice(0, 5).map((p) => {
-                const isSelected = p.id === patient.id;
-                const initials = p.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
-                return (
-                  <div 
-                    key={p.id}
-                    onClick={() => {
-                      if (p.id !== patient.id) {
-                        navigate(`/doctor/patients/${p.id}`, { state: location.state });
-                      }
-                    }}
-                    className={`p-3 rounded-2xl flex items-center justify-between border cursor-pointer transition-all
-                      ${isSelected 
-                        ? 'border-[#53B4E4] bg-blue-50/10 shadow-xs' 
-                        : 'border-transparent hover:bg-gray-50'}`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-full overflow-hidden bg-gray-100 flex items-center justify-center font-bold text-gray-500 text-xs shrink-0 shadow-xs border border-gray-200">
-                        <User className="w-full h-full p-1.5 text-[#061E8A] bg-blue-50/50" />
-                      </div>
-                      <div>
-                        <p className="font-bold text-[13px] text-gray-800 leading-tight">{p.name}</p>
-                        <p className="text-gray-400 text-[11px] font-semibold mt-0.5">
-                          {p.isInpatient ? `${p.ward || 'Ward 2A'} • Inpatient` : 'Outpatient'}
-                        </p>
-                      </div>
-                    </div>
-                    {isSelected && (
-                      <div className="w-4 h-4 rounded-full border-4 border-[#061E8A] bg-white flex items-center justify-center shrink-0">
-                        <div className="w-1.5 h-1.5 rounded-full bg-[#061E8A]"></div>
-                      </div>
-                    )}
+          {/* Quick Actions */}
+          <div className="bg-white rounded-[1.5rem] p-5 shadow-sm border border-gray-100">
+            <h4 className="text-[12px] font-bold text-gray-900 uppercase tracking-wider mb-3">Quick Actions</h4>
+            <div className="flex flex-col gap-2">
+              {[
+                { label: 'Refer Specialist', icon: Users, path: `/doctor/patients/${id}/add-notes`, color: 'text-[#061E8A]' },
+                { label: 'Prescribe Medication', icon: Pill, path: `/doctor/patients/${id}/prescribe`, color: 'text-[#059669]' },
+                { label: 'Request Lab Test', icon: FlaskConical, path: `/doctor/patients/${id}/request-test`, color: 'text-[#D97706]' },
+                { label: 'Schedule Surgery', icon: Calendar, path: `/doctor/patients/${id}/schedule-surgery`, color: 'text-[#9333EA]' },
+                { label: 'Request Dressing', icon: ClipboardList, path: `/doctor/patients/${id}/request-dressing`, color: 'text-[#0EA5E9]' },
+                ...(patient?.isInpatient ? [
+                  { label: 'Move Ward', icon: CheckCircle, path: `/doctor/patients/${id}/admit`, color: 'text-[#EF4444]' },
+                  { label: 'Discharge Patient', icon: AlertTriangle, action: handleDischarge, color: 'text-[#BA1A1A]' }
+                ] : [
+                  { label: 'Admit to Ward', icon: CheckCircle, path: `/doctor/patients/${id}/admit`, color: 'text-[#EF4444]' }
+                ])
+              ].map((action) => (
+                <button
+                  key={action.label}
+                  type="button"
+                  onClick={() => {
+                    if (action.action) {
+                      action.action();
+                    } else {
+                      navigate(action.path, {
+                        state: {
+                          fromLabel: 'Patient Details',
+                          fromPath: `/doctor/patients/${id}`,
+                          breadcrumbs: [
+                            ...(location.state?.breadcrumbs || [{ label: 'Doctor', path: '/doctor/dashboard' }]),
+                            { label: 'Patient Details', path: `/doctor/patients/${id}` }
+                          ],
+                          isInpatient: patient?.isInpatient,
+                          patientName: patient?.name,
+                          visitId: (ongoingConsultation && ongoingConsultation.patientId === id) ? ongoingConsultation.visitId : null
+                        }
+                      });
+                    }
+                  }}
+                  className="flex items-center justify-between w-full px-4 py-3 bg-gray-50 hover:bg-gray-100 rounded-xl transition-all group border-0 outline-none text-left cursor-pointer"
+                >
+                  <div className="flex items-center gap-3">
+                    <action.icon size={16} className={action.color} />
+                    <span className="text-[13px] font-bold text-gray-700">{action.label}</span>
                   </div>
-                );
-              })}
+                  <ChevronRight size={14} className="text-gray-400 group-hover:text-gray-600 transition-colors" />
+                </button>
+              ))}
             </div>
           </div>
+
+
+
 
         </div>
 

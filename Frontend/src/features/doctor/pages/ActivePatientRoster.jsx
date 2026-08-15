@@ -9,6 +9,7 @@ import {
   Download,
   TrendingUp
 } from 'lucide-react';
+import { formatDoctorDisplayName } from '../utils/doctorName';
 import Swal from 'sweetalert2';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { getDoctorRoster } from '../api/inpatientApi';
@@ -241,7 +242,7 @@ const ActivePatientRoster = () => {
         ...p,
         triageStatus: triage,
         primaryCondition: p.diagnosis || 'General Observation',
-        primaryConditionSub: `Ward: ${p.ward || ''} • Bed: ${p.bed || 'Unassigned'}`,
+        primaryConditionSub: '',
         lastInteraction: p.lastConsultationTime && p.lastConsultationTime !== 'N/A' ? p.lastConsultationTime : (p.admissionDate || 'Recently'),
         lastInteractionSub: p.lastConsultationDesc || 'Admitted to Ward'
       };
@@ -462,7 +463,7 @@ const ActivePatientRoster = () => {
                   <th className="py-4 px-6 font-semibold">Patient Identity</th>
                   <th className="py-4 px-6 font-semibold">Status</th>
                   <th className="py-4 px-6 font-semibold">Primary Condition</th>
-                  <th className="py-4 px-6 font-semibold">Last Interaction</th>
+                  <th className="py-4 px-6 font-semibold">Location</th>
                   <th className="py-4 px-6 font-semibold">Doctor Incharge</th>
                 </tr>
               </thead>
@@ -499,22 +500,20 @@ const ActivePatientRoster = () => {
                         <div className="text-[11px] text-gray-400 font-medium mt-0.5">{patient.primaryConditionSub}</div>
                       </td>
 
-                      {/* Last Interaction */}
+                      {/* Location */}
                       <td className="py-4 px-6">
-                        <div className="font-bold text-gray-900 text-[13px] leading-tight">
-                          {renderLastInteraction(patient.lastInteraction).date}
+                        <div className="font-bold text-gray-900 text-[13.5px] leading-tight">
+                          {patient.ward || 'General Ward'}
                         </div>
-                        {renderLastInteraction(patient.lastInteraction).time && (
-                          <div className="text-gray-500 text-[11.5px] mt-0.5 font-semibold">
-                            {renderLastInteraction(patient.lastInteraction).time}
-                          </div>
-                        )}
+                        <div className="text-gray-500 text-[11.5px] mt-0.5 font-semibold">
+                          Room: {patient.bed || 'Unassigned'}
+                        </div>
                       </td>
 
                       {/* Assigned Team / Doctor */}
                       <td className="py-4 px-6">
                         <div className="flex items-center gap-2.5">
-                          <span className="font-medium text-gray-700 text-[13px]">{patient.doctorName || doctor?.fullName || 'Admitting Doctor'}</span>
+                          <span className="font-medium text-gray-700 text-[13px]">{formatDoctorDisplayName(patient.doctorName || doctor?.fullName || 'Admitting Doctor')}</span>
                         </div>
                       </td>
                     </tr>

@@ -189,15 +189,7 @@ const Prescriptions = () => {
             Complete track record of patient medication prescriptions created by you.
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <button 
-            onClick={() => navigate('/doctor/patients')}
-            className="flex items-center gap-1.5 px-5 py-2.5 bg-[#061E8A] hover:bg-[#0a27a8] text-white rounded-xl text-[13px] font-bold transition-colors shadow-sm cursor-pointer outline-none shrink-0"
-          >
-            <Plus size={14} />
-            New Prescription
-          </button>
-        </div>
+
       </div>
 
       {/* METRIC CARDS ROW */}

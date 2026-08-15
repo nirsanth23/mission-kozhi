@@ -150,6 +150,16 @@ export const getPatientTimeline = async (patientCode) => {
   }
 };
 
+export const getDetailedPatientTimeline = async (patientCode) => {
+  try {
+    const response = await requestPatientVisitApi(`${API_PATH}/patient/${patientCode}/timeline/detailed`);
+    return Array.isArray(response.data) ? response.data : [];
+  } catch (error) {
+    console.error('Error fetching detailed patient timeline:', error);
+    return [];
+  }
+};
+
 export const getPatientDoctorVisits = async (patientCode, doctorCode) => {
   try {
     const response = await requestPatientVisitApi(`${API_PATH}/patient/${patientCode}/doctor/${doctorCode}`);
