@@ -159,6 +159,29 @@ const ScheduleSurgery = () => {
       return;
     }
 
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth();
+    const currentDate = now.getDate();
+    const currentHours = now.getHours();
+    const currentMinutes = now.getMinutes();
+
+    const [year, month, day] = surgeryDate.split('-').map(Number);
+    const [hours, minutes] = surgeryTime.split(':').map(Number);
+
+    const selectedDayOnly = new Date(year, month - 1, day, 0, 0, 0);
+    const todayOnly = new Date(currentYear, currentMonth, currentDate, 0, 0, 0);
+
+    if (selectedDayOnly < todayOnly) {
+      Swal.fire('Invalid Date', 'Surgery cannot be scheduled for a past date.', 'warning');
+      return;
+    } else if (selectedDayOnly.getTime() === todayOnly.getTime()) {
+      if (hours < currentHours || (hours === currentHours && minutes <= currentMinutes)) {
+        Swal.fire('Invalid Time', 'For today, the surgery time must be in the future.', 'warning');
+        return;
+      }
+    }
+
     // Calculate End Time (Start Time + Duration in minutes)
     let endTimeStr = surgeryTime;
     try {

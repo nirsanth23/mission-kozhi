@@ -58,9 +58,10 @@ const OTManagement = () => {
   const [logs, setLogs] = useState([]);
   const [loadingRooms, setLoadingRooms] = useState(false);
 
-  // Pagination states
+  // Pagination & Filter states
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
+  const [filterStatus, setFilterStatus] = useState('Scheduled'); // 'Scheduled' or 'Completed'
 
   // Load Doctor, Patients, and existing Surgeries
   useEffect(() => {
@@ -177,6 +178,7 @@ const OTManagement = () => {
         startTime: s.startTime,
         endTime: s.endTime,
         otRoom: s.otRoom || s.ot_room,
+        totalDuration: s.totalDuration,
         status: s.status || 'Scheduled',
         statusColor: s.status === 'Completed' ? 'bg-emerald-100 text-emerald-700 border-emerald-200' :
                      s.status === 'Cancelled' ? 'bg-red-100 text-red-700 border-red-200' :
@@ -237,6 +239,29 @@ const OTManagement = () => {
         text: 'Please ensure Date, Start Time, Procedure Type, and Operating Theatre are filled.'
       });
       return;
+    }
+
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth();
+    const currentDate = now.getDate();
+    const currentHours = now.getHours();
+    const currentMinutes = now.getMinutes();
+
+    const [year, month, day] = scheduledDate.split('-').map(Number);
+    const [hours, minutes] = startTime.split(':').map(Number);
+
+    const selectedDayOnly = new Date(year, month - 1, day, 0, 0, 0);
+    const todayOnly = new Date(currentYear, currentMonth, currentDate, 0, 0, 0);
+
+    if (selectedDayOnly < todayOnly) {
+      Swal.fire('Invalid Date', 'Surgery cannot be scheduled for a past date.', 'warning');
+      return;
+    } else if (selectedDayOnly.getTime() === todayOnly.getTime()) {
+      if (hours < currentHours || (hours === currentHours && minutes <= currentMinutes)) {
+        Swal.fire('Invalid Time', 'For today, the surgery time must be in the future.', 'warning');
+        return;
+      }
     }
 
     // Calculate End Time (Start Time + Est Duration in minutes)
@@ -336,8 +361,29 @@ const OTManagement = () => {
   );
 
   // Pagination computations
-  const totalPages = Math.ceil(logs.length / itemsPerPage) || 1;
-  const paginatedLogs = logs.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  const filteredLogs = logs.filter(log => {
+    if (filterStatus === 'Scheduled') {
+      return log.status === 'Scheduled' || log.status === 'In Progress';
+    } else {
+      return log.status === 'Completed';
+    }
+  });
+  
+  const sortedFilteredLogs = [...filteredLogs].sort((a, b) => {
+    const dateA = a.surgeryDate || '';
+    const timeA = a.startTime || '00:00:00';
+    const dateB = b.surgeryDate || '';
+    const timeB = b.startTime || '00:00:00';
+    
+    let cmp = dateA.localeCompare(dateB);
+    if (cmp === 0) {
+      cmp = timeA.localeCompare(timeB);
+    }
+    return filterStatus === 'Completed' ? -cmp : cmp;
+  });
+
+  const totalPages = Math.ceil(sortedFilteredLogs.length / itemsPerPage) || 1;
+  const paginatedLogs = sortedFilteredLogs.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   const handlePrevPage = () => {
     setCurrentPage(prev => Math.max(prev - 1, 1));
@@ -607,7 +653,33 @@ const OTManagement = () => {
 
       {/* ================= BOTTOM SECTION: LOGS ================= */}
       <div className="flex flex-col gap-1.5 mt-2">
-        <h2 className="text-[17px] font-extrabold text-gray-900 tracking-tight">Surgery Schedule</h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-[17px] font-extrabold text-gray-900 tracking-tight">Surgery Schedule</h2>
+          <div className="flex bg-gray-100 p-1 rounded-xl shadow-inner">
+            <button
+              type="button"
+              onClick={() => { setFilterStatus('Scheduled'); setCurrentPage(1); }}
+              className={`px-4 py-1.5 text-[12px] font-bold rounded-lg transition-all ${
+                filterStatus === 'Scheduled' 
+                  ? 'bg-white text-[#061E8A] shadow-sm' 
+                  : 'text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              Scheduled
+            </button>
+            <button
+              type="button"
+              onClick={() => { setFilterStatus('Completed'); setCurrentPage(1); }}
+              className={`px-4 py-1.5 text-[12px] font-bold rounded-lg transition-all ${
+                filterStatus === 'Completed' 
+                  ? 'bg-white text-[#061E8A] shadow-sm' 
+                  : 'text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              Completed
+            </button>
+          </div>
+        </div>
 
         {/* EXACT COMPONENT DESIGN TO MATCH ActivePatientRoster TABLE */}
         <div className="bg-white rounded-[1.25rem] border border-gray-200 shadow-sm overflow-hidden flex flex-col mt-2">
@@ -620,7 +692,9 @@ const OTManagement = () => {
                   <th className="py-4 px-6 font-semibold">Procedure Details</th>
                   <th className="py-4 px-6 font-semibold">Scheduled Time</th>
                   <th className="py-4 px-6 font-semibold">OT Room</th>
-                  <th className="py-4 px-6 font-semibold">Doctor Incharge</th>
+                  <th className="py-4 px-6 font-semibold">
+                    {filterStatus === 'Completed' ? 'Total Duration' : 'Estimate Time'}
+                  </th>
                 </tr>
               </thead>
               
@@ -677,11 +751,29 @@ const OTManagement = () => {
                         <span className="font-bold text-gray-800 text-[13px]">{log.otRoom || log.ot_room || 'N/A'}</span>
                       </td>
 
-                      {/* Assigned Team / Doctor */}
+                      {/* Duration / Estimate */}
                       <td className="py-4 px-6">
-                        <div className="flex items-center gap-2.5">
-                          <span className="font-medium text-gray-700 text-[13px]">{log.surgeon}</span>
-                        </div>
+                        <span className="font-bold text-gray-800 text-[13px]">
+                          {filterStatus === 'Completed' 
+                            ? (log.totalDuration || '-') 
+                            : (() => {
+                                if (!log.startTime || !log.endTime) return '-';
+                                const parseMins = (t) => {
+                                  const p = t.split(':');
+                                  return parseInt(p[0]||0, 10) * 60 + parseInt(p[1]||0, 10);
+                                };
+                                const s = parseMins(log.startTime);
+                                const e = parseMins(log.endTime);
+                                if (e >= s) {
+                                  const diff = e - s;
+                                  const h = Math.floor(diff / 60);
+                                  const m = diff % 60;
+                                  if (h > 0) return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`;
+                                  return `${String(m).padStart(2, '0')}:00`;
+                                }
+                                return '-';
+                              })()}
+                        </span>
                       </td>
                     </tr>
                   ))
@@ -699,7 +791,7 @@ const OTManagement = () => {
           {/* ================= TABLE FOOTER & PAGINATION ================= */}
           <div className="p-4 border-t border-gray-150 bg-[#FCFCFD] flex items-center justify-between">
             <div className="text-[12.5px] text-gray-400 font-bold">
-              Showing {logs.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} to {Math.min(currentPage * itemsPerPage, logs.length)} of {logs.length} surgeries
+              Showing {filteredLogs.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} to {Math.min(currentPage * itemsPerPage, filteredLogs.length)} of {filteredLogs.length} surgeries
             </div>
 
             <div className="flex items-center gap-1.5">
