@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
-import { Eye, Plus, Microscope, Clipboard, AlertTriangle, Stethoscope, Bed, Pill, CheckCircle2, UserPlus, ArrowRight, Activity, ChevronRight, Clock, User, Users, FlaskConical, Calendar, ClipboardList, CheckCircle } from 'lucide-react';
+import { Eye, Plus, Microscope, Clipboard, AlertTriangle, Stethoscope, Bed, Pill, CheckCircle2, UserPlus, ArrowRight, Activity, ChevronRight, Clock, User, Users, FlaskConical, Calendar, ClipboardList, CheckCircle, PlayCircle, StopCircle } from 'lucide-react';
 import { getDoctorPatient, getDoctorPatients } from '../api/patientsApi';
 import { dischargePatient } from '../api/inpatientApi';
 import { getPatientTimeline, createConsultationVisit, saveVisitConsultation } from '../api/patientVisitsApi';
@@ -8,7 +8,18 @@ import { getObservationsByPatient } from '../api/observationsApi';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { getDoctorsDirectory } from '../api/doctorReferralsApi';
 import { formatDoctorDisplayName } from '../utils/doctorName';
+import axios from 'axios';
 import Swal from 'sweetalert2';
+
+const getAuthHeader = () => {
+  try {
+    const raw = localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session');
+    const session = raw ? JSON.parse(raw) : null;
+    return session?.token
+      ? { headers: { Authorization: `Bearer ${session.token}`, 'Content-Type': 'application/json' } }
+      : { headers: { 'Content-Type': 'application/json' } };
+  } catch { return { headers: { 'Content-Type': 'application/json' } }; }
+};
 
 const formatSafeDate = (value) => {
   if (!value) return '-';
@@ -35,6 +46,10 @@ const PatientDetails = () => {
   const [rosterPatients, setRosterPatients] = useState([]);
   const [ongoingConsultation, setOngoingConsultation] = useState(null);
   const [doctorCode, setDoctorCode] = useState('');
+  
+  // Surgery Tracking State
+  const [activeSurgery, setActiveSurgery] = useState(null);
+  const [surgeryDurationStr, setSurgeryDurationStr] = useState('');
 
   useEffect(() => {
     const updateSession = () => {
@@ -194,6 +209,37 @@ const PatientDetails = () => {
         if (data?.patientCode) {
           const timelineData = await getPatientTimeline(data.patientCode);
           setVisits(timelineData);
+          
+          // Fetch active surgeries
+          try {
+            const surgRes = await axios.get(`/api/admin/surgeries/patient/${data.patientCode}`, getAuthHeader());
+            const active = surgRes.data.find(s => s.status === 'Scheduled' || s.status === 'In Progress');
+            setActiveSurgery(active || null);
+            
+            if (active && active.status === 'In Progress') {
+              const currentOngoing = localStorage.getItem('ongoingSurgery');
+              if (!currentOngoing) {
+                localStorage.setItem('ongoingSurgery', JSON.stringify({
+                  patientId: id,
+                  surgeryId: active.id,
+                  startTime: active.actualStartTime ? new Date(active.actualStartTime).getTime() : new Date().getTime(),
+                  path: `/doctor/patients/${id}`
+                }));
+                window.dispatchEvent(new Event('surgeryStatusChanged'));
+              }
+            } else if (!active || active.status !== 'In Progress') {
+               const currentOngoing = localStorage.getItem('ongoingSurgery');
+               if (currentOngoing) {
+                  const parsed = JSON.parse(currentOngoing);
+                  if (parsed.patientId === id) {
+                      localStorage.removeItem('ongoingSurgery');
+                      window.dispatchEvent(new Event('surgeryStatusChanged'));
+                  }
+               }
+            }
+          } catch (err) {
+            console.error('Failed to fetch surgeries for patient', err);
+          }
         }
       } catch (loadError) {
         setPatient(null);
@@ -205,6 +251,75 @@ const PatientDetails = () => {
 
     loadPatientData();
   }, [id]);
+
+  useEffect(() => {
+    let intervalId;
+    if (activeSurgery?.status === 'In Progress' && activeSurgery.actualStartTime) {
+      const startTime = new Date(activeSurgery.actualStartTime).getTime();
+      intervalId = setInterval(() => {
+        const now = new Date().getTime();
+        const diff = now - startTime;
+        if (diff < 0) {
+          setSurgeryDurationStr('00:00:00');
+          return;
+        }
+        const h = Math.floor(diff / (1000 * 60 * 60));
+        const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+        const s = Math.floor((diff % (1000 * 60)) / 1000);
+        setSurgeryDurationStr(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`);
+      }, 1000);
+    } else {
+      setSurgeryDurationStr('');
+    }
+    return () => clearInterval(intervalId);
+  }, [activeSurgery]);
+
+  const handleSurgeryAction = async (action) => {
+    if (!activeSurgery) return;
+    try {
+      const isStart = action === 'start';
+      const confirmText = isStart ? 'Yes, Start Surgery' : 'Yes, Complete Surgery';
+      const actionText = isStart ? 'Begin Surgery?' : 'Complete Surgery?';
+      
+      const result = await Swal.fire({
+        title: actionText,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: isStart ? '#D97706' : '#DC2626',
+        cancelButtonColor: '#6B7280',
+        confirmButtonText: confirmText
+      });
+
+      if (result.isConfirmed) {
+        Swal.fire({ title: 'Processing...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        const endpoint = `/api/admin/surgeries/${activeSurgery.id}/${action}`;
+        const res = await axios.put(endpoint, {}, getAuthHeader());
+        setActiveSurgery(res.data);
+        
+        if (isStart) {
+          localStorage.setItem('ongoingSurgery', JSON.stringify({
+            patientId: id,
+            surgeryId: activeSurgery.id,
+            startTime: new Date().getTime(),
+            path: `/doctor/patients/${id}`
+          }));
+        } else {
+          localStorage.removeItem('ongoingSurgery');
+        }
+        window.dispatchEvent(new Event('surgeryStatusChanged'));
+        
+        // Reload timeline to get the new logs
+        if (patient?.patientCode) {
+          const timelineData = await getPatientTimeline(patient.patientCode);
+          setVisits(timelineData);
+        }
+        Swal.fire('Success', `Surgery ${isStart ? 'started' : 'ended'} successfully!`, 'success');
+      }
+    } catch (err) {
+      console.error(`Failed to ${action} surgery`, err);
+      Swal.fire('Error', `Failed to ${action} surgery. Please try again.`, 'error');
+    }
+  };
 
   useEffect(() => {
     const loadObservations = async () => {
@@ -490,19 +605,30 @@ const PatientDetails = () => {
           <div className="bg-white rounded-[1.5rem] p-5 shadow-sm border border-gray-100">
             <h4 className="text-[12px] font-bold text-gray-900 uppercase tracking-wider mb-3">Quick Actions</h4>
             <div className="flex flex-col gap-2">
-              {[
-                { label: 'Refer Specialist', icon: Users, path: `/doctor/patients/${id}/add-notes`, color: 'text-[#061E8A]' },
-                { label: 'Prescribe Medication', icon: Pill, path: `/doctor/patients/${id}/prescribe`, color: 'text-[#059669]' },
-                { label: 'Request Lab Test', icon: FlaskConical, path: `/doctor/patients/${id}/request-test`, color: 'text-[#D97706]' },
-                { label: 'Schedule Surgery', icon: Calendar, path: `/doctor/patients/${id}/schedule-surgery`, color: 'text-[#9333EA]' },
-                { label: 'Request Dressing', icon: ClipboardList, path: `/doctor/patients/${id}/request-dressing`, color: 'text-[#0EA5E9]' },
-                ...(patient?.isInpatient ? [
-                  { label: 'Move Ward', icon: CheckCircle, path: `/doctor/patients/${id}/admit`, color: 'text-[#EF4444]' },
-                  { label: 'Discharge Patient', icon: AlertTriangle, action: handleDischarge, color: 'text-[#BA1A1A]' }
-                ] : [
-                  { label: 'Admit to Ward', icon: CheckCircle, path: `/doctor/patients/${id}/admit`, color: 'text-[#EF4444]' }
-                ])
-              ].map((action) => (
+              {
+                (() => {
+                  let surgeryAction = { label: 'Schedule Surgery', icon: Calendar, path: `/doctor/patients/${id}/schedule-surgery`, color: 'text-[#9333EA]' };
+                  if (activeSurgery) {
+                    if (activeSurgery.status === 'Scheduled') {
+                      surgeryAction = { label: 'Start Surgery', icon: PlayCircle || Activity, action: () => handleSurgeryAction('start'), color: 'text-amber-600' };
+                    } else if (activeSurgery.status === 'In Progress') {
+                      surgeryAction = { label: `End Surgery (${surgeryDurationStr})`, icon: StopCircle || CheckCircle, action: () => handleSurgeryAction('end'), color: 'text-red-600' };
+                    }
+                  }
+                  return [
+                    { label: 'Refer Specialist', icon: Users, path: `/doctor/patients/${id}/add-notes`, color: 'text-[#061E8A]' },
+                    { label: 'Prescribe Medication', icon: Pill, path: `/doctor/patients/${id}/prescribe`, color: 'text-[#059669]' },
+                    { label: 'Request Lab Test', icon: FlaskConical, path: `/doctor/patients/${id}/request-test`, color: 'text-[#D97706]' },
+                    surgeryAction,
+                    { label: 'Request Dressing', icon: ClipboardList, path: `/doctor/patients/${id}/request-dressing`, color: 'text-[#0EA5E9]' },
+                    ...(patient?.isInpatient ? [
+                      { label: 'Move Ward', icon: CheckCircle, path: `/doctor/patients/${id}/admit`, color: 'text-[#EF4444]' },
+                      { label: 'Discharge Patient', icon: AlertTriangle, action: handleDischarge, color: 'text-[#BA1A1A]' }
+                    ] : [
+                      { label: 'Admit to Ward', icon: CheckCircle, path: `/doctor/patients/${id}/admit`, color: 'text-[#EF4444]' }
+                    ])
+                  ];
+                })().map((action) => (
                 <button
                   key={action.label}
                   type="button"

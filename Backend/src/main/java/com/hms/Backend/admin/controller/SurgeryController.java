@@ -23,6 +23,13 @@ public class SurgeryController {
         this.surgeryService = surgeryService;
     }
 
+    @GetMapping("/patient/{patientId}")
+    public ResponseEntity<List<Surgery>> getSurgeriesByPatientId(@PathVariable String patientId) {
+        // We can inject SurgeryRepository or add a method to SurgeryService.
+        // Actually, SurgeryService doesn't have getSurgeriesByPatientId, so we should add it there. Wait, we can just add the endpoint and fix the service.
+        return ResponseEntity.ok(surgeryService.getSurgeriesByPatientId(patientId));
+    }
+
     @GetMapping
     public ResponseEntity<List<Surgery>> getAllSurgeries(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
@@ -76,6 +83,24 @@ public class SurgeryController {
     public ResponseEntity<Void> deleteSurgery(@PathVariable Long id) {
         surgeryService.deleteSurgery(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{id}/start")
+    public ResponseEntity<?> startSurgery(@PathVariable Long id) {
+        try {
+            return ResponseEntity.ok(surgeryService.startSurgery(id));
+        } catch (RuntimeException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    @PutMapping("/{id}/end")
+    public ResponseEntity<?> endSurgery(@PathVariable Long id) {
+        try {
+            return ResponseEntity.ok(surgeryService.endSurgery(id));
+        } catch (RuntimeException e) {
+            return ResponseEntity.notFound().build();
+        }
     }
 
     @GetMapping("/availability")

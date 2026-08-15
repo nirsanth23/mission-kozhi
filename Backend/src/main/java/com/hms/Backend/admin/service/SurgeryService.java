@@ -12,6 +12,8 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -43,11 +45,24 @@ public class SurgeryService {
         return surgeryRepository.findByDoctorIdOrderBySurgeryDateDesc(doctorId);
     }
 
+    public List<Surgery> getSurgeriesByPatientId(String patientId) {
+        return surgeryRepository.findByPatientIdOrderBySurgeryDateDesc(patientId);
+    }
+
     public Optional<Surgery> getSurgeryById(Long id) {
         return surgeryRepository.findById(id);
     }
 
     public Surgery createSurgery(Surgery surgery) {
+        // Prevent scheduling if patient already has an active surgery
+        List<Surgery> existing = surgeryRepository.findByPatientIdOrderBySurgeryDateDesc(surgery.getPatientId());
+        boolean hasActive = existing.stream().anyMatch(s -> 
+            "Scheduled".equalsIgnoreCase(s.getStatus()) || "In Progress".equalsIgnoreCase(s.getStatus())
+        );
+        if (hasActive) {
+            throw new IllegalArgumentException("Patient already has an active or pending surgery scheduled.");
+        }
+
         validateOTAvailability(surgery, null);
         return surgeryRepository.save(surgery);
     }
@@ -74,6 +89,35 @@ public class SurgeryService {
 
     public void deleteSurgery(Long id) {
         surgeryRepository.deleteById(id);
+    }
+
+    public Surgery startSurgery(Long id) {
+        return surgeryRepository.findById(id).map(surgery -> {
+            surgery.setStatus("In Progress");
+            surgery.setActualStartTime(LocalDateTime.now());
+            return surgeryRepository.save(surgery);
+        }).orElseThrow(() -> new RuntimeException("Surgery not found with id " + id));
+    }
+
+    public Surgery endSurgery(Long id) {
+        return surgeryRepository.findById(id).map(surgery -> {
+            surgery.setStatus("Completed");
+            surgery.setActualEndTime(LocalDateTime.now());
+            if (surgery.getActualStartTime() != null) {
+                long totalSeconds = ChronoUnit.SECONDS.between(surgery.getActualStartTime(), surgery.getActualEndTime());
+                long hours = totalSeconds / 3600;
+                long minutes = (totalSeconds % 3600) / 60;
+                long seconds = totalSeconds % 60;
+                String formattedDuration;
+                if (hours > 0) {
+                    formattedDuration = String.format("%02d:%02d:%02d", hours, minutes, seconds);
+                } else {
+                    formattedDuration = String.format("%02d:%02d", minutes, seconds);
+                }
+                surgery.setTotalDuration(formattedDuration);
+            }
+            return surgeryRepository.save(surgery);
+        }).orElseThrow(() -> new RuntimeException("Surgery not found with id " + id));
     }
 
     public OTDashboardStats getDashboardStats(LocalDate date) {
