@@ -90,8 +90,18 @@ public class NurseContextController {
                     dto.setPatientName(inpatient.getPatientName());
                     dto.setRoom(inpatient.getWard());
                     dto.setBed(inpatient.getBed() != null ? inpatient.getBed() : null); // Fallback to null if not assigned
-                    dto.setStatus(inpatient.getStatus() != null ? inpatient.getStatus() : "Admitted");
+                    
+                    List<NurseVitals> vitalsList = nurseVitalsRepository.findByPatientIdOrderByRecordedAtDesc(inpatient.getPatientId());
+                    if (!vitalsList.isEmpty()) {
+                        NurseVitals vitals = vitalsList.get(0);
+                        dto.setStatus((vitals.getStatus() != null && !vitals.getStatus().isEmpty()) ? vitals.getStatus() : (inpatient.getStatus() != null ? inpatient.getStatus() : "Admitted"));
+                        dto.setLastVitalsTime(vitals.getRecordedAt() != null ? vitals.getRecordedAt().toString() : null);
+                    } else {
+                        dto.setStatus(inpatient.getStatus() != null ? inpatient.getStatus() : "Admitted");
+                    }
+                    
                     dto.setDiagnosis(inpatient.getDiagnosis());
+                    dto.setAdmissionDate(inpatient.getAdmissionDate());
                     dto.setAge(null);       // Out of scope for this mapping, or can be fetched if needed
                     dto.setGender(null);    // Out of scope for this mapping
                     return dto;

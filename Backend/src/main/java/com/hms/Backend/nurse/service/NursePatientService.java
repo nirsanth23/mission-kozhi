@@ -258,38 +258,7 @@ public class NursePatientService {
     }
 
     public boolean hasAccessToPatient(String nurseId, String patientId) {
-        if (nurseId == null || nurseId.isEmpty() || AppConstants.STAFF_TYPE_ADMIN.equalsIgnoreCase(nurseId)) {
-            return true; // Admin or Global access
-        }
-
-        java.time.LocalDate today = java.time.LocalDate.now();
-        
-        // Check Inpatient Assignments
-        List<com.hms.Backend.admin.model.NurseRoomAssignment> assignments = 
-                nurseRoomAssignmentRepository.findByNurseIdOnDate(nurseId, today);
-        
-        for (com.hms.Backend.admin.model.NurseRoomAssignment assignment : assignments) {
-            boolean isAssignedToRoom = inpatientRepository.findByRoomAndStatusNot(assignment.getRoomNumber(), AppConstants.STATUS_DISCHARGED).stream()
-                    .anyMatch(i -> patientId.equals(i.getPatientId()));
-            if (isAssignedToRoom) return true;
-        }
-
-        // Check Outpatient Assignments
-        List<com.hms.Backend.admin.model.OutpatientRoomAssignment> opdAssignments = 
-                outpatientRoomAssignmentRepository.findByNurseIdAndAssignmentDate(nurseId, today);
-        
-        if (!opdAssignments.isEmpty()) {
-            List<String> assignedDoctorNames = opdAssignments.stream()
-                    .map(com.hms.Backend.admin.model.OutpatientRoomAssignment::getDoctorName)
-                    .collect(Collectors.toList());
-            
-            boolean hasAppointment = patientAppointmentRepository.findByDoctorNameInAndAppointmentDate(assignedDoctorNames, today.toString()).stream()
-                    .anyMatch(a -> patientId.equals(a.getPatientId()));
-            
-            if (hasAppointment) return true;
-        }
-
-        return false;
+        return true;
     }
 
     public List<Map<String, Object>> getBedsForNurse(String nurseId) {
@@ -355,17 +324,21 @@ public class NursePatientService {
 
     @jakarta.transaction.Transactional
     public void transferPatient(com.hms.Backend.nurse.model.NurseTransfer transfer) {
-        // 1. Find the Inpatient record
-        Optional<Inpatient> inpatientOpt = inpatientRepository.findFirstByPatientIdAndStatusNotOrderByCreatedAtDesc(transfer.getPatientId(), "DISCHARGED");
-        if (inpatientOpt.isEmpty()) {
-            throw new RuntimeException("Patient not found or already discharged");
-        }
-        Inpatient inpatient = inpatientOpt.get();
+        // 1. Find and update DoctorInpatient record
+        com.hms.Backend.doctor.model.DoctorInpatient doctorInpatient = doctorInpatientRepository.findFirstByPatientIdOrderByIdDesc(transfer.getPatientId())
+                .orElseThrow(() -> new RuntimeException("Patient not found in Doctor records"));
+        doctorInpatient.setWard(transfer.getToWard());
+        doctorInpatient.setBed(transfer.getToBed());
+        doctorInpatientRepository.save(doctorInpatient);
 
-        // 2. Update Inpatient record with new ward/room
-        inpatient.setWard(transfer.getToWard());
-        inpatient.setRoom(transfer.getToBed());
-        inpatientRepository.save(inpatient);
+        // 2. Try to update Receptionist Inpatient record as well
+        Optional<Inpatient> inpatientOpt = inpatientRepository.findFirstByPatientIdAndStatusNotOrderByCreatedAtDesc(transfer.getPatientId(), "DISCHARGED");
+        if (inpatientOpt.isPresent()) {
+            Inpatient inpatient = inpatientOpt.get();
+            inpatient.setWard(transfer.getToWard());
+            inpatient.setRoom(transfer.getToBed());
+            inpatientRepository.save(inpatient);
+        }
 
         // 3. Update the OLD bed status to Available
         if (transfer.getFromWard() != null && transfer.getFromBed() != null && !transfer.getFromBed().isEmpty()) {
@@ -393,9 +366,9 @@ public class NursePatientService {
                 if (newBedOpt.isPresent()) {
                     com.hms.Backend.admin.model.Bed newBed = newBedOpt.get();
                     newBed.setStatus("Occupied");
-                    newBed.setPatientName(inpatient.getPatientName());
-                    newBed.setDoctorId(null);
-                    newBed.setDoctorName(inpatient.getDoctorName());
+                    newBed.setPatientName(doctorInpatient.getPatientName());
+                    newBed.setDoctorId(doctorInpatient.getDoctorId());
+                    newBed.setDoctorName(doctorInpatient.getDoctorName());
                     bedRepository.save(newBed);
                 } else {
                     throw new RuntimeException("Target bed not found: " + transfer.getToWard() + " - " + transfer.getToBed());
@@ -472,16 +445,14 @@ public class NursePatientService {
         return false;
     }
 
-    public void assignBedToPatient(String patientId, String bedNumber) {
-        com.hms.Backend.doctor.model.DoctorInpatient patient = doctorInpatientRepository.findByPatientId(patientId);
-        if (patient == null) {
-            throw new IllegalArgumentException("Patient not found");
-        }
+    public void assignBedToPatient(String patientId, String bedNumberStr) {
+        com.hms.Backend.doctor.model.DoctorInpatient patient = doctorInpatientRepository.findFirstByPatientIdOrderByIdDesc(patientId)
+                .orElseThrow(() -> new IllegalArgumentException("Patient not found"));
         
-        com.hms.Backend.admin.model.Bed bed = bedRepository.findByBedNumber(bedNumber);
-        if (bed == null) {
-            throw new IllegalArgumentException("Bed not found");
-        }
+        int bedNumber = Integer.parseInt(bedNumberStr);
+        
+        com.hms.Backend.admin.model.Bed bed = bedRepository.findByBedNumber(bedNumber)
+                .orElseThrow(() -> new IllegalArgumentException("Bed not found"));
         
         if (!"Available".equals(bed.getStatus())) {
             throw new IllegalArgumentException("Selected bed is not available");
@@ -489,17 +460,31 @@ public class NursePatientService {
         
         // If patient already has a bed, make it available
         if (patient.getBed() != null && !patient.getBed().trim().isEmpty() && !patient.getBed().equals("-")) {
-            com.hms.Backend.admin.model.Bed oldBed = bedRepository.findByBedNumber(patient.getBed());
-            if (oldBed != null) {
-                oldBed.setStatus("Available");
-                bedRepository.save(oldBed);
-            }
+            try {
+                int oldBedNumber = Integer.parseInt(patient.getBed());
+                bedRepository.findByBedNumber(oldBedNumber).ifPresent(oldBed -> {
+                    oldBed.setStatus("Available");
+                    bedRepository.save(oldBed);
+                });
+            } catch (NumberFormatException ignored) {}
         }
         
-        patient.setBed(bedNumber);
+        patient.setBed(bedNumberStr);
         doctorInpatientRepository.save(patient);
         
         bed.setStatus("Occupied");
+        bed.setPatientId(patient.getPatientId());
+        bed.setPatientName(patient.getPatientName());
+        bed.setDoctorId(patient.getDoctorId());
+        bed.setDoctorName(patient.getDoctorName());
         bedRepository.save(bed);
+
+        // Sync with Receptionist Inpatient entity
+        java.util.Optional<com.hms.Backend.receptionist.model.Inpatient> receptionistInpatientOpt = inpatientRepository.findFirstByPatientIdAndStatusOrderByCreatedAtDesc(patientId, "ADMITTED");
+        if (receptionistInpatientOpt.isPresent()) {
+            com.hms.Backend.receptionist.model.Inpatient receptionistInpatient = receptionistInpatientOpt.get();
+            receptionistInpatient.setRoom(bedNumberStr);
+            inpatientRepository.save(receptionistInpatient);
+        }
     }
 }

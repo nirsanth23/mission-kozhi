@@ -9,6 +9,7 @@ import java.util.Optional;
 @Repository
 public interface DoctorInpatientRepository extends JpaRepository<DoctorInpatient, Long> {
     Optional<DoctorInpatient> findFirstByPatientIdAndStatusOrderByIdDesc(String patientId, String status);
+    Optional<DoctorInpatient> findFirstByPatientIdOrderByIdDesc(String patientId);
 
     @org.springframework.data.jpa.repository.Query("""
         SELECT i FROM DoctorInpatient i

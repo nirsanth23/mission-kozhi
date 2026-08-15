@@ -134,7 +134,8 @@ public class NurseSupplyRequestService {
 
     private static final ZoneId HOSPITAL_ZONE = ZoneId.of("Asia/Colombo");
     private static final Set<String> ALLOWED_ROLES = Set.of(
-        "WARD_INCHARGE_NURSE", "ICU_NURSE", "OT_NURSE", "DRESSING_NURSE", "OUTPATIENT_NURSE"
+        "WARD_INCHARGE_NURSE", "ICU_NURSE", "OT_NURSE", "DRESSING_NURSE", "OUTPATIENT_NURSE",
+        "STAFF_NURSE", "WARD_NURSE", "ICU_INCHARGE_NURSE", "OUTPATIENT_ASSISTANT_NURSE"
     );
 
     private String getCurrentUserId() {

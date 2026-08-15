@@ -1,10 +1,15 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Package, Plus, DollarSign, Clock, User, Clipboard, CheckCircle, AlertTriangle, FileText } from 'lucide-react';
 import { getServices, getMyServiceCharges, createServiceCharge, getScopedPatients, getPatientServiceHistory } from '../api/nurseServiceChargesApi';
 import { useNurseProfile } from '../context/NurseProfileContext';
 import NurseLayout from '../component/layout/NurseLayout';
 
 export default function NurseServiceCharges() {
+  const location = useLocation();
+  const query = new URLSearchParams(location.search);
+  const initialPatientId = query.get("patientId") || "";
+
   const { nurseProfile } = useNurseProfile();
   const role = nurseProfile?.assignmentType?.toUpperCase() || 'STAFF_NURSE';
 
@@ -28,7 +33,7 @@ export default function NurseServiceCharges() {
   const [success, setSuccess] = useState('');
 
   const [formData, setFormData] = useState({
-    patientId: '',
+    patientId: initialPatientId,
     serviceId: '',
     quantity: 1,
     notes: ''
@@ -55,12 +60,12 @@ export default function NurseServiceCharges() {
       const charges = await getMyServiceCharges();
       setRecentCharges(charges || []);
 
-      setFormData({
-        patientId: '',
+      setFormData(prev => ({
+        ...prev,
         serviceId: '',
         quantity: 1,
         notes: ''
-      });
+      }));
       setPatientHistory([]);
     } catch (err) {
       console.error(err);

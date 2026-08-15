@@ -6,7 +6,7 @@ import {
   Eye, MoreVertical, ClipboardCheck, FileEdit, XCircle, Info, X,
   HeartPulse, Stethoscope, FileText
 } from "lucide-react";
-import nurseService, { getNurseBeds, getWardContextRooms, assignPatientBed } from "../../../services/nurseService";
+import nurseService, { getNurseBeds, getWardContextRooms, getWardContextPatients, assignPatientBed } from "../../../services/nurseService";
 import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
@@ -55,7 +55,7 @@ function NurseBedWardInternal() {
     const [assignBedLoading, setAssignBedLoading] = useState(false);
 
     const unassignedPatients = useMemo(() => {
-      return inpatients.filter(p => !p.room || p.room.toString().trim() === '');
+      return inpatients.filter(p => !p.bed || p.bed.toString().trim() === '');
     }, [inpatients]);
 
     const handleAssignBed = async () => {
@@ -100,7 +100,7 @@ function NurseBedWardInternal() {
 
       const [bedsRes, inpatientsRes] = await Promise.all([
         bedsPromise,
-        nurseService.get(`${API_BASE_URL}/api/inpatient`, { baseURL: '' })
+        getWardContextPatients()
       ]);
       setBeds(bedsRes.data);
       setInpatients(inpatientsRes.data.filter(p => p.status !== "DISCHARGED"));
@@ -172,14 +172,14 @@ function NurseBedWardInternal() {
 
   // Recent transitions derived from inpatients admissions
   const transitions = useMemo(() => {
-    const sorted = [...inpatients].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    const sorted = [...inpatients].sort((a, b) => new Date(b.admissionDate || 0) - new Date(a.admissionDate || 0));
     return sorted.slice(0, 3).map(p => ({
       type: "admission",
       icon: "user-plus",
       color: "bg-blue-100 text-blue-700",
-      title: `Admission: Bed ${p.room}`,
+      title: p.bed ? `Admission: Bed ${p.bed}` : `Ward Admission`,
       desc: `Patient ${p.patientName} admitted by ${p.doctorName || "Attending Doctor"}`,
-      time: p.admissionDate || "Recently"
+      time: p.admissionDate ? new Date(p.admissionDate).toLocaleDateString() : "Recently"
     }));
   }, [inpatients]);
 
@@ -187,7 +187,7 @@ function NurseBedWardInternal() {
   const staffAssignments = useMemo(() => {
     return inpatients.map(p => {
       return {
-        bed: p.room,
+        bed: p.bed || "Unassigned",
         patient: p.patientName,
         nurse: p.assignedNurse || "Primary Nurse",
         nurseInitials: "PN",
@@ -270,10 +270,10 @@ function NurseBedWardInternal() {
         navigate(`/nurse/daily-notes`);
       }
     } else if (action === "services") {
-      if (bed.patientId) {
-        navigate(`/nurse/inpatient-services?patientId=${bed.patientId}`);
+      if (bed.patient) {
+        navigate(`/nurse/service-charges?patientId=${bed.patientId || bed.patient}`);
       } else {
-        navigate(`/nurse/inpatient-services`);
+        navigate(`/nurse/service-charges`);
       }
     } else if (action === "update") {
       const newDiag = await modal.prompt({
@@ -386,7 +386,7 @@ function NurseBedWardInternal() {
           <Link to="/nurse/patient-transfer" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
             <ArrowRightLeft size={16} /> Patient Transfer
           </Link>
-          <Link to="/nurse/inpatient-services" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
+          <Link to="/nurse/service-charges" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
             <Stethoscope size={16} /> Inpatient Services
           </Link>
           <Link to="/nurse/discharge-management" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
@@ -587,12 +587,7 @@ function NurseBedWardInternal() {
                 </div>
 
                 <div className="px-5 pb-4 flex flex-col gap-2">
-                  <button
-                    onClick={() => navigate("/nurse/admissions")}
-                    className="w-full py-3 rounded-xl bg-[#061E8A] text-white text-xs font-bold shadow-md hover:bg-[#041B83] active:scale-95 transition flex items-center justify-center gap-2"
-                  >
-                    <UserPlus size={14} /> Add New Admission
-                  </button>
+
                   <button
                     onClick={() => navigate("/nurse/patient-transfer")}
                     className="w-full py-3 rounded-xl border border-gray-200 text-gray-750 text-xs font-bold hover:bg-gray-50 active:scale-95 transition flex items-center justify-center gap-2"

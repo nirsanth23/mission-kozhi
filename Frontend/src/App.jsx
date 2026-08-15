@@ -1,4 +1,5 @@
 import { Routes, Route, Navigate } from "react-router-dom";
+import { Toaster } from "react-hot-toast";
 import Login from "./features/auth/pages/Login";
 import SplashScreen from "./features/auth/components/SplashScreen";
 
@@ -13,7 +14,9 @@ import PatientRoutes from "./features/patient/routes";
 
 function App() {
     return (
-        <Routes>
+        <>
+            <Toaster position="top-right" />
+            <Routes>
             {/* Splash Screen */}
             <Route path="/" element={<SplashScreen />} />
 
@@ -32,6 +35,7 @@ function App() {
             {/* Fallback */}
             <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </>
     );
 }
 

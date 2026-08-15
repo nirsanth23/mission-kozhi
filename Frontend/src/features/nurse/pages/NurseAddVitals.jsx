@@ -27,11 +27,15 @@ export default function NurseAddVitals() {
     name: "Loading...",
     ward: "General A",
     bed: "101",
+    status: "Stable",
   });
 
   const [values, setValues] = useState({
     temperature: "", pulse: "", pressure: "", glucose: "", spo2: "",
   });
+  
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState("");
 
   const [clinicalChecks, setClinicalChecks] = useState({
     allergyVerified: false,
@@ -60,7 +64,13 @@ export default function NurseAddVitals() {
     try {
       const nurseId = getNurseId();
       const response = await getPatientVitals(id, nurseId);
-      setVitalsHistory(response.data || []);
+      const history = response.data || [];
+      setVitalsHistory(history);
+      if (history.length > 0) {
+        const isCritical = history[0].status === "Critical";
+        setPatientData(prev => ({ ...prev, status: history[0].status }));
+        setClinicalChecks(prev => ({ ...prev, criticalProtocol: isCritical }));
+      }
     } catch (error) {
       console.error("Error fetching vitals history:", error);
     }
@@ -86,11 +96,87 @@ export default function NurseAddVitals() {
     setClinicalChecks(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const validateVitals = () => {
+    let isValid = true;
+    const newErrors = {};
+
+    // Check Temperature (90 - 110 °F)
+    if (values.temperature) {
+      const temp = parseFloat(values.temperature);
+      if (isNaN(temp) || temp < 90 || temp > 110) {
+        newErrors.temperature = "Invalid range (90-110 °F)";
+        isValid = false;
+      }
+    }
+
+    // Check Pulse (30 - 220 bpm)
+    if (values.pulse) {
+      const pulse = parseInt(values.pulse, 10);
+      if (isNaN(pulse) || pulse < 30 || pulse > 220) {
+        newErrors.pulse = "Invalid range (30-220 bpm)";
+        isValid = false;
+      }
+    }
+
+    // Check Blood Pressure (SYS/DIA format)
+    if (values.pressure) {
+      const bpMatch = values.pressure.match(/^(\d{2,3})\/(\d{2,3})$/);
+      if (!bpMatch) {
+        newErrors.pressure = "Format SYS/DIA (e.g. 120/80)";
+        isValid = false;
+      } else {
+        const sys = parseInt(bpMatch[1], 10);
+        const dia = parseInt(bpMatch[2], 10);
+        if (sys < 70 || sys > 250 || dia < 40 || dia > 150) {
+          newErrors.pressure = "SYS: 70-250, DIA: 40-150";
+          isValid = false;
+        }
+      }
+    }
+
+    // Check Blood Glucose (40 - 600 mg/dL)
+    if (values.glucose) {
+      const glucose = parseFloat(values.glucose);
+      if (isNaN(glucose) || glucose < 40 || glucose > 600) {
+        newErrors.glucose = "Invalid range (40-600 mg/dL)";
+        isValid = false;
+      }
+    }
+
+    // Check SPO2 (50 - 100 %)
+    if (values.spo2) {
+      const spo2 = parseFloat(values.spo2);
+      if (isNaN(spo2) || spo2 < 50 || spo2 > 100) {
+        newErrors.spo2 = "Invalid range (50-100 %)";
+        isValid = false;
+      }
+    }
+
+    setFieldErrors(newErrors);
+    return isValid;
+  };
+
   async function onSubmit() {
+    setFormError("");
     if (!clinicalChecks.allergyVerified) {
-      toast.error("Please verify patient allergies before submitting.");
+      const msg = "Please verify patient allergies before submitting.";
+      toast.error(msg);
+      setFormError(msg);
       return;
     }
+    
+    if (!validateVitals()) {
+      setFormError("Please correct the invalid vital sign entries before saving.");
+      return;
+    }
+
+    if (!patientData.patientId) {
+      const msg = "Patient ID is missing. Cannot save vitals.";
+      toast.error(msg);
+      setFormError(msg);
+      return;
+    }
+
     try {
       const payload = {
         patientId: patientData.patientId,
@@ -112,7 +198,7 @@ export default function NurseAddVitals() {
       toast.success("Patient vitals recorded successfully!");
     } catch (error) {
       console.error("Error submitting vitals:", error);
-      toast.error("Failed to save data.");
+      toast.error("Failed to save data. " + (error.response?.data?.message || ""));
     }
   }
 
@@ -139,10 +225,10 @@ export default function NurseAddVitals() {
             </div>
           </div>
           <div className={`px-4 py-2 rounded-xl text-[10px] font-bold uppercase tracking-wider flex items-center gap-2 border ${
-            clinicalChecks.criticalProtocol ? 'bg-red-50 border-red-200 text-red-600' : 'bg-emerald-50 border-emerald-200 text-emerald-600'
+            patientData.status === 'Critical' ? 'bg-red-50 border-red-200 text-red-600' : 'bg-emerald-50 border-emerald-200 text-emerald-600'
           }`}>
             <ShieldAlert size={14} />
-            {clinicalChecks.criticalProtocol ? 'Critical Status' : 'Stable Status'}
+            {patientData.status === 'Critical' ? 'Critical Status' : 'Stable Status'}
           </div>
         </div>
 
@@ -167,12 +253,20 @@ export default function NurseAddVitals() {
                       <input
                         type="text"
                         value={values[v.key]}
-                        onChange={(e) => setValues(prev => ({ ...prev, [v.key]: e.target.value }))}
+                        onChange={(e) => {
+                          setValues(prev => ({ ...prev, [v.key]: e.target.value }));
+                          if (fieldErrors[v.key]) setFieldErrors(prev => ({ ...prev, [v.key]: null }));
+                        }}
                         placeholder="--"
-                        className="flex-1 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm font-bold text-gray-800 outline-none focus:border-[#061E8A] transition"
+                        className={`flex-1 rounded-lg border bg-white px-3 py-2.5 text-sm font-bold text-gray-800 outline-none transition ${
+                          fieldErrors[v.key] ? 'border-red-500 focus:border-red-500' : 'border-gray-200 focus:border-[#061E8A]'
+                        }`}
                       />
                       <span className="text-[10px] font-bold text-gray-400 w-10">{v.unit}</span>
                     </div>
+                    {fieldErrors[v.key] && (
+                      <p className="text-[10px] text-red-500 font-bold mt-1.5">{fieldErrors[v.key]}</p>
+                    )}
                   </div>
                 ))}
                 {/* SPO2 */}
@@ -185,12 +279,20 @@ export default function NurseAddVitals() {
                     <input
                       type="text"
                       value={values.spo2}
-                      onChange={(e) => setValues(prev => ({ ...prev, spo2: e.target.value }))}
+                      onChange={(e) => {
+                        setValues(prev => ({ ...prev, spo2: e.target.value }));
+                        if (fieldErrors.spo2) setFieldErrors(prev => ({ ...prev, spo2: null }));
+                      }}
                       placeholder="--"
-                      className="w-32 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm font-bold text-gray-800 outline-none focus:border-[#061E8A] transition"
+                      className={`w-32 rounded-lg border bg-white px-3 py-2.5 text-sm font-bold text-gray-800 outline-none transition ${
+                        fieldErrors.spo2 ? 'border-red-500 focus:border-red-500' : 'border-gray-200 focus:border-[#061E8A]'
+                      }`}
                     />
                     <span className="text-[10px] font-bold text-gray-400">%</span>
                   </div>
+                  {fieldErrors.spo2 && (
+                    <p className="text-[10px] text-red-500 font-bold mt-1.5">{fieldErrors.spo2}</p>
+                  )}
                 </div>
               </div>
             </div>
@@ -274,19 +376,27 @@ export default function NurseAddVitals() {
             </div>
 
             {/* Action Buttons */}
-            <div className="flex gap-4">
-              <button
-                onClick={() => navigate('/nurse/vitals')}
-                className="flex-1 px-5 py-3.5 rounded-xl border border-gray-200 font-bold text-gray-600 hover:bg-gray-50 transition flex items-center justify-center gap-2 text-sm"
-              >
-                <XCircle size={16} /> Cancel
-              </button>
-              <button
-                onClick={onSubmit}
-                className="flex-[2] px-5 py-3.5 rounded-xl bg-[#061E8A] text-white font-bold hover:bg-[#04155f] shadow-lg transition flex items-center justify-center gap-2 text-sm"
-              >
-                <Save size={16} /> Save Intake & Vitals
-              </button>
+            <div className="flex flex-col gap-3">
+              <div className="flex gap-4">
+                <button
+                  onClick={() => navigate('/nurse/vitals')}
+                  className="flex-1 px-5 py-3.5 rounded-xl border border-gray-200 font-bold text-gray-600 hover:bg-gray-50 transition flex items-center justify-center gap-2 text-sm"
+                >
+                  <XCircle size={16} /> Cancel
+                </button>
+                <button
+                  onClick={onSubmit}
+                  className="flex-[2] px-5 py-3.5 rounded-xl bg-[#061E8A] text-white font-bold hover:bg-[#04155f] shadow-lg transition flex items-center justify-center gap-2 text-sm"
+                >
+                  <Save size={16} /> Save Intake & Vitals
+                </button>
+              </div>
+              {formError && (
+                <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm font-bold">
+                  <AlertTriangle size={18} className="shrink-0" />
+                  {formError}
+                </div>
+              )}
             </div>
           </div>
         </div>

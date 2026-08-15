@@ -4,6 +4,7 @@ import nurseService, { getNurseBeds } from "../../../services/nurseService";
 import toast from "react-hot-toast";
 import { ArrowRightLeft, Check, RefreshCw } from "lucide-react";
 import NurseLayout from "../component/layout/NurseLayout";
+import { useNurseProfile } from "../context/NurseProfileContext";
 
 export default function NursePatientTransfer() {
   const navigate = useNavigate();
@@ -16,13 +17,24 @@ export default function NursePatientTransfer() {
   const [successMsg, setSuccessMsg] = useState("");
   const [allInpatients, setAllInpatients] = useState([]);
   const [allBeds, setAllBeds] = useState([]);
+  
+  const { profile, hasReliableContext, assignedWardCode, assignmentType } = useNurseProfile();
+  const isRestrictedWard = hasReliableContext && (assignmentType === "WARD_NURSE" || assignmentType === "STAFF_NURSE" || assignmentType === "WARD_INCHARGE_NURSE");
 
-  useEffect(() => { loadData(); }, []);
+  useEffect(() => { 
+    if (profile?.nurseId) {
+      loadData(); 
+    }
+    if (isRestrictedWard && assignedWardCode) {
+      setTransferWard(assignedWardCode);
+    }
+  }, [isRestrictedWard, assignedWardCode, profile?.nurseId]);
 
   const loadData = async () => {
     try {
+      const qs = profile?.nurseId ? `?assignedTo=${profile.nurseId}` : '';
       const [patientsRes, bedsRes] = await Promise.all([
-        nurseService.get(`/patients`),
+        nurseService.get(`/patients${qs}`),
         getNurseBeds()
       ]);
       setAllInpatients(patientsRes.data);
@@ -44,13 +56,28 @@ export default function NursePatientTransfer() {
       .map(b => String(b.bedNumber));
   }, [allBeds, transferWard]);
 
+  const transferablePatients = useMemo(() => {
+    return allInpatients.filter(p => {
+      if (!p.bed || p.bed === "-" || p.bed.trim() === "") return false;
+      if (isRestrictedWard && assignedWardCode && p.room !== assignedWardCode) return false;
+      return true;
+    });
+  }, [allInpatients, isRestrictedWard, assignedWardCode]);
+
   const handleIdChange = (val) => {
     setPatientId(val);
     setSuccessMsg("");
-    const found = allInpatients.find(p =>
-      (p.patientId || "").toLowerCase() === val.toLowerCase()
-    );
+    if (!val) {
+      setMatched(null);
+      return;
+    }
+    const found = allInpatients.find(p => p.patientId === val);
     if (found) {
+      if (isRestrictedWard && assignedWardCode && found.room !== assignedWardCode) {
+        toast.error("You can only transfer patients who are admitted to your assigned ward.");
+        setPatientId("");
+        return;
+      }
       setMatched({
         name: found.patientName || "Unknown",
         currentWard: found.room || "N/A",
@@ -97,7 +124,9 @@ export default function NursePatientTransfer() {
   const handleReset = () => {
     setPatientId("");
     setMatched(null);
-    setTransferWard("");
+    if (!isRestrictedWard) {
+      setTransferWard("");
+    }
     setTransferBed("");
     setDoctorApproved(false);
     setReason("");
@@ -128,22 +157,21 @@ export default function NursePatientTransfer() {
             <h3 className="text-lg font-bold text-[#061E8A]">Transfer Request Form</h3>
           </div>
 
-          {/* Patient ID Input */}
+          {/* Patient Selection Dropdown */}
           <div className="mb-8">
-            <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 block">Patient ID</label>
-            <input
-              type="text"
+            <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 block">Select Patient</label>
+            <select
               value={patientId}
               onChange={(e) => handleIdChange(e.target.value)}
-              placeholder="Type patient ID (e.g. HMS-PAT-001)..."
-              className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 outline-none focus:border-[#061E8A] transition shadow-sm text-sm font-semibold"
-            />
-            {patientId && !matched && (
-              <p className="text-xs text-red-500 mt-2 font-semibold">⚠ No patient found with ID "{patientId.toUpperCase()}"</p>
-            )}
-            {matched && (
-              <p className="text-xs text-emerald-600 mt-2 font-semibold">✓ Patient found: {matched.name}</p>
-            )}
+              className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 outline-none focus:border-[#061E8A] transition shadow-sm text-sm font-semibold cursor-pointer"
+            >
+              <option value="">-- Choose a patient to transfer --</option>
+              {transferablePatients.map(p => (
+                <option key={p.patientId} value={p.patientId}>
+                  {p.patientName} ({p.patientId}) - Current Bed: {p.bed}
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* Form Body */}
@@ -187,25 +215,29 @@ export default function NursePatientTransfer() {
               {/* Transfer Details */}
               <div className="space-y-5">
                 <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-3">Transfer Details</h4>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 gap-6">
                   <div>
-                    <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Transfer Ward</label>
+                    <label className="text-xs font-semibold text-gray-500 mb-2 block">Transfer To Ward <span className="text-red-500">*</span></label>
                     <select
                       value={transferWard}
                       onChange={(e) => { setTransferWard(e.target.value); setTransferBed(""); }}
-                      className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 outline-none focus:border-[#061E8A] transition text-sm"
+                      disabled={isRestrictedWard}
+                      className={`w-full rounded-xl border border-gray-200 px-4 py-3 text-sm font-semibold outline-none ${isRestrictedWard ? "bg-gray-100 cursor-not-allowed text-gray-600" : "bg-white focus:border-[#061E8A] cursor-pointer"}`}
                     >
-                      <option value="">Select Ward</option>
+                      <option value="">-- Select Ward --</option>
                       {wardOptions.map(w => <option key={w} value={w}>{w}</option>)}
                     </select>
+                    {isRestrictedWard && (
+                      <p className="text-[10px] text-gray-400 mt-1">Locked to your assigned ward for internal transfers.</p>
+                    )}
                   </div>
                   <div>
-                    <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Transfer Bed</label>
+                    <label className="text-xs font-semibold text-gray-500 mb-2 block">Transfer Bed <span className="text-red-500">*</span></label>
                     <select
                       value={transferBed}
                       disabled={!transferWard}
                       onChange={(e) => setTransferBed(e.target.value)}
-                      className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 outline-none focus:border-[#061E8A] disabled:bg-gray-50 disabled:text-gray-400 transition text-sm"
+                      className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 outline-none focus:border-[#061E8A] disabled:bg-gray-50 disabled:text-gray-400 transition text-sm font-semibold"
                     >
                       <option value="">Select Bed</option>
                       {availableBedsForWard.map(b => (
