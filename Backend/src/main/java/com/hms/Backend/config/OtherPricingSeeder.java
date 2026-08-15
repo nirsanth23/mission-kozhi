@@ -41,13 +41,7 @@ public class OtherPricingSeeder implements CommandLineRunner {
 
         seedSection("ward-room-charges", "Ward Room Charges", Arrays.asList(
                 new ItemSeed("General Ward Room", "5000.00"),
-                new ItemSeed("ICU Room", "10000.00"),
-                new ItemSeed("Pediatric Ward Room", "6500.00"),
-                new ItemSeed("Private AC Room", "15000.00"),
-                new ItemSeed("Private Non-AC Room", "8000.00"),
-                new ItemSeed("Maternity Ward", "7500.00"),
-                new ItemSeed("Isolation Ward", "12000.00"),
-                new ItemSeed("Emergency Observation", "3000.00")
+                new ItemSeed("ICU Room", "10000.00")
         ));
 
         System.out.println("Other Services pricing seeded successfully!");
