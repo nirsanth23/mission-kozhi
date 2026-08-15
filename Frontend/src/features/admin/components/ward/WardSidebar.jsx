@@ -39,17 +39,15 @@ const WardSidebar = ({ wards, beds, selectedWard, setSelectedWard, setShowAddWar
                   <h3 className="font-bold text-gray-800">{ward.name}</h3>
                   <p className="text-xs text-gray-500 font-medium mt-1">{ward.category} • Floor {ward.floor}</p>
                 </div>
-                {!ward.isDepartment && (
-                  <button 
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDeleteWard(ward.id, ward.name);
-                    }}
-                    className="p-2 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                )}
+                <button 
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDeleteWard(ward.realId, ward.name, ward.isDepartment);
+                  }}
+                  className="p-2 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
+                >
+                  <Trash2 size={16} />
+                </button>
               </div>
               <div className="mt-4 flex items-center gap-2">
                 <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">

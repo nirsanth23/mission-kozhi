@@ -1,17 +1,21 @@
 import React, { useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Package, Plus, DollarSign, Clock, User, Clipboard, CheckCircle, AlertTriangle, FileText } from 'lucide-react';
 import { getServices, getMyServiceCharges, createServiceCharge, getScopedPatients, getPatientServiceHistory } from '../api/nurseServiceChargesApi';
+import { updateDressingRequestStatus } from '../api/nurseDressingRequestApi';
 import { useNurseProfile } from '../context/NurseProfileContext';
 import NurseLayout from '../component/layout/NurseLayout';
+import Swal from 'sweetalert2';
 
 export default function NurseServiceCharges() {
   const location = useLocation();
+  const navigate = useNavigate();
   const query = new URLSearchParams(location.search);
   const initialPatientId = query.get("patientId") || "";
+  const dressingRequestId = query.get("dressingRequestId") || null;
 
-  const { nurseProfile } = useNurseProfile();
-  const role = nurseProfile?.assignmentType?.toUpperCase() || 'STAFF_NURSE';
+  const { profile, assignmentType } = useNurseProfile();
+  const role = assignmentType?.toUpperCase() || 'STAFF_NURSE';
 
   // Determine allowed tabs based on role
   const canSeeInpatient = ['STAFF_NURSE', 'WARD_INCHARGE_NURSE', 'ICU_NURSE'].includes(role);
@@ -69,6 +73,10 @@ export default function NurseServiceCharges() {
         notes: ''
       }));
       setPatientHistory([]);
+      
+      if (initialPatientId) {
+        fetchPatientHistory(initialPatientId);
+      }
     } catch (err) {
       console.error(err);
       setError('Failed to load required data.');
@@ -154,6 +162,27 @@ export default function NurseServiceCharges() {
     }
   };
 
+  const handleCompleteDressing = async () => {
+    try {
+      setSubmitting(true);
+      await updateDressingRequestStatus(dressingRequestId, 'Completed');
+      Swal.fire({
+        icon: 'success',
+        title: 'Dressing Completed',
+        text: 'The dressing request has been successfully completed.',
+        timer: 1500,
+        showConfirmButton: false
+      });
+      setTimeout(() => {
+        navigate('/nurse/dressing-requests');
+      }, 1500);
+    } catch (error) {
+      Swal.fire('Error', 'Failed to complete dressing request', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const selectedService = services.find(s => s.id.toString() === formData.serviceId);
 
   return (
@@ -215,9 +244,21 @@ export default function NurseServiceCharges() {
           </div>
 
           <div className="p-6">
-            <h2 className="text-lg font-semibold text-gray-800 mb-6">
-              Record New {patientType === 'INPATIENT' ? 'Inpatient' : (patientType === 'OUTPATIENT' ? 'Outpatient' : 'OT')} Service
-            </h2>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 gap-4">
+              <h2 className="text-lg font-semibold text-gray-800">
+                Record New {patientType === 'INPATIENT' ? 'Inpatient' : (patientType === 'OUTPATIENT' ? 'Outpatient' : 'OT')} Service
+              </h2>
+              {dressingRequestId && (
+                <button
+                  onClick={handleCompleteDressing}
+                  disabled={submitting}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-5 rounded-lg flex items-center transition-colors shadow-sm disabled:opacity-50"
+                >
+                  <CheckCircle className="w-5 h-5 mr-2" />
+                  Complete Dressing Request
+                </button>
+              )}
+            </div>
 
           {loading ? (
             <div className="flex justify-center p-8">
@@ -228,28 +269,40 @@ export default function NurseServiceCharges() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Select Patient *</label>
-                  <select
-                    name="patientId"
-                    value={formData.patientId}
-                    onChange={handleChange}
-                    disabled={submitting}
-                    className="w-full border border-gray-300 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                    required
-                  >
-                    <option value="">-- Select Patient --</option>
-                    {patients.map(p => (
-                      <option key={p.patientId} value={p.patientId}>
-                        {p.patientName || p.name} ({p.patientId}) {p.ward ? `- ${p.ward}` : ''}
-                      </option>
-                    ))}
-                  </select>
-                    {patients.length === 0 && (
-                      <p className="text-xs text-red-500 mt-1">
-                        {role === 'OT_NURSE'
-                          ? "Missing Dependency: OT patient assignment module is not implemented yet. Cannot load scoped patients."
-                          : "No allowed patients found"}
-                      </p>
-                    )}
+                  {initialPatientId ? (
+                    <div className="w-full bg-gray-50 border border-gray-200 rounded-lg px-4 py-2.5 flex items-center text-gray-700">
+                      <User className="w-5 h-5 text-indigo-500 mr-2" />
+                      <span className="font-medium">
+                        {patients.find(p => p.patientId === formData.patientId)?.patientName || "Patient"} ({formData.patientId})
+                      </span>
+                      <span className="ml-auto text-xs font-semibold bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded">Locked</span>
+                    </div>
+                  ) : (
+                    <>
+                      <select
+                        name="patientId"
+                        value={formData.patientId}
+                        onChange={handleChange}
+                        disabled={submitting}
+                        className="w-full border border-gray-300 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+                        required
+                      >
+                        <option value="">-- Select Patient --</option>
+                        {patients.map(p => (
+                          <option key={p.patientId} value={p.patientId}>
+                            {p.patientName || p.name} ({p.patientId}) {p.ward ? `- ${p.ward}` : ''}
+                          </option>
+                        ))}
+                      </select>
+                      {patients.length === 0 && (
+                        <p className="text-xs text-red-500 mt-1">
+                          {role === 'OT_NURSE'
+                            ? "Missing Dependency: OT patient assignment module is not implemented yet. Cannot load scoped patients."
+                            : "No allowed patients found"}
+                        </p>
+                      )}
+                    </>
+                  )}
                 </div>
 
                 <div>

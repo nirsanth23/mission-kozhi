@@ -3,17 +3,17 @@ import { useNavigate } from 'react-router-dom';
 import { useNurseProfile } from '../context/NurseProfileContext';
 import { getOutpatientDressingRequests, updateDressingRequestStatus } from '../api/nurseDressingRequestApi';
 import NurseLayout from '../component/layout/NurseLayout';
-import { ClipboardList, Clock, CheckCircle, ChevronRight, User, Stethoscope, FileText, Activity } from 'lucide-react';
+import { ClipboardList, Clock, CheckCircle, ChevronRight, User, Stethoscope, FileText, Activity, DollarSign } from 'lucide-react';
 import Swal from 'sweetalert2';
 
 export default function NurseOutpatientDressing() {
   const navigate = useNavigate();
-  const { nurseProfile } = useNurseProfile();
+  const { profile, assignedWardCode } = useNurseProfile();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
 
   // Fallback to "Dressing-109" if undefined for testing, but typically assignedWard or assignedWardCode
-  const roomName = nurseProfile?.assignedWard || nurseProfile?.assignedWardCode || "Dressing/Wound Care unit";
+  const roomName = assignedWardCode || "Dressing/Wound Care unit";
 
   useEffect(() => {
     fetchRequests();
@@ -53,20 +53,22 @@ export default function NurseOutpatientDressing() {
   const handleComplete = async (request) => {
     try {
       await updateDressingRequestStatus(request.id, 'Completed');
+      // Update local state to remove from accepted list
+      setRequests(requests.filter(req => req.id !== request.id));
       Swal.fire({
         icon: 'success',
         title: 'Dressing Completed',
-        text: 'Redirecting to Service Charges to record costs...',
+        text: 'The dressing request has been successfully completed.',
         timer: 1500,
         showConfirmButton: false
       });
-      // Redirect to service charges page with multiple selection mode enabled
-      setTimeout(() => {
-        navigate(`/nurse/service-charges?patientId=${request.patientId}&mode=multiple`);
-      }, 1500);
     } catch (error) {
       Swal.fire('Error', 'Failed to complete request', 'error');
     }
+  };
+
+  const handleAddCharges = (request) => {
+    navigate(`/nurse/service-charges?patientId=${request.patientId}&mode=multiple&dressingRequestId=${request.id}`);
   };
 
   const pendingRequests = requests.filter(r => r.status === 'Pending');
@@ -156,16 +158,15 @@ export default function NurseOutpatientDressing() {
                         )}
                       </div>
 
-                      <div className="flex justify-end">
-                        <button 
-                          onClick={() => handleComplete(req)}
-                          className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2.5 rounded-lg font-bold flex items-center gap-2 transition-colors shadow-md"
-                        >
-                          <CheckCircle size={18} />
-                          Complete & Add Charges
-                          <ChevronRight size={18} />
-                        </button>
-                      </div>
+                        <div className="flex justify-end">
+                          <button 
+                            onClick={() => handleAddCharges(req)}
+                            className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-lg font-bold flex items-center gap-2 transition-colors shadow-sm"
+                          >
+                            <DollarSign size={18} />
+                            Add Charges
+                          </button>
+                        </div>
                     </div>
                   ))}
                 </div>

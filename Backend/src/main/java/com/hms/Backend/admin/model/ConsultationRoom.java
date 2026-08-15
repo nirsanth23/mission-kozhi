@@ -23,6 +23,9 @@ public class ConsultationRoom {
     @Column(name = "doctor_name")
     private String doctorName = "Unassigned";
 
+    @Column(name = "department_id")
+    private Long departmentId;
+
     public ConsultationRoom() {}
 
     public ConsultationRoom(String roomNumber) {
