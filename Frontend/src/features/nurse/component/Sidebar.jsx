@@ -56,6 +56,7 @@ const Sidebar = ({ variant = "full" }) => {
     { icon: Package, label: "Supply Request", path: "/nurse/supply-request" },
     { icon: ClipboardCheck, label: "Service Charges", path: "/nurse/service-charges" },
     { icon: ClipboardCheck, label: "Food Requests", path: "/nurse/food-requests" },
+    { icon: FileText, label: "Outpatient Requests", path: "/nurse/dressing-requests" },
     { icon: Bell, label: "Notifications", path: "/nurse/notifications" }
   ];
 
@@ -174,7 +175,7 @@ const Sidebar = ({ variant = "full" }) => {
                 {loading || !profile.name ? "Anjali Perera" : profile.name}
               </span>
               <span className="text-[9px] font-semibold text-white/50 uppercase tracking-widest mt-0.5 truncate">
-                Nurse
+                {profile.role || 'NURSE'}
               </span>
             </div>
           </div>

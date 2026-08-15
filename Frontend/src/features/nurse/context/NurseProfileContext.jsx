@@ -40,7 +40,7 @@ export const NurseProfileProvider = ({ children }) => {
           id: data.id,
           nurseId: data.nurseId,
           name: data.name,
-          role: data.nurseType || 'Nurse',
+          role: data.nurseCategory || data.nurseType || 'Nurse',
           imageUrl: data.profilePic 
             ? (data.profilePic.startsWith('http') || data.profilePic.startsWith('/') || data.profilePic.startsWith('data:')
                 ? data.profilePic 

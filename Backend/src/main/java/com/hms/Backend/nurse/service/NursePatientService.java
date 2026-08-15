@@ -132,6 +132,9 @@ public class NursePatientService {
     @Autowired
     private com.hms.Backend.receptionist.repository.PatientAppointmentRepository patientAppointmentRepository;
 
+    @Autowired
+    private com.hms.Backend.doctor.repository.DressingRequestRepository dressingRequestRepository;
+
     public List<NursePatientResponseDto> getOutpatientsForNurse(String nurseId) {
         try {
             if (nurseId == null || nurseId.isEmpty() || AppConstants.STAFF_TYPE_ADMIN.equalsIgnoreCase(nurseId)) {
@@ -412,9 +415,13 @@ public class NursePatientService {
             return getOutpatientsForNurse(nurseId);
         }
         
-        if ("OT_NURSE".equals(role) || "DRESSING_NURSE".equals(role)) {
+        if ("OT_NURSE".equals(role)) {
             // If explicit support is missing, do not fake broad access. Return empty.
             return java.util.Collections.emptyList();
+        }
+        
+        if ("DRESSING_NURSE".equals(role)) {
+            return getDressingPatientsForNurse(context);
         }
         
         // STAFF_NURSE, WARD_INCHARGE_NURSE, ICU_NURSE
@@ -430,6 +437,9 @@ public class NursePatientService {
             if ("OUTPATIENT_NURSE".equals(role)) {
                 return getOutpatientsForNurse(nurseId).stream().anyMatch(p -> p.getPatientId().equals(patientId));
             }
+            if ("DRESSING_NURSE".equals(role)) {
+                return getDressingPatientsForNurse(context).stream().anyMatch(p -> p.getPatientId().equals(patientId));
+            }
             return false;
         }
         
@@ -443,6 +453,26 @@ public class NursePatientService {
         }
         
         return false;
+    }
+
+    private List<NursePatientResponseDto> getDressingPatientsForNurse(com.hms.Backend.nurse.dto.NurseContextDto context) {
+        String roomName = context.getAssignedWardCode() != null ? context.getAssignedWardCode() : "Dressing/Wound Care unit";
+        List<String> statuses = java.util.Arrays.asList("Pending", "Accepted", "Completed");
+        List<com.hms.Backend.doctor.model.DressingRequest> requests = dressingRequestRepository.findOutpatientRequestsByRoomAndStatuses(roomName, statuses);
+        
+        return requests.stream()
+            .map(req -> {
+                NursePatientResponseDto dto = new NursePatientResponseDto();
+                dto.setPatientId(req.getPatientId());
+                dto.setPatientName(req.getPatientName());
+                dto.setRoom(req.getDressingRoomName());
+                return dto;
+            })
+            // distinct by patientId
+            .collect(Collectors.collectingAndThen(
+                Collectors.toMap(NursePatientResponseDto::getPatientId, p -> p, (existing, replacement) -> existing),
+                m -> new java.util.ArrayList<>(m.values())
+            ));
     }
 
     public void assignBedToPatient(String patientId, String bedNumberStr) {

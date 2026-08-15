@@ -9,4 +9,12 @@ import java.util.List;
 public interface DressingRequestRepository extends JpaRepository<DressingRequest, Long> {
     List<DressingRequest> findByPatientIdOrderByCreatedAtDesc(String patientId);
     List<DressingRequest> findByDoctorIdOrderByCreatedAtDesc(String doctorId);
+
+    @org.springframework.data.jpa.repository.Query("SELECT d FROM DressingRequest d WHERE d.dressingRoomName = :roomName " +
+           "AND d.status IN :statuses " +
+           "AND d.patientId NOT IN (SELECT i.patientId FROM Inpatient i WHERE i.status = 'ADMITTED') " +
+           "ORDER BY d.createdAt DESC")
+    List<DressingRequest> findOutpatientRequestsByRoomAndStatuses(
+            @org.springframework.data.repository.query.Param("roomName") String roomName,
+            @org.springframework.data.repository.query.Param("statuses") List<String> statuses);
 }
